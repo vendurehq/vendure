@@ -111,6 +111,7 @@ type ShippingLine {
     shippingOptionCode: String
     "The name of the chosen ShippingOption, as returned by the ShippingCalculator the last time the ShippingLine was priced"
     shippingOptionName: String
+    taxLines: [TaxLine!]!
 }
 
 type Discount {

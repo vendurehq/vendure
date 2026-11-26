@@ -2,7 +2,7 @@
 title: "OrderItemPriceCalculationStrategy"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/order/order-item-price-calculation-strategy.ts" sourceLine="75" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/order/order-item-price-calculation-strategy.ts" sourceLine="76" packageName="@vendure/core" />
 
 The OrderItemPriceCalculationStrategy defines the listPrice of an OrderLine when adding an item to an Order. By default the
 [DefaultOrderItemPriceCalculationStrategy](/reference/typescript-api/orders/default-order-item-price-calculation-strategy#defaultorderitempricecalculationstrategy) is used.
@@ -77,6 +77,11 @@ interface OrderItemPriceCalculationStrategy extends InjectableStrategy {
         quantity: number,
         options?: { buyer?: Buyer },
     ): PriceCalculationResult | Promise<PriceCalculationResult>;
+    calculateLinePrices?(
+        ctx: RequestContext,
+        order: Order,
+        lines: LinePriceCalculationInput[],
+    ): Array<PriceCalculationResult | undefined> | Promise<Array<PriceCalculationResult | undefined>>;
 }
 ```
 * Extends: [`InjectableStrategy`](/reference/typescript-api/common/injectable-strategy#injectablestrategy)
@@ -90,7 +95,8 @@ interface OrderItemPriceCalculationStrategy extends InjectableStrategy {
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productVariant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>, orderLineCustomFields: { [key: string]: any }, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, quantity: number, options?: { buyer?: <a href='/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#buyer'>Buyer</a> }) => <a href='/reference/typescript-api/common/price-calculation-result#pricecalculationresult'>PriceCalculationResult</a> | Promise<<a href='/reference/typescript-api/common/price-calculation-result#pricecalculationresult'>PriceCalculationResult</a>>`}   />
 
 Receives the ProductVariant to be added to the Order as well as any OrderLine custom fields and returns
-the price for a single unit.
+the price for a single unit as an integer at the configured [MoneyStrategy](/reference/typescript-api/money/money-strategy#moneystrategy) precision.
+For example, at precision 4, return `9595` for a unit price of 0.9595.
 
 Note: if you have any `relation` type custom fields defined on the OrderLine entity, they will only be
 passed in to this method if they are set to `eager: true`. Otherwise, you can use the [EntityHydrator](/reference/typescript-api/data-access/entity-hydrator#entityhydrator)
@@ -104,6 +110,44 @@ OrderLine for a different Buyer than the Customer of the Order, for example a co
 shared cart. The [DefaultOrderItemPriceCalculationStrategy](/reference/typescript-api/orders/default-order-item-price-calculation-strategy#defaultorderitempricecalculationstrategy) passes it to
 `ProductVariantService.calculateBuyerPriceForOrder()`. If it is not given, the price is for the
 Customer of the Order.
+### calculateLinePrices
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, lines: <a href='/reference/typescript-api/orders/line-price-calculation-input#linepricecalculationinput'>LinePriceCalculationInput</a>[]) => Array<<a href='/reference/typescript-api/common/price-calculation-result#pricecalculationresult'>PriceCalculationResult</a> | undefined> | Promise<Array<<a href='/reference/typescript-api/common/price-calculation-result#pricecalculationresult'>PriceCalculationResult</a> | undefined>>`}  since="3.9.0"  />
+
+Optionally returns the price of whole lines, for their quantities, as integers in the
+smallest unit of the configured [MoneyStrategy](/reference/typescript-api/money/money-strategy#moneystrategy) precision. Use this when an external
+system such as an ERP prices a line as a total that no whole unit price reproduces.
+
+For example, at precision 2 an ERP may price 20 units at 1.235 each as 24.70. Return
+`{ price: 2470, priceIncludesTax: true }` for that line. The line total is then exactly 24.70,
+and the unit price shown for the line is the rounded 1.24.
+
+Vendure calls this once each time it reprices lines, with every line it is repricing, so
+that an ERP can price them in a single request. That happens whenever an OrderLine is added
+or its quantity changes, and for all lines when the Order moves to `ArrangingPayment`. Return
+an array with one entry per line, in the same order. An entry of `undefined` prices that line
+with `calculateUnitPrice` instead.
+
+Vendure applies tax and promotions to the line total. A partial cancellation scales the
+existing quote to the remaining units without calling this method. The quote is stored on the
+OrderLine, so placed Orders keep their prices if this method is later removed.
+
+*Example*
+
+```ts
+export class ErpPriceCalculationStrategy implements OrderItemPriceCalculationStrategy {
+    calculateUnitPrice(ctx, productVariant) {
+        return { price: productVariant.listPrice, priceIncludesTax: productVariant.listPriceIncludesTax };
+    }
+
+    async calculateLinePrices(ctx, order, lines) {
+        const quotes = await erpClient.priceLines(
+            lines.map(line => ({ sku: line.productVariant.sku, quantity: line.quantity })),
+        );
+        return quotes.map(quote => ({ price: quote.totalInCents, priceIncludesTax: quote.grossPrices }));
+    }
+}
+```
 
 
 </div>

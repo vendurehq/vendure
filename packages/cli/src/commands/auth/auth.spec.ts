@@ -543,6 +543,28 @@ describe('vendure auth login with a person at the terminal', () => {
         expect(readPendingLogin(dependencies)).toBeUndefined();
     });
 
+    // CLO-1525: the wait for Console's rate limit is announced, not silent.
+    it('says when it waits for the rate limit before asking Vendure Console again', async () => {
+        const answers = deviceLoginAnswers().fetch;
+        let throttled = false;
+        const fetch = ((url: string, init?: RequestInit) => {
+            if (url === 'https://api.vendure.io/v1/me' && !throttled) {
+                throttled = true;
+                return Promise.resolve(new Response('{}', { status: 429, headers: { 'Retry-After': '1' } }));
+            }
+            return answers(url, init);
+        }) as typeof globalThis.fetch;
+        const { ctx, messages } = makeContext({ ask: { select: () => Promise.resolve('org_1') } });
+
+        const result = await runLogin({}, ctx, { ...dependencies, fetch });
+
+        expect(result).toMatchObject({ loggedIn: true });
+        expect(messages()).toContain(
+            'Vendure Console is rate-limiting requests. Trying again in 1 second...',
+        );
+        expect(readStoredAuth(dependencies)?.organization?.name).toBe('Bromley Art Supplies');
+    });
+
     it('stores nothing when the choice is cancelled', async () => {
         const { ctx } = makeContext({ ask: {} });
 

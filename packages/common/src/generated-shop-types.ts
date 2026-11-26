@@ -3450,6 +3450,7 @@ export type ShippingLine = {
   shippingOptionCode?: Maybe<Scalars['String']['output']>;
   /** The name of the chosen ShippingOption, as returned by the ShippingCalculator the last time the ShippingLine was priced */
   shippingOptionName?: Maybe<Scalars['String']['output']>;
+  taxLines: Array<TaxLine>;
 };
 
 export type ShippingMethod = Node & {
@@ -3666,6 +3667,13 @@ export type TaxCategory = Node & {
 
 export type TaxLine = {
   __typename?: 'TaxLine';
+  /**
+   * The absolute tax of the whole item (OrderLine, ShippingLine or Surcharge) for this TaxLine, when
+   * the TaxLineCalculationStrategy provides it, for example from an ERP. The item's tax then equals
+   * this amount rather than being derived from the rate. After a partial cancellation it is the tax
+   * of the remaining units. Null when the tax is derived from the rate.
+   */
+  amount?: Maybe<Scalars['Money']['output']>;
   description: Scalars['String']['output'];
   taxRate: Scalars['Float']['output'];
 };

@@ -36,7 +36,7 @@ export const DeleteProductVariantsBulkAction: BulkActionComponent<any> = ({ sele
 };
 
 export const AssignProductVariantsToChannelBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
-    const { priceFactor, priceFactorField } = usePriceFactor();
+    const { priceFactor, priceFactorField, priceFactorValid } = usePriceFactor();
     const { enabledInChannel, channelAvailabilityField } = useChannelAvailabilityOption();
 
     return (
@@ -58,6 +58,7 @@ export const AssignProductVariantsToChannelBulkAction: BulkActionComponent<any> 
                     {channelAvailabilityField}
                 </>
             }
+            additionalFieldsValid={priceFactorValid}
         />
     );
 };
