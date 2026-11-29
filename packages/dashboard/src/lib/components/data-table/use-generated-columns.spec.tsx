@@ -8,6 +8,7 @@ import { PageContext } from '@/vdb/framework/layout-engine/page-provider.js';
 import { setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { CellContext, flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table';
+import { getByRole } from '@testing-library/dom';
 import { act, type ReactNode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -460,7 +461,7 @@ describe('useGeneratedColumns mounted table', () => {
 });
 
 // #5853 — shared row-action triggers must have a screen-reader name.
-it('gives the row actions button an accessible name', () => {
+it('gives the row actions button an accessible name', async () => {
     function ActionsCell() {
         const { columns } = useGeneratedColumns({
             fields: [],
@@ -470,17 +471,25 @@ it('gives the row actions button an accessible name', () => {
         const column = columns.find(c => c.id === 'actions')!;
         return <>{flexRender(column.cell, cellContext)}</>;
     }
-    const html = renderToStaticMarkup(
-        <I18nProvider i18n={i18n}>
-            <PageContext.Provider value={{ pageId: 'test-actions-accessibility' }}>
-                <PageBlockContext.Provider value={{ blockId: BLOCK_ID, column: 'main' }}>
-                    <ActionsCell />
-                </PageBlockContext.Provider>
-            </PageContext.Provider>
-        </I18nProvider>,
-    );
     const container = document.createElement('div');
-    container.innerHTML = html;
-    const trigger = container.querySelector('[data-testid="dt-row-actions-trigger"]');
-    expect(trigger?.getAttribute('aria-label')).toBe('Actions');
+    document.body.append(container);
+    const root = createRoot(container);
+    try {
+        await act(async () => {
+            root.render(
+                <I18nProvider i18n={i18n}>
+                    <PageContext.Provider value={{ pageId: 'test-actions-accessibility' }}>
+                        <PageBlockContext.Provider value={{ blockId: BLOCK_ID, column: 'main' }}>
+                            <ActionsCell />
+                        </PageBlockContext.Provider>
+                    </PageContext.Provider>
+                </I18nProvider>,
+            );
+        });
+
+        expect(getByRole(container, 'button', { name: 'Actions', exact: true })).toBeTruthy();
+    } finally {
+        await act(async () => root.unmount());
+        container.remove();
+    }
 });
