@@ -308,6 +308,9 @@ function getRowActions(
                         render={<Button variant="ghost" size="icon" data-testid="dt-row-actions-trigger" />}
                     >
                         <EllipsisIcon />
+                        <span className="sr-only">
+                            <Trans>Actions</Trans>
+                        </span>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent className="min-w-56">
                         {hasRowActions && (

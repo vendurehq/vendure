@@ -458,3 +458,29 @@ describe('useGeneratedColumns mounted table', () => {
         noRegistryKey.unmount();
     });
 });
+
+// #5853 — shared row-action triggers must have a screen-reader name.
+it('gives the row actions button an accessible name', () => {
+    function ActionsCell() {
+        const { columns } = useGeneratedColumns({
+            fields: [],
+            rowActions: [{ label: 'Edit', onClick: () => undefined }],
+            includeSelectionColumn: false,
+        });
+        const column = columns.find(c => c.id === 'actions')!;
+        return <>{flexRender(column.cell, cellContext)}</>;
+    }
+    const html = renderToStaticMarkup(
+        <I18nProvider i18n={i18n}>
+            <PageContext.Provider value={{ pageId: 'test-actions-accessibility' }}>
+                <PageBlockContext.Provider value={{ blockId: BLOCK_ID, column: 'main' }}>
+                    <ActionsCell />
+                </PageBlockContext.Provider>
+            </PageContext.Provider>
+        </I18nProvider>,
+    );
+    const container = document.createElement('div');
+    container.innerHTML = html;
+    const trigger = container.querySelector('[data-testid="dt-row-actions-trigger"]');
+    expect(trigger?.textContent).toBe('Actions');
+});
