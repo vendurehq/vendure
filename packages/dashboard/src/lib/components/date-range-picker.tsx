@@ -13,6 +13,7 @@ import {
     startOfMonth,
     startOfWeek,
     subDays,
+    subMonths,
 } from 'date-fns';
 
 interface DateRangePickerProps {
@@ -85,7 +86,7 @@ const presets: readonly DateRangePreset[] = [
         id: 'last-month',
         label: <Trans context="date-range">Last month</Trans>,
         value: () => {
-            const lastMonth = subDays(new Date(), 30);
+            const lastMonth = subMonths(new Date(), 1);
             return {
                 from: toCalendarString(startOfMonth(lastMonth)),
                 to: toCalendarString(endOfMonth(lastMonth)),
