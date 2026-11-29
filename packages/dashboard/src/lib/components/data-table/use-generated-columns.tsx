@@ -227,7 +227,7 @@ export function useGeneratedColumns<T extends TypedDocumentNode<any, any>>({
         }
 
         if (includeActionsColumn && (rowActions || deleteMutation || bulkActions)) {
-            const rowActionColumn = getRowActions(rowActions, deleteMutation, allBulkActions);
+            const rowActionColumn = getRowActions(rowActions, deleteMutation, allBulkActions, t`Actions`);
             if (rowActionColumn) {
                 finalColumns.push(rowActionColumn);
             }
@@ -291,6 +291,7 @@ function getRowActions(
     rowActions?: RowAction<any>[],
     deleteMutation?: TypedDocumentNode<any, any>,
     bulkActionGroups?: BulkActionGroup[],
+    actionsLabel = 'Actions',
 ): AccessorKeyColumnDef<any> | undefined {
     const hasRowActions = rowActions && rowActions.length > 0;
     const hasBulkActions = bulkActionGroups?.some(g => g.actions.length > 0);
@@ -306,6 +307,7 @@ function getRowActions(
                 <DropdownMenu>
                     <DropdownMenuTrigger
                         render={<Button variant="ghost" size="icon" data-testid="dt-row-actions-trigger" />}
+                        aria-label={actionsLabel}
                     >
                         <EllipsisIcon />
                         <span className="sr-only">

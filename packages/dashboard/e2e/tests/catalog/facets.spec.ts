@@ -156,7 +156,10 @@ test.describe('Facet values', () => {
         await testValueRow.getByRole('checkbox').click();
 
         // The PaginatedListDataTable uses "Actions" dropdown (not "With selected...")
-        await page.getByRole('button', { name: 'Actions' }).click();
+        await page
+            .locator('[data-slot="data-table-bulk-actions"]')
+            .getByRole('button', { name: 'Actions', exact: true })
+            .click();
         await page.locator('[role="menu"]').getByText('Delete', { exact: true }).click();
 
         // Confirm deletion

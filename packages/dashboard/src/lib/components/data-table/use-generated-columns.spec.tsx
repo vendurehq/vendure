@@ -482,5 +482,5 @@ it('gives the row actions button an accessible name', () => {
     const container = document.createElement('div');
     container.innerHTML = html;
     const trigger = container.querySelector('[data-testid="dt-row-actions-trigger"]');
-    expect(trigger?.textContent).toBe('Actions');
+    expect(trigger?.getAttribute('aria-label')).toBe('Actions');
 });

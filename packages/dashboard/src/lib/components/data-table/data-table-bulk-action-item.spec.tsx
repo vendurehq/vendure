@@ -27,6 +27,7 @@ it('exposes a confirmed bulk action as a menu item', async () => {
                             <DataTableBulkActionItem
                                 label="Archive"
                                 confirmationText="Archive selected items?"
+                                onClick={vi.fn()}
                             />
                         </DropdownMenuContent>
                     </DropdownMenu>

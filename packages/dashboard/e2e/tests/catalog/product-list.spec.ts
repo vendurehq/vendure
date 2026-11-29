@@ -11,12 +11,19 @@ async function openBulkAssignDialog(
     page: import('@playwright/test').Page,
     fixture: { channelCode: string; productName: string },
 ) {
-    const lp = new BaseListPage(page, { path: '/products', title: 'Products', newButtonLabel: 'New Product' });
+    const lp = new BaseListPage(page, {
+        path: '/products',
+        title: 'Products',
+        newButtonLabel: 'New Product',
+    });
     await lp.goto();
     await lp.expectLoaded();
     await lp.search(fixture.productName);
     await lp.getRows().filter({ hasText: fixture.productName }).getByRole('checkbox').click();
-    await page.getByRole('button', { name: /Actions/i }).click();
+    await page
+        .locator('[data-slot="data-table-bulk-actions"]')
+        .getByRole('button', { name: 'Actions', exact: true })
+        .click();
     await page.getByRole('menuitem', { name: 'Assign to channel' }).click();
     return selectAssignChannel(page, fixture.channelCode);
 }

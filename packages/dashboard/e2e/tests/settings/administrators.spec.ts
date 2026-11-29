@@ -107,7 +107,10 @@ test.describe('Administrators', () => {
         // Select the test admin row (not the first row which is the superadmin)
         const testAdminRow = lp.getRows().filter({ hasText: 'Updated Admin' });
         await testAdminRow.getByRole('checkbox').click();
-        await page.getByRole('button', { name: /Actions/i }).click();
+        await page
+            .locator('[data-slot="data-table-bulk-actions"]')
+            .getByRole('button', { name: 'Actions', exact: true })
+            .click();
         await page.locator('[role="menu"]').getByText('Delete', { exact: true }).click();
         await page.locator('[role="alertdialog"]').getByRole('button', { name: 'Continue' }).click();
         await lp.expectSuccessToast();

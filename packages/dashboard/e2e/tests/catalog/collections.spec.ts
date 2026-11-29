@@ -799,7 +799,12 @@ test.describe('Issue #5393: Collections Move dialog filter input', () => {
                 input: {
                     filters: [],
                     translations: [
-                        { languageCode: 'en', name: COLLECTION_A_NAME, slug: 'e2e-move-filter-a', description: '' },
+                        {
+                            languageCode: 'en',
+                            name: COLLECTION_A_NAME,
+                            slug: 'e2e-move-filter-a',
+                            description: '',
+                        },
                     ],
                 },
             },
@@ -812,7 +817,12 @@ test.describe('Issue #5393: Collections Move dialog filter input', () => {
                 input: {
                     filters: [],
                     translations: [
-                        { languageCode: 'en', name: COLLECTION_B_NAME, slug: 'e2e-move-filter-b', description: '' },
+                        {
+                            languageCode: 'en',
+                            name: COLLECTION_B_NAME,
+                            slug: 'e2e-move-filter-b',
+                            description: '',
+                        },
                     ],
                 },
             },
@@ -845,8 +855,11 @@ test.describe('Issue #5393: Collections Move dialog filter input', () => {
         const row = page.locator('tbody tr').filter({ has: page.getByText(COLLECTION_A_NAME) });
         await row.getByRole('checkbox').click();
 
-        await page.getByRole('button', { name: 'Actions' }).click();
-        await page.getByRole('menuitem', { name: 'Move' }).click();
+        await page
+            .locator('[data-slot="data-table-bulk-actions"]')
+            .getByRole('button', { name: 'Actions', exact: true })
+            .click();
+        await page.getByRole('menuitem', { name: 'Move', exact: true }).click();
 
         const dialog = page.getByRole('dialog', { name: 'Move Collections' });
         await expect(dialog).toBeVisible();
