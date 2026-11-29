@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import { Order } from './order-types.js';
 import {
+    canCancelOrderWithoutRefund,
     getMaxRefundableQuantity,
     getRefundableQuantity,
     lineCanBeRefunded,
+    toAddressCustomFieldsInput,
     toCustomFieldsInput,
     toModifyOrderInput,
 } from './order-utils.js';
@@ -70,6 +72,67 @@ describe('lineCanBeRefunded', () => {
     });
 });
 
+describe('canCancelOrderWithoutRefund', () => {
+    function placedOrder(overrides: Record<string, unknown> = {}): Order {
+        return {
+            type: 'Regular',
+            active: false,
+            state: 'PaymentAuthorized',
+            nextStates: ['PaymentSettled', 'Cancelled', 'Modifying', 'ArrangingAdditionalPayment'],
+            payments: [{ state: 'Authorized' }],
+            ...overrides,
+        } as any;
+    }
+
+    it('allows cancelling a placed order whose only payment is authorized', () => {
+        expect(canCancelOrderWithoutRefund(placedOrder())).toBe(true);
+    });
+
+    it('allows cancelling an order awaiting an additional payment with only an authorized payment', () => {
+        const order = placedOrder({
+            state: 'ArrangingAdditionalPayment',
+            nextStates: ['PaymentAuthorized', 'PaymentSettled', 'Cancelled'],
+        });
+        expect(canCancelOrderWithoutRefund(order)).toBe(true);
+    });
+
+    it('ignores payments which never settled', () => {
+        const order = placedOrder({
+            payments: [{ state: 'Declined' }, { state: 'Cancelled' }, { state: 'Authorized' }],
+        });
+        expect(canCancelOrderWithoutRefund(order)).toBe(true);
+    });
+
+    it('does not allow it when a payment is settled, because the order can be refunded', () => {
+        expect(canCancelOrderWithoutRefund(placedOrder({ payments: [{ state: 'Settled' }] }))).toBe(false);
+        expect(
+            canCancelOrderWithoutRefund(
+                placedOrder({ payments: [{ state: 'Authorized' }, { state: 'Settled' }] }),
+            ),
+        ).toBe(false);
+    });
+
+    it('does not allow it when the order cannot move to Cancelled', () => {
+        expect(canCancelOrderWithoutRefund(placedOrder({ state: 'Cancelled', nextStates: [] }))).toBe(false);
+        expect(
+            canCancelOrderWithoutRefund(
+                placedOrder({ state: 'Modifying', nextStates: ['PaymentAuthorized'] }),
+            ),
+        ).toBe(false);
+    });
+
+    it('does not allow it for active orders', () => {
+        expect(canCancelOrderWithoutRefund(placedOrder({ active: true, state: 'ArrangingPayment' }))).toBe(
+            false,
+        );
+    });
+
+    it('does not allow it for seller and aggregate orders', () => {
+        expect(canCancelOrderWithoutRefund(placedOrder({ type: 'Seller', payments: [] }))).toBe(false);
+        expect(canCancelOrderWithoutRefund(placedOrder({ type: 'Aggregate' }))).toBe(false);
+    });
+});
+
 describe('getMaxRefundableQuantity', () => {
     it('returns the current quantity for a line added after placement', () => {
         const order = orderWithRefunds([]);
@@ -129,6 +192,45 @@ describe('toCustomFieldsInput', () => {
 
     it('returns undefined for undefined custom fields', () => {
         expect(toCustomFieldsInput(undefined, [giftFrom])).toBeUndefined();
+    });
+});
+
+// #3439 — the custom fields of an Address must be kept when it is set on a draft order
+describe('toAddressCustomFieldsInput', () => {
+    const deliveryNote = { name: 'deliveryNote', type: 'string' };
+    const verifiedAt = { name: 'verifiedAt', type: 'datetime', readonly: true };
+    const depot = { name: 'depot', type: 'relation' };
+
+    it('keeps writable fields', () => {
+        expect(toAddressCustomFieldsInput({ deliveryNote: 'Side door' }, [deliveryNote])).toEqual({
+            deliveryNote: 'Side door',
+        });
+    });
+
+    it('leaves out readonly fields, which are not part of the input', () => {
+        expect(
+            toAddressCustomFieldsInput({ deliveryNote: 'Side door', verifiedAt: '2026-01-01' }, [
+                deliveryNote,
+                verifiedAt,
+            ]),
+        ).toEqual({ deliveryNote: 'Side door' });
+    });
+
+    it('replaces a relation with its id', () => {
+        expect(toAddressCustomFieldsInput({ depot: { id: '4' } }, [depot])).toEqual({ depotId: '4' });
+    });
+
+    it('leaves out keys that are not configured custom fields', () => {
+        expect(
+            toAddressCustomFieldsInput({ deliveryNote: 'Side door', __typename: 'AddressCustomFields' }, [
+                deliveryNote,
+            ]),
+        ).toEqual({ deliveryNote: 'Side door' });
+    });
+
+    it('returns undefined when there are no custom fields', () => {
+        expect(toAddressCustomFieldsInput(undefined, [deliveryNote])).toBeUndefined();
+        expect(toAddressCustomFieldsInput(null, [deliveryNote])).toBeUndefined();
     });
 });
 
