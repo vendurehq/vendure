@@ -140,7 +140,7 @@ function CustomerSearch({
                 <ComboboxPrimitive.Trigger
                     ref={anchor}
                     aria-labelledby={labelId}
-                    render={<Button variant="outline" size="sm" type="button" className="gap-2" />}
+                    render={<Button variant="outline" type="button" className="gap-2" />}
                 >
                     <span id={labelId} className="contents">
                         {trigger}

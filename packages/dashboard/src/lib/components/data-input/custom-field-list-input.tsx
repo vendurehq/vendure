@@ -90,14 +90,14 @@ function SortableItem({
                     <Button
                         type="button"
                         variant="ghost"
-                        size="sm"
+                        size="icon-xs"
                         onClick={() => onRemove(itemWithId._id)}
-                        className="h-6 w-6 p-0 text-muted-foreground hover:text-destructive transition-colors opacity-0 group-hover:opacity-100"
+                        className="opacity-0 group-hover:opacity-100"
                         aria-label={t`Remove item`}
                     />
                 }
             >
-                <X className="h-3 w-3" />
+                <X className="size-4" />
             </TooltipTrigger>
             <TooltipContent>{t`Remove item`}</TooltipContent>
         </Tooltip>

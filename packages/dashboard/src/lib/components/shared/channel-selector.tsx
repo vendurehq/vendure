@@ -42,11 +42,6 @@ export interface ChannelSelectorProps<T extends boolean> {
     showSelectAll?: boolean;
 }
 
-/**
- * Selected Channels shown as chips in a multi-select before the rest collapse into "+N more".
- */
-const MAX_VISIBLE_CHANNEL_CHIPS = 8;
-
 export function ChannelSelector<T extends boolean>(props: ChannelSelectorProps<T>) {
     const { value, onChange, multiple, includeIds, ownChannelsOnly, showSelectAll } = props;
     const { t } = useLingui();
@@ -79,7 +74,6 @@ export function ChannelSelector<T extends boolean>(props: ChannelSelectorProps<T
             items={items}
             placeholder={t`Select a channel`}
             searchPlaceholder={t`Search channels...`}
-            maxVisibleChips={multiple ? MAX_VISIBLE_CHANNEL_CHIPS : undefined}
         />
     );
     if (!multiple || !showSelectAll || items.length < 2) {
@@ -97,6 +91,7 @@ export function ChannelSelector<T extends boolean>(props: ChannelSelectorProps<T
                         type="button"
                         variant="link"
                         size="sm"
+                        // eslint-disable-next-line button-repaint/no-restricted-syntax -- an inline text link: no Button size has the line height
                         className="h-auto px-0"
                         onClick={() => setSelection(items.map(item => item.value))}
                     >
@@ -108,6 +103,7 @@ export function ChannelSelector<T extends boolean>(props: ChannelSelectorProps<T
                         type="button"
                         variant="link"
                         size="sm"
+                        // eslint-disable-next-line button-repaint/no-restricted-syntax -- an inline text link: no Button size has the line height
                         className="h-auto px-2 text-muted-foreground"
                         onClick={() => setSelection([])}
                     >
