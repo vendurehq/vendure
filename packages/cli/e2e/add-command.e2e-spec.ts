@@ -112,6 +112,9 @@ describe('vendure add subcommands', { timeout: 120_000 }, () => {
         expect(read(`${pluginDir}/services/product-review.service.ts`)).toContain(
             'relations: relations && findOptionsArrayToObject<ProductReview>(relations)',
         );
+        expect(read(`${pluginDir}/services/product-review.service.ts`)).toMatch(
+            /import \{[^}]*\bfindOptionsArrayToObject\b[^}]*\} from '@vendure\/core'/,
+        );
         expect(read(`${pluginDir}/reviews.plugin.ts`)).toMatch(/providers: \[[^\]]*ProductReviewService/);
     });
 
