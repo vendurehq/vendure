@@ -250,8 +250,11 @@ export function GeneratedBreadcrumbs() {
                 {breadcrumbs.map(({ label, path }, index) => {
                     const isMenu = index === menuIndex;
                     return (
-                        // The menu keeps its key, so it stays mounted from page to page.
-                        <Fragment key={isMenu ? 'menu' : `${path}-${index}`}>
+                        // The menu stays mounted from page to page, so a pick swaps its label.
+                        // OSS-1730: its label eases to every new width, so the menu mounts again
+                        // when it becomes the current page or stops being it. Its text size
+                        // changes then, and the crumbs after it would slide.
+                        <Fragment key={isMenu ? `menu-${index === last}` : `${path}-${index}`}>
                             <BreadcrumbItem
                                 // OSS-1706: here because `BreadcrumbMenu` does not forward it.
                                 aria-current={isMenu && index === last ? 'page' : undefined}

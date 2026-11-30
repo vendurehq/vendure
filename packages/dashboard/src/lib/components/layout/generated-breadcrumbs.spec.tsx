@@ -340,6 +340,28 @@ describe('GeneratedBreadcrumbs', () => {
                 container.querySelector('[data-slot="breadcrumb-menu"]')?.getAttribute('aria-expanded'),
             ).toBe('false');
         });
+        const menu = () => container.querySelector('[data-slot="breadcrumb-menu"]');
+
+        // The label of the menu eases to each new width. A pick keeps the menu, so its label swaps.
+        it('keeps the menu mounted when a pick opens another page of the section', () => {
+            show('success', '/items', [{ path: '/items', label: 'Items' }]);
+            const before = menu();
+
+            show('success', '/facets', [{ path: '/facets', label: 'Facets' }]);
+
+            expect(menu()).toBe(before);
+        });
+
+        // OSS-1730 — going back from a product, the menu's label grew to the larger text and its chevron slid
+        it('mounts the menu again when it becomes the current page', () => {
+            show('success', '/items/1', [{ path: '/items', label: 'Items' }, 'Lamp']);
+            const asParent = menu();
+
+            show('success', '/items', [{ path: '/items', label: 'Items' }]);
+
+            expect(menu()).not.toBe(asParent);
+        });
+
         const showsLoadingCrumb = () => container.querySelector('[data-slot="skeleton"]') !== null;
 
         // OSS-1486 — while the next page loads, the breadcrumb showed the previous page
