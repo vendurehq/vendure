@@ -328,7 +328,8 @@ test.describe('Channel required-field validation', () => {
 
     // Select popups are portalled to the document, and several of them are mounted at once on
     // this form, so scope option queries to the one that is actually open.
-    const openSelect = (page: Page) => page.locator('[data-slot="select-content"]').filter({ visible: true });
+    const openSelect = (page: Page) =>
+        page.locator('[data-slot="select-content"]').filter({ visible: true });
 
     // A DS v2 multi-select shows its value as chips, not as text inside the input, so assertions
     // about what is selected have to read the chip rather than the form item as a whole.
@@ -465,9 +466,7 @@ test.describe('Channel required-field validation', () => {
 
         // ...one of which becomes the default...
         await dp.formItem('Default currency').getByRole('combobox').click();
-        await openSelect(page)
-            .getByRole('option', { name: /US Dollar/ })
-            .click();
+        await openSelect(page).getByRole('option', { name: /US Dollar/ }).click();
         await expect(dp.formItem('Default currency').getByRole('combobox')).toContainText('US Dollar');
 
         // ...and is then taken back off the available list via its chip.

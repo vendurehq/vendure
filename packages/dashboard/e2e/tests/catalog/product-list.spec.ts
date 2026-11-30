@@ -11,11 +11,7 @@ async function openBulkAssignDialog(
     page: import('@playwright/test').Page,
     fixture: { channelCode: string; productName: string },
 ) {
-    const lp = new BaseListPage(page, {
-        path: '/products',
-        title: 'Products',
-        newButtonLabel: 'New Product',
-    });
+    const lp = new BaseListPage(page, { path: '/products', title: 'Products', newButtonLabel: 'New Product' });
     await lp.goto();
     await lp.expectLoaded();
     await lp.search(fixture.productName);

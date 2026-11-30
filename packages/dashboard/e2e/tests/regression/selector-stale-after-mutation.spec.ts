@@ -32,7 +32,8 @@ test.describe('Entity selectors refetch after mutation', () => {
             newTitle: 'New zone',
         });
         const sidebar = page.locator('[data-slot="sidebar"]');
-        const gotoViaSidebar = (name: string) => sidebar.getByRole('link', { name, exact: true }).click();
+        const gotoViaSidebar = (name: string) =>
+            sidebar.getByRole('link', { name, exact: true }).click();
 
         const openTaxRateZoneDropdown = async () => {
             await gotoViaSidebar('Tax Rates');

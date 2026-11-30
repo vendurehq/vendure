@@ -799,12 +799,7 @@ test.describe('Issue #5393: Collections Move dialog filter input', () => {
                 input: {
                     filters: [],
                     translations: [
-                        {
-                            languageCode: 'en',
-                            name: COLLECTION_A_NAME,
-                            slug: 'e2e-move-filter-a',
-                            description: '',
-                        },
+                        { languageCode: 'en', name: COLLECTION_A_NAME, slug: 'e2e-move-filter-a', description: '' },
                     ],
                 },
             },
@@ -817,12 +812,7 @@ test.describe('Issue #5393: Collections Move dialog filter input', () => {
                 input: {
                     filters: [],
                     translations: [
-                        {
-                            languageCode: 'en',
-                            name: COLLECTION_B_NAME,
-                            slug: 'e2e-move-filter-b',
-                            description: '',
-                        },
+                        { languageCode: 'en', name: COLLECTION_B_NAME, slug: 'e2e-move-filter-b', description: '' },
                     ],
                 },
             },
