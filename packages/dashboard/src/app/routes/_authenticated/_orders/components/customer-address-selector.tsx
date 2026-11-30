@@ -157,17 +157,8 @@ export function CustomerAddressSelector({
                                     <ChoiceCardGroup
                                         aria-label={t`Saved addresses`}
                                         value={selectedAddressId}
-                                        onValueChange={(value, eventDetails) => {
-                                            const address = addresses.find(a => a.id === value);
-                                            if (!address) return;
-                                            const event = eventDetails.event;
-                                            // Arrow keys move through the cards; Enter or Space applies one (onKeyDown)
-                                            if (event instanceof KeyboardEvent) {
-                                                setHighlighted(address.id);
-                                                return;
-                                            }
-                                            applyAddress(address);
-                                        }}
+                                        // Arrow keys move the selection; the card's click applies it
+                                        onValueChange={value => setHighlighted(value as string)}
                                         className="gap-2"
                                     >
                                         {addresses.map(address => (
@@ -175,15 +166,10 @@ export function CustomerAddressSelector({
                                                 key={address.id}
                                                 value={address.id}
                                                 size="sm"
-                                                // A click on the selected card fires no value change
-                                                onClick={() => {
-                                                    if (address.id === selectedAddressId) applyAddress(address);
-                                                }}
+                                                // A pointer click or Space
+                                                onClick={() => applyAddress(address)}
                                                 onKeyDown={event => {
-                                                    if (event.key === 'Enter' || event.key === ' ') {
-                                                        event.preventDefault();
-                                                        applyAddress(address);
-                                                    }
+                                                    if (event.key === 'Enter') applyAddress(address);
                                                 }}
                                             >
                                                 <ChoiceCardContent>
