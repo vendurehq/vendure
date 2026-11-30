@@ -59,7 +59,7 @@ export function FacetValuesTable({ facetId, registerRefresher, title }: Readonly
         <PaginatedListDataTable
             title={title}
             actions={
-                <Button render={<Link to={`/facets/${facetId}/values/new`} />} variant="outline" size="sm">
+                <Button render={<Link to={`/facets/${facetId}/values/new`} />} variant="outline">
                     <PlusIcon />
                     <Trans>Add facet value</Trans>
                 </Button>
