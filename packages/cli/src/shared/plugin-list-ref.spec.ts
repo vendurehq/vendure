@@ -6,6 +6,7 @@ import {
     declaredPluginLists,
     findPluginList,
     PluginListNotEditableError,
+    PluginListRef,
 } from './plugin-list-ref.js';
 import type { ResolvedCommandManifest } from './resolve-cli-plugins.js';
 
@@ -27,6 +28,15 @@ function projectWith(files: Record<string, string>): Project {
         project.createSourceFile(`/app/${file}`, text);
     }
     return project;
+}
+
+/** Adds a plugin to the list, and returns the id of the call whose list it went into. */
+function idOfListAddedTo(list: PluginListRef | undefined): string | undefined {
+    if (!list) {
+        return undefined;
+    }
+    list.addToPluginsArray('NewPlugin.init({})');
+    return /id: ['`]([\w-]+)['`],\s*plugins: \[[^\]]*NewPlugin/.exec(list.sourceFile.getText())?.[1];
 }
 
 function errorOf(fn: () => unknown): PluginListNotEditableError {
@@ -54,8 +64,6 @@ describe('findPluginList', () => {
         const list = findPluginList(project, [shopList]);
         list?.addToPluginsArray('ReviewsPlugin.init({})');
 
-        expect(list?.declaredBy).toBe('@acme/shop');
-        expect(list?.id).toBe('store');
         expect(list?.sourceFile.getText()).toContain(
             'plugins: [SearchPlugin.init({}), ReviewsPlugin.init({})]',
         );
@@ -69,8 +77,21 @@ describe('findPluginList', () => {
             'b.ts': "import * as shop from '@acme/shop';\nshop.defineShopExtension({ id: 'x', plugins: [] });",
         });
 
-        expect(findPluginList(aliased, [shopList])?.id).toBe('x');
-        expect(findPluginList(namespaced, [shopList])?.id).toBe('x');
+        expect(idOfListAddedTo(findPluginList(aliased, [shopList]))).toBe('x');
+        expect(idOfListAddedTo(findPluginList(namespaced, [shopList]))).toBe('x');
+    });
+
+    it('ignores a type-only import, which brings in no function to call', () => {
+        const project = projectWith({
+            'a.ts': [
+                "import type { defineShopExtension } from '@acme/shop';",
+                "import { type defineShopExtension as ext } from '@acme/shop-config';",
+                "defineShopExtension({ id: 'store', plugins: [] });",
+                "ext({ id: 'store', plugins: [] });",
+            ].join('\n'),
+        });
+
+        expect(findPluginList(project, [shopList])).toBeUndefined();
     });
 
     it('ignores a function of the same name from another module, so a VendureConfig is looked for', () => {
@@ -90,7 +111,7 @@ describe('findPluginList', () => {
             ].join('\n'),
         });
 
-        expect(findPluginList(project, [shopList])?.id).toBe('store');
+        expect(idOfListAddedTo(findPluginList(project, [shopList]))).toBe('store');
     });
 
     it('stops, naming every call, when several calls have no default', () => {
@@ -150,10 +171,11 @@ describe('findPluginList', () => {
         });
 
         expect(findPluginList(project, [shopList], { configFile: '/app/config.ts' })).toBeUndefined();
-        expect(findPluginList(project, [shopList], { configFile: 'config.ts' })).toBeUndefined();
-        expect(findPluginList(project, [shopList], { configFile: '/app/src/vendure-config.ts' })?.id).toBe(
-            'store',
-        );
+        expect(
+            idOfListAddedTo(
+                findPluginList(project, [shopList], { configFile: '/app/src/vendure-config.ts' }),
+            ),
+        ).toBe('store');
     });
 
     it('uses a single call whatever its id, and reads an id written as a template literal', () => {
@@ -168,8 +190,8 @@ describe('findPluginList', () => {
             ].join('\n'),
         });
 
-        expect(findPluginList(single, [shopList])?.id).toBe('erp');
-        expect(findPluginList(template, [shopList])?.id).toBe('store');
+        expect(idOfListAddedTo(findPluginList(single, [shopList]))).toBe('erp');
+        expect(idOfListAddedTo(findPluginList(template, [shopList]))).toBe('store');
     });
 });
 

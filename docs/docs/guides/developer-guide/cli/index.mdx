@@ -1589,7 +1589,8 @@ await writeCommandManifest('./dist', '@acme/vendure-cli', '1.0.0', commands, {
 - **Order:** the descriptions of the packages the project enables come first, then those enabled for the whole
   machine, each in the order they are listed. The first description that matches a call is used, even when the
   source also declares a `VendureConfig`. When none matches, the CLI adds the plugin to the `VendureConfig` in the
-  source. `--config` limits the search to that one file, so naming the `VendureConfig` file adds the plugin there.
+  source. `--config` limits the search to that one file: the file at that path from the working directory, or else
+  the one file whose path ends with it. A described call in that file still comes before a `VendureConfig` in it.
 - **Errors:** a match the CLI cannot edit safely, such as a `plugins` that is not an array literal, a first argument
   that is not an object literal, or several calls with no default, ends the command with
   `add.plugin-list-not-editable`. The error names the file and line, and nothing is written.

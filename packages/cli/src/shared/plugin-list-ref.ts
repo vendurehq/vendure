@@ -31,10 +31,6 @@ export class PluginListRef {
     constructor(
         readonly sourceFile: SourceFile,
         readonly array: ArrayLiteralExpression,
-        /** The package whose descriptor matched the call. */
-        readonly declaredBy: string,
-        /** The list's `idProperty` value, when the descriptor has one and the call sets it. */
-        readonly id: string | undefined,
     ) {}
 
     addToPluginsArray(text: string) {
@@ -64,8 +60,8 @@ export function declaredPluginLists(plugins: ResolvedCommandManifest[]): Declare
  * matching descriptor describes. It returns `undefined` when no descriptor matches a call, so the
  * caller can look for a `VendureConfig` instead. A single call is used whatever its id, so a
  * project that renamed its only list still works. With several calls, it picks the one whose
- * `idProperty` is the descriptor's `defaultId`. `configFile`, relative to the working directory,
- * limits the search to that one file.
+ * `idProperty` is the descriptor's `defaultId`. `configFile`, an absolute path, limits the search to
+ * that one file.
  *
  * It throws {@link PluginListNotEditableError} for a match it cannot edit safely, and changes
  * nothing.
@@ -79,10 +75,9 @@ export function findPluginList(
         return undefined;
     }
     const root = project.getRootDirectories()[0]?.getPath() ?? process.cwd();
-    const configPath = options.configFile ? path.resolve(options.configFile) : undefined;
     const sourceFiles = project
         .getSourceFiles()
-        .filter(sf => !configPath || path.resolve(sf.getFilePath()) === configPath);
+        .filter(sf => !options.configFile || sf.getFilePath() === options.configFile);
     for (const list of lists) {
         const calls = sourceFiles.flatMap(sf => matchingCalls(sf, list.descriptor));
         if (calls.length) {
@@ -96,20 +91,7 @@ function pickList(calls: CallExpression[], list: DeclaredPluginList, root: strin
     const { descriptor } = list;
     const where = (node: Node) =>
         `${path.relative(root, node.getSourceFile().getFilePath())}:${node.getStartLineNumber()}`;
-    const idOf = (call: CallExpression) => {
-        const arg = call.getArguments()[0];
-        if (!descriptor.idProperty || !Node.isObjectLiteralExpression(arg)) {
-            return undefined;
-        }
-        const initializer = arg
-            .getProperty(descriptor.idProperty)
-            ?.asKind(SyntaxKind.PropertyAssignment)
-            ?.getInitializer();
-        return initializer &&
-            (Node.isStringLiteral(initializer) || Node.isNoSubstitutionTemplateLiteral(initializer))
-            ? initializer.getLiteralValue()
-            : undefined;
-    };
+    const idOf = (c: CallExpression) => listIdOf(c, descriptor);
 
     let call = calls[0];
     if (calls.length > 1) {
@@ -153,7 +135,23 @@ function pickList(calls: CallExpression[], list: DeclaredPluginList, root: strin
             `"${descriptor.property}" of ${descriptor.function}() is not an array literal`,
         );
     }
-    return new PluginListRef(call.getSourceFile(), initializer, list.packageName, idOf(call));
+    return new PluginListRef(call.getSourceFile(), initializer);
+}
+
+/** The string value of the call's `idProperty`, or `undefined` when it has none. */
+function listIdOf(call: CallExpression, descriptor: PluginListDescriptor): string | undefined {
+    const arg = call.getArguments()[0];
+    if (!descriptor.idProperty || !Node.isObjectLiteralExpression(arg)) {
+        return undefined;
+    }
+    const initializer = arg
+        .getProperty(descriptor.idProperty)
+        ?.asKind(SyntaxKind.PropertyAssignment)
+        ?.getInitializer();
+    return initializer &&
+        (Node.isStringLiteral(initializer) || Node.isNoSubstitutionTemplateLiteral(initializer))
+        ? initializer.getLiteralValue()
+        : undefined;
 }
 
 /**
@@ -164,11 +162,12 @@ function matchingCalls(sourceFile: SourceFile, descriptor: PluginListDescriptor)
     const names = new Set<string>();
     const namespaces = new Set<string>();
     for (const declaration of sourceFile.getImportDeclarations()) {
-        if (!descriptor.modules.includes(declaration.getModuleSpecifierValue())) {
+        // A type-only import brings in no function to call.
+        if (declaration.isTypeOnly() || !descriptor.modules.includes(declaration.getModuleSpecifierValue())) {
             continue;
         }
         for (const named of declaration.getNamedImports()) {
-            if (named.getName() === descriptor.function) {
+            if (!named.isTypeOnly() && named.getName() === descriptor.function) {
                 names.add(named.getAliasNode()?.getText() ?? named.getName());
             }
         }
