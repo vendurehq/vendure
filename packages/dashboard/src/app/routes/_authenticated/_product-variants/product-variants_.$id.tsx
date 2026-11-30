@@ -20,14 +20,12 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/vdb/components/ui/too
 import { NEW_ENTITY_PATH } from '@/vdb/constants.js';
 import { addCustomFields } from '@/vdb/framework/document-introspection/add-custom-fields.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
-import { getDashboardPageBlocks } from '@/vdb/framework/layout-engine/layout-extensions.js';
 import {
     CustomFieldsPageBlock,
     DetailFormGrid,
     Page,
     PageActionBar,
     PageBlock,
-    type PageBlockProps,
     PageLayout,
     PageTitle,
 } from '@/vdb/framework/layout-engine/page-layout.js';
@@ -46,6 +44,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, type UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
+import { AssetsBlockAnchor, MainFormAssets } from '../_products/components/main-form-assets.js';
 import { AddCurrencyDropdown } from './components/add-currency-dropdown.js';
 import { AddStockLocationDropdown } from './components/add-stock-location-dropdown.js';
 import { VariantOptionSelect } from './components/variant-option-select.js';
@@ -111,22 +110,6 @@ export const Route = createFileRoute('/_authenticated/_product-variants/product-
     }),
     errorComponent: ({ error }) => <ErrorPage error={error} />,
 });
-
-/**
- * Renders nothing. The assets are in the `main-form` card, and this keeps `assets` as a
- * block id that extension blocks can be placed before or after. `PageLayout` reads the
- * `column` and `blockId` props of its children.
- */
-function BlockAnchor(_props: Readonly<Pick<PageBlockProps, 'column' | 'blockId'>>) {
-    return null;
-}
-
-/** An extension block that replaces `assets` takes the place of the assets in the main-form card. */
-function isAssetsBlockReplaced() {
-    return getDashboardPageBlocks(pageId).some(
-        block => block.location.position.blockId === 'assets' && block.location.position.order === 'replace',
-    );
-}
 
 type PriceInput = NonNullable<VariablesOf<typeof updateProductVariantDocument>['input']['prices']>[number];
 
@@ -670,28 +653,31 @@ function ProductVariantDetailPage() {
                             render={({ field }) => <Input {...field} />}
                         />
                     </DetailFormGrid>
-                    {!isAssetsBlockReplaced() && (
+                    <MainFormAssets>
                         <FieldSet>
                             <FieldLegend variant="label">
                                 <Trans>Assets</Trans>
                             </FieldLegend>
-                            <EntityAssets
-                                assets={entity?.assets}
-                                featuredAsset={entity?.featuredAsset}
-                                value={form.getValues()}
-                                onChange={value => {
-                                    form.setValue('featuredAssetId', value.featuredAssetId ?? undefined, {
-                                        shouldDirty: true,
-                                        shouldValidate: true,
-                                    });
-                                    form.setValue('assetIds', value.assetIds ?? undefined, {
-                                        shouldDirty: true,
-                                        shouldValidate: true,
-                                    });
-                                }}
-                            />
+                            {/* The thumbnails and the Add asset button stay in one column beside the featured asset. */}
+                            <div className="max-w-xl">
+                                <EntityAssets
+                                    assets={entity?.assets}
+                                    featuredAsset={entity?.featuredAsset}
+                                    value={form.getValues()}
+                                    onChange={value => {
+                                        form.setValue('featuredAssetId', value.featuredAssetId ?? undefined, {
+                                            shouldDirty: true,
+                                            shouldValidate: true,
+                                        });
+                                        form.setValue('assetIds', value.assetIds ?? undefined, {
+                                            shouldDirty: true,
+                                            shouldValidate: true,
+                                        });
+                                    }}
+                                />
+                            </div>
                         </FieldSet>
-                    )}
+                    </MainFormAssets>
                 </PageBlock>
                 <CustomFieldsPageBlock column="main" entityType="ProductVariant" control={form.control} />
 
@@ -936,7 +922,7 @@ function ProductVariantDetailPage() {
                     />
                 </PageBlock>
 
-                <BlockAnchor column="side" blockId="assets" />
+                <AssetsBlockAnchor column="side" blockId="assets" />
             </PageLayout>
         </Page>
     );
