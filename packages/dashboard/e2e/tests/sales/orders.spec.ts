@@ -740,8 +740,9 @@ test.describe('Orders', () => {
         await page.goto(`/orders/${orderId}/modify`);
         await expect(page.getByRole('heading', { name: 'Modify order' })).toBeVisible({ timeout: 10_000 });
 
-        // Click "Edit" on shipping address
-        const editButtons = page.getByRole('button', { name: 'Edit' });
+        // Click "Edit" on shipping address. Exact: the order line's "Edit custom fields"
+        // button comes first in the page.
+        const editButtons = page.getByRole('button', { name: 'Edit', exact: true });
         await editButtons.first().click();
 
         // The address selector popover opens — switch to the "New address" tab
