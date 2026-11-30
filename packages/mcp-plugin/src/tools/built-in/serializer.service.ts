@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { OrderAddress, PaymentMethodQuote, ShippingMethodQuote } from '@vendure/common/lib/generated-types';
 import { REDACTED_SECRET_PLACEHOLDER } from '@vendure/common/lib/shared-constants';
+import { getGraphQlInputName } from '@vendure/common/lib/shared-utils';
 import {
     Address,
     Asset,
@@ -411,13 +412,6 @@ export class McpToolSerializerService {
         };
     }
 
-    /**
-     * The custom fields the caller may read, by the rules of the GraphQL API: no `internal` fields,
-     * on the shop toolset only `public` ones, and only those whose `requiresPermission` the caller
-     * holds. A `secret` field is always redacted, so its value never reaches a language model. A
-     * relation is given by the ID it stores, as `<name>Id`. A list relation is left out, because the
-     * entity holds its IDs only when the relation is loaded. See #5656
-     */
     private readableCustomFields(
         ctx: RequestContext,
         entityName: keyof CustomFields,
@@ -439,7 +433,8 @@ export class McpToolSerializerService {
             }
             if (config.type === 'relation') {
                 if (config.list !== true) {
-                    readable[`${config.name}Id`] = values[`${config.name}Id`] ?? null;
+                    const idKey = getGraphQlInputName(config);
+                    readable[idKey] = values[idKey] ?? null;
                 }
                 continue;
             }
@@ -447,7 +442,6 @@ export class McpToolSerializerService {
             if (config.secret === true && value != null) {
                 readable[config.name] = REDACTED_SECRET_PLACEHOLDER;
             } else if (config.type === 'datetime') {
-                // ISO strings, like the other dates of a tool result.
                 readable[config.name] = Array.isArray(value)
                     ? value.map((date: Date) => this.isoDate(date))
                     : this.isoDate(value as Date | null);
