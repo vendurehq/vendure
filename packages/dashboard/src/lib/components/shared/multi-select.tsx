@@ -157,6 +157,7 @@ export function MultiSelect<T extends boolean>(props: MultiSelectProps<T>) {
                 onValueChange={next => onChange(next as T extends true ? string[] : string)}
                 itemToValue={item => item.value}
                 itemToLabel={item => item.display ?? item.label}
+                itemToString={item => item.label}
                 placeholder={placeholder}
                 className={className}
             />
