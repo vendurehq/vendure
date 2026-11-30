@@ -14,11 +14,13 @@ export {
     ManifestExtension,
     ManifestFieldMetadata,
     MergedManifestCommand,
+    PluginListDescriptor,
     RESERVED_FIELD_NAMES,
     RESERVED_PATH_ROOTS,
     extendManifestCommand,
     flagValueSyntax,
     mergeManifests,
+    pluginListViolation,
     readManifestFile,
     takesOptionalValue,
 } from './manifest';

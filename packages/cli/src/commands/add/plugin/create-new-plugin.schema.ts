@@ -19,5 +19,6 @@ export const input = z.object({
 export const output = z.object({
     plugin: z.string().describe('The name of the plugin class'),
     dir: z.string(),
+    addedTo: z.string().describe('The file whose plugin list the plugin was added to'),
     modifiedFiles: z.array(z.string()),
 });
