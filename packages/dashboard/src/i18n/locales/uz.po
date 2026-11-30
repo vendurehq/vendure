@@ -3844,6 +3844,7 @@ msgstr "{0, plural, one {# ta to'plam eng yuqori darajaga ko'chirilmoqda} other 
 msgid "Refund only partially completed"
 msgstr ""
 
+#: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 #: src/lib/components/data-input/relation-selector.tsx
 msgid "Remove {name}"
 msgstr ""

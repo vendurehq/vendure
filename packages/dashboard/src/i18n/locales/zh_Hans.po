@@ -3928,6 +3928,7 @@ msgstr "{0, plural, other {正在将 # 个集合移动到顶层}}"
 msgid "Refund only partially completed"
 msgstr ""
 
+#: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 #: src/lib/components/data-input/relation-selector.tsx
 msgid "Remove {name}"
 msgstr ""
