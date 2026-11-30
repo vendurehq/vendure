@@ -60,7 +60,6 @@ export function ProductOptionsTable({
                 <Button
                     render={<Link to={newOptionHref ?? './options/new'} search={linkSearch} />}
                     variant="outline"
-                    size="sm"
                 >
                     <PlusIcon />
                     <Trans>Add product option</Trans>

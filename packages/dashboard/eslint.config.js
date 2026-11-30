@@ -246,15 +246,16 @@ export default [{
 }, {
   // A Button that sets its own hover colour drifts from the design-system
   // variants. Pick the variant that matches the weight (ghost, outline,
-  // destructive-outline) instead. Size overrides (h-*, w-*, size-*) are not
-  // checked yet: about twenty files still resize Button (follow-up of OSS-1375).
-  // The ignored files are follow-ups too.
+  // destructive-outline) instead. Height, width, padding and text-size classes
+  // on Button or Toggle are the `size` prop's job: they drift from the control
+  // sizes the same way. w-full, w-fit, w-auto, min-w-0 and max-w-* place the
+  // button in its layout, so they stay. The one ignored file is a follow-up:
+  // it needs a dev-mode tone.
   files: ['src/**/*.tsx'],
   ignores: [
     'src/**/*.spec.tsx',
     'src/**/*.stories.tsx',
     'src/lib/components/ui/**',
-    'src/lib/components/data-input/custom-field-list-input.tsx',
     'src/lib/framework/layout-engine/dev-mode-button.tsx',
   ],
   plugins: {
@@ -269,6 +270,13 @@ export default [{
       ].map(selector => ({
         selector: `JSXOpeningElement[name.name='Button'] > JSXAttribute[name.name='className'] ${selector}`,
         message: 'Do not repaint Button with a hover colour. Use a design-system variant: ghost, outline or destructive-outline.',
+      })),
+      ...[
+        ['Literal', 'value'],
+        ['TemplateElement', 'value.raw'],
+      ].map(([node, text]) => ({
+        selector: `JSXOpeningElement[name.name=/^(Button|Toggle)$/] > JSXAttribute[name.name='className'] ${node}[${text}=/(^|[\\s:!])-?((h|size|min-h|max-h|p[xytblrse]?)-|(min-)?w-(?!(0|full|fit|auto)!?(\\s|$))|text-(3xs|2xs|xs|sm|base|lg|xl|[2-9]xl|\\[\\d))/]`,
+        message: 'Do not resize Button or Toggle with classes. Use the size prop (xs, sm, default, lg, icon-xs, icon-sm, icon, icon-lg).',
       })),
     ],
   },

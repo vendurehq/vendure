@@ -89,7 +89,7 @@ export function CountrySelector(props: CountrySelectorProps) {
             <ComboboxPrimitive.Trigger
                 ref={anchor}
                 aria-labelledby={labelId}
-                render={<Button variant="outline" size="sm" type="button" />}
+                render={<Button variant="outline" type="button" />}
             >
                 <Plus />
                 <span id={labelId}>{props.label ?? <Trans>Select country</Trans>}</span>
