@@ -15,6 +15,7 @@ import {
     insertWithReflow,
     tidyLayouts,
 } from '@/vdb/components/ui/grid-layout.js';
+import { Spinner } from '@/vdb/components/ui/spinner.js';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/vdb/components/ui/tooltip.js';
 import {
     buildInitialWidgetState,
@@ -425,7 +426,7 @@ function DashboardPage() {
                     ) : (
                         <ButtonGroup>
                             <Button variant="outline" onClick={refresh} disabled={isRefreshing}>
-                                <RefreshCw className={isRefreshing ? 'animate-rotate' : undefined} />
+                                {isRefreshing ? <Spinner /> : <RefreshCw />}
                                 <Trans>Refresh</Trans>
                             </Button>
                             <Tooltip>

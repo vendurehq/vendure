@@ -1,4 +1,5 @@
 import { Button } from '@/vdb/components/ui/button.js';
+import { Spinner } from '@/vdb/components/ui/spinner.js';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/vdb/components/ui/tooltip.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { RefreshCw } from 'lucide-react';
@@ -47,7 +48,7 @@ export function RefreshButton({
                         aria-label={t`Refresh data`}
                     />
                 }>
-                    <RefreshCw className={delayedLoading ? 'animate-rotate' : ''} />
+                    {delayedLoading ? <Spinner /> : <RefreshCw />}
             </TooltipTrigger>
             <TooltipContent>
                 <Trans>Refresh data</Trans>

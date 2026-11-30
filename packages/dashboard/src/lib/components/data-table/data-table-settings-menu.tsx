@@ -11,6 +11,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '../ui/dropdown-menu.js';
+import { Spinner } from '../ui/spinner.js';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip.js';
 import { DataTableColumnControls } from './data-table-view-options.js';
 
@@ -71,7 +72,7 @@ export function DataTableSettingsMenu<TData>({
                 {onRefresh && (
                     <>
                         <DropdownMenuItem onClick={onRefresh} data-testid="dt-refresh-button">
-                            <RefreshCw className={isLoading ? 'animate-rotate' : ''} />
+                            {isLoading ? <Spinner /> : <RefreshCw />}
                             <Trans>Refresh</Trans>
                         </DropdownMenuItem>
                         {showColumnControls && <DropdownMenuSeparator />}
