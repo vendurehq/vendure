@@ -1,4 +1,5 @@
 import { DateRangePicker } from '@/vdb/components/date-range-picker.js';
+import { RefreshIcon } from '@/vdb/components/shared/refresh-icon.js';
 import { ButtonGroup } from '@/vdb/components/ui/button-group.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import {
@@ -52,7 +53,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute } from '@tanstack/react-router';
 import { endOfDay, startOfMonth } from 'date-fns';
 import { z } from '@/vdb/lib/zod.js';
-import { PlusIcon, RefreshCw, Sparkles, SquarePen, XIcon } from 'lucide-react';
+import { PlusIcon, Sparkles, SquarePen, XIcon } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { SetupChecklist, useSetupChecklist } from './components/setup-checklist.js';
@@ -424,8 +425,13 @@ function DashboardPage() {
                         </ButtonGroup>
                     ) : (
                         <ButtonGroup>
-                            <Button variant="outline" onClick={refresh} disabled={isRefreshing}>
-                                <RefreshCw className={isRefreshing ? 'animate-rotate' : undefined} />
+                            <Button
+                                variant="outline"
+                                onClick={refresh}
+                                disabled={isRefreshing}
+                                aria-busy={isRefreshing}
+                            >
+                                <RefreshIcon spinning={isRefreshing} />
                                 <Trans>Refresh</Trans>
                             </Button>
                             <Tooltip>
