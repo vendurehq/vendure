@@ -1996,8 +1996,8 @@ msgstr "Conceptbestelling verwijderen"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
-msgid "Catalog"
-msgstr "Catalogus"
+#~ msgid "Catalog"
+#~ msgstr "Catalogus"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
@@ -6685,8 +6685,8 @@ msgstr "Variant succesvol verwijderd"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
-msgid "Sales"
-msgstr "Verkopen"
+#~ msgid "Sales"
+#~ msgstr "Verkopen"
 
 #: src/lib/components/data-table/data-table-bulk-actions.tsx
 msgid "{selectedCount} selected"
@@ -8534,3 +8534,7 @@ msgstr "API Key succesvol bijgewerkt"
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "These languages will be available for all channels to use"
 msgstr "Deze talen zijn beschikbaar voor alle kanalen"
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "Show {title} pages"
+msgstr ""

@@ -1992,8 +1992,8 @@ msgstr "Smazat koncept objednávky"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
-msgid "Catalog"
-msgstr "Katalog"
+#~ msgid "Catalog"
+#~ msgstr "Katalog"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
@@ -6690,8 +6690,8 @@ msgstr "Varianta úspěšně smazána"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
-msgid "Sales"
-msgstr "Prodej"
+#~ msgid "Sales"
+#~ msgstr "Prodej"
 
 #: src/lib/components/data-table/data-table-bulk-actions.tsx
 msgid "{selectedCount} selected"
@@ -8539,3 +8539,7 @@ msgstr "API key úspěšně aktualizován"
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "These languages will be available for all channels to use"
 msgstr "Tyto jazyky budou k dispozici pro všechny kanály"
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "Show {title} pages"
+msgstr ""

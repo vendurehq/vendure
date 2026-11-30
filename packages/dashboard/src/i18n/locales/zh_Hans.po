@@ -1992,8 +1992,8 @@ msgstr "删除草稿订单"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
-msgid "Catalog"
-msgstr "目录"
+#~ msgid "Catalog"
+#~ msgstr "目录"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
@@ -6690,8 +6690,8 @@ msgstr "变体已成功删除"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
-msgid "Sales"
-msgstr "销售"
+#~ msgid "Sales"
+#~ msgstr "销售"
 
 #: src/lib/components/data-table/data-table-bulk-actions.tsx
 msgid "{selectedCount} selected"
@@ -8539,3 +8539,7 @@ msgstr "API Key 更新成功"
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "These languages will be available for all channels to use"
 msgstr "这些语言将可供所有渠道使用"
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "Show {title} pages"
+msgstr ""
