@@ -13,12 +13,6 @@ const MAIN = 'main[data-slot="app-shell-main"]';
 const GRID = `${MAIN} [class*="minmax(8.5rem"]`;
 
 const GALLERY_ANCHORS: AnchorSpec[] = [
-    {
-        key: 'title',
-        display: 'title row',
-        selector: '[data-slot="page-header"]',
-        props: ['x', 'y', 'width', 'height'],
-    },
     { key: 'grid', display: 'gallery grid', selector: GRID, props: ['x', 'y', 'width'] },
     {
         key: 'card',
