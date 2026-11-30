@@ -2552,7 +2552,9 @@ describe('Orders resolver', () => {
             const expectedSubTotal =
                 staleOrder.lines.reduce((sum, l) => sum + l.proratedLinePrice, 0) + 200 - 500;
             expect(updatedOrder.surcharges.length).toBe(2);
-            expect(updatedOrder.subTotal).toBe(expectedSubTotal);
+            // Spike A (OSS-1605): since v4 the subTotal is the lines only and surcharges have their
+            // own total (RFC 6.1). The two together are the v3 subTotal.
+            expect(updatedOrder.subTotal + updatedOrder.surchargeTotal).toBe(expectedSubTotal);
 
             // The row is deleted before the Order is repriced, so the reload does not bring the
             // removed Surcharge back into the totals.
@@ -2563,7 +2565,7 @@ describe('Orders resolver', () => {
                 loyaltyDiscount.id,
             );
             expect(afterRemoval.surcharges.map(s => s.description)).toEqual(['Gift wrap']);
-            expect(afterRemoval.subTotal).toBe(expectedSubTotal + 500);
+            expect(afterRemoval.subTotal + afterRemoval.surchargeTotal).toBe(expectedSubTotal + 500);
         });
 
         // https://github.com/vendurehq/vendure/issues/5332
@@ -2613,8 +2615,10 @@ describe('Orders resolver', () => {
             const persisted = await server.app.get(OrderService).findOne(ctx, internalOrderId);
             expect(persisted!.surcharges.map(s => s.listPrice)).toEqual([-500]);
             const expectedSubTotal = persisted!.lines.reduce((sum, l) => sum + l.proratedLinePrice, 0) - 500;
-            expect(persisted!.subTotal).toBe(expectedSubTotal);
-            expect(adjustOrderLine.subTotal).toBe(expectedSubTotal);
+            // Spike A (OSS-1605): since v4 the subTotal is the lines only (RFC 6.1)
+            expect(persisted!.subTotal + persisted!.surchargeTotal).toBe(expectedSubTotal);
+            expect(persisted!.surchargeTotal).toBe(-500);
+            expect(adjustOrderLine.subTotal).toBe(expectedSubTotal + 500);
         });
     });
 

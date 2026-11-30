@@ -274,14 +274,15 @@ describe('Multi-vendor order promotions', () => {
 
         expect(bobs.discounts.map(d => d.description)).toEqual(['bobs 10% off']);
         // The discount must be calculated against Bob's own seller Order, not the aggregate
-        // Order. Bob's lines total 155880 with tax; the discount is less than a flat 10% of that
-        // because the order_percentage_discount action is applied against subTotalWithTax, which
-        // also carries the multivendor plugin's negative platform fee surcharge.
-        expect(bobs.discounts[0].amountWithTax).toBe(-13897);
-        expect(bobs.discounts[0].amount).toBe(-11581);
+        // Order. Bob's lines total 155880 with tax.
+        // Spike A (OSS-1605): since v4 the subTotal is the lines only (RFC 6.1), so the
+        // order_percentage_discount action no longer sees the multivendor plugin's negative
+        // platform fee surcharge, and the discount is a flat 10% of the lines (v3: -13897/-11581).
+        expect(bobs.discounts[0].amountWithTax).toBe(-15588);
+        expect(bobs.discounts[0].amount).toBe(-12990);
         // The discount lands on Bob's own lines.
         const bobsLine = bobs.lines[0];
-        expect(bobsLine.linePriceWithTax - bobsLine.proratedLinePriceWithTax).toBe(13897);
+        expect(bobsLine.linePriceWithTax - bobsLine.proratedLinePriceWithTax).toBe(15588);
         // Alice's Channel has no Promotion assigned, so her seller Order must have none.
         expect(alices.discounts).toEqual([]);
     });

@@ -8,6 +8,7 @@ import {
     RefundOrderInput,
     ShippingMethodSelectionInput,
 } from '@vendure/common/lib/generated-types';
+import { omit } from '@vendure/common/lib/omit';
 import { ID } from '@vendure/common/lib/shared-types';
 import { getGraphQlInputName, summate } from '@vendure/common/lib/shared-utils';
 import { In, IsNull } from 'typeorm';
@@ -42,12 +43,12 @@ import { CustomFieldConfig } from '../../../config/custom-field/custom-field-typ
 import { findOptionsArrayToObject } from '../../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { VendureEntity } from '../../../entity/base/base.entity';
-import { Order } from '../../../entity/order/order.entity';
-import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { CancellationLine } from '../../../entity/order-line-reference/cancellation-line.entity';
 import { FulfillmentLine } from '../../../entity/order-line-reference/fulfillment-line.entity';
 import { OrderModificationLine } from '../../../entity/order-line-reference/order-modification-line.entity';
+import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { OrderModification } from '../../../entity/order-modification/order-modification.entity';
+import { Order } from '../../../entity/order/order.entity';
 import { Payment } from '../../../entity/payment/payment.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Promotion } from '../../../entity/promotion/promotion.entity';
@@ -72,9 +73,7 @@ import { CustomFieldRelationService } from '../custom-field-relation/custom-fiel
 import { OrderCalculator } from '../order-calculator/order-calculator';
 import { OrderPricingRunner } from '../order-pricing/order-pricing-runner';
 import {
-    findShippingOption,
     SelectedShippingLine,
-    setShippingLineOption,
     ShippingCalculator,
     shippingSelectionsKept,
     toShippingMethodSelections,
@@ -85,7 +84,7 @@ import { changesCouponCodes } from '../utils/modify-order-changes';
 import { getOrderChannelContext } from '../utils/order-channel-context';
 import { getOrdersFromLines, orderLinesAreAllCancelled } from '../utils/order-utils';
 import { patchEntity } from '../utils/patch-entity';
-import { trackSurchargeTaxLines } from '../utils/save-surcharge-tax-lines';
+import { saveSurchargePrices } from '../utils/save-surcharge-tax-lines';
 import { OrderLinePriceEntry, setOrderLinePrices } from '../utils/set-order-line-price';
 
 import { addShippingCancellationAdjustment } from './add-shipping-cancellation-adjustment';
@@ -394,27 +393,27 @@ export class OrderModifier {
         );
         await this.stockMovementService.createCancellationsForOrderLines(ctx, fulfilledLines);
         await this.stockMovementService.createReleasesForOrderLines(ctx, allocatedLines);
+        const pendingCancellationLines: Array<{
+            orderLineId: ID;
+            quantity: number;
+            priceBefore: number;
+            priceWithTaxBefore: number;
+        }> = [];
         for (const line of lineInputs) {
             const orderLine = fullOrder.lines.find(l => idsAreEqual(l.id, line.orderLineId));
             if (orderLine) {
                 // A partial cancellation bypasses `OrderCalculator` recalculation entirely, so the
                 // `PROMOTION` adjustments are rescaled here to preserve the invariant that they are
                 // stored scaled to the current quantity.
-                const priceBefore = orderLine.proratedLinePrice;
-                const priceWithTaxBefore = orderLine.proratedLinePriceWithTax;
-                orderLine.setQuantityRescalingAdjustments(orderLine.quantity - line.quantity);
                 if (line.quantity > 0) {
-                    // Records what the cancelled units were worth, so that their refund does not
-                    // change if the remaining units are repriced later.
-                    await this.connection.getRepository(ctx, CancellationLine).save(
-                        new CancellationLine({
-                            orderLineId: orderLine.id,
-                            quantity: line.quantity,
-                            price: priceBefore - orderLine.proratedLinePrice,
-                            priceWithTax: priceWithTaxBefore - orderLine.proratedLinePriceWithTax,
-                        }),
-                    );
+                    pendingCancellationLines.push({
+                        orderLineId: orderLine.id,
+                        quantity: line.quantity,
+                        priceBefore: orderLine.proratedLinePrice,
+                        priceWithTaxBefore: orderLine.proratedLinePriceWithTax,
+                    });
                 }
+                orderLine.setQuantityRescalingAdjustments(orderLine.quantity - line.quantity);
                 await this.connection.getRepository(ctx, OrderLine).update(line.orderLineId, {
                     quantity: orderLine.quantity,
                     adjustments: orderLine.adjustments,
@@ -434,9 +433,37 @@ export class OrderModifier {
                 await this.connection.getRepository(ctx, ShippingLine).save(shippingLine, { reload: false });
             }
         }
-        // Update totals after cancellation
-        this.orderCalculator.calculateOrderTotals(orderWithLines);
-        await this.connection.getRepository(ctx, Order).save(orderWithLines, { reload: false });
+        // Price the Order again after the cancellation. The promotions, the shipping and the paid tax
+        // rates are kept: only the quantities changed.
+        await this.orderPricingRunner.priceOrder(ctx, orderWithLines, {
+            changedLineIds: [],
+            priceLines: false,
+            reason: 'recalculation',
+            options: { freezePromotions: true, recalculateShipping: false },
+            promotions: [],
+        });
+        await this.connection
+            .getRepository(ctx, Order)
+            .save(omit(orderWithLines, ['lines', 'shippingLines', 'surcharges']), { reload: false });
+        await this.connection.getRepository(ctx, OrderLine).save(orderWithLines.lines, { reload: false });
+        await this.connection
+            .getRepository(ctx, ShippingLine)
+            .save(orderWithLines.shippingLines, { reload: false });
+        await saveSurchargePrices(ctx, this.connection, orderWithLines.surcharges);
+        // Records what the cancelled units were worth: the stored prorated value before the
+        // cancellation minus the one after, so that the cancelled and remaining units together are
+        // what was paid, and their refund does not change if the remaining units are repriced later.
+        for (const pending of pendingCancellationLines) {
+            const repriced = orderWithLines.lines.find(l => idsAreEqual(l.id, pending.orderLineId));
+            await this.connection.getRepository(ctx, CancellationLine).save(
+                new CancellationLine({
+                    orderLineId: pending.orderLineId,
+                    quantity: pending.quantity,
+                    price: pending.priceBefore - (repriced?.proratedLinePrice ?? 0),
+                    priceWithTax: pending.priceWithTaxBefore - (repriced?.proratedLinePriceWithTax ?? 0),
+                }),
+            );
+        }
 
         await this.historyService.createHistoryEntryForOrder({
             ctx,
@@ -771,40 +798,32 @@ export class OrderModifier {
             // non-nullable `Promotion.name`.
             order.promotions = activePromotionsPre;
         }
-        const saveSurchargeTaxLines = trackSurchargeTaxLines(order.surcharges);
-        // v4 pricing, spike A shadow mode. The lines were priced above, so the pipeline's line
-        // price step has nothing to do.
-        const pricingWorkingCopy = this.orderPricingRunner.createWorkingCopy(order);
-        await this.orderCalculator.applyPriceAdjustments(ctx, order, promotions, updatedOrderLines, {
+        // v4 pricing (RFC OSS-1571, 6.2). The lines were priced above, so step 1 is skipped. The
+        // changed lines are rated again; the other lines keep the rates they were paid with,
+        // unless `recalculateTax` is set.
+        const pricingOptions = {
             recalculateShipping: input.options?.recalculateShipping,
             freezePromotions,
             recalculateTax: input.options?.recalculateTax ?? undefined,
-        });
-        if (shippingMethodsSet) {
-            const shippingError = await this.priceSelectedShippingLines(
-                ctx,
-                order,
-                promotions,
-                shippingMethodsSet,
-                input.options?.recalculateShipping !== false,
-                freezePromotions,
-            );
-            if (shippingError) {
-                return shippingError;
-            }
-        }
-        await this.orderPricingRunner.runShadow(ctx, order, {
-            workingCopy: pricingWorkingCopy,
-            changedLineIds: [],
+        };
+        const pricingResult = await this.orderPricingRunner.priceOrder(ctx, order, {
+            changedLineIds: updatedOrderLines.map(line => line.id),
+            priceLines: false,
             shippingSelectionChanged: !!shippingMethodsSet,
             reason: 'modification',
-            options: {
-                recalculateShipping: input.options?.recalculateShipping,
-                freezePromotions,
-                recalculateTax: input.options?.recalculateTax ?? undefined,
-            },
+            options: pricingOptions,
             promotions,
         });
+        if (shippingMethodsSet) {
+            // The resolver rolls the modification back on this error.
+            const shippingRecalculated = input.options?.recalculateShipping !== false;
+            const refused = shippingRecalculated
+                ? !shippingMethodsSet.selectionKept(order.shippingLines)
+                : (pricingResult.problems ?? []).some(problem => problem.shippingLineId != null);
+            if (refused) {
+                return new IneligibleShippingMethodError();
+            }
+        }
         await this.promotionService.runPromotionSideEffects(ctx, order, activePromotionsPre);
         await this.connection.getRepository(ctx, OrderLine).save(order.lines, { reload: false });
         const orderCustomFields = (input as any).customFields;
@@ -857,7 +876,7 @@ export class OrderModifier {
             .save(modification);
         await this.connection.getRepository(ctx, Order).save(order);
         await this.connection.getRepository(ctx, ShippingLine).save(order.shippingLines, { reload: false });
-        await saveSurchargeTaxLines(ctx, this.connection);
+        await saveSurchargePrices(ctx, this.connection, order.surcharges);
         await this.eventBus.publish(new OrderEvent(ctx, order, 'updated', input));
         return { order, modification: createdModification, promotionsFrozen: freezePromotions };
     }
@@ -952,51 +971,6 @@ export class OrderModifier {
             selectionKept: pricedShippingLines =>
                 shippingSelectionsKept(selections, selectedLines, pricedShippingLines),
         };
-    }
-
-    /**
-     * Prices the ShippingLines just set by modifyOrder. When shipping was recalculated, applyShipping()
-     * has priced them already, but falls back to another option or method when the chosen option is
-     * not offered, which is refused here; the resolver then rolls the modification back. When it was not
-     * recalculated, they are priced now, and their shipping promotions applied again to the new price.
-     */
-    private async priceSelectedShippingLines(
-        ctx: RequestContext,
-        order: Order,
-        promotions: Promotion[],
-        shippingMethodsSet: SetShippingMethodsResult,
-        shippingRecalculated: boolean,
-        freezePromotions: boolean,
-    ): Promise<IneligibleShippingMethodError | undefined> {
-        if (shippingRecalculated) {
-            return shippingMethodsSet.selectionKept(order.shippingLines)
-                ? undefined
-                : new IneligibleShippingMethodError();
-        }
-        for (const shippingLine of order.shippingLines) {
-            // A ShippingLine without OrderLines is removed when the Order is next recalculated, and is not
-            // a refusal, as in shippingSelectionsKept()
-            if (!order.lines.some(line => idsAreEqual(line.shippingLineId, shippingLine.id))) {
-                continue;
-            }
-            // The eligibility was checked on the Order before the modification, so check it again on the
-            // modified Order
-            if (!(await shippingLine.shippingMethod.test(ctx, order))) {
-                return new IneligibleShippingMethodError();
-            }
-            const quotes = await shippingLine.shippingMethod.applyQuotes(ctx, order);
-            const result = findShippingOption(quotes, shippingLine.shippingOptionCode);
-            if (!result) {
-                return new IneligibleShippingMethodError();
-            }
-            setShippingLineOption(shippingLine, shippingLine.shippingMethod, result);
-        }
-        if (freezePromotions) {
-            this.orderCalculator.capShippingDiscounts(order);
-            this.orderCalculator.calculateOrderTotals(order);
-        } else {
-            await this.orderCalculator.reapplyShippingPromotions(ctx, order, promotions);
-        }
     }
 
     /**

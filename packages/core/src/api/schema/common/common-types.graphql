@@ -32,12 +32,14 @@ type TaxLine {
     description: String!
     taxRate: Float!
     """
-    The absolute tax of the whole item (OrderLine, ShippingLine or Surcharge) for this TaxLine, when
-    the TaxLineCalculationStrategy provides it, for example from an ERP. The item's tax then equals
-    this amount rather than being derived from the rate. After a partial cancellation it is the tax
-    of the remaining units. Null when the tax is derived from the rate.
+    The tax of the whole item (OrderLine, ShippingLine or Surcharge) for this TaxLine. Authoritative:
+    the item's tax lines add up to its gross minus its net value. `taxRate` is the nominal rate, for
+    display. Set on every stored tax line since v4. (Spike A: nullable until the internal rate-only
+    TaxLine type is split from the stored one; RFC 6.1 makes it non-null.)
     """
     amount: Money
+    "The tax code of an ERP or tax engine, if it sets one. The tax summary groups by it."
+    code: String
 }
 
 type ConfigArg {

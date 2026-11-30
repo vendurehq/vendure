@@ -329,70 +329,124 @@ export function validateOrderPriceSnapshot(snapshot: OrderPriceSnapshot): OrderP
 
 /**
  * @description
- * Writes a validated snapshot to the persisted Order and its parts, matched by ID. Returns the
- * IDs of parts that exist on only one side.
+ * Copies the pricing inputs that the pipeline updates on the working copy back to the persisted
+ * Order: the line list prices (step 1), the tax rates of the lines, the shipping methods and
+ * options (step 4), the tax target and the currency. Shipping lines the pipeline dropped are
+ * dropped from `order.shippingLines` too. Parts are matched by ID, or by position when the Order
+ * isn't persisted (OrderTestingService).
+ */
+export function applyWorkingCopyInputs(order: Order, copy: Order) {
+    order.currencyCode = copy.currencyCode;
+    order.taxZoneId = copy.taxZoneId;
+    order.taxCountryCode = copy.taxCountryCode;
+    (order.lines ?? []).forEach((line, i) => {
+        const source = matchPart(copy.lines, line, i);
+        if (!source) {
+            return;
+        }
+        line.listPrice = source.listPrice;
+        line.listPriceIncludesTax = source.listPriceIncludesTax;
+        line.initialListPrice = source.initialListPrice;
+        line.quotedLinePrice = source.quotedLinePrice;
+        line.quotedQuantity = source.quotedQuantity;
+    });
+    const kept: typeof order.shippingLines = [];
+    (order.shippingLines ?? []).forEach((shippingLine, i) => {
+        const source = matchPart(copy.shippingLines, shippingLine, i);
+        if (!source) {
+            return;
+        }
+        shippingLine.shippingMethod = source.shippingMethod;
+        shippingLine.shippingMethodId = source.shippingMethodId;
+        shippingLine.listPrice = source.listPrice;
+        shippingLine.listPriceIncludesTax = source.listPriceIncludesTax;
+        shippingLine.shippingOptionCode = source.shippingOptionCode;
+        shippingLine.shippingOptionName = source.shippingOptionName;
+        kept.push(shippingLine);
+    });
+    order.shippingLines = kept;
+}
+
+function matchPart<T extends { id: ID }>(
+    items: T[] | undefined,
+    part: { id: ID },
+    index: number,
+): T | undefined {
+    if (part.id == null) {
+        return items?.[index];
+    }
+    return (items ?? []).find(item => idsAreEqual(item.id, part.id));
+}
+
+/**
+ * @description
+ * Writes a validated snapshot to the Order and its parts. Returns the parts of the snapshot that
+ * have no counterpart on the Order.
  */
 export function writeSnapshotToOrder(order: Order, snapshot: OrderPriceSnapshot): string[] {
     const unmatched: string[] = [];
-    const find = <T extends { id: ID }>(items: T[] | undefined, id: ID | undefined) =>
-        id == null ? undefined : (items ?? []).find(item => idsAreEqual(item.id, id));
-    for (const ls of snapshot.lines) {
-        const line = find(order.lines, ls.orderLineId);
+    const byIdOrIndex = <T extends { id: ID }>(items: T[] | undefined, id: ID | undefined, index: number) =>
+        id == null ? items?.[index] : (items ?? []).find(item => idsAreEqual(item.id, id));
+    snapshot.lines.forEach((ls, i) => {
+        const line = byIdOrIndex(order.lines, ls.orderLineId, i);
         if (!line) {
             unmatched.push(`OrderLine:${String(ls.orderLineId)}`);
-            continue;
+            return;
         }
-        line.snapshotLinePrice = ls.linePrice;
-        line.snapshotLinePriceWithTax = ls.linePriceWithTax;
-        line.snapshotDiscountedLinePrice = ls.discountedLinePrice;
-        line.snapshotDiscountedLinePriceWithTax = ls.discountedLinePriceWithTax;
-        line.snapshotProratedLinePrice = ls.proratedLinePrice;
-        line.snapshotProratedLinePriceWithTax = ls.proratedLinePriceWithTax;
-        line.snapshotUnitPrice = ls.unitPrice;
-        line.snapshotUnitPriceWithTax = ls.unitPriceWithTax;
-        line.snapshotDiscountedUnitPrice = ls.discountedUnitPrice;
-        line.snapshotDiscountedUnitPriceWithTax = ls.discountedUnitPriceWithTax;
-        line.snapshotProratedUnitPrice = ls.proratedUnitPrice;
-        line.snapshotProratedUnitPriceWithTax = ls.proratedUnitPriceWithTax;
-        line.snapshotAdjustments = ls.adjustments;
+        line.linePrice = ls.linePrice;
+        line.linePriceWithTax = ls.linePriceWithTax;
+        line.discountedLinePrice = ls.discountedLinePrice;
+        line.discountedLinePriceWithTax = ls.discountedLinePriceWithTax;
+        line.proratedLinePrice = ls.proratedLinePrice;
+        line.proratedLinePriceWithTax = ls.proratedLinePriceWithTax;
+        line.unitPrice = ls.unitPrice;
+        line.unitPriceWithTax = ls.unitPriceWithTax;
+        line.discountedUnitPrice = ls.discountedUnitPrice;
+        line.discountedUnitPriceWithTax = ls.discountedUnitPriceWithTax;
+        line.proratedUnitPrice = ls.proratedUnitPrice;
+        line.proratedUnitPriceWithTax = ls.proratedUnitPriceWithTax;
+        line.unitPriceChangeSinceAdded = ls.unitPriceChangeSinceAdded ?? 0;
+        line.unitPriceWithTaxChangeSinceAdded = ls.unitPriceWithTaxChangeSinceAdded ?? 0;
+        line.adjustments = ls.adjustments;
         line.charges = ls.charges;
-        line.snapshotTaxLines = ls.taxLines;
-    }
-    for (const ss of snapshot.shippingLines) {
-        const shippingLine = find(order.shippingLines, ss.shippingLineId);
+        line.taxLines = ls.taxLines;
+    });
+    snapshot.shippingLines.forEach((ss, i) => {
+        const shippingLine = byIdOrIndex(order.shippingLines, ss.shippingLineId, i);
         if (!shippingLine) {
             unmatched.push(`ShippingLine:${String(ss.shippingLineId)}`);
-            continue;
+            return;
         }
-        shippingLine.snapshotPrice = ss.price;
-        shippingLine.snapshotPriceWithTax = ss.priceWithTax;
-        shippingLine.snapshotDiscountedPrice = ss.discountedPrice;
-        shippingLine.snapshotDiscountedPriceWithTax = ss.discountedPriceWithTax;
-        shippingLine.snapshotAdjustments = ss.discounts;
+        shippingLine.price = ss.price;
+        shippingLine.priceWithTax = ss.priceWithTax;
+        shippingLine.discountedPrice = ss.discountedPrice;
+        shippingLine.discountedPriceWithTax = ss.discountedPriceWithTax;
+        shippingLine.adjustments = ss.discounts;
         shippingLine.charges = [];
-        shippingLine.snapshotTaxLines = ss.taxLines;
-    }
-    for (const sur of snapshot.surcharges) {
-        const surcharge = find(order.surcharges, sur.surchargeId);
+        shippingLine.taxLines = ss.taxLines;
+    });
+    snapshot.surcharges.forEach((sur, i) => {
+        const surcharge = byIdOrIndex(order.surcharges, sur.surchargeId, i);
         if (!surcharge) {
             unmatched.push(`Surcharge:${String(sur.surchargeId ?? sur.sku)}`);
-            continue;
+            return;
         }
         surcharge.type = sur.type;
-        surcharge.snapshotPrice = sur.price;
-        surcharge.snapshotPriceWithTax = sur.priceWithTax;
-        surcharge.snapshotTaxLines = sur.taxLines;
-    }
-    order.snapshotSubTotal = snapshot.subTotal;
-    order.snapshotSubTotalWithTax = snapshot.subTotalWithTax;
+        surcharge.price = sur.price;
+        surcharge.priceWithTax = sur.priceWithTax;
+        surcharge.taxLines = sur.taxLines;
+    });
+    order.subTotal = snapshot.subTotal;
+    order.subTotalWithTax = snapshot.subTotalWithTax;
     order.surchargeTotal = snapshot.surchargeTotal;
     order.surchargeTotalWithTax = snapshot.surchargeTotalWithTax;
-    order.snapshotShipping = snapshot.shipping;
-    order.snapshotShippingWithTax = snapshot.shippingWithTax;
-    order.snapshotTotal = snapshot.total;
-    order.snapshotTotalWithTax = snapshot.totalWithTax;
+    order.shipping = snapshot.shipping;
+    order.shippingWithTax = snapshot.shippingWithTax;
+    order.total = snapshot.total;
+    order.totalWithTax = snapshot.totalWithTax;
     order.pricingStatus = snapshot.status;
     order.pricingMeta = snapshot.meta ?? null;
-    order.snapshotTaxSummary = snapshot.taxSummary;
+    order.taxSummary = snapshot.taxSummary;
+    order.promotions = snapshot.promotions;
     return unmatched;
 }

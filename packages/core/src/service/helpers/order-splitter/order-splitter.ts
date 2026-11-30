@@ -72,6 +72,12 @@ export class OrderSplitter {
                     billingAddress: order.billingAddress,
                     subTotal: 0,
                     subTotalWithTax: 0,
+                    surchargeTotal: 0,
+                    surchargeTotalWithTax: 0,
+                    total: 0,
+                    totalWithTax: 0,
+                    pricingStatus: 'final',
+                    taxSummary: [],
                     currencyCode: order.currencyCode,
                 }),
             );

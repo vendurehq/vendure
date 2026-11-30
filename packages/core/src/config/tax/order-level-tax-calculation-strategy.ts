@@ -45,7 +45,7 @@ interface TaxGroup {
  */
 export class OrderLevelTaxCalculationStrategy implements OrderTaxCalculationStrategy {
     calculateOrderTotals(order: Order): OrderTotalsResult {
-        const { subTotal, subTotalGroups, shipping, shippingGroups } = this.groupOrder(order);
+        const { subTotal, subTotalGroups, shipping, shippingGroups } = this.groupOrder(order, false);
 
         let subTotalTax = 0;
         for (const [, group] of subTotalGroups) {
@@ -93,7 +93,7 @@ export class OrderLevelTaxCalculationStrategy implements OrderTaxCalculationStra
         return taxSummary;
     }
 
-    private groupOrder(order: Order) {
+    private groupOrder(order: Order, includeSurcharges = true) {
         let subTotal = 0;
         let shipping = 0;
         const subTotalGroups = new Map<string, TaxGroup>();
@@ -108,7 +108,7 @@ export class OrderLevelTaxCalculationStrategy implements OrderTaxCalculationStra
                 line.proratedLineTax,
             );
         }
-        for (const surcharge of order.surcharges ?? []) {
+        for (const surcharge of includeSurcharges ? (order.surcharges ?? []) : []) {
             subTotal += surcharge.price;
             this.accumulateIntoGroups(
                 subTotalGroups,

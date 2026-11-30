@@ -19,7 +19,7 @@ import { ProductVariant } from '../../entity/product-variant/product-variant.ent
 import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
 import { ShippingMethod } from '../../entity/shipping-method/shipping-method.entity';
 import { ConfigArgService } from '../helpers/config-arg/config-arg.service';
-import { OrderCalculator } from '../helpers/order-calculator/order-calculator';
+import { OrderPricingRunner } from '../helpers/order-pricing/order-pricing-runner';
 import { ProductPriceApplicator } from '../helpers/product-price-applicator/product-price-applicator';
 import {
     ShippingCalculator,
@@ -41,7 +41,7 @@ import { setOrderLinePrices } from '../helpers/utils/set-order-line-price';
 export class OrderTestingService {
     constructor(
         private connection: TransactionalConnection,
-        private orderCalculator: OrderCalculator,
+        private orderPricingRunner: OrderPricingRunner,
         private shippingCalculator: ShippingCalculator,
         private configArgService: ConfigArgService,
         private configService: ConfigService,
@@ -143,7 +143,15 @@ export class OrderTestingService {
                 adjustments: [],
             }),
         ];
-        await this.orderCalculator.applyPriceAdjustments(ctx, mockOrder, []);
+        // The lines were priced above, so step 1 is skipped. The mock Order has no IDs: the
+        // runner matches its parts by position.
+        await this.orderPricingRunner.priceOrder(ctx, mockOrder, {
+            changedLineIds: [],
+            priceLines: false,
+            reason: 'recalculation',
+            options: {},
+            promotions: [],
+        });
         return mockOrder;
     }
 }

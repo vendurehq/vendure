@@ -4,22 +4,23 @@ import { Surcharge } from '../../../entity/surcharge/surcharge.entity';
 
 /**
  * @description
- * Takes a snapshot of the TaxLines of the given Surcharges, and returns a function that saves the
- * TaxLines of those that changed since. The OrderCalculator can give a Surcharge absolute tax
- * amounts from the TaxLineCalculationStrategy, and those have to be stored with the Surcharge,
- * which is not saved together with the Order.
+ * Saves the priced values of the given Surcharges: the price, the tax lines with their amounts and
+ * the type. Surcharges are not saved together with the Order, so pricing stores them here.
  */
-export function trackSurchargeTaxLines(surcharges: Surcharge[] | undefined) {
-    const before = new Map(
-        (surcharges ?? []).map(surcharge => [surcharge, JSON.stringify(surcharge.taxLines)]),
-    );
-    return async (ctx: RequestContext, connection: TransactionalConnection) => {
-        for (const [surcharge, taxLines] of before) {
-            if (surcharge.id != null && JSON.stringify(surcharge.taxLines) !== taxLines) {
-                await connection
-                    .getRepository(ctx, Surcharge)
-                    .update(surcharge.id, { taxLines: surcharge.taxLines });
-            }
+export async function saveSurchargePrices(
+    ctx: RequestContext,
+    connection: TransactionalConnection,
+    surcharges: Surcharge[] | undefined,
+) {
+    for (const surcharge of surcharges ?? []) {
+        if (surcharge.id == null) {
+            continue;
         }
-    };
+        await connection.getRepository(ctx, Surcharge).update(surcharge.id, {
+            type: surcharge.type,
+            price: surcharge.price,
+            priceWithTax: surcharge.priceWithTax,
+            taxLines: surcharge.taxLines,
+        });
+    }
 }

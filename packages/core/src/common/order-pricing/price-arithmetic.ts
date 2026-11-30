@@ -2,14 +2,7 @@ import { Adjustment, AdjustmentType, Discount, TaxLine } from '@vendure/common/l
 import { summate } from '@vendure/common/lib/shared-utils';
 
 import { roundMoney } from '../round-money';
-import {
-    applyTaxShare,
-    convertTaxBasis,
-    getTaxShare,
-    grossPriceOf,
-    netPriceOf,
-    StoredTaxLine,
-} from '../tax-utils';
+import { applyTaxShare, convertTaxBasis, getTaxShare, grossPriceOf, netPriceOf } from '../tax-utils';
 
 /**
  * @description
@@ -325,7 +318,7 @@ export interface OrderTotalsInput {
     surcharges?: SurchargePricingInput[];
 }
 
-export interface V3OrderTotals {
+export interface RateBasedOrderTotals {
     subTotal: number;
     subTotalWithTax: number;
     shipping: number;
@@ -333,20 +326,15 @@ export interface V3OrderTotals {
 }
 
 /**
- * The v3 `DefaultOrderTaxCalculationStrategy.calculateOrderTotals()` arithmetic. Surcharges count
- * towards `subTotal`, as in v3.
+ * The rate-based order totals of a working copy. Since v4 `subTotal` is the lines only
+ * (RFC OSS-1571, 6.1).
  */
-export function v3OrderTotals(order: OrderTotalsInput): V3OrderTotals {
+export function rateBasedOrderTotals(order: OrderTotalsInput): RateBasedOrderTotals {
     let subTotal = 0;
     let subTotalWithTax = 0;
     for (const line of order.lines ?? []) {
         subTotal += orderLinePrice(line, false, line.quantity, 'all');
         subTotalWithTax += orderLinePrice(line, true, line.quantity, 'all');
-    }
-    for (const surcharge of order.surcharges ?? []) {
-        const values = surchargePriceValues(surcharge);
-        subTotal += values.price;
-        subTotalWithTax += values.priceWithTax;
     }
     let shipping = 0;
     let shippingWithTax = 0;
@@ -356,4 +344,35 @@ export function v3OrderTotals(order: OrderTotalsInput): V3OrderTotals {
         shippingWithTax += values.discountedPriceWithTax;
     }
     return { subTotal, subTotalWithTax, shipping, shippingWithTax };
+}
+
+// ---------------------------------------------------------------------------------------------
+// The working copy's rate-based view
+// ---------------------------------------------------------------------------------------------
+
+type ViewLine = OrderLinePricingInput & Partial<OrderLinePriceValues>;
+type ViewShippingLine = ShippingLinePricingInput & Partial<ShippingLinePriceValues>;
+type ViewSurcharge = SurchargePricingInput & Partial<SurchargePriceValues>;
+
+/**
+ * @description
+ * Writes the rate-based prices of every part of a pricing working copy into its price fields, so
+ * promotions, shipping eligibility checkers and calculators read current values, as the v3 getters
+ * gave them (RFC OSS-1571, 6.2: "Core recomputes the totals on the working copy after each step").
+ * The order totals are left to the caller.
+ */
+export function writeWorkingCopyView(order: {
+    lines?: ViewLine[];
+    shippingLines?: ViewShippingLine[];
+    surcharges?: ViewSurcharge[];
+}) {
+    for (const line of order.lines ?? []) {
+        Object.assign(line, orderLinePriceValues(line));
+    }
+    for (const shippingLine of order.shippingLines ?? []) {
+        Object.assign(shippingLine, shippingLinePriceValues(shippingLine));
+    }
+    for (const surcharge of order.surcharges ?? []) {
+        Object.assign(surcharge, surchargePriceValues(surcharge));
+    }
 }

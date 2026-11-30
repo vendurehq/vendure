@@ -103,14 +103,14 @@ import { Channel } from '../../entity/channel/channel.entity';
 import { Customer } from '../../entity/customer/customer.entity';
 import { Fulfillment } from '../../entity/fulfillment/fulfillment.entity';
 import { HistoryEntry } from '../../entity/history-entry/history-entry.entity';
-import { Order } from '../../entity/order/order.entity';
-import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { FulfillmentLine } from '../../entity/order-line-reference/fulfillment-line.entity';
 import { RefundLine } from '../../entity/order-line-reference/refund-line.entity';
+import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { OrderModification } from '../../entity/order-modification/order-modification.entity';
+import { Order } from '../../entity/order/order.entity';
 import { Payment } from '../../entity/payment/payment.entity';
-import { Product } from '../../entity/product/product.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
+import { Product } from '../../entity/product/product.entity';
 import { Promotion } from '../../entity/promotion/promotion.entity';
 import { Refund } from '../../entity/refund/refund.entity';
 import { Session } from '../../entity/session/session.entity';
@@ -135,6 +135,7 @@ import { OrderMerger } from '../helpers/order-merger/order-merger';
 import { addShippingCancellationAdjustment } from '../helpers/order-modifier/add-shipping-cancellation-adjustment';
 import { OrderModifier } from '../helpers/order-modifier/order-modifier';
 import { OrderPricingRunner } from '../helpers/order-pricing/order-pricing-runner';
+import { refreshStoredPrices } from '../helpers/order-pricing/order-pricing-working-copy';
 import { OrderState } from '../helpers/order-state-machine/order-state';
 import { OrderStateMachine } from '../helpers/order-state-machine/order-state-machine';
 import { PaymentState } from '../helpers/payment-state-machine/payment-state';
@@ -155,8 +156,7 @@ import {
 } from '../helpers/utils/order-utils';
 import { patchEntity } from '../helpers/utils/patch-entity';
 import { REFUND_ORDER_RELATIONS } from '../helpers/utils/refund-order-relations';
-import { trackSurchargeTaxLines } from '../helpers/utils/save-surcharge-tax-lines';
-import { OrderLinePriceEntry, setOrderLinePrices } from '../helpers/utils/set-order-line-price';
+import { saveSurchargePrices } from '../helpers/utils/save-surcharge-tax-lines';
 import { compareIdsForLockOrder } from '../helpers/utils/stock-lock-order';
 
 import { ChannelService } from './channel.service';
@@ -595,6 +595,12 @@ export class OrderService implements OnApplicationBootstrap {
             billingAddress: {},
             subTotal: 0,
             subTotalWithTax: 0,
+            surchargeTotal: 0,
+            surchargeTotalWithTax: 0,
+            total: 0,
+            totalWithTax: 0,
+            pricingStatus: 'final',
+            taxSummary: [],
             currencyCode: ctx.currencyCode,
         });
     }
@@ -2118,7 +2124,7 @@ export class OrderService implements OnApplicationBootstrap {
             if (input.cancelShipping === true) {
                 order.shippingLines.forEach(addShippingCancellationAdjustment);
             }
-            this.orderCalculator.calculateOrderTotals(order);
+            refreshStoredPrices(order);
         }
         order.payments = await this.getOrderPayments(ctx, order.id);
         const fromState = order.state;
@@ -2837,79 +2843,21 @@ export class OrderService implements OnApplicationBootstrap {
         order.surcharges = await this.connection.getRepository(ctx, Surcharge).find({
             where: { order: { id: order.id } },
         });
-        // v4 pricing, spike A shadow mode: the working copy is taken before v3 changes anything.
-        const pricingWorkingCopy = this.orderPricingRunner.createWorkingCopy(order);
-        const pricingChangedLineIds = (updatedOrderLines ?? []).map(line => line.id);
-
-        // When changing the Order's currencyCode (on account of passing
-        // a different currencyCode into the RequestContext), we need to make sure
-        // to update all existing OrderLines to use prices in this new currency.
-        const currencyChanged = ctx.currencyCode !== order.currencyCode;
-        if (currencyChanged) {
-            updatedOrderLines = order.lines;
-            order.currencyCode = ctx.currencyCode;
-        }
-        // In a Channel whose prices include tax, the net price of a line depends on the tax Zone and
-        // country, so when either changes, every OrderLine is priced again, not only the edited ones.
-        const taxTargetChanged =
-            ctx.channel.pricesIncludeTax &&
-            (await this.orderCalculator.taxTargetChangedSinceLastCalculation(ctx, order));
-        if (taxTargetChanged) {
-            updatedOrderLines = order.lines;
-        }
-
-        if (updatedOrderLines?.length) {
-            const { orderItemPriceCalculationStrategy, changedPriceHandlingStrategy } =
-                this.configService.orderOptions;
-            const entries: OrderLinePriceEntry[] = [];
-            for (const updatedOrderLine of updatedOrderLines) {
-                const variant = await this.productVariantService.applyChannelPriceAndTax(
-                    updatedOrderLine.productVariant,
-                    ctx,
-                    order,
-                );
-                // A new line has no `initialListPrice` yet
-                entries.push({
-                    line: updatedOrderLine,
-                    variant,
-                    isNewLine: updatedOrderLine.initialListPrice == null,
-                });
-            }
-            await setOrderLinePrices(ctx, orderItemPriceCalculationStrategy, order, entries, {
-                changedPriceHandling: changedPriceHandlingStrategy,
-                currencyChanged,
-                // The new tax target can turn a gross price into a net one, or back. The price
-                // the line was added at is converted the same way, so that only a change by the
-                // merchant reaches the ChangedPriceHandlingStrategy.
-                beforePriceComparison:
-                    taxTargetChanged && !currencyChanged
-                        ? (line, price) => this.orderCalculator.convertInitialListPrice(ctx, line, price)
-                        : undefined,
-            });
-        }
-
-        // Get the shipping line IDs before doing the order calculation
-        // step, which can in some cases change the applied shipping lines.
+        // Get the shipping line IDs before pricing, which can drop shipping lines.
         const shippingLineIdsPre = order.shippingLines.map(l => l.id);
-        const saveSurchargeTaxLines = trackSurchargeTaxLines(order.surcharges);
 
-        const updatedOrder = await this.orderCalculator.applyPriceAdjustments(
-            ctx,
-            order,
-            promotions,
-            updatedOrderLines ?? [],
-            options,
-        );
-
-        const shippingLineIdsPost = updatedOrder.shippingLines.map(l => l.id);
-        await this.applyChangesToShippingLines(ctx, updatedOrder, shippingLineIdsPre, shippingLineIdsPost);
-        await this.orderPricingRunner.runShadow(ctx, updatedOrder, {
-            workingCopy: pricingWorkingCopy,
-            changedLineIds: pricingChangedLineIds,
+        // v4 pricing (RFC OSS-1571, 6.2): the configured OrderPricingStrategy prices a working copy,
+        // and the checked snapshot is written to the Order.
+        await this.orderPricingRunner.priceOrder(ctx, order, {
+            changedLineIds: (updatedOrderLines ?? []).map(line => line.id),
             reason: 'cart-change',
             options: options ?? {},
             promotions,
         });
+        const updatedOrder = order;
+
+        const shippingLineIdsPost = updatedOrder.shippingLines.map(l => l.id);
+        await this.applyChangesToShippingLines(ctx, updatedOrder, shippingLineIdsPre, shippingLineIdsPost);
 
         // Explicitly omit the shippingAddress and billingAddress properties to avoid
         // a race condition where changing one or the other in parallel can
@@ -2938,17 +2886,7 @@ export class OrderService implements OnApplicationBootstrap {
         await this.promotionService.runPromotionSideEffects(ctx, order, activePromotionsPre);
         await this.connection.getRepository(ctx, OrderLine).save(updatedOrder.lines, { reload: false });
         await this.connection.getRepository(ctx, ShippingLine).save(order.shippingLines, { reload: false });
-        await saveSurchargeTaxLines(ctx, this.connection);
-        for (const surcharge of updatedOrder.surcharges ?? []) {
-            if (surcharge.id != null && surcharge.snapshotPrice != null) {
-                await this.connection.getRepository(ctx, Surcharge).update(surcharge.id, {
-                    type: surcharge.type,
-                    snapshotPrice: surcharge.snapshotPrice,
-                    snapshotPriceWithTax: surcharge.snapshotPriceWithTax,
-                    snapshotTaxLines: surcharge.snapshotTaxLines,
-                });
-            }
-        }
+        await saveSurchargePrices(ctx, this.connection, updatedOrder.surcharges);
 
         return assertFound(this.findOne(ctx, order.id, relations));
     }

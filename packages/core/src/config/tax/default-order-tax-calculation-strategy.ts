@@ -26,10 +26,7 @@ export class DefaultOrderTaxCalculationStrategy implements OrderTaxCalculationSt
             subTotal += line.proratedLinePrice;
             subTotalWithTax += line.proratedLinePriceWithTax;
         }
-        for (const surcharge of order.surcharges ?? []) {
-            subTotal += surcharge.price;
-            subTotalWithTax += surcharge.priceWithTax;
-        }
+        // Since v4 the subTotal is the lines only. Surcharges are in Order.surchargeTotal.
 
         let shipping = 0;
         let shippingWithTax = 0;

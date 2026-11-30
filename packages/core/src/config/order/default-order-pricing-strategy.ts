@@ -1,10 +1,10 @@
+import { AdjustmentType, TaxLine } from '@vendure/common/lib/generated-types';
+import { ID } from '@vendure/common/lib/shared-types';
 import type { OrderCalculator } from '../../service/helpers/order-calculator/order-calculator';
 import type { OrderPricingStepDeps } from '../../service/helpers/order-pricing/order-pricing-steps';
 import type { ProductVariantService } from '../../service/services/product-variant.service';
 import type { TaxRateService } from '../../service/services/tax-rate.service';
 import type { ConfigService } from '../config.service';
-import { AdjustmentType, TaxLine } from '@vendure/common/lib/generated-types';
-import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
 import { Injector } from '../../common/injector';
@@ -13,14 +13,15 @@ import {
     OrderLinePricingInput,
     orderLinePrice,
     orderLinePriceValues,
+    orderLineUnitPriceChangeSinceAdded,
     shippingLinePriceValues,
     surchargePriceValues,
 } from '../../common/order-pricing/price-arithmetic';
 import { roundMoney } from '../../common/round-money';
 import { withoutTaxAmounts } from '../../common/tax-utils';
 import { idsAreEqual } from '../../common/utils';
-import { Order } from '../../entity/order/order.entity';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
+import { Order } from '../../entity/order/order.entity';
 import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
 import { Surcharge } from '../../entity/surcharge/surcharge.entity';
 import { TaxRate } from '../../entity/tax-rate/tax-rate.entity';
@@ -30,6 +31,7 @@ import {
     OrderLinePriceResult,
     OrderPriceResult,
     OrderPricingInput,
+    OrderPricingProblem,
     OrderPricingStrategy,
     ShippingLinePriceResult,
     SurchargePriceResult,
@@ -90,6 +92,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         const { order, options } = input;
         const freezePromotions = options.freezePromotions === true;
         const orderLevelDiscounts: Array<{ adjustmentSource: string; amount: number }> = [];
+        const problems: OrderPricingProblem[] = [];
         const deps: OrderPricingStepDeps = {
             ...this.stepDeps,
             onOrderLevelDiscount: (adjustmentSource, amount) =>
@@ -97,7 +100,9 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         };
 
         // Step 1: line prices
-        await this.priceLines(ctx, order, input.changedLineIds);
+        if (input.priceLines !== false) {
+            await this.priceLines(ctx, order, input.changedLineIds);
+        }
 
         // The tax target, as OrderCalculator resolves it today
         const { zone, countryCode } = await this.orderCalculator.determineTaxTarget(ctx, order);
@@ -113,7 +118,20 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         // Step 2: tax for promotions, from the rates
         const getTaxRate = this.createTaxRateGetter(ctx, zone, countryCode);
         const { taxLineCalculationStrategy } = this.configService.taxOptions;
+        // A placed order keeps the rates it was paid with (RFC 6.3): only the lines that changed,
+        // and lines without a rate, are rated again, unless `recalculateTax` is set or the tax
+        // target changed. A cart picks up the current rates on every line.
+        const keepPaidRates = !!order.orderPlacedAt && options.recalculateTax !== true && !taxTargetChanged;
+        const rated = keepPaidRates
+            ? order.lines.filter(
+                  line => !line.taxLines?.length || input.changedLineIds.some(id => idsAreEqual(id, line.id)),
+              )
+            : order.lines;
         for (const line of order.lines) {
+            if (!rated.includes(line)) {
+                line.taxLines = withoutTaxAmounts(line.taxLines ?? []);
+                continue;
+            }
             const applicableTaxRate = await getTaxRate(line.taxCategoryId);
             const taxLines = await taxLineCalculationStrategy.calculate({
                 ctx,
@@ -143,7 +161,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         if (recalculateShipping) {
             await this.steps.applyShipping(deps, ctx, order);
         } else if (priceChosenOptions) {
-            await this.priceChosenShippingOptions(ctx, order);
+            problems.push(...(await this.priceChosenShippingOptions(ctx, order)));
         }
         if (freezePromotions) {
             this.steps.capShippingDiscounts(order);
@@ -168,6 +186,10 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
                 line,
                 provided?.lines.find(l => idsAreEqual(l.orderLineId, line.id))?.taxLines ??
                     groupRounded?.get(line),
+                // A gross-priced line keeps its gross and its net moves: the strategy's tax is inside
+                // the gross price. With group rounding this is decision (c), so subTotalWithTax and
+                // totalWithTax match v3.
+                !!(provided || groupRounded),
             ),
         );
         const shippingLines = (order.shippingLines ?? []).map(shippingLine =>
@@ -192,6 +214,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
             surcharges,
             promotions: order.promotions ?? [],
             status: 'final',
+            ...(problems.length ? { problems } : {}),
             // Spike A: read by core for I6, not part of the RFC's result.
             ...({
                 orderLevelDiscounts,
@@ -250,9 +273,14 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
     /**
      * Prices the chosen option of each shipping line that has order lines, without switching
      * methods, as `OrderModifier` does for a modification that sets shipping methods but keeps
-     * shipping. An ineligible method keeps its line: the caller rejects the modification.
+     * shipping. An ineligible method keeps its line and is reported as a problem: the caller rejects the
+     * modification.
      */
-    private async priceChosenShippingOptions(ctx: RequestContext, order: Order) {
+    private async priceChosenShippingOptions(
+        ctx: RequestContext,
+        order: Order,
+    ): Promise<OrderPricingProblem[]> {
+        const problems: OrderPricingProblem[] = [];
         const { findShippingOption, setShippingLineOption } =
             await import('../../service/helpers/shipping-calculator/shipping-calculator.js');
         for (const shippingLine of order.shippingLines ?? []) {
@@ -260,14 +288,24 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
                 continue;
             }
             if (!shippingLine.shippingMethod || !(await shippingLine.shippingMethod.test(ctx, order))) {
+                problems.push({
+                    shippingLineId: shippingLine.id,
+                    message: 'The shipping method is not eligible',
+                });
                 continue;
             }
             const quotes = await shippingLine.shippingMethod.applyQuotes(ctx, order);
             const result = findShippingOption(quotes, shippingLine.shippingOptionCode);
             if (result) {
                 setShippingLineOption(shippingLine, shippingLine.shippingMethod, result);
+            } else {
+                problems.push({
+                    shippingLineId: shippingLine.id,
+                    message: 'The shipping option is not offered',
+                });
             }
         }
+        return problems;
     }
 
     /**
@@ -388,6 +426,8 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
             discountedUnitPriceWithTax: v.discountedUnitPriceWithTax,
             proratedUnitPrice: v.proratedUnitPrice,
             proratedUnitPriceWithTax: v.proratedUnitPriceWithTax,
+            unitPriceChangeSinceAdded: orderLineUnitPriceChangeSinceAdded(line, false),
+            unitPriceWithTaxChangeSinceAdded: orderLineUnitPriceChangeSinceAdded(line, true),
         };
     }
 
@@ -535,6 +575,9 @@ export function splitTax(taxLines: TaxLine[] | undefined, tax: number): Snapshot
  * results add up to `target`. Works for negative values.
  */
 export function largestRemainder(exact: number[], target: number): number[] {
+    if (!Number.isSafeInteger(target) || exact.some(value => !Number.isFinite(value))) {
+        throw new Error(`largestRemainder() needs an integer target and finite values (target ${target})`);
+    }
     const floors = exact.map(value => Math.floor(value + 1e-9));
     let remaining = target - floors.reduce((total, value) => total + value, 0);
     const order = exact

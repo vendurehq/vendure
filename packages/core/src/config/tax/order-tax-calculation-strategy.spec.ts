@@ -1,6 +1,7 @@
 import { AdjustmentType } from '@vendure/common/lib/generated-types';
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { shippingLinePriceValues, writeWorkingCopyView } from '../../common/order-pricing/price-arithmetic';
 import { Order } from '../../entity/order/order.entity';
 import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
 import { Surcharge } from '../../entity/surcharge/surcharge.entity';
@@ -9,6 +10,18 @@ import { ensureConfigLoaded } from '../config-helpers';
 
 import { DefaultOrderTaxCalculationStrategy } from './default-order-tax-calculation-strategy';
 import { OrderLevelTaxCalculationStrategy } from './order-level-tax-calculation-strategy';
+import { OrderTaxCalculationStrategy } from './order-tax-calculation-strategy';
+
+// Since v4 the price fields are stored. The strategies read them from a pricing working copy, on
+// which Vendure writes the rate-based values first.
+const totalsOf = (strategy: OrderTaxCalculationStrategy, order: Order) => {
+    writeWorkingCopyView(order);
+    return strategy.calculateOrderTotals(order);
+};
+const summaryOf = (strategy: OrderTaxCalculationStrategy, order: Order) => {
+    writeWorkingCopyView(order);
+    return strategy.calculateTaxSummary(order);
+};
 
 describe('OrderTaxCalculationStrategy', () => {
     beforeAll(async () => {
@@ -29,8 +42,8 @@ describe('OrderTaxCalculationStrategy', () => {
             });
             order.lines.forEach(l => (l.taxLines = [{ taxRate: 5, description: 'tax a' }]));
 
-            const totals = strategy.calculateOrderTotals(order);
-            const taxSummary = strategy.calculateTaxSummary(order);
+            const totals = totalsOf(strategy, order);
+            const taxSummary = summaryOf(strategy, order);
 
             expect(totals.subTotal).toBe(1600);
             expect(totals.subTotalWithTax).toBe(1680);
@@ -57,11 +70,12 @@ describe('OrderTaxCalculationStrategy', () => {
             });
             order.lines[0].taxLines = [{ taxRate: 5, description: 'tax a' }];
 
-            const totals = strategy.calculateOrderTotals(order);
-            const taxSummary = strategy.calculateTaxSummary(order);
+            const totals = totalsOf(strategy, order);
+            const taxSummary = summaryOf(strategy, order);
 
-            expect(totals.subTotal).toBe(600 + 400);
-            expect(totals.subTotalWithTax).toBe(1310);
+            // Spike A (OSS-1605): since v4 the subTotal is the lines only (RFC 6.1)
+            expect(totals.subTotal).toBe(600);
+            expect(totals.subTotalWithTax).toBe(630);
             expect(taxSummary).toEqual([
                 { description: 'tax a', taxRate: 5, taxBase: 600, taxTotal: 30 },
                 { description: 'tax 50', taxRate: 50, taxBase: 400, taxTotal: 200 },
@@ -85,8 +99,8 @@ describe('OrderTaxCalculationStrategy', () => {
                 }),
             ];
 
-            const totals = strategy.calculateOrderTotals(order);
-            const taxSummary = strategy.calculateTaxSummary(order);
+            const totals = totalsOf(strategy, order);
+            const taxSummary = summaryOf(strategy, order);
 
             expect(totals.subTotal).toBe(600);
             expect(totals.shipping).toBe(500);
@@ -108,8 +122,8 @@ describe('OrderTaxCalculationStrategy', () => {
             });
             order.lines[0].taxLines = [];
 
-            const totals = strategy.calculateOrderTotals(order);
-            const taxSummary = strategy.calculateTaxSummary(order);
+            const totals = totalsOf(strategy, order);
+            const taxSummary = summaryOf(strategy, order);
 
             expect(totals.subTotal).toBe(100);
             expect(totals.subTotalWithTax).toBe(100);
@@ -121,8 +135,8 @@ describe('OrderTaxCalculationStrategy', () => {
             // been loaded exercises the `?? []` fallbacks in both methods.
             const order = new Order({});
 
-            const totals = strategy.calculateOrderTotals(order);
-            const taxSummary = strategy.calculateTaxSummary(order);
+            const totals = totalsOf(strategy, order);
+            const taxSummary = summaryOf(strategy, order);
 
             expect(totals).toEqual({ subTotal: 0, subTotalWithTax: 0, shipping: 0, shippingWithTax: 0 });
             expect(taxSummary).toEqual([]);
@@ -138,7 +152,7 @@ describe('OrderTaxCalculationStrategy', () => {
             // exercises the optional-chaining branch in `!line.taxLines?.length`.
             order.lines[0].taxLines = undefined as any;
 
-            const taxSummary = strategy.calculateTaxSummary(order);
+            const taxSummary = summaryOf(strategy, order);
 
             expect(taxSummary).toEqual([]);
         });
@@ -153,8 +167,8 @@ describe('OrderTaxCalculationStrategy', () => {
             // a division by the zero total rate.
             order.lines[0].taxLines = [{ taxRate: 0, description: 'zero-rate' }];
 
-            const totals = strategy.calculateOrderTotals(order);
-            const taxSummary = strategy.calculateTaxSummary(order);
+            const totals = totalsOf(strategy, order);
+            const taxSummary = summaryOf(strategy, order);
 
             expect(totals.subTotal).toBe(600);
             expect(totals.subTotalWithTax).toBe(600);
@@ -172,8 +186,8 @@ describe('OrderTaxCalculationStrategy', () => {
                 { taxRate: 5, description: 'VAT', amount: 19950, taxBase: 398975 } as any,
             ];
 
-            const totals = strategy.calculateOrderTotals(order);
-            const taxSummary = strategy.calculateTaxSummary(order);
+            const totals = totalsOf(strategy, order);
+            const taxSummary = summaryOf(strategy, order);
 
             expect(totals.subTotal).toBe(398975);
             expect(totals.subTotalWithTax).toBe(418925);
@@ -193,7 +207,7 @@ describe('OrderTaxCalculationStrategy', () => {
                 { taxRate: 10, description: 'city', amount: 99, taxBase: 1000 } as any,
             ];
 
-            const taxSummary = strategy.calculateTaxSummary(order);
+            const taxSummary = summaryOf(strategy, order);
 
             expect(taxSummary).toEqual([
                 { description: 'state', taxRate: 10, taxBase: 1000, taxTotal: 101 },
@@ -218,10 +232,10 @@ describe('OrderTaxCalculationStrategy', () => {
             order.lines[1].taxLines = [{ taxRate: 21, description: 'VAT' }];
 
             const defaultStrategy = new DefaultOrderTaxCalculationStrategy();
-            const defaultTotals = defaultStrategy.calculateOrderTotals(order);
-            const defaultTaxSummary = defaultStrategy.calculateTaxSummary(order);
-            const orderLevelTotals = strategy.calculateOrderTotals(order);
-            const orderLevelTaxSummary = strategy.calculateTaxSummary(order);
+            const defaultTotals = totalsOf(defaultStrategy, order);
+            const defaultTaxSummary = summaryOf(defaultStrategy, order);
+            const orderLevelTotals = totalsOf(strategy, order);
+            const orderLevelTaxSummary = summaryOf(strategy, order);
 
             // Both strategies agree on subTotal (net)
             expect(defaultTotals.subTotal).toBe(317);
@@ -254,8 +268,8 @@ describe('OrderTaxCalculationStrategy', () => {
             order.lines[1].taxLines = [{ taxRate: 21, description: 'Standard VAT' }];
             order.lines[2].taxLines = [{ taxRate: 9, description: 'Reduced VAT' }];
 
-            const totals = strategy.calculateOrderTotals(order);
-            const taxSummary = strategy.calculateTaxSummary(order);
+            const totals = totalsOf(strategy, order);
+            const taxSummary = summaryOf(strategy, order);
 
             expect(totals.subTotal).toBe(817);
             expect(taxSummary).toEqual([
@@ -283,8 +297,8 @@ describe('OrderTaxCalculationStrategy', () => {
             });
             order.lines[0].taxLines = [{ taxRate: 0, description: 'zero-rate' }];
 
-            const totals = strategy.calculateOrderTotals(order);
-            const taxSummary = strategy.calculateTaxSummary(order);
+            const totals = totalsOf(strategy, order);
+            const taxSummary = summaryOf(strategy, order);
 
             expect(totals.subTotal).toBe(600);
             expect(totals.subTotalWithTax).toBe(600);
@@ -311,10 +325,11 @@ describe('OrderTaxCalculationStrategy', () => {
             });
             order.lines[0].taxLines = [{ taxRate: 5, description: 'tax a' }];
 
-            const totals = strategy.calculateOrderTotals(order);
-            const taxSummary = strategy.calculateTaxSummary(order);
+            const totals = totalsOf(strategy, order);
+            const taxSummary = summaryOf(strategy, order);
 
-            expect(totals.subTotal).toBe(1000);
+            // Spike A (OSS-1605): since v4 the subTotal is the lines only (RFC 6.1)
+            expect(totals.subTotal).toBe(600);
             expect(taxSummary).toHaveLength(3);
             expect(taxSummary).toEqual(
                 expect.arrayContaining([
@@ -323,8 +338,8 @@ describe('OrderTaxCalculationStrategy', () => {
                     { description: 'tax 20', taxRate: 20, taxBase: 400, taxTotal: 80 },
                 ]),
             );
-            // Total tax = 30 + 200 + 80 = 310
-            expect(totals.subTotalWithTax).toBe(1000 + 310);
+            // The lines' tax is 30; the surcharge's 280 is in the summary but not the subTotal
+            expect(totals.subTotalWithTax).toBe(600 + 30);
         });
 
         it('handles shipping lines', () => {
@@ -343,8 +358,8 @@ describe('OrderTaxCalculationStrategy', () => {
                 }),
             ];
 
-            const totals = strategy.calculateOrderTotals(order);
-            const taxSummary = strategy.calculateTaxSummary(order);
+            const totals = totalsOf(strategy, order);
+            const taxSummary = summaryOf(strategy, order);
 
             expect(totals.subTotal).toBe(600);
             expect(totals.shipping).toBe(500);
@@ -381,8 +396,8 @@ describe('OrderTaxCalculationStrategy', () => {
             ];
 
             const defaultStrategy = new DefaultOrderTaxCalculationStrategy();
-            const defaultTotals = defaultStrategy.calculateOrderTotals(order);
-            const orderLevelTotals = strategy.calculateOrderTotals(order);
+            const defaultTotals = totalsOf(defaultStrategy, order);
+            const orderLevelTotals = totalsOf(strategy, order);
 
             // Shipping net totals are the same
             expect(defaultTotals.shipping).toBe(317);
@@ -415,8 +430,8 @@ describe('OrderTaxCalculationStrategy', () => {
                 }),
             ];
 
-            const totals = strategy.calculateOrderTotals(order);
-            const taxSummary = strategy.calculateTaxSummary(order);
+            const totals = totalsOf(strategy, order);
+            const taxSummary = summaryOf(strategy, order);
 
             // Items: round(317 * 0.21) = round(66.57) = 67
             // Shipping: round(500 * 0.21) = round(105) = 105
@@ -447,8 +462,8 @@ describe('OrderTaxCalculationStrategy', () => {
             order.lines[0].taxLines = [{ taxRate: 21, description: 'VAT' }];
             order.lines[1].taxLines = [{ taxRate: 21, description: 'VAT' }];
 
-            const totals = strategy.calculateOrderTotals(order);
-            const taxSummary = strategy.calculateTaxSummary(order);
+            const totals = totalsOf(strategy, order);
+            const taxSummary = summaryOf(strategy, order);
 
             expect(totals.subTotal).toBe(317);
             expect(totals.subTotalWithTax).toBe(384);
@@ -468,8 +483,8 @@ describe('OrderTaxCalculationStrategy', () => {
                 }),
             ];
 
-            const totals = strategy.calculateOrderTotals(order);
-            const taxSummary = strategy.calculateTaxSummary(order);
+            const totals = totalsOf(strategy, order);
+            const taxSummary = summaryOf(strategy, order);
             expect(totals.subTotal).toBe(100);
             expect(taxSummary).toEqual([]);
         });
@@ -489,8 +504,8 @@ describe('OrderTaxCalculationStrategy', () => {
             ];
             order.lines[1].taxLines = [{ taxRate: 5, description: 'VAT' }];
 
-            const totals = strategy.calculateOrderTotals(order);
-            const taxSummary = strategy.calculateTaxSummary(order);
+            const totals = totalsOf(strategy, order);
+            const taxSummary = summaryOf(strategy, order);
 
             // 19950 from the amount, plus 5% of 102 = 5.1, rounded once for the group.
             expect(totals.subTotal).toBe(399077);
@@ -516,8 +531,9 @@ describe('OrderTaxCalculationStrategy', () => {
                 taxLines: [{ description: 'VAT', taxRate: 20, amount: 0, taxBase: 0 } as any],
             });
 
-            expect(shippingLine.discountedPriceWithTax).toBe(0);
-            expect(shippingLine.priceWithTax).toBe(600);
+            const values = shippingLinePriceValues(shippingLine);
+            expect(values.discountedPriceWithTax).toBe(0);
+            expect(values.priceWithTax).toBe(600);
         });
 
         it('uses the absolute tax amounts of shipping lines and surcharges', () => {
@@ -544,9 +560,10 @@ describe('OrderTaxCalculationStrategy', () => {
                 }),
             ];
 
-            const totals = strategy.calculateOrderTotals(order);
+            const totals = totalsOf(strategy, order);
 
-            expect(totals.subTotalWithTax).toBe(1205);
+            // Spike A (OSS-1605): the surcharge is no longer in the subTotal (RFC 6.1)
+            expect(totals.subTotalWithTax).toBe(0);
             expect(totals.shippingWithTax).toBe(599);
         });
 
@@ -555,8 +572,8 @@ describe('OrderTaxCalculationStrategy', () => {
             // fallbacks inside `groupOrder`.
             const order = new Order({});
 
-            const totals = strategy.calculateOrderTotals(order);
-            const taxSummary = strategy.calculateTaxSummary(order);
+            const totals = totalsOf(strategy, order);
+            const taxSummary = summaryOf(strategy, order);
 
             expect(totals).toEqual({ subTotal: 0, subTotalWithTax: 0, shipping: 0, shippingWithTax: 0 });
             expect(taxSummary).toEqual([]);

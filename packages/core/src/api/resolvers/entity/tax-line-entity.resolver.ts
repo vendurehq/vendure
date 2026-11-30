@@ -1,16 +1,15 @@
 import { Parent, ResolveField, Resolver } from '@nestjs/graphql';
 
-import { hasTaxAmounts, StoredTaxLine } from '../../../common/tax-utils';
+import { StoredTaxLine } from '../../../common/tax-utils';
 
 @Resolver('TaxLine')
 export class TaxLineEntityResolver {
     /**
-     * Only an amount that Vendure applies is exposed. An `amount` stored without the taxable total
-     * that the OrderCalculator records with it, such as one from a custom strategy before v3.9, is
-     * ignored by the price calculations, so it resolves to null.
+     * Since v4 every stored tax line carries its amount, and the amounts of a part add up to its
+     * gross minus its net value (RFC OSS-1571, 6.1). The amount is returned as stored.
      */
     @ResolveField()
     amount(@Parent() taxLine: StoredTaxLine): number | null {
-        return hasTaxAmounts([taxLine]) ? (taxLine.amount ?? null) : null;
+        return taxLine.amount ?? null;
     }
 }

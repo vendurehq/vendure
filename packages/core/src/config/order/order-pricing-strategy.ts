@@ -43,6 +43,11 @@ export interface OrderPricingInput {
      * `options.recalculateShipping` is false (an order modification that keeps shipping).
      */
     shippingSelectionChanged?: boolean;
+    /**
+     * Spike A: `false` when the caller has already set the line prices (`OrderModifier`), so step 1
+     * is skipped.
+     */
+    priceLines?: boolean;
     reason: OrderPricingReason;
     options: OrderPricingOptions;
     /**
@@ -80,6 +85,11 @@ export interface OrderLinePriceResult {
     discountedUnitPriceWithTax: number;
     proratedUnitPrice: number;
     proratedUnitPriceWithTax: number;
+    /**
+     * For display: the change of the unit price since the line was added.
+     */
+    unitPriceChangeSinceAdded?: number;
+    unitPriceWithTaxChangeSinceAdded?: number;
 }
 
 export interface ShippingLinePriceResult {
@@ -106,6 +116,7 @@ export interface SurchargePriceResult {
 
 export interface OrderPricingProblem {
     orderLineId?: ID;
+    shippingLineId?: ID;
     message: string;
 }
 

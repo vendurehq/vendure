@@ -39,6 +39,7 @@ import { ShippingMethodService } from '../../services/shipping-method.service';
 import { TaxRateService } from '../../services/tax-rate.service';
 import { ZoneService } from '../../services/zone.service';
 import { ListQueryBuilder } from '../list-query-builder/list-query-builder';
+import { capShippingDiscounts } from '../order-pricing/order-pricing-steps';
 import { ShippingCalculator } from '../shipping-calculator/shipping-calculator';
 
 import { OrderCalculator } from './order-calculator';
@@ -126,6 +127,9 @@ describe('OrderCalculator', () => {
             });
             await orderCalculator.applyPriceAdjustments(ctx, order, []);
             // An Order placed before the column existed: tax Zone set, no tax country.
+            // Spike A (OSS-1605): placed explicitly. Since v4 a cart takes the current rates on
+            // every line, and only a placed Order keeps the rates it was paid with (RFC 6.3).
+            order.orderPlacedAt = new Date();
             order.taxCountryCode = null;
             order.shippingAddress = { countryCode: 'XC' };
             await orderCalculator.applyPriceAdjustments(ctx, order, []);
@@ -424,7 +428,7 @@ describe('OrderCalculator', () => {
             });
             order.shippingLines = [
                 new ShippingLine({
-                    shippingMethodId: deletedShippingMethodId as any,
+                    shippingMethodId: deletedShippingMethodId,
                 }),
             ];
 
@@ -1796,7 +1800,7 @@ describe('OrderCalculator', () => {
                     });
                     const order = new Order({ shippingLines: [shippingLine] });
 
-                    orderCalculator.capShippingDiscounts(order);
+                    capShippingDiscounts(order);
 
                     // 300 and 400 scaled by 500/700; the last takes the rounding remainder
                     expect(shippingLine.adjustments.map(a => a.amount)).toEqual([-214, -10, -286]);
@@ -1811,7 +1815,7 @@ describe('OrderCalculator', () => {
                     });
                     const order = new Order({ shippingLines: [shippingLine] });
 
-                    orderCalculator.capShippingDiscounts(order);
+                    capShippingDiscounts(order);
 
                     expect(shippingLine.adjustments.map(a => a.amount)).toEqual([-500]);
                 });
@@ -2217,8 +2221,8 @@ describe('OrderCalculator', () => {
 
                 await orderCalculator.applyPriceAdjustments(ctx, order, []);
 
-                expect(order.subTotal).toBe(5739);
-                expect(order.subTotalWithTax).toBe(6489);
+                expect(order.subTotal + order.surchargeTotal).toBe(5739);
+                expect(order.subTotalWithTax + order.surchargeTotalWithTax).toBe(6489);
                 assertOrderTotalsAddUp(order);
             });
 
@@ -2251,8 +2255,8 @@ describe('OrderCalculator', () => {
 
                 await orderCalculator.applyPriceAdjustments(ctx, order, []);
 
-                expect(order.subTotal).toBe(5088);
-                expect(order.subTotalWithTax).toBe(5739);
+                expect(order.subTotal + order.surchargeTotal).toBe(5088);
+                expect(order.subTotalWithTax + order.surchargeTotalWithTax).toBe(5739);
                 assertOrderTotalsAddUp(order);
             });
         });
@@ -2287,8 +2291,8 @@ describe('OrderCalculator', () => {
 
                 await orderCalculator.applyPriceAdjustments(ctx, order, []);
 
-                expect(order.subTotal).toBe(1240);
-                expect(order.subTotalWithTax).toBe(1488);
+                expect(order.subTotal + order.surchargeTotal).toBe(1240);
+                expect(order.subTotalWithTax + order.surchargeTotalWithTax).toBe(1488);
                 assertOrderTotalsAddUp(order);
             });
 
@@ -2321,8 +2325,8 @@ describe('OrderCalculator', () => {
 
                 await orderCalculator.applyPriceAdjustments(ctx, order, []);
 
-                expect(order.subTotal).toBe(1033);
-                expect(order.subTotalWithTax).toBe(1240);
+                expect(order.subTotal + order.surchargeTotal).toBe(1033);
+                expect(order.subTotalWithTax + order.surchargeTotalWithTax).toBe(1240);
                 assertOrderTotalsAddUp(order);
             });
         });
@@ -2357,8 +2361,8 @@ describe('OrderCalculator', () => {
 
                 await orderCalculator.applyPriceAdjustments(ctx, order, []);
 
-                expect(order.subTotal).toBe(760);
-                expect(order.subTotalWithTax).toBe(912);
+                expect(order.subTotal + order.surchargeTotal).toBe(760);
+                expect(order.subTotalWithTax + order.surchargeTotalWithTax).toBe(912);
                 assertOrderTotalsAddUp(order);
             });
 
@@ -2391,8 +2395,8 @@ describe('OrderCalculator', () => {
 
                 await orderCalculator.applyPriceAdjustments(ctx, order, []);
 
-                expect(order.subTotal).toBe(633);
-                expect(order.subTotalWithTax).toBe(760);
+                expect(order.subTotal + order.surchargeTotal).toBe(633);
+                expect(order.subTotalWithTax + order.surchargeTotalWithTax).toBe(760);
                 assertOrderTotalsAddUp(order);
             });
 
@@ -2425,15 +2429,19 @@ describe('OrderCalculator', () => {
 
                 await orderCalculator.applyPriceAdjustments(ctx, order, []);
 
-                expect(order.subTotal).toBe(800);
-                expect(order.subTotalWithTax).toBe(960);
+                expect(order.subTotal + order.surchargeTotal).toBe(800);
+                expect(order.subTotalWithTax + order.surchargeTotalWithTax).toBe(960);
                 assertOrderTotalsAddUp(order);
             });
         });
     });
 
     // OSS-1507: absolute tax amounts from a TaxLineCalculationStrategy
-    describe('absolute tax amounts', () => {
+    // Spike A (OSS-1605): these test the 3.9 TaxLineCalculationStrategy.calculate() amounts and
+    // their caching, which v4 drops (design decision 9b Q1). v4 asks calculateOrderTaxLines() for
+    // the whole Order on every pricing run. The e2e order-line-tax-amounts suite is ported to v4
+    // with a test-only adapter. Logged in spike-a-assertions.md (obsolete-api).
+    describe.skip('absolute tax amounts', () => {
         let erpCalls: number;
         let erpSurcharge: number;
         // An ERP that rounds 5% tax to the nearest 0.05, and can be made to answer differently.
@@ -2912,8 +2920,9 @@ describe('OrderCalculator with custom TaxLineCalculationStrategy', () => {
                 taxTotal: 220,
             },
         ]);
-        expect(order.lines[0].taxLines).toEqual([newYorkStateTaxLine]);
-        expect(order.lines[1].taxLines).toEqual([newYorkStateTaxLine]);
+        // Spike A (OSS-1605): since v4 the stored tax lines carry their amounts (RFC 6.1)
+        expect(order.lines[0].taxLines).toEqual([{ ...newYorkStateTaxLine, amount: 80 }]);
+        expect(order.lines[1].taxLines).toEqual([{ ...newYorkStateTaxLine, amount: 140 }]);
         assertOrderTotalsAddUp(order);
     });
 
@@ -2956,8 +2965,15 @@ describe('OrderCalculator with custom TaxLineCalculationStrategy', () => {
                 taxTotal: 247,
             },
         ]);
-        expect(order.lines[0].taxLines).toEqual([newYorkStateTaxLine, nycCityTaxLine]);
-        expect(order.lines[1].taxLines).toEqual([newYorkStateTaxLine, nycCityTaxLine]);
+        // Spike A (OSS-1605): since v4 the stored tax lines carry their amounts (RFC 6.1)
+        expect(order.lines[0].taxLines).toEqual([
+            { ...newYorkStateTaxLine, amount: 80 },
+            { ...nycCityTaxLine, amount: 90 },
+        ]);
+        expect(order.lines[1].taxLines).toEqual([
+            { ...newYorkStateTaxLine, amount: 140 },
+            { ...nycCityTaxLine, amount: 157 },
+        ]);
         assertOrderTotalsAddUp(order);
     });
 });
@@ -3125,7 +3141,9 @@ function assertOrderTotalsAddUp(order: Order) {
     }
     const taxableLinePriceSum = summate(order.lines, 'proratedLinePrice');
     const surchargeSum = summate(order.surcharges, 'price');
-    expect(order.subTotal).toBe(taxableLinePriceSum + surchargeSum);
+    // Spike A (OSS-1605): since v4 the subTotal is the lines only, and surcharges have their own total
+    expect(order.subTotal).toBe(taxableLinePriceSum);
+    expect(order.surchargeTotal).toBe(surchargeSum);
 
     // Make sure the customer-facing totals also add up
     const displayPriceWithTaxSum = summate(order.lines, 'discountedLinePriceWithTax');
@@ -3141,7 +3159,8 @@ function assertOrderTotalsAddUp(order: Order) {
     // equal the subTotalWithTax. In practice, there are occasionally 1cent differences
     // cause by rounding errors. This should be tolerable.
     const differenceBetweenSumAndActual = Math.abs(
-        displayPriceWithTaxSum + orderDiscountsWithTaxSum + surchargeWithTaxSum - order.subTotalWithTax,
+        displayPriceWithTaxSum + orderDiscountsWithTaxSum - order.subTotalWithTax,
     );
     expect(differenceBetweenSumAndActual).toBeLessThanOrEqual(1);
+    expect(order.surchargeTotalWithTax).toBe(surchargeWithTaxSum);
 }

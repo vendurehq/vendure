@@ -1,31 +1,25 @@
-import type { RequestContext } from '../../api/common/request-context';
-import {
-    CurrencyCode,
-    Discount,
-    OrderAddress,
-    OrderTaxSummary,
-    OrderType,
-} from '@vendure/common/lib/generated-types';
+import { CurrencyCode, Discount, OrderAddress, OrderType } from '@vendure/common/lib/generated-types';
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { summate } from '@vendure/common/lib/shared-utils';
 import { Column, Entity, Index, JoinTable, ManyToMany, ManyToOne, OneToMany } from 'typeorm';
+import type { RequestContext } from '../../api/common/request-context';
 
 import { Calculated } from '../../common/calculated-decorator';
 import { InternalServerError } from '../../common/error/errors';
 import {
     OrderPricingStatus,
+    PricedCharge,
     SnapshotTaxSummaryEntry,
 } from '../../common/order-pricing/order-price-snapshot-types';
 import { ChannelAware } from '../../common/types/common-types';
-import { getConfig } from '../../config/config-helpers';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { OrderState } from '../../service/helpers/order-state-machine/order-state';
 import { VendureEntity } from '../base/base.entity';
-import { Channel } from '../channel/channel.entity';
 import {
     ChannelCustomFieldsOptions,
     readChannelCustomFields,
 } from '../channel-assignment/channel-custom-fields';
+import { Channel } from '../channel/channel.entity';
 import { CustomOrderFields } from '../custom-entity-fields';
 import { Customer } from '../customer/customer.entity';
 import { EntityId } from '../entity-id.decorator';
@@ -233,6 +227,8 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
      * discounts which have been prorated (proportionally distributed) amongst the OrderItems.
      * To get a total of all OrderLines which does not account for prorated discounts, use the
      * sum of {@link OrderLine}'s `discountedLinePrice` values.
+     *
+     * Since v4.0 it doesn't include surcharges: see `surchargeTotal`.
      */
     @Money()
     subTotal: number;
@@ -261,38 +257,34 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
     @Money({ default: 0 })
     shippingWithTax: number;
 
-    // ---------------------------------------------------------------------------------------
-    // v4 price snapshot (RFC OSS-1571, 6.1). Spike A shadow mode: written next to the v3
-    // totals. `snapshotSubTotal` excludes surcharges, as in v4. The `snapshot*` properties are
-    // renamed when the v3 columns and getters are removed.
-    // ---------------------------------------------------------------------------------------
+    // The stored totals (RFC OSS-1571, 6.1). Vendure adds them up from the parts (I4).
 
     @Money({ nullable: true })
-    snapshotSubTotal: number | null;
+    surchargeTotal: number;
 
     @Money({ nullable: true })
-    snapshotSubTotalWithTax: number | null;
+    surchargeTotalWithTax: number;
 
+    /**
+     * @description
+     * `subTotal` + `surchargeTotal` + `shipping`.
+     */
     @Money({ nullable: true })
-    surchargeTotal: number | null;
+    total: number;
 
+    /**
+     * @description
+     * The final payable amount: `subTotalWithTax` + `surchargeTotalWithTax` + `shippingWithTax`.
+     */
     @Money({ nullable: true })
-    surchargeTotalWithTax: number | null;
+    totalWithTax: number;
 
-    @Money({ nullable: true })
-    snapshotShipping: number | null;
-
-    @Money({ nullable: true })
-    snapshotShippingWithTax: number | null;
-
-    @Money({ nullable: true })
-    snapshotTotal: number | null;
-
-    @Money({ nullable: true })
-    snapshotTotalWithTax: number | null;
-
+    /**
+     * @description
+     * `estimate` or `final` (RFC 6.1, question 4).
+     */
     @Column({ type: 'varchar', nullable: true })
-    pricingStatus: OrderPricingStatus | null;
+    pricingStatus: OrderPricingStatus;
 
     /**
      * @description
@@ -301,8 +293,12 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
     @Column('simple-json', { nullable: true })
     pricingMeta: Record<string, any> | null;
 
+    /**
+     * @description
+     * The stored tax summary. Authoritative for invoices.
+     */
     @Column('simple-json', { nullable: true })
-    snapshotTaxSummary: SnapshotTaxSummaryEntry[] | null;
+    taxSummary: SnapshotTaxSummaryEntry[];
 
     @Calculated({ relations: ['lines', 'shippingLines'] })
     get discounts(): Discount[] {
@@ -335,50 +331,14 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
 
     /**
      * @description
-     * Equal to `subTotal` plus `shipping`
+     * The charges of the lines and shipping lines. Only lists stored values.
      */
-    @Calculated({
-        query: qb =>
-            qb
-                .leftJoin(
-                    qb1 => {
-                        return qb1
-                            .from(Order, 'order')
-                            .select('order.shipping + order.subTotal', 'total')
-                            .addSelect('order.id', 'oid');
-                    },
-                    't1',
-                    't1.oid = order.id',
-                )
-                .addSelect('t1.total', 'total'),
-        expression: 'total',
-    })
-    get total(): number {
-        return this.subTotal + (this.shipping || 0);
-    }
-
-    /**
-     * @description
-     * The final payable amount. Equal to `subTotalWithTax` plus `shippingWithTax`.
-     */
-    @Calculated({
-        query: qb =>
-            qb
-                .leftJoin(
-                    qb1 => {
-                        return qb1
-                            .from(Order, 'order')
-                            .select('order.shippingWithTax + order.subTotalWithTax', 'twt')
-                            .addSelect('order.id', 'oid');
-                    },
-                    't1',
-                    't1.oid = order.id',
-                )
-                .addSelect('t1.twt', 'twt'),
-        expression: 'twt',
-    })
-    get totalWithTax(): number {
-        return this.subTotalWithTax + (this.shippingWithTax || 0);
+    @Calculated({ relations: ['lines', 'shippingLines'] })
+    get charges(): PricedCharge[] {
+        return [
+            ...(this.lines ?? []).flatMap(line => line.charges ?? []),
+            ...(this.shippingLines ?? []).flatMap(shippingLine => shippingLine.charges ?? []),
+        ];
     }
 
     @Calculated({
@@ -404,33 +364,11 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
         return summate(this.lines, 'quantity');
     }
 
-    /**
-     * @description
-     * A summary of the taxes being applied to this Order.
-     */
-    @Calculated({ relations: ['lines', 'surcharges', 'shippingLines'] })
-    get taxSummary(): OrderTaxSummary[] {
-        this.throwIfLinesNotJoined('taxSummary');
-        this.throwIfSurchargesNotJoined('taxSummary');
-        const { orderTaxCalculationStrategy } = getConfig().taxOptions;
-        return orderTaxCalculationStrategy.calculateTaxSummary(this);
-    }
-
     private throwIfLinesNotJoined(propertyName: keyof Order) {
         if (this.lines == null) {
             const errorMessage = [
                 `The property "${propertyName}" on the Order entity requires the Order.lines relation to be joined.`,
                 "This can be done with the EntityHydratorService: `await entityHydratorService.hydrate(ctx, order, { relations: ['lines'] })`",
-            ];
-
-            throw new InternalServerError(errorMessage.join('\n'));
-        }
-    }
-    private throwIfSurchargesNotJoined(propertyName: keyof Order) {
-        if (this.surcharges == null) {
-            const errorMessage = [
-                `The property "${propertyName}" on the Order entity requires the Order.surcharges relation to be joined.`,
-                "This can be done with the EntityHydratorService: `await entityHydratorService.hydrate(ctx, order, { relations: ['surcharges'] })`",
             ];
 
             throw new InternalServerError(errorMessage.join('\n'));

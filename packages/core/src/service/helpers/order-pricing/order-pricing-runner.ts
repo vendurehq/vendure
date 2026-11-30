@@ -5,22 +5,36 @@ import { createHash } from 'crypto';
 import { RequestContext } from '../../../api/common/request-context';
 import { ConfigService } from '../../../config/config.service';
 import { Logger } from '../../../config/logger/vendure-logger';
-import { OrderPricingOptions, OrderPricingReason } from '../../../config/order/order-pricing-strategy';
+import {
+    OrderPriceResult,
+    OrderPricingOptions,
+    OrderPricingReason,
+    OrderPricingStrategy,
+} from '../../../config/order/order-pricing-strategy';
 import { Order } from '../../../entity/order/order.entity';
 import { Promotion } from '../../../entity/promotion/promotion.entity';
 
 import {
+    applyWorkingCopyInputs,
     assembleOrderPriceSnapshot,
+    OrderPricingValidationError,
     validateOrderPriceSnapshot,
     writeSnapshotToOrder,
 } from './order-price-snapshot';
-import { getShadowComparator } from './order-pricing-shadow-comparator';
 import { createPricingWorkingCopy } from './order-pricing-working-copy';
 
-export interface ShadowPricingRun {
-    workingCopy: Order;
+export interface OrderPricingRun {
+    /**
+     * A working copy of the Order, taken with {@link createPricingWorkingCopy} before any pricing
+     * input changed. Created from the persisted Order when not given.
+     */
+    workingCopy?: Order;
     changedLineIds: ID[];
     shippingSelectionChanged?: boolean;
+    /**
+     * `false` when the caller has already set the line prices, so the pipeline skips step 1.
+     */
+    priceLines?: boolean;
     reason: OrderPricingReason;
     options: OrderPricingOptions;
     promotions: Promotion[];
@@ -28,13 +42,11 @@ export interface ShadowPricingRun {
 
 /**
  * @description
- * Runs the configured {@link OrderPricingStrategy} and stores the snapshot.
- *
- * Spike A shadow mode (RFC OSS-1571, OSS-1605): the v3 `OrderCalculator` still prices the order.
- * The strategy prices a working copy taken before v3 ran, and the snapshot is written to the
- * `snapshot*` columns next to the v3 values. A failure here is logged and never changes the v3
- * result. With `VENDURE_PRICING_SHADOW_LOG` set, a test-only comparator logs every difference
- * between the snapshot and the v3 getters.
+ * Prices an Order with the configured {@link OrderPricingStrategy} (RFC OSS-1571, 6.2). The
+ * strategy prices a working copy. Vendure assembles the snapshot, checks the invariants and throws
+ * an {@link OrderPricingValidationError} when one is broken, so nothing is stored (6.9, case 1).
+ * Otherwise the pricing inputs and the snapshot are written to the persisted Order, which the
+ * caller saves.
  */
 @Injectable()
 export class OrderPricingRunner {
@@ -44,48 +56,37 @@ export class OrderPricingRunner {
         return createPricingWorkingCopy(order);
     }
 
-    async runShadow(ctx: RequestContext, persisted: Order, run: ShadowPricingRun): Promise<void> {
-        const comparator = getShadowComparator();
-        try {
-            const strategy = this.configService.orderOptions.orderPricingStrategy;
-            const input = {
-                order: run.workingCopy,
-                changedLineIds: run.changedLineIds,
-                shippingSelectionChanged: run.shippingSelectionChanged,
-                reason: run.reason,
-                options: run.options,
-                promotions: run.promotions,
-                fingerprint: orderPricingFingerprint(ctx, run),
-            };
-            const result = await strategy.priceOrder(ctx, input);
-            const snapshot = assembleOrderPriceSnapshot(result);
-            const violations = validateOrderPriceSnapshot(snapshot);
-            comparator?.compare(ctx, persisted, snapshot, violations, run);
-            if (violations.length) {
-                // RFC 6.9 case 1: a broken snapshot is an error, and nothing is stored. In shadow
-                // mode v3 has already priced the order, so the error is only logged.
-                Logger.warn(
-                    `Order ${String(persisted.id)}: the pricing snapshot breaks ${violations.length} invariant(s), not stored: ` +
-                        violations
-                            .slice(0, 3)
-                            .map(v => `${v.invariant} ${v.part} ${v.message}`)
-                            .join('; '),
-                    'OrderPricing',
-                );
-                return;
-            }
-            const unmatched = writeSnapshotToOrder(persisted, snapshot);
-            if (unmatched.length) {
-                comparator?.logStructure(ctx, persisted, unmatched);
-            }
-        } catch (e: any) {
-            comparator?.logError(ctx, persisted, e);
-            Logger.error(
-                `Order ${String(persisted.id)}: the shadow pricing run failed: ${String(e?.message)}`,
+    async priceOrder(
+        ctx: RequestContext,
+        persisted: Order,
+        run: OrderPricingRun,
+        strategy: OrderPricingStrategy = this.configService.orderOptions.orderPricingStrategy,
+    ): Promise<OrderPriceResult> {
+        const workingCopy = run.workingCopy ?? createPricingWorkingCopy(persisted);
+        const result = await strategy.priceOrder(ctx, {
+            order: workingCopy,
+            changedLineIds: run.changedLineIds,
+            shippingSelectionChanged: run.shippingSelectionChanged,
+            priceLines: run.priceLines,
+            reason: run.reason,
+            options: run.options,
+            promotions: run.promotions,
+            fingerprint: orderPricingFingerprint(ctx, { ...run, workingCopy }),
+        });
+        const snapshot = assembleOrderPriceSnapshot(result);
+        const violations = validateOrderPriceSnapshot(snapshot);
+        if (violations.length) {
+            throw new OrderPricingValidationError(violations);
+        }
+        applyWorkingCopyInputs(persisted, workingCopy);
+        const unmatched = writeSnapshotToOrder(persisted, snapshot);
+        if (unmatched.length) {
+            Logger.warn(
+                `Order ${String(persisted.id)}: the pricing result has parts the Order lacks: ${unmatched.join(', ')}`,
                 'OrderPricing',
-                e?.stack,
             );
         }
+        return result;
     }
 }
 
@@ -94,7 +95,10 @@ export class OrderPricingRunner {
  * A stable hash of the pricing intent (RFC OSS-1571, 6.2): lines, coupon codes, shipping lines,
  * surcharges, addresses, customer, channel, currency, tax zone, reason and options.
  */
-export function orderPricingFingerprint(ctx: RequestContext, run: ShadowPricingRun): string {
+export function orderPricingFingerprint(
+    ctx: RequestContext,
+    run: OrderPricingRun & { workingCopy: Order },
+): string {
     const order = run.workingCopy;
     const intent = {
         lines: (order.lines ?? []).map(l => [

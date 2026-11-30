@@ -1,8 +1,15 @@
+import { Adjustment } from '@vendure/common/lib/generated-types';
 import { EntitySubscriberInterface, EventSubscriber, InsertEvent, RemoveEvent, UpdateEvent } from 'typeorm';
 
 import { InternalServerError } from '../../../common/error/errors';
-import { Order } from '../../../entity/order/order.entity';
+import {
+    orderLinePriceValues,
+    rateBasedOrderTotals,
+    shippingLinePriceValues,
+    surchargePriceValues,
+} from '../../../common/order-pricing/price-arithmetic';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
+import { Order } from '../../../entity/order/order.entity';
 import { ShippingLine } from '../../../entity/shipping-line/shipping-line.entity';
 import { Surcharge } from '../../../entity/surcharge/surcharge.entity';
 
@@ -154,7 +161,116 @@ export function createPricingWorkingCopy(order: Order): Order {
         copyData(surcharge, sCopy, key => key === 'order' || key === 'orderModification');
         return mark(sCopy);
     });
+    for (const part of [...copy.lines, ...copy.shippingLines]) {
+        part.adjustments = toListPriceBasis(part.adjustments, part.listPriceIncludesTax);
+    }
+    defineLiveView(copy);
     return mark(copy);
+}
+
+/**
+ * The price fields of the copy's parts are getters over the rate-based arithmetic, as in v3, so
+ * promotions, shipping eligibility checkers and calculators always read current values while the
+ * steps change adjustments, prices and quantities (RFC OSS-1571, 6.2).
+ */
+function defineLiveView(copy: Order) {
+    const live = <T extends object>(part: T, compute: (part: T) => object) => {
+        for (const key of Object.keys(compute(part))) {
+            Object.defineProperty(part, key, {
+                get: () => (compute(part) as any)[key],
+                enumerable: false,
+                configurable: true,
+            });
+        }
+    };
+    for (const line of copy.lines ?? []) {
+        live(line, orderLinePriceValues);
+    }
+    for (const shippingLine of copy.shippingLines ?? []) {
+        live(shippingLine, shippingLinePriceValues);
+    }
+    for (const surcharge of copy.surcharges ?? []) {
+        live(surcharge, surchargePriceValues);
+    }
+    // The subTotal and shipping are set by the steps (recalculateTotals). The surcharge total and
+    // the order total follow from them.
+    live(copy, order => {
+        const surchargeTotal = (order.surcharges ?? []).reduce((total, s) => total + s.price, 0);
+        const surchargeTotalWithTax = (order.surcharges ?? []).reduce(
+            (total, s) => total + s.priceWithTax,
+            0,
+        );
+        return {
+            surchargeTotal,
+            surchargeTotalWithTax,
+            total: order.subTotal + surchargeTotal + order.shipping,
+            totalWithTax: order.subTotalWithTax + surchargeTotalWithTax + order.shippingWithTax,
+        };
+    });
+}
+
+/**
+ * Stored adjustments hold a net `amount` and a gross `amountWithTax`. The v3 pricing code that the
+ * default steps run works in the basis of `listPrice`, so the working copy holds that one.
+ */
+export function toListPriceBasis(
+    adjustments: Adjustment[] | undefined,
+    listPriceIncludesTax: boolean,
+): Adjustment[] {
+    return (adjustments ?? []).map(adjustment => {
+        const { amountWithTax, ...rest } = adjustment as Adjustment & { amountWithTax?: number };
+        return listPriceIncludesTax && amountWithTax != null ? { ...rest, amount: amountWithTax } : rest;
+    });
+}
+
+/**
+ * @description
+ * Recomputes the stored price values of a persisted Order from its stored adjustments, with the
+ * rate-based arithmetic, without running the pricing pipeline. For in-memory checks after a
+ * quantity change (a cancellation), where v3 read the getters. The tax line amounts are left as
+ * they are: the Order is priced again before it is saved.
+ */
+export function refreshStoredPrices(order: Order) {
+    for (const line of order.lines ?? []) {
+        Object.assign(
+            line,
+            orderLinePriceValues({
+                ...line,
+                adjustments: toListPriceBasis(line.adjustments, line.listPriceIncludesTax),
+            }),
+        );
+    }
+    for (const shippingLine of order.shippingLines ?? []) {
+        Object.assign(
+            shippingLine,
+            shippingLinePriceValues({
+                ...shippingLine,
+                adjustments: toListPriceBasis(shippingLine.adjustments, shippingLine.listPriceIncludesTax),
+            }),
+        );
+    }
+    for (const surcharge of order.surcharges ?? []) {
+        Object.assign(surcharge, surchargePriceValues(surcharge));
+    }
+    const totals = rateBasedOrderTotals({
+        ...order,
+        lines: (order.lines ?? []).map(line => ({
+            ...line,
+            adjustments: toListPriceBasis(line.adjustments, line.listPriceIncludesTax),
+        })),
+        shippingLines: (order.shippingLines ?? []).map(shippingLine => ({
+            ...shippingLine,
+            adjustments: toListPriceBasis(shippingLine.adjustments, shippingLine.listPriceIncludesTax),
+        })),
+    });
+    const surchargeTotal = (order.surcharges ?? []).reduce((total, s) => total + s.price, 0);
+    const surchargeTotalWithTax = (order.surcharges ?? []).reduce((total, s) => total + s.priceWithTax, 0);
+    Object.assign(order, totals, {
+        surchargeTotal,
+        surchargeTotalWithTax,
+        total: totals.subTotal + surchargeTotal + totals.shipping,
+        totalWithTax: totals.subTotalWithTax + surchargeTotalWithTax + totals.shippingWithTax,
+    });
 }
 
 function reject(entity: unknown, operation: string) {
