@@ -84,24 +84,24 @@ describe('backfillOrderSnapshot()', () => {
         expect(snapshot.surchargeTotalWithTax).toBe(1);
     });
 
-    it('labels a difference above 2 minor units per tax line "v3 migration difference"', () => {
-        // Two tax lines (the line and the shipping line), so up to 4 is rounding.
+    it('labels a difference above 1 minor unit per tax line "v3 migration difference"', () => {
+        // Two tax lines (the line and the shipping line), so up to 2 is rounding.
         const atLimit = backfillOrderSnapshot(
             order({
-                order: { id: 1, subTotal: 2000, subTotalWithTax: 2404, shipping: 500, shippingWithTax: 600 },
+                order: { id: 1, subTotal: 2000, subTotalWithTax: 2402, shipping: 500, shippingWithTax: 600 },
             }),
         );
         expect(atLimit.difference?.kind).toBe('rounding');
         const above = backfillOrderSnapshot(
             order({
-                order: { id: 1, subTotal: 2000, subTotalWithTax: 2405, shipping: 500, shippingWithTax: 600 },
+                order: { id: 1, subTotal: 2000, subTotalWithTax: 2403, shipping: 500, shippingWithTax: 600 },
             }),
         );
-        expect(above.difference).toEqual({ kind: 'difference', price: 0, priceWithTax: 5, cause: 'lines' });
+        expect(above.difference).toEqual({ kind: 'difference', price: 0, priceWithTax: 3, cause: 'lines' });
         const part = above.snapshot.surcharges.find(s => s.description === V3_MIGRATION_DIFFERENCE)!;
         expect(part).toEqual(expect.objectContaining({ source: 'intent', type: 'surcharge' }));
         expect(above.snapshot.meta).toEqual({ source: 'v3-backfill' });
-        expect(above.snapshot.totalWithTax).toBe(3005);
+        expect(above.snapshot.totalWithTax).toBe(3003);
     });
 
     describe('an imported order', () => {

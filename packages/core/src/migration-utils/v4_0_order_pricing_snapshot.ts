@@ -144,8 +144,8 @@ export interface BackfillOrderResult {
 export const V3_MIGRATION_ROUNDING = 'v3 migration rounding';
 export const V3_MIGRATION_DIFFERENCE = 'v3 migration difference';
 export const IMPORTED_ORDER_DIFFERENCE = 'Imported order difference';
-/** The `roundingPartLimit` default: a difference up to this, per tax line, is rounding. */
-export const V3_ROUNDING_PER_TAX_LINE = 2;
+/** The `roundingPartLimit` default (RFC 6.9): a difference up to this, per tax line, is rounding. */
+export const V3_ROUNDING_PER_TAX_LINE = 1;
 /** The placeholder ID of a shipping line the backfill creates. The row gets its ID on insert. */
 export const IMPORTED_SHIPPING_LINE_ID = 'imported';
 
@@ -1266,7 +1266,7 @@ async function runWorkers(
  * - a difference from v3's stored `subTotal`, `subTotalWithTax`, `shipping` and `shippingWithTax`
  *   goes into one surcharge with `source: 'intent'`, so no paid total changes and a later
  *   modification keeps it: "Imported order difference" on an imported order, "v3 migration
- *   rounding" up to 2 minor units per tax line, otherwise "v3 migration difference"
+ *   rounding" up to 1 minor unit per tax line, otherwise "v3 migration difference"
  * - `subTotal` becomes the lines only; `total` and `totalWithTax` keep v3's values
  * - backfilled orders are `final`, with `pricingMeta: { source: 'v3-backfill' }`, or
  *   `{ source: 'v3-import' }` for an imported order
