@@ -18,7 +18,13 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-conf
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import { graphql as adminGraphql } from './graphql/graphql-admin';
-import { cancelOrderDocument, createPromotionDocument } from './graphql/shared-definitions';
+import {
+    adminTransitionToStateDocument,
+    cancelOrderDocument,
+    createPromotionDocument,
+    modifyOrderDocument,
+    updateProductVariantsDocument,
+} from './graphql/shared-definitions';
 import {
     addItemToOrderDocument,
     adjustItemQuantityDocument,
@@ -57,10 +63,30 @@ const cancelOrderWithErrorDocument = adminGraphql(`
 describe('Order pricing snapshot', () => {
     const strategy = new DefaultOrderPricingStrategy();
     let priceOrderCalls = 0;
+    // A layer that adds its own `rounding` surcharge, or (a bug) changes an intent surcharge's price.
+    let addPricingSurcharge = false;
+    let changeIntentSurchargePrice = false;
     const priceOrder = strategy.priceOrder.bind(strategy);
-    strategy.priceOrder = (requestContext, input) => {
+    strategy.priceOrder = async (requestContext, input) => {
         priceOrderCalls++;
-        return priceOrder(requestContext, input);
+        const result = await priceOrder(requestContext, input);
+        if (addPricingSurcharge) {
+            result.surcharges.push({
+                type: 'rounding',
+                description: 'rounding',
+                sku: 'DIFF',
+                price: 1,
+                priceWithTax: 1,
+                taxLines: [],
+            });
+        }
+        if (changeIntentSurchargePrice) {
+            for (const surcharge of result.surcharges) {
+                surcharge.price += 1;
+                surcharge.priceWithTax += 1;
+            }
+        }
+        return result;
     };
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
@@ -334,10 +360,26 @@ describe('Order pricing snapshot', () => {
         });
     });
 
-    describe('I7 with a business reason (RFC 9b)', () => {
-        // A voucher booked as a negative surcharge (#5926, #314) that is larger than the order.
-        // Spike A records today's behaviour: the invariant throws and nothing is stored.
-        it('refuses a negative surcharge that makes the total negative, and stores nothing', async () => {
+    async function toModifying(orderId: string) {
+        const { transitionOrderToState } = await adminClient.query(adminTransitionToStateDocument, {
+            id: orderId,
+            state: 'Modifying',
+        });
+        expect((transitionOrderToState as any).state).toBe('Modifying');
+    }
+
+    async function paymentId(orderId: string) {
+        const payments = await connection.rawConnection
+            .getRepository('Payment')
+            .find({ where: { order: { id: orderId.replace('T_', '') } } });
+        return `T_${String((payments[0] as any).id)}`;
+    }
+
+    describe('I7 with a business reason (decision 2026-11-30)', () => {
+        // A voucher booked as a negative surcharge (#5926, #314) that is larger than the order. The
+        // operation that adds the part returns an ErrorResult. The Order is priced before the
+        // surcharge is saved, so nothing is stored, with or without a transaction.
+        it('addSurchargeToOrder refuses a surcharge that makes the total negative, outside a transaction', async () => {
             await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
             const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
                 productVariantId: 'T_2',
@@ -346,25 +388,155 @@ describe('Order pricing snapshot', () => {
             const orderId = String((addItemToOrder as any).id).replace('T_', '');
             const before = await loadOrder(orderId);
             const orderService = server.app.get(OrderService);
-            // In a transaction, as an API request runs. Outside one, the surcharge row written before
-            // the pricing run stays, and the stored totals no longer match the parts.
-            const error = await connection
-                .withTransaction(ctx, tx =>
-                    orderService.addSurchargeToOrder(tx, orderId, {
-                        description: 'voucher',
-                        listPrice: -(before.totalWithTax + 100),
-                        listPriceIncludesTax: true,
-                        sku: 'VOUCHER',
-                    }),
-                )
-                .then(
-                    () => undefined,
-                    (e: any) => e,
-                );
-            expect(error?.message).toMatch(/I7 Order: totalWithTax is negative/);
+            const result: any = await orderService.addSurchargeToOrder(ctx, orderId, {
+                description: 'voucher',
+                listPrice: -(before.totalWithTax + 100),
+                listPriceIncludesTax: true,
+                sku: 'VOUCHER',
+            });
+            expect(result.errorCode).toBe('ORDER_TOTAL_WOULD_BE_NEGATIVE_ERROR');
+            expect(result.totalWithTax).toBe(-100);
             const after = await loadOrder(orderId);
-            expect(after.totalWithTax).toBe(before.totalWithTax);
+            expect(snapshotOf(after)).toEqual(snapshotOf(before));
+        });
+
+        it('modifyOrder refuses a surcharge that makes the total negative, and stores nothing', async () => {
+            const placed = await placeOrder([{ variantId: 'T_2', quantity: 1 }]);
+            await toModifying(placed.id);
+            const before = await loadOrder(placed.id);
+            const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                input: {
+                    dryRun: false,
+                    orderId: placed.id,
+                    surcharges: [
+                        {
+                            description: 'voucher',
+                            sku: 'VOUCHER',
+                            price: -(before.totalWithTax + 100),
+                            priceIncludesTax: true,
+                        },
+                    ],
+                    refunds: [{ paymentId: await paymentId(placed.id) }],
+                },
+            });
+            expect((modifyOrder as any).errorCode).toBe('ORDER_TOTAL_WOULD_BE_NEGATIVE_ERROR');
+            const after = await loadOrder(placed.id);
             expect(after.surcharges.length).toBe(before.surcharges.length);
+            expect(after.totalWithTax).toBe(before.totalWithTax);
+        });
+    });
+
+    describe('Surcharge.source (decision 2026-11-30)', () => {
+        it("replaces the strategy's own surcharges on every run and keeps the intent ones", async () => {
+            await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
+            const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: 'T_2',
+                quantity: 1,
+            });
+            const orderId = String((addItemToOrder as any).id).replace('T_', '');
+            const orderService = server.app.get(OrderService);
+            await orderService.addSurchargeToOrder(ctx, orderId, {
+                description: 'gift wrap',
+                listPrice: 500,
+                listPriceIncludesTax: false,
+                sku: 'WRAP',
+            });
+            const reprice = async () => {
+                const order = (await orderService.findOne(ctx, orderId, [
+                    'lines',
+                    'lines.productVariant',
+                    'lines.productVariant.taxCategory',
+                    'shippingLines',
+                    'surcharges',
+                    'promotions',
+                    'customer',
+                ]))!;
+                await orderService.applyPriceAdjustments(ctx, order);
+                return loadOrder(orderId);
+            };
+            try {
+                addPricingSurcharge = true;
+                await reprice();
+                const twice = await reprice();
+                const bySource = (o: Order, source: string) => o.surcharges.filter(x => x.source === source);
+                expect(bySource(twice, 'intent').map(x => [x.sku, x.price])).toEqual([['WRAP', 500]]);
+                expect(bySource(twice, 'pricing').map(x => [x.sku, x.type, x.price])).toEqual([
+                    ['DIFF', 'rounding', 1],
+                ]);
+                expect(twice.surchargeTotal).toBe(501);
+                expect(twice.total).toBe(twice.subTotal + 501 + twice.shipping);
+
+                addPricingSurcharge = false;
+                const without = await reprice();
+                expect(without.surcharges.map(x => x.sku)).toEqual(['WRAP']);
+                expect(without.surchargeTotal).toBe(500);
+            } finally {
+                addPricingSurcharge = false;
+            }
+        });
+
+        it('refuses a strategy that changes the price of an intent surcharge', async () => {
+            await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
+            const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: 'T_2',
+                quantity: 1,
+            });
+            const orderId = String((addItemToOrder as any).id).replace('T_', '');
+            const orderService = server.app.get(OrderService);
+            const before = await loadOrder(orderId);
+            try {
+                changeIntentSurchargePrice = true;
+                const error = await orderService
+                    .addSurchargeToOrder(ctx, orderId, {
+                        description: 'gift wrap',
+                        listPrice: 500,
+                        listPriceIncludesTax: false,
+                        sku: 'WRAP',
+                    })
+                    .then(
+                        () => undefined,
+                        (e: any) => e,
+                    );
+                expect(error?.message).toMatch(/intent-surcharge/);
+            } finally {
+                changeIntentSurchargePrice = false;
+            }
+            expect(snapshotOf(await loadOrder(orderId))).toEqual(snapshotOf(before));
+        });
+    });
+
+    describe('modifications that lower a quantity (RFC 6.4, decision 2026-11-30)', () => {
+        it("keep the reduced line's values from the cancellation's cumulative rounding", async () => {
+            // 1.02 at 20%: 2 units pay 0.41 tax. The cancellation of 1 unit keeps 0.21 for the
+            // remaining unit (cumulative rounding), where pricing 1 unit again gives 0.20.
+            await adminClient.query(updateProductVariantsDocument, { input: [{ id: 'T_7', price: 102 }] });
+            const placed = await placeOrder([{ variantId: 'T_7', quantity: 2 }]);
+            const variantLine = (o: Order) => o.lines.find(l => String(l.productVariantId) === '7')!;
+            const paid = variantLine(await loadOrder(placed.id));
+            await toModifying(placed.id);
+            priceOrderCalls = 0;
+            const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                input: {
+                    dryRun: false,
+                    orderId: placed.id,
+                    adjustOrderLines: [{ orderLineId: `T_${String(paid.id)}`, quantity: 1 }],
+                    refunds: [{ paymentId: await paymentId(placed.id) }],
+                },
+            });
+            expect((modifyOrder as any).errorCode).toBeUndefined();
+            expect(priceOrderCalls).toBe(1);
+
+            const line = variantLine(await loadOrder(placed.id));
+            const rows = await cancellationLines(paid.id);
+            expect(rows.map(r => r.quantity)).toEqual([paid.quantity - 1]);
+            const [row] = rows;
+            expect(line.quantity).toBe(1);
+            expect(line.linePrice).toBe(paid.linePrice - row.linePrice);
+            expect(line.linePriceWithTax).toBe(paid.linePriceWithTax - row.linePriceWithTax);
+            expect(line.proratedLinePrice).toBe(paid.proratedLinePrice - row.price);
+            expect(line.proratedLinePriceWithTax).toBe(paid.proratedLinePriceWithTax - row.priceWithTax);
+            expect(line.taxLines[0].amount).toBe(paid.taxLines[0].amount! - row.taxLines[0].amount);
+            expect(line.taxLines[0].amount).toBe(21);
         });
     });
 });
