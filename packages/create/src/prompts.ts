@@ -1,6 +1,7 @@
 import { isCancel, multiselect, select, text } from '@clack/prompts';
 
 import { CreateError } from './errors.js';
+
 import { CREATE_OPTIONS, PRESET_OPTION_FLAGS, RawCreateFlags } from './options.js';
 import { PresetDescription } from './presets.js';
 import { FEATURE_SETS, SCENARIOS } from './registries.js';
