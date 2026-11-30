@@ -96,7 +96,7 @@ describe('ShippingMethodSelector', () => {
 
     it('selects a method when a free part of its card is clicked', () => {
         const onSelect = render({});
-        const card = radio('Standard Shipping').closest('[data-slot="item"]') as HTMLElement;
+        const card = radio('Standard Shipping').closest('[data-slot="shipping-method-card"]') as HTMLElement;
         act(() => card.click());
         expect(onSelect).toHaveBeenCalledWith({ shippingMethodId: '1' });
     });
@@ -104,7 +104,7 @@ describe('ShippingMethodSelector', () => {
     // Clicking the card of the selected method with options must not reset the option
     it('keeps the chosen option when the card of the selected method is clicked', () => {
         const onSelect = render({ selectedShippingMethodId: '2', selectedShippingOptionCode: 'evening' });
-        const card = radio('Courier').closest('[data-slot="item"]') as HTMLElement;
+        const card = radio('Courier').closest('[data-slot="shipping-method-card"]') as HTMLElement;
         act(() => card.click());
         expect(onSelect).not.toHaveBeenCalled();
     });
