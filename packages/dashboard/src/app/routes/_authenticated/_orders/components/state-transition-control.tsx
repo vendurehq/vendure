@@ -12,7 +12,7 @@ import { orderStateDictionary } from '@/vdb/utils/state-type.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { toneIcons } from '@vendure-io/ui/lib/tone-icons';
 import { ChevronDown } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 
 export type StateTransitionAction = {
     label: string;
@@ -41,12 +41,13 @@ export function StateTransitionControl({
 }: Readonly<StateTransitionControlProps>) {
     const { t } = useLingui();
     const currentTone = orderStateDictionary.toneFor(currentState);
+    const currentIcon = orderStateDictionary.iconFor(currentState);
     const label = statesTranslationFunction(currentState);
 
     return (
         <ButtonGroup className="max-w-full">
             <ButtonGroupText className="min-w-0">
-                <ToneIcon tone={currentTone} />
+                <ToneIcon tone={currentTone} icon={currentIcon} />
                 <span
                     className="truncate"
                     // Name the full state only when the label is cut off.
@@ -95,7 +96,7 @@ export function StateTransitionControl({
     );
 }
 
-// The marker colour of each tone, as StatusBadge draws its icon. `progress` spins its loader.
+// The marker colour of each tone, as StatusBadge draws its icon.
 // A local copy of the design system's marker colours: `@vendure-io/ui` keeps its tint
 // recipes internal on purpose (OSS-1596), so this map stays here, in token classes only.
 const toneIconColor: Record<Tone, string> = {
@@ -104,10 +105,36 @@ const toneIconColor: Record<Tone, string> = {
     success: 'text-success-text',
     warning: 'text-warning-text',
     critical: 'text-destructive-text',
-    progress: 'text-info-text animate-spin-slow motion-reduce:animate-none',
+    progress: 'text-info-text',
 };
 
-function ToneIcon({ tone }: Readonly<{ tone: Tone }>) {
+// `progress` spins its loader, as StatusBadge does.
+const spinnerClass = 'animate-spin-slow motion-reduce:animate-none';
+
+/**
+ * The marker of a state, as StatusBadge draws it: the state's own icon from the dictionary
+ * (`iconFor`), a still dot for `false` (pending), or the icon of its tone.
+ */
+function ToneIcon({ tone, icon }: Readonly<{ tone: Tone; icon?: ReactNode }>) {
+    if (isValidElement(icon)) {
+        const element = icon as ReactElement<{ className?: string; 'aria-hidden'?: boolean }>;
+        return cloneElement(element, {
+            'aria-hidden': true,
+            className: cn('size-4 shrink-0', toneIconColor[tone], element.props.className),
+        });
+    }
+    if (icon === false) {
+        return (
+            <span aria-hidden="true" className="inline-flex size-4 shrink-0 items-center justify-center">
+                <span className={cn('size-1.5 rounded-full bg-current', toneIconColor[tone])} />
+            </span>
+        );
+    }
     const Icon = toneIcons[tone];
-    return <Icon aria-hidden="true" className={cn('size-4', toneIconColor[tone])} />;
+    return (
+        <Icon
+            aria-hidden="true"
+            className={cn('size-4', toneIconColor[tone], tone === 'progress' && spinnerClass)}
+        />
+    );
 }
