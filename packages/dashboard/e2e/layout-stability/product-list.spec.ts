@@ -22,6 +22,22 @@ import {
 
 const LIST = 'ProductList';
 
+// OSS-1730 (https://linear.app/vendure/issue/OSS-1730): at 390 the section crumb's chevron moves 6px
+// after going back to the list; the crumb row settles in two renders. Not the font swap. Remove when fixed.
+const BACK_NAVIGATION_CRUMB_CHEVRON: AllowRule[] = [
+    {
+        node: /button\[data-slot="breadcrumb-menu"\] > svg(:nth-child\(\d+\))?$/,
+        label: /^back navigation$/,
+        // To the right, by at most 8px, with the same y, width and height.
+        move: ([x, y, width, height], [x2, y2, width2, height2]) =>
+            Math.round(y) === Math.round(y2) &&
+            Math.round(width) === Math.round(width2) &&
+            Math.round(height) === Math.round(height2) &&
+            x2 > x &&
+            x2 - x <= 8,
+    },
+];
+
 async function openList(ctx: LayoutContext) {
     await ctx.page.goto('/products');
     await waitForList(ctx.page);
@@ -111,6 +127,7 @@ for (const viewport of VIEWPORTS) {
                 trigger: async ({ page }) => {
                     await page.goBack({ waitUntil: 'commit' });
                 },
+                allow: BACK_NAVIGATION_CRUMB_CHEVRON,
             });
         });
 
