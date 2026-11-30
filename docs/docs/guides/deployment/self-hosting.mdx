@@ -23,7 +23,7 @@ npx vendure dev
 
 ## 1. Replace the dependencies
 
-Remove `@vendure/cloud`, and the `vendure.cli` key that lists it as a CLI plugin, from `package.json`. The server now loads the database driver, the Dashboard plugin and `@vendure/core` itself, so `pg`, `@vendure/dashboard` and `@vendure/core` move from `devDependencies` to `dependencies`. A new project declares `@vendure/core` under `devDependencies` because Vendure Cloud supplies it, and an install that skips development dependencies, such as `npm ci --omit=dev`, then leaves the server without it. Add `dotenv` to read settings from a `.env` file.
+Remove `@vendure/cloud`, and the `vendure.cli` key that lists it as a CLI plugin, from `package.json`. The server now loads the database driver, the Dashboard plugin and `@vendure/core` itself, so `pg`, `@vendure/dashboard` and `@vendure/core` move from `devDependencies` to `dependencies`. Vendure Cloud supplies `@vendure/core`, so a new project lists it under `devDependencies`. An install that omits development dependencies, such as `npm ci --omit=dev`, then leaves the server without it. Add `dotenv` to read settings from a `.env` file.
 
 ```bash
 npm uninstall @vendure/cloud
