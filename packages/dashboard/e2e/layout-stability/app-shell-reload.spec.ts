@@ -24,6 +24,18 @@ const SHELL_ANCHORS: AnchorSpec[] = [
         selector: '.boot-header, [data-slot="app-shell-header"]',
         props: ['x', 'y', 'width', 'height'],
     },
+    {
+        key: 'search',
+        display: 'sidebar search field',
+        selector: '.boot-search, [data-slot="search-trigger"]',
+        props: ['x', 'y', 'width', 'height'],
+    },
+    {
+        key: 'nav',
+        display: 'first nav item',
+        selector: '.boot-nav-item, [data-slot="sidebar-group"] a[data-slot="sidebar-menu-button"]',
+        props: ['x', 'y', 'height'],
+    },
 ];
 
 /**
