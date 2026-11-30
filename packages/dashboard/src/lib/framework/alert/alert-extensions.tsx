@@ -1,19 +1,22 @@
 import { DashboardAlertDefinition } from '../extension-api/types/alerts.js';
-import { globalRegistry } from '../registry/global-registry.js';
 
-globalRegistry.register('dashboardAlertRegistry', new Map<string, DashboardAlertDefinition>());
-
-export function registerAlert<TResponse>(alert: DashboardAlertDefinition<TResponse>) {
-    globalRegistry.set('dashboardAlertRegistry', map => {
-        map.set(alert.id, alert);
-        return map;
-    });
+/**
+ * @deprecated Alerts are removed in Vendure 4. This function does nothing.
+ */
+export function registerAlert<TResponse>(_alert: DashboardAlertDefinition<TResponse>) {
+    // Alerts are removed: nothing is registered.
 }
 
+/**
+ * @deprecated Alerts are removed in Vendure 4. Always returns an empty map.
+ */
 export function getAlertRegistry() {
-    return globalRegistry.get('dashboardAlertRegistry');
+    return new Map<string, DashboardAlertDefinition>();
 }
 
-export function getAlert(id: string) {
-    return getAlertRegistry().get(id);
+/**
+ * @deprecated Alerts are removed in Vendure 4. Always returns `undefined`.
+ */
+export function getAlert(_id: string): DashboardAlertDefinition | undefined {
+    return undefined;
 }

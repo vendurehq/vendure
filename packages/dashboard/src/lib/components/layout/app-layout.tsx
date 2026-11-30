@@ -18,7 +18,6 @@ import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { formatShortcut } from '@/vdb/keyboard-shortcut.js';
 import { Outlet } from '@tanstack/react-router';
 import React from 'react';
-import { Alerts } from '../shared/alerts.js';
 import { DevModeToolbarItemWrapper } from './toolbar-item-wrapper.js';
 
 interface BuiltInToolbarItem {
@@ -100,9 +99,11 @@ function ToolbarItems() {
             component: DevModeIndicator,
             shouldRender: settings.devMode,
         },
+        // Alerts are removed. The id stays as an anchor that draws nothing, like `search`.
         {
             id: 'alerts',
-            component: Alerts,
+            component: () => null,
+            shouldRender: false,
         },
     ];
 

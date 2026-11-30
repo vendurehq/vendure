@@ -1,10 +1,15 @@
 import { ComponentType } from 'react';
 
+/**
+ * @deprecated Alerts are removed in Vendure 4.
+ */
 export type AlertSeverity = 'info' | 'warning' | 'error';
 
 /**
  * @description
  * The props passed to an alert action's `onClick` handler or `component`.
+ *
+ * @deprecated Alerts are removed in Vendure 4. Defining alerts does nothing.
  *
  * @docsCategory extensions-api
  * @docsPage Alerts
@@ -19,6 +24,8 @@ export interface AlertActionContext<TResponse = any> {
  * @description
  * Defines an alert action. Either provide an `onClick` handler (rendered as a default button
  * with the given `label`), or a `component` for full control over rendering and hook access.
+ *
+ * @deprecated Alerts are removed in Vendure 4. Defining alerts does nothing.
  *
  * @docsCategory extensions-api
  * @docsPage Alerts
@@ -48,6 +55,8 @@ export type DashboardAlertAction<TResponse = any> =
 /**
  * @description
  * Allows you to define custom alerts that can be displayed in the dashboard.
+ *
+ * @deprecated Alerts are removed in Vendure 4. Defining alerts does nothing.
  *
  * @docsCategory extensions-api
  * @docsPage Alerts

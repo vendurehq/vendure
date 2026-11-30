@@ -1764,8 +1764,8 @@ msgid "Total refund:"
 msgstr "Visszatérítés összesen:"
 
 #: src/lib/components/shared/alerts.tsx
-msgid "Notifications ({activeCount})"
-msgstr ""
+#~ msgid "Notifications ({activeCount})"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
@@ -4044,8 +4044,8 @@ msgid "Override"
 msgstr "Felülbírálás"
 
 #: src/lib/components/shared/alerts.tsx
-msgid "Notifications"
-msgstr ""
+#~ msgid "Notifications"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #: src/lib/components/shared/multi-select.tsx
@@ -5326,8 +5326,8 @@ msgid "Select next state"
 msgstr "Válassza ki a következő állapotot"
 
 #: src/lib/components/shared/alerts.tsx
-msgid "No alerts"
-msgstr "Nincsenek értesítések"
+#~ msgid "No alerts"
+#~ msgstr "Nincsenek értesítések"
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #~ msgid "Moving {0} collection{1} into {2}"
@@ -6573,8 +6573,8 @@ msgstr "#{0} teljesítés létrehozva"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/alert/search-index-buffer-alert/search-index-buffer-alert.ts
-msgid "Running pending search index updates"
-msgstr "Függő keresési index frissítések futtatása"
+#~ msgid "Running pending search index updates"
+#~ msgstr "Függő keresési index frissítések futtatása"
 
 #: src/app/routes/_authenticated/_roles/roles.tsx
 msgid "This is a default Role and cannot be modified"
@@ -6652,8 +6652,8 @@ msgid "Copy ID"
 msgstr ""
 
 #: src/lib/components/shared/alerts.tsx
-msgid "Alerts"
-msgstr "Értesítések"
+#~ msgid "Alerts"
+#~ msgstr "Értesítések"
 
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 msgid "Option Values"

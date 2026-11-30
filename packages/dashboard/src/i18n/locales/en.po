@@ -1764,8 +1764,8 @@ msgid "Total refund:"
 msgstr "Total refund:"
 
 #: src/lib/components/shared/alerts.tsx
-msgid "Notifications ({activeCount})"
-msgstr "Notifications ({activeCount})"
+#~ msgid "Notifications ({activeCount})"
+#~ msgstr "Notifications ({activeCount})"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
@@ -4054,8 +4054,8 @@ msgid "Override"
 msgstr "Override"
 
 #: src/lib/components/shared/alerts.tsx
-msgid "Notifications"
-msgstr "Notifications"
+#~ msgid "Notifications"
+#~ msgstr "Notifications"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #: src/lib/components/shared/multi-select.tsx
@@ -5339,8 +5339,8 @@ msgid "Select next state"
 msgstr "Select next state"
 
 #: src/lib/components/shared/alerts.tsx
-msgid "No alerts"
-msgstr "No alerts"
+#~ msgid "No alerts"
+#~ msgstr "No alerts"
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #~ msgid "Moving {0} collection{1} into {2}"
@@ -6586,8 +6586,8 @@ msgstr "Fulfillment #{0} created"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/alert/search-index-buffer-alert/search-index-buffer-alert.ts
-msgid "Running pending search index updates"
-msgstr "Running pending search index updates"
+#~ msgid "Running pending search index updates"
+#~ msgstr "Running pending search index updates"
 
 #: src/app/routes/_authenticated/_roles/roles.tsx
 msgid "This is a default Role and cannot be modified"
@@ -6665,8 +6665,8 @@ msgid "Copy ID"
 msgstr "Copy ID"
 
 #: src/lib/components/shared/alerts.tsx
-msgid "Alerts"
-msgstr "Alerts"
+#~ msgid "Alerts"
+#~ msgstr "Alerts"
 
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 msgid "Option Values"

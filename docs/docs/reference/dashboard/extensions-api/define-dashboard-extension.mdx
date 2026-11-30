@@ -4,7 +4,7 @@ generated: true
 ---
 ## defineDashboardExtension
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/define-dashboard-extension.ts" sourceLine="122" packageName="@vendure/dashboard" since="3.3.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/define-dashboard-extension.ts" sourceLine="120" packageName="@vendure/dashboard" since="3.3.0" />
 
 The main entry point for extensions to the React-based dashboard. Every dashboard extension
 must contain a call to this function, usually in the entry point file that is referenced by
@@ -32,7 +32,6 @@ defineDashboardExtension({
     routes: [],
     pageBlocks: [],
     actionBarItems: [],
-    alerts: [],
     insights: { widgets: [] },
     customFormComponents: {},
     dataTables: [],
@@ -209,8 +208,7 @@ defined on the backend by a `RefundDestinationStrategy`.
 <MemberInfo kind="property" type={`<a href='/reference/dashboard/extensions-api/toolbar#dashboardtoolbaritemdefinition'>DashboardToolbarItemDefinition</a>[]`}  since="3.5.3"  />
 
 Allows you to define custom toolbar items in the app shell header bar.
-Toolbar items appear alongside the breadcrumbs, Dev Mode indicator,
-and alerts icon.
+Toolbar items appear alongside the breadcrumbs and the Dev Mode indicator.
 ### commandPaletteItems
 
 <MemberInfo kind="property" type={`<a href='/reference/dashboard/extensions-api/command-palette#dashboardcommandpaletteitemdefinition'>DashboardCommandPaletteItemDefinition</a>[]`}  since="4.0.0"  />
