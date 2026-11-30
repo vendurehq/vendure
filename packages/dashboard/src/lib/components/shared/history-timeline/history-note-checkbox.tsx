@@ -1,4 +1,5 @@
 import { Checkbox } from '@/vdb/components/ui/checkbox.js';
+import { Field, FieldLabel } from '@/vdb/components/ui/field.js';
 import { Trans } from '@lingui/react/macro';
 
 interface HistoryNoteCheckboxProps {
@@ -8,21 +9,18 @@ interface HistoryNoteCheckboxProps {
 
 export function HistoryNoteCheckbox({ value, onChange }: Readonly<HistoryNoteCheckboxProps>) {
     return (
-        <div className="flex items-center space-x-2">
+        <Field orientation="horizontal" className="w-auto">
             <Checkbox
                 id="note-private"
                 checked={value}
                 onCheckedChange={checked => onChange(checked as boolean)}
             />
-            <label
-                htmlFor="note-private"
-                className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-            >
+            <FieldLabel htmlFor="note-private" className="flex-none">
                 <Trans>Note is private</Trans>
-            </label>
-            <span className={value ? 'text-muted-foreground text-xs' : 'text-success text-xs'}>
+            </FieldLabel>
+            <span className={value ? 'text-muted-foreground text-xs' : 'text-success-text text-xs'}>
                 {value ? <Trans>Visible to admins only</Trans> : <Trans>Visible to customer</Trans>}
             </span>
-        </div>
+        </Field>
     );
 }

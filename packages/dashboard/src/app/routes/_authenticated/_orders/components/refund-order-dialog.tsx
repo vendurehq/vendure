@@ -225,9 +225,9 @@ export const RefundOrderDialog = forwardRef<RefundOrderDialogRef, RefundOrderDia
                     <div className="space-y-6">
                         {/* Order Lines Table */}
                         <div className="space-y-2">
-                            <Label className="text-base font-medium">
+                            <h3 className="text-style-card-title">
                                 <Trans>Order lines</Trans>
-                            </Label>
+                            </h3>
                             <div className="border rounded-md overflow-hidden">
                                 <table className="w-full text-sm">
                                     <thead className="bg-muted">
@@ -332,9 +332,9 @@ export const RefundOrderDialog = forwardRef<RefundOrderDialogRef, RefundOrderDia
                         {/* Shipping Refund */}
                         {order.shippingLines.length > 0 && (
                             <div className="space-y-2">
-                                <Label className="text-base font-medium">
+                                <h3 className="text-style-card-title">
                                     <Trans>Shipping</Trans>
-                                </Label>
+                                </h3>
                                 <div className="space-y-2">
                                     {order.shippingLines.map(shippingLine => (
                                         <div key={shippingLine.id} className="flex items-center gap-2">
@@ -360,9 +360,9 @@ export const RefundOrderDialog = forwardRef<RefundOrderDialogRef, RefundOrderDia
 
                         {/* Reason Selection */}
                         <div className="space-y-2">
-                            <Label className="text-base font-medium">
+                            <h3 className="text-style-card-title">
                                 <Trans>Reason</Trans>
-                            </Label>
+                            </h3>
                             <Select
                                 items={Object.fromEntries(refundReasons.map(r => [r.value, getTranslatedRefundReason(r.label)]))}
                                 value={refund.selectedReason}
@@ -392,9 +392,9 @@ export const RefundOrderDialog = forwardRef<RefundOrderDialogRef, RefundOrderDia
                         {/* Refund Total */}
                         <div className="space-y-2">
                             <div className="flex items-center gap-2">
-                                <Label className="text-base font-medium">
+                                <h3 className="text-style-card-title">
                                     <Trans>Refund total</Trans>
-                                </Label>
+                                </h3>
                                 <div className="flex items-center gap-2">
                                     <Checkbox
                                         checked={refund.manuallySetRefundTotal}
@@ -434,18 +434,18 @@ export const RefundOrderDialog = forwardRef<RefundOrderDialogRef, RefundOrderDia
 
                         {/* Payment methods */}
                         <div className="space-y-2">
-                            <Label className="text-base font-medium">
+                            <h3 className="text-style-card-title">
                                 <Trans>Payment methods</Trans>
-                            </Label>
+                            </h3>
                             <div className="space-y-3">{renderTargetRows('payment')}</div>
                         </div>
 
                         {/* Refund destinations */}
                         {refund.refundTargets.some(rt => rt.type === 'destination') && (
                             <div className="space-y-2">
-                                <Label className="text-base font-medium">
+                                <h3 className="text-style-card-title">
                                     <Trans>Other refund destinations</Trans>
-                                </Label>
+                                </h3>
                                 <div className="space-y-3">{renderTargetRows('destination')}</div>
                             </div>
                         )}

@@ -13,6 +13,7 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/vdb/components/ui/dialog.js';
+import { FieldTitle } from '@/vdb/components/ui/field.js';
 import { Form } from '@/vdb/components/ui/form.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
@@ -370,9 +371,9 @@ function ManageProductVariants() {
                                         <div className="text-sm mt-1">{group.name}</div>
                                     </div>
                                     <div className="col-span-7">
-                                        <label className="text-sm font-medium">
+                                        <FieldTitle>
                                             <Trans>Option values</Trans>
-                                        </label>
+                                        </FieldTitle>
                                         <div className="flex flex-wrap gap-2 mt-1">
                                             {group.options.map(option => (
                                                 <Badge key={option.id} variant="default">

@@ -13,7 +13,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/vdb/components/ui/dialog.js';
-import { Input } from '@/vdb/components/ui/input.js';
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/vdb/components/ui/input-group.js';
 import { api } from '@/vdb/graphql/api.js';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import {
@@ -423,15 +423,16 @@ export function MoveCollectionsDialog({
                 </div>
                 <div className="flex-1 min-h-0 overflow-auto px-6 py-4">
                     <div className="h-full flex flex-col gap-3">
-                        <div className="relative shrink-0">
-                            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                            <Input
+                        <InputGroup className="shrink-0">
+                            <InputGroupAddon>
+                                <Search />
+                            </InputGroupAddon>
+                            <InputGroupInput
                                 placeholder={t`Filter by collection name`}
                                 value={searchTerm}
                                 onChange={e => setSearchTerm(e.target.value)}
-                                className="pl-10"
                             />
-                        </div>
+                        </InputGroup>
                         <div>
                             {isLoading ? (
                                 <div className="flex items-center justify-center py-8">

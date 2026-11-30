@@ -1,7 +1,7 @@
+import { RelativeTime } from '@/vdb/components/ui/relative-time.js';
 import { EmptyState, ErrorState } from '@/vdb/components/ui/state-views.js';
 import { api } from '@/vdb/graphql/api.js';
 import { INSIGHTS_WIDGET_QUERY_KEY } from '@/vdb/hooks/use-insights-refresh.js';
-import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useWidgetFilters } from '@/vdb/hooks/use-widget-filters.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
@@ -24,7 +24,6 @@ const MAX_ITEMS = 10;
 
 export function LatestCustomersWidget() {
     const { t } = useLingui();
-    const { formatRelativeDate } = useLocalFormat();
     const { dateRange } = useWidgetFilters();
 
     const { data, isPending, isError, refetch } = useQuery({
@@ -78,7 +77,8 @@ export function LatestCustomersWidget() {
                                 <ListRowMeta>{customer.emailAddress}</ListRowMeta>
                             </ListRowContent>
                             <ListRowTrailing className="text-xs capitalize">
-                                {formatRelativeDate(customer.createdAt)}
+                                {/* No tooltip: a tooltip trigger sits above the row link, so a click on the time would not open the customer. */}
+                                <RelativeTime value={customer.createdAt} tooltip={false} />
                             </ListRowTrailing>
                             <ListRowChevron />
                         </ListRow>

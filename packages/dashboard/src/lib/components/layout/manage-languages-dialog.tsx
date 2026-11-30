@@ -1,5 +1,6 @@
 import { ChannelCodeLabel } from '@/vdb/components/shared/channel-code-label.js';
 import { LanguageSelector } from '@/vdb/components/shared/language-selector.js';
+import { Alert, AlertDescription } from '@/vdb/components/ui/alert.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import {
     Dialog,
@@ -267,12 +268,11 @@ export function ManageLanguagesDialog({ open, onClose }: ManageLanguagesDialogPr
                                 <Trans>Loading global settings...</Trans>
                             </div>
                         ) : globalSettingsError ? (
-                            <div className="flex items-center gap-2 p-3 bg-destructive/10 rounded-md">
-                                <AlertCircle className="h-4 w-4 text-destructive" />
-                                <span className="text-sm text-destructive">
+                            <Alert tone="critical">
+                                <AlertDescription>
                                     <Trans>Failed to load global settings</Trans>
-                                </span>
-                            </div>
+                                </AlertDescription>
+                            </Alert>
                         ) : (
                             <div className="space-y-2">
                                 <Label>
