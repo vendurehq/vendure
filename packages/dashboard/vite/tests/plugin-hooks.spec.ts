@@ -1,6 +1,7 @@
 import { VendurePlugin, VendurePluginMetadata } from '@vendure/core';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import { pathToFileURL } from 'node:url';
 import path from 'path';
@@ -229,16 +230,17 @@ describe('themeVariablesPlugin', () => {
         expect(result).toMatch(/\.dark \{[^}]*--font-display: "Public Sans Variable"/);
     });
 
-    it('defines the colour ramps and the default radius in light and dark', () => {
+    it('takes the colour ramps and the default radius from design-tokens css/shadcn', () => {
         const plugin = themeVariablesPlugin({});
-        const css = `@import 'virtual:admin-theme';`;
-        const result = callTransform(plugin, css, '/app/styles.css');
-        for (const block of [/:root \{[^}]*\}/, /\.dark \{[^}]*\}/]) {
-            const declarations = result.match(block)?.[0];
-            expect(declarations).toContain('--destructive-900: oklch(');
-            expect(declarations).toContain('--brand-500: oklch(');
-            expect(declarations).toContain('--viz-1: oklch(');
-            expect(declarations).toContain('--radius: 0.25rem;');
+        const injected = callTransform(plugin, `@import 'virtual:admin-theme';`, '/app/styles.css');
+        const shadcnPath = createRequire(__filename).resolve('@vendure-io/design-tokens/css/shadcn');
+        const shadcn = fs.readFileSync(shadcnPath, 'utf-8');
+        const styles = fs.readFileSync(path.join(__dirname, '../../src/app/styles.css'), 'utf-8');
+
+        expect(styles).toContain("@import '@vendure-io/design-tokens/css/shadcn';");
+        for (const name of ['--destructive-900', '--brand-500', '--viz-1', '--radius']) {
+            expect(shadcn).toMatch(new RegExp(`:root \\{[^}]*${name}: `));
+            expect(injected).not.toContain(`${name}: `);
         }
     });
 
