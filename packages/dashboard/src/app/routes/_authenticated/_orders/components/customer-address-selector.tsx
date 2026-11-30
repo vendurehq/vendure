@@ -1,14 +1,19 @@
 import { AddressFormValues, CustomerAddressForm } from '@/vdb/components/shared/customer-address-form.js';
 import { Button } from '@/vdb/components/ui/button.js';
-import { Card } from '@/vdb/components/ui/card.js';
 import { Popover, PopoverContent, PopoverTrigger } from '@/vdb/components/ui/popover.js';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/vdb/components/ui/tabs.js';
 import { api } from '@/vdb/graphql/api.js';
 import { type CreateAddressInput } from '@/vdb/graphql/common-operations.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
-import { cn } from '@/vdb/lib/utils.js';
-import { Trans } from '@lingui/react/macro';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
+import {
+    ChoiceCard,
+    ChoiceCardContent,
+    ChoiceCardDescription,
+    ChoiceCardGroup,
+    ChoiceCardTitle,
+} from '@vendure-io/ui/components/molecules/choice-card';
 import { MapPin, Plus } from 'lucide-react';
 import { useState } from 'react';
 
@@ -70,8 +75,11 @@ export function CustomerAddressSelector({
     currentAddress,
     submitLabel,
 }: Readonly<CustomerAddressSelectorProps>) {
+    const { t } = useLingui();
     const [open, setOpen] = useState(defaultOpen);
     const [activeTab, setActiveTab] = useState<string>('existing');
+    // The card the arrow keys moved to. Only a click, Space or Enter applies it.
+    const [highlighted, setHighlighted] = useState<string | null>(null);
 
     const { data, isLoading } = useQuery<CustomerAddressesQuery>({
         queryKey: ['customerAddresses', customerId],
@@ -93,6 +101,17 @@ export function CustomerAddressSelector({
     const isMatchingAddress = (address: ResultOf<typeof addressFragment>) =>
         currentAddress?.streetLine1 === address.streetLine1 &&
         currentAddress?.postalCode === address.postalCode;
+    const selectedAddressId = highlighted ?? addresses.find(isMatchingAddress)?.id ?? null;
+
+    const close = () => {
+        setOpen(false);
+        setHighlighted(null);
+    };
+
+    const applyAddress = (address: ResultOf<typeof addressFragment>) => {
+        onSelect(address);
+        close();
+    };
 
     return (
         <Popover
@@ -105,6 +124,7 @@ export function CustomerAddressSelector({
                 setOpen(value);
                 if (!value) {
                     setActiveTab('existing');
+                    setHighlighted(null);
                     onCancel?.();
                 }
             }}
@@ -139,34 +159,42 @@ export function CustomerAddressSelector({
                                         <Trans>No addresses found</Trans>
                                     </div>
                                 ) : (
-                                    addresses.map(address => (
-                                        <Card
-                                            key={address.id}
-                                            aria-selected={isMatchingAddress(address)}
-                                            className={cn(
-                                                'p-4 cursor-pointer hover:bg-accent transition-colors',
-                                                isMatchingAddress(address) && 'border-primary bg-accent',
-                                            )}
-                                            onClick={() => {
-                                                onSelect(address);
-                                                setOpen(false);
-                                            }}
-                                        >
-                                            <div className="flex flex-col gap-1 text-sm">
-                                                <div className="font-semibold">{address.fullName}</div>
-                                                {address.company && <div>{address.company}</div>}
-                                                <div>{address.streetLine1}</div>
-                                                {address.streetLine2 && <div>{address.streetLine2}</div>}
-                                                <div>
-                                                    {address.city}
-                                                    {address.province && `, ${address.province}`}
-                                                </div>
-                                                <div>{address.postalCode}</div>
-                                                <div>{address.country.name}</div>
-                                                {address.phoneNumber && <div>{address.phoneNumber}</div>}
-                                            </div>
-                                        </Card>
-                                    ))
+                                    <ChoiceCardGroup
+                                        aria-label={t`Saved addresses`}
+                                        value={selectedAddressId}
+                                        // Arrow keys move the selection; the card's click applies it
+                                        onValueChange={value => setHighlighted(value as string)}
+                                        className="gap-2"
+                                    >
+                                        {addresses.map(address => (
+                                            <ChoiceCard
+                                                key={address.id}
+                                                value={address.id}
+                                                size="sm"
+                                                // A pointer click or Space
+                                                onClick={() => applyAddress(address)}
+                                                onKeyDown={event => {
+                                                    if (event.key === 'Enter') applyAddress(address);
+                                                }}
+                                            >
+                                                <ChoiceCardContent>
+                                                    <ChoiceCardTitle>{address.fullName}</ChoiceCardTitle>
+                                                    <ChoiceCardDescription className="flex flex-col gap-1 text-foreground">
+                                                        {address.company && <span>{address.company}</span>}
+                                                        <span>{address.streetLine1}</span>
+                                                        {address.streetLine2 && <span>{address.streetLine2}</span>}
+                                                        <span>
+                                                            {address.city}
+                                                            {address.province && `, ${address.province}`}
+                                                        </span>
+                                                        <span>{address.postalCode}</span>
+                                                        <span>{address.country.name}</span>
+                                                        {address.phoneNumber && <span>{address.phoneNumber}</span>}
+                                                    </ChoiceCardDescription>
+                                                </ChoiceCardContent>
+                                            </ChoiceCard>
+                                        ))}
+                                    </ChoiceCardGroup>
                                 )}
                             </div>
                         </TabsContent>
@@ -178,12 +206,12 @@ export function CustomerAddressSelector({
                                     setValuesForUpdate={mapOrderAddressToFormValues}
                                     submitLabel={submitLabel}
                                     onCancel={() => {
-                                        setOpen(false);
+                                        close();
                                         onCancel?.();
                                     }}
                                     onSubmit={async values => {
                                         await onSubmitNew(mapFormValuesToInput(values));
-                                        setOpen(false);
+                                        close();
                                     }}
                                 />
                             </div>
