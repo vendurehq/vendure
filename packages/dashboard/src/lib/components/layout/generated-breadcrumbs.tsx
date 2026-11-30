@@ -279,7 +279,9 @@ export function GeneratedBreadcrumbs() {
                                         }))}
                                         open={menuOpenPath === currentPath}
                                         onOpenChange={open => setMenuOpenPath(open ? currentPath : undefined)}
-                                        className={cn(index === last && 'text-base')}
+                                        // One line height in both sizes: the design-system label
+                                        // sets its own height and does not shrink it again.
+                                        className={cn(index === last && 'text-base', 'leading-6')}
                                     />
                                 ) : index === last ? (
                                     <BreadcrumbPage className="truncate text-base font-semibold">
