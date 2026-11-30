@@ -52,59 +52,6 @@ describe('OrderLine entity', () => {
         expect(line.linePriceWithTax).toBe(2470);
     });
 
-    it('refunds the difference between the paid and retained quantities at a rounding tie', () => {
-        const line = new LiveOrderLine({
-            quotedLinePrice: 19190,
-            cancellationLines: [{ quantity: 1, price: 959, priceWithTax: 959, createdAt: new Date(0) }],
-            quotedQuantity: 20,
-            quantity: 20,
-            listPrice: 960,
-            listPriceIncludesTax: true,
-            taxLines: [],
-            adjustments: [],
-        });
-        line.setQuantityRescalingAdjustments(19);
-        expect(line.linePriceWithTax).toBe(18231);
-        expect(getLineRefundAmount(line, 1, 0)).toBe(959);
-        expect(getLineRefundAmount(line, 19, 1)).toBe(18231);
-    });
-
-    it('applies tax and discounts to the remaining quoted units', () => {
-        const line = new LiveOrderLine({
-            quotedLinePrice: 19190,
-            quotedQuantity: 20,
-            quantity: 20,
-            orderPlacedQuantity: 20,
-            listPrice: 960,
-            listPriceIncludesTax: false,
-            taxLines: [{ description: 'VAT', taxRate: 20 }],
-            adjustments: [{ ...itemPromotionAdjustment, amount: -1919 }],
-        });
-        expect(line.linePriceWithTax).toBe(23028);
-        expect(line.discountedLinePrice).toBe(17271);
-        expect(line.proratedLinePriceWithTax).toBe(20725);
-        expect(line.getRefundPriceParts()).toEqual([{ priceWithTax: 20725, quantity: 20 }]);
-        line.setQuantityRescalingAdjustments(7);
-        line.setQuantityRescalingAdjustments(0);
-        expect(line.proratedLinePriceWithTax).toBe(0);
-        expect(line.getRefundPriceParts()).toEqual([]);
-    });
-
-    it('does not report a negative total when a full quoted discount is rescaled', () => {
-        const line = new LiveOrderLine({
-            quotedLinePrice: 101,
-            quotedQuantity: 20,
-            quantity: 20,
-            listPrice: 5,
-            listPriceIncludesTax: false,
-            taxLines: [{ description: 'VAT', taxRate: 20 }],
-            adjustments: [{ ...itemPromotionAdjustment, amount: -101 }],
-        });
-        line.setQuantityRescalingAdjustments(11);
-        expect(line.discountedLinePrice).toBe(0);
-        expect(line.discountedLinePriceWithTax).toBe(0);
-    });
-
     describe('discounts', () => {
         function createOrderLine(
             quantity: number,
@@ -145,7 +92,11 @@ describe('OrderLine entity', () => {
             expect(line.discounts[0].amountWithTax).toBe(-400);
         });
 
-        it('applies each adjustment type on its own basis when both are present', () => {
+        // Spike A (OSS-1605, step 7): v4 stores every adjustment as a total for the current
+        // quantity; a cancellation moves the cancelled units' share to the CancellationLine. The v3
+        // basis (distributed shares divided by orderPlacedQuantity on read, #5127) is gone.
+        // Logged in spike-a-assertions.md.
+        it('reads every adjustment type as a total for the current quantity', () => {
             const line = createOrderLine(2, 20, [
                 distributedOrderPromotionAdjustment,
                 itemPromotionAdjustment,
@@ -153,7 +104,7 @@ describe('OrderLine entity', () => {
 
             const distributed = line.discounts.find(d => d.adjustmentSource === 'PROMOTION:1');
             const item = line.discounts.find(d => d.adjustmentSource === 'PROMOTION:2');
-            expect(distributed?.amountWithTax).toBe(-50);
+            expect(distributed?.amountWithTax).toBe(-500);
             expect(item?.amountWithTax).toBe(-400);
         });
 
@@ -162,45 +113,6 @@ describe('OrderLine entity', () => {
 
             expect(line.discounts[0].amount).toBe(0);
             expect(line.discounts[0].amountWithTax).toBe(0);
-        });
-    });
-
-    describe('setQuantityRescalingAdjustments()', () => {
-        function createOrderLine(quantity: number, adjustments: Adjustment[]): OrderLine {
-            return new LiveOrderLine({
-                quantity,
-                orderPlacedQuantity: quantity,
-                listPrice: 2975,
-                listPriceIncludesTax: true,
-                taxLines: [{ description: 'vat', taxRate: 20 }],
-                adjustments,
-            });
-        }
-
-        it('scales PROMOTION adjustments to the new quantity', () => {
-            const line = createOrderLine(20, [
-                { ...itemPromotionAdjustment, amount: -29750 },
-                { ...distributedOrderPromotionAdjustment, amount: -500 },
-            ]);
-
-            line.setQuantityRescalingAdjustments(2);
-
-            expect(line.quantity).toBe(2);
-            expect(line.adjustments.find(a => a.type === AdjustmentType.PROMOTION)?.amount).toBe(-2975);
-            expect(
-                line.adjustments.find(a => a.type === AdjustmentType.DISTRIBUTED_ORDER_PROMOTION)?.amount,
-            ).toBe(-500);
-        });
-
-        // A fully cancelled line reads as zero-discount either way, so zeroing the stored amounts
-        // would only destroy the record of the discount that had applied.
-        it('leaves the adjustments intact when the line is fully cancelled', () => {
-            const line = createOrderLine(20, [{ ...itemPromotionAdjustment, amount: -29750 }]);
-
-            line.setQuantityRescalingAdjustments(0);
-
-            expect(line.quantity).toBe(0);
-            expect(line.adjustments[0].amount).toBe(-29750);
         });
     });
 
@@ -244,27 +156,12 @@ describe('OrderLine entity', () => {
             expect(line.proratedLineTax).toBe(599);
         });
 
-        it('gives the remaining units their share of the amount after a partial cancellation', () => {
-            const line = lineWithTaxAmount(false);
-            line.setQuantityRescalingAdjustments(2);
-            expect(line.proratedLinePrice).toBe(2000);
-            // 605 * 2000 / 3000 = 403.33
-            expect(line.proratedLineTax).toBe(403);
-        });
-
         it('converts discounts with the share of the amount', () => {
             const line = lineWithTaxAmount(false);
             line.adjustments = [{ ...itemPromotionAdjustment, amount: -300 }];
             expect(line.discounts[0].amount).toBe(-300);
             // -300 * (1 + 605 / 3000) = -360.5
             expect(line.discounts[0].amountWithTax).toBe(-360);
-        });
-
-        it('rewrites the stored amount for the remaining units after a partial cancellation', () => {
-            const line = lineWithTaxAmount(false);
-            line.setQuantityRescalingAdjustments(2);
-            expect(line.taxLines[0]).toMatchObject({ amount: 403, taxBase: 2000 });
-            expect(line.proratedLineTax).toBe(403);
         });
 
         it('refunds units of a line with a tax amount so that the refunds add up to what was paid', () => {
@@ -310,13 +207,6 @@ describe('OrderLine entity', () => {
             expect(line.unitPriceWithTax).toBe(52500);
             expect(line.linePriceWithTax).toBe(52500);
             expect(line.discounts[0].amountWithTax).toBe(-52500);
-        });
-
-        it('derives the unit price with tax from the rate after a full cancellation', () => {
-            const line = lineWithTaxAmount(false);
-            line.setQuantityRescalingAdjustments(0);
-            expect(line.taxLines[0]).toMatchObject({ amount: 0, taxBase: 0 });
-            expect(line.unitPriceWithTax).toBe(1200);
         });
 
         it('derives the tax from the rate when the tax lines have no amount', () => {

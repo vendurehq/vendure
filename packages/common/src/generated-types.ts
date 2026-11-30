@@ -490,7 +490,7 @@ export type CancelOrderInput = {
   reason?: InputMaybe<Scalars['String']['input']>;
 };
 
-export type CancelOrderResult = CancelActiveOrderError | EmptyOrderLineSelectionError | MultipleOrderError | Order | OrderStateTransitionError | QuantityTooGreatError;
+export type CancelOrderResult = CancelActiveOrderError | CancellationWouldIncreaseTotalError | EmptyOrderLineSelectionError | MultipleOrderError | Order | OrderStateTransitionError | QuantityTooGreatError;
 
 /** Returned if the Payment cancellation fails */
 export type CancelPaymentError = ErrorResult & {
@@ -512,6 +512,20 @@ export type Cancellation = Node & StockMovement & {
   quantity: Scalars['Int']['output'];
   type: StockMovementType;
   updatedAt: Scalars['DateTime']['output'];
+};
+
+/**
+ * Returned if a cancellation would raise the Order's totalWithTax or the value of one of its
+ * OrderLines, for example when a pricing strategy re-quotes the remaining units at a worse price
+ * break. Nothing is cancelled. Use an Order modification instead.
+ */
+export type CancellationWouldIncreaseTotalError = ErrorResult & {
+  __typename?: 'CancellationWouldIncreaseTotalError';
+  after: Scalars['Money']['output'];
+  before: Scalars['Money']['output'];
+  errorCode: ErrorCode;
+  message: Scalars['String']['output'];
+  part: Scalars['String']['output'];
 };
 
 export type Channel = Node & {
@@ -1886,6 +1900,7 @@ export type EntityDuplicatorDefinition = {
 
 export enum ErrorCode {
   ALREADY_REFUNDED_ERROR = 'ALREADY_REFUNDED_ERROR',
+  CANCELLATION_WOULD_INCREASE_TOTAL_ERROR = 'CANCELLATION_WOULD_INCREASE_TOTAL_ERROR',
   CANCEL_ACTIVE_ORDER_ERROR = 'CANCEL_ACTIVE_ORDER_ERROR',
   CANCEL_PAYMENT_ERROR = 'CANCEL_PAYMENT_ERROR',
   CHANNEL_DEFAULT_LANGUAGE_ERROR = 'CHANNEL_DEFAULT_LANGUAGE_ERROR',

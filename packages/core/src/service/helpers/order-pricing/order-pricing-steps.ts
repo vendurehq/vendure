@@ -2,6 +2,7 @@ import { filterAsync } from '@vendure/common/lib/filter-async';
 import { AdjustmentType } from '@vendure/common/lib/generated-types';
 
 import { RequestContext } from '../../../api/common/request-context';
+import { roundMoney } from '../../../common/round-money';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { ShippingCalculationResult } from '../../../config/shipping-method/shipping-calculator';
@@ -117,7 +118,6 @@ export async function applyOrderPromotions(
                 const adjustment = await promotion.apply(ctx, { order }, state);
                 if (adjustment && adjustment.amount !== 0) {
                     const amount = adjustment.amount;
-                    deps.onOrderLevelDiscount?.(adjustment.adjustmentSource, amount);
                     const { orderLineDiscountDistributionStrategy } = deps.configService.orderOptions;
                     const weights = await Promise.all(
                         order.lines.map(line =>
@@ -125,9 +125,29 @@ export async function applyOrderPromotions(
                         ),
                     );
                     const distribution = prorate(weights, amount);
+                    // A line's share is spread over the units it was placed with. The part on units
+                    // that were cancelled since isn't given: those units were refunded with their
+                    // own share (RFC OSS-1571, 6.4, and v3's #5127 basis). A line without units holds
+                    // nothing, which a placement-stable distribution strategy relies on. The discount
+                    // is what the lines hold (I6).
+                    const given = order.lines.map((line, i) => {
+                        const placed = Math.max(line.orderPlacedQuantity ?? 0, line.quantity);
+                        return line.quantity === 0
+                            ? 0
+                            : placed === line.quantity
+                              ? distribution[i]
+                              : roundMoney((distribution[i] * line.quantity) / placed);
+                    });
+                    deps.onOrderLevelDiscount?.(
+                        adjustment.adjustmentSource,
+                        given.reduce((total, share) => total + share, 0),
+                    );
                     order.lines.forEach((line, i) => {
+                        if (line.quantity === 0) {
+                            return;
+                        }
                         const shareOfAmount = line.getAdjustmentAmount(
-                            distribution[i],
+                            given[i],
                             ctx.channel.pricesIncludeTax,
                         );
                         const itemWeights = Array.from({

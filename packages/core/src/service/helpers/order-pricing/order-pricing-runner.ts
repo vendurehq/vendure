@@ -15,8 +15,17 @@ import { Order } from '../../../entity/order/order.entity';
 import { Promotion } from '../../../entity/promotion/promotion.entity';
 
 import {
+    cancellationIncrease,
+    CancellationValue,
+    cancellationValues,
+    CancelledOrderLine,
+    cancelOrderUnits,
+    readStoredPriceResult,
+} from './order-cancellation';
+import {
     applyWorkingCopyInputs,
     assembleOrderPriceSnapshot,
+    OrderPriceSnapshot,
     OrderPricingValidationError,
     validateOrderPriceSnapshot,
     writeSnapshotToOrder,
@@ -56,6 +65,15 @@ export class OrderPricingRunner {
         return createPricingWorkingCopy(order);
     }
 
+    priceCancellation(
+        ctx: RequestContext,
+        order: Order,
+        run: OrderCancellationRun,
+        strategy: OrderPricingStrategy = this.configService.orderOptions.orderPricingStrategy,
+    ): Promise<OrderCancellationPricing> {
+        return priceOrderCancellation(ctx, order, run, strategy);
+    }
+
     async priceOrder(
         ctx: RequestContext,
         persisted: Order,
@@ -88,6 +106,51 @@ export class OrderPricingRunner {
         }
         return result;
     }
+}
+
+export interface OrderCancellationRun {
+    cancelled: CancelledOrderLine[];
+    cancelShipping: boolean;
+    previousCancellations: CancellationValue[];
+}
+
+export type OrderCancellationPricing =
+    | { snapshot: OrderPriceSnapshot; values: CancellationValue[] }
+    | { increase: { part: string; before: number; after: number } };
+
+/**
+ * @description
+ * Prices a cancellation from the stored snapshot (RFC OSS-1571, 6.4), without a pricing run: with
+ * the strategy's `priceCancellation` when it has one, otherwise with core's arithmetic. Throws an
+ * {@link OrderPricingValidationError} when the result breaks an invariant, and returns the
+ * `increase` when it would raise a total. Nothing is written to the Order.
+ */
+export async function priceOrderCancellation(
+    ctx: RequestContext,
+    order: Order,
+    run: OrderCancellationRun,
+    strategy: OrderPricingStrategy,
+): Promise<OrderCancellationPricing> {
+    const previous = readStoredPriceResult(order);
+    const next = strategy.priceCancellation
+        ? await strategy.priceCancellation(ctx, createPricingWorkingCopy(order), run.cancelled, previous)
+        : cancelOrderUnits(previous, {
+              quantities: new Map((order.lines ?? []).map(l => [String(l.id), l.quantity])),
+              cancelled: run.cancelled,
+              previousCancellations: run.previousCancellations,
+              cancelShipping: run.cancelShipping,
+          });
+    const before = assembleOrderPriceSnapshot(previous);
+    const snapshot = assembleOrderPriceSnapshot(next);
+    const violations = validateOrderPriceSnapshot(snapshot);
+    if (violations.length) {
+        throw new OrderPricingValidationError(violations);
+    }
+    const increase = cancellationIncrease(before, snapshot);
+    if (increase) {
+        return { increase };
+    }
+    return { snapshot, values: cancellationValues(before, snapshot, run.cancelled) };
 }
 
 /**

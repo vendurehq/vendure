@@ -216,12 +216,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
             status: 'final',
             ...(problems.length ? { problems } : {}),
             // Spike A: read by core for I6, not part of the RFC's result.
-            ...({
-                orderLevelDiscounts,
-                reducedLineIds: order.lines
-                    .filter(l => (l.orderPlacedQuantity ?? 0) > l.quantity)
-                    .map(l => l.id),
-            } as object),
+            ...({ orderLevelDiscounts } as object),
         };
     }
 

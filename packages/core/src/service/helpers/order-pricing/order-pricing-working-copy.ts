@@ -5,13 +5,12 @@ import { InternalServerError } from '../../../common/error/errors';
 import {
     orderLineDiscounts,
     orderLinePriceValues,
-    rateBasedOrderTotals,
     shippingLineDiscounts,
     shippingLinePriceValues,
     surchargePriceValues,
 } from '../../../common/order-pricing/price-arithmetic';
-import { Order } from '../../../entity/order/order.entity';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
+import { Order } from '../../../entity/order/order.entity';
 import { ShippingLine } from '../../../entity/shipping-line/shipping-line.entity';
 import { Surcharge } from '../../../entity/surcharge/surcharge.entity';
 
@@ -222,56 +221,6 @@ export function toListPriceBasis(
     return (adjustments ?? []).map(adjustment => {
         const { amountWithTax, ...rest } = adjustment as Adjustment & { amountWithTax?: number };
         return listPriceIncludesTax && amountWithTax != null ? { ...rest, amount: amountWithTax } : rest;
-    });
-}
-
-/**
- * @description
- * Recomputes the stored price values of a persisted Order from its stored adjustments, with the
- * rate-based arithmetic, without running the pricing pipeline. For in-memory checks after a
- * quantity change (a cancellation), where v3 read the getters. The tax line amounts are left as
- * they are: the Order is priced again before it is saved.
- */
-export function refreshStoredPrices(order: Order) {
-    for (const line of order.lines ?? []) {
-        Object.assign(
-            line,
-            orderLinePriceValues({
-                ...line,
-                adjustments: toListPriceBasis(line.adjustments, line.listPriceIncludesTax),
-            }),
-        );
-    }
-    for (const shippingLine of order.shippingLines ?? []) {
-        Object.assign(
-            shippingLine,
-            shippingLinePriceValues({
-                ...shippingLine,
-                adjustments: toListPriceBasis(shippingLine.adjustments, shippingLine.listPriceIncludesTax),
-            }),
-        );
-    }
-    for (const surcharge of order.surcharges ?? []) {
-        Object.assign(surcharge, surchargePriceValues(surcharge));
-    }
-    const totals = rateBasedOrderTotals({
-        ...order,
-        lines: (order.lines ?? []).map(line => ({
-            ...line,
-            adjustments: toListPriceBasis(line.adjustments, line.listPriceIncludesTax),
-        })),
-        shippingLines: (order.shippingLines ?? []).map(shippingLine => ({
-            ...shippingLine,
-            adjustments: toListPriceBasis(shippingLine.adjustments, shippingLine.listPriceIncludesTax),
-        })),
-    });
-    const surchargeTotal = (order.surcharges ?? []).reduce((total, s) => total + s.price, 0);
-    const surchargeTotalWithTax = (order.surcharges ?? []).reduce((total, s) => total + s.priceWithTax, 0);
-    Object.assign(order, totals, {
-        surchargeTotal,
-        surchargeTotalWithTax,
-        total: totals.subTotal + surchargeTotal + totals.shipping,
-        totalWithTax: totals.subTotalWithTax + surchargeTotalWithTax + totals.shippingWithTax,
     });
 }
 

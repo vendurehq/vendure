@@ -156,4 +156,24 @@ export interface OrderPriceResult {
  */
 export interface OrderPricingStrategy extends InjectableStrategy {
     priceOrder(ctx: RequestContext, input: OrderPricingInput): Promise<OrderPriceResult>;
+
+    /**
+     * @description
+     * Optional. Prices a cancellation of a placed order (RFC OSS-1571, 6.4), for tax caps, a
+     * maximum tax per document, refunds priced by a tax engine or an ERP's credit memo. It gets the
+     * stored snapshot (`previous`) and the cancelled units, and returns the remaining order's
+     * parts. Vendure stores the difference as each cancellation's value, after the invariants and
+     * the guard that a cancellation can't raise a total (`CancellationWouldIncreaseTotalError`).
+     *
+     * Without it, Vendure keeps the paid per-unit value with cumulative rounding and calls nothing
+     * external. A thrown error leaves the order untouched.
+     *
+     * `order` is a working copy with the quantities before the cancellation.
+     */
+    priceCancellation?(
+        ctx: RequestContext,
+        order: Order,
+        cancelledLines: Array<{ orderLineId: ID; quantity: number }>,
+        previous: OrderPriceResult,
+    ): Promise<OrderPriceResult>;
 }

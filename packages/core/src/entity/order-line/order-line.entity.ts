@@ -379,29 +379,6 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
         }
     }
 
-    /**
-     * @description
-     * Sets the quantity, and scales the item promotions to it. Works on stored adjustments (net
-     * and gross) and on working copy adjustments.
-     */
-    setQuantityRescalingAdjustments(newQuantity: number) {
-        if (0 < newQuantity) {
-            const scaleFactor = newQuantity / this.quantity;
-            this.adjustments = (this.adjustments ?? []).map(adjustment =>
-                adjustment.type === AdjustmentType.PROMOTION
-                    ? {
-                          ...adjustment,
-                          amount: roundMoney(adjustment.amount * scaleFactor),
-                          ...((adjustment as any).amountWithTax != null
-                              ? { amountWithTax: roundMoney((adjustment as any).amountWithTax * scaleFactor) }
-                              : {}),
-                      }
-                    : adjustment,
-            );
-        }
-        this.quantity = newQuantity;
-    }
-
     clearAdjustments(type?: AdjustmentType) {
         if (!type) {
             this.adjustments = [];

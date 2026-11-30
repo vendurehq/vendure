@@ -18,6 +18,13 @@ export interface OrderLinePricingInput {
     listPriceIncludesTax: boolean;
     quantity: number;
     orderPlacedQuantity?: number;
+    /**
+     * v3 stored the distributed and other adjustments of a line for its placed quantity and divided
+     * them on read (#5127). v4 stores every adjustment as a total for the current quantity, and a
+     * cancellation moves the cancelled units' share to its `CancellationLine` (RFC OSS-1571, 6.4).
+     * Set this to read v3 rows (the backfill).
+     */
+    v3PlacedQuantityBasis?: boolean;
     adjustments: Adjustment[];
     taxLines: TaxLine[];
     quotedLinePrice?: number | null;
@@ -105,11 +112,15 @@ export function lineWithTaxBasis(line: OrderLinePricingInput, amount: number, wi
 }
 
 /**
- * The quantity an adjustment's line-total amount is spread over. Item promotions follow the
- * current quantity, distributed and other adjustments the larger of the placed and current one.
+ * The quantity an adjustment's line-total amount is spread over: the current quantity. For v3 rows
+ * (`v3PlacedQuantityBasis`), item promotions follow the current quantity, distributed and other
+ * adjustments the larger of the placed and current one.
  */
 export function quantityBasisFor(line: OrderLinePricingInput, adjustment: Adjustment): number {
     const basis = (() => {
+        if (!line.v3PlacedQuantityBasis) {
+            return line.quantity;
+        }
         switch (adjustment.type) {
             case AdjustmentType.PROMOTION:
                 return line.quantity;

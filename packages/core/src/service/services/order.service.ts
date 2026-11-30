@@ -132,10 +132,9 @@ import { FulfillmentState } from '../helpers/fulfillment-state-machine/fulfillme
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { ApplyPriceAdjustmentsOptions, OrderCalculator } from '../helpers/order-calculator/order-calculator';
 import { OrderMerger } from '../helpers/order-merger/order-merger';
-import { addShippingCancellationAdjustment } from '../helpers/order-modifier/add-shipping-cancellation-adjustment';
 import { OrderModifier } from '../helpers/order-modifier/order-modifier';
+import { writeSnapshotToOrder } from '../helpers/order-pricing/order-price-snapshot';
 import { OrderPricingRunner } from '../helpers/order-pricing/order-pricing-runner';
-import { refreshStoredPrices } from '../helpers/order-pricing/order-pricing-working-copy';
 import { OrderState } from '../helpers/order-state-machine/order-state';
 import { OrderStateMachine } from '../helpers/order-state-machine/order-state-machine';
 import { PaymentState } from '../helpers/payment-state-machine/payment-state';
@@ -2112,19 +2111,35 @@ export class OrderService implements OnApplicationBootstrap {
             if (!inputIsValid) {
                 return;
             }
-            // Mirrors the line, shipping and totals updates made by cancelOrderByOrderLines.
-            for (const lineInput of lineInputs) {
-                const line = order.lines.find(l => idsAreEqual(l.id, lineInput.orderLineId));
-                line?.setQuantityRescalingAdjustments(line.quantity - lineInput.quantity);
-            }
-            if (!order.lines.every(line => line.quantity === 0)) {
+            const cancelsEveryUnit = order.lines.every(
+                line =>
+                    summate(
+                        lineInputs.filter(l => idsAreEqual(l.orderLineId, line.id)),
+                        'quantity',
+                    ) === line.quantity,
+            );
+            if (!cancelsEveryUnit) {
                 // A partial cancellation does not transition the Order.
                 return;
             }
-            if (input.cancelShipping === true) {
-                order.shippingLines.forEach(addShippingCancellationAdjustment);
+            // Mirrors the cancellation that cancelOrderByOrderLines will store (RFC OSS-1571, 6.4).
+            const cancelled = lineInputs.filter(l => 0 < l.quantity);
+            const pricing = await this.orderPricingRunner.priceCancellation(ctx, order, {
+                cancelled,
+                cancelShipping: input.cancelShipping === true,
+                previousCancellations: await this.orderModifier.getCancellationValues(
+                    ctx,
+                    cancelled.map(l => l.orderLineId),
+                ),
+            });
+            if ('increase' in pricing) {
+                // cancelOrderByOrderLines returns the CancellationWouldIncreaseTotalError.
+                return;
             }
-            refreshStoredPrices(order);
+            for (const line of order.lines) {
+                line.quantity = 0;
+            }
+            writeSnapshotToOrder(order, pricing.snapshot);
         }
         order.payments = await this.getOrderPayments(ctx, order.id);
         const fromState = order.state;
@@ -2162,6 +2177,11 @@ export class OrderService implements OnApplicationBootstrap {
         order.subTotalWithTax = saved.subTotalWithTax;
         order.shipping = saved.shipping;
         order.shippingWithTax = saved.shippingWithTax;
+        order.surchargeTotal = saved.surchargeTotal;
+        order.surchargeTotalWithTax = saved.surchargeTotalWithTax;
+        order.total = saved.total;
+        order.totalWithTax = saved.totalWithTax;
+        order.taxSummary = saved.taxSummary;
         await this.connection.getRepository(ctx, Order).save(order, { reload: false });
         await this.eventBus.publish(new OrderStateTransitionEvent(fromState, 'Cancelled', ctx, order));
         await finalize();
