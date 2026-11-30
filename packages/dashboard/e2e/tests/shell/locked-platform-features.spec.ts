@@ -13,6 +13,15 @@ const customerCardCount = new Set(
     snapshot.pageBlocks.filter(b => b.pageId === 'customer-detail').map(b => b.capability),
 ).size;
 
+// The Platform sections of the top part of the sidebar, which are locked here.
+const lockedTopSections = snapshot.navSections
+    .filter(
+        section =>
+            section.placement === 'top' &&
+            snapshot.navItems.some(item => item.promoted && item.sectionId === section.id),
+    )
+    .sort((a, b) => a.order - b.order || a.label.localeCompare(b.label));
+
 const BLOCKED_HOSTS =
     /api\.vendure\.io|posthog|google-analytics|googletagmanager|segment\.(io|com)|mixpanel|amplitude|plausible|hotjar/;
 
@@ -93,6 +102,46 @@ test.describe('Locked Platform features', () => {
         await expect(page.locator('[data-slot="tooltip-content"]')).toContainText(
             new RegExp(`${lockedCapability.tier} plan`, 'i'),
         );
+    });
+
+    // OSS-1698: the groups the user cannot open come after the ones they can.
+    test('lists the locked groups after the groups the user can open', async ({ page }) => {
+        // Watches every state of the sidebar from the first render, so a locked row which
+        // shows above another row for one frame fails the test too.
+        await page.addInitScript(() => {
+            new MutationObserver(() => {
+                for (const menu of document.querySelectorAll('[data-slot="sidebar"] [data-sidebar="menu"]')) {
+                    const locked = [...menu.querySelectorAll(':scope > li')].map(
+                        row =>
+                            !!row.querySelector(
+                                ':scope > [data-sidebar="menu-button"] [data-testid="locked-nav-icon"]',
+                            ),
+                    );
+                    const first = locked.indexOf(true);
+                    if (first !== -1) {
+                        const seen = window as unknown as { __lockedSeen: boolean; __lockedFirst: boolean };
+                        seen.__lockedSeen = true;
+                        if (locked.includes(false, first)) {
+                            seen.__lockedFirst = true;
+                        }
+                    }
+                }
+            }).observe(document, { childList: true, subtree: true });
+        });
+        await page.goto('/customers');
+        const topMenu = page.locator('[data-slot="sidebar"] [data-sidebar="menu"]').filter({
+            has: page.getByRole('link', { name: 'Insights' }),
+        });
+        const rows = topMenu.locator(':scope > li');
+        await expect(rows.getByTestId('locked-nav-icon').first()).toBeVisible();
+
+        const count = await rows.count();
+        for (const [index, section] of lockedTopSections.entries()) {
+            await expect(rows.nth(count - lockedTopSections.length + index)).toContainText(section.label);
+        }
+        // The observer matched locked rows, and never saw one above another row.
+        expect(await page.evaluate(() => '__lockedSeen' in window)).toBe(true);
+        expect(await page.evaluate(() => '__lockedFirst' in window)).toBe(false);
     });
 
     test('opens a blurred locked page with the promo at the Platform route', async ({ page }) => {

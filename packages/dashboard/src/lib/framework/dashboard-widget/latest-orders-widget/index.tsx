@@ -5,8 +5,8 @@ import {
     OrderStateCell,
 } from '@/vdb/components/shared/table-cell/order-table-cell-components.js';
 import { Button } from '@/vdb/components/ui/button.js';
+import { RelativeTime } from '@/vdb/components/ui/relative-time.js';
 import { ErrorState } from '@/vdb/components/ui/state-views.js';
-import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { INSIGHTS_WIDGET_QUERY_KEY } from '@/vdb/hooks/use-insights-refresh.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { useWidgetFilters } from '@/vdb/hooks/use-widget-filters.js';
@@ -21,7 +21,6 @@ export const WIDGET_ID = 'latest-orders-widget';
 
 export function LatestOrdersWidget() {
     const { t } = useLingui();
-    const { formatRelativeDate } = useLocalFormat();
     const { dateRange } = useWidgetFilters();
     const { setTableSettings, settings } = useUserSettings();
     const tableSettings = settings.tableSettings?.[WIDGET_ID];
@@ -107,9 +106,10 @@ export function LatestOrdersWidget() {
                             header: t`Placed At`,
                             cell: ({ row }) => {
                                 return (
-                                    <span className="capitalize">
-                                        {formatRelativeDate(row.original.orderPlacedAt ?? new Date())}
-                                    </span>
+                                    <RelativeTime
+                                        className="capitalize"
+                                        value={row.original.orderPlacedAt ?? new Date()}
+                                    />
                                 );
                             },
                         },

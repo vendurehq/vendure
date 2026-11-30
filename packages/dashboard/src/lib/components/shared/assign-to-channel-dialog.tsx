@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { ReactNode, useEffect, useState } from 'react';
+import { ReactNode, useEffect, useId, useState } from 'react';
 import { toast } from '@/vdb/components/ui/sonner.js';
 
 import { ChannelCodeLabel } from '@/vdb/components/shared/channel-code-label.js';
@@ -14,6 +14,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/vdb/components/ui/dialog.js';
+import { Field, FieldLabel } from '@/vdb/components/ui/field.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
 import { plural } from '@lingui/core/macro';
@@ -159,10 +160,10 @@ export function AssignToChannelDialog({
                     </DialogDescription>
                 </DialogHeader>
                 <div className="grid gap-4 py-4">
-                    <div className="grid gap-2">
-                        <label className="text-sm font-medium">
+                    <Field>
+                        <FieldLabel>
                             <Trans>Channel</Trans>
-                        </label>
+                        </FieldLabel>
                         <MultiSelect
                             multiple={true}
                             items={selectItems}
@@ -173,7 +174,7 @@ export function AssignToChannelDialog({
                             showSearch
                             className="w-full"
                         />
-                    </div>
+                    </Field>
                     {additionalFields}
                 </div>
                 <DialogFooter>
@@ -194,13 +195,15 @@ export function AssignToChannelDialog({
  */
 export function usePriceFactor() {
     const [priceFactor, setPriceFactor] = useState<number>(1);
+    const priceFactorId = useId();
 
     const priceFactorField = (
-        <div className="grid gap-2">
-            <label className="text-sm font-medium">
+        <Field>
+            <FieldLabel htmlFor={priceFactorId}>
                 <Trans>Price conversion factor</Trans>
-            </label>
+            </FieldLabel>
             <Input
+                id={priceFactorId}
                 type="number"
                 min="0"
                 max="99999"
@@ -208,7 +211,7 @@ export function usePriceFactor() {
                 value={priceFactor}
                 onChange={e => setPriceFactor(Number.parseFloat(e.target.value) || 1)}
             />
-        </div>
+        </Field>
     );
 
     return { priceFactor, priceFactorField };

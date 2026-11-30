@@ -246,26 +246,26 @@
             gap: 8px;
             margin-inline-start: auto;
         }
+        /* The search field at the top of the sidebar: a group of 48px with a 28px field. */
+        .boot-search-group {
+            padding: 10px;
+        }
         .boot-search {
-            width: 220px;
+            width: 100%;
             height: 28px;
         }
-        .boot-icon-button {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            width: 34px;
-            height: 34px;
+        .boot-search-group + .boot-nav {
+            margin-top: 4px;
         }
-        /* The page frame of AppShellPage: content at most 1180px wide, a 32px
-           gutter on every side (16px below 768px), centred. */
+        /* The page frame of AppLayout: content at most 1480px wide, a 16px
+           gutter on every side, centred. */
         .boot-main {
             flex: 1;
             min-height: 0;
             width: 100%;
-            max-width: calc(1180px + 2 * 32px);
+            max-width: calc(1480px + 2 * 16px);
             margin: 0 auto;
-            padding: 32px;
+            padding: 16px;
         }
         .boot-page {
             display: flex;
@@ -390,7 +390,7 @@
             height: 34px;
         }
         .boot-detail {
-            grid-template-columns: 3fr 1fr;
+            grid-template-columns: 14fr 5fr;
             align-items: start;
             gap: 16px;
         }
@@ -460,9 +460,6 @@
             .boot-hide-narrow {
                 display: none;
             }
-            .boot-search {
-                width: 28px;
-            }
             .boot-main {
                 padding: 16px;
             }
@@ -491,6 +488,7 @@
     <div class="boot-shell" aria-hidden="true">
         <div class="boot-sidebar">
             <div class="boot-identity"><span class="boot-bone boot-avatar"></span><div class="boot-identity-lines"><span class="boot-bone boot-identity-title"></span><span class="boot-bone boot-identity-caption"></span></div></div>
+            <div class="boot-search-group"><span class="boot-bone boot-search"></span></div>
             <div class="boot-nav">
                 <div class="boot-nav-item"><span class="boot-bone boot-icon"></span><span class="boot-bone boot-nav-text"></span></div>
                 <div class="boot-nav-item"><span class="boot-bone boot-icon"></span><span class="boot-bone boot-nav-text"></span></div>
@@ -517,8 +515,6 @@
                 <span class="boot-separator"></span>
                 <span class="boot-bone boot-breadcrumb"></span>
                 <div class="boot-header-end">
-                    <span class="boot-bone boot-search"></span>
-                    <span class="boot-icon-button"><span class="boot-bone boot-icon"></span></span>
                     <div class="boot-page-actions"><div class="boot-filters"><span class="boot-bone boot-date"></span><span class="boot-bone boot-select"></span><span class="boot-bone boot-select"></span><span class="boot-bone boot-select"></span></div><span class="boot-bone boot-action"></span></div>
                 </div>
             </div>

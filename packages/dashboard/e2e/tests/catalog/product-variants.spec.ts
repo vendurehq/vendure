@@ -64,13 +64,13 @@ test.describe('product variant generation', () => {
 
         // Verify badges appeared for the option values
         await expect(
-            page.getByRole('dialog').locator('[data-slot="badge"]', { hasText: 'Small' }),
+            page.getByRole('dialog').locator('[data-slot="chip"]', { hasText: 'Small' }),
         ).toBeVisible();
         await expect(
-            page.getByRole('dialog').locator('[data-slot="badge"]', { hasText: 'Medium' }),
+            page.getByRole('dialog').locator('[data-slot="chip"]', { hasText: 'Medium' }),
         ).toBeVisible();
         await expect(
-            page.getByRole('dialog').locator('[data-slot="badge"]', { hasText: 'Large' }),
+            page.getByRole('dialog').locator('[data-slot="chip"]', { hasText: 'Large' }),
         ).toBeVisible();
 
         // Save the option group
@@ -156,7 +156,7 @@ test.describe('product variant generation', () => {
         await expect(page.getByRole('link', { name: /E2E Variant Test Product Large/i })).toHaveCount(0);
 
         // The "Manage variants" link should be visible
-        const manageLink = page.getByRole('button', { name: /Manage variants/i });
+        const manageLink = page.getByRole('link', { name: /Manage variants/i });
         await manageLink.scrollIntoViewIfNeeded();
         await expect(manageLink).toBeVisible();
     });
@@ -781,8 +781,14 @@ test.describe('new variant breadcrumb', () => {
         // broken link exists anywhere on the page.
         await expect(page.locator('a[href*="/products/undefined"]')).toHaveCount(0);
 
-        // The breadcrumb falls back to a link to the variants list.
-        await expect(page.locator('a[href$="/product-variants"]').first()).toBeVisible();
+        // The breadcrumb falls back to the variants list, in the section's page menu.
+        await page
+            .getByRole('navigation', { name: 'breadcrumb' })
+            .getByRole('button', { name: /Product Variants/ })
+            .click();
+        await expect(
+            page.getByRole('menuitemradio', { name: 'Product Variants', checked: true }),
+        ).toHaveAttribute('href', /\/product-variants$/);
     });
 });
 

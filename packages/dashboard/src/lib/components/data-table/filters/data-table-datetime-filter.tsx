@@ -1,4 +1,5 @@
 import { DateTimeInput } from '@/vdb/components/data-input/datetime-input.js';
+import { FieldError } from '@/vdb/components/ui/field.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
 import { useEffect, useState } from 'react';
 import { HumanReadableOperator } from '../human-readable-operator.js';
@@ -157,7 +158,7 @@ export function DataTableDateTimeFilter({
                         />
                     ))}
             </div>
-            {error && <p className="text-sm text-destructive">{error}</p>}
+            {error && <FieldError>{error}</FieldError>}
         </div>
     );
 }

@@ -163,6 +163,10 @@ Order values are scoped within each placement area. This means:
 - You can use the same order value in both top and bottom without conflict
   :::
 
+### Locked Platform entries
+
+The sidebar also lists pages of Vendure Platform plugins that are not installed, marked with a lock. They do not follow the `order` values of the other entries: a locked item comes after the other items of its section, and a section of only locked items comes after the other sections of its area. When the plugin is installed, its entries are placed by their `order` values. See [`setPlatformGrantedCapabilities`](/reference/dashboard/extensions-api/platform-promotion).
+
 ### Default Top-Level Orders
 
 **Top Placement (Platform):**
@@ -423,7 +427,7 @@ The title, the group heading and the keywords are passed through the Dashboard's
 
 ### Opening the palette from your own component
 
-The Dashboard opens the palette from the Search item at the top of the sidebar, and with ⌘K on every page. An extension can open it from its own component too. `useOpenCommandPalette()` returns a function that opens the palette, and `CommandPaletteTrigger` is a ready-made search field. The `search` toolbar item draws nothing, so an item that replaces it, as below, is drawn where the search field used to be.
+The Dashboard opens the palette from the search field at the top of the sidebar (an icon button when the sidebar is collapsed), and with ⌘K on every page. An extension can open it from its own component too. `useOpenCommandPalette()` returns a function that opens the palette, and `CommandPaletteTrigger` is a ready-made search field. The `search` toolbar item draws nothing, so an item that replaces it, as below, is drawn in the top bar, where the search field was in earlier versions.
 
 ```tsx title="src/plugins/my-plugin/dashboard/index.tsx"
 import { Button, defineDashboardExtension, useOpenCommandPalette } from '@vendure/dashboard';

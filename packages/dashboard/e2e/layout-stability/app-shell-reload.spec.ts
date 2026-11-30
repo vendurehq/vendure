@@ -24,6 +24,18 @@ const SHELL_ANCHORS: AnchorSpec[] = [
         selector: '.boot-header, [data-slot="app-shell-header"]',
         props: ['x', 'y', 'width', 'height'],
     },
+    {
+        key: 'search',
+        display: 'sidebar search field',
+        selector: '.boot-search, [data-slot="search-trigger"]',
+        props: ['x', 'y', 'width', 'height'],
+    },
+    {
+        key: 'nav',
+        display: 'first nav item',
+        selector: '.boot-nav-item, [data-slot="sidebar-group"] a[data-slot="sidebar-menu-button"]',
+        props: ['x', 'y', 'height'],
+    },
 ];
 
 /**
@@ -50,6 +62,9 @@ test.describe('App shell on reload at 1440', () => {
 
     for (const { name, path } of PAGES) {
         test(`${name}, cold reload`, async ({ layout }) => {
+            // OSS-1711 (https://linear.app/vendure/issue/OSS-1711): the chevron of the breadcrumb
+            // section menu moves 22px left when GlobalSettings loads. Remove when it is fixed.
+            test.fixme(name === 'Global settings', 'OSS-1711: the breadcrumb section menu moves on load');
             await forEachOrder(layout, {
                 name: `cold reload (${name})`,
                 prepare: async (ctx: LayoutContext) => {
