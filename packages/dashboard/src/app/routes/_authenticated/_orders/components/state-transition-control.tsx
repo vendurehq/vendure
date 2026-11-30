@@ -96,6 +96,8 @@ export function StateTransitionControl({
 }
 
 // The marker colour of each tone, as StatusBadge draws its icon. `progress` spins its loader.
+// A local copy of the design system's marker colours: `@vendure-io/ui` keeps its tint
+// recipes internal on purpose (OSS-1596), so this map stays here, in token classes only.
 const toneIconColor: Record<Tone, string> = {
     neutral: 'text-neutral-text',
     info: 'text-info-text',
