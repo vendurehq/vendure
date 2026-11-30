@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import {
     RegisterCustomerAccountResult,
     RegisterCustomerInput,
@@ -93,6 +94,7 @@ export class CustomerService {
         private channelService: ChannelService,
         private customFieldRelationService: CustomFieldRelationService,
         private translator: TranslatorService,
+        private moduleRef: ModuleRef,
     ) {}
 
     findAll(
@@ -525,6 +527,15 @@ export class CustomerService {
         customer.user = user;
         await this.connection.getRepository(ctx, User).save(user, { reload: false });
         await this.connection.getRepository(ctx, Customer).save(customer, { reload: false });
+        if (!isExistingUser) {
+            // A guest Customer may already have Orders, and they now belong to this account. The
+            // guest sessions that started them must stop using them as their cart, the caller's
+            // own session included. The account's User picks the active Order up on login.
+            // Dynamic import to avoid the circular dependency of SessionService.
+            await this.moduleRef
+                .get((await import('./session.service.js')).SessionService)
+                .unsetActiveOrdersOfCustomer(ctx, customer.id);
+        }
         if (!user.verified || pendingNativeActivation) {
             // Publish the registration event when there is a pending verification: either a brand-new
             // unverified account, or an unactivated native credential on an existing account (which
