@@ -55,7 +55,13 @@ describe('getServerPackageJson()', () => {
 
     it('declares @vendure/core under devDependencies only, which Vendure Cloud requires', () => {
         for (const packageManager of ['npm', 'pnpm'] as const) {
-            const pkg = getServerPackageJson({ ...serverInput, packageManager }) as any;
+            const pkg = getServerPackageJson({
+                ...serverInput,
+                packageManager,
+                isRoot: false,
+                scenario: { name: 'demo', package: '@example/scenario-demo', version: '1.2.3' },
+                features: [{ name: 'b2b', description: '', dependencies: { '@example/b2b': '2.0.0' } }],
+            }) as any;
             expect(pkg.devDependencies['@vendure/core']).toBe('4.0.0');
             expect(pkg.dependencies['@vendure/core']).toBeUndefined();
         }
