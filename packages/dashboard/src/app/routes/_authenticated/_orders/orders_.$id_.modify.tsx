@@ -288,7 +288,7 @@ function ModifyOrderPage() {
                             {entity?.customer?.firstName} {entity?.customer?.lastName}
                         </Button>
                     ) : (
-                        <EmptyState size="sm" icon={<User />} title={<Trans>No customer</Trans>} />
+                        <EmptyState size="sm" title={<Trans>No customer</Trans>} />
                     )}
                 </PageBlock>
                 <PageBlock column="side" blockId="addresses" title={<Trans>Addresses</Trans>}>

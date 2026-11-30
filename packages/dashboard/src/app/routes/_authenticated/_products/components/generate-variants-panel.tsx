@@ -208,7 +208,6 @@ export function GenerateVariantsPanel({
                                 <TableCell colSpan={showVariantTools ? 5 : 3}>
                                     <EmptyState
                                         size="sm"
-                                        icon={<Search />}
                                         title={<Trans>No variants match the current filter.</Trans>}
                                     />
                                 </TableCell>
