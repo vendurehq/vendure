@@ -5,7 +5,7 @@ import { api } from '@/vdb/graphql/api.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useDebounce } from '@uidotdev/usehooks';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Package } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/vdb/components/ui/button.js';
 import { productsByOptionGroupDocument } from '../option-groups.graphql.js';
@@ -58,7 +58,7 @@ export function OptionGroupProductsBlock({
                 {isFetching && items.length === 0 ? (
                     <LoadingState variant="spinner" />
                 ) : items.length === 0 ? (
-                    <EmptyState size="sm" title={<Trans>No products found</Trans>} />
+                    <EmptyState size="sm" icon={<Package />} title={<Trans>No products found</Trans>} />
                 ) : (
                     items.map(item => (
                         <div key={item.id} className="px-1 py-0.5">

@@ -11,6 +11,7 @@ import {
     ChoiceCardTitle,
 } from '@vendure-io/ui/components/molecules/choice-card';
 import { interactiveCardVariants } from '@vendure-io/ui/components/molecules/interactive-card';
+import { Truck } from 'lucide-react';
 
 import { draftOrderEligibleShippingMethodsDocument } from '../orders.graphql.js';
 import type { ShippingMethodSelection } from '../utils/order-utils.js';
@@ -36,7 +37,7 @@ export function ShippingMethodSelector({
 }: Readonly<ShippingMethodSelectorProps>) {
     const { t } = useLingui();
     if (!eligibleShippingMethods?.length) {
-        return <EmptyState size="sm" title={<Trans>No shipping methods available</Trans>} />;
+        return <EmptyState size="sm" icon={<Truck />} title={<Trans>No shipping methods available</Trans>} />;
     }
     return (
         <RadioGroup

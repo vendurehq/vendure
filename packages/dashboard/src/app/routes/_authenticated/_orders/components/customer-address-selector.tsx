@@ -154,7 +154,7 @@ export function CustomerAddressSelector({
                                 {isLoading ? (
                                     <LoadingState variant="spinner" label={<Trans>Loading addresses...</Trans>} />
                                 ) : addresses.length === 0 ? (
-                                    <EmptyState size="sm" title={<Trans>No addresses found</Trans>} />
+                                    <EmptyState size="sm" icon={<MapPin />} title={<Trans>No addresses found</Trans>} />
                                 ) : (
                                     <ChoiceCardGroup
                                         aria-label={t`Saved addresses`}

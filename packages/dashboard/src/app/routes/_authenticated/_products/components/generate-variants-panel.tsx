@@ -11,7 +11,7 @@ import { zodResolver } from '@/vdb/lib/zod.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
 import { useDebounce } from '@uidotdev/usehooks';
-import { ChevronLeft, Save, Search } from 'lucide-react';
+import { ChevronLeft, Save, Search, SearchX } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -208,6 +208,7 @@ export function GenerateVariantsPanel({
                                 <TableCell colSpan={showVariantTools ? 5 : 3}>
                                     <EmptyState
                                         size="sm"
+                                        icon={<SearchX />}
                                         title={<Trans>No variants match the current filter.</Trans>}
                                     />
                                 </TableCell>
