@@ -3773,9 +3773,7 @@ msgstr "{totalItems, plural, one {Намерен # ресурс} other {Наме
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 #: src/app/routes/_authenticated/_assets/assets.tsx
 #: src/app/routes/_authenticated/_assets/assets.tsx
-#: src/app/routes/_authenticated/_collections/collections_.$id.tsx
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_products/products_.$id.tsx
+#: src/app/routes/_authenticated/components/main-form-assets.tsx
 msgid "Assets"
 msgstr "Медия"
 
