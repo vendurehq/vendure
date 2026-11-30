@@ -105,6 +105,10 @@ msgstr ""
 msgid "Edit link"
 msgstr "Modifica link"
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Set up payments"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/draft-order-status.tsx
 msgid "Add at least one item to the order"
 msgstr "Aggiungi almeno un articolo all'ordine"
@@ -238,6 +242,10 @@ msgstr "Aggiungi altri ({0} selezionati)"
 #~ msgid "View values"
 #~ msgstr "Visualizza valori"
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Missing prices"
+msgstr ""
+
 #: src/lib/components/layout/command-palette.tsx
 msgid "Search (command palette)"
 msgstr ""
@@ -274,6 +282,14 @@ msgstr ""
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "When this is enabled, the prices entered in the product catalog will be included in the tax for the default tax zone."
 msgstr "Quando abilitato, i prezzi inseriti nel catalogo prodotti includeranno l'IVA per la zona fiscale predefinita."
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "No payment method"
+msgstr ""
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Zone without countries"
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/create-product-variants-dialog.tsx
 #~ msgid "Create variants for your product"
@@ -347,8 +363,8 @@ msgid "Growth"
 msgstr ""
 
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
-msgid "Loading top products…"
-msgstr "Caricamento dei prodotti più venduti…"
+#~ msgid "Loading top products…"
+#~ msgstr "Caricamento dei prodotti più venduti…"
 
 #: src/lib/components/shared/error-page.tsx
 msgid "Go to dashboard"
@@ -429,14 +445,13 @@ msgid "{0, plural, one {Moving # collection into the selected collection} other 
 msgstr "{0, plural, one {Spostamento di # collezione nella collezione selezionata} other {Spostamento di # collezioni nella collezione selezionata}}"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
-msgid "Dismiss"
-msgstr ""
+#~ msgid "Dismiss"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_system/healthchecks.tsx
 #~ msgid "All resources are up and running"
 #~ msgstr "Tutte le risorse sono attive"
 
-#: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/lib/components/layout/command-palette.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
@@ -511,8 +526,8 @@ msgid "Successfully created stock location"
 msgstr "Ubicazione magazzino creata con successo"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
-msgid "Hide for now"
-msgstr ""
+#~ msgid "Hide for now"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/index.tsx
 msgid "No widgets to add"
@@ -563,6 +578,7 @@ msgid "Refund total cannot be negative"
 msgstr "Il totale del rimborso non può essere negativo"
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "View details"
 msgstr "Visualizza dettagli"
 
@@ -590,6 +606,10 @@ msgstr ""
 msgctxt "date-range"
 msgid "Last 7 days"
 msgstr "Ultimi 7 giorni"
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Fix it"
+msgstr ""
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
@@ -725,6 +745,10 @@ msgstr "Opzione prodotto creata con successo"
 msgid "Create new customer"
 msgstr ""
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Set tax zone"
+msgstr ""
+
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "We couldn't load the stock levels"
 msgstr "Impossibile caricare i livelli di scorta"
@@ -807,6 +831,10 @@ msgstr "Articoli evasi"
 msgid "Successfully updated order"
 msgstr "Ordine aggiornato con successo"
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Add stock location"
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Inherit filters"
 msgstr "Eredita filtri"
@@ -823,6 +851,10 @@ msgstr "Gestisci le viste salvate globali visibili a tutti gli utenti"
 #: src/app/routes/_authenticated/_payment-methods/payment-methods.tsx
 msgid "Search payment methods..."
 msgstr "Cerca metodi di pagamento..."
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Rebuild index"
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
 msgid "Edit option group {name}"
@@ -1299,6 +1331,10 @@ msgstr "Impossibile creare prodotto"
 msgid "Customer"
 msgstr "Cliente"
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Unknown tax-inclusive rate"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Metadata returned by the payment handler."
 msgstr "Metadati restituiti dal gestore dei pagamenti."
@@ -1339,8 +1375,8 @@ msgid "Select the next state for the order"
 msgstr "Seleziona lo stato successivo per l'ordine"
 
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
-msgid "{count} selected"
-msgstr "{count} selezionati"
+#~ msgid "{count} selected"
+#~ msgstr "{count} selezionati"
 
 #: src/lib/components/layout/language-dialog.tsx
 msgid "Locale"
@@ -1383,6 +1419,11 @@ msgstr "Pagamento aggiunto all'ordine con successo"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "Sets the stock level at which a variant is considered to be out of stock in this channel. Using a negative value enables backorder support. Product variants can override this."
+msgstr ""
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Set up shipping"
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -1505,6 +1546,7 @@ msgstr "Seleziona cosa fare con le giacenze rimanenti"
 
 #: src/lib/components/layout/command-palette.tsx
 #: src/lib/components/layout/command-palette.tsx
+#: src/lib/components/layout/nav-main.tsx
 msgid "Search"
 msgstr ""
 
@@ -1512,6 +1554,10 @@ msgstr ""
 #: src/lib/components/data-table/data-table-settings-menu.tsx
 msgid "Table settings"
 msgstr "Impostazioni tabella"
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Unknown tax country"
+msgstr ""
 
 #: src/lib/components/layout/nav-user.tsx
 #~ msgid "Explore Platform & Cloud"
@@ -1767,6 +1813,10 @@ msgstr "Rimborso totale:"
 #~ msgid "Notifications ({activeCount})"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Missing tax rate"
+msgstr ""
+
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "View job result"
@@ -1947,6 +1997,10 @@ msgstr "Aggiungi colonna prima"
 msgid "Channel Languages"
 msgstr "Lingue canale"
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "{count, plural, one {# error} other {# errors}}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Failed to create option group"
@@ -2017,10 +2071,6 @@ msgstr "{0, plural, one {Caricamento di # risorsa non riuscito} other {Caricamen
 msgid "We couldn't load these metrics"
 msgstr "Impossibile caricare queste metriche"
 
-#: src/lib/framework/dashboard-widget/orders-summary/index.tsx
-msgid "We couldn't load the orders summary"
-msgstr ""
-
 #: src/lib/components/shared/channel-selector.tsx
 msgid "Select a channel"
 msgstr "Seleziona un canale"
@@ -2045,6 +2095,10 @@ msgstr "Dettagli evasione"
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Discard remaining stock"
 msgstr "Scarta le giacenze rimanenti"
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Store setup issue"
+msgstr ""
 
 #: src/lib/components/data-input/datetime-input.tsx
 #~ msgid "Now"
@@ -2158,11 +2212,15 @@ msgid "Countries"
 msgstr "Paesi"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
-msgid "Loading metrics…"
-msgstr "Caricamento delle metriche…"
+#~ msgid "Loading metrics…"
+#~ msgstr "Caricamento delle metriche…"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Customer account verified"
+msgstr ""
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "No shipping for a zone"
 msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
@@ -2548,6 +2606,10 @@ msgstr "Nessun valore attributo"
 #: src/app/routes/_authenticated/_channels/components/tax-country-select.tsx
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "None"
+msgstr ""
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "A check could not run"
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
@@ -3398,13 +3460,14 @@ msgstr "Salva vista"
 msgid "In channel"
 msgstr ""
 
+#. placeholder {0}: ids.length
 #. placeholder {0}: selectedIds.size
 #. placeholder {0}: selectedTags.length
-#. placeholder {0}: selectedValues.size
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/data-table/data-table-faceted-filter.tsx
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/components/shared/configurable-operation-arg-summary.tsx
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
 msgid "{0} selected"
 msgstr "{0} selezionati"
@@ -3420,6 +3483,10 @@ msgstr "Modifica ordine"
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Selected Items"
 msgstr "Articoli selezionati"
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Set shipping zone"
+msgstr ""
 
 #: src/app/routes/_authenticated/_facets/facets.tsx
 msgid "Values"
@@ -3506,6 +3573,10 @@ msgstr ""
 msgid "is null"
 msgstr "è nullo"
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "{count, plural, one {# warning} other {# warnings}}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-sheet.tsx
 msgid "These are the customers in the <0>{customerGroupName}</0> customer group."
 msgstr "Questi sono i clienti nel gruppo clienti <0>{customerGroupName}</0>."
@@ -3590,6 +3661,10 @@ msgstr "Nuova categoria fiscale"
 msgid "Successfully created channel"
 msgstr "Canale creato con successo"
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Change password"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Successfully updated customer"
 msgstr "Cliente aggiornato con successo"
@@ -3605,6 +3680,10 @@ msgstr "Visualizza dati"
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Delete View"
 msgstr "Elimina vista"
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Tax country outside the default zone"
+msgstr ""
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "Failed to assign {entityIdsLength} {entityType} to the selected channels"
@@ -3909,6 +3988,10 @@ msgstr "Indirizzo di fatturazione modificato"
 msgid "Manage option groups"
 msgstr ""
 
+#: src/lib/framework/dashboard-widget/orders-summary/index.tsx
+msgid "We couldn't load the orders summary"
+msgstr ""
+
 #: src/lib/components/data-input/select-with-options.tsx
 msgid "Select an option"
 msgstr "Seleziona un'opzione"
@@ -4053,6 +4136,11 @@ msgstr "Cronologia ordine"
 msgid "Override"
 msgstr "Sovrascrivi"
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Edit channel"
+msgstr ""
+
 #: src/lib/components/shared/alerts.tsx
 #~ msgid "Notifications"
 #~ msgstr ""
@@ -4130,6 +4218,11 @@ msgstr "Test metodo di spedizione in corso..."
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "API key"
+msgstr ""
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Add tax rate"
 msgstr ""
 
 #: src/lib/components/layout/nav-user.tsx
@@ -4287,6 +4380,10 @@ msgstr "Richiedi un nuovo link"
 #: src/lib/components/data-table/data-table-settings-menu.tsx
 msgid "Columns"
 msgstr "Colonne"
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "No default shipping zone"
+msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/rich-text-editor.tsx
 msgid "Failed to upload image"
@@ -4537,6 +4634,7 @@ msgstr ""
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
+#: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "Try again"
 msgstr "Riprova"
@@ -4635,6 +4733,7 @@ msgid "Failed to reorder items"
 msgstr "Impossibile riordinare gli articoli"
 
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
+#: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 msgid "Total Orders"
 msgstr "Totale ordini"
 
@@ -4668,6 +4767,10 @@ msgstr "Richiesto aggiornamento email"
 msgid "Error transitioning to state"
 msgstr "Errore transizione allo stato"
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Search index out of date"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Successfully created customer group"
 msgstr "Gruppo clienti creato con successo"
@@ -4696,6 +4799,10 @@ msgstr "Seleziona un paese"
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "Failed to update shipping method"
 msgstr "Impossibile aggiornare il metodo di spedizione"
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Review tax rates"
+msgstr ""
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "{deleted, plural, one {Deleted {deleted} stock location} other {Deleted {deleted} stock locations}}"
@@ -4758,8 +4865,8 @@ msgid "Failed to remove role"
 msgstr ""
 
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
-msgid "Loading stock levels…"
-msgstr "Caricamento dei livelli di scorta…"
+#~ msgid "Loading stock levels…"
+#~ msgstr "Caricamento dei livelli di scorta…"
 
 #: src/app/routes/_authenticated/_collections/components/collection-contents-sheet.tsx
 msgid "Collection contents for {collectionName}"
@@ -5395,6 +5502,10 @@ msgstr "Aggiungi elemento"
 msgid "Successfully created API key"
 msgstr "Chiave API creata con successo"
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Overlapping tax rates"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Verify account"
@@ -5497,6 +5608,10 @@ msgstr "è in"
 msgid "Email"
 msgstr "Email"
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Add prices"
+msgstr ""
+
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 #: src/lib/components/data-table/add-filter-menu.tsx
 msgid "Filter"
@@ -5522,8 +5637,8 @@ msgid "Manage your personal saved views for this table"
 msgstr "Gestisci le tue viste salvate personali per questa tabella"
 
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
-msgid "Loading customers…"
-msgstr "Caricamento dei clienti…"
+#~ msgid "Loading customers…"
+#~ msgstr "Caricamento dei clienti…"
 
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 #~ msgid "Filter by tags"
@@ -5669,6 +5784,7 @@ msgid "All possible order states and their transitions. The current state is hig
 msgstr "Tutti i possibili stati dell'ordine e le loro transizioni. Lo stato attuale è evidenziato."
 
 #. js-lingui-explicit-id
+#: src/lib/framework/defaults.ts
 #: src/lib/framework/defaults.ts
 msgid "Orders"
 msgstr "Ordini"
@@ -6061,12 +6177,17 @@ msgstr ""
 msgid "Select operator"
 msgstr "Seleziona operatore"
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "No stock location"
+msgstr ""
+
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Product Variants"
 msgstr "Varianti prodotto"
 
 #. js-lingui-explicit-id
+#: src/lib/framework/defaults.ts
 #: src/lib/framework/defaults.ts
 msgid "Products"
 msgstr "Prodotti"
@@ -6146,7 +6267,11 @@ msgstr "Nuovo venditore"
 #: src/lib/components/layout/generated-breadcrumbs.tsx
 #: src/lib/components/layout/route-pending.tsx
 #: src/lib/components/layout/route-pending.tsx
+#: src/lib/components/shared/configurable-operation-arg-summary.tsx
+#: src/lib/components/shared/configurable-operation-multi-selector.tsx
 #: src/lib/components/ui/state-views.tsx
+#: src/lib/framework/dashboard-widget/orders-summary/index.tsx
+#: src/lib/framework/dashboard-widget/widget-skeletons.tsx
 msgid "Loading…"
 msgstr "Caricamento…"
 
@@ -6219,6 +6344,10 @@ msgstr "Torna all'accesso"
 msgid "No global views have been created yet."
 msgstr "Non sono ancora state create viste globali."
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Edit zone"
+msgstr ""
+
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "Failed to update role"
 msgstr "Impossibile aggiornare ruolo"
@@ -6285,6 +6414,10 @@ msgstr "Impossibile aggiornare valore attributo"
 #: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #~ msgid "Remove group"
 #~ msgstr "Rimuovi gruppo"
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Nothing to sell"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Order fulfilled"
@@ -6459,6 +6592,10 @@ msgstr "Seleziona"
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Refunds ({0})"
 msgstr "Rimborsi ({0})"
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "No shipping method"
+msgstr ""
 
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Last Executed"
@@ -6841,6 +6978,10 @@ msgstr ""
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 msgid "{0, plural, one {Uploaded # asset} other {Uploaded # assets}}"
 msgstr "{0, plural, one {# risorsa caricata} other {# risorse caricate}}"
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Default superadmin password"
+msgstr ""
 
 #. placeholder {0}: selectedIds.length
 #: src/lib/components/data-input/product-multi-selector-input.tsx
@@ -7773,6 +7914,10 @@ msgstr "Barrato"
 msgid "Try selecting a different date range."
 msgstr "Prova a selezionare un intervallo di date diverso."
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "{count, plural, one {# info} other {# info}}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 msgid "Successfully created zone"
 msgstr "Zona creata con successo"
@@ -7846,6 +7991,7 @@ msgstr ""
 msgid "Go to option group"
 msgstr ""
 
+#: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 msgid "Total Revenue"
 msgstr "Ricavi totali"
@@ -8321,6 +8467,10 @@ msgstr "Pagamento completato"
 msgid "This is a shared role, owned by the default channel. It can be assigned on every channel."
 msgstr ""
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Add products"
+msgstr ""
+
 #: src/app/routes/_authenticated/_promotions/components/promotion-conditions-selector.tsx
 msgid "Available Conditions"
 msgstr "Condizioni disponibili"
@@ -8387,6 +8537,10 @@ msgstr ""
 
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Actions for {rowLabel}"
+msgstr ""
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "Show {title} pages"
 msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
@@ -8506,6 +8660,10 @@ msgstr "Processo ordine"
 msgid "No roles assigned"
 msgstr ""
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "No default tax zone"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Phone number"
@@ -8539,7 +8697,3 @@ msgstr "Chiave API aggiornata con successo"
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "These languages will be available for all channels to use"
 msgstr "Queste lingue saranno disponibili per l'uso di tutti i canali"
-
-#: src/lib/components/layout/nav-main.tsx
-msgid "Show {title} pages"
-msgstr ""
