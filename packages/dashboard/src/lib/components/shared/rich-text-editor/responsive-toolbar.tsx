@@ -22,7 +22,6 @@ import {
 } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { Button } from '../../ui/button.js';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -33,7 +32,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select.js';
 import { ImageDialog } from './image-dialog.js';
 import { TableGridPicker } from './table-grid-picker.js';
-import { ToolbarButton, formatShortcut } from './toolbar-button.js';
+import { ToolbarAction, ToolbarButton, formatShortcut } from './toolbar-button.js';
 
 export interface ResponsiveToolbarProps {
     editor: Editor | null;
@@ -378,15 +377,7 @@ export function ResponsiveToolbar({ editor, disabled, onRequestLinkEdit }: Reado
             {overflowItems.length > 0 && (
                 <DropdownMenu>
                     <DropdownMenuTrigger
-                        render={
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                aria-label={t`More formatting options`}
-                                disabled={disabled}
-                            />
-                        }
+                        render={<ToolbarAction aria-label={t`More formatting options`} disabled={disabled} />}
                     >
                         <MoreHorizontalIcon className="h-4 w-4" />
                     </DropdownMenuTrigger>
