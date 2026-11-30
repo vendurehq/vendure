@@ -442,7 +442,7 @@ export function RichTextEditor({ value, onChange, disabled = false, placeholder 
                 .rich-text-editor .is-editor-empty:first-child::before {
                     content: attr(data-placeholder);
                     float: left;
-                    color: var(--muted-foreground);
+                    color: var(--faint-foreground);
                     pointer-events: none;
                     height: 0;
                 }
