@@ -186,11 +186,13 @@ export function AppLayout() {
                             {/*
                              * One 16px gap: the frame gutter equals the gap between cards.
                              * Local until OSS-1691 makes 16px the design-system default; then delete the class.
+                             * The page width is 1480px (design system: 1180px), so a fullscreen laptop window
+                             * (1470-1728px) has 16px at the sides too. Wider windows keep the cap.
                              */}
                             <div
                                 className={cn(
                                     pageFrameClassName,
-                                    'md:[--app-shell-page-gutter:--spacing(4)]',
+                                    'md:[--app-shell-page-gutter:--spacing(4)] [--app-shell-page-width:1480px]',
                                 )}
                             >
                                 <CustomProviders location={'layout'}>
