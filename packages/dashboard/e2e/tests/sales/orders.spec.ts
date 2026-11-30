@@ -160,14 +160,14 @@ test.describe('Orders', () => {
         // Wait for add-line mutation — the combobox should close
         await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
 
-        // Step 4: Set shipping address — CustomerAddressSelector uses Popover with Card elements
+        // Step 4: Set shipping address — CustomerAddressSelector lists saved addresses as radio choice cards in a Popover
         // There are two "Select address" buttons (shipping + billing); target the first one
         await page
             .getByRole('button', { name: /Select address/i })
             .first()
             .click();
-        // Address cards are plain divs in the popover — click the first one
-        await page.locator('[data-slot="popover-content"]').locator('[data-slot="card"]').first().click();
+        // Click the first saved address
+        await page.locator('[data-slot="popover-content"]').getByRole('radio').first().click();
         // Wait for set-address mutation
         await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
 
