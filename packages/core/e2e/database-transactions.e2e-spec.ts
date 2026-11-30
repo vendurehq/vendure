@@ -8,6 +8,8 @@ import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import {
+    FAILED_AFTER_RETRY,
+    nestedDeadlock,
     TRANSACTION_ENDED_BY_DATABASE,
     TransactionTestPlugin,
     TRIGGER_ATTEMPTED_READ_EMAIL,
@@ -242,6 +244,38 @@ describe('Transaction infrastructure', () => {
         },
     );
 
+    // Relates to #4152. After a deadlock inside a nested transaction, the database has ended the
+    // transaction, so the retry must start from a clean connection rather than roll back again.
+    itIfDb(['postgres', 'mysql', 'mariadb'])(
+        'retries a deadlock which happened inside a nested transaction',
+        async () => {
+            nestedDeadlock.attempts = 0;
+            const { retryAfterDeadlockInNestedTransaction } = await adminClient.query(
+                retryAfterDeadlockInNestedTransactionDocument,
+            );
+            expect(retryAfterDeadlockInNestedTransaction).toBe(2);
+            await adminClient.query(verifyTestDocument);
+        },
+    );
+
+    // Relates to #4152. The retry continues on a fresh QueryRunner, so the work of the retried
+    // attempt has to run in that runner's transaction: if a later failure rolls it back, nothing of
+    // the attempt may remain.
+    itIfDb(['postgres', 'mysql', 'mariadb'])(
+        'rolls back the retried attempt as a whole when it fails',
+        async () => {
+            nestedDeadlock.attempts = 0;
+            const emailAddress = 'created-in-retried-attempt';
+            await expect(
+                adminClient.query(failAfterRetryingDeadlockInNestedTransactionDocument, { emailAddress }),
+            ).rejects.toThrow(FAILED_AFTER_RETRY);
+
+            expect(nestedDeadlock.attempts).toBe(2);
+            const { verify } = await adminClient.query<VerifyResult>(verifyTestDocument);
+            expect(verify.admins.filter(a => a.emailAddress === emailAddress)).toHaveLength(0);
+        },
+    );
+
     it('event do not publish after transaction rollback', async () => {
         TransactionTestPlugin.reset();
         try {
@@ -421,6 +455,18 @@ async function withTimeout<T>(promise: Promise<T>, ms: number, message: string):
         clearTimeout(timer);
     }
 }
+
+const failAfterRetryingDeadlockInNestedTransactionDocument = graphql(`
+    mutation FailAfterRetryingDeadlockInNestedTransaction($emailAddress: String!) {
+        failAfterRetryingDeadlockInNestedTransaction(emailAddress: $emailAddress)
+    }
+`);
+
+const retryAfterDeadlockInNestedTransactionDocument = graphql(`
+    mutation RetryAfterDeadlockInNestedTransaction {
+        retryAfterDeadlockInNestedTransaction
+    }
+`);
 
 const failAfterDatabaseEndedNestedTransactionDocument = graphql(`
     mutation FailAfterDatabaseEndedNestedTransaction {
