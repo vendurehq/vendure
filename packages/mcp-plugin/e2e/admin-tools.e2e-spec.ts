@@ -2286,6 +2286,38 @@ describe('MCP built-in admin tools (direct mode)', () => {
             expect(readonly.body.result.content[0].text).toContain('lockedCode');
         });
 
+        it('get_product returns a custom field written by update_product', async () => {
+            const token = await adminAccessToken();
+            try {
+                const updated = await postMcp(
+                    baseUrl(),
+                    'admin',
+                    callTool(
+                        'update_product',
+                        { id: productId, input: { customFields: { material: 'Matte' } } },
+                        1,
+                    ),
+                    { token },
+                );
+                expect(updated.body.result.isError).toBeUndefined();
+
+                const read = await postMcp(
+                    baseUrl(),
+                    'admin',
+                    callTool('get_product', { id: productId }, 2),
+                    { token },
+                );
+                expect(read.body.result.isError).toBeUndefined();
+                expect(read.body.result.structuredContent.product.customFields).toMatchObject({
+                    material: 'Matte',
+                });
+            } finally {
+                await connection.getRepository(adminCtx, Product).update(productId, {
+                    customFields: { material: null },
+                });
+            }
+        });
+
         // #5656 — a tool returns the custom fields its caller may read
         it('get_product returns the custom fields, but not an internal one', async () => {
             const token = await adminAccessToken();
