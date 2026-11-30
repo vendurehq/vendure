@@ -7,9 +7,11 @@ import {
     DropdownMenuTrigger,
 } from '@/vdb/components/ui/dropdown-menu.js';
 import type { Tone } from '@/vdb/components/ui/status-badge.js';
+import { cn } from '@/vdb/lib/utils.js';
 import { orderStateDictionary } from '@/vdb/utils/state-type.js';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { CircleAlert, CircleCheck, CircleDashed, CircleX, ChevronDown } from 'lucide-react';
+import { toneIcons } from '@vendure-io/ui/lib/tone-icons';
+import { ChevronDown } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 export type StateTransitionAction = {
@@ -39,21 +41,12 @@ export function StateTransitionControl({
 }: Readonly<StateTransitionControlProps>) {
     const { t } = useLingui();
     const currentTone = orderStateDictionary.toneFor(currentState);
-    const iconForTone: Record<Tone, ReactNode> = {
-        critical: <CircleX className="h-4 w-4 text-destructive" />,
-        success: <CircleCheck className="h-4 w-4 text-success" />,
-        warning: <CircleAlert className="h-4 w-4 text-warning" />,
-        info: <CircleDashed className="h-4 w-4 text-muted-foreground" />,
-        progress: <CircleDashed className="h-4 w-4 text-muted-foreground" />,
-        neutral: <CircleDashed className="h-4 w-4 text-muted-foreground" />,
-    };
-
     const label = statesTranslationFunction(currentState);
 
     return (
         <ButtonGroup className="max-w-full">
             <ButtonGroupText className="min-w-0">
-                {iconForTone[currentTone]}
+                <ToneIcon tone={currentTone} />
                 <span
                     className="truncate"
                     // Name the full state only when the label is cut off.
@@ -90,9 +83,7 @@ export function StateTransitionControl({
                                     variant={action.destructive ? 'destructive' : 'default'}
                                     disabled={action.disabled || isLoading}
                                 >
-                                    {action.destructive
-                                        ? iconForTone.critical
-                                        : iconForTone[action.tone ?? 'neutral']}
+                                    <ToneIcon tone={action.destructive ? 'critical' : (action.tone ?? 'neutral')} />
                                     <Trans>{action.label}</Trans>
                                 </DropdownMenuItem>
                             );
@@ -102,4 +93,19 @@ export function StateTransitionControl({
             )}
         </ButtonGroup>
     );
+}
+
+// The marker colour of each tone, as StatusBadge draws its icon. `progress` spins its loader.
+const toneIconColor: Record<Tone, string> = {
+    neutral: 'text-neutral-text',
+    info: 'text-info-text',
+    success: 'text-success-text',
+    warning: 'text-warning-text',
+    critical: 'text-destructive-text',
+    progress: 'text-info-text animate-spin-slow motion-reduce:animate-none',
+};
+
+function ToneIcon({ tone }: Readonly<{ tone: Tone }>) {
+    const Icon = toneIcons[tone];
+    return <Icon aria-hidden="true" className={cn('size-4', toneIconColor[tone])} />;
 }
