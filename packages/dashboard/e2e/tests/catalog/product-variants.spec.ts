@@ -781,8 +781,14 @@ test.describe('new variant breadcrumb', () => {
         // broken link exists anywhere on the page.
         await expect(page.locator('a[href*="/products/undefined"]')).toHaveCount(0);
 
-        // The breadcrumb falls back to a link to the variants list.
-        await expect(page.locator('a[href$="/product-variants"]').first()).toBeVisible();
+        // The breadcrumb falls back to the variants list, in the section's page menu.
+        await page
+            .getByRole('navigation', { name: 'breadcrumb' })
+            .getByRole('button', { name: /Product Variants/ })
+            .click();
+        await expect(
+            page.getByRole('menuitemradio', { name: 'Product Variants', checked: true }),
+        ).toHaveAttribute('href', /\/product-variants$/);
     });
 });
 
