@@ -27,7 +27,7 @@ export function registerDefaults() {
                 title: /* i18n*/ 'Products',
                 icon: Tags,
                 placement: 'top',
-                order: 200,
+                order: 400,
                 items: [
                     {
                         id: BUILT_IN_NAV_ITEM_IDS.Products,
@@ -80,7 +80,7 @@ export function registerDefaults() {
                 title: /* i18n*/ 'Orders',
                 icon: ShoppingBag,
                 placement: 'top',
-                order: 300,
+                order: 200,
                 items: [
                     {
                         id: BUILT_IN_NAV_ITEM_IDS.Orders,
@@ -97,7 +97,7 @@ export function registerDefaults() {
                 title: /* i18n*/ 'Customers',
                 icon: Users,
                 placement: 'top',
-                order: 400,
+                order: 300,
                 items: [
                     {
                         id: BUILT_IN_NAV_ITEM_IDS.Customers,
