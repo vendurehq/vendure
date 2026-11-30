@@ -1064,14 +1064,15 @@ test.describe('Orders', () => {
             await expect(dialog.getByText(/Add payment/i).first()).toBeVisible();
 
             // the payment method options should open
-            const selectPaymentMethod = dialog.getByRole('button', { name: /Select item/ });
+            const selectPaymentMethod = dialog.getByRole('combobox', { name: /Select item/ });
             await expect(selectPaymentMethod).toBeVisible({ timeout: 10_000 });
             await selectPaymentMethod.click();
 
             // Options are labelled `${name} (${code})`. Match `test-payment` (created by
             // `createNewOrder`) exactly: `payment-methods.spec.ts` creates "E2E Test Payment",
             // and a substring match resolves to both until that spec renames or deletes it.
-            const standardPayment = dialog.getByRole('option', {
+            // The options list renders in a portal, outside the dialog.
+            const standardPayment = page.getByRole('option', {
                 name: 'Test Payment (test-payment)',
                 exact: true,
             });
