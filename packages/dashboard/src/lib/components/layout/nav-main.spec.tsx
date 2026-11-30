@@ -1,6 +1,6 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
     getNavMenuConfig,
@@ -24,6 +24,7 @@ import { NavMain } from './nav-main.js';
 const useDashboardUserContextMock = vi.hoisted(() => vi.fn());
 const hasPermissionsMock = vi.hoisted(() => vi.fn((_permissions: string[]) => true));
 const platformPromotionMock = vi.hoisted(() => ({ granted: [] as string[], hideAll: false }));
+const sidebarMock = vi.hoisted(() => ({ state: 'expanded' }));
 
 vi.mock('@/vdb/hooks/use-platform-promotion.js', () => ({
     usePlatformPromotion: () =>
@@ -52,7 +53,7 @@ vi.mock('@/vdb/components/ui/sidebar.js', () => {
         ({ children }: { children?: React.ReactNode }) =>
             React.createElement(tag, null, children);
     return {
-        useSidebar: () => ({ state: 'expanded', isMobile: false, setOpenMobile: () => undefined }),
+        useSidebar: () => ({ state: sidebarMock.state, isMobile: false, setOpenMobile: () => undefined }),
         SidebarGroup: passThrough('div'),
         SidebarGroupLabel: passThrough('div'),
         SidebarMenu: passThrough('div'),
@@ -323,18 +324,36 @@ describe('NavMain', () => {
     });
 
     // OSS-1684: search opens the command palette from the top of the sidebar.
-    describe('search item', () => {
-        it('is the first item of the sidebar, before Insights', () => {
+    // OSS-1697: it looks like a search field, not like a nav item.
+    describe('search entry', () => {
+        function renderWithPalette() {
             useDashboardUserContextMock.mockReturnValue({ ctx: makeCtx(), ready: true });
-            const markup = renderToStaticMarkup(
+            return renderToStaticMarkup(
                 <CommandPaletteContext.Provider value={() => undefined}>
                     <NavMain items={vanillaConfig()} />
                 </CommandPaletteContext.Provider>,
             );
-            const search = markup.indexOf('>Search<');
+        }
+
+        afterEach(() => {
+            sidebarMock.state = 'expanded';
+        });
+
+        it('is a search field before Insights', () => {
+            const markup = renderWithPalette();
+            const search = markup.indexOf('data-slot="search-trigger"');
             expect(search).toBeGreaterThan(-1);
             expect(search).toBeLessThan(markup.indexOf('>Insights<'));
+            expect(markup).toContain('aria-keyshortcuts="Meta+K Control+K"');
             expect(markup).toContain('<kbd');
+        });
+
+        it('is not a field in the collapsed sidebar', () => {
+            sidebarMock.state = 'collapsed';
+            const markup = renderWithPalette();
+            expect(markup).not.toContain('data-slot="search-trigger"');
+            expect(markup.indexOf('>Search<')).toBeGreaterThan(-1);
+            expect(markup.indexOf('>Search<')).toBeLessThan(markup.indexOf('>Insights<'));
         });
 
         it('is left out without a command palette', () => {
@@ -371,6 +390,25 @@ describe('NavMain', () => {
             expect(getRenderedNavIds(markup)).toEqual(expect.arrayContaining(LOCKED_IDS));
             expect(markup).toContain('data-locked-tier="starter"');
             expect(markup.match(/data-locked-tier=/g)).toHaveLength(LOCKED_IDS.length);
+        });
+
+        // OSS-1698
+        it('draws the sections of only locked items after the other sections', () => {
+            const ids = getRenderedNavIds(render(lockedConfig()));
+            const lastOpen = ids.indexOf('customers');
+            for (const id of ['configurators', 'priceRules', 'approvals', 'quotes', 'advanced-search']) {
+                expect(ids.indexOf(id)).toBeGreaterThan(lastOpen);
+            }
+        });
+
+        // OSS-1698: a granted capability can arrive after the first render.
+        it('draws a section last only while its capability is not granted', () => {
+            platformPromotionMock.granted = ['quote.requests'];
+            const granted = getRenderedNavIds(render(lockedConfig()));
+            expect(granted).not.toContain('quotes');
+            platformPromotionMock.granted = [];
+            const locked = getRenderedNavIds(render(lockedConfig()));
+            expect(locked.indexOf('quotes')).toBeGreaterThan(locked.indexOf('customers'));
         });
 
         it('hides the item of a granted capability', () => {

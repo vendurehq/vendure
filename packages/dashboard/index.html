@@ -257,32 +257,21 @@
             width: 34px;
             height: 34px;
         }
-        /* The page frame of AppShellPage: content at most 1180px wide, a 32px
-           gutter on every side (16px below 768px), centred. */
+        /* The page frame of AppLayout: content at most 1180px wide, a 16px
+           gutter on every side, centred. */
         .boot-main {
             flex: 1;
             min-height: 0;
             width: 100%;
-            max-width: calc(1180px + 2 * 32px);
+            max-width: calc(1180px + 2 * 16px);
             margin: 0 auto;
-            padding: 32px;
+            padding: 16px;
         }
         .boot-page {
             display: flex;
             flex-direction: column;
             gap: 16px;
             height: 100%;
-        }
-        .boot-page-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            height: 34px;
-            flex-shrink: 0;
-        }
-        .boot-heading {
-            width: 128px;
-            height: 18px;
         }
         .boot-action {
             width: 128px;
@@ -296,7 +285,8 @@
         }
         /*
             The Insights filters: the DateRangePicker, then a select per extension filter. They sit in
-            the action bar, and below 768px (useIsMobile) in their own wrapping row above the widgets.
+            the page actions in the header bar, and below 768px (useIsMobile) in their own wrapping row
+            above the widgets.
         */
         .boot-filters {
             display: none;
@@ -400,7 +390,7 @@
             height: 34px;
         }
         .boot-detail {
-            grid-template-columns: 3fr 1fr;
+            grid-template-columns: 14fr 5fr;
             align-items: start;
             gap: 16px;
         }
@@ -529,11 +519,11 @@
                 <div class="boot-header-end">
                     <span class="boot-bone boot-search"></span>
                     <span class="boot-icon-button"><span class="boot-bone boot-icon"></span></span>
+                    <div class="boot-page-actions"><div class="boot-filters"><span class="boot-bone boot-date"></span><span class="boot-bone boot-select"></span><span class="boot-bone boot-select"></span><span class="boot-bone boot-select"></span></div><span class="boot-bone boot-action"></span></div>
                 </div>
             </div>
             <div class="boot-main">
                 <div class="boot-page">
-                    <div class="boot-page-header"><span class="boot-bone boot-heading"></span><div class="boot-page-actions"><div class="boot-filters"><span class="boot-bone boot-date"></span><span class="boot-bone boot-select"></span><span class="boot-bone boot-select"></span><span class="boot-bone boot-select"></span></div><span class="boot-bone boot-action"></span></div></div>
                     <div class="boot-list boot-card">
                         <div class="boot-toolbar"><span class="boot-bone boot-tabs"></span><span class="boot-bone boot-input boot-hide-narrow"></span><span class="boot-bone boot-button"></span></div>
                         <div class="boot-row boot-row-head"><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell boot-hide-narrow"></span><span class="boot-bone boot-cell"></span></div>
