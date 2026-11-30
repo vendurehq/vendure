@@ -423,7 +423,7 @@ The title, the group heading and the keywords are passed through the Dashboard's
 
 ### Opening the palette from your own component
 
-An extension that replaces the `search` toolbar item can reuse the palette. `CommandPaletteTrigger` is the built-in search field, and `useOpenCommandPalette()` returns a function that opens the palette. The ⌘K shortcut keeps working either way.
+The Dashboard opens the palette from the Search item at the top of the sidebar, and with ⌘K on every page. An extension can open it from its own component too. `useOpenCommandPalette()` returns a function that opens the palette, and `CommandPaletteTrigger` is a ready-made search field. The `search` toolbar item draws nothing, so an item that replaces it, as below, is drawn where the search field used to be.
 
 ```tsx title="src/plugins/my-plugin/dashboard/index.tsx"
 import { Button, defineDashboardExtension, useOpenCommandPalette } from '@vendure/dashboard';
