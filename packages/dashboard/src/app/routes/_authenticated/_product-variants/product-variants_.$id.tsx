@@ -72,7 +72,7 @@ export const Route = createFileRoute('/_authenticated/_product-variants/product-
             blocks: [
                 { column: 'side', blockId: 'options', content: 'list', rows: 4, title: true },
                 // The assets are in the main-form card, under the name and SKU.
-                { column: 'main', blockId: 'main-form', rows: 2 },
+                { column: 'main', blockId: 'main-form', media: true },
                 {
                     column: 'main',
                     blockId: 'custom-fields',

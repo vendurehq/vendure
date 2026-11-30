@@ -69,7 +69,7 @@ export const Route = createFileRoute('/_authenticated/_products/products_/$id')(
             pageId,
             blocks: [
                 // The assets are in the main-form card, under the description.
-                { column: 'main', blockId: 'main-form', rows: 2, editor: true },
+                { column: 'main', blockId: 'main-form', editor: true, media: true },
                 { column: 'main', blockId: 'custom-fields', content: 'custom-fields', entityType: 'Product' },
                 { column: 'main', blockId: 'product-variants-table', content: 'table' },
                 { column: 'side', blockId: 'option-groups', content: 'list', rows: 3, title: true },
