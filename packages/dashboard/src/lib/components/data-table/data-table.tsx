@@ -754,7 +754,6 @@ export function DataTable<TData>({
 
     const emptyState = hasActiveFilters ? (
         <EmptyState
-            className="border-0 rounded-none bg-transparent"
             illustration={<NoResultsIllustration />}
             title={<Trans>No results</Trans>}
             description={<Trans>No items match your current filters. Try clearing them to see more.</Trans>}
@@ -765,7 +764,6 @@ export function DataTable<TData>({
         </EmptyState>
     ) : (
         <EmptyState
-            className="border-0 rounded-none bg-transparent"
             illustration={emptyStateIllustration ?? <EmptyCollectionIllustration />}
             title={<Trans>No results</Trans>}
             description={<Trans>There are no items to display yet.</Trans>}

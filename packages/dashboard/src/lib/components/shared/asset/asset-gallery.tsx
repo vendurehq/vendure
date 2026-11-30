@@ -840,7 +840,7 @@ function AssetEmptyState({
 }: Readonly<Pick<AssetViewProps, 'hasActiveFilters' | 'clearFilters' | 'openFileDialog'>>) {
     return (
         <EmptyState
-            className="border-0 bg-transparent py-16"
+            className="py-16"
             illustration={hasActiveFilters ? <NoResultsIllustration /> : <EmptyMediaIllustration />}
             title={hasActiveFilters ? <Trans>No assets match these filters</Trans> : <Trans>No assets yet</Trans>}
             description={
@@ -889,7 +889,7 @@ function AssetGridView({
         return (
             <div data-asset-gallery>
                 <ErrorState
-                    className="border-0 bg-transparent py-16"
+                    className="py-16"
                     illustration={<ErrorIllustration />}
                     title={<Trans>We couldn't load assets</Trans>}
                     description={error?.message}
