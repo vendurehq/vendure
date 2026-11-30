@@ -22,11 +22,11 @@ import { getLockedCapability } from '@/vdb/framework/platform-promotion/locked-c
 import { getLockedNavItemCapability } from '@/vdb/framework/platform-promotion/register-locked-navigation.js';
 import { useOpenCommandPalette } from '@/vdb/hooks/use-open-command-palette.js';
 import { usePlatformPromotion } from '@/vdb/hooks/use-platform-promotion.js';
-import { formatShortcut } from '@/vdb/keyboard-shortcut.js';
 import { useLingui } from '@lingui/react/macro';
 import { Link, useRouter, useRouterState } from '@tanstack/react-router';
 import { ChevronRight, SearchIcon } from 'lucide-react';
 import * as React from 'react';
+import { CommandPaletteTrigger } from './command-palette.js';
 import { NavItemWrapper } from './nav-item-wrapper.js';
 import { getNavSectionLink } from './nav-section-link.js';
 import { buildShortcutMap, isEditableTarget } from './navigation-shortcuts.js';
@@ -53,11 +53,15 @@ function ShortcutBadge({ shortcut }: { shortcut?: string }) {
     return shortcut ? <Kbd className="ms-auto">{shortcut.toUpperCase()}</Kbd> : null;
 }
 
+// The palette opens with either key, whatever the platform.
+const SEARCH_KEY_SHORTCUTS = 'Meta+K Control+K';
+
 /**
- * The first item of the sidebar: opens the command palette. It renders nothing outside a
+ * The entry above the nav items which opens the command palette: a search field, or an
+ * icon button in the collapsed sidebar. It renders nothing outside a
  * `CommandPaletteProvider`.
  */
-function NavSearchItem() {
+function NavSearch({ collapsed }: Readonly<{ collapsed: boolean }>) {
     const openPalette = useOpenCommandPalette();
     const { t } = useLingui();
     if (!openPalette) {
@@ -65,16 +69,32 @@ function NavSearchItem() {
     }
     const label = t`Search`;
     return (
-        <SidebarMenuItem>
-            <SidebarMenuButton tooltip={label} onClick={openPalette} aria-keyshortcuts="Meta+K Control+K">
-                <SearchIcon />
-                <span>{label}</span>
-                {/* A span, so the hint fades with the label in the icon rail. */}
-                <span className="ms-auto">
-                    <Kbd>{formatShortcut('mod+K')}</Kbd>
-                </span>
-            </SidebarMenuButton>
-        </SidebarMenuItem>
+        <SidebarGroup>
+            {collapsed ? (
+                <SidebarMenu>
+                    <SidebarMenuItem>
+                        <SidebarMenuButton
+                            tooltip={label}
+                            onClick={openPalette}
+                            aria-keyshortcuts={SEARCH_KEY_SHORTCUTS}
+                        >
+                            <SearchIcon />
+                            <span>{label}</span>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                </SidebarMenu>
+            ) : (
+                // As high as the icon button, so the items below stay in place when the
+                // sidebar collapses.
+                <div className="flex h-8 items-center">
+                    <CommandPaletteTrigger
+                        className="w-full"
+                        collapse="never"
+                        aria-keyshortcuts={SEARCH_KEY_SHORTCUTS}
+                    />
+                </div>
+            )}
+        </SidebarGroup>
     );
 }
 
@@ -506,10 +526,11 @@ export function NavMain({ items: allItems }: Readonly<{ items: Array<NavMenuSect
             <span className="sr-only" aria-live="polite">
                 {navigationChordActive ? 'Navigation shortcuts available. Press a highlighted key.' : ''}
             </span>
+            <NavSearch collapsed={isCollapsed} />
+
             {/* Top sections */}
             <SidebarGroup>
                 <SidebarMenu>
-                    <NavSearchItem />
                     {topSections.map(item =>
                         renderSection(item, openTopSectionIds.has(item.id), handleTopSectionToggle),
                     )}

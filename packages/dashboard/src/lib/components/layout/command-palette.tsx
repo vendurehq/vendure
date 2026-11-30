@@ -13,7 +13,7 @@ import {
     CommandShortcut,
 } from '@/vdb/components/ui/command.js';
 import { Kbd } from '@/vdb/components/ui/kbd.js';
-import { SearchTrigger } from '@/vdb/components/ui/search-trigger.js';
+import { SearchTrigger, SearchTriggerProps } from '@/vdb/components/ui/search-trigger.js';
 import { getCommandPaletteItems } from '@/vdb/framework/command-palette/command-palette-extensions.js';
 import { useDashboardExtensions } from '@/vdb/framework/extension-api/use-dashboard-extensions.js';
 import {
@@ -110,22 +110,34 @@ export function CommandPaletteProvider({ children }: Readonly<{ children: React.
 
 /**
  * @description
- * A search field which opens the ⌘K command palette. The Dashboard opens the palette from
- * the Search item at the top of the sidebar and no longer draws this field; an extension
- * can place it in the top bar as a toolbar item. It renders nothing outside a
+ * A search field which opens the ⌘K command palette. The Dashboard draws it at the top of
+ * the sidebar; an extension can place another one, for example in the top bar as a toolbar
+ * item. By default it becomes an icon button below 768px. It renders nothing outside a
  * {@link CommandPaletteProvider}.
+ *
+ * `className`, `collapse` and `aria-keyshortcuts` are passed to the design system's
+ * `SearchTrigger`.
  *
  * @docsCategory extensions-api
  * @docsPage CommandPalette
  * @since 4.0.0
  */
-export function CommandPaletteTrigger() {
+export function CommandPaletteTrigger(
+    props: Readonly<Pick<SearchTriggerProps, 'className' | 'collapse' | 'aria-keyshortcuts'>>,
+) {
     const openPalette = useOpenCommandPalette();
     const { t } = useLingui();
     if (!openPalette) {
         return null;
     }
-    return <SearchTrigger label={t`Search`} aria-label={t`Search (command palette)`} onClick={openPalette} />;
+    return (
+        <SearchTrigger
+            label={t`Search`}
+            aria-label={t`Search (command palette)`}
+            onClick={openPalette}
+            {...props}
+        />
+    );
 }
 
 /**
