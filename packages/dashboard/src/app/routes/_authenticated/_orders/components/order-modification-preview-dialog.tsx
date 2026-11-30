@@ -13,7 +13,7 @@ import {
     DialogTitle,
 } from '@/vdb/components/ui/dialog.js';
 import { Form } from '@/vdb/components/ui/form.js';
-import { ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
+import { LoadingState } from '@/vdb/components/ui/state-views.js';
 import { Textarea } from '@/vdb/components/ui/textarea.js';
 import { addCustomFields } from '@/vdb/framework/document-introspection/add-custom-fields.js';
 import { api } from '@/vdb/graphql/api.js';
@@ -22,7 +22,7 @@ import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
 import { ResultOf, VariablesOf } from 'gql.tada';
-import { CheckIcon, TriangleAlertIcon } from 'lucide-react';
+import { CheckIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 
@@ -212,7 +212,11 @@ export function OrderModificationPreviewDialog({
                     {loading && (
                         <LoadingState variant="spinner" label={<Trans>Loading preview…</Trans>} />
                     )}
-                    {error && <ErrorState size="sm" icon={<TriangleAlertIcon />} title={error} />}
+                    {error && (
+                        <Alert tone="critical">
+                            <AlertDescription>{error}</AlertDescription>
+                        </Alert>
+                    )}
                     {needsPromotionChoice && !loading && !error && kept.order && reapplied.order && (
                         <PromotionFreezeChoice
                             rows={discountComparison}
