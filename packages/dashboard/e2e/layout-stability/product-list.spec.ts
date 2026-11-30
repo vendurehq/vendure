@@ -28,14 +28,11 @@ async function openList(ctx: LayoutContext) {
     await settle(ctx);
 }
 
-/** The sidebar link to the Product list, with the sidebar (mobile) and its Catalog section open. */
+/** The sidebar link to the Product list (the Products section links to it), with the sidebar open on mobile. */
 async function productsNavLink(page: Page) {
     const sidebar = page.locator('[data-slot="sidebar"]');
-    const catalog = sidebar.getByRole('button', { name: 'Catalog' }).first();
     if ((page.viewportSize()?.width ?? 0) < 768)
         await page.locator('[data-sidebar="trigger"]').first().click();
-    await catalog.waitFor();
-    if ((await catalog.getAttribute('aria-expanded')) !== 'true') await catalog.click();
     const link = sidebar.locator('a[href$="/products"]').first();
     await link.waitFor();
     return link;

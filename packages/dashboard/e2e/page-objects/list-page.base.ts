@@ -31,8 +31,8 @@ export class BaseListPage {
         this.heading = page.getByTestId('page-heading');
         this.searchInput = page.getByRole('textbox', { name: /^Search(?: .+)?\.\.\.$/ }).first();
         this.dataTable = page.locator('table');
-        // Base UI's Button with render={<Link />} adds role="button" to the element
-        this.newButton = page.getByRole(config.newButtonRole ?? 'button', { name: config.newButtonLabel });
+        // A Button with render={<Link />} keeps the link role.
+        this.newButton = page.getByRole(config.newButtonRole ?? 'link', { name: config.newButtonLabel });
     }
 
     async goto() {
