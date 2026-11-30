@@ -55,6 +55,8 @@ export function ShippingMethodSelector({
                         variant="outline"
                         className={cn(
                             'cursor-pointer items-start hover:bg-muted/50',
+                            // The card shows the focus of its method radio, as a choice card does
+                            'has-[>[role=radio]:focus-visible]:outline-solid has-[>[role=radio]:focus-visible]:outline-2 has-[>[role=radio]:focus-visible]:outline-offset-2 has-[>[role=radio]:focus-visible]:outline-ring',
                             isSelected && 'border-primary inset-ring inset-ring-primary',
                         )}
                         onClick={event => {
@@ -67,7 +69,7 @@ export function ShippingMethodSelector({
                             }
                         }}
                     >
-                        <RadioGroupItem value={method.id} id={radioId} className="mt-0.5" />
+                        <RadioGroupItem value={method.id} id={radioId} className="mt-0.5 focus-visible:outline-none" />
                         <ItemContent className="gap-2">
                             <ItemTitle>
                                 <label htmlFor={radioId} className="cursor-pointer">
