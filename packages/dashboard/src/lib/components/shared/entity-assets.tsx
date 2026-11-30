@@ -150,12 +150,14 @@ function SortableAsset({
                             render={
                                 <Button
                                     variant="secondary"
-                                    size="icon-xs"
+                                    size="icon"
+                                    // eslint-disable-next-line button-repaint/no-restricted-syntax -- 24px without the 40px click area of icon-xs, which takes the drag of the thumbnail
+                                    className="h-6 w-6 rounded-full"
                                     aria-label={t`Actions for ${asset.name}`}
                                 />
                             }
                         >
-                            <EllipsisIcon className="size-4" />
+                            <EllipsisIcon className="h-4 w-4" />
                         </DropdownMenuTrigger>
                         <DropdownMenuContent>
                             <DropdownMenuItem onClick={() => onPreview(asset)}>
