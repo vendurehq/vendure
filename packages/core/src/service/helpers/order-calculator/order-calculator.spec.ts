@@ -435,6 +435,38 @@ describe('OrderCalculator', () => {
             expect(order.shippingWithTax).toBe(0);
             assertOrderTotalsAddUp(order);
         });
+
+        // OSS-1819: the shipping of an imported order has no ShippingMethod and no OrderLines
+        it('keeps a ShippingLine with no ShippingMethod at its stored price', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            const order = createOrder({
+                ctx,
+                lines: [
+                    {
+                        listPrice: 100,
+                        taxCategory: taxCategoryStandard,
+                        quantity: 1,
+                    },
+                ],
+            });
+            order.shippingLines = [
+                new ShippingLine({
+                    shippingMethodId: null,
+                    listPrice: 500,
+                    listPriceIncludesTax: false,
+                    adjustments: [],
+                    taxLines: [{ description: 'Imported shipping tax', taxRate: 20, amount: 100 }],
+                }),
+            ];
+
+            await orderCalculator.applyPriceAdjustments(ctx, order, []);
+
+            expect(order.shippingLines.length).toBe(1);
+            expect(order.shippingLines[0].listPrice).toBe(500);
+            expect(order.shipping).toBe(500);
+            expect(order.shippingWithTax).toBe(600);
+            assertOrderTotalsAddUp(order);
+        });
     });
 
     describe('promotions', () => {

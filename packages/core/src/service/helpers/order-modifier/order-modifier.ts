@@ -962,17 +962,22 @@ export class OrderModifier {
             if (!order.lines.some(line => idsAreEqual(line.shippingLineId, shippingLine.id))) {
                 continue;
             }
+            // A ShippingLine with no ShippingMethod keeps its stored price
+            const shippingMethod = shippingLine.shippingMethod;
+            if (shippingLine.shippingMethodId == null || !shippingMethod) {
+                continue;
+            }
             // The eligibility was checked on the Order before the modification, so check it again on the
             // modified Order
-            if (!(await shippingLine.shippingMethod.test(ctx, order))) {
+            if (!(await shippingMethod.test(ctx, order))) {
                 return new IneligibleShippingMethodError();
             }
-            const quotes = await shippingLine.shippingMethod.applyQuotes(ctx, order);
+            const quotes = await shippingMethod.applyQuotes(ctx, order);
             const result = findShippingOption(quotes, shippingLine.shippingOptionCode);
             if (!result) {
                 return new IneligibleShippingMethodError();
             }
-            setShippingLineOption(shippingLine, shippingLine.shippingMethod, result);
+            setShippingLineOption(shippingLine, shippingMethod, result);
         }
         if (freezePromotions) {
             this.orderCalculator.capShippingDiscounts(order);
