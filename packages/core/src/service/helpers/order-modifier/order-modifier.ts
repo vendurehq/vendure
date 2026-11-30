@@ -42,12 +42,12 @@ import { CustomFieldConfig } from '../../../config/custom-field/custom-field-typ
 import { findOptionsArrayToObject } from '../../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { VendureEntity } from '../../../entity/base/base.entity';
+import { Order } from '../../../entity/order/order.entity';
+import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { CancellationLine } from '../../../entity/order-line-reference/cancellation-line.entity';
 import { FulfillmentLine } from '../../../entity/order-line-reference/fulfillment-line.entity';
 import { OrderModificationLine } from '../../../entity/order-line-reference/order-modification-line.entity';
-import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { OrderModification } from '../../../entity/order-modification/order-modification.entity';
-import { Order } from '../../../entity/order/order.entity';
 import { Payment } from '../../../entity/payment/payment.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Promotion } from '../../../entity/promotion/promotion.entity';
@@ -70,6 +70,7 @@ import { StockLevelReadOptions, StockLevelService } from '../../services/stock-l
 import { StockMovementService } from '../../services/stock-movement.service';
 import { CustomFieldRelationService } from '../custom-field-relation/custom-field-relation.service';
 import { OrderCalculator } from '../order-calculator/order-calculator';
+import { OrderPricingRunner } from '../order-pricing/order-pricing-runner';
 import {
     findShippingOption,
     SelectedShippingLine,
@@ -127,6 +128,7 @@ export class OrderModifier {
         private connection: TransactionalConnection,
         private configService: ConfigService,
         private orderCalculator: OrderCalculator,
+        private orderPricingRunner: OrderPricingRunner,
         private paymentService: PaymentService,
         private countryService: CountryService,
         private stockMovementService: StockMovementService,
@@ -770,6 +772,9 @@ export class OrderModifier {
             order.promotions = activePromotionsPre;
         }
         const saveSurchargeTaxLines = trackSurchargeTaxLines(order.surcharges);
+        // v4 pricing, spike A shadow mode. The lines were priced above, so the pipeline's line
+        // price step has nothing to do.
+        const pricingWorkingCopy = this.orderPricingRunner.createWorkingCopy(order);
         await this.orderCalculator.applyPriceAdjustments(ctx, order, promotions, updatedOrderLines, {
             recalculateShipping: input.options?.recalculateShipping,
             freezePromotions,
@@ -788,6 +793,18 @@ export class OrderModifier {
                 return shippingError;
             }
         }
+        await this.orderPricingRunner.runShadow(ctx, order, {
+            workingCopy: pricingWorkingCopy,
+            changedLineIds: [],
+            shippingSelectionChanged: !!shippingMethodsSet,
+            reason: 'modification',
+            options: {
+                recalculateShipping: input.options?.recalculateShipping,
+                freezePromotions,
+                recalculateTax: input.options?.recalculateTax ?? undefined,
+            },
+            promotions,
+        });
         await this.promotionService.runPromotionSideEffects(ctx, order, activePromotionsPre);
         await this.connection.getRepository(ctx, OrderLine).save(order.lines, { reload: false });
         const orderCustomFields = (input as any).customFields;

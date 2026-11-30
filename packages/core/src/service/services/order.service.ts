@@ -103,14 +103,14 @@ import { Channel } from '../../entity/channel/channel.entity';
 import { Customer } from '../../entity/customer/customer.entity';
 import { Fulfillment } from '../../entity/fulfillment/fulfillment.entity';
 import { HistoryEntry } from '../../entity/history-entry/history-entry.entity';
+import { Order } from '../../entity/order/order.entity';
+import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { FulfillmentLine } from '../../entity/order-line-reference/fulfillment-line.entity';
 import { RefundLine } from '../../entity/order-line-reference/refund-line.entity';
-import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { OrderModification } from '../../entity/order-modification/order-modification.entity';
-import { Order } from '../../entity/order/order.entity';
 import { Payment } from '../../entity/payment/payment.entity';
-import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { Product } from '../../entity/product/product.entity';
+import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { Promotion } from '../../entity/promotion/promotion.entity';
 import { Refund } from '../../entity/refund/refund.entity';
 import { Session } from '../../entity/session/session.entity';
@@ -134,6 +134,7 @@ import { ApplyPriceAdjustmentsOptions, OrderCalculator } from '../helpers/order-
 import { OrderMerger } from '../helpers/order-merger/order-merger';
 import { addShippingCancellationAdjustment } from '../helpers/order-modifier/add-shipping-cancellation-adjustment';
 import { OrderModifier } from '../helpers/order-modifier/order-modifier';
+import { OrderPricingRunner } from '../helpers/order-pricing/order-pricing-runner';
 import { OrderState } from '../helpers/order-state-machine/order-state';
 import { OrderStateMachine } from '../helpers/order-state-machine/order-state-machine';
 import { PaymentState } from '../helpers/payment-state-machine/payment-state';
@@ -216,6 +217,7 @@ export class OrderService implements OnApplicationBootstrap {
         private customerService: CustomerService,
         private countryService: CountryService,
         private orderCalculator: OrderCalculator,
+        private orderPricingRunner: OrderPricingRunner,
         private shippingCalculator: ShippingCalculator,
         private orderStateMachine: OrderStateMachine,
         private orderMerger: OrderMerger,
@@ -2830,6 +2832,15 @@ export class OrderService implements OnApplicationBootstrap {
         );
         const promotions = allPromotions.filter(p => !exhaustedIds.has(p.id.toString()));
 
+        // A blocking event handler or a concurrent request can add or remove a Surcharge after
+        // this Order was loaded. Reload them so the totals include every persisted row.
+        order.surcharges = await this.connection.getRepository(ctx, Surcharge).find({
+            where: { order: { id: order.id } },
+        });
+        // v4 pricing, spike A shadow mode: the working copy is taken before v3 changes anything.
+        const pricingWorkingCopy = this.orderPricingRunner.createWorkingCopy(order);
+        const pricingChangedLineIds = (updatedOrderLines ?? []).map(line => line.id);
+
         // When changing the Order's currencyCode (on account of passing
         // a different currencyCode into the RequestContext), we need to make sure
         // to update all existing OrderLines to use prices in this new currency.
@@ -2877,12 +2888,6 @@ export class OrderService implements OnApplicationBootstrap {
             });
         }
 
-        // A blocking event handler or a concurrent request can add or remove a Surcharge after
-        // this Order was loaded. Reload them so the totals include every persisted row.
-        order.surcharges = await this.connection.getRepository(ctx, Surcharge).find({
-            where: { order: { id: order.id } },
-        });
-
         // Get the shipping line IDs before doing the order calculation
         // step, which can in some cases change the applied shipping lines.
         const shippingLineIdsPre = order.shippingLines.map(l => l.id);
@@ -2898,6 +2903,13 @@ export class OrderService implements OnApplicationBootstrap {
 
         const shippingLineIdsPost = updatedOrder.shippingLines.map(l => l.id);
         await this.applyChangesToShippingLines(ctx, updatedOrder, shippingLineIdsPre, shippingLineIdsPost);
+        await this.orderPricingRunner.runShadow(ctx, updatedOrder, {
+            workingCopy: pricingWorkingCopy,
+            changedLineIds: pricingChangedLineIds,
+            reason: 'cart-change',
+            options: options ?? {},
+            promotions,
+        });
 
         // Explicitly omit the shippingAddress and billingAddress properties to avoid
         // a race condition where changing one or the other in parallel can
@@ -2927,6 +2939,16 @@ export class OrderService implements OnApplicationBootstrap {
         await this.connection.getRepository(ctx, OrderLine).save(updatedOrder.lines, { reload: false });
         await this.connection.getRepository(ctx, ShippingLine).save(order.shippingLines, { reload: false });
         await saveSurchargeTaxLines(ctx, this.connection);
+        for (const surcharge of updatedOrder.surcharges ?? []) {
+            if (surcharge.id != null && surcharge.snapshotPrice != null) {
+                await this.connection.getRepository(ctx, Surcharge).update(surcharge.id, {
+                    type: surcharge.type,
+                    snapshotPrice: surcharge.snapshotPrice,
+                    snapshotPriceWithTax: surcharge.snapshotPriceWithTax,
+                    snapshotTaxLines: surcharge.snapshotTaxLines,
+                });
+            }
+        }
 
         return assertFound(this.findOne(ctx, order.id, relations));
     }
