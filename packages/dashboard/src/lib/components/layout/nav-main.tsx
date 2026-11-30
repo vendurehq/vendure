@@ -20,10 +20,12 @@ import {
 import { NavMenuItem, NavMenuSection } from '@/vdb/framework/nav-menu/nav-menu-extensions.js';
 import { getLockedCapability } from '@/vdb/framework/platform-promotion/locked-capabilities.js';
 import { getLockedNavItemCapability } from '@/vdb/framework/platform-promotion/register-locked-navigation.js';
+import { useOpenCommandPalette } from '@/vdb/hooks/use-open-command-palette.js';
 import { usePlatformPromotion } from '@/vdb/hooks/use-platform-promotion.js';
+import { formatShortcut } from '@/vdb/keyboard-shortcut.js';
 import { useLingui } from '@lingui/react/macro';
 import { Link, useRouter, useRouterState } from '@tanstack/react-router';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, SearchIcon } from 'lucide-react';
 import * as React from 'react';
 import { NavItemWrapper } from './nav-item-wrapper.js';
 import { getNavSectionLink } from './nav-section-link.js';
@@ -49,6 +51,31 @@ const HOVER_OPEN_DELAY = 150;
 
 function ShortcutBadge({ shortcut }: { shortcut?: string }) {
     return shortcut ? <Kbd className="ms-auto">{shortcut.toUpperCase()}</Kbd> : null;
+}
+
+/**
+ * The first item of the sidebar: opens the command palette. It renders nothing outside a
+ * `CommandPaletteProvider`.
+ */
+function NavSearchItem() {
+    const openPalette = useOpenCommandPalette();
+    const { t } = useLingui();
+    if (!openPalette) {
+        return null;
+    }
+    const label = t`Search`;
+    return (
+        <SidebarMenuItem>
+            <SidebarMenuButton tooltip={label} onClick={openPalette} aria-keyshortcuts="Meta+K Control+K">
+                <SearchIcon />
+                <span>{label}</span>
+                {/* A span, so the hint fades with the label in the icon rail. */}
+                <span className="ms-auto">
+                    <Kbd>{formatShortcut('mod+K')}</Kbd>
+                </span>
+            </SidebarMenuButton>
+        </SidebarMenuItem>
+    );
 }
 
 function CollapsedSectionMenu({
@@ -482,6 +509,7 @@ export function NavMain({ items: allItems }: Readonly<{ items: Array<NavMenuSect
             {/* Top sections */}
             <SidebarGroup>
                 <SidebarMenu>
+                    <NavSearchItem />
                     {topSections.map(item =>
                         renderSection(item, openTopSectionIds.has(item.id), handleTopSectionToggle),
                     )}

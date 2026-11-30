@@ -1,4 +1,3 @@
-import { AlertsProvider } from '@/vdb/providers/alerts-provider.js';
 import { AuthProvider } from '@/vdb/providers/auth.js';
 import { ChannelProvider } from '@/vdb/providers/channel-provider.js';
 import { FormatBridge } from '@/vdb/providers/format-bridge.js';
@@ -37,12 +36,10 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
                             <ServerConfigProvider>
                                 <FormatBridge>
                                     <ChannelProvider>
-                                        <AlertsProvider>
-                                            {/* One provider, so moving between triggers opens the next tooltip at once. */}
-                                            <TooltipProvider>
-                                                <CustomProviders location={'app'}>{children}</CustomProviders>
-                                            </TooltipProvider>
-                                        </AlertsProvider>
+                                        {/* One provider, so moving between triggers opens the next tooltip at once. */}
+                                        <TooltipProvider>
+                                            <CustomProviders location={'app'}>{children}</CustomProviders>
+                                        </TooltipProvider>
                                     </ChannelProvider>
                                 </FormatBridge>
                             </ServerConfigProvider>

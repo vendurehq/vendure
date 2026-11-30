@@ -1764,8 +1764,8 @@ msgid "Total refund:"
 msgstr "Celkový refund:"
 
 #: src/lib/components/shared/alerts.tsx
-msgid "Notifications ({activeCount})"
-msgstr ""
+#~ msgid "Notifications ({activeCount})"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
@@ -4054,8 +4054,8 @@ msgid "Override"
 msgstr "Přepsat"
 
 #: src/lib/components/shared/alerts.tsx
-msgid "Notifications"
-msgstr ""
+#~ msgid "Notifications"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #: src/lib/components/shared/multi-select.tsx
@@ -5339,8 +5339,8 @@ msgid "Select next state"
 msgstr "Vyberte další stav"
 
 #: src/lib/components/shared/alerts.tsx
-msgid "No alerts"
-msgstr "Žádná upozornění"
+#~ msgid "No alerts"
+#~ msgstr "Žádná upozornění"
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #~ msgid "Moving {0} collection{1} into {2}"
@@ -6586,8 +6586,8 @@ msgstr "Expedice #{0} vytvořena"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/alert/search-index-buffer-alert/search-index-buffer-alert.ts
-msgid "Running pending search index updates"
-msgstr "Spouštění čekajících aktualizací indexu vyhledávání"
+#~ msgid "Running pending search index updates"
+#~ msgstr "Spouštění čekajících aktualizací indexu vyhledávání"
 
 #: src/app/routes/_authenticated/_roles/roles.tsx
 msgid "This is a default Role and cannot be modified"
@@ -6665,8 +6665,8 @@ msgid "Copy ID"
 msgstr ""
 
 #: src/lib/components/shared/alerts.tsx
-msgid "Alerts"
-msgstr "Upozornění"
+#~ msgid "Alerts"
+#~ msgstr "Upozornění"
 
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 msgid "Option Values"

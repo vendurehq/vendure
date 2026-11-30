@@ -1,5 +1,5 @@
 import { AppSidebar } from '@/vdb/components/layout/app-sidebar.js';
-import { CommandPaletteProvider, CommandPaletteTrigger } from '@/vdb/components/layout/command-palette.js';
+import { CommandPaletteProvider } from '@/vdb/components/layout/command-palette.js';
 import { DevModeIndicator } from '@/vdb/components/layout/dev-mode-indicator.js';
 import { GeneratedBreadcrumbs } from '@/vdb/components/layout/generated-breadcrumbs.js';
 import { PermissionGuard } from '@/vdb/components/shared/permission-guard.js';
@@ -18,7 +18,6 @@ import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { formatShortcut } from '@/vdb/keyboard-shortcut.js';
 import { Outlet } from '@tanstack/react-router';
 import React from 'react';
-import { Alerts } from '../shared/alerts.js';
 import { DevModeToolbarItemWrapper } from './toolbar-item-wrapper.js';
 
 interface BuiltInToolbarItem {
@@ -87,18 +86,24 @@ function ToolbarItems() {
     const extensionItems = Array.from(getToolbarItemRegistry().values());
 
     const builtinItems: BuiltInToolbarItem[] = [
+        // Search moved to the top of the sidebar. The id stays as an anchor that draws
+        // nothing: an item placed before or after it keeps its place, and an item that
+        // replaces it is drawn in its place.
         {
             id: 'search',
-            component: CommandPaletteTrigger,
+            component: () => null,
+            shouldRender: false,
         },
         {
             id: 'dev-mode-indicator',
             component: DevModeIndicator,
             shouldRender: settings.devMode,
         },
+        // Alerts are removed. The id stays as an anchor that draws nothing, like `search`.
         {
             id: 'alerts',
-            component: Alerts,
+            component: () => null,
+            shouldRender: false,
         },
     ];
 

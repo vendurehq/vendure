@@ -50,8 +50,8 @@ const NO_SECTIONS: Array<NavMenuSection | NavMenuItem> = [];
  * @description
  * Holds the ⌘K command palette of the Dashboard: the dialog and the Mod+K shortcut. The
  * Dashboard's app layout renders it, so an extension does not need to. The shortcut lives
- * here, not in the top bar trigger, so it keeps working when an extension replaces the
- * `search` toolbar item.
+ * here, not in a trigger, so it works on every page whatever the sidebar and the top bar
+ * show.
  *
  * The palette lists the pages of the nav menu and the entries of
  * `commandPaletteItems` in `defineDashboardExtension`.
@@ -110,8 +110,10 @@ export function CommandPaletteProvider({ children }: Readonly<{ children: React.
 
 /**
  * @description
- * The search field of the top bar, which opens the ⌘K command palette. It renders nothing
- * outside a {@link CommandPaletteProvider}.
+ * A search field which opens the ⌘K command palette. The Dashboard opens the palette from
+ * the Search item at the top of the sidebar and no longer draws this field; an extension
+ * can place it in the top bar as a toolbar item. It renders nothing outside a
+ * {@link CommandPaletteProvider}.
  *
  * @docsCategory extensions-api
  * @docsPage CommandPalette

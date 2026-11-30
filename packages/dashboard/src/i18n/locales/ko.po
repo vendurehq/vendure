@@ -1756,8 +1756,8 @@ msgid "Total refund:"
 msgstr "총 환불:"
 
 #: src/lib/components/shared/alerts.tsx
-msgid "Notifications ({activeCount})"
-msgstr ""
+#~ msgid "Notifications ({activeCount})"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
@@ -4036,8 +4036,8 @@ msgid "Override"
 msgstr "재정의"
 
 #: src/lib/components/shared/alerts.tsx
-msgid "Notifications"
-msgstr ""
+#~ msgid "Notifications"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #: src/lib/components/shared/multi-select.tsx
@@ -5306,8 +5306,8 @@ msgid "Select next state"
 msgstr "다음 상태 선택"
 
 #: src/lib/components/shared/alerts.tsx
-msgid "No alerts"
-msgstr "알림 없음"
+#~ msgid "No alerts"
+#~ msgstr "알림 없음"
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #~ msgid "Moving {0} collection{1} into {2}"
@@ -6541,8 +6541,8 @@ msgstr "이행 #{0}이(가) 생성되었습니다"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/alert/search-index-buffer-alert/search-index-buffer-alert.ts
-msgid "Running pending search index updates"
-msgstr "대기 중인 검색 색인 업데이트 실행 중"
+#~ msgid "Running pending search index updates"
+#~ msgstr "대기 중인 검색 색인 업데이트 실행 중"
 
 #: src/app/routes/_authenticated/_roles/roles.tsx
 msgid "This is a default Role and cannot be modified"
@@ -6624,8 +6624,8 @@ msgid "Copy ID"
 msgstr ""
 
 #: src/lib/components/shared/alerts.tsx
-msgid "Alerts"
-msgstr "알림"
+#~ msgid "Alerts"
+#~ msgstr "알림"
 
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 msgid "Option Values"
