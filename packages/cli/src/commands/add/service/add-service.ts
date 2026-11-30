@@ -121,13 +121,18 @@ export function serviceFilePath(plugin: VendurePluginRef, serviceName: string) {
 function customizeFindOneMethod(serviceClassDeclaration: ClassDeclaration, entityRef: EntityRef) {
     // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
     const findOneMethod = serviceClassDeclaration.getMethod('findOne')!;
+    // TypeORM 1.x accepts only the object form of `relations`, so the body converts the path array
+    addImportsToFile(serviceClassDeclaration.getSourceFile(), {
+        moduleSpecifier: '@vendure/core',
+        namedImports: ['findOptionsArrayToObject'],
+    });
     findOneMethod
         .setBodyText(writer => {
             writer.write(` return this.connection
             .getRepository(ctx, ${entityRef.name})
             .findOne({
                 where: { id },
-                relations,
+                relations: relations && findOptionsArrayToObject<${entityRef.name}>(relations),
             })`);
             if (entityRef.isTranslatable()) {
                 writer.write(`.then(entity => entity && this.translator.translate(entity, ctx));`);
