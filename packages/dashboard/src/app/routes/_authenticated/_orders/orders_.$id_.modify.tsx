@@ -1,5 +1,6 @@
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { Button } from '@/vdb/components/ui/button.js';
+import { EmptyState } from '@/vdb/components/ui/state-views.js';
 import { addCustomFields } from '@/vdb/framework/document-introspection/add-custom-fields.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import {    Page,
@@ -287,9 +288,7 @@ function ModifyOrderPage() {
                             {entity?.customer?.firstName} {entity?.customer?.lastName}
                         </Button>
                     ) : (
-                        <div className="text-muted-foreground text-xs font-medium p-3 border rounded-md">
-                            <Trans>No customer</Trans>
-                        </div>
+                        <EmptyState size="sm" icon={<User />} title={<Trans>No customer</Trans>} />
                     )}
                 </PageBlock>
                 <PageBlock column="side" blockId="addresses" title={<Trans>Addresses</Trans>}>

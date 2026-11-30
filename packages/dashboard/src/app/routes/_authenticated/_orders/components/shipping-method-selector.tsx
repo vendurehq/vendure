@@ -1,6 +1,7 @@
 import { Money } from '@/vdb/components/data-display/money.js';
 import { Field, FieldLabel } from '@/vdb/components/ui/field.js';
 import { RadioGroup, RadioGroupItem } from '@/vdb/components/ui/radio-group.js';
+import { EmptyState } from '@/vdb/components/ui/state-views.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
 import { cn } from '@/vdb/lib/utils.js';
 import { Trans, useLingui } from '@lingui/react/macro';
@@ -35,11 +36,7 @@ export function ShippingMethodSelector({
 }: Readonly<ShippingMethodSelectorProps>) {
     const { t } = useLingui();
     if (!eligibleShippingMethods?.length) {
-        return (
-            <div className="text-center text-muted-foreground">
-                <Trans>No shipping methods available</Trans>
-            </div>
-        );
+        return <EmptyState size="sm" title={<Trans>No shipping methods available</Trans>} />;
     }
     return (
         <RadioGroup
