@@ -1,6 +1,7 @@
 import { RoutePending } from '@/vdb/components/layout/route-pending.js';
 import { Toaster } from '@/vdb/components/ui/sonner.js';
 import { Spinner } from '@/vdb/components/ui/spinner.js';
+import { ErrorState } from '@/vdb/components/ui/state-views.js';
 import { getDashboardWidgetFilters } from '@/vdb/framework/dashboard-widget/widget-extensions.js';
 import { registerDefaults } from '@/vdb/framework/defaults.js';
 import {
@@ -53,7 +54,7 @@ const routerOptions: RouterOptions<AnyRoute, any> = {
         queryClient,
     },
     defaultErrorComponent: ({ error }: { error: Error }) => (
-        <div className="text-destructive p-6">An error occurred: {error.message}</div>
+        <ErrorState title={`An error occurred: ${error.message}`} />
     ),
 };
 
