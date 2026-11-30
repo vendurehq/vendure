@@ -61,16 +61,12 @@ export function DevModeToolbarItemWrapper({
         >
             <div
                 className={cn(
-                    // The top bar has no room above or below an item, so the button sits at the
-                    // item's start, outside the outline and away from controls at its end, such
-                    // as the dev-mode chip's close button. This box spans the gap to the item, so
-                    // the pointer stays inside the wrapper on its way to the button.
-                    'absolute end-full top-1/2 -translate-y-1/2 h-5 w-7 transition-[visibility] duration-fast ease-default z-10',
+                    'absolute top-0 end-0 transition-[visibility] duration-fast ease-default z-10',
                     isHovered || isPopoverOpen ? 'visible' : 'invisible',
                 )}
             >
                 <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
-                    <PopoverTrigger render={<DevModeButton className="h-5 w-5 top-0 start-0" />} />
+                    <PopoverTrigger render={<DevModeButton className="h-5 w-5 -top-2.5 -end-2.5" />} />
                     <PopoverContent className="w-40 p-2">
                         <div className="text-xs">
                             <div className="text-muted-foreground mb-0.5">itemId</div>

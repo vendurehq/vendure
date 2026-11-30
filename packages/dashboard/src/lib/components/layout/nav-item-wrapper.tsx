@@ -20,6 +20,9 @@ export interface NavItemWrapperProps {
     locationId: string;
     order?: number;
     parentLocationId?: string;
+    /**
+     * @deprecated No longer has an effect. The dev-mode button always sits on the top-end corner.
+     */
     offset?: boolean;
 }
 
@@ -28,7 +31,6 @@ export function NavItemWrapper({
     locationId,
     order,
     parentLocationId,
-    offset,
 }: Readonly<NavItemWrapperProps>) {
     const { settings } = useUserSettings();
     const [isPopoverOpen, setIsPopoverOpen] = useState(false);
@@ -71,19 +73,13 @@ export function NavItemWrapper({
             >
                 <div
                     className={cn(
-                        'absolute top-0 end-0 transition-[visibility] duration-fast ease-default z-10',
+                        // Above the sidebar rail (`z-20`), which the button overlaps at the sidebar's edge.
+                        'absolute top-0 end-0 transition-[visibility] duration-fast ease-default z-30',
                         isHovered || isPopoverOpen ? 'visible' : 'invisible',
                     )}
                 >
                     <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
-                        <PopoverTrigger
-                            render={
-                                // With `offset`, the button sits 8px clear of the item's chevron.
-                                <DevModeButton
-                                    className={cn('h-5 w-5', offset ? 'top-1.5 end-8' : 'top-1 end-1')}
-                                />
-                            }
-                        />
+                        <PopoverTrigger render={<DevModeButton className="h-5 w-5 -top-2.5 -end-2.5" />} />
                         <PopoverContent className="w-48 p-3">
                             <div className="space-y-2">
                                 <div className="space-y-1">

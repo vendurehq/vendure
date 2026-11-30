@@ -67,9 +67,7 @@ export function ColumnHeaderWrapper({ children, columnId }: Readonly<ColumnHeade
             >
                 <div
                     className={cn(
-                        // The button is centred on the header's end edge. Inside a narrow column it
-                        // would cover the header text and the sort icon.
-                        'absolute end-0 top-1/2 transition-[visibility] duration-fast ease-default z-10',
+                        'absolute end-0 top-0 transition-[visibility] duration-fast ease-default z-10',
                         isHovered || isPopoverOpen ? 'visible' : 'invisible',
                     )}
                 >
