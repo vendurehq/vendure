@@ -82,7 +82,6 @@ export function getServerPackageJson(input: ServerPackageJsonInput): Record<stri
         // `@vendure/cloud` imports it when it loads, although it declares it an optional peer.
         '@vendure/asset-server-plugin': vendure,
         '@vendure/cloud': CLOUD_PACKAGE_RANGE,
-        '@vendure/core': vendure,
         '@vendure/mcp-plugin': vendure,
         // Generated migrations import from `typeorm`. Only pnpm's strict node_modules fails to
         // resolve it as a transitive dependency, so it is declared for pnpm only.
@@ -94,6 +93,9 @@ export function getServerPackageJson(input: ServerPackageJsonInput): Record<stri
     const devDependencies: Record<string, string> = {
         '@types/node': TYPES_NODE_VERSION,
         '@vendure/cli': vendure,
+        // Vendure Cloud supplies `@vendure/core` to the running image and refuses it under
+        // `dependencies`. A self-hosted production install that omits dev dependencies moves it back.
+        '@vendure/core': vendure,
         '@vendure/dashboard': vendure,
         ioredis: IOREDIS_VERSION,
         pg: PG_VERSION,
