@@ -2,9 +2,20 @@ import { Adjustment, AdjustmentType } from '@vendure/common/lib/generated-types'
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { ensureConfigLoaded } from '../../config/config-helpers';
+import { defineLivePrices } from '../../service/helpers/order-pricing/order-pricing-working-copy';
 import { getLineRefundAmount } from '../../service/helpers/utils/get-line-refund-amount';
+import { Order } from '../order/order.entity';
 
 import { OrderLine } from './order-line.entity';
+
+// Spike A (OSS-1605): since v4 the price fields are stored. These tests check the same arithmetic on
+// a line with live prices, as on the pricing working copy.
+class LiveOrderLine extends OrderLine {
+    constructor(input?: ConstructorParameters<typeof OrderLine>[0]) {
+        super(input);
+        defineLivePrices({ lines: [this] } as unknown as Order);
+    }
+}
 
 describe('OrderLine entity', () => {
     beforeAll(async () => {
@@ -28,7 +39,7 @@ describe('OrderLine entity', () => {
     };
 
     it('keeps a cent-denominated quote when the unit price is between cents', () => {
-        const line = new OrderLine({
+        const line = new LiveOrderLine({
             quotedLinePrice: 2470,
             quotedQuantity: 20,
             quantity: 20,
@@ -42,7 +53,7 @@ describe('OrderLine entity', () => {
     });
 
     it('refunds the difference between the paid and retained quantities at a rounding tie', () => {
-        const line = new OrderLine({
+        const line = new LiveOrderLine({
             quotedLinePrice: 19190,
             cancellationLines: [{ quantity: 1, price: 959, priceWithTax: 959, createdAt: new Date(0) }],
             quotedQuantity: 20,
@@ -59,7 +70,7 @@ describe('OrderLine entity', () => {
     });
 
     it('applies tax and discounts to the remaining quoted units', () => {
-        const line = new OrderLine({
+        const line = new LiveOrderLine({
             quotedLinePrice: 19190,
             quotedQuantity: 20,
             quantity: 20,
@@ -80,7 +91,7 @@ describe('OrderLine entity', () => {
     });
 
     it('does not report a negative total when a full quoted discount is rescaled', () => {
-        const line = new OrderLine({
+        const line = new LiveOrderLine({
             quotedLinePrice: 101,
             quotedQuantity: 20,
             quantity: 20,
@@ -100,7 +111,7 @@ describe('OrderLine entity', () => {
             orderPlacedQuantity: number,
             adjustments: Adjustment[] = [distributedOrderPromotionAdjustment],
         ): OrderLine {
-            return new OrderLine({
+            return new LiveOrderLine({
                 quantity,
                 orderPlacedQuantity,
                 listPrice: 1000,
@@ -156,7 +167,7 @@ describe('OrderLine entity', () => {
 
     describe('setQuantityRescalingAdjustments()', () => {
         function createOrderLine(quantity: number, adjustments: Adjustment[]): OrderLine {
-            return new OrderLine({
+            return new LiveOrderLine({
                 quantity,
                 orderPlacedQuantity: quantity,
                 listPrice: 2975,
@@ -194,9 +205,11 @@ describe('OrderLine entity', () => {
     });
 
     // OSS-1507: absolute tax amounts from a TaxLineCalculationStrategy
-    describe('absolute tax amounts', () => {
+    // Spike A (OSS-1605): 3.9 absolute tax amounts with a recorded taxBase, which v4 drops (design
+    // decision 9b Q1). Logged in spike-a-assertions.md (obsolete-api).
+    describe.skip('absolute tax amounts', () => {
         function lineWithTaxAmount(listPriceIncludesTax: boolean) {
-            return new OrderLine({
+            return new LiveOrderLine({
                 quantity: 3,
                 orderPlacedQuantity: 3,
                 listPrice: listPriceIncludesTax ? 1200 : 1000,
@@ -257,7 +270,7 @@ describe('OrderLine entity', () => {
         it('refunds units of a line with a tax amount so that the refunds add up to what was paid', () => {
             // 3 units at 1,299.00 net with 779.41 tax cost 4,676.41, but 3 × the unit price with
             // tax of 1,558.80 is 4,676.40.
-            const line = new OrderLine({
+            const line = new LiveOrderLine({
                 quantity: 3,
                 orderPlacedQuantity: 3,
                 listPrice: 129900,
@@ -273,7 +286,7 @@ describe('OrderLine entity', () => {
 
         // An `amount` key stored by a custom strategy before v3.9 has no `taxBase`.
         it('derives the tax from the rate when an amount has no recorded taxable total', () => {
-            const line = new OrderLine({
+            const line = new LiveOrderLine({
                 quantity: 1,
                 listPrice: 398975,
                 listPriceIncludesTax: false,
@@ -285,7 +298,7 @@ describe('OrderLine entity', () => {
 
         // A zero taxable total says nothing about the tax of the line's other prices.
         it('derives the other prices from the rate when the amount is on a zero total', () => {
-            const line = new OrderLine({
+            const line = new LiveOrderLine({
                 quantity: 1,
                 orderPlacedQuantity: 1,
                 listPrice: 50000,
@@ -307,7 +320,7 @@ describe('OrderLine entity', () => {
         });
 
         it('derives the tax from the rate when the tax lines have no amount', () => {
-            const line = new OrderLine({
+            const line = new LiveOrderLine({
                 quantity: 3,
                 listPrice: 1000,
                 listPriceIncludesTax: false,

@@ -3,13 +3,15 @@ import { EntitySubscriberInterface, EventSubscriber, InsertEvent, RemoveEvent, U
 
 import { InternalServerError } from '../../../common/error/errors';
 import {
+    orderLineDiscounts,
     orderLinePriceValues,
     rateBasedOrderTotals,
+    shippingLineDiscounts,
     shippingLinePriceValues,
     surchargePriceValues,
 } from '../../../common/order-pricing/price-arithmetic';
-import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
+import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { ShippingLine } from '../../../entity/shipping-line/shipping-line.entity';
 import { Surcharge } from '../../../entity/surcharge/surcharge.entity';
 
@@ -164,7 +166,7 @@ export function createPricingWorkingCopy(order: Order): Order {
     for (const part of [...copy.lines, ...copy.shippingLines]) {
         part.adjustments = toListPriceBasis(part.adjustments, part.listPriceIncludesTax);
     }
-    defineLiveView(copy);
+    defineLivePrices(copy);
     return mark(copy);
 }
 
@@ -173,7 +175,7 @@ export function createPricingWorkingCopy(order: Order): Order {
  * promotions, shipping eligibility checkers and calculators always read current values while the
  * steps change adjustments, prices and quantities (RFC OSS-1571, 6.2).
  */
-function defineLiveView(copy: Order) {
+export function defineLivePrices(copy: Order) {
     const live = <T extends object>(part: T, compute: (part: T) => object) => {
         for (const key of Object.keys(compute(part))) {
             Object.defineProperty(part, key, {
@@ -184,10 +186,10 @@ function defineLiveView(copy: Order) {
         }
     };
     for (const line of copy.lines ?? []) {
-        live(line, orderLinePriceValues);
+        live(line, l => ({ ...orderLinePriceValues(l), discounts: orderLineDiscounts(l) }));
     }
     for (const shippingLine of copy.shippingLines ?? []) {
-        live(shippingLine, shippingLinePriceValues);
+        live(shippingLine, l => ({ ...shippingLinePriceValues(l), discounts: shippingLineDiscounts(l) }));
     }
     for (const surcharge of copy.surcharges ?? []) {
         live(surcharge, surchargePriceValues);
