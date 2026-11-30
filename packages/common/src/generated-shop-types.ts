@@ -3505,7 +3505,11 @@ export type ShippingLine = {
   id: Scalars['ID']['output'];
   price: Scalars['Money']['output'];
   priceWithTax: Scalars['Money']['output'];
-  shippingMethod: ShippingMethod;
+  /**
+   * Null for a shipping line with no ShippingMethod, such as the shipping of an order imported
+   * from another platform. Its price is fixed.
+   */
+  shippingMethod?: Maybe<ShippingMethod>;
   /** The code of the chosen ShippingOption, as returned by the ShippingCalculator. Null when the calculator returns a single result without a code. */
   shippingOptionCode?: Maybe<Scalars['String']['output']>;
   /** The name of the chosen ShippingOption, as returned by the ShippingCalculator the last time the ShippingLine was priced */

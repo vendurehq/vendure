@@ -586,7 +586,7 @@ describe('ShippingMethod with several options', () => {
             await shopClient.query(adjustItemQuantityDocument, { orderLineId, quantity: 2 });
 
             const { activeOrder } = await shopClient.query(activeOrderShippingDocument);
-            expect(activeOrder?.shippingLines[0].shippingMethod.id).toBe(carrierMethodId);
+            expect(activeOrder?.shippingLines[0].shippingMethod?.id).toBe(carrierMethodId);
             expect(activeOrder?.shippingLines[0].shippingOptionCode).toBe('economy');
             expect(activeOrder?.shippingLines[0].priceWithTax).toBe(700);
         } finally {

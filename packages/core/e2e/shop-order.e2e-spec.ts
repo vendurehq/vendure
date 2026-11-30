@@ -1524,8 +1524,8 @@ describe('Shop orders', () => {
                 const order = activeOrderResult.activeOrder!;
 
                 expect(order.shipping).toBe(shippingMethods[1].price);
-                expect(order.shippingLines[0].shippingMethod.id).toBe(shippingMethods[1].id);
-                expect(order.shippingLines[0].shippingMethod.description).toBe(
+                expect(order.shippingLines[0].shippingMethod?.id).toBe(shippingMethods[1].id);
+                expect(order.shippingLines[0].shippingMethod?.description).toBe(
                     shippingMethods[1].description,
                 );
             });
@@ -1539,8 +1539,8 @@ describe('Shop orders', () => {
                 });
                 testOrderGuard.assertSuccess(adjustOrderLine);
                 expect(adjustOrderLine.shipping).toBe(shippingMethods[1].price);
-                expect(adjustOrderLine.shippingLines[0].shippingMethod.id).toBe(shippingMethods[1].id);
-                expect(adjustOrderLine.shippingLines[0].shippingMethod.description).toBe(
+                expect(adjustOrderLine.shippingLines[0].shippingMethod?.id).toBe(shippingMethods[1].id);
+                expect(adjustOrderLine.shippingLines[0].shippingMethod?.description).toBe(
                     shippingMethods[1].description,
                 );
             });
@@ -2234,7 +2234,7 @@ describe('Shop orders', () => {
 
         it('if selected method no longer eligible, next best is set automatically', async () => {
             const result1 = await shopClient.query(getActiveOrderDocument);
-            expect(result1.activeOrder?.shippingLines[0].shippingMethod.id).toBe(GBShippingMethodId);
+            expect(result1.activeOrder?.shippingLines[0].shippingMethod?.id).toBe(GBShippingMethodId);
 
             await shopClient.query(setShippingAddressDocument, {
                 input: {
@@ -2244,7 +2244,7 @@ describe('Shop orders', () => {
             });
 
             const result2 = await shopClient.query(getActiveOrderDocument);
-            expect(result2.activeOrder?.shippingLines[0].shippingMethod.id).toBe(ATShippingMethodId);
+            expect(result2.activeOrder?.shippingLines[0].shippingMethod?.id).toBe(ATShippingMethodId);
         });
 
         it('if no method is eligible, shipping lines are cleared', async () => {
@@ -2288,7 +2288,7 @@ describe('Shop orders', () => {
                 id: [minPriceShippingMethodId],
             });
             const result1 = await shopClient.query(getActiveOrderDocument);
-            expect(result1.activeOrder?.shippingLines[0].shippingMethod.id).toBe(minPriceShippingMethodId);
+            expect(result1.activeOrder?.shippingLines[0].shippingMethod?.id).toBe(minPriceShippingMethodId);
 
             const { removeAllOrderLines } = await shopClient.query(removeAllOrderLinesDocument);
             orderResultGuard.assertSuccess(removeAllOrderLines);
