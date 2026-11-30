@@ -140,7 +140,7 @@ function vanillaConfig(): Array<NavMenuSection | NavMenuItem> {
             id: 'catalog',
             title: 'Catalog',
             placement: 'top',
-            order: 200,
+            order: 400,
             items: [
                 { id: 'facets', title: 'Facets', url: '/facets', order: 300 },
                 { id: 'products', title: 'Products', url: '/products', order: 100 },
@@ -158,13 +158,13 @@ function vanillaConfig(): Array<NavMenuSection | NavMenuItem> {
             id: 'sales',
             title: 'Sales',
             placement: 'top',
-            order: 300,
+            order: 200,
             items: [{ id: 'orders', title: 'Orders', url: '/orders', order: 100 }],
         },
     ];
 }
 
-const VANILLA_IDS = ['insights', 'catalog', 'products', 'facets', 'sales', 'orders', 'settings', 'channels'];
+const VANILLA_IDS = ['insights', 'sales', 'orders', 'catalog', 'products', 'facets', 'settings', 'channels'];
 
 describe('NavMain', () => {
     beforeEach(() => {
@@ -197,11 +197,11 @@ describe('NavMain', () => {
         expect(renderedIds).not.toContain('orders');
         expect(renderedIds).toEqual([
             'insights',
+            'sales',
+            'drafts',
             'catalog',
             'products',
             'facets',
-            'sales',
-            'drafts',
             'settings',
             'channels',
         ]);

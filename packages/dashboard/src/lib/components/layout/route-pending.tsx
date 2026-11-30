@@ -27,7 +27,7 @@ const LIST_ROWS = 10;
 
 /**
  * The page frame of `Page`: the same gap and header row, with a
- * skeleton title and action.
+ * skeleton action. The page title is not shown, so it has no skeleton.
  */
 function PageSkeleton({
     kind,
@@ -40,9 +40,7 @@ function PageSkeleton({
                 <Trans>Loading…</Trans>
             </span>
             <PageHeader className="items-center" aria-hidden="true">
-                <PageHeaderContent>
-                    <Skeleton className="h-4.5 w-32" />
-                </PageHeaderContent>
+                <PageHeaderContent />
                 <PageHeaderActions>
                     {/* As high as a button: 34px. */}
                     <Skeleton className={`h-8.5 ${actionWidth}`} />
@@ -54,7 +52,7 @@ function PageSkeleton({
 }
 
 /**
- * The shape of a list page while its route loads: the title row, then the
+ * The shape of a list page while its route loads: the action row, then the
  * table card with its toolbar and rows.
  */
 export function ListPageSkeleton() {
@@ -82,7 +80,7 @@ export function ListPageSkeleton() {
 }
 
 /**
- * The shape of a detail page while its route loads: the title row, then the
+ * The shape of a detail page while its route loads: the action row, then the
  * page's blocks in its columns. Without a layout, one form card and two side cards.
  */
 export function DetailPageSkeleton({
