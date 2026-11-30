@@ -1010,6 +1010,10 @@ msgstr ""
 msgid "Run Test"
 msgstr "Kjør test"
 
+#: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
+msgid "Shipping method"
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 #~ msgid "Tax rate: {taxRate}%"
 #~ msgstr "Skattesats: {taxRate}%"
@@ -3924,6 +3928,7 @@ msgstr "{0, plural, one {Flytter # samling til toppnivå} other {Flytter # samli
 msgid "Refund only partially completed"
 msgstr ""
 
+#: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 #: src/lib/components/data-input/relation-selector.tsx
 msgid "Remove {name}"
 msgstr ""
@@ -4832,6 +4837,10 @@ msgstr "Fraktmetoder"
 #: src/lib/hooks/use-channel-availability-list.tsx
 msgid "Yes"
 msgstr "Ja"
+
+#: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
+msgid "Saved addresses"
+msgstr ""
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
