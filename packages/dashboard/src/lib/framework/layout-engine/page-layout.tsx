@@ -170,7 +170,7 @@ function PageActions({ formId, children }: Readonly<{ formId?: string; children:
             return;
         }
         const linkSubmitButtons = () => {
-            for (const button of container.querySelectorAll('button')) {
+            for (const button of Array.from(container.querySelectorAll('button'))) {
                 if (button.type === 'submit' && !button.hasAttribute('form')) {
                     button.setAttribute('form', formId);
                 }
