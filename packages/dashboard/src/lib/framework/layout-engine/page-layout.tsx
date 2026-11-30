@@ -196,7 +196,7 @@ function PageActions({ formId, children }: Readonly<{ formId?: string; children:
         );
     }
     return createPortal(
-        <div ref={containerRef} className="flex items-center" data-slot="page-actions">
+        <div ref={containerRef} className="flex shrink-0 items-center ps-0.5" data-slot="page-actions">
             {children}
         </div>,
         slot,
@@ -470,8 +470,12 @@ export function PageLayout({ children, className }: Readonly<PageLayoutProps>) {
                     {fullWidthBlocks.length > 0 && (
                         <div className="col-span-full space-y-4">{fullWidthBlocks}</div>
                     )}
-                    <div className="min-w-0 space-y-4">{mainBlocks}</div>
-                    <div className="min-w-0 space-y-4">{sideBlocks}</div>
+                    <div className="min-w-0 space-y-4" data-column="main">
+                        {mainBlocks}
+                    </div>
+                    <div className="min-w-0 space-y-4" data-column="side">
+                        {sideBlocks}
+                    </div>
                 </div>
             )}
         </div>
