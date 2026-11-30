@@ -6,7 +6,7 @@ export function MetadataBadges({ metadata }: Readonly<{ metadata?: Record<string
     return (
         <div className="mt-2 flex flex-wrap gap-1">
             {Object.entries(metadata).map(([key, value]) => (
-                <Badge key={key} variant="outline" className="text-xs">
+                <Badge key={key} variant="outline">
                     {key}: {String(value)}
                 </Badge>
             ))}

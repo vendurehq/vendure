@@ -47,7 +47,6 @@ export function ProductOptionGroupBadge({
         <>
             <Chip
                 variant="default"
-                className="text-xs"
                 {...removeProps}
                 disabled={removeShown && (isPending || !canRemove)}
             >
