@@ -17,6 +17,7 @@ import { PageActionsSlotContext } from '@/vdb/framework/layout-engine/page-actio
 import { getToolbarItemRegistry } from '@/vdb/framework/toolbar/toolbar-extensions.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { formatShortcut } from '@/vdb/keyboard-shortcut.js';
+import { cn } from '@/vdb/lib/utils.js';
 import { Outlet } from '@tanstack/react-router';
 import React from 'react';
 import { DevModeToolbarItemWrapper } from './toolbar-item-wrapper.js';
@@ -177,7 +178,13 @@ export function AppLayout() {
                             </div>
                         </AppShellHeader>
                         <AppShellMain>
-                            <div className={pageFrameClassName}>
+                            {/* One 16px gap: the frame gutter equals the gap between cards. */}
+                            <div
+                                className={cn(
+                                    pageFrameClassName,
+                                    'md:[--app-shell-page-gutter:--spacing(4)]',
+                                )}
+                            >
                                 <CustomProviders location={'layout'}>
                                     <Outlet />
                                 </CustomProviders>
