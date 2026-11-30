@@ -103,9 +103,14 @@ export function CustomerAddressSelector({
         currentAddress?.postalCode === address.postalCode;
     const selectedAddressId = highlighted ?? addresses.find(isMatchingAddress)?.id ?? null;
 
+    const close = () => {
+        setOpen(false);
+        setHighlighted(null);
+    };
+
     const applyAddress = (address: ResultOf<typeof addressFragment>) => {
         onSelect(address);
-        setOpen(false);
+        close();
     };
 
     return (
@@ -201,12 +206,12 @@ export function CustomerAddressSelector({
                                     setValuesForUpdate={mapOrderAddressToFormValues}
                                     submitLabel={submitLabel}
                                     onCancel={() => {
-                                        setOpen(false);
+                                        close();
                                         onCancel?.();
                                     }}
                                     onSubmit={async values => {
                                         await onSubmitNew(mapFormValuesToInput(values));
-                                        setOpen(false);
+                                        close();
                                     }}
                                 />
                             </div>
