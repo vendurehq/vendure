@@ -5,6 +5,11 @@ import { Column, Entity, Index, ManyToOne, OneToMany } from 'typeorm';
 
 import { Calculated } from '../../common/calculated-decorator';
 import {
+    PricedAdjustment,
+    PricedCharge,
+    SnapshotTaxLine,
+} from '../../common/order-pricing/order-price-snapshot-types';
+import {
     shippingLineDiscounts,
     shippingLinePriceValues,
     shippingLineTaxableTotal,
@@ -14,8 +19,8 @@ import { VendureEntity } from '../base/base.entity';
 import { CustomShippingLineFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';
 import { Money } from '../money.decorator';
-import { OrderLine } from '../order-line/order-line.entity';
 import { Order } from '../order/order.entity';
+import { OrderLine } from '../order-line/order-line.entity';
 import { ShippingMethod } from '../shipping-method/shipping-method.entity';
 
 /**
@@ -54,6 +59,33 @@ export class ShippingLine extends VendureEntity implements HasCustomFields {
 
     @Column('simple-json')
     taxLines: TaxLine[];
+
+    // ---------------------------------------------------------------------------------------
+    // v4 price snapshot (RFC OSS-1571, 6.1). Spike A shadow mode: written by the
+    // OrderPricingStrategy next to the v3 getters. The `snapshot*` properties are renamed to
+    // the getter names when the getters are removed.
+    // ---------------------------------------------------------------------------------------
+
+    @Money({ nullable: true })
+    snapshotPrice: number | null;
+
+    @Money({ nullable: true })
+    snapshotPriceWithTax: number | null;
+
+    @Money({ nullable: true })
+    snapshotDiscountedPrice: number | null;
+
+    @Money({ nullable: true })
+    snapshotDiscountedPriceWithTax: number | null;
+
+    @Column('simple-json', { nullable: true })
+    snapshotAdjustments: PricedAdjustment[] | null;
+
+    @Column('simple-json', { nullable: true })
+    charges: PricedCharge[] | null;
+
+    @Column('simple-json', { nullable: true })
+    snapshotTaxLines: SnapshotTaxLine[] | null;
 
     /**
      * @description

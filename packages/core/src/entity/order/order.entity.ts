@@ -1,3 +1,4 @@
+import type { RequestContext } from '../../api/common/request-context';
 import {
     CurrencyCode,
     Discount,
@@ -9,19 +10,22 @@ import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { summate } from '@vendure/common/lib/shared-utils';
 import { Column, Entity, Index, JoinTable, ManyToMany, ManyToOne, OneToMany } from 'typeorm';
 
-import type { RequestContext } from '../../api/common/request-context';
 import { Calculated } from '../../common/calculated-decorator';
 import { InternalServerError } from '../../common/error/errors';
+import {
+    OrderPricingStatus,
+    SnapshotTaxSummaryEntry,
+} from '../../common/order-pricing/order-price-snapshot-types';
 import { ChannelAware } from '../../common/types/common-types';
 import { getConfig } from '../../config/config-helpers';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { OrderState } from '../../service/helpers/order-state-machine/order-state';
 import { VendureEntity } from '../base/base.entity';
+import { Channel } from '../channel/channel.entity';
 import {
     ChannelCustomFieldsOptions,
     readChannelCustomFields,
 } from '../channel-assignment/channel-custom-fields';
-import { Channel } from '../channel/channel.entity';
 import { CustomOrderFields } from '../custom-entity-fields';
 import { Customer } from '../customer/customer.entity';
 import { EntityId } from '../entity-id.decorator';
@@ -256,6 +260,49 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
 
     @Money({ default: 0 })
     shippingWithTax: number;
+
+    // ---------------------------------------------------------------------------------------
+    // v4 price snapshot (RFC OSS-1571, 6.1). Spike A shadow mode: written next to the v3
+    // totals. `snapshotSubTotal` excludes surcharges, as in v4. The `snapshot*` properties are
+    // renamed when the v3 columns and getters are removed.
+    // ---------------------------------------------------------------------------------------
+
+    @Money({ nullable: true })
+    snapshotSubTotal: number | null;
+
+    @Money({ nullable: true })
+    snapshotSubTotalWithTax: number | null;
+
+    @Money({ nullable: true })
+    surchargeTotal: number | null;
+
+    @Money({ nullable: true })
+    surchargeTotalWithTax: number | null;
+
+    @Money({ nullable: true })
+    snapshotShipping: number | null;
+
+    @Money({ nullable: true })
+    snapshotShippingWithTax: number | null;
+
+    @Money({ nullable: true })
+    snapshotTotal: number | null;
+
+    @Money({ nullable: true })
+    snapshotTotalWithTax: number | null;
+
+    @Column({ type: 'varchar', nullable: true })
+    pricingStatus: OrderPricingStatus | null;
+
+    /**
+     * @description
+     * Owned by the OrderPricingStrategy. Vendure stores it and never validates it.
+     */
+    @Column('simple-json', { nullable: true })
+    pricingMeta: Record<string, any> | null;
+
+    @Column('simple-json', { nullable: true })
+    snapshotTaxSummary: SnapshotTaxSummaryEntry[] | null;
 
     @Calculated({ relations: ['lines', 'shippingLines'] })
     get discounts(): Discount[] {

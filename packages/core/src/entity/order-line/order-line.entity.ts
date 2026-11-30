@@ -1,9 +1,15 @@
+import type { CancellationLine } from '../order-line-reference/cancellation-line.entity';
 import { Adjustment, AdjustmentType, Discount, TaxLine } from '@vendure/common/lib/generated-types';
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { summate } from '@vendure/common/lib/shared-utils';
 import { Column, Entity, Index, ManyToOne, OneToMany } from 'typeorm';
 
 import { Calculated } from '../../common/calculated-decorator';
+import {
+    PricedAdjustment,
+    PricedCharge,
+    SnapshotTaxLine,
+} from '../../common/order-pricing/order-price-snapshot-types';
 import {
     lineWithTaxBasis,
     orderLineDiscounts,
@@ -25,9 +31,8 @@ import { Channel } from '../channel/channel.entity';
 import { CustomOrderLineFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';
 import { Money } from '../money.decorator';
-import type { CancellationLine } from '../order-line-reference/cancellation-line.entity';
-import { OrderLineReference } from '../order-line-reference/order-line-reference.entity';
 import { Order } from '../order/order.entity';
+import { OrderLineReference } from '../order-line-reference/order-line-reference.entity';
 import { ProductVariant } from '../product-variant/product-variant.entity';
 import { ShippingLine } from '../shipping-line/shipping-line.entity';
 import { Allocation } from '../stock-movement/allocation.entity';
@@ -175,6 +180,57 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
 
     @Column('simple-json')
     taxLines: TaxLine[];
+
+    // ---------------------------------------------------------------------------------------
+    // v4 price snapshot (RFC OSS-1571, 6.1). Spike A shadow mode: written by the
+    // OrderPricingStrategy next to the v3 getters. The `snapshot*` properties are renamed to
+    // the getter names when the getters are removed.
+    // ---------------------------------------------------------------------------------------
+
+    @Money({ nullable: true })
+    snapshotLinePrice: number | null;
+
+    @Money({ nullable: true })
+    snapshotLinePriceWithTax: number | null;
+
+    @Money({ nullable: true })
+    snapshotDiscountedLinePrice: number | null;
+
+    @Money({ nullable: true })
+    snapshotDiscountedLinePriceWithTax: number | null;
+
+    @Money({ nullable: true })
+    snapshotProratedLinePrice: number | null;
+
+    @Money({ nullable: true })
+    snapshotProratedLinePriceWithTax: number | null;
+
+    @Money({ nullable: true })
+    snapshotUnitPrice: number | null;
+
+    @Money({ nullable: true })
+    snapshotUnitPriceWithTax: number | null;
+
+    @Money({ nullable: true })
+    snapshotDiscountedUnitPrice: number | null;
+
+    @Money({ nullable: true })
+    snapshotDiscountedUnitPriceWithTax: number | null;
+
+    @Money({ nullable: true })
+    snapshotProratedUnitPrice: number | null;
+
+    @Money({ nullable: true })
+    snapshotProratedUnitPriceWithTax: number | null;
+
+    @Column('simple-json', { nullable: true })
+    snapshotAdjustments: PricedAdjustment[] | null;
+
+    @Column('simple-json', { nullable: true })
+    charges: PricedCharge[] | null;
+
+    @Column('simple-json', { nullable: true })
+    snapshotTaxLines: SnapshotTaxLine[] | null;
 
     @OneToMany(type => Cancellation, cancellation => cancellation.orderLine)
     cancellations: Cancellation[];

@@ -4,12 +4,13 @@ import { summate } from '@vendure/common/lib/shared-utils';
 import { Column, Entity, Index, ManyToOne } from 'typeorm';
 
 import { Calculated } from '../../common/calculated-decorator';
+import { SnapshotTaxLine, SurchargeType } from '../../common/order-pricing/order-price-snapshot-types';
 import { surchargePriceValues } from '../../common/order-pricing/price-arithmetic';
 import { roundMoney } from '../../common/round-money';
 import { VendureEntity } from '../base/base.entity';
 import { Money } from '../money.decorator';
-import { OrderModification } from '../order-modification/order-modification.entity';
 import { Order } from '../order/order.entity';
+import { OrderModification } from '../order-modification/order-modification.entity';
 
 /**
  * @description
@@ -38,6 +39,28 @@ export class Surcharge extends VendureEntity {
 
     @Column('simple-json')
     taxLines: TaxLine[];
+
+    // ---------------------------------------------------------------------------------------
+    // v4 price snapshot (RFC OSS-1571, 6.1). Spike A shadow mode: written by the
+    // OrderPricingStrategy next to the v3 getters. The `snapshot*` properties are renamed to
+    // the getter names when the getters are removed.
+    // ---------------------------------------------------------------------------------------
+
+    /**
+     * @description
+     * `surcharge` (the default), `rounding` or `fee`. A plugin can add its own types.
+     */
+    @Column({ type: 'varchar', default: 'surcharge' })
+    type: SurchargeType;
+
+    @Money({ nullable: true })
+    snapshotPrice: number | null;
+
+    @Money({ nullable: true })
+    snapshotPriceWithTax: number | null;
+
+    @Column('simple-json', { nullable: true })
+    snapshotTaxLines: SnapshotTaxLine[] | null;
 
     // TypeORM's default 'nullify' sets `orderId` to null on every Surcharge row missing from
     // the in-memory `Order.surcharges` array, which is a snapshot from the time the Order was
