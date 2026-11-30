@@ -28,6 +28,7 @@ import {
     MultipleOrderError,
     NoChangesSpecifiedError,
     OrderModificationStateError,
+    OrderTotalWouldBeNegativeError,
     QuantityTooGreatError,
     RefundPaymentIdMissingError,
 } from '../../../common/error/generated-graphql-admin-errors';
@@ -41,6 +42,7 @@ import { Instrument } from '../../../common/instrument-decorator';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { CustomFieldConfig } from '../../../config/custom-field/custom-field-types';
+import { OrderPriceResult } from '../../../config/order/order-pricing-strategy';
 import { findOptionsArrayToObject } from '../../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { VendureEntity } from '../../../entity/base/base.entity';
@@ -415,7 +417,7 @@ export class OrderModifier {
                 orderLine.quantity -= line.quantity;
             }
         }
-        writeSnapshotToOrder(fullOrder, pricing.snapshot);
+        writeSnapshotToOrder(fullOrder, pricing.snapshot, values => new Surcharge(values));
         await this.connection
             .getRepository(ctx, Order)
             .save(omit(fullOrder, ['lines', 'shippingLines', 'surcharges', 'promotions']), { reload: false });
@@ -423,7 +425,7 @@ export class OrderModifier {
         await this.connection
             .getRepository(ctx, ShippingLine)
             .save(fullOrder.shippingLines, { reload: false });
-        await saveSurchargePrices(ctx, this.connection, fullOrder.surcharges);
+        await saveSurchargePrices(ctx, this.connection, fullOrder);
         for (const value of pricing.values) {
             await this.connection.getRepository(ctx, CancellationLine).save(new CancellationLine(value));
         }
@@ -510,6 +512,12 @@ export class OrderModifier {
         const existingOrderLineIds = new Set(order.lines.map(line => String(line.id)));
         let currentItemsCount = summate(order.lines, 'quantity');
         const updatedOrderLineIds: ID[] = [];
+        // Lines whose quantity went down keep their stored values: the cancellation priced them
+        // with cumulative rounding (RFC OSS-1571, 6.4). They are priced again only with
+        // `recalculateTax`, or when the strategy prices them differently.
+        const keptLineIds: ID[] = [];
+        const newSurcharges: Surcharge[] = [];
+        const recalculateTax = input.options?.recalculateTax === true;
         const refundInputArray = Array.isArray(input.refunds)
             ? input.refunds
             : input.refund
@@ -623,6 +631,10 @@ export class OrderModifier {
                         orderLine.id,
                     );
                     copyStoredLinePrices(cancelledLine, orderLine);
+                    // New custom fields are a new intent, which the line is priced for.
+                    if (!recalculateTax && !customFields) {
+                        keptLineIds.push(orderLine.id);
+                    }
                 } else {
                     await this.updateOrderLineQuantity(ctx, orderLine, quantity, order);
                 }
@@ -642,7 +654,9 @@ export class OrderModifier {
                     });
                 }
             }
-            updatedOrderLineIds.push(orderLine.id);
+            if (!keptLineIds.some(id => idsAreEqual(id, orderLine.id))) {
+                updatedOrderLineIds.push(orderLine.id);
+            }
         }
 
         for (const surchargeInput of input.surcharges ?? []) {
@@ -655,21 +669,19 @@ export class OrderModifier {
                           },
                       ]
                     : [];
-            const surcharge = await this.connection.getRepository(ctx, Surcharge).save(
-                new Surcharge({
-                    sku: surchargeInput.sku || '',
-                    description: surchargeInput.description,
-                    listPrice: surchargeInput.price,
-                    listPriceIncludesTax: surchargeInput.priceIncludesTax,
-                    taxLines,
-                    order,
-                }),
-            );
+            // Saved after pricing, so a surcharge that would make the total negative is refused
+            // before anything is written (decision 2026-11-30).
+            const surcharge = new Surcharge({
+                sku: surchargeInput.sku || '',
+                description: surchargeInput.description,
+                listPrice: surchargeInput.price,
+                listPriceIncludesTax: surchargeInput.priceIncludesTax,
+                taxLines,
+                source: 'intent',
+                order,
+            });
             order.surcharges.push(surcharge);
-            modification.surcharges.push(surcharge);
-        }
-        if (input.surcharges?.length) {
-            await this.connection.getRepository(ctx, Order).save(order, { reload: false });
+            newSurcharges.push(surcharge);
         }
 
         if (input.updateShippingAddress) {
@@ -814,14 +826,30 @@ export class OrderModifier {
             freezePromotions,
             recalculateTax: input.options?.recalculateTax ?? undefined,
         };
-        const pricingResult = await this.orderPricingRunner.priceOrder(ctx, order, {
+        const pricingRun = {
             changedLineIds: updatedOrderLines.map(line => line.id),
             priceLines: false,
             shippingSelectionChanged: !!shippingMethodsSet,
-            reason: 'modification',
+            keptLineIds,
+            reason: 'modification' as const,
             options: pricingOptions,
             promotions,
-        });
+        };
+        let pricingResult: OrderPriceResult;
+        if (newSurcharges.length) {
+            const outcome = await this.orderPricingRunner.priceOrderWithNewPart(ctx, order, pricingRun);
+            if ('negativeTotalWithTax' in outcome) {
+                // The resolver rolls the modification back on this error.
+                return new OrderTotalWouldBeNegativeError({ totalWithTax: outcome.negativeTotalWithTax });
+            }
+            pricingResult = outcome.result;
+            for (const surcharge of newSurcharges) {
+                await this.connection.getRepository(ctx, Surcharge).save(surcharge);
+                modification.surcharges.push(surcharge);
+            }
+        } else {
+            pricingResult = await this.orderPricingRunner.priceOrder(ctx, order, pricingRun);
+        }
         if (shippingMethodsSet) {
             // The resolver rolls the modification back on this error.
             const shippingRecalculated = input.options?.recalculateShipping !== false;
@@ -884,7 +912,7 @@ export class OrderModifier {
             .save(modification);
         await this.connection.getRepository(ctx, Order).save(order);
         await this.connection.getRepository(ctx, ShippingLine).save(order.shippingLines, { reload: false });
-        await saveSurchargePrices(ctx, this.connection, order.surcharges);
+        await saveSurchargePrices(ctx, this.connection, order);
         await this.eventBus.publish(new OrderEvent(ctx, order, 'updated', input));
         return { order, modification: createdModification, promotionsFrozen: freezePromotions };
     }

@@ -7,6 +7,7 @@ import {
     PricedCharge,
     SnapshotTaxLine,
     SnapshotTaxSummaryEntry,
+    SurchargeSource,
     SurchargeType,
 } from '../../common/order-pricing/order-price-snapshot-types';
 import { InjectableStrategy } from '../../common/types/injectable-strategy';
@@ -43,6 +44,14 @@ export interface OrderPricingInput {
      * `options.recalculateShipping` is false (an order modification that keeps shipping).
      */
     shippingSelectionChanged?: boolean;
+    /**
+     * The lines a modification lowered the quantity of, with their stored values after the
+     * cancellation of the removed units (RFC OSS-1571, 6.4). They keep the paid per-unit value
+     * through the cancellation's cumulative rounding. A strategy returns them as they are, unless
+     * `options.recalculateTax` is set or it prices them differently, for example because the
+     * promotions changed.
+     */
+    keptLines?: OrderLinePriceResult[];
     /**
      * Spike A: `false` when the caller has already set the line prices (`OrderModifier`), so step 1
      * is skipped.
@@ -106,6 +115,11 @@ export interface SurchargePriceResult {
      * as a `rounding` surcharge.
      */
     surchargeId?: ID;
+    /**
+     * Set by Vendure: `intent` for a surcharge of the order (the strategy may change its tax, never
+     * its price), `pricing` for a part the strategy adds. Every run replaces the `pricing` ones.
+     */
+    source?: SurchargeSource;
     type: SurchargeType;
     description: string;
     sku: string;

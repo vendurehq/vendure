@@ -4,7 +4,7 @@ import { summate } from '@vendure/common/lib/shared-utils';
 import { Column, Entity, Index, ManyToOne } from 'typeorm';
 
 import { Calculated } from '../../common/calculated-decorator';
-import { SurchargeType } from '../../common/order-pricing/order-price-snapshot-types';
+import { SurchargeSource, SurchargeType } from '../../common/order-pricing/order-price-snapshot-types';
 import { roundMoney } from '../../common/round-money';
 import { VendureEntity } from '../base/base.entity';
 import { Money } from '../money.decorator';
@@ -45,6 +45,15 @@ export class Surcharge extends VendureEntity {
      */
     @Column({ type: 'varchar', nullable: true })
     type: SurchargeType;
+
+    /**
+     * @description
+     * `intent` for a surcharge an admin or a plugin added, `pricing` for one the
+     * OrderPricingStrategy returned as its own part. Every pricing run replaces the `pricing`
+     * surcharges. Null on rows written before v4, which count as `intent`.
+     */
+    @Column({ type: 'varchar', nullable: true })
+    source: SurchargeSource | null;
 
     // TypeORM's default 'nullify' sets `orderId` to null on every Surcharge row missing from
     // the in-memory `Order.surcharges` array, which is a snapshot from the time the Order was

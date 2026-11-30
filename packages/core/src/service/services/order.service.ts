@@ -72,6 +72,7 @@ import {
     ManualPaymentStateError,
     MultipleOrderError,
     NothingToRefundError,
+    OrderTotalWouldBeNegativeError,
     PaymentOrderMismatchError,
     RefundOrderStateError,
     RefundStateTransitionError,
@@ -1120,26 +1121,24 @@ export class OrderService implements OnApplicationBootstrap {
 
     /**
      * @description
-     * Adds a {@link Surcharge} to the Order.
+     * Adds a {@link Surcharge} to the Order. The Order is priced with the Surcharge before it is
+     * saved, so a Surcharge that would make the total negative returns an
+     * {@link OrderTotalWouldBeNegativeError} and nothing is stored, inside a transaction or not.
      */
     async addSurchargeToOrder(
         ctx: RequestContext,
         orderId: ID,
         surchargeInput: Partial<Omit<Surcharge, 'id' | 'createdAt' | 'updatedAt' | 'order'>>,
-    ): Promise<Order> {
+    ): Promise<Order | OrderTotalWouldBeNegativeError> {
         const order = await this.getOrderOrThrow(ctx, orderId);
-        const surcharge = await this.connection.getRepository(ctx, Surcharge).save(
-            new Surcharge({
-                taxLines: [],
-                sku: '',
-                listPriceIncludesTax: ctx.channel.pricesIncludeTax,
-                order,
-                ...surchargeInput,
-            }),
-        );
-        order.surcharges.push(surcharge);
-        const updatedOrder = await this.applyPriceAdjustments(ctx, order);
-        return updatedOrder;
+        const surcharge = new Surcharge({
+            taxLines: [],
+            sku: '',
+            listPriceIncludesTax: ctx.channel.pricesIncludeTax,
+            ...surchargeInput,
+            source: 'intent',
+        });
+        return this.priceAndSave(ctx, order, undefined, undefined, undefined, [surcharge]);
     }
 
     /**
@@ -2844,6 +2843,21 @@ export class OrderService implements OnApplicationBootstrap {
         relations?: RelationPaths<Order>,
         options?: ApplyPriceAdjustmentsOptions,
     ): Promise<Order> {
+        return this.priceAndSave(ctx, order, updatedOrderLines, relations, options, []) as Promise<Order>;
+    }
+
+    /**
+     * Prices the Order and saves it. `newSurcharges` are added to the Order but not saved yet: they
+     * are saved with the priced values, and only when the total stays at or above 0.
+     */
+    private async priceAndSave(
+        ctx: RequestContext,
+        order: Order,
+        updatedOrderLines: OrderLine[] | undefined,
+        relations: RelationPaths<Order> | undefined,
+        options: ApplyPriceAdjustmentsOptions | undefined,
+        newSurcharges: Surcharge[],
+    ): Promise<Order | OrderTotalWouldBeNegativeError> {
         const allPromotions = await this.promotionService.getActivePromotionsInChannel(ctx);
         const activePromotionsPre = await this.promotionService.getActivePromotionsOnOrder(ctx, order.id);
 
@@ -2860,20 +2874,32 @@ export class OrderService implements OnApplicationBootstrap {
 
         // A blocking event handler or a concurrent request can add or remove a Surcharge after
         // this Order was loaded. Reload them so the totals include every persisted row.
-        order.surcharges = await this.connection.getRepository(ctx, Surcharge).find({
-            where: { order: { id: order.id } },
-        });
+        order.surcharges = [
+            ...(await this.connection.getRepository(ctx, Surcharge).find({
+                where: { order: { id: order.id } },
+            })),
+            ...newSurcharges,
+        ];
         // Get the shipping line IDs before pricing, which can drop shipping lines.
         const shippingLineIdsPre = order.shippingLines.map(l => l.id);
 
         // v4 pricing (RFC OSS-1571, 6.2): the configured OrderPricingStrategy prices a working copy,
         // and the checked snapshot is written to the Order.
-        await this.orderPricingRunner.priceOrder(ctx, order, {
+        const run = {
             changedLineIds: (updatedOrderLines ?? []).map(line => line.id),
-            reason: 'cart-change',
+            reason: 'cart-change' as const,
             options: options ?? {},
             promotions,
-        });
+        };
+        if (newSurcharges.length) {
+            const outcome = await this.orderPricingRunner.priceOrderWithNewPart(ctx, order, run);
+            if ('negativeTotalWithTax' in outcome) {
+                order.surcharges = order.surcharges.filter(s => !newSurcharges.includes(s));
+                return new OrderTotalWouldBeNegativeError({ totalWithTax: outcome.negativeTotalWithTax });
+            }
+        } else {
+            await this.orderPricingRunner.priceOrder(ctx, order, run);
+        }
         const updatedOrder = order;
 
         const shippingLineIdsPost = updatedOrder.shippingLines.map(l => l.id);
@@ -2906,7 +2932,7 @@ export class OrderService implements OnApplicationBootstrap {
         await this.promotionService.runPromotionSideEffects(ctx, order, activePromotionsPre);
         await this.connection.getRepository(ctx, OrderLine).save(updatedOrder.lines, { reload: false });
         await this.connection.getRepository(ctx, ShippingLine).save(order.shippingLines, { reload: false });
-        await saveSurchargePrices(ctx, this.connection, updatedOrder.surcharges);
+        await saveSurchargePrices(ctx, this.connection, updatedOrder);
 
         return assertFound(this.findOne(ctx, order.id, relations));
     }

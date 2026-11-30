@@ -189,7 +189,9 @@ describe('cancelOrderUnits (RFC OSS-1571, 6.4)', () => {
     });
 
     it("keeps the strategy's own parts until the last line is cancelled", () => {
+        // The owner is `source`, not `type`: an admin's `rounding` surcharge stays.
         const rounding = {
+            source: 'pricing' as const,
             type: 'rounding',
             description: 'rounding',
             sku: 'DIFF',
@@ -197,7 +199,15 @@ describe('cancelOrderUnits (RFC OSS-1571, 6.4)', () => {
             priceWithTax: 1,
             taxLines: [],
         };
-        const fee = { ...rounding, type: 'fee', description: 'fee', sku: 'FEE', price: 50, priceWithTax: 50 };
+        const fee = {
+            ...rounding,
+            source: 'intent' as const,
+            type: 'rounding',
+            description: 'fee',
+            sku: 'FEE',
+            price: 50,
+            priceWithTax: 50,
+        };
         const start = order([line({ linePrice: 300, linePriceWithTax: 360, taxLines: [vat(60)] })], {
             surcharges: [rounding, fee],
         });

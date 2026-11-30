@@ -79,6 +79,7 @@ export function readStoredPriceResult(order: Order): OrderPriceResult {
         shippingLines,
         surcharges: (order.surcharges ?? []).map(surcharge => ({
             surchargeId: surcharge.id,
+            source: surcharge.source ?? 'intent',
             type: surcharge.type ?? 'surcharge',
             description: surcharge.description,
             sku: surcharge.sku,
@@ -136,7 +137,7 @@ export function cancelOrderUnits(previous: OrderPriceResult, input: CancelOrderU
         : previous.shippingLines;
     const allCancelled = [...remaining.values()].every(q => q === 0);
     const surcharges = previous.surcharges.map(surcharge =>
-        allCancelled && isStrategyOwnSurcharge(surcharge.type)
+        allCancelled && surcharge.source === 'pricing'
             ? {
                   ...surcharge,
                   price: 0,
@@ -146,15 +147,6 @@ export function cancelOrderUnits(previous: OrderPriceResult, input: CancelOrderU
             : surcharge,
     );
     return { ...previous, lines, shippingLines, surcharges };
-}
-
-/**
- * @description
- * Spike A: a strategy's own order-level part is a `rounding` surcharge. Who owns a surcharge needs
- * a stored marker, which is an open item of the RFC (9b).
- */
-export function isStrategyOwnSurcharge(type: string | undefined) {
-    return type === 'rounding';
 }
 
 /**

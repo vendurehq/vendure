@@ -148,6 +148,7 @@
     "ORDER_MODIFICATION_ERROR": "Order contents may only be modified when in the \"AddingItems\" state",
     "ORDER_PAYMENT_STATE_ERROR": "A Payment may only be added when Order is in \"ArrangingPayment\" state",
     "ORDER_STATE_TRANSITION_ERROR": "Cannot transition Order from \"{ fromState }\" to \"{ toState }\"",
+    "ORDER_TOTAL_WOULD_BE_NEGATIVE_ERROR": "The change would make the order total negative ({ totalWithTax })",
     "PASSWORD_ALREADY_SET_ERROR": "A password has already been set for this account",
     "PASSWORD_RESET_TOKEN_EXPIRED_ERROR": "Password reset token has expired",
     "PASSWORD_RESET_TOKEN_INVALID_ERROR": "Password reset token not recognized",

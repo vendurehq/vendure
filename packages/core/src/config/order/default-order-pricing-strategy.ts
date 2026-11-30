@@ -146,6 +146,10 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         }
         this.recalculateTotals(order);
 
+        // A line a modification lowered keeps its stored values (RFC 6.4), unless the tax is
+        // recalculated or the promotions below change its adjustments.
+        const promotionsBefore = new Map(order.lines.map(line => [line, adjustmentsKey(line)]));
+
         // Step 3: promotions
         if (order.lines.length && !freezePromotions) {
             order.promotions = [];
@@ -181,17 +185,26 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
                 OrderLevelTaxCalculationStrategy
                 ? this.groupRoundedTax(order)
                 : undefined;
-        const lines = order.lines.map(line =>
-            this.priceLine(
+        const keptLines = options.recalculateTax === true ? [] : (input.keptLines ?? []);
+        const lines = order.lines.map(line => {
+            const kept = keptLines.find(k => idsAreEqual(k.orderLineId, line.id));
+            const providedTaxLines = provided?.lines.find(l => idsAreEqual(l.orderLineId, line.id))?.taxLines;
+            if (
+                kept &&
+                promotionsBefore.get(line) === adjustmentsKey(line) &&
+                (!providedTaxLines || sameTaxAmounts(providedTaxLines, kept.taxLines))
+            ) {
+                return kept;
+            }
+            return this.priceLine(
                 line,
-                provided?.lines.find(l => idsAreEqual(l.orderLineId, line.id))?.taxLines ??
-                    groupRounded?.get(line),
+                providedTaxLines ?? groupRounded?.get(line),
                 // A gross-priced line keeps its gross and its net moves: the strategy's tax is inside
                 // the gross price. With group rounding this is decision (c), so subTotalWithTax and
                 // totalWithTax match v3.
                 !!(provided || groupRounded),
-            ),
-        );
+            );
+        });
         const shippingLines = (order.shippingLines ?? []).map(shippingLine =>
             this.priceShippingLine(
                 shippingLine,
@@ -199,11 +212,14 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
                     groupRounded?.get(shippingLine),
             ),
         );
-        const surcharges = (order.surcharges ?? []).map(surcharge =>
+        // A surcharge that isn't saved yet (priced before it is stored) is matched by position.
+        const surcharges = (order.surcharges ?? []).map((surcharge, i) =>
             this.priceSurcharge(
                 surcharge,
-                provided?.surcharges.find(s => idsAreEqual(s.surchargeId, surcharge.id))?.taxLines ??
-                    groupRounded?.get(surcharge),
+                (surcharge.id == null
+                    ? provided?.surcharges[i]
+                    : provided?.surcharges.find(s => idsAreEqual(s.surchargeId, surcharge.id))
+                )?.taxLines ?? groupRounded?.get(surcharge),
             ),
         );
 
@@ -507,6 +523,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         }
         return {
             surchargeId: surcharge.id,
+            source: 'intent',
             type: surcharge.type ?? 'surcharge',
             description: surcharge.description,
             sku: surcharge.sku,
@@ -603,4 +620,15 @@ export function largestRemainder(exact: number[], target: number): number[] {
         k++;
     }
     return result;
+}
+
+function adjustmentsKey(line: OrderLine): string {
+    return JSON.stringify((line.adjustments ?? []).map(a => [a.adjustmentSource, a.type, a.amount]));
+}
+
+function sameTaxAmounts(a: SnapshotTaxLine[], b: SnapshotTaxLine[]): boolean {
+    return (
+        JSON.stringify(a.map(t => [t.taxRate, t.amount])) ===
+        JSON.stringify(b.map(t => [t.taxRate, t.amount]))
+    );
 }

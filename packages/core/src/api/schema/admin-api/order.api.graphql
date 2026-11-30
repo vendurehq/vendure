@@ -397,6 +397,16 @@ type CancellationWouldIncreaseTotalError implements ErrorResult {
     after: Money!
 }
 
+"""
+Returned if a part the operation adds, such as a Surcharge, would make the Order's total negative.
+Nothing is changed.
+"""
+type OrderTotalWouldBeNegativeError implements ErrorResult {
+    errorCode: ErrorCode!
+    message: String!
+    totalWithTax: Money!
+}
+
 "Returned if an attempting to refund a Payment against OrderLines from a different Order"
 type PaymentOrderMismatchError implements ErrorResult {
     errorCode: ErrorCode!
@@ -590,5 +600,6 @@ union ModifyOrderResult =
     | CouponCodeInvalidError
     | CouponCodeLimitError
     | IneligibleShippingMethodError
+    | OrderTotalWouldBeNegativeError
 union AddManualPaymentToOrderResult = Order | ManualPaymentStateError
 union SetCustomerForDraftOrderResult = Order | EmailAddressConflictError

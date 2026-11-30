@@ -8,6 +8,7 @@ import {
     SnapshotTaxLine,
     SnapshotTaxSummaryEntry,
 } from '../../../common/order-pricing/order-price-snapshot-types';
+import { roundMoney } from '../../../common/round-money';
 import { idsAreEqual } from '../../../common/utils';
 import {
     OrderLinePriceResult,
@@ -17,6 +18,7 @@ import {
 } from '../../../config/order/order-pricing-strategy';
 import { Order } from '../../../entity/order/order.entity';
 import { Promotion } from '../../../entity/promotion/promotion.entity';
+import type { Surcharge } from '../../../entity/surcharge/surcharge.entity';
 
 export interface OrderLineSnapshot extends OrderLinePriceResult {
     discountedLinePrice: number;
@@ -59,7 +61,7 @@ export interface OrderPriceSnapshot {
 }
 
 export interface OrderPricingViolation {
-    invariant: 'I1' | 'I2' | 'I3' | 'I4' | 'I5' | 'I6' | 'I7';
+    invariant: 'I1' | 'I2' | 'I3' | 'I4' | 'I5' | 'I6' | 'I7' | 'intent-surcharge';
     part: string;
     message: string;
 }
@@ -371,7 +373,11 @@ function matchPart<T extends { id: ID }>(
  * Writes a validated snapshot to the Order and its parts. Returns the parts of the snapshot that
  * have no counterpart on the Order.
  */
-export function writeSnapshotToOrder(order: Order, snapshot: OrderPriceSnapshot): string[] {
+export function writeSnapshotToOrder(
+    order: Order,
+    snapshot: OrderPriceSnapshot,
+    newSurcharge: (input: Partial<Surcharge>) => Surcharge = input => input as Surcharge,
+): string[] {
     const unmatched: string[] = [];
     const byIdOrIndex = <T extends { id: ID }>(items: T[] | undefined, id: ID | undefined, index: number) =>
         id == null ? items?.[index] : (items ?? []).find(item => idsAreEqual(item.id, id));
@@ -413,17 +419,41 @@ export function writeSnapshotToOrder(order: Order, snapshot: OrderPriceSnapshot)
         shippingLine.charges = [];
         shippingLine.taxLines = ss.taxLines;
     });
-    snapshot.surcharges.forEach((sur, i) => {
-        const surcharge = byIdOrIndex(order.surcharges, sur.surchargeId, i);
-        if (!surcharge) {
-            unmatched.push(`Surcharge:${String(sur.surchargeId ?? sur.sku)}`);
-            return;
+    // Intent surcharges are updated in place. The strategy's own (`pricing`) surcharges replace
+    // the ones from the last run: a result without an ID is a new row, and a stored `pricing`
+    // surcharge the result doesn't list is dropped (saveSurchargePrices deletes it).
+    const intent = (order.surcharges ?? []).filter(s => s.source !== 'pricing');
+    const kept: Surcharge[] = [];
+    let intentIndex = 0;
+    for (const sur of snapshot.surcharges) {
+        if (sur.source === 'pricing' && sur.surchargeId == null) {
+            kept.push(
+                newSurcharge({
+                    source: 'pricing',
+                    description: sur.description,
+                    sku: sur.sku,
+                    listPrice: sur.price,
+                    listPriceIncludesTax: false,
+                }),
+            );
+        } else {
+            const existing =
+                sur.source === 'pricing'
+                    ? (order.surcharges ?? []).find(s => idsAreEqual(s.id, sur.surchargeId))
+                    : byIdOrIndex(intent, sur.surchargeId, intentIndex++);
+            if (!existing) {
+                unmatched.push(`Surcharge:${String(sur.surchargeId ?? sur.sku)}`);
+                continue;
+            }
+            kept.push(existing);
         }
+        const surcharge = kept[kept.length - 1];
         surcharge.type = sur.type;
         surcharge.price = sur.price;
         surcharge.priceWithTax = sur.priceWithTax;
         surcharge.taxLines = sur.taxLines;
-    });
+    }
+    order.surcharges = [...intent.filter(s => !kept.includes(s)), ...kept];
     order.subTotal = snapshot.subTotal;
     order.subTotalWithTax = snapshot.subTotalWithTax;
     order.surchargeTotal = snapshot.surchargeTotal;
@@ -437,4 +467,44 @@ export function writeSnapshotToOrder(order: Order, snapshot: OrderPriceSnapshot)
     order.taxSummary = snapshot.taxSummary;
     order.promotions = snapshot.promotions;
     return unmatched;
+}
+
+/**
+ * @description
+ * Sets the `source` of every surcharge in a strategy's result: `intent` for a surcharge of the
+ * order, `pricing` for a part the strategy adds. Then checks that the strategy kept the price of
+ * every intent surcharge: the list price, on its own tax basis. A strategy may change only the
+ * tax of an intent surcharge (decision 2026-11-30).
+ */
+export function checkSurchargeSources(
+    workingCopy: Order,
+    surcharges: SurchargePriceResult[],
+): OrderPricingViolation[] {
+    const violations: OrderPricingViolation[] = [];
+    const intent = (workingCopy.surcharges ?? []).filter(s => s.source !== 'pricing');
+    let intentIndex = 0;
+    for (const sur of surcharges) {
+        sur.source = sur.surchargeId != null || sur.source === 'intent' ? 'intent' : 'pricing';
+        if (sur.source === 'pricing') {
+            continue;
+        }
+        const surcharge =
+            sur.surchargeId == null
+                ? intent[intentIndex]
+                : intent.find(s => idsAreEqual(s.id, sur.surchargeId));
+        intentIndex++;
+        if (!surcharge) {
+            continue;
+        }
+        const listPrice = roundMoney(surcharge.listPrice);
+        const priced = surcharge.listPriceIncludesTax ? sur.priceWithTax : sur.price;
+        if (priced !== listPrice) {
+            violations.push({
+                invariant: 'intent-surcharge',
+                part: `Surcharge:${String(surcharge.id ?? surcharge.sku)}`,
+                message: `the strategy changed the price of a surcharge it doesn't own: ${priced} != ${listPrice}`,
+            });
+        }
+    }
+    return violations;
 }

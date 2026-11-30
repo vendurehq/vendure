@@ -3,6 +3,7 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { createHash } from 'crypto';
 
 import { RequestContext } from '../../../api/common/request-context';
+import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { Logger } from '../../../config/logger/vendure-logger';
 import {
@@ -13,6 +14,7 @@ import {
 } from '../../../config/order/order-pricing-strategy';
 import { Order } from '../../../entity/order/order.entity';
 import { Promotion } from '../../../entity/promotion/promotion.entity';
+import { Surcharge } from '../../../entity/surcharge/surcharge.entity';
 
 import {
     cancellationIncrease,
@@ -25,6 +27,7 @@ import {
 import {
     applyWorkingCopyInputs,
     assembleOrderPriceSnapshot,
+    checkSurchargeSources,
     OrderPriceSnapshot,
     OrderPricingValidationError,
     validateOrderPriceSnapshot,
@@ -40,6 +43,11 @@ export interface OrderPricingRun {
     workingCopy?: Order;
     changedLineIds: ID[];
     shippingSelectionChanged?: boolean;
+    /**
+     * Lines a modification lowered: their stored values stand (RFC OSS-1571, 6.4). See
+     * `OrderPricingInput.keptLines`.
+     */
+    keptLineIds?: ID[];
     /**
      * `false` when the caller has already set the line prices, so the pipeline skips step 1.
      */
@@ -80,6 +88,33 @@ export class OrderPricingRunner {
         run: OrderPricingRun,
         strategy: OrderPricingStrategy = this.configService.orderOptions.orderPricingStrategy,
     ): Promise<OrderPriceResult> {
+        const outcome = await this.price(ctx, persisted, run, strategy, false);
+        return (outcome as { result: OrderPriceResult }).result;
+    }
+
+    /**
+     * @description
+     * Prices an Order to which the caller is adding a part, such as a Surcharge, that isn't saved
+     * yet. When the priced total would be negative, returns it and stores nothing, so the caller
+     * can return an ErrorResult and never save the part (RFC OSS-1571, 6.9, case 4; decision
+     * 2026-11-30). Every other broken invariant still throws an {@link OrderPricingValidationError}.
+     */
+    async priceOrderWithNewPart(
+        ctx: RequestContext,
+        persisted: Order,
+        run: OrderPricingRun,
+        strategy: OrderPricingStrategy = this.configService.orderOptions.orderPricingStrategy,
+    ): Promise<{ result: OrderPriceResult } | { negativeTotalWithTax: number }> {
+        return this.price(ctx, persisted, run, strategy, true);
+    }
+
+    private async price(
+        ctx: RequestContext,
+        persisted: Order,
+        run: OrderPricingRun,
+        strategy: OrderPricingStrategy,
+        refuseNegativeTotal: boolean,
+    ): Promise<{ result: OrderPriceResult } | { negativeTotalWithTax: number }> {
         const fingerprint = orderPricingFingerprint(ctx, {
             ...run,
             workingCopy: run.workingCopy ?? persisted,
@@ -92,32 +127,44 @@ export class OrderPricingRunner {
         const cached = cache?.get(cacheKey);
         if (cached) {
             this.storeResult(persisted, cached.workingCopy, cached.snapshot);
-            return cached.result;
+            return { result: cached.result };
         }
         const workingCopy = run.workingCopy ?? createPricingWorkingCopy(persisted);
+        const keptLineIds = run.keptLineIds ?? [];
         const result = await strategy.priceOrder(ctx, {
             order: workingCopy,
             changedLineIds: run.changedLineIds,
             shippingSelectionChanged: run.shippingSelectionChanged,
+            ...(keptLineIds.length
+                ? {
+                      keptLines: readStoredPriceResult(persisted).lines.filter(l =>
+                          keptLineIds.some(id => idsAreEqual(id, l.orderLineId)),
+                      ),
+                  }
+                : {}),
             priceLines: run.priceLines,
             reason: run.reason,
             options: run.options,
             promotions: run.promotions,
             fingerprint,
         });
+        const sourceViolations = checkSurchargeSources(workingCopy, result.surcharges);
         const snapshot = assembleOrderPriceSnapshot(result);
-        const violations = validateOrderPriceSnapshot(snapshot);
+        if (refuseNegativeTotal && (snapshot.totalWithTax < 0 || snapshot.total < 0)) {
+            return { negativeTotalWithTax: snapshot.totalWithTax };
+        }
+        const violations = [...sourceViolations, ...validateOrderPriceSnapshot(snapshot)];
         if (violations.length) {
             throw new OrderPricingValidationError(violations);
         }
         cache?.set(cacheKey, { result, workingCopy, snapshot });
         this.storeResult(persisted, workingCopy, snapshot);
-        return result;
+        return { result };
     }
 
     private storeResult(persisted: Order, workingCopy: Order, snapshot: OrderPriceSnapshot) {
         applyWorkingCopyInputs(persisted, workingCopy);
-        const unmatched = writeSnapshotToOrder(persisted, snapshot);
+        const unmatched = writeSnapshotToOrder(persisted, snapshot, input => new Surcharge(input));
         if (unmatched.length) {
             Logger.warn(
                 `Order ${String(persisted.id)}: the pricing result has parts the Order lacks: ${unmatched.join(', ')}`,
@@ -223,12 +270,10 @@ export function orderPricingFingerprint(
             String(s.shippingMethodId),
             s.shippingOptionCode,
         ]),
-        surcharges: (order.surcharges ?? []).map(s => [
-            String(s.id),
-            s.sku,
-            s.listPrice,
-            s.listPriceIncludesTax,
-        ]),
+        // The strategy's own surcharges are output, not intent.
+        surcharges: (order.surcharges ?? [])
+            .filter(s => s.source !== 'pricing')
+            .map(s => [String(s.id), s.sku, s.listPrice, s.listPriceIncludesTax]),
         shippingAddress: order.shippingAddress,
         billingAddress: order.billingAddress,
         customerId: order.customerId != null ? String(order.customerId) : null,
@@ -237,6 +282,7 @@ export function orderPricingFingerprint(
         taxZoneId: order.taxZoneId != null ? String(order.taxZoneId) : null,
         reason: run.reason,
         options: run.options,
+        keptLineIds: (run.keptLineIds ?? []).map(String),
     };
     return createHash('sha1').update(JSON.stringify(intent)).digest('hex');
 }

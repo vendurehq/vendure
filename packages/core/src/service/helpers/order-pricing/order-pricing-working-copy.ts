@@ -157,11 +157,15 @@ export function createPricingWorkingCopy(order: Order): Order {
         }
         return mark(lineCopy);
     });
-    copy.surcharges = (order.surcharges ?? []).map(surcharge => {
-        const sCopy = new Surcharge();
-        copyData(surcharge, sCopy, key => key === 'order' || key === 'orderModification');
-        return mark(sCopy);
-    });
+    // Every pricing run replaces the strategy's own surcharges, so the copy holds only the
+    // surcharges an admin or plugin added (decision 2026-11-30, `Surcharge.source`).
+    copy.surcharges = (order.surcharges ?? [])
+        .filter(s => s.source !== 'pricing')
+        .map(surcharge => {
+            const sCopy = new Surcharge();
+            copyData(surcharge, sCopy, key => key === 'order' || key === 'orderModification');
+            return mark(sCopy);
+        });
     for (const part of [...copy.lines, ...copy.shippingLines]) {
         part.adjustments = toListPriceBasis(part.adjustments, part.listPriceIncludesTax);
     }
