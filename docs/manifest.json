@@ -218,7 +218,7 @@
           "title": "CLI",
           "slug": "cli",
           "file": "docs/guides/developer-guide/cli/index.mdx",
-          "lastModified": "2026-11-30T08:25:34Z"
+          "lastModified": "2026-11-30T11:17:01+01:00"
         },
         {
           "title": "AI-assisted Development",
@@ -4682,7 +4682,7 @@
               "title": "vendure add",
               "slug": "add",
               "file": "docs/reference/cli/add.mdx",
-              "lastModified": "2026-11-24T16:46:30+01:00"
+              "lastModified": "2026-11-30T11:17:01+01:00"
             },
             {
               "title": "vendure api",
