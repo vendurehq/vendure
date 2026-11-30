@@ -333,4 +333,38 @@ describe('Order pricing snapshot', () => {
             expect(snapshotOf(await loadOrder(orderId))).toEqual(snapshotOf(stored));
         });
     });
+
+    describe('I7 with a business reason (RFC 9b)', () => {
+        // A voucher booked as a negative surcharge (#5926, #314) that is larger than the order.
+        // Spike A records today's behaviour: the invariant throws and nothing is stored.
+        it('refuses a negative surcharge that makes the total negative, and stores nothing', async () => {
+            await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
+            const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: 'T_2',
+                quantity: 1,
+            });
+            const orderId = String((addItemToOrder as any).id).replace('T_', '');
+            const before = await loadOrder(orderId);
+            const orderService = server.app.get(OrderService);
+            // In a transaction, as an API request runs. Outside one, the surcharge row written before
+            // the pricing run stays, and the stored totals no longer match the parts.
+            const error = await connection
+                .withTransaction(ctx, tx =>
+                    orderService.addSurchargeToOrder(tx, orderId, {
+                        description: 'voucher',
+                        listPrice: -(before.totalWithTax + 100),
+                        listPriceIncludesTax: true,
+                        sku: 'VOUCHER',
+                    }),
+                )
+                .then(
+                    () => undefined,
+                    (e: any) => e,
+                );
+            expect(error?.message).toMatch(/I7 Order: totalWithTax is negative/);
+            const after = await loadOrder(orderId);
+            expect(after.totalWithTax).toBe(before.totalWithTax);
+            expect(after.surcharges.length).toBe(before.surcharges.length);
+        });
+    });
 });
