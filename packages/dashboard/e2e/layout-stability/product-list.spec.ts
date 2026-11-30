@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import type { AllowRule } from './harness/analyze.js';
+import { type AllowRule, BREADCRUMB_FONT_SWAP } from './harness/analyze.js';
 import { EVERY_ROW, LIST_PAGE_ANCHORS, TABLE, waitForList } from './harness/anchors.js';
 import { test, VIEWPORTS } from './harness/fixtures.js';
 import { forEachOrder, type LayoutContext, once, settle } from './harness/scenario.js';
@@ -111,6 +111,9 @@ for (const viewport of VIEWPORTS) {
                 trigger: async ({ page }) => {
                     await page.goBack({ waitUntil: 'commit' });
                 },
+                // OSS-1730 (https://linear.app/vendure/issue/OSS-1730): at 390 the chevron of the
+                // section crumb sometimes moves 6px sideways as the product crumb goes away.
+                allow: BREADCRUMB_FONT_SWAP,
             });
         });
 
