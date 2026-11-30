@@ -48,7 +48,12 @@ const PAGES: Array<{ name: string; list: string; allow?: AllowRule[] }> = [
         allow: [{ node: /> img(:nth-child\(\d+\))?$/, label: /^released: GetAssetsForRelationSelector$/ }],
     },
     // OSS-1710 — the assets are in the main card, and its skeleton keeps their place.
-    { name: 'Product Variant', list: '/product-variants' },
+    {
+        name: 'Product Variant',
+        list: '/product-variants',
+        // OSS-1725 (https://linear.app/vendure/issue/OSS-1725): the breadcrumb entries change when the variant loads. Remove when fixed.
+        allow: [{ node: /\[data-slot="breadcrumb(-[\w-]+)?"\]$/, label: /^released: ProductVariantDetail$/ }],
+    },
     { name: 'Facet', list: '/facets', allow: [tableRowsArrive('FacetValueList')] },
     { name: 'Customer', list: '/customers' },
     { name: 'Administrator', list: '/administrators' },
