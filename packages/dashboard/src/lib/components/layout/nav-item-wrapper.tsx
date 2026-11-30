@@ -78,9 +78,9 @@ export function NavItemWrapper({
                     <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
                         <PopoverTrigger
                             render={
-                                // With `offset`, the button stays clear of the item's chevron.
+                                // With `offset`, the button sits 8px clear of the item's chevron.
                                 <DevModeButton
-                                    className={cn('h-5 w-5', offset ? 'top-1.5 end-6.5' : 'top-1 end-1')}
+                                    className={cn('h-5 w-5', offset ? 'top-1.5 end-8' : 'top-1 end-1')}
                                 />
                             }
                         />
