@@ -407,6 +407,51 @@ describe('PageLayout', () => {
         expect(markup).toContain('[--primary:var(--secondary)]');
     });
 
+    // #6036 — plugin actions must remain reachable alongside the primary action on mobile.
+    it('keeps extension buttons in their configured order on mobile', () => {
+        registerActionBarItem('before', { itemId: 'save-button', order: 'before' });
+        registerActionBarItem('after', { itemId: 'save-button', order: 'after' });
+
+        const markup = renderActionBar(
+            [
+                <ActionBarItem key="secondary" itemId="secondary">
+                    <button data-testid="action-bar-secondary">Secondary</button>
+                </ActionBarItem>,
+                <ActionBarItem key="save" itemId="save-button">
+                    <button data-testid="action-bar-save-button">Save</button>
+                </ActionBarItem>,
+                <button key="plain" data-testid="action-bar-plain">
+                    Plain action
+                </button>,
+            ],
+            { isDesktop: false },
+        );
+
+        expect(getRenderedActionBarIds(markup)).toEqual(['before', 'save-button', 'after']);
+    });
+
+    // #6036 — pages with only extension actions must retain every button on mobile.
+    it('keeps all extension buttons on mobile when there are no inline actions', () => {
+        registerActionBarItem('first');
+        registerActionBarItem('second');
+
+        expect(getRenderedActionBarIds(renderActionBar(null, { isDesktop: false }))).toEqual([
+            'first',
+            'second',
+        ]);
+    });
+
+    // #6036 — replacing the primary action must not hide other extension buttons.
+    it('keeps replacement and additional extension buttons on mobile', () => {
+        registerActionBarItem('replacement', { itemId: 'save-button', order: 'replace' });
+        registerActionBarItem('extra', { itemId: 'replacement', order: 'after' });
+
+        expect(getRenderedActionBarIds(renderActionBar(undefined, { isDesktop: false }))).toEqual([
+            'replacement',
+            'extra',
+        ]);
+    });
+
     it('does not demote extension items when the page provides no actions', () => {
         registerActionBarItem('ext-item');
 
