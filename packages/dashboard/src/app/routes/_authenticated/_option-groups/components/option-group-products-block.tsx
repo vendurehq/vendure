@@ -83,8 +83,7 @@ export function OptionGroupProductsBlock({
                     <div className="flex items-center gap-1">
                         <Button
                             variant="outline"
-                            size="icon"
-                            className="h-7 w-7"
+                            size="icon-sm"
                             disabled={page <= 1}
                             onClick={() => setPage(p => p - 1)}
                             aria-label={t`Previous page`}
@@ -93,8 +92,7 @@ export function OptionGroupProductsBlock({
                         </Button>
                         <Button
                             variant="outline"
-                            size="icon"
-                            className="h-7 w-7"
+                            size="icon-sm"
                             disabled={page >= totalPages}
                             onClick={() => setPage(p => p + 1)}
                             aria-label={t`Next page`}
