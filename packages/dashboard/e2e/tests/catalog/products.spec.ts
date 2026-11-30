@@ -69,20 +69,37 @@ test.describe('Product detail features', () => {
     });
 
     // The Enabled switch was moved from the sidebar into the action bar. Toggling it must
-    // mark the form dirty and persist only on Update (no instant mutation). Restores the
-    // original state at the end so other tests that rely on the seeded product are unaffected.
+    // mark the form dirty and persist only on Update (no instant mutation).
     test('enabled switch in the action bar toggles the form dirty and persists on update', async ({
         page,
     }) => {
-        // Navigate to the seeded "Laptop" product via search to avoid race conditions
-        await navigateToLaptopProduct(page);
-
-        const productId = page.url().split('/products/')[1].split(/[/?#]/)[0];
-        const enabledSwitch = page.getByTestId('product-enabled-switch').getByRole('switch');
-        await expect(enabledSwitch).toBeVisible();
-        const wasChecked = await enabledSwitch.isChecked();
+        // Use a dedicated product, not the seeded "Laptop": switching Laptop off pollutes the other
+        // tests that run in parallel, and a failed restore leaves it off for the retry as well.
+        const client = new VendureAdminClient(page);
+        await client.login();
+        const { createProduct } = await client.gql(
+            `mutation ($input: CreateProductInput!) { createProduct(input: $input) { id } }`,
+            {
+                input: {
+                    enabled: true,
+                    translations: [
+                        {
+                            languageCode: 'en',
+                            name: 'E2E Enabled Switch Product',
+                            slug: `e2e-enabled-switch-${Date.now()}`,
+                            description: '',
+                        },
+                    ],
+                },
+            },
+        );
+        const productId = createProduct.id as string;
 
         try {
+            await page.goto(`/products/${productId}`);
+            const enabledSwitch = page.getByTestId('product-enabled-switch').getByRole('switch');
+            await expect(enabledSwitch).toBeChecked({ timeout: 10_000 });
+
             // The form is pristine on load, so Update is disabled (no instant mutation)
             await expect(page.getByRole('button', { name: 'Update' })).toBeDisabled({ timeout: 10_000 });
 
@@ -108,20 +125,11 @@ test.describe('Product detail features', () => {
             await page.reload();
             await expect(page).toHaveURL(/\/products\/.+/);
             const reloadedSwitch = page.getByTestId('product-enabled-switch').getByRole('switch');
-            if (wasChecked) {
-                await expect(reloadedSwitch).not.toBeChecked();
-            } else {
-                await expect(reloadedSwitch).toBeChecked();
-            }
+            await expect(reloadedSwitch).not.toBeChecked();
         } finally {
-            // Restore the original state directly via the admin API so downstream tests see the
-            // product unchanged even if an assertion above failed mid-test.
-            const client = new VendureAdminClient(page);
-            await client.login();
-            await client.gql(
-                `mutation ($input: UpdateProductInput!) { updateProduct(input: $input) { id enabled } }`,
-                { input: { id: productId, enabled: wasChecked } },
-            );
+            await client.gql(`mutation ($id: ID!) { deleteProduct(id: $id) { result } }`, {
+                id: productId,
+            });
         }
     });
 
