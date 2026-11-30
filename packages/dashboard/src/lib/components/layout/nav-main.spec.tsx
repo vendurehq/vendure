@@ -55,6 +55,7 @@ vi.mock('@/vdb/components/ui/sidebar.js', () => {
         SidebarGroup: passThrough('div'),
         SidebarGroupLabel: passThrough('div'),
         SidebarMenu: passThrough('div'),
+        SidebarMenuAction: passThrough('button'),
         SidebarMenuButton: passThrough('div'),
         SidebarMenuFlyout: passThrough('div'),
         SidebarMenuFlyoutContent: passThrough('div'),
@@ -88,8 +89,12 @@ vi.mock('@tanstack/react-router', () => ({
     Link: ({ children }: { children?: React.ReactNode }) => <a>{children}</a>,
 }));
 
+// `_` serves the compiled `t` macro; the descriptor carries the source message.
 vi.mock('@lingui/react', () => ({
-    useLingui: () => ({ i18n: { t: (value: string) => value } }),
+    useLingui: () => ({
+        i18n: { t: (value: string) => value },
+        _: (descriptor: { message?: string; id: string }) => descriptor.message ?? descriptor.id,
+    }),
 }));
 
 function makeCtx(): DashboardUserContext {
@@ -276,6 +281,44 @@ describe('NavMain', () => {
         render(items);
 
         expect(useDashboardUserContextMock).toHaveBeenCalledWith({ includeCustomFields: true });
+    });
+
+    // OSS-1668: every group title links to its first item, a one-item section is that
+    // item, and a group's own page is not listed again as its child.
+    describe('section links', () => {
+        it('links a group title to its first item and keeps every item listed', () => {
+            const markup = render(vanillaConfig());
+            // Catalog is the only group: Sales and Settings hold one item each.
+            expect(markup.match(/lucide-chevron-right/g)).toHaveLength(1);
+            expect(markup.match(/>Products</g)).toHaveLength(1);
+            expect(getRenderedNavIds(markup)).toEqual(VANILLA_IDS);
+        });
+
+        it('draws a one-item section as a plain link titled after the item', () => {
+            const markup = render(vanillaConfig());
+            expect(markup).not.toContain('>Sales<');
+            expect(markup).toContain('>Orders<');
+        });
+
+        it('lists a group page that carries the group title only once', () => {
+            const items = vanillaConfig();
+            items.push({
+                id: 'customers',
+                title: 'Customers',
+                placement: 'top',
+                order: 400,
+                items: [
+                    { id: 'customer-list', title: 'Customers', url: '/customers', order: 100 },
+                    { id: 'customer-groups', title: 'Customer Groups', url: '/customer-groups', order: 200 },
+                ],
+            });
+            const markup = render(items);
+            expect(markup.match(/>Customers</g)).toHaveLength(1);
+            expect(markup.match(/lucide-chevron-right/g)).toHaveLength(2);
+            const ids = getRenderedNavIds(markup);
+            expect(ids).not.toContain('customer-list');
+            expect(ids).toContain('customer-groups');
+        });
     });
 
     describe('locked Platform items', () => {

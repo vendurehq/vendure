@@ -1992,8 +1992,8 @@ msgstr "Elimina bozza ordine"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
-msgid "Catalog"
-msgstr "Catalogo"
+#~ msgid "Catalog"
+#~ msgstr "Catalogo"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
@@ -6690,8 +6690,8 @@ msgstr "Variante eliminata con successo"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
-msgid "Sales"
-msgstr "Vendite"
+#~ msgid "Sales"
+#~ msgstr "Vendite"
 
 #: src/lib/components/data-table/data-table-bulk-actions.tsx
 msgid "{selectedCount} selected"
@@ -8539,3 +8539,7 @@ msgstr "Chiave API aggiornata con successo"
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "These languages will be available for all channels to use"
 msgstr "Queste lingue saranno disponibili per l'uso di tutti i canali"
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "Show {title} pages"
+msgstr ""

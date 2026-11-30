@@ -26,7 +26,7 @@ export function registerDefaults() {
             },
             {
                 id: BUILT_IN_NAV_SECTION_IDS.Catalog,
-                title: /* i18n*/ 'Catalog',
+                title: /* i18n*/ 'Products',
                 icon: Tags,
                 placement: 'top',
                 order: 200,
@@ -79,7 +79,7 @@ export function registerDefaults() {
             },
             {
                 id: BUILT_IN_NAV_SECTION_IDS.Sales,
-                title: /* i18n*/ 'Sales',
+                title: /* i18n*/ 'Orders',
                 icon: ShoppingBag,
                 placement: 'top',
                 order: 300,
