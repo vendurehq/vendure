@@ -17,11 +17,18 @@ export {
 } from './v4_0_customer_identity_scopes';
 export { EntityIdForeignKeyMigrationResult, prepareEntityIdForeignKeys } from './v4_0_entity_id_foreign_keys';
 export {
+    BackfillDifference,
+    BackfillDifferenceKind,
     BackfillOrderInput,
     BackfillOrderResult,
+    IMPORTED_ORDER_DIFFERENCE,
+    IMPORTED_SHIPPING_LINE_ID,
     OrderPricingBackfillOptions,
     OrderPricingBackfillPreview,
     OrderPricingBackfillResult,
+    V3_MIGRATION_DIFFERENCE,
+    V3_MIGRATION_ROUNDING,
+    V3_ROUNDING_PER_TAX_LINE,
     backfillOrderPricingSnapshot,
     backfillOrderSnapshot,
     previewOrderPricingBackfill,

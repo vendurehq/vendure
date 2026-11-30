@@ -13,7 +13,11 @@ import {
     priceShippingLineFromRates,
     priceSurchargeFromRates,
 } from '../config/order/default-order-pricing-strategy';
-import { OrderLinePriceResult, SurchargePriceResult } from '../config/order/order-pricing-strategy';
+import {
+    OrderLinePriceResult,
+    ShippingLinePriceResult,
+    SurchargePriceResult,
+} from '../config/order/order-pricing-strategy';
 import { coreEntitiesMap } from '../entity/entities';
 import type { OrderLine } from '../entity/order-line/order-line.entity';
 import type { ShippingLine } from '../entity/shipping-line/shipping-line.entity';
@@ -96,15 +100,41 @@ export interface BackfillOrderInput {
     shippingLines: BackfillShippingLineRow[];
     surcharges: BackfillSurchargeRow[];
     cancellations: BackfillCancellationRow[];
+    /**
+     * Whether the order was imported from another platform, from the `isImportedOrder` option.
+     * Without it, an order with a stored `shipping` and no shipping line counts as imported.
+     */
+    imported?: boolean;
+}
+
+/**
+ * The kind of the surcharge that holds a difference from v3's stored totals:
+ *
+ * - `rounding`: "v3 migration rounding", up to {@link V3_ROUNDING_PER_TAX_LINE} per tax line
+ * - `difference`: "v3 migration difference", a larger difference on an order that wasn't imported
+ * - `imported`: "Imported order difference", any difference on an imported order
+ */
+export type BackfillDifferenceKind = 'rounding' | 'difference' | 'imported';
+
+export interface BackfillDifference {
+    kind: BackfillDifferenceKind;
+    price: number;
+    priceWithTax: number;
+    /** Which stored totals differ: the lines (with surcharges), the shipping, or both. */
+    cause: 'lines' | 'shipping' | 'both';
 }
 
 export interface BackfillOrderResult {
     snapshot: OrderPriceSnapshot;
+    /** Set when the order is imported: `pricingMeta` is `{ source: 'v3-import' }`. */
+    imported: boolean;
     /**
-     * The "v3 migration rounding" surcharge, when the parts don't add up to v3's stored totals.
-     * `cause`: which stored totals differ, the lines (with surcharges) or the shipping.
+     * The shipping line created for an imported order from its stored `shipping`, with no method.
+     * It is in the snapshot with the ID {@link IMPORTED_SHIPPING_LINE_ID}.
      */
-    rounding?: { price: number; priceWithTax: number; cause: 'lines' | 'shipping' | 'both' };
+    importedShippingLine?: ShippingLinePriceResult;
+    /** The surcharge that holds a difference from v3's stored totals, so the totals stay as paid. */
+    difference?: BackfillDifference;
     cancellations: BackfillCancellationValue[];
     /** 3.9 rows whose stored net or gross differs from the value derived from the line. */
     cancellationMismatches: number;
@@ -112,7 +142,26 @@ export interface BackfillOrderResult {
 }
 
 export const V3_MIGRATION_ROUNDING = 'v3 migration rounding';
-const ROUNDING_SKU = 'V3_MIGRATION_ROUNDING';
+export const V3_MIGRATION_DIFFERENCE = 'v3 migration difference';
+export const IMPORTED_ORDER_DIFFERENCE = 'Imported order difference';
+/** The `roundingPartLimit` default: a difference up to this, per tax line, is rounding. */
+export const V3_ROUNDING_PER_TAX_LINE = 2;
+/** The placeholder ID of a shipping line the backfill creates. The row gets its ID on insert. */
+export const IMPORTED_SHIPPING_LINE_ID = 'imported';
+
+const DIFFERENCE_PARTS: Record<BackfillDifferenceKind, { type: string; description: string; sku: string }> = {
+    rounding: { type: 'rounding', description: V3_MIGRATION_ROUNDING, sku: 'V3_MIGRATION_ROUNDING' },
+    difference: {
+        type: 'surcharge',
+        description: V3_MIGRATION_DIFFERENCE,
+        sku: 'V3_MIGRATION_DIFFERENCE',
+    },
+    imported: {
+        type: 'surcharge',
+        description: IMPORTED_ORDER_DIFFERENCE,
+        sku: 'IMPORTED_ORDER_DIFFERENCE',
+    },
+};
 
 /**
  * 3.9 writes a tax amount together with its `taxBase`. An `amount` without one is an old custom
@@ -199,14 +248,54 @@ function cancelledValue(row: BackfillLineRow, current: OrderLinePriceResult) {
     };
 }
 
+/** A shipping line with no method, from an imported order's stored `shipping` and `shippingWithTax`. */
+function importedShippingLine(order: BackfillOrderRow): ShippingLinePriceResult {
+    const tax = order.shippingWithTax - order.shipping;
+    return {
+        shippingLineId: IMPORTED_SHIPPING_LINE_ID,
+        price: order.shipping,
+        priceWithTax: order.shippingWithTax,
+        discounts: [],
+        taxLines:
+            tax !== 0
+                ? [
+                      {
+                          description: 'Imported shipping tax',
+                          taxRate: order.shipping ? Math.round((tax / order.shipping) * 10000) / 100 : 0,
+                          amount: tax,
+                      },
+                  ]
+                : [],
+    };
+}
+
+function countTaxLines(snapshot: OrderPriceSnapshot): number {
+    return (
+        snapshot.lines.reduce((t, l) => t + l.taxLines.length, 0) +
+        snapshot.shippingLines.reduce((t, sl) => t + sl.taxLines.length, 0) +
+        snapshot.surcharges.reduce((t, sc) => t + sc.taxLines.length, 0)
+    );
+}
+
 /**
  * @description
  * The v4 snapshot of one v3 order, from its stored rows, with v3's arithmetic and no strategy
- * (RFC OSS-1571, 6.8). Every value is what v3 showed for the order. When the parts don't add up
- * to v3's stored `subTotal`, `subTotalWithTax`, `shipping` and `shippingWithTax`, the difference
- * goes into a "v3 migration rounding" surcharge, so the totals stay as paid.
+ * (RFC OSS-1571, 6.8). Every value is what v3 showed for the order.
+ *
+ * An imported order (`input.imported`, or a stored `shipping` with no shipping line) gets a shipping
+ * line with no method from its stored `shipping` and `shippingWithTax`.
+ *
+ * When the parts don't add up to v3's stored `subTotal`, `subTotalWithTax`, `shipping` and
+ * `shippingWithTax`, the difference goes into one surcharge with `source: 'intent'`, so the totals
+ * stay as paid and a later run keeps it: "Imported order difference" on an imported order,
+ * "v3 migration rounding" up to {@link V3_ROUNDING_PER_TAX_LINE} per tax line, otherwise
+ * "v3 migration difference".
  */
 export function backfillOrderSnapshot(input: BackfillOrderInput): BackfillOrderResult {
+    const { order } = input;
+    const imported =
+        input.imported ??
+        (input.shippingLines.length === 0 && (order.shipping !== 0 || order.shippingWithTax !== 0));
     const lines = input.lines.map(row => priceLineFromRates(lineInput(row)));
     const shippingLines = input.shippingLines.map(row =>
         priceShippingLineFromRates({
@@ -217,6 +306,13 @@ export function backfillOrderSnapshot(input: BackfillOrderInput): BackfillOrderR
             taxLines: readTaxLines(row.taxLines),
         } as unknown as ShippingLine),
     );
+    const createdShippingLine =
+        imported && input.shippingLines.length === 0 && (order.shipping !== 0 || order.shippingWithTax !== 0)
+            ? importedShippingLine(order)
+            : undefined;
+    if (createdShippingLine) {
+        shippingLines.push(createdShippingLine);
+    }
     const surcharges: SurchargePriceResult[] = input.surcharges.map(row => ({
         ...priceSurchargeFromRates({
             id: row.id,
@@ -233,43 +329,43 @@ export function backfillOrderSnapshot(input: BackfillOrderInput): BackfillOrderR
         shippingLines,
         promotions: [],
         status: 'final' as const,
-        meta: { source: 'v3-backfill' },
+        meta: { source: imported ? 'v3-import' : 'v3-backfill' },
     };
     let snapshot = assembleOrderPriceSnapshot({ ...base, surcharges });
-    const v3Total = input.order.subTotal + input.order.shipping;
-    const v3TotalWithTax = input.order.subTotalWithTax + input.order.shippingWithTax;
-    const price = v3Total - snapshot.total;
-    const priceWithTax = v3TotalWithTax - snapshot.totalWithTax;
-    let rounding: BackfillOrderResult['rounding'];
+    const price = order.subTotal + order.shipping - snapshot.total;
+    const priceWithTax = order.subTotalWithTax + order.shippingWithTax - snapshot.totalWithTax;
+    let difference: BackfillDifference | undefined;
     if (price !== 0 || priceWithTax !== 0) {
         const shippingDiffers =
-            input.order.shipping !== snapshot.shipping ||
-            input.order.shippingWithTax !== snapshot.shippingWithTax;
+            order.shipping !== snapshot.shipping || order.shippingWithTax !== snapshot.shippingWithTax;
         const linesDiffer =
-            input.order.subTotal !== snapshot.subTotal + snapshot.surchargeTotal ||
-            input.order.subTotalWithTax !== snapshot.subTotalWithTax + snapshot.surchargeTotalWithTax;
+            order.subTotal !== snapshot.subTotal + snapshot.surchargeTotal ||
+            order.subTotalWithTax !== snapshot.subTotalWithTax + snapshot.surchargeTotalWithTax;
         const cause = shippingDiffers && linesDiffer ? 'both' : shippingDiffers ? 'shipping' : 'lines';
-        rounding = { price, priceWithTax, cause };
+        const limit = V3_ROUNDING_PER_TAX_LINE * Math.max(1, countTaxLines(snapshot));
+        const kind: BackfillDifferenceKind = imported
+            ? 'imported'
+            : Math.max(Math.abs(price), Math.abs(priceWithTax)) <= limit
+              ? 'rounding'
+              : 'difference';
+        difference = { kind, price, priceWithTax, cause };
+        const part = DIFFERENCE_PARTS[kind];
         snapshot = assembleOrderPriceSnapshot({
             ...base,
             surcharges: [
                 ...surcharges,
                 {
-                    source: 'pricing',
-                    type: 'rounding',
-                    description: V3_MIGRATION_ROUNDING,
-                    sku: ROUNDING_SKU,
+                    // An intended amount: a later modification keeps it, where a `pricing` part
+                    // would be dropped and the difference charged or refunded.
+                    source: 'intent',
+                    type: part.type,
+                    description: part.description,
+                    sku: part.sku,
                     price,
                     priceWithTax,
                     taxLines:
                         priceWithTax !== price
-                            ? [
-                                  {
-                                      description: V3_MIGRATION_ROUNDING,
-                                      taxRate: 0,
-                                      amount: priceWithTax - price,
-                                  },
-                              ]
+                            ? [{ description: part.description, taxRate: 0, amount: priceWithTax - price }]
                             : [],
                 },
             ],
@@ -335,12 +431,20 @@ export function backfillOrderSnapshot(input: BackfillOrderInput): BackfillOrderR
         // The order-level discounts before sharing aren't stored in v3, so I6 has nothing to check.
         .filter(v => v.invariant !== 'I6')
         .map(v => `${v.invariant} ${v.part}`);
-    return { snapshot, rounding, cancellations, cancellationMismatches, violations };
+    return {
+        snapshot,
+        imported,
+        importedShippingLine: createdShippingLine,
+        difference,
+        cancellations,
+        cancellationMismatches,
+        violations,
+    };
 }
 
-/** The bucket of a rounding difference, by its larger absolute amount, in minor units. */
-export function roundingBucket(rounding: { price: number; priceWithTax: number }): string {
-    const d = Math.max(Math.abs(rounding.price), Math.abs(rounding.priceWithTax));
+/** The bucket of a difference, by its larger absolute amount, in minor units. */
+export function differenceBucket(difference: { price: number; priceWithTax: number }): string {
+    const d = Math.max(Math.abs(difference.price), Math.abs(difference.priceWithTax));
     return d <= 1 ? '1' : d <= 2 ? '2' : d <= 10 ? '3-10' : d <= 100 ? '11-100' : '>100';
 }
 
@@ -359,6 +463,14 @@ export interface OrderPricingBackfillOptions {
      * whether `rescaleOrderLinePromotionAdjustments()` ran, so it stops unless this is `true`.
      */
     v38RescaleRan?: boolean;
+    /**
+     * Whether an order was imported from another platform, for example
+     * `order => order.customFields.isLegacyOrder`. An imported order without a shipping line gets one
+     * with no method from its stored `shipping`, its difference goes into an "Imported order
+     * difference" surcharge, and its `pricingMeta` is `{ source: 'v3-import' }`. Without this option,
+     * an order with a stored `shipping` and no shipping line counts as imported.
+     */
+    isImportedOrder?: (order: { id: string | number; customFields: Record<string, unknown> }) => boolean;
     /** Stop after this many orders (for a sample). */
     limit?: number;
     /** Roll back every chunk after writing it (for the preview's sample). */
@@ -376,18 +488,19 @@ export interface OrderPricingBackfillResult {
     cancellationLinesConverted: number;
     cancellationLinesCreated: number;
     cancellationMismatches: number;
-    roundingSurcharges: number;
-    /** The number of orders with a rounding surcharge, by the size of the difference. */
-    roundingByDifference: Record<string, number>;
-    /** The same orders by cause and size, e.g. `shipping >100`. */
-    roundingByCause: Record<string, number>;
-    /** The orders that get (or got) a rounding surcharge, with the difference. */
-    roundingOrders: Array<{
-        orderId: string | number;
-        price: number;
-        priceWithTax: number;
-        cause: 'lines' | 'shipping' | 'both';
-    }>;
+    /** Imported orders, and the shipping lines created for them. */
+    importedOrders: number;
+    importedShippingLines: number;
+    /** The orders with a difference surcharge, by kind: `rounding`, `difference`, `imported`. */
+    differenceSurcharges: Record<BackfillDifferenceKind, number>;
+    /** The same orders by kind and size in minor units, e.g. `rounding 1`, `difference >100`. */
+    differenceBySize: Record<string, number>;
+    /** The same orders by kind, cause and size, e.g. `imported lines 11-100`. */
+    differenceByCause: Record<string, number>;
+    /** The orders that get (or got) a difference surcharge. */
+    differenceOrders: Array<{ orderId: string | number } & BackfillDifference>;
+    /** The orders whose snapshot breaks an invariant, written as they are: v3 stored them so. */
+    violationOrders: Array<{ orderId: string | number; violations: string[] }>;
     violations: Record<string, number>;
     seconds: number;
     msBreakdown: { select: number; read: number; compute: number; write: number };
@@ -659,6 +772,9 @@ async function processChunk(
             shippingLines: [],
             surcharges: [],
             cancellations: [],
+            imported: options.isImportedOrder
+                ? options.isImportedOrder({ id: o.id, customFields: o.customFields ?? {} })
+                : undefined,
         });
     }
     const orderOfLine = new Map<string, BackfillOrderInput>();
@@ -719,13 +835,19 @@ async function processChunk(
             if (c.id != null) r.cancellationLinesConverted++;
             else r.cancellationLinesCreated++;
         }
-        if (out.rounding) {
-            r.roundingSurcharges++;
-            const bucket = roundingBucket(out.rounding);
-            r.roundingByDifference[bucket] = (r.roundingByDifference[bucket] ?? 0) + 1;
-            const causeKey = `${out.rounding.cause} ${bucket}`;
-            r.roundingByCause[causeKey] = (r.roundingByCause[causeKey] ?? 0) + 1;
-            r.roundingOrders.push({ orderId: input.order.id, ...out.rounding });
+        if (out.imported) r.importedOrders++;
+        if (out.importedShippingLine) r.importedShippingLines++;
+        if (out.difference) {
+            const d = out.difference;
+            const bucket = differenceBucket(d);
+            r.differenceSurcharges[d.kind]++;
+            r.differenceBySize[`${d.kind} ${bucket}`] = (r.differenceBySize[`${d.kind} ${bucket}`] ?? 0) + 1;
+            const causeKey = `${d.kind} ${d.cause} ${bucket}`;
+            r.differenceByCause[causeKey] = (r.differenceByCause[causeKey] ?? 0) + 1;
+            r.differenceOrders.push({ orderId: input.order.id, ...d });
+        }
+        if (out.violations.length) {
+            r.violationOrders.push({ orderId: input.order.id, violations: out.violations });
         }
         for (const v of out.violations) {
             // "I7 OrderLine": the invariant and the kind of part.
@@ -801,6 +923,7 @@ async function processChunk(
         ],
         results
             .flatMap(({ out }) => out.snapshot.shippingLines)
+            .filter(sl => sl.shippingLineId !== IMPORTED_SHIPPING_LINE_ID)
             .map(sl => ({
                 id: sl.shippingLineId,
                 values: [
@@ -813,6 +936,45 @@ async function processChunk(
                     JSON.stringify(sl.taxLines),
                 ],
             })),
+    );
+    const shippingColumns = [
+        'order',
+        'shippingMethod',
+        'listPrice',
+        'listPriceIncludesTax',
+        'adjustments',
+        'taxLines',
+        'charges',
+        'price',
+        'priceWithTax',
+        'discountedPrice',
+        'discountedPriceWithTax',
+    ];
+    await batchInsert(
+        qr,
+        t,
+        t.shipping,
+        shippingColumns.map(c => getColumnName(t.shipping, c)),
+        results.flatMap(({ input, out }) => {
+            const sl = out.importedShippingLine;
+            return sl
+                ? [
+                      [
+                          input.order.id,
+                          null,
+                          sl.price,
+                          t.isPostgres ? false : 0,
+                          '[]',
+                          JSON.stringify(sl.taxLines),
+                          '[]',
+                          sl.price,
+                          sl.priceWithTax,
+                          sl.price,
+                          sl.priceWithTax,
+                      ],
+                  ]
+                : [];
+        }),
     );
     const intentSurcharges = results.flatMap(({ out }) =>
         out.snapshot.surcharges.filter(sc => sc.surchargeId != null),
@@ -845,7 +1007,7 @@ async function processChunk(
         ].map(c => getColumnName(t.surcharge, c)),
         results.flatMap(({ input, out }) =>
             out.snapshot.surcharges
-                .filter(sc => sc.source === 'pricing')
+                .filter(sc => sc.surchargeId == null)
                 .map(sc => [
                     sc.description,
                     sc.price,
@@ -853,7 +1015,7 @@ async function processChunk(
                     sc.sku,
                     JSON.stringify(sc.taxLines),
                     sc.type,
-                    'pricing',
+                    'intent',
                     sc.price,
                     sc.priceWithTax,
                     input.order.id,
@@ -942,7 +1104,7 @@ async function processChunk(
                 out.snapshot.total,
                 out.snapshot.totalWithTax,
                 'final',
-                JSON.stringify({ source: 'v3-backfill' }),
+                JSON.stringify(out.snapshot.meta),
                 JSON.stringify(out.snapshot.taxSummary),
             ],
         })),
@@ -959,10 +1121,13 @@ function emptyResult(): OrderPricingBackfillResult {
         cancellationLinesConverted: 0,
         cancellationLinesCreated: 0,
         cancellationMismatches: 0,
-        roundingSurcharges: 0,
-        roundingByDifference: {},
-        roundingByCause: {},
-        roundingOrders: [],
+        importedOrders: 0,
+        importedShippingLines: 0,
+        differenceSurcharges: { rounding: 0, difference: 0, imported: 0 },
+        differenceBySize: {},
+        differenceByCause: {},
+        differenceOrders: [],
+        violationOrders: [],
         violations: {},
         seconds: 0,
         msBreakdown: { select: 0, read: 0, compute: 0, write: 0 },
@@ -988,6 +1153,22 @@ async function runWorkers(
     const hasCancellationLines = await queryRunner.hasColumn(t.reference.tablePath, 'linePrice');
     const moneyColumn = t.line.findColumnWithPropertyName('listPrice');
     const moneyType = moneyColumn ? queryRunner.connection.driver.normalizeType(moneyColumn) : 'integer';
+    // The order's custom fields, for `isImportedOrder`, hydrated as TypeORM would.
+    const customFieldColumns = options.isImportedOrder
+        ? t.order.columns.filter(c => c.embeddedMetadata?.propertyName === 'customFields')
+        : [];
+    const customFieldSelect = customFieldColumns
+        .map((c, k) => `, ${t.esc(c.databaseName)} AS ${t.esc(`cf${k}`)}`)
+        .join('');
+    const withCustomFields = (row: any) => {
+        row.customFields = Object.fromEntries(
+            customFieldColumns.map((c, k) => [
+                c.propertyName,
+                queryRunner.connection.driver.prepareHydratedValue(row[`cf${k}`], c),
+            ]),
+        );
+        return row;
+    };
     const start = Date.now();
     const results = await Promise.all(
         Array.from({ length: workers }, async (_, w) => {
@@ -1007,13 +1188,14 @@ async function runWorkers(
                         `SELECT ${id} AS ${t.esc('id')}, ${t.col(t.order, 'subTotal')} AS ${t.esc('subTotal')},
                                 ${t.col(t.order, 'subTotalWithTax')} AS ${t.esc('subTotalWithTax')},
                                 ${t.col(t.order, 'shipping')} AS ${t.esc('shipping')},
-                                ${t.col(t.order, 'shippingWithTax')} AS ${t.esc('shippingWithTax')}
+                                ${t.col(t.order, 'shippingWithTax')} AS ${t.esc('shippingWithTax')}${customFieldSelect}
                          FROM ${t.table(t.order)}
                          WHERE ${t.col(t.order, 'total')} IS NULL AND ${id} > ${p(lastId)}
                            ${workers > 1 ? `AND (${id} % ${p(workers)}) = ${p(w)}` : ''}
                          ORDER BY ${id} LIMIT ${p(Math.min(chunkSize, limit - stats.result.orders))}`,
                         params,
                     );
+                    if (customFieldColumns.length) orderRows.forEach(withCustomFields);
                     stats.result.msBreakdown.select += Date.now() - s;
                     if (!orderRows.length) {
                         break;
@@ -1049,22 +1231,22 @@ async function runWorkers(
             'cancellationLinesConverted',
             'cancellationLinesCreated',
             'cancellationMismatches',
-            'roundingSurcharges',
+            'importedOrders',
+            'importedShippingLines',
         ] as const) {
             total[k] += r[k];
         }
-        for (const [k, v] of Object.entries(r.roundingByDifference)) {
-            total.roundingByDifference[k] = (total.roundingByDifference[k] ?? 0) + v;
+        for (const k of Object.keys(total.differenceSurcharges) as BackfillDifferenceKind[]) {
+            total.differenceSurcharges[k] += r.differenceSurcharges[k];
         }
-        for (const [k, v] of Object.entries(r.roundingByCause)) {
-            total.roundingByCause[k] = (total.roundingByCause[k] ?? 0) + v;
+        for (const key of ['differenceBySize', 'differenceByCause', 'violations'] as const) {
+            for (const [k, v] of Object.entries(r[key])) {
+                total[key][k] = (total[key][k] ?? 0) + v;
+            }
         }
-        for (const [k, v] of Object.entries(r.violations)) {
-            total.violations[k] = (total.violations[k] ?? 0) + v;
-        }
-        for (const o of r.roundingOrders) {
-            total.roundingOrders.push(o);
-        }
+        // Loops, not push(...): the lists can hold hundreds of thousands of orders.
+        for (const o of r.differenceOrders) total.differenceOrders.push(o);
+        for (const o of r.violationOrders) total.violationOrders.push(o);
         for (const k of Object.keys(total.msBreakdown) as Array<keyof typeof total.msBreakdown>) {
             total.msBreakdown[k] += r.msBreakdown[k];
         }
@@ -1079,10 +1261,16 @@ async function runWorkers(
  * null, with v3's arithmetic on the stored inputs. No pricing strategy is called (6.8):
  *
  * - every value written is what v3 showed for the order, including 3.9's quotes and tax amounts
+ * - an imported order (see `isImportedOrder`) without a shipping line gets one with no method,
+ *   from its stored `shipping` and `shippingWithTax`
  * - a difference from v3's stored `subTotal`, `subTotalWithTax`, `shipping` and `shippingWithTax`
- *   goes into a `rounding` surcharge, "v3 migration rounding", so no paid total changes
+ *   goes into one surcharge with `source: 'intent'`, so no paid total changes and a later
+ *   modification keeps it: "Imported order difference" on an imported order, "v3 migration
+ *   rounding" up to 2 minor units per tax line, otherwise "v3 migration difference"
  * - `subTotal` becomes the lines only; `total` and `totalWithTax` keep v3's values
- * - backfilled orders are `final`, with `pricingMeta: { source: 'v3-backfill' }`
+ * - backfilled orders are `final`, with `pricingMeta: { source: 'v3-backfill' }`, or
+ *   `{ source: 'v3-import' }` for an imported order
+ * - an order whose stored values break an invariant is written as it is, and counted
  * - 3.9 `CancellationLine` rows are converted, and cancelled units without a row (before 3.9) get
  *   one, derived from the line with cumulative rounding (6.4)
  *
@@ -1108,12 +1296,14 @@ export async function backfillOrderPricingSnapshot(
     options: OrderPricingBackfillOptions = {},
 ): Promise<OrderPricingBackfillResult> {
     const result = await runWorkers(queryRunner, { ...options, readOnly: false });
-    const invalid = Object.values(result.violations).reduce((t, v) => t + v, 0);
+    const d = result.differenceSurcharges;
     console.log(
         `Backfilled the pricing snapshot of ${result.orders} order(s) in ${result.seconds.toFixed(1)} s: ` +
-            `${result.roundingSurcharges} with a "${V3_MIGRATION_ROUNDING}" surcharge, ` +
+            `${result.importedOrders} imported (${result.importedShippingLines} shipping line(s) created), ` +
+            `${d.rounding} "${V3_MIGRATION_ROUNDING}", ${d.difference} "${V3_MIGRATION_DIFFERENCE}" and ` +
+            `${d.imported} "${IMPORTED_ORDER_DIFFERENCE}" surcharge(s), ` +
             `${result.cancellationLinesConverted + result.cancellationLinesCreated} CancellationLine row(s), ` +
-            `${invalid} invariant violation(s).`,
+            `${result.violationOrders.length} order(s) with an invariant violation.`,
     );
     return result;
 }
@@ -1121,25 +1311,32 @@ export async function backfillOrderPricingSnapshot(
 export interface OrderPricingBackfillPreview {
     /** Orders whose snapshot is still empty. */
     ordersToBackfill: number;
-    /** The orders that would get a "v3 migration rounding" surcharge, with the difference. */
-    roundingOrders: OrderPricingBackfillResult['roundingOrders'];
-    roundingByDifference: Record<string, number>;
-    roundingByCause: Record<string, number>;
+    /** Imported orders, and the shipping lines the backfill would create for them. */
+    importedOrders: number;
+    importedShippingLines: number;
+    /** The orders that would get a difference surcharge, by kind, size and cause, and each order. */
+    differenceSurcharges: OrderPricingBackfillResult['differenceSurcharges'];
+    differenceBySize: Record<string, number>;
+    differenceByCause: Record<string, number>;
+    differenceOrders: OrderPricingBackfillResult['differenceOrders'];
+    /** Invariant violations by invariant and part, and each order with its violations. */
     violations: Record<string, number>;
+    violationOrders: OrderPricingBackfillResult['violationOrders'];
     cancellationLines: { converted: number; created: number };
     /** The sample the estimate is measured on: written and rolled back. */
     sample: { orders: number; seconds: number; workers: number };
     estimatedSeconds: number;
-    /** The full read-only pass that found the rounding orders. */
+    /** The full read-only pass that found the orders above. */
     readOnlyPassSeconds: number;
 }
 
 /**
  * @description
  * Reports what {@link backfillOrderPricingSnapshot} would do, before anything is written: the
- * number of orders, the orders that would get a "v3 migration rounding" surcharge and any
- * invariant violation. It also writes a sample of orders, rolls it back, and estimates the
- * downtime from it (RFC OSS-1571, 6.8). Run it on a copy of production.
+ * number of orders, the imported orders, the orders that would get a difference surcharge ("v3
+ * migration rounding", "v3 migration difference" or "Imported order difference") and the orders
+ * whose stored values break an invariant. It also writes a sample of orders, rolls it back, and
+ * estimates the downtime from it (RFC OSS-1571, 6.8). Run it on a copy of production.
  *
  * @since 4.0.0
  * @docsCategory migration
@@ -1159,10 +1356,14 @@ export async function previewOrderPricingBackfill(
     const workers = t.isSqlite ? 1 : Math.max(1, options.workers ?? 4);
     return {
         ordersToBackfill,
-        roundingOrders: full.roundingOrders,
-        roundingByDifference: full.roundingByDifference,
-        roundingByCause: full.roundingByCause,
+        importedOrders: full.importedOrders,
+        importedShippingLines: full.importedShippingLines,
+        differenceSurcharges: full.differenceSurcharges,
+        differenceBySize: full.differenceBySize,
+        differenceByCause: full.differenceByCause,
+        differenceOrders: full.differenceOrders,
         violations: full.violations,
+        violationOrders: full.violationOrders,
         cancellationLines: {
             converted: full.cancellationLinesConverted,
             created: full.cancellationLinesCreated,
