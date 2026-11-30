@@ -7,7 +7,7 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/vdb/components/ui/dialog.js';
-import type { Tone } from '@/vdb/components/ui/status-badge.js';
+import { StatusBadge, type Tone } from '@/vdb/components/ui/status-badge.js';
 import { useDynamicTranslations } from '@/vdb/hooks/use-dynamic-translations.js';
 import { useServerConfig } from '@/vdb/hooks/use-server-config.js';
 import { cn } from '@/vdb/lib/utils.js';
@@ -20,8 +20,9 @@ interface OrderProcessDialogProps {
     currentState: string;
 }
 
-// Subtle tone slots, matching the StatusBadge treatment — a tinted background,
-// readable foreground and matching border per tone (no full-strength fills).
+// The state boxes: subtle tone slots per tone. They move to the design-system
+// tint recipes once `@vendure-io/ui` exports them (the boxes keep a real border,
+// which the dashed "next state" edge needs).
 const stateColors: Record<Tone, { bg: string; border: string; text: string }> = {
     neutral: {
         bg: 'bg-neutral-subtle',
@@ -131,26 +132,21 @@ export function OrderProcessDialog({ currentState }: Readonly<OrderProcessDialog
                                         {getTranslatedOrderState(state.name)}
                                     </div>
                                     {state.to.length > 0 && (
-                                        <div className="flex gap-2 min-h-[36px]">
+                                        <div className="flex gap-2 min-h-9">
                                             <ArrowRight className="h-4 w-4 flex-shrink-0 text-muted-foreground mt-1.5" />
                                             <div className="flex flex-wrap gap-1 items-start">
                                                 {state.to.map(target => {
                                                     const targetTone = orderStateDictionary.toneFor(target);
-                                                    const targetColors = stateColors[targetTone];
                                                     const isTargetCurrent = target === currentState;
                                                     return (
-                                                        <span
+                                                        <StatusBadge
                                                             key={target}
-                                                            className={cn(
-                                                                'inline-flex items-center rounded px-2 py-0.5 text-xs border',
-                                                                targetColors.bg,
-                                                                targetColors.border,
-                                                                targetColors.text,
-                                                                isTargetCurrent && 'font-semibold',
-                                                            )}
+                                                            tone={targetTone}
+                                                            icon={false}
+                                                            className={cn(isTargetCurrent && 'font-semibold')}
                                                         >
                                                             {getTranslatedOrderState(target)}
-                                                        </span>
+                                                        </StatusBadge>
                                                     );
                                                 })}
                                             </div>
