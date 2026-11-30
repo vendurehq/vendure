@@ -276,7 +276,7 @@ export function PlaceholderImage({
             style={{ width, height }}
             {...props}
         >
-            <Image aria-hidden className="size-2/5 max-h-12 max-w-12 stroke-[1.5] text-muted-foreground/70" />
+            <Image aria-hidden className="size-2/5 max-h-12 max-w-12 stroke-[1.75] text-muted-foreground/70" />
         </div>
     );
 }
