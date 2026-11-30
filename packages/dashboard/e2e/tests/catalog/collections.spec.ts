@@ -344,7 +344,7 @@ test.describe('Issue #3548: Collection facet filter boolean args', () => {
             'aria-expanded',
             'true',
         );
-        await page.getByRole('button', { name: /Add facet values/i }).click();
+        await page.getByRole('combobox', { name: /Add facet values/i }).click();
         await page.getByPlaceholder('Search facet values...').fill(facetValueName);
         await page.getByRole('option', { name: facetValueName, exact: true }).click();
         await page.keyboard.press('Escape');
@@ -844,7 +844,10 @@ test.describe('Issue #5393: Collections Move dialog filter input', () => {
         const row = page.locator('tbody tr').filter({ has: page.getByText(COLLECTION_A_NAME) });
         await row.getByRole('checkbox').click();
 
-        await page.getByRole('button', { name: 'Actions' }).click();
+        await page
+            .getByRole('toolbar', { name: 'Bulk actions' })
+            .getByRole('button', { name: 'Actions', exact: true })
+            .click();
         await page.getByRole('menuitem', { name: 'Move', exact: true }).click();
 
         const dialog = page.getByRole('dialog', { name: 'Move Collections' });

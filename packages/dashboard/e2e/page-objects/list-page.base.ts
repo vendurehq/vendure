@@ -31,8 +31,8 @@ export class BaseListPage {
         this.heading = page.getByTestId('page-heading');
         this.searchInput = page.getByRole('textbox', { name: /^Search(?: .+)?\.\.\.$/ }).first();
         this.dataTable = page.locator('table');
-        // Base UI's Button with render={<Link />} adds role="button" to the element
-        this.newButton = page.getByRole(config.newButtonRole ?? 'button', { name: config.newButtonLabel });
+        // A Button with render={<Link />} keeps the link role.
+        this.newButton = page.getByRole(config.newButtonRole ?? 'link', { name: config.newButtonLabel });
     }
 
     async goto() {
@@ -135,20 +135,27 @@ export class BaseListPage {
     /** Click the sort button in the column header matching `name`. */
     async clickColumnSort(name: string) {
         const header = this.dataTable.locator('thead th').filter({ hasText: name });
-        await header.getByRole('button').first().click();
-        await this.page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+        // Wait from before the click: the list query can answer before the click returns.
+        await Promise.all([
+            this.page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
+            header.getByRole('button').first().click(),
+        ]);
     }
 
     /** Click the "Go to next page" pagination button. */
     async clickNextPage() {
-        await this.page.getByRole('button', { name: 'Go to next page' }).click();
-        await this.page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+        await Promise.all([
+            this.page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
+            this.page.getByRole('button', { name: 'Go to next page' }).click(),
+        ]);
     }
 
     /** Click the "Go to previous page" pagination button. */
     async clickPreviousPage() {
-        await this.page.getByRole('button', { name: 'Go to previous page' }).click();
-        await this.page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+        await Promise.all([
+            this.page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
+            this.page.getByRole('button', { name: 'Go to previous page' }).click(),
+        ]);
     }
 
     /** Get a locator for the rows-per-page Select trigger in the pagination footer. */

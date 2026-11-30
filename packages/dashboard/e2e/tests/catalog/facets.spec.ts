@@ -47,8 +47,10 @@ test.describe('Facet list filters', () => {
         await dialog.getByRole('button', { name: 'Apply filter' }).click();
         await filteredRequest;
 
-        await page.getByRole('button', { name: 'Clear all' }).click();
-        await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+        await Promise.all([
+            page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
+            page.getByRole('button', { name: 'Clear filters' }).click(),
+        ]);
     });
 });
 
@@ -122,8 +124,6 @@ test.describe('Facet values', () => {
         // Reload the facet detail page and wait for the values API response
         await page.goto(`/facets/${seededFacetId}`);
         await expect(page.getByText('Facet values', { exact: true })).toBeVisible({ timeout: 10_000 });
-        // Wait for the facet values query to complete
-        await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
         // Wait for the table row to render
         await expect(page.locator('table tbody tr').first()).toBeVisible({ timeout: 10_000 });
 
@@ -143,7 +143,6 @@ test.describe('Facet values', () => {
     test('should update a facet value', async ({ page }) => {
         await page.goto(`/facets/${seededFacetId}`);
         await expect(page.getByText('Facet values', { exact: true })).toBeVisible({ timeout: 10_000 });
-        await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
 
         const testValueLink = page.locator('table').getByRole('link', { name: 'E2E Test Value', exact: true }).first();
         await testValueLink.scrollIntoViewIfNeeded();
@@ -175,7 +174,6 @@ test.describe('Facet values', () => {
     test('should delete the facet value', async ({ page }) => {
         await page.goto(`/facets/${seededFacetId}`);
         await expect(page.getByText('Facet values', { exact: true })).toBeVisible({ timeout: 10_000 });
-        await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
 
         // Find the row with our test value
         const valuesTable = page.locator('table');
@@ -185,8 +183,11 @@ test.describe('Facet values', () => {
         // Select the row checkbox
         await testValueRow.getByRole('checkbox').click();
 
-        // The PaginatedListDataTable uses "Actions" dropdown (not "With selected...")
-        await page.getByRole('button', { name: 'Actions' }).click();
+        // The bulk toolbar opens the "Actions" menu
+        await page
+            .getByRole('toolbar', { name: 'Bulk actions' })
+            .getByRole('button', { name: 'Actions', exact: true })
+            .click();
         await page.locator('[role="menu"]').getByText('Delete', { exact: true }).click();
 
         // Confirm deletion
@@ -326,7 +327,7 @@ test.describe('Facet list & detail improvements', () => {
         const search = page.getByRole('textbox', { name: /Search facet values/i });
         await expect(search).toBeVisible();
         await search.fill('electronics');
-        await expect(page.locator('table').getByRole('button', { name: 'electronics' })).toBeVisible({
+        await expect(page.locator('table').getByRole('button', { name: 'Copy electronics' })).toBeVisible({
             timeout: 10_000,
         });
         await expect(page.locator('table tbody tr')).toHaveCount(1);

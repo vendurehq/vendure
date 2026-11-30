@@ -662,7 +662,7 @@ test.describe('Custom Fields', () => {
             const item = dp.formItem(label);
             await expect(item).toContainText(asset.name);
             // A readonly value is never saved, so the input cannot be changed.
-            await expect(item.getByRole('button', { name: 'Change selection' })).toBeDisabled();
+            await expect(item.getByRole('combobox', { name: 'Change selection' })).toBeDisabled();
         }
         expect(objectLookups).toEqual([]);
     });

@@ -54,12 +54,16 @@ test.describe('API keys', () => {
         await dp.clickCreate();
         await dp.expectSuccessToast(/Successfully created API key/);
 
-        // The secret is only shown once, behind an explicit acknowledgement
-        const dialog = page.getByRole('dialog');
-        await expect(dialog.getByText('Your API Key')).toBeVisible();
-        await dialog.getByRole('checkbox').click();
-        // The dialog's built-in X is also named "Close", so target the footer button's slot
-        await dialog.locator('button[data-slot="button"]', { hasText: 'Close' }).click();
+        // The key is never shown: it can be copied or downloaded once, and the dialog
+        // warns before it closes without either
+        const dialog = page.getByRole('dialog', { name: 'Your API key' });
+        await expect(dialog).toBeVisible();
+        await Promise.all([
+            page.waitForEvent('download'),
+            dialog.getByRole('button', { name: 'Download as .env file' }).click(),
+        ]);
+        await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+        await expect(dialog).toBeHidden();
     });
 
     // OSS-800 — the saved (roleId, channelId) pair is listed in the role assignments table
