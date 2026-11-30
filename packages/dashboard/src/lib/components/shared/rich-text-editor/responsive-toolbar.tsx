@@ -57,7 +57,7 @@ interface ToolbarItem {
 
 // Approximate widths used to decide how many buttons fit before overflowing
 const ITEM_WIDTH = 38;
-const SEPARATOR_WIDTH = 13;
+const SEPARATOR_WIDTH = 9;
 const HEADING_SELECT_WIDTH = 138;
 const OVERFLOW_BUTTON_WIDTH = 44;
 const TOOLBAR_PADDING = 16;
