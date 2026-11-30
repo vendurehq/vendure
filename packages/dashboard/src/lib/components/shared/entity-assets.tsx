@@ -83,7 +83,11 @@ function FeaturedAsset({
                     onClick={onSelectAssets}
                 >
                     <ImageIcon className={compact ? 'h-10 w-10' : 'h-16 w-16'} />
-                    {!compact && <div className="mt-2">No featured asset</div>}
+                    {!compact && (
+                        <div className="mt-2">
+                            <Trans>No featured asset</Trans>
+                        </div>
+                    )}
                 </div>
             )}
         </div>
@@ -295,7 +299,7 @@ export function EntityAssets({
         <Button
             variant="outline"
             size={compact ? 'sm' : 'default'}
-            className={compact ? 'w-full' : ''}
+            className={compact ? 'w-full' : 'self-start'}
             onClick={handleSelectAssets}
         >
             <PaperclipIcon className="mr-2 h-4 w-4" />

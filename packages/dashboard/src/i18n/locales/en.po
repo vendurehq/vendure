@@ -8543,3 +8543,7 @@ msgstr "These languages will be available for all channels to use"
 #: src/lib/components/layout/nav-main.tsx
 msgid "Show {title} pages"
 msgstr "Show {title} pages"
+
+#: src/lib/components/shared/entity-assets.tsx
+msgid "No featured asset"
+msgstr "No featured asset"

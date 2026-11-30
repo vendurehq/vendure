@@ -8526,3 +8526,7 @@ msgstr "Ezek a nyelvek minden csatorna számára elérhetők lesznek"
 #: src/lib/components/layout/nav-main.tsx
 msgid "Show {title} pages"
 msgstr ""
+
+#: src/lib/components/shared/entity-assets.tsx
+msgid "No featured asset"
+msgstr ""

@@ -8335,3 +8335,7 @@ msgstr "Bu tillar barcha kanallar uchun mavjud bo'ladi"
 #: src/lib/components/layout/nav-main.tsx
 msgid "Show {title} pages"
 msgstr ""
+
+#: src/lib/components/shared/entity-assets.tsx
+msgid "No featured asset"
+msgstr ""

@@ -8463,3 +8463,7 @@ msgstr "이 언어는 모든 채널에서 사용할 수 있습니다"
 #: src/lib/components/layout/nav-main.tsx
 msgid "Show {title} pages"
 msgstr ""
+
+#: src/lib/components/shared/entity-assets.tsx
+msgid "No featured asset"
+msgstr ""
