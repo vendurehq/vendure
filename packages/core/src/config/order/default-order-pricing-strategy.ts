@@ -1,5 +1,6 @@
 import { AdjustmentType, TaxLine } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
+import { readWithFrozenPriceInputs } from '../../common/order-pricing/frozen-price-reads';
 import type { OrderCalculator } from '../../service/helpers/order-calculator/order-calculator';
 import type { OrderPricingStepDeps } from '../../service/helpers/order-pricing/order-pricing-steps';
 import type { ProductVariantService } from '../../service/services/product-variant.service';
@@ -324,7 +325,8 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
      * current values. Uses the configured `OrderTaxCalculationStrategy`, as v3 does.
      */
     private recalculateTotals(order: Order) {
-        const result = this.configService.taxOptions.orderTaxCalculationStrategy.calculateOrderTotals(order);
+        const strategy = this.configService.taxOptions.orderTaxCalculationStrategy;
+        const result = readWithFrozenPriceInputs(order, () => strategy.calculateOrderTotals(order));
         order.subTotal = result.subTotal;
         order.subTotalWithTax = result.subTotalWithTax;
         order.shipping = result.shipping;

@@ -2,6 +2,7 @@ import { Adjustment } from '@vendure/common/lib/generated-types';
 import { EntitySubscriberInterface, EventSubscriber, InsertEvent, RemoveEvent, UpdateEvent } from 'typeorm';
 
 import { InternalServerError } from '../../../common/error/errors';
+import { priceReadState } from '../../../common/order-pricing/frozen-price-reads';
 import {
     orderLineDiscounts,
     orderLinePriceValues,
@@ -188,14 +189,61 @@ export function defineLivePrices(copy: Order) {
             });
         }
     };
+    /**
+     * The price values of a part, computed once per state of its inputs. The key holds every
+     * input the price functions read, so a changed price, quantity, adjustment amount or tax line
+     * (also one changed in place) computes them again. Without the cache every read of one field
+     * computed all of them, and the steps read every line after each change: quadratic in the
+     * lines, with a high constant. `discounts` copies whole adjustments, so it isn't cached.
+     */
+    const readState = priceReadState(copy);
+    const cachedPrices = <T extends object>(part: T, compute: (part: T) => object) => {
+        let cachedKey: string | undefined;
+        let cached: any;
+        let checkedInEpoch: number | undefined;
+        return () => {
+            const epoch = readState.epoch;
+            if (epoch !== undefined && epoch === checkedInEpoch) {
+                return cached;
+            }
+            const key = pricingInputsKey(part);
+            if (key !== cachedKey) {
+                cached = compute(part);
+                cachedKey = key;
+            }
+            checkedInEpoch = epoch;
+            return cached;
+        };
+    };
+    const liveCached = <T extends object>(
+        part: T,
+        compute: (part: T) => object,
+        discounts?: (part: T) => unknown,
+    ) => {
+        const prices = cachedPrices(part, compute);
+        for (const key of Object.keys(compute(part))) {
+            Object.defineProperty(part, key, {
+                get: () => prices()[key],
+                enumerable: false,
+                configurable: true,
+            });
+        }
+        if (discounts) {
+            Object.defineProperty(part, 'discounts', {
+                get: () => discounts(part),
+                enumerable: false,
+                configurable: true,
+            });
+        }
+    };
     for (const line of copy.lines ?? []) {
-        live(line, l => ({ ...orderLinePriceValues(l), discounts: orderLineDiscounts(l) }));
+        liveCached(line, orderLinePriceValues, orderLineDiscounts);
     }
     for (const shippingLine of copy.shippingLines ?? []) {
-        live(shippingLine, l => ({ ...shippingLinePriceValues(l), discounts: shippingLineDiscounts(l) }));
+        liveCached(shippingLine, shippingLinePriceValues, shippingLineDiscounts);
     }
     for (const surcharge of copy.surcharges ?? []) {
-        live(surcharge, surchargePriceValues);
+        liveCached(surcharge, surchargePriceValues);
     }
     // The subTotal and shipping are set by the steps (recalculateTotals). The surcharge total and
     // the order total follow from them.
@@ -212,6 +260,23 @@ export function defineLivePrices(copy: Order) {
             totalWithTax: order.subTotalWithTax + surchargeTotalWithTax + order.shippingWithTax,
         };
     });
+}
+
+/**
+ * Every input that `orderLinePriceValues`, `shippingLinePriceValues` and `surchargePriceValues`
+ * read, as one string.
+ */
+function pricingInputsKey(part: any): string {
+    let key =
+        `${part.listPrice}|${part.listPriceIncludesTax}|${part.quantity}|${part.orderPlacedQuantity}|` +
+        `${part.v3PlacedQuantityBasis}|${part.quotedLinePrice}|${part.quotedQuantity}`;
+    for (const a of part.adjustments ?? []) {
+        key += `|a${a.type}:${a.amount}`;
+    }
+    for (const t of part.taxLines ?? []) {
+        key += `|t${t.taxRate}:${t.amount}:${t.taxBase}`;
+    }
+    return key;
 }
 
 /**
