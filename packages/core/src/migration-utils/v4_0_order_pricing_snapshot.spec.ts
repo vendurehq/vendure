@@ -115,7 +115,7 @@ describe('backfillOrderSnapshot()', () => {
                 price: 500,
                 priceWithTax: 600,
                 discounts: [],
-                taxLines: [{ description: 'Imported shipping tax', taxRate: 20, amount: 100 }],
+                taxLines: [{ description: 'Imported shipping tax', taxRate: 20, amount: 100, taxBase: 500 }],
             });
             expect([snapshot.shipping, snapshot.shippingWithTax]).toEqual([500, 600]);
             expect(difference).toBeUndefined();

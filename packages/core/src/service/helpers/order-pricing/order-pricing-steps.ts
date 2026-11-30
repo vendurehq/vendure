@@ -209,11 +209,17 @@ export async function applyShipping(deps: OrderPricingStepDeps, ctx: RequestCont
     // First we need to remove any ShippingLines which are no longer applicable
     // to the Order, i.e. there is no OrderLine which is assigned to the ShippingLine's
     // ShippingMethod.
+    // A shipping line with no ShippingMethod (an imported order's shipping) is fixed: it keeps
+    // its stored price, and no order line needs to reference it.
     const orderLineShippingLineIds = order.lines.map(line => line.shippingLineId);
-    order.shippingLines = order.shippingLines.filter(shippingLine =>
-        orderLineShippingLineIds.includes(shippingLine.id),
+    order.shippingLines = order.shippingLines.filter(
+        shippingLine =>
+            shippingLine.shippingMethodId == null || orderLineShippingLineIds.includes(shippingLine.id),
     );
     for (const shippingLine of order.shippingLines) {
+        if (shippingLine.shippingMethodId == null) {
+            continue;
+        }
         const currentShippingMethod =
             shippingLine?.shippingMethodId &&
             (await deps.shippingMethodService.findOne(ctx, shippingLine.shippingMethodId));

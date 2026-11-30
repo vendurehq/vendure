@@ -263,6 +263,9 @@ function importedShippingLine(order: BackfillOrderRow): ShippingLinePriceResult 
                           description: 'Imported shipping tax',
                           taxRate: order.shipping ? Math.round((tax / order.shipping) * 10000) / 100 : 0,
                           amount: tax,
+                          // With its base, the amount is authoritative, so a later run keeps the
+                          // stored gross instead of deriving it from the rounded rate.
+                          taxBase: order.shipping,
                       },
                   ]
                 : [],
@@ -471,6 +474,12 @@ export interface OrderPricingBackfillOptions {
      * an order with a stored `shipping` and no shipping line counts as imported.
      */
     isImportedOrder?: (order: { id: string | number; customFields: Record<string, unknown> }) => boolean;
+    /**
+     * Leave imported orders for later: their snapshot stays empty, so the v4 migration fills them.
+     * For the plan B pre-backfill on a 3.9 server, whose `shipping_line.shippingMethodId` column
+     * is still `NOT NULL`, so it can't create their shipping lines.
+     */
+    skipImportedOrders?: boolean;
     /** Stop after this many orders (for a sample). */
     limit?: number;
     /** Roll back every chunk after writing it (for the preview's sample). */
@@ -490,6 +499,8 @@ export interface OrderPricingBackfillResult {
     cancellationMismatches: number;
     /** Imported orders, and the shipping lines created for them. */
     importedOrders: number;
+    /** Imported orders left for the v4 migration, with `skipImportedOrders`. */
+    importedOrdersSkipped: number;
     importedShippingLines: number;
     /** The orders with a difference surcharge, by kind: `rounding`, `difference`, `imported`. */
     differenceSurcharges: Record<BackfillDifferenceKind, number>;
@@ -824,7 +835,15 @@ async function processChunk(
         });
     }
 
-    const results = [...byOrder.values()].map(input => ({ input, out: backfillOrderSnapshot(input) }));
+    const results = [...byOrder.values()]
+        .map(input => ({ input, out: backfillOrderSnapshot(input) }))
+        .filter(({ out }) => {
+            if (options.skipImportedOrders && out.imported) {
+                r.importedOrdersSkipped++;
+                return false;
+            }
+            return true;
+        });
     for (const { input, out } of results) {
         r.orders++;
         r.lines += input.lines.length;
@@ -1122,6 +1141,7 @@ function emptyResult(): OrderPricingBackfillResult {
         cancellationLinesCreated: 0,
         cancellationMismatches: 0,
         importedOrders: 0,
+        importedOrdersSkipped: 0,
         importedShippingLines: 0,
         differenceSurcharges: { rounding: 0, difference: 0, imported: 0 },
         differenceBySize: {},
@@ -1232,6 +1252,7 @@ async function runWorkers(
             'cancellationLinesCreated',
             'cancellationMismatches',
             'importedOrders',
+            'importedOrdersSkipped',
             'importedShippingLines',
         ] as const) {
             total[k] += r[k];

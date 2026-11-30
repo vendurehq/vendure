@@ -18,6 +18,8 @@ import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
+import { graphql as adminGraphql } from './graphql/graphql-admin';
+import { adminTransitionToStateDocument, modifyOrderDocument } from './graphql/shared-definitions';
 import { addItemToOrderDocument } from './graphql/shop-definitions';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
 
@@ -27,7 +29,24 @@ import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order
  * arithmetic is covered by `v4_0_order_pricing_snapshot.spec.ts`.
  */
 describe('Order pricing backfill', () => {
-    const { server, shopClient } = createTestEnvironment(
+    const orderShippingDocument = adminGraphql(`
+        query BackfillOrderShipping($id: ID!) {
+            order(id: $id) {
+                id
+                shipping
+                shippingWithTax
+                totalWithTax
+                shippingLines {
+                    id
+                    priceWithTax
+                    shippingMethod {
+                        id
+                    }
+                }
+            }
+        }
+    `);
+    const { server, shopClient, adminClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
             paymentOptions: { paymentMethodHandlers: [testSuccessfulPaymentMethod] },
             customFields: { Order: [{ name: 'isLegacyOrder', type: 'boolean', defaultValue: false }] },
@@ -50,6 +69,7 @@ describe('Order pricing backfill', () => {
             customerCount: 1,
         });
         connection = server.app.get(TransactionalConnection);
+        await adminClient.asSuperAdmin();
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -86,6 +106,21 @@ describe('Order pricing backfill', () => {
         } finally {
             await queryRunner.release();
         }
+    }
+
+    /** A placed order as an import from another platform left it: a stored shipping, no shipping line. */
+    async function importedOrder() {
+        const placed = await placeOrder();
+        await connection.rawConnection.getRepository(OrderLine).update(
+            placed.lines.map(l => l.id as number),
+            { shippingLine: null as any },
+        );
+        await connection.rawConnection
+            .getRepository(ShippingLine)
+            .delete(placed.shippingLines.map(line => line.id as number));
+        await clearSnapshot(placed.id);
+        await backfill();
+        return placed;
     }
 
     it('creates a shipping line with no method for an imported order with a stored shipping and no shipping line', async () => {
@@ -173,5 +208,50 @@ describe('Order pricing backfill', () => {
         const result = await backfill();
         expect(result.violationOrders.map(v => v.orderId)).toEqual([placed.id]);
         expect((await loadOrder(placed.id)).total).toBe(placed.total);
+    });
+
+    // Decision 2026-11-30 (step 11 draft): the shipping step keeps a line with no method.
+    it('keeps the shipping and total of an imported order through modifyOrder, and the API reads it', async () => {
+        const placed = await importedOrder();
+        const orderId = `T_${String(placed.id)}`;
+        const { order: before } = await adminClient.query(orderShippingDocument, { id: orderId });
+        expect(before!.shippingLines.map(sl => sl.shippingMethod)).toEqual([null]);
+        expect(before!.shipping).toBe(placed.shipping);
+
+        await adminClient.query(adminTransitionToStateDocument, { id: orderId, state: 'Modifying' });
+        const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+            input: {
+                dryRun: false,
+                orderId,
+                updateShippingAddress: { countryCode: 'US' },
+                options: { recalculateShipping: true },
+            },
+        });
+        expect((modifyOrder as any).errorCode).toBeUndefined();
+        expect((modifyOrder as any).totalWithTax).toBe(placed.totalWithTax);
+
+        const { order: after } = await adminClient.query(orderShippingDocument, { id: orderId });
+        expect(after).toEqual(before);
+    });
+
+    // Plan B: the 3.9 pre-backfill can't create a shipping line with no method.
+    it('leaves imported orders for the v4 migration with skipImportedOrders', async () => {
+        const placed = await placeOrder();
+        await connection.rawConnection.getRepository(OrderLine).update(
+            placed.lines.map(l => l.id as number),
+            { shippingLine: null as any },
+        );
+        await connection.rawConnection
+            .getRepository(ShippingLine)
+            .delete(placed.shippingLines.map(line => line.id as number));
+        await clearSnapshot(placed.id);
+
+        const pre = await backfill({ skipImportedOrders: true });
+        expect([pre.orders, pre.importedOrdersSkipped, pre.importedShippingLines]).toEqual([0, 1, 0]);
+        expect((await loadOrder(placed.id)).total).toBeNull();
+
+        const v4 = await backfill();
+        expect([v4.importedOrders, v4.importedShippingLines]).toEqual([1, 1]);
+        expect((await loadOrder(placed.id)).totalWithTax).toBe(placed.totalWithTax);
     });
 });
