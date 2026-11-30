@@ -63,7 +63,7 @@ function runCompileMode({
     additionalProcessArguments,
     ngCompilerPath,
 }: UiExtensionCompilerOptions & { command: UiExtensionBuildCommand }): AdminUiAppConfig {
-    const distPath = path.join(outputPath, 'dist');
+    const distPath = path.join(outputPath, 'dist', 'browser');
 
     const compile = () =>
         new Promise<void>(async (resolve, reject) => {
