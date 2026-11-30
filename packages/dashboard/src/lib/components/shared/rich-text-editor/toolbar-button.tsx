@@ -9,10 +9,10 @@ export { formatShortcut } from '../../../keyboard-shortcut.js';
  * A toolbar control that runs an action instead of holding a state. It is a Toggle that is never
  * pressed, so it looks like the toggles beside it: the icon-only Button sizes keep the icon at
  * full strength, and Toggle dims it. `aria-pressed` is removed, so it is a plain button to a
- * screen reader. The fill while its popup is open is the one the ghost Button has.
+ * screen reader. While its popup is open, Base UI sets `data-pressed`, which draws the pressed tint.
  */
 export function ToolbarAction(props: Readonly<ComponentProps<typeof Toggle>>) {
-    return <Toggle {...props} pressed={false} aria-pressed={undefined} className="aria-expanded:bg-muted" />;
+    return <Toggle {...props} pressed={false} aria-pressed={undefined} />;
 }
 
 export interface ToolbarButtonProps {
