@@ -3,13 +3,16 @@ import type { AnchorProp, AnchorSpec, FrameSample, ShiftEntry, Timeline } from '
 /**
  * An intended change: anchors matching `anchor` may change `props` in frames
  * whose label matches `label`. A layout-shift entry whose sources all match
- * `node` is part of the change too, and does not count in CLS.
+ * `node` (and, with `move`, whose rects pass it) is part of the change too, and
+ * does not count in CLS.
  */
 export interface AllowRule {
     anchor?: RegExp;
     props?: AnchorProp[];
     label?: RegExp;
     node?: RegExp;
+    /** Checks a matched source's rect before and after, as `[x, y, width, height]`. */
+    move?: (previous: number[], current: number[]) => boolean;
 }
 
 export interface Violation {
@@ -81,17 +84,47 @@ export function analyze(timeline: Timeline, allow: AllowRule[] = []): Analysis {
         previousT = frame.t;
     }
 
+    // Each source is allowed by a rule, or is a sub-pixel source of a sub-pixel entry.
     const excused = (s: ShiftEntry) =>
         s.sources.length > 0 &&
-        s.sources.every(src =>
-            allow.some(rule => rule.node?.test(src.node) && (!rule.label || rule.label.test(s.label))),
+        s.sources.every(
+            src =>
+                (s.value < SUBPIXEL_SHIFT_VALUE && isSubpixelSource(src)) ||
+                allow.some(
+                    rule =>
+                        rule.node?.test(src.node) &&
+                        (!rule.move || rule.move(src.previous, src.current)) &&
+                        (!rule.label || rule.label.test(s.label)),
+                ),
         );
-    const clsEntries = timeline.shifts.filter(
-        s => !s.hadRecentInput && !excused(s) && !isSubpixelShift(s),
-    );
+    const clsEntries = timeline.shifts.filter(s => !s.hadRecentInput && !excused(s) && !isSubpixelShift(s));
     const cls = clsEntries.reduce((sum, s) => sum + s.value, 0);
     return { violations, cls, clsEntries };
 }
+
+/** The largest horizontal move of a breadcrumb element that a web font swap explains, in px. */
+const FONT_SWAP_MAX_MOVE = 24;
+
+/**
+ * The header breadcrumb redraws when the Inter web font arrives after the first paint
+ * (`font-display: swap`): its text changes width, and the crumbs after it move sideways.
+ * CI measured up to 22px on Linux (Global settings), whose fallback font is wider than
+ * Inter. This rule excuses a source only when it is a breadcrumb element and it moves
+ * sideways by at most 24px, with the same y, width and height. A height change, a larger
+ * move or a move of anything outside the breadcrumb still fails.
+ * Remove it when the metric-matched fallback font of OSS-1720
+ * (https://linear.app/vendure/issue/OSS-1720) is installed.
+ */
+export const BREADCRUMB_FONT_SWAP: AllowRule[] = [
+    {
+        node: /\[data-slot="breadcrumb(-[\w-]+)?"\]/,
+        move: ([x, y, width, height], [x2, y2, width2, height2]) =>
+            Math.round(y) === Math.round(y2) &&
+            Math.round(width) === Math.round(width2) &&
+            Math.round(height) === Math.round(height2) &&
+            Math.abs(x2 - x) <= FONT_SWAP_MAX_MOVE,
+    },
+];
 
 /** The largest value of a layout-shift entry that can be a sub-pixel move. */
 const SUBPIXEL_SHIFT_VALUE = 0.0001;
@@ -102,15 +135,16 @@ const SUBPIXEL_SHIFT_VALUE = 0.0001;
  * Chrome on the Linux CI runner reports such entries for sub-pixel moves that macOS
  * does not (an asset thumbnail on the Product page, for example). These specs exist
  * to catch shifts a person can see, so such an entry does not count. Any entry whose
- * rounded rect changes still counts, at any value.
+ * rounded rect changes still counts, at any value. In an entry below 0.0001 that
+ * also has visible moves, such a source needs no rule; the visible moves still do.
  */
 export function isSubpixelShift(s: ShiftEntry): boolean {
-    const same = (a: number[], b: number[]) => a.every((v, i) => Math.round(v) === Math.round(b[i]));
-    return (
-        s.value < SUBPIXEL_SHIFT_VALUE &&
-        s.sources.length > 0 &&
-        s.sources.every(src => same(src.previous, src.current))
-    );
+    return s.value < SUBPIXEL_SHIFT_VALUE && s.sources.length > 0 && s.sources.every(isSubpixelSource);
+}
+
+/** A source with the same rect after rounding to whole pixels. */
+function isSubpixelSource(src: ShiftEntry['sources'][number]): boolean {
+    return src.previous.every((v, i) => Math.round(v) === Math.round(src.current[i]));
 }
 
 function allowed(rules: AllowRule[], key: string, prop: AnchorProp, label: string) {
