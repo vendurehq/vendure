@@ -86,9 +86,8 @@ export function PermissionsTableGrid({
                                         {section.permissions.length > 1 && !readonly && (
                                             <Button
                                                 variant="outline"
-                                                size="sm"
+                                                size="xs"
                                                 onClick={() => toggleAll(section.permissions)}
-                                                className="h-6 px-2 text-xs"
                                             >
                                                 <Trans>Toggle all</Trans>
                                             </Button>
@@ -169,9 +168,8 @@ export function PermissionsTableGrid({
                             {section.permissions.length > 1 && !readonly && (
                                 <Button
                                     variant="outline"
-                                    size="sm"
+                                    size="xs"
                                     onClick={() => toggleAll(section.permissions)}
-                                    className="h-6 px-2 text-xs"
                                 >
                                     <Trans>Toggle all</Trans>
                                 </Button>

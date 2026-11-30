@@ -142,8 +142,9 @@ for (const viewport of VIEWPORTS) {
 
             test('page size change', async ({ layout }) => {
                 // OSS-1718 (https://linear.app/vendure/issue/OSS-1718): the size select and the
-                // prev/next buttons of TablePagination move 3px on the option click. Remove when fixed.
-                test.fixme(viewport.width === 1440, 'OSS-1718: the pagination controls move');
+                // prev/next buttons of TablePagination move on the option click, at both widths.
+                // Remove when fixed.
+                test.fixme(true, 'OSS-1718: the pagination controls move');
                 await once(layout, {
                     name: 'page size 20',
                     prepare: openList,

@@ -97,6 +97,7 @@ export function ChannelSelector<T extends boolean>(props: ChannelSelectorProps<T
                         type="button"
                         variant="link"
                         size="sm"
+                        // eslint-disable-next-line button-repaint/no-restricted-syntax -- an inline text link: no Button size has the line height
                         className="h-auto px-0"
                         onClick={() => setSelection(items.map(item => item.value))}
                     >
@@ -108,6 +109,7 @@ export function ChannelSelector<T extends boolean>(props: ChannelSelectorProps<T
                         type="button"
                         variant="link"
                         size="sm"
+                        // eslint-disable-next-line button-repaint/no-restricted-syntax -- an inline text link: no Button size has the line height
                         className="h-auto px-2 text-muted-foreground"
                         onClick={() => setSelection([])}
                     >

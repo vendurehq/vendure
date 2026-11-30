@@ -26,6 +26,18 @@ const EXCLUDED_PATHS = [
     'framework/layout-engine/page-skeleton-context.ts',
     'hooks/use-is-page-skeleton.ts',
     'components/shared/refresh-icon.tsx',
+    'components/data-input/money-input-utils.ts',
+    'components/layout/nav-section-link.ts',
+    'components/layout/route-pending.tsx',
+    'components/layout/use-resolved-nav-menu.ts',
+    'components/shared/address-country-select.tsx',
+    'components/shared/country-id-selector.tsx',
+    'components/ui/issued-secret.tsx',
+    'framework/dashboard-widget/widget-skeletons.tsx',
+    'framework/layout-engine/page-actions-slot-context.ts',
+    'framework/nav-menu/remembered-nav-menu.ts',
+    'hooks/use-page-actions-slot.ts',
+    'graphql/copy-for-agent.ts',
 ];
 const LIB_DIR = path.join(__dirname, '..', 'src', 'lib');
 const INDEX_FILE = path.join(LIB_DIR, 'index.ts');

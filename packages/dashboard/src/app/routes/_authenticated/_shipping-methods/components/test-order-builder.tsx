@@ -128,7 +128,6 @@ export function TestOrderBuilder({ onOrderLinesChange }: Readonly<TestOrderBuild
                             type="button"
                             size="icon"
                             onClick={() => removeLine(row.original.id)}
-                            className="h-8 w-8"
                             aria-label={t`Remove ${row.original.name}`}
                         >
                             <Trash2 className="h-4 w-4" />
