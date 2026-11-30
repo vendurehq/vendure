@@ -1,7 +1,7 @@
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useLingui } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
-import { Chip } from '@vendure-io/ui/components/molecules/chip';
+import { Chip, type ChipRemoveProps } from '@vendure-io/ui/components/molecules/chip';
 import { ConfirmDialog } from '@vendure-io/ui/components/molecules/confirm-dialog';
 import { Edit2 } from 'lucide-react';
 import { useState } from 'react';
@@ -39,14 +39,16 @@ export function ProductOptionGroupBadge({
     // Until the permissions load, the remove button keeps its place, disabled, so the
     // chips do not widen when it appears. It goes only if the permission is missing.
     const removeShown = canRemove || (onRemoved != null && !permissionsLoaded);
+    const removeProps: ChipRemoveProps = removeShown
+        ? { onRemove: () => setRemoveDialogOpen(true), removeLabel: t`Remove option group ${name}` }
+        : {};
 
     return (
         <>
             <Chip
                 variant="default"
                 className="text-xs"
-                onRemove={removeShown ? () => setRemoveDialogOpen(true) : undefined}
-                removeLabel={removeShown ? t`Remove option group ${name}` : undefined}
+                {...removeProps}
                 disabled={removeShown && (isPending || !canRemove)}
             >
                 {/* The name and the pencil are one link: a 12px pencil on its own sits too
