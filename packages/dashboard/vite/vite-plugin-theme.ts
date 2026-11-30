@@ -3,7 +3,6 @@ import {
     brand,
     darkShadows,
     darkTheme,
-    destructive,
     duration,
     easing,
     fontFamily,
@@ -11,17 +10,12 @@ import {
     fontSize,
     fontSizeLineHeight,
     fontWeight,
-    info,
     keyframes,
     letterSpacing,
     lightShadows,
     lightTheme,
-    neutral,
     radii,
-    success,
     textStyles,
-    viz,
-    warning,
 } from '@vendure-io/design-tokens';
 import path from 'node:path';
 import { Plugin } from 'vite';
@@ -88,32 +82,13 @@ const fontVariables: ThemeColors = Object.fromEntries(
     Object.entries(fontFamily).map(([key, value]) => [`font-${key}`, value]),
 );
 
-/**
- * The colour ramps (`--brand-500`, `--destructive-900`, `--viz-1`, …) and the
- * default `--radius`, as `@vendure-io/design-tokens/css/variables` declares
- * them. They are the same in light and dark. `@vendure-io/ui` reads them in
- * arbitrary values, e.g. the destructive button hover mixes toward
- * `--destructive-900` and the accent card border uses `--brand-500`. Without
- * them those declarations are invalid and the browser drops the colour.
- */
-const paletteVariables: ThemeColors = {
-    ...Object.fromEntries(
-        Object.entries({ brand, neutral, success, warning, destructive, info, viz }).flatMap(
-            ([range, steps]) => Object.entries(steps).map(([step, value]) => [`${range}-${step}`, value]),
-        ),
-    ),
-    radius: radii.md,
-};
-
 const dashboardLightExtensions: ThemeColors = {
-    ...paletteVariables,
     'dev-mode': brand[400],
     'dev-mode-foreground': brand[950],
     ...fontVariables,
 };
 
 const dashboardDarkExtensions: ThemeColors = {
-    ...paletteVariables,
     'dev-mode': brand[400],
     'dev-mode-foreground': brand[950],
     ...fontVariables,
@@ -200,7 +175,7 @@ function generateThemeInlineBlock(): string {
 
     // Type — the design-system scale, as in `@vendure-io/design-tokens/css/theme`.
     // `--text-*` and `--text-*--line-height` drive the `text-*` utilities
-    // (`text-sm` is 13px on a 20px line, not Tailwind's 14px).
+    // (`text-sm` is 14px on a 20px line, as in Tailwind).
     // `--font-<family>--font-feature-settings` turns on Inter's `cv11`, `ss01`
     // and `ss03` for the page and each `font-*` utility, and turns off Geist
     // Mono's ligatures. Weights and tracking match Tailwind's defaults today and
