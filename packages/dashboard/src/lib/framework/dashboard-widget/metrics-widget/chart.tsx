@@ -43,7 +43,7 @@ export function MetricsChart({
                             formatter={(value, name, item) => (
                                 <>
                                     <div
-                                        className="size-2.5 shrink-0 rounded-[2px] bg-(--color-bg)"
+                                        className="size-2.5 shrink-0 rounded-sm bg-(--color-bg)"
                                         style={{ '--color-bg': item.color } as CSSProperties}
                                     />
                                     <div className="flex flex-1 items-center justify-between gap-4 leading-none">

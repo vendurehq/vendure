@@ -36,6 +36,11 @@ export default [{
   },
   rules: {
     '@vendure-io/design/no-raw-colors': 'error',
+    // The theme resets Tailwind's own font size, radius and shadow steps, so a
+    // class outside the token scale draws nothing.
+    '@vendure-io/design/no-raw-font-sizes': 'error',
+    '@vendure-io/design/no-raw-radius': 'error',
+    '@vendure-io/design/no-raw-shadow': 'error',
     // A link row built by hand (a router Link or an anchor with its own hover
     // fill) misses the row height, focus ring and "opens" chevron of the design
     // system. Build the row with ListRow + ListRowLink, or DataTableRowLink in a
