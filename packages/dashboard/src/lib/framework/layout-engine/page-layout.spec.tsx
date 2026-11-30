@@ -668,4 +668,56 @@ describe('Page actions in the header bar', () => {
         slot.remove();
         host.remove();
     });
+
+    // OSS-1702 — while the next route loads, the hidden page's actions leave the header.
+    it('hides and unlinks the actions while the page is hidden by a loading route', async () => {
+        (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+        const slot = document.createElement('div');
+        const host = document.createElement('div');
+        document.body.append(slot, host);
+        const onSubmit = vi.fn();
+        const contextValue = {
+            settings: { devMode: false, displayUiExtensionPoints: false },
+        } as unknown as UserSettingsContextType;
+        const pending = new Promise<never>(() => undefined);
+        function NextPage(): React.ReactNode {
+            return React.use(pending);
+        }
+        const tree = (loading: boolean) => (
+            <I18nProvider i18n={i18n}>
+                <UserSettingsContext.Provider value={contextValue}>
+                    <PageActionsSlotContext.Provider value={slot}>
+                        <React.Suspense fallback={<div data-testid="pending" />}>
+                            <FormPage onSubmit={onSubmit} />
+                            {loading && <NextPage />}
+                        </React.Suspense>
+                    </PageActionsSlotContext.Provider>
+                </UserSettingsContext.Provider>
+            </I18nProvider>
+        );
+        const root = createRoot(host);
+        await act(async () => root.render(tree(false)));
+        const container = slot.querySelector<HTMLElement>('[data-slot="page-actions"]');
+        const button = slot.querySelector<HTMLButtonElement>('[data-testid="save"]');
+        expect(container?.style.display).toBe('');
+
+        await act(async () => root.render(tree(true)));
+        expect(host.querySelector('[data-testid="pending"]')).not.toBeNull();
+        expect(container?.style.display).toBe('none');
+        expect(container?.inert).toBe(true);
+        expect(button?.hasAttribute('form')).toBe(false);
+        await act(async () => {
+            button?.click();
+        });
+        expect(onSubmit).not.toHaveBeenCalled();
+
+        await act(async () => root.render(tree(false)));
+        expect(container?.style.display).toBe('');
+        expect(container?.inert).toBe(false);
+        expect(button?.getAttribute('form')).toBe(host.querySelector('form')?.id);
+
+        await act(async () => root.unmount());
+        slot.remove();
+        host.remove();
+    });
 });
