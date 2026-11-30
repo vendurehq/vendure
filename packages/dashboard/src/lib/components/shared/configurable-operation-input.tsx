@@ -98,9 +98,8 @@ export function ConfigurableOperationInput({
                         <div className="flex items-center shrink-0">
                             <Button
                                 variant="ghost"
-                                size="sm"
+                                size="icon"
                                 onClick={() => setExpanded(!expanded)}
-                                className="h-8 w-8 p-0 text-muted-foreground"
                                 aria-label={t`Edit as form`}
                                 aria-expanded={expanded}
                             >

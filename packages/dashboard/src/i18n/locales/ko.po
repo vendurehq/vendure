@@ -998,6 +998,10 @@ msgstr ""
 msgid "Run Test"
 msgstr "테스트 실행"
 
+#: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
+msgid "Shipping method"
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 #~ msgid "Tax rate: {taxRate}%"
 #~ msgstr "세율: {taxRate}%"
@@ -4810,6 +4814,10 @@ msgstr "배송 방법"
 #: src/lib/hooks/use-channel-availability-list.tsx
 msgid "Yes"
 msgstr "예"
+
+#: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
+msgid "Saved addresses"
+msgstr ""
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
