@@ -4,7 +4,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setNavMenuConfig } from '../../framework/nav-menu/nav-menu-extensions.js';
-import { createPlatformPromotionState } from '../../framework/platform-promotion/platform-promotion.fixture.js';
+import {
+    createPlatformPromotionState,
+    platformPromotionFixture,
+} from '../../framework/platform-promotion/platform-promotion.fixture.js';
+import { registerLockedNavigation } from '../../framework/platform-promotion/register-locked-navigation.js';
 import { buildDashboardUserContext } from '../../framework/user-context/dashboard-user-context.js';
 import { GeneratedBreadcrumbs } from './generated-breadcrumbs.js';
 
@@ -43,7 +47,7 @@ vi.mock('@/vdb/hooks/use-platform-promotion.js', () => ({
 }));
 
 vi.mock('@/vdb/components/platform-promotion/platform-promo.js', () => ({
-    LockedNavIcon: () => null,
+    LockedNavIcon: () => <span data-testid="locked-icon" />,
 }));
 
 vi.mock('@tanstack/react-router', () => ({
@@ -310,6 +314,20 @@ describe('GeneratedBreadcrumbs', () => {
             expect(options.map(option => option.textContent)).toEqual(['Facets', 'Items']);
             expect(options.map(option => option.getAttribute('href'))).toEqual(['/facets', '/items']);
             expect(options.map(option => option.getAttribute('aria-checked'))).toEqual(['false', 'true']);
+        });
+
+        it('marks a locked page in the menu with the lock icon', async () => {
+            const [navItem] = platformPromotionFixture.navItems.filter(item => item.promoted);
+            registerLockedNavigation({
+                ...platformPromotionFixture,
+                navItems: [{ ...navItem, sectionId: 'shop' }],
+            });
+            show('success', '/items', [{ path: '/items', label: 'Items' }]);
+
+            const options = await openMenu();
+            const locked = options.filter(option => option.querySelector('[data-testid="locked-icon"]'));
+
+            expect(locked.map(option => option.getAttribute('href'))).toEqual([navItem.url]);
         });
 
         it('closes the menu when the page changes', async () => {
