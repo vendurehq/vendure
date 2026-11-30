@@ -1,22 +1,15 @@
-import { createContext, useContext, useState } from 'react';
+import { useBulkActionMenu } from '@/vdb/hooks/use-bulk-action-menu.js';
+import { useState } from 'react';
 
 import { DropdownMenu, DropdownMenuContent } from '../ui/dropdown-menu.js';
-
-const BulkActionMenuContext = createContext<{ closedButMounted: boolean } | null>(null);
-
-/**
- * Whether the component renders inside a `BulkActionMenu`.
- */
-export function useIsInBulkActionMenu() {
-    return useContext(BulkActionMenuContext) !== null;
-}
+import { BulkActionMenuContext } from './bulk-action-menu-context.js';
 
 /**
  * The menu that holds bulk actions. A bulk action can render a dialog next to
  * its menu item, so the dialog is part of the menu popup in the React tree.
  * When an item is pressed, the menu closes but its popup stays mounted, so the
- * dialog the item opens stays open while the menu is gone. Items inside this
- * menu always close it (see `DataTableBulkActionItem`).
+ * dialog the item opens stays open while the menu is gone. An item that sets
+ * `closeOnClick={false}` keeps the menu open (see `DataTableBulkActionItem`).
  *
  * Use `BulkActionMenuContent` for its popup.
  */
@@ -55,7 +48,7 @@ export function BulkActionMenu({
  * items cannot be focused, clicked or read by a screen reader.
  */
 export function BulkActionMenuContent(props: React.ComponentProps<typeof DropdownMenuContent>) {
-    const closedButMounted = useContext(BulkActionMenuContext)?.closedButMounted ?? false;
+    const closedButMounted = useBulkActionMenu()?.closedButMounted ?? false;
     return <DropdownMenuContent {...props} inert={closedButMounted || undefined} />;
 }
 

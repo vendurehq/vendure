@@ -1,5 +1,8 @@
+import { PageBlockContext } from '@/vdb/framework/layout-engine/page-block-provider.js';
+import { PageContext } from '@/vdb/framework/layout-engine/page-provider.js';
 import { setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
+import { flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table';
 import userEvent from '@testing-library/user-event';
 import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -9,10 +12,15 @@ import { Dialog, DialogContent, DialogTitle } from '../ui/dialog.js';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '../ui/dropdown-menu.js';
 import { BulkActionMenu, BulkActionMenuContent } from './bulk-action-menu.js';
 import { DataTableBulkActionItem } from './data-table-bulk-action-item.js';
+import { useGeneratedColumns } from './use-generated-columns.js';
 
 vi.mock('@/vdb/hooks/use-permissions.js', () => ({
     usePermissions: () => ({ hasPermissions: () => true }),
 }));
+
+vi.mock('virtual:admin-api-schema', () => {
+    return import('../../framework/document-introspection/testing-utils.js').then(m => m.getMockSchemaInfo());
+});
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 // jsdom has no CSS.escape, which the design system's popup alignment uses.
@@ -23,13 +31,12 @@ globalThis.PointerEvent ??= class extends MouseEvent {} as typeof PointerEvent;
 
 const i18n = setupI18n({ locale: 'en', messages: { en: {} } });
 
-// A bulk action with its own dialog, as `AssignToChannelBulkAction` has. It asks
-// to keep the menu open, as the built-in actions did to keep their dialog alive.
+// A bulk action with its own dialog, as `AssignToChannelBulkAction` has.
 function OwnDialogAction() {
     const [open, setOpen] = useState(false);
     return (
         <>
-            <DataTableBulkActionItem label="Assign" closeOnClick={false} onClick={() => setOpen(true)} />
+            <DataTableBulkActionItem label="Assign" onClick={() => setOpen(true)} />
             <Dialog open={open} onOpenChange={setOpen}>
                 <DialogContent>
                     <DialogTitle>Assign dialog</DialogTitle>
@@ -51,6 +58,7 @@ function Items({ onDelete }: Readonly<{ onDelete: () => void }>) {
                 onClick={onDelete}
             />
             <OwnDialogAction />
+            <DataTableBulkActionItem label="Keep open" closeOnClick={false} onClick={() => undefined} />
         </>
     );
 }
@@ -183,6 +191,15 @@ describe('DataTableBulkActionItem in a BulkActionMenu', () => {
         expect(dialog()).toBeNull();
     });
 
+    it('keeps the menu open for an item with closeOnClick={false}', async () => {
+        const user = userEvent.setup();
+        await render(<BulkMenu onDelete={() => undefined} />);
+        await openMenuAndPress('Keep open', user);
+
+        expect(menu()?.hasAttribute('data-open')).toBe(true);
+        expect(menu()?.hasAttribute('inert')).toBe(false);
+    });
+
     it('opens the menu again after a dialog has closed', async () => {
         const user = userEvent.setup();
         await render(<BulkMenu onDelete={() => undefined} />);
@@ -206,5 +223,57 @@ describe('DataTableBulkActionItem outside a BulkActionMenu', () => {
 
         expect(dialog()).not.toBeNull();
         expect(menu()?.hasAttribute('data-open')).toBe(true);
+    });
+});
+
+// The row "…" menu of a list renders the same bulk actions as the bar.
+function RowMenuTable() {
+    const { columns } = useGeneratedColumns({
+        fields: [
+            { name: 'id', type: 'ID', nullable: false, list: false, isPaginatedList: false, isScalar: true },
+        ],
+        bulkActions: [{ component: OwnDialogAction }],
+        includeSelectionColumn: false,
+    });
+    const table = useReactTable({
+        data: [{ id: '1', name: 'Wooden Stool' }],
+        columns: columns as any,
+        getCoreRowModel: getCoreRowModel(),
+    });
+    return (
+        <>
+            {table
+                .getRowModel()
+                .rows.flatMap(row =>
+                    row
+                        .getVisibleCells()
+                        .map(cell => (
+                            <span key={cell.id}>
+                                {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                            </span>
+                        )),
+                )}
+        </>
+    );
+}
+
+describe('the row actions menu', () => {
+    it('closes when an item opens its dialog, and the dialog stays open', async () => {
+        const user = userEvent.setup();
+        await render(
+            <PageContext.Provider value={{ pageId: 'row-menu-test' }}>
+                <PageBlockContext.Provider value={{ blockId: 'row-menu-block', column: 'main' }}>
+                    <RowMenuTable />
+                </PageBlockContext.Provider>
+            </PageContext.Provider>,
+        );
+        await user.click(document.querySelector<HTMLElement>('[data-testid="dt-row-actions-trigger"]')!);
+        await settle();
+        await user.click(screenByRole('menuitem', 'Assign'));
+        await settle();
+
+        expect(dialog()).not.toBeNull();
+        expect(menu()?.hasAttribute('data-open')).toBe(false);
+        expect(menu()?.hasAttribute('inert')).toBe(true);
     });
 });
