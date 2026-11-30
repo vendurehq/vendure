@@ -196,7 +196,7 @@ function PageActions({ formId, children }: Readonly<{ formId?: string; children:
         );
     }
     return createPortal(
-        <div ref={containerRef} className="flex items-center" data-slot="page-actions">
+        <div ref={containerRef} className="flex shrink-0 items-center ps-0.5" data-slot="page-actions">
             {children}
         </div>,
         slot,
@@ -464,12 +464,18 @@ export function PageLayout({ children, className }: Readonly<PageLayoutProps>) {
             {isMobile ? (
                 <div className="space-y-4">{finalChildArray}</div>
             ) : (
-                <div className="grid grid-cols-1 gap-4 @3xl/layout:grid-cols-4">
+                // Main and side column at 14:5. At 1440px the side column is about 305px
+                // and the main column keeps the width it had at 3:1 with the wider gutter.
+                <div className="grid grid-cols-1 gap-4 @3xl/layout:grid-cols-[minmax(0,14fr)_minmax(0,5fr)]">
                     {fullWidthBlocks.length > 0 && (
-                        <div className="@md/layout:col-span-5 space-y-4">{fullWidthBlocks}</div>
+                        <div className="col-span-full space-y-4">{fullWidthBlocks}</div>
                     )}
-                    <div className="@3xl/layout:col-span-3 space-y-4">{mainBlocks}</div>
-                    <div className="@3xl/layout:col-span-1 space-y-4">{sideBlocks}</div>
+                    <div className="min-w-0 space-y-4" data-column="main">
+                        {mainBlocks}
+                    </div>
+                    <div className="min-w-0 space-y-4" data-column="side">
+                        {sideBlocks}
+                    </div>
                 </div>
             )}
         </div>

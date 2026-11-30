@@ -455,12 +455,12 @@ describe('PageLayout', () => {
         );
 
         expect(markup.match(/data-testid="platform-promotion-page-card"/g)).toHaveLength(1);
-        const sideColumn = markup.slice(markup.indexOf('@3xl/layout:col-span-1'));
+        const sideColumn = markup.slice(markup.indexOf('data-column="side"'));
         expect(sideColumn.indexOf('page-block-state')).toBeLessThan(
             sideColumn.indexOf('platform-promotion-page-card'),
         );
         expect(markup.indexOf('page-block-order-table')).toBeLessThan(
-            markup.indexOf('@3xl/layout:col-span-1'),
+            markup.indexOf('data-column="side"'),
         );
     });
 

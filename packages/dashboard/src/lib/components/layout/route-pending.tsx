@@ -7,9 +7,9 @@ import {
     DetailPageSkeletonBlocks,
     DetailPageSkeletonLayout,
 } from '@/vdb/framework/page/detail-page-skeleton.js';
+import { usePageActionsSlot } from '@/vdb/hooks/use-page-actions-slot.js';
 import { Trans } from '@lingui/react/macro';
 import { useMatch } from '@tanstack/react-router';
-import { usePageActionsSlot } from '@/vdb/hooks/use-page-actions-slot.js';
 import React from 'react';
 import { createPortal } from 'react-dom';
 
@@ -44,8 +44,10 @@ function PageSkeleton({
             </span>
             {pageActionsSlot &&
                 createPortal(
-                    // As high as a button: 34px.
-                    <Skeleton className={`h-8.5 ${actionWidth}`} aria-hidden="true" />,
+                    // As high as a button: 34px. Spaced from the toolbar items like the page actions.
+                    <div className="flex shrink-0 items-center ps-0.5" aria-hidden="true">
+                        <Skeleton className={`h-8.5 ${actionWidth}`} />
+                    </div>,
                     pageActionsSlot,
                 )}
             <div aria-hidden="true">{children}</div>
