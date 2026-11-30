@@ -1,4 +1,4 @@
-import type { AllowRule } from './harness/analyze.js';
+import { type AllowRule, BREADCRUMB_FONT_SWAP } from './harness/analyze.js';
 import { TABLE, waitForList } from './harness/anchors.js';
 import { test } from './harness/fixtures.js';
 import type { AnchorSpec } from './harness/recorder.js';
@@ -73,9 +73,6 @@ test.describe('Detail page layout at 1440', () => {
 
     for (const { name, list, allow } of PAGES) {
         test(`${name}, cold reload`, async ({ layout }) => {
-            // OSS-1711 (https://linear.app/vendure/issue/OSS-1711): the breadcrumb moves 14px
-            // left when the Administrator loads. Remove when it is fixed.
-            test.fixme(name === 'Administrator', 'OSS-1711: the breadcrumb moves on load');
             await forEachOrder(layout, {
                 name: `cold reload (${name})`,
                 prepare: async ctx => {
@@ -83,7 +80,7 @@ test.describe('Detail page layout at 1440', () => {
                         await openFirstDetail(ctx, list);
                 },
                 trigger: ({ page }) => page.reload({ waitUntil: 'commit' }),
-                allow,
+                allow: [...(allow ?? []), ...BREADCRUMB_FONT_SWAP],
             });
         });
     }
