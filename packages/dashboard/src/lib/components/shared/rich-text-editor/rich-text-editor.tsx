@@ -33,9 +33,9 @@ const extensions = [
         link: {
             openOnClick: false,
             HTMLAttributes: {
-                // The TextLink default look; the style block below applies it to
-                // links saved with older classes too
-                class: 'cursor-pointer text-primary underline decoration-brand-indicator decoration-1 underline-offset-4 transition-colors duration-quick ease-soft hover:text-brand-text hover:decoration-brand-text',
+                // This class is written into the saved HTML, so it stays unchanged.
+                // The visible look comes from the `a` rule in the style block below.
+                class: 'text-brand underline underline-offset-2 cursor-pointer hover:text-brand/80',
             },
             validate: href => /^https?:\/\//.test(href),
         },
