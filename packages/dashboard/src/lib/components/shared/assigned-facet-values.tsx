@@ -1,7 +1,7 @@
 import { api } from '@/vdb/graphql/api.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
 import { useLingui } from '@lingui/react/macro';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useDebounce } from '@uidotdev/usehooks';
 import { MultiSelect } from '@vendure-io/ui/components/molecules/multi-select';
 import { useState } from 'react';
@@ -95,6 +95,8 @@ export function AssignedFacetValues({
         queryKey: ['assignedFacetValues', debouncedSearch],
         queryFn: () => searchFacetValues(debouncedSearch),
         enabled: canUpdate,
+        // The previous results stay in the list while a search loads.
+        placeholderData: keepPreviousData,
     });
 
     return (
