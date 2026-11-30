@@ -13,6 +13,7 @@ import {
     DashboardToolbarItemDefinition,
     ToolbarItemPosition,
 } from '@/vdb/framework/extension-api/types/toolbar.js';
+import { PageActionsSlotContext } from '@/vdb/framework/layout-engine/page-actions-slot-context.js';
 import { getToolbarItemRegistry } from '@/vdb/framework/toolbar/toolbar-extensions.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { formatShortcut } from '@/vdb/keyboard-shortcut.js';
@@ -147,36 +148,41 @@ function ToolbarItems() {
 }
 
 export function AppLayout() {
+    // The header bar element that `Page` renders the page actions into.
+    const [pageActionsSlot, setPageActionsSlot] = React.useState<HTMLElement | null>(null);
     return (
         <SidebarProvider className="h-svh">
             <CommandPaletteProvider>
                 <AppSidebar />
                 <SidebarInset render={<div />} className="overflow-hidden">
-                    <AppShellHeader>
-                        <div className="flex items-center justify-start gap-1.5 min-w-0 overflow-hidden -m-1 p-1">
-                            <Tooltip>
-                                <TooltipTrigger render={<SidebarTrigger className="-ml-1 shrink-0" />} />
-                                <TooltipContent>
-                                    Toggle sidebar <Kbd className="ms-2">{formatShortcut('mod+B')}</Kbd>
-                                </TooltipContent>
-                            </Tooltip>
-                            <Separator
-                                orientation="vertical"
-                                className="me-2 shrink-0 data-vertical:h-4 data-vertical:self-center"
-                            />
-                            <GeneratedBreadcrumbs />
-                        </div>
-                        <div className="ms-auto flex items-center justify-end gap-2 shrink-0">
-                            <ToolbarItems />
-                        </div>
-                    </AppShellHeader>
-                    <AppShellMain>
-                        <div className={pageFrameClassName}>
-                            <CustomProviders location={'layout'}>
-                                <Outlet />
-                            </CustomProviders>
-                        </div>
-                    </AppShellMain>
+                    <PageActionsSlotContext.Provider value={pageActionsSlot}>
+                        <AppShellHeader>
+                            <div className="flex items-center justify-start gap-1.5 min-w-0 overflow-hidden -m-1 p-1">
+                                <Tooltip>
+                                    <TooltipTrigger render={<SidebarTrigger className="-ml-1 shrink-0" />} />
+                                    <TooltipContent>
+                                        Toggle sidebar <Kbd className="ms-2">{formatShortcut('mod+B')}</Kbd>
+                                    </TooltipContent>
+                                </Tooltip>
+                                <Separator
+                                    orientation="vertical"
+                                    className="me-2 shrink-0 data-vertical:h-4 data-vertical:self-center"
+                                />
+                                <GeneratedBreadcrumbs />
+                            </div>
+                            <div className="ms-auto flex items-center justify-end gap-2 shrink-0">
+                                <ToolbarItems />
+                                <div ref={setPageActionsSlot} className="contents" />
+                            </div>
+                        </AppShellHeader>
+                        <AppShellMain>
+                            <div className={pageFrameClassName}>
+                                <CustomProviders location={'layout'}>
+                                    <Outlet />
+                                </CustomProviders>
+                            </div>
+                        </AppShellMain>
+                    </PageActionsSlotContext.Provider>
                 </SidebarInset>
             </CommandPaletteProvider>
         </SidebarProvider>
