@@ -4,8 +4,8 @@ import { summate } from '@vendure/common/lib/shared-utils';
 import { Column, Entity, Index, ManyToOne } from 'typeorm';
 
 import { Calculated } from '../../common/calculated-decorator';
+import { surchargePriceValues } from '../../common/order-pricing/price-arithmetic';
 import { roundMoney } from '../../common/round-money';
-import { convertTaxBasis } from '../../common/tax-utils';
 import { VendureEntity } from '../base/base.entity';
 import { Money } from '../money.decorator';
 import { OrderModification } from '../order-modification/order-modification.entity';
@@ -57,16 +57,12 @@ export class Surcharge extends VendureEntity {
 
     @Calculated()
     get price(): number {
-        return roundMoney(
-            this.listPriceIncludesTax ? this.fromListPriceBasis(this.listPrice, false) : this.listPrice,
-        );
+        return surchargePriceValues(this).price;
     }
 
     @Calculated()
     get priceWithTax(): number {
-        return roundMoney(
-            this.listPriceIncludesTax ? this.listPrice : this.fromListPriceBasis(this.listPrice, true),
-        );
+        return surchargePriceValues(this).priceWithTax;
     }
 
     /**
@@ -78,10 +74,6 @@ export class Surcharge extends VendureEntity {
      */
     getTaxableTotal(): number {
         return roundMoney(this.listPrice);
-    }
-
-    private fromListPriceBasis(value: number, withTax: boolean): number {
-        return convertTaxBasis(value, withTax, this.taxLines, this.taxRate);
     }
 
     @Calculated()
