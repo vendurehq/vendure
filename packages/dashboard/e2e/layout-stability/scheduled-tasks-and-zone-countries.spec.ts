@@ -1,4 +1,4 @@
-import type { AllowRule } from './harness/analyze.js';
+import { BREADCRUMB_FONT_SWAP } from './harness/analyze.js';
 import { LIST_PAGE_ANCHORS, TABLE, waitForList } from './harness/anchors.js';
 import { test } from './harness/fixtures.js';
 import { forEachOrder, type LayoutContext, settle } from './harness/scenario.js';
@@ -8,14 +8,6 @@ import { forEachOrder, type LayoutContext, settle } from './harness/scenario.js'
  * while they load: skeleton rows first, then the rows in the same place. See
  * ../README.md#layout-stability.
  */
-
-/**
- * Inter loads with `font-display: swap`. On a cold reload it can arrive after the
- * first paint, and the breadcrumb text then redraws a few pixels wider. That is
- * the app's font loading, not the table. A shift excused here has only
- * breadcrumb nodes as its sources.
- */
-const BREADCRUMB_FONT_SWAP: AllowRule[] = [{ node: /nav\[data-slot="breadcrumb"\]/ }];
 
 async function openScheduledTasks(ctx: LayoutContext) {
     await ctx.page.goto('/scheduled-tasks');
