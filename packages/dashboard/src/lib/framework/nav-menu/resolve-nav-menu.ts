@@ -111,6 +111,29 @@ export function resolveNavMenu(
         });
 }
 
+/** The entries `isLast` matches moved to the end. Each part keeps its order. */
+export function movedToEnd<T>(entries: T[], isLast: (entry: T) => boolean): T[] {
+    return [...entries.filter(entry => !isLast(entry)), ...entries.filter(isLast)];
+}
+
+/**
+ * @description
+ * Moves the locked entries behind the ones the administrator can open: a locked item behind
+ * the other items of its section, and a section whose items are all locked behind the other
+ * entries. Callers partition by `placement` afterwards, so this holds within each placement.
+ */
+export function lockedEntriesLast(
+    menu: Array<NavMenuSection | NavMenuItem>,
+    isLocked: (item: NavMenuItem) => boolean,
+): Array<NavMenuSection | NavMenuItem> {
+    const sections = menu.map(entry =>
+        'items' in entry ? { ...entry, items: movedToEnd(entry.items ?? [], isLocked) } : entry,
+    );
+    return movedToEnd(sections, entry =>
+        'url' in entry ? isLocked(entry) : !!entry.items?.length && entry.items.every(isLocked),
+    );
+}
+
 /**
  * @description
  * The ids of the entries in a resolved menu: each section, and each item as
