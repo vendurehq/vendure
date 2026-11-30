@@ -17,6 +17,22 @@ export {
 } from './v4_0_customer_identity_scopes';
 export { EntityIdForeignKeyMigrationResult, prepareEntityIdForeignKeys } from './v4_0_entity_id_foreign_keys';
 export {
+    BackfillOrderInput,
+    BackfillOrderResult,
+    OrderPricingBackfillOptions,
+    OrderPricingBackfillPreview,
+    OrderPricingBackfillResult,
+    backfillOrderPricingSnapshot,
+    backfillOrderSnapshot,
+    previewOrderPricingBackfill,
+} from './v4_0_order_pricing_snapshot';
+export {
+    OrderPricingSnapshotColumn,
+    OrderPricingSnapshotColumnKind,
+    V4_ORDER_PRICING_SNAPSHOT_COLUMNS,
+    v4PricingSnapshotColumns,
+} from './v4_0_order_pricing_snapshot_columns';
+export {
     OutOfStockThresholdMigrationResult,
     migrateOutOfStockThresholdToChannels,
 } from './v4_0_out_of_stock_threshold';
