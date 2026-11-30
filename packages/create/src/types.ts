@@ -1,9 +1,9 @@
+import type { StorefrontId } from './storefront-starters.js';
 import type {
     CreateRecordPackageManager,
     CreateRecordPreset,
     CreateRecordScenario,
 } from '@vendure/common/lib/create-record';
-import type { StorefrontId } from './storefront-starters.js';
 
 export type PackageManager = CreateRecordPackageManager;
 
