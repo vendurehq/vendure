@@ -1,6 +1,7 @@
 import { DetailPageButton } from '@/vdb/components/shared/detail-page-button.js';
 import { OrderStateLabel } from '@/vdb/components/shared/table-cell/order-table-cell-components.js';
 import { Badge } from '@/vdb/components/ui/badge.js';
+import { Skeleton } from '@/vdb/components/ui/skeleton.js';
 import { api } from '@/vdb/graphql/api.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useQuery } from '@tanstack/react-query';
@@ -21,9 +22,9 @@ export function SellerOrdersCard({ orderId }: Readonly<SellerOrdersCardProps>) {
 
     if (isLoading) {
         return (
-            <div className="animate-pulse space-y-2">
+            <div className="space-y-2">
                 {Array.from({ length: 2 }).map((_, i) => (
-                    <div key={i} className="h-16 bg-muted rounded-md" />
+                    <Skeleton key={i} className="h-16" />
                 ))}
             </div>
         );
