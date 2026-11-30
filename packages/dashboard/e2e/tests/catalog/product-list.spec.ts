@@ -106,7 +106,7 @@ test.describe('Product List', () => {
             await page.getByTestId('dt-add-filter-trigger').click();
             await page.getByRole('menuitem', { name: 'Facet values' }).click();
             // The filter has no chip until it has a value: its popup opens from the Filter menu.
-            const facetFilterButton = page.getByRole('button', { name: /^Facet values/ });
+            const facetFilterButton = page.locator('[data-slot="chip-edit"]', { hasText: 'Facet values' });
 
             // The popover should open showing facets in browse mode
             const popover = page.locator('[data-slot="combobox-content"]');
@@ -154,7 +154,7 @@ test.describe('Product List', () => {
             // Launch the facet filter from the unified Filter menu and select a value
             await page.getByTestId('dt-add-filter-trigger').click();
             await page.getByRole('menuitem', { name: 'Facet values' }).click();
-            const facetFilterButton = page.getByRole('button', { name: /^Facet values/ });
+            const facetFilterButton = page.locator('[data-slot="chip-edit"]', { hasText: 'Facet values' });
 
             const popover = page.locator('[data-slot="combobox-content"]');
             await expect(popover).toBeVisible({ timeout: 5_000 });
@@ -178,7 +178,7 @@ test.describe('Product List', () => {
             await lp.expectLoaded();
 
             // After reload, the filter button should still show the facet value name
-            const reloadedButton = page.getByRole('button', { name: /Facet values/ });
+            const reloadedButton = page.locator('[data-slot="chip-edit"]', { hasText: 'Facet values' });
             await expect(reloadedButton).toContainText('electronics');
             // Ensure it does NOT show a numeric ID instead of the name
             await expect(reloadedButton).not.toContainText(/^\d+$/);
@@ -195,7 +195,7 @@ test.describe('Product List', () => {
             // Launch the facet filter from the unified Filter menu and select a value
             await page.getByTestId('dt-add-filter-trigger').click();
             await page.getByRole('menuitem', { name: 'Facet values' }).click();
-            const facetFilterButton = page.getByRole('button', { name: /^Facet values/ });
+            const facetFilterButton = page.locator('[data-slot="chip-edit"]', { hasText: 'Facet values' });
 
             const popover = page.locator('[data-slot="combobox-content"]');
             await expect(popover).toBeVisible({ timeout: 5_000 });
@@ -215,7 +215,7 @@ test.describe('Product List', () => {
             // Click "Clear filters"
             await Promise.all([
                 page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
-                popover.getByRole('option', { name: 'Clear filters' }).click(),
+                popover.getByRole('button', { name: 'Clear filters' }).click(),
             ]);
 
             // The list should now show all products again
