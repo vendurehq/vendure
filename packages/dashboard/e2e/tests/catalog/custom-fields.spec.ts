@@ -837,10 +837,12 @@ test.describe('Form error summary', () => {
 
         // Leave and re-enter: the cached product renders first, then the stale query refetches.
         // Suspense queries count as fresh for their first second, so wait that out on the list.
+        // The "Products" crumb is a menu of the section's pages
         await page
             .getByRole('navigation', { name: 'breadcrumb' })
-            .getByRole('link', { name: 'Products' })
+            .getByRole('button', { name: /Products/ })
             .click();
+        await page.getByRole('menuitemradio', { name: 'Products', exact: true }).click();
         const lp = listPage(page);
         await lp.expectLoaded();
         await lp.search('Laptop');

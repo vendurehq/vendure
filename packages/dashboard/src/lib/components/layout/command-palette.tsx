@@ -168,6 +168,7 @@ function CommandPaletteBody({ onDone }: Readonly<{ onDone: () => void }>) {
                 extensionItems: extensionsLoaded ? getCommandPaletteItems() : [],
                 hasPermissions,
                 sectionTitles: new Map(sections.map(section => [section.id, section.title])),
+                isLocked: item => !!getLockedNavItemCapability(item),
             }),
         [resolved, extensionsLoaded, hasPermissions, sections],
     );

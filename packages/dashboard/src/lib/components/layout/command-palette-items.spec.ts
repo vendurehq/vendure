@@ -182,3 +182,37 @@ describe('buildCommandPaletteGroups with extension entries', () => {
         expect(groups[0].items).toHaveLength(1);
     });
 });
+
+// OSS-1698
+describe('buildCommandPaletteGroups with locked pages', () => {
+    const page = (id: string) => ({ id, title: id, url: `/${id}` });
+    const menu = [
+        {
+            id: 'customers',
+            title: 'Customers',
+            placement: 'top' as const,
+            items: [page('locked-companies'), page('customers')],
+        },
+        { id: 'quotes', title: 'Quotes', placement: 'top' as const, items: [page('locked-quotes')] },
+        { id: 'settings', title: 'Settings', placement: 'bottom' as const, items: [page('channels')] },
+    ];
+    const groups = buildCommandPaletteGroups(menu, {
+        isLocked: item => item.id.startsWith('locked'),
+        extensionItems: [
+            { id: 'sync', title: 'Sync', group: 'customers', url: '/sync' },
+            { id: 'tool', title: 'Tool', group: 'tools', url: '/tool' },
+        ],
+    });
+
+    it('lists the groups of only locked pages after all other groups', () => {
+        expect(groups.map(group => group.id)).toEqual(['customers', 'settings', 'tools', 'quotes']);
+    });
+
+    it('lists a locked page after the other rows of its group', () => {
+        expect(groups[0].items.map(item => item.id)).toEqual([
+            'customers',
+            'extension:sync',
+            'locked-companies',
+        ]);
+    });
+});

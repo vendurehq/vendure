@@ -17,6 +17,10 @@ globalRegistry.register('platformGrantedCapabilities', {
  * this set. The License Guard Dashboard extension calls this function. Each call
  * replaces the earlier set.
  *
+ * In the sidebar, a locked item comes after the other items of its section, and a section
+ * of only locked items comes after the other sections of its part of the sidebar. The
+ * command palette lists locked pages last.
+ *
  * The Dashboard applies these rules:
  *
  * - The Vendure config has no `LicenseGuardPlugin`: the granted set is empty, and the
