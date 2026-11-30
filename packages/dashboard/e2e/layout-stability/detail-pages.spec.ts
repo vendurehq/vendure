@@ -36,11 +36,12 @@ const tableRowsArrive = (operation: string): AllowRule => ({
 });
 
 /**
- * The detail pages to check, each opened from the first row of its list, with
- * the moves that belong to other components. The Collection page has its own
- * spec (collection-detail.spec.ts).
+ * The detail pages to check, each opened from the first row of its list or at
+ * its own path, with the moves that belong to other components. The Collection
+ * page has its own spec (collection-detail.spec.ts). The Asset page is left out:
+ * the e2e data has no assets.
  */
-const PAGES: Array<{ name: string; list: string; allow?: AllowRule[] }> = [
+const PAGES: Array<{ name: string; list?: string; path?: string; allow?: AllowRule[] }> = [
     {
         name: 'Product',
         list: '/products',
@@ -52,6 +53,8 @@ const PAGES: Array<{ name: string; list: string; allow?: AllowRule[] }> = [
     { name: 'Facet', list: '/facets', allow: [tableRowsArrive('FacetValueList')] },
     { name: 'Customer', list: '/customers' },
     { name: 'Administrator', list: '/administrators' },
+    // OSS-1710 — the profile picture is in the main column.
+    { name: 'Profile', path: '/profile' },
 ];
 
 async function openFirstDetail(ctx: LayoutContext, list: string) {
@@ -59,6 +62,12 @@ async function openFirstDetail(ctx: LayoutContext, list: string) {
     await waitForList(ctx.page);
     await ctx.page.locator(`${TABLE} [data-slot="data-table-row-link"]`).first().click();
     await ctx.page.waitForURL(url => url.pathname.split('/').filter(Boolean).length > 1);
+    await ctx.page.getByTestId('page-heading').waitFor();
+    await settle(ctx);
+}
+
+async function openDetail(ctx: LayoutContext, path: string) {
+    await ctx.page.goto(path);
     await ctx.page.getByTestId('page-heading').waitFor();
     await settle(ctx);
 }
@@ -71,7 +80,7 @@ test.describe('Detail page layout at 1440', () => {
     });
     test.describe.configure({ timeout: 300_000 });
 
-    for (const { name, list, allow } of PAGES) {
+    for (const { name, list, path, allow } of PAGES) {
         test(`${name}, cold reload`, async ({ layout }) => {
             // OSS-1711 (https://linear.app/vendure/issue/OSS-1711): the breadcrumb moves 14px
             // left when the Administrator loads. Remove when it is fixed.
@@ -79,8 +88,9 @@ test.describe('Detail page layout at 1440', () => {
             await forEachOrder(layout, {
                 name: `cold reload (${name})`,
                 prepare: async ctx => {
-                    if (!new URL(ctx.page.url()).pathname.startsWith(`${list}/`))
-                        await openFirstDetail(ctx, list);
+                    const { pathname } = new URL(ctx.page.url());
+                    if (path && !pathname.endsWith(path)) await openDetail(ctx, path);
+                    if (list && !pathname.startsWith(`${list}/`)) await openFirstDetail(ctx, list);
                 },
                 trigger: ({ page }) => page.reload({ waitUntil: 'commit' }),
                 allow,
