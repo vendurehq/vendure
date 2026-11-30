@@ -126,8 +126,7 @@ export const DataTableViewsTabs: React.FC = () => {
                     </span>
                     <Button
                         variant="secondary"
-                        size="sm"
-                        className="h-6 px-2 text-xs font-medium"
+                        size="xs"
                         onClick={() => setSaveDialogOpen(true)}
                     >
                         <Trans>Save</Trans>
@@ -140,7 +139,6 @@ export const DataTableViewsTabs: React.FC = () => {
                         <Button
                             variant="ghost"
                             size="icon-sm"
-                            className="text-muted-foreground"
                             aria-label={t`View options`}
                         />
                     }
