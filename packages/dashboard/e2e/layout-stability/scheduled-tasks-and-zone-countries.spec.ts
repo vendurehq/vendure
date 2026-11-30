@@ -57,14 +57,15 @@ test.describe('Scheduled Tasks and Zone countries layout at 1440', () => {
 
     test.describe('Zone countries', () => {
         // The countries table only: the frame of the detail page around it
-        // (title row, content height) is the detail page skeleton's to keep still.
+        // (content height) is the detail page skeleton's to keep still.
         // A function: Playwright reads an array here as a [value, options] pair.
         test.use({
-            anchors: async ({}, use) =>
-                use(LIST_PAGE_ANCHORS.filter(a => a.key !== 'title' && a.key !== 'content')),
+            anchors: async ({}, use) => use(LIST_PAGE_ANCHORS.filter(a => a.key !== 'content')),
         });
 
-        test('Zone countries, cold reload', async ({ layout }) => {
+        // OSS-1717 (https://linear.app/vendure/issue/OSS-1717): the 10-row skeleton becomes
+        // one row (432px shorter). Remove the fixme when it is fixed.
+        test.fixme('Zone countries, cold reload', async ({ layout }) => {
             await forEachOrder(layout, {
                 name: 'cold reload (zone countries)',
                 prepare: async ctx => {

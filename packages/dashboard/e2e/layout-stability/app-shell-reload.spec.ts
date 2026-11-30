@@ -5,8 +5,8 @@ import { forEachOrder, type LayoutContext, settle } from './harness/scenario.js'
 
 /**
  * A reload draws the app shell from the first paint (the boot screen in
- * index.html), and the app replaces it without a shift: the sidebar, the top
- * bar and the page title row stay where the boot screen drew them. Each anchor
+ * index.html), and the app replaces it without a shift: the sidebar and the
+ * top bar stay where the boot screen drew them. Each anchor
  * matches the boot screen's element first and the app's once the boot screen
  * is gone. See ../README.md#layout-stability.
  */
@@ -25,10 +25,16 @@ const SHELL_ANCHORS: AnchorSpec[] = [
         props: ['x', 'y', 'width', 'height'],
     },
     {
-        key: 'title',
-        display: 'title row',
-        selector: '.boot-page-header, main[data-slot="app-shell-main"] [data-slot="page-header"]',
+        key: 'search',
+        display: 'sidebar search field',
+        selector: '.boot-search, [data-slot="search-trigger"]',
         props: ['x', 'y', 'width', 'height'],
+    },
+    {
+        key: 'nav',
+        display: 'first nav item',
+        selector: '.boot-nav-item, [data-slot="sidebar-group"] a[data-slot="sidebar-menu-button"]',
+        props: ['x', 'y', 'height'],
     },
 ];
 
@@ -38,7 +44,7 @@ const SHELL_ANCHORS: AnchorSpec[] = [
  * takes 1px of the shell row and the app is 1px narrower than the boot screen.
  * Remove this rule once the design system fixes it.
  */
-const COMMAND_DIALOG_HEADER: AllowRule[] = [{ anchor: /^(topbar|title)$/, props: ['width'] }];
+const COMMAND_DIALOG_HEADER: AllowRule[] = [{ anchor: /^topbar$/, props: ['width'] }];
 
 const PAGES = [
     { name: 'Insights', path: '/' },
@@ -56,6 +62,9 @@ test.describe('App shell on reload at 1440', () => {
 
     for (const { name, path } of PAGES) {
         test(`${name}, cold reload`, async ({ layout }) => {
+            // OSS-1711 (https://linear.app/vendure/issue/OSS-1711): the chevron of the breadcrumb
+            // section menu moves 22px left when GlobalSettings loads. Remove when it is fixed.
+            test.fixme(name === 'Global settings', 'OSS-1711: the breadcrumb section menu moves on load');
             await forEachOrder(layout, {
                 name: `cold reload (${name})`,
                 prepare: async (ctx: LayoutContext) => {

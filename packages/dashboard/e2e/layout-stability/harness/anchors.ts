@@ -5,14 +5,8 @@ import type { AnchorSpec } from './recorder.js';
 /** The DataTable of a list page. */
 export const TABLE = '[data-slot="data-table"]';
 
-/** The anchors of a list page: title row, toolbar, header cells, first and last row, footer, content height. */
+/** The anchors of a list page: toolbar, header cells, first and last row, footer, content height. */
 export const LIST_PAGE_ANCHORS: AnchorSpec[] = [
-    {
-        key: 'title',
-        display: 'title row',
-        selector: '[data-slot="page-header"]',
-        props: ['x', 'y', 'width', 'height'],
-    },
     {
         key: 'toolbar',
         display: 'toolbar',

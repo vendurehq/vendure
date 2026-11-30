@@ -1,5 +1,3 @@
-import { registerAlert } from '@/vdb/framework/alert/alert-extensions.js';
-import { searchIndexBufferAlert } from '@/vdb/framework/alert/search-index-buffer-alert/search-index-buffer-alert.js';
 import { setNavMenuConfig } from '@/vdb/framework/nav-menu/nav-menu-extensions.js';
 import { BUILT_IN_NAV_ITEM_IDS, BUILT_IN_NAV_SECTION_IDS } from '@/vdb/framework/nav-menu/nav-menu-ids.js';
 import { ChartLine, Percent, Settings2, ShoppingBag, Tags, Terminal, Users } from 'lucide-react';
@@ -26,10 +24,10 @@ export function registerDefaults() {
             },
             {
                 id: BUILT_IN_NAV_SECTION_IDS.Catalog,
-                title: /* i18n*/ 'Catalog',
+                title: /* i18n*/ 'Products',
                 icon: Tags,
                 placement: 'top',
-                order: 200,
+                order: 400,
                 items: [
                     {
                         id: BUILT_IN_NAV_ITEM_IDS.Products,
@@ -79,10 +77,10 @@ export function registerDefaults() {
             },
             {
                 id: BUILT_IN_NAV_SECTION_IDS.Sales,
-                title: /* i18n*/ 'Sales',
+                title: /* i18n*/ 'Orders',
                 icon: ShoppingBag,
                 placement: 'top',
-                order: 300,
+                order: 200,
                 items: [
                     {
                         id: BUILT_IN_NAV_ITEM_IDS.Orders,
@@ -99,7 +97,7 @@ export function registerDefaults() {
                 title: /* i18n*/ 'Customers',
                 icon: Users,
                 placement: 'top',
-                order: 400,
+                order: 300,
                 items: [
                     {
                         id: BUILT_IN_NAV_ITEM_IDS.Customers,
@@ -326,6 +324,4 @@ export function registerDefaults() {
         minSize: { w: 3, h: 4 },
         requiresPermissions: ['ReadCustomer'],
     });
-
-    registerAlert(searchIndexBufferAlert);
 }

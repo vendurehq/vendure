@@ -1,4 +1,5 @@
 import { MoneyInput } from '@/vdb/components/data-input/money-input.js';
+import { FieldError } from '@/vdb/components/ui/field.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
 import { useChannel } from '@/vdb/hooks/use-channel.js';
@@ -121,7 +122,7 @@ export function DataTableNumberFilter({
                         renderInput(value, setValue, 'Enter value...')
                     ))}
             </div>
-            {error && <p className="text-sm text-destructive">{error}</p>}
+            {error && <FieldError>{error}</FieldError>}
         </div>
     );
 }

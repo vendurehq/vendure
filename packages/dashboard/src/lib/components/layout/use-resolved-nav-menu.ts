@@ -4,6 +4,7 @@ import {
     rememberNavEntries,
 } from '@/vdb/framework/nav-menu/remembered-nav-menu.js';
 import {
+    lockedEntriesLast,
     navMenuEntryIds,
     rememberedNavMenu,
     resolveNavMenu,
@@ -16,8 +17,8 @@ import * as React from 'react';
 
 /**
  * The navigation entries the current administrator sees: permissions, `isVisible`
- * predicates and locked Platform items applied. The sidebar and the command palette
- * both read it, so they always list the same pages.
+ * predicates and locked Platform items applied, with the locked entries last. The sidebar
+ * and the command palette both read it, so they always list the same pages.
  */
 export function useResolvedNavMenu(allItems: Array<NavMenuSection | NavMenuItem>) {
     const platformPromotion = usePlatformPromotion();
@@ -74,8 +75,14 @@ export function useResolvedNavMenu(allItems: Array<NavMenuSection | NavMenuItem>
         if (settled) rememberNavEntries(navMenuEntryIds(resolved));
     }, [settled, resolved]);
 
+    // Sorted here, not at registration: a capability can be granted after the first render.
+    // A locked item which is still in the menu is one the Dashboard shows as locked.
     return React.useMemo(
-        () => (settled || !remembered ? resolved : rememberedNavMenu({ sections: items }, remembered)),
+        () =>
+            lockedEntriesLast(
+                settled || !remembered ? resolved : rememberedNavMenu({ sections: items }, remembered),
+                item => !!getLockedNavItemCapability(item),
+            ),
         [settled, remembered, resolved, items],
     );
 }

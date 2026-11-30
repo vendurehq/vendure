@@ -19,13 +19,15 @@ import { Skeleton } from '@/vdb/components/ui/skeleton.js';
 import { useCustomFieldConfig } from '@/vdb/hooks/use-custom-field-config.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useIsMobile } from '@/vdb/hooks/use-mobile.js';
+import { usePageActionsSlot } from '@/vdb/hooks/use-page-actions-slot.js';
 import { usePage } from '@/vdb/hooks/use-page.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { usePlatformPromotion } from '@/vdb/hooks/use-platform-promotion.js';
 import { useIsServerConfigLoaded } from '@/vdb/hooks/use-server-config.js';
 import { cn } from '@/vdb/lib/utils.js';
 import { MoreHorizontalIcon } from 'lucide-react';
-import React, { ComponentProps, useMemo } from 'react';
+import React, { ComponentProps, useId, useLayoutEffect, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Control, UseFormReturn } from 'react-hook-form';
 
 import { ActionBarItemPosition, DashboardActionBarItem } from '../extension-api/types/layout.js';
@@ -117,6 +119,7 @@ export interface PageProps extends ComponentProps<'div'> {
  */
 export function Page({ children, pageId, entity, form, submitHandler, ...props }: Readonly<PageProps>) {
     const childArray = React.Children.toArray(children);
+    const formId = useId();
 
     const pageTitle = childArray.find(child => isOfType(child, PageTitle));
     const pageActionBar = childArray.find(child => isOfType(child, PageActionBar));
@@ -125,11 +128,13 @@ export function Page({ children, pageId, entity, form, submitHandler, ...props }
         child => !isOfType(child, PageTitle) && !isOfType(child, PageActionBar),
     );
 
+    // The last breadcrumb names the page, so the title is only for screen readers.
+    // The page actions go to the header bar.
     const pageHeader = (
-        <PageHeader className="items-center">
-            <PageHeaderContent>{pageTitle ?? <div />}</PageHeaderContent>
-            {pageActionBar && <PageHeaderActions>{pageActionBar}</PageHeaderActions>}
-        </PageHeader>
+        <>
+            {pageTitle}
+            {pageActionBar && <PageActions formId={form ? formId : undefined}>{pageActionBar}</PageActions>}
+        </>
     );
 
     return (
@@ -138,6 +143,7 @@ export function Page({ children, pageId, entity, form, submitHandler, ...props }
                 pageHeader={pageHeader}
                 pageContent={pageContent}
                 form={form}
+                formId={formId}
                 submitHandler={submitHandler}
                 {...props}
             />
@@ -145,16 +151,96 @@ export function Page({ children, pageId, entity, form, submitHandler, ...props }
     );
 }
 
+/**
+ * Renders the page actions at the right end of the header bar, through a portal so
+ * that they keep the page and form context. Outside `AppLayout` there is no header
+ * bar slot, and the actions stay in a row above the content.
+ *
+ * In the header bar the actions are outside the page `<form>` in the DOM. Every
+ * submit button among them gets the form's id in its `form` attribute, so it still
+ * submits the form, and Enter in a field still finds it as the form's submit button.
+ */
+function PageActions({ formId, children }: Readonly<{ formId?: string; children: React.ReactNode }>) {
+    const slot = usePageActionsSlot();
+    const containerRef = useRef<HTMLDivElement>(null);
+
+    useLayoutEffect(() => {
+        const container = containerRef.current;
+        if (!slot || !formId || !container) {
+            return;
+        }
+        const linked = new Set<HTMLButtonElement>();
+        const linkSubmitButtons = () => {
+            for (const button of Array.from(container.querySelectorAll('button'))) {
+                if (button.type === 'submit' && !button.hasAttribute('form')) {
+                    button.setAttribute('form', formId);
+                    linked.add(button);
+                }
+            }
+        };
+        linkSubmitButtons();
+        const observer = new MutationObserver(linkSubmitButtons);
+        observer.observe(container, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ['type', 'form'],
+        });
+        return () => {
+            observer.disconnect();
+            // Unlinked, a button left in the header cannot submit this page's form.
+            for (const button of linked) {
+                if (button.getAttribute('form') === formId) {
+                    button.removeAttribute('form');
+                }
+            }
+        };
+    }, [slot, formId]);
+
+    // While the next route loads, React keeps this page mounted but hidden, and
+    // runs the cleanup of its layout effects. The portal is outside the hidden
+    // page, so hide it here: the header then shows only the new page's skeleton.
+    useLayoutEffect(() => {
+        const container = containerRef.current;
+        if (!slot || !container) {
+            return;
+        }
+        container.style.removeProperty('display');
+        container.inert = false;
+        return () => {
+            container.style.setProperty('display', 'none');
+            container.inert = true;
+        };
+    }, [slot]);
+
+    if (!slot) {
+        return (
+            <PageHeader className="items-center">
+                <PageHeaderContent />
+                <PageHeaderActions>{children}</PageHeaderActions>
+            </PageHeader>
+        );
+    }
+    return createPortal(
+        <div ref={containerRef} className="flex shrink-0 items-center ps-0.5" data-slot="page-actions">
+            {children}
+        </div>,
+        slot,
+    );
+}
+
 function PageContent({
     pageHeader,
     pageContent,
     form,
+    formId,
     submitHandler,
     ...props
 }: {
     pageHeader: React.ReactNode;
     pageContent: React.ReactNode;
     form?: UseFormReturn<any>;
+    formId?: string;
     submitHandler?: any;
     className?: string;
 }) {
@@ -165,6 +251,7 @@ function PageContent({
                     pageHeader={pageHeader}
                     pageContent={pageContent}
                     form={form}
+                    formId={formId}
                     submitHandler={submitHandler}
                 />
             </LocationWrapper>
@@ -174,11 +261,16 @@ function PageContent({
 
 export function PageContentWithOptionalForm({
     form,
+    formId,
     pageHeader,
     pageContent,
     submitHandler,
 }: {
     form?: UseFormReturn<any>;
+    /**
+     * The id of the page `<form>`. The submit buttons of the page actions point to it.
+     */
+    formId?: string;
     pageHeader: React.ReactNode;
     pageContent: React.ReactNode;
     submitHandler?: any;
@@ -186,7 +278,7 @@ export function PageContentWithOptionalForm({
     return form ? (
         <Form {...form}>
             <NavigationConfirmation form={form} />
-            <form onSubmit={submitHandler} className="space-y-4">
+            <form id={formId} onSubmit={submitHandler} className="space-y-4">
                 {pageHeader}
                 <FormErrorSummary form={form} />
                 {pageContent}
@@ -397,13 +489,31 @@ export function PageLayout({ children, className }: Readonly<PageLayoutProps>) {
         <div className={cn('w-full space-y-4', className, '@container/layout')}>
             {isMobile ? (
                 <div className="space-y-4">{finalChildArray}</div>
+            ) : sideBlocks.length === 0 ? (
+                // No side column: the main blocks form one centred column as wide as the
+                // main column of the 14:5 grid below. Full-width blocks keep the full width.
+                <div className="grid grid-cols-1 gap-4">
+                    {fullWidthBlocks.length > 0 && <div className="space-y-4">{fullWidthBlocks}</div>}
+                    <div
+                        className="mx-auto w-full min-w-0 space-y-4 @3xl/layout:max-w-[calc((100%-var(--spacing)*4)*14/19)]"
+                        data-column="main"
+                    >
+                        {mainBlocks}
+                    </div>
+                </div>
             ) : (
-                <div className="grid grid-cols-1 gap-4 @3xl/layout:grid-cols-4">
+                // Main and side column at 14:5. At 1440px the side column is about 305px
+                // and the main column keeps the width it had at 3:1 with the wider gutter.
+                <div className="grid grid-cols-1 gap-4 @3xl/layout:grid-cols-[minmax(0,14fr)_minmax(0,5fr)]">
                     {fullWidthBlocks.length > 0 && (
-                        <div className="@md/layout:col-span-5 space-y-4">{fullWidthBlocks}</div>
+                        <div className="col-span-full space-y-4">{fullWidthBlocks}</div>
                     )}
-                    <div className="@3xl/layout:col-span-3 space-y-4">{mainBlocks}</div>
-                    <div className="@3xl/layout:col-span-1 space-y-4">{sideBlocks}</div>
+                    <div className="min-w-0 space-y-4" data-column="main">
+                        {mainBlocks}
+                    </div>
+                    <div className="min-w-0 space-y-4" data-column="side">
+                        {sideBlocks}
+                    </div>
                 </div>
             )}
         </div>
@@ -428,14 +538,21 @@ export function DetailFormGrid({ children }: Readonly<{ children: React.ReactNod
 
 /**
  * @description
- * A component for displaying the title of a page. This should be used inside the {@link Page} component.
+ * The title of a page. This should be used inside the {@link Page} component.
+ *
+ * The title is the page's `h1` for screen readers and is not shown: the last
+ * breadcrumb in the header bar names the page.
  *
  * @docsCategory page-layout
  * @docsPage PageTitle
  * @since 3.3.0
  */
 export function PageTitle({ children }: Readonly<{ children: React.ReactNode }>) {
-    return <PageHeaderTitle data-testid="page-heading">{children}</PageHeaderTitle>;
+    return (
+        <PageHeaderTitle className="sr-only" data-testid="page-heading">
+            {children}
+        </PageHeaderTitle>
+    );
 }
 
 export type InlineDropdownItem = Omit<DashboardActionBarItem, 'type' | 'pageId'>;
@@ -443,6 +560,9 @@ export type InlineDropdownItem = Omit<DashboardActionBarItem, 'type' | 'pageId'>
 /**
  * @description
  * A component for displaying the main actions for a page. This should be used inside the {@link Page} component.
+ *
+ * The actions render at the right end of the header bar. A submit button among them
+ * still submits the page form: it gets the form's id in its `form` attribute.
  *
  * You can add action bar items by including {@link ActionBarItem} components as direct children.
  *

@@ -4,11 +4,50 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setNavMenuConfig } from '../../framework/nav-menu/nav-menu-extensions.js';
+import {
+    createPlatformPromotionState,
+    platformPromotionFixture,
+} from '../../framework/platform-promotion/platform-promotion.fixture.js';
+import { registerLockedNavigation } from '../../framework/platform-promotion/register-locked-navigation.js';
+import { buildDashboardUserContext } from '../../framework/user-context/dashboard-user-context.js';
 import { GeneratedBreadcrumbs } from './generated-breadcrumbs.js';
 
 const routerState = vi.hoisted(() => ({
     pathname: '/',
     matches: [] as Array<{ pathname: string; status: string; loaderData?: { breadcrumb?: unknown } }>,
+}));
+
+const hasPermissions = vi.hoisted(() => vi.fn((_permissions: string[]) => true));
+
+vi.mock('@/vdb/hooks/use-dashboard-user-context.js', () => {
+    let ctx: unknown;
+    return {
+        useDashboardUserContext: () => {
+            const channel = { id: '1', token: 'default', code: 'default', permissions: [] };
+            ctx ??= buildDashboardUserContext({
+                administrator: {
+                    id: '1',
+                    firstName: 'Test',
+                    lastName: 'Admin',
+                    emailAddress: 'test@example.com',
+                    user: { id: '1', identifier: 'test', roles: [] },
+                },
+                channels: [channel],
+                activeChannel: channel,
+                customFields: undefined,
+                hasPermissions: (permissions: string[]) => hasPermissions(permissions),
+            });
+            return { ctx, ready: true };
+        },
+    };
+});
+
+vi.mock('@/vdb/hooks/use-platform-promotion.js', () => ({
+    usePlatformPromotion: () => createPlatformPromotionState([], false),
+}));
+
+vi.mock('@/vdb/components/platform-promotion/platform-promo.js', () => ({
+    LockedNavIcon: () => <span data-testid="locked-icon" />,
 }));
 
 vi.mock('@tanstack/react-router', () => ({
@@ -17,7 +56,7 @@ vi.mock('@tanstack/react-router', () => ({
             matches: routerState.matches,
             location: { pathname: routerState.pathname },
         }),
-    Link: ({ to, children }: { to: string; children?: React.ReactNode }) => <a href={to}>{children}</a>,
+    Link: ({ to, ...props }: React.ComponentProps<'a'> & { to: string }) => <a href={to} {...props} />,
 }));
 
 vi.mock('@lingui/react', () => ({
@@ -32,14 +71,30 @@ function render(pathname: string, breadcrumb: unknown): string {
     return renderToStaticMarkup(<GeneratedBreadcrumbs />);
 }
 
+/** The visible text of each crumb. A menu crumb ends in " v". */
 function crumbTexts(markup: string): string[] {
-    return Array.from(
-        markup.matchAll(/<(?:a href|span data-slot="breadcrumb-page")[^>]*>([^<]+)<\/(?:a|span)>/g),
-    ).map(m => m[1]);
+    const html = document.createElement('div');
+    html.innerHTML = markup;
+    const crumbs = html.querySelectorAll(
+        '[data-slot="breadcrumb-link"], a[href], [data-slot="breadcrumb-page"], [data-slot="breadcrumb-menu"]',
+    );
+    return (
+        Array.from(crumbs)
+            // The placeholder of a loading crumb has no name yet
+            .filter(crumb => !crumb.querySelector('[data-slot="skeleton"]'))
+            .map(crumb =>
+                crumb.matches('[data-slot="breadcrumb-menu"]')
+                    ? `${crumb.querySelector('[data-swap="in"]')?.textContent} v`
+                    : (crumb.textContent ?? ''),
+            )
+    );
 }
 
 describe('GeneratedBreadcrumbs', () => {
     beforeEach(() => {
+        localStorage.clear();
+        hasPermissions.mockReset();
+        hasPermissions.mockReturnValue(true);
         setNavMenuConfig({
             sections: [
                 {
@@ -47,6 +102,30 @@ describe('GeneratedBreadcrumbs', () => {
                     title: 'Catalog',
                     placement: 'top',
                     items: [{ id: 'products', title: 'Products', url: '/products' }],
+                },
+                {
+                    id: 'shop',
+                    title: 'Items',
+                    placement: 'top',
+                    items: [
+                        { id: 'items', title: 'Items', url: '/items' },
+                        {
+                            id: 'item-variants',
+                            title: 'Item Variants',
+                            url: '/item-variants',
+                            requiresPermission: 'ReadCatalog',
+                        },
+                        { id: 'facets', title: 'Facets', url: '/facets', order: 100 },
+                    ],
+                },
+                {
+                    id: 'settings',
+                    title: 'Settings',
+                    placement: 'bottom',
+                    items: [
+                        { id: 'sellers', title: 'Sellers', url: '/sellers' },
+                        { id: 'channels', title: 'Channels', url: '/channels' },
+                    ],
                 },
                 {
                     id: 'customers',
@@ -65,17 +144,41 @@ describe('GeneratedBreadcrumbs', () => {
         const markup = render('/products/1', [{ path: '/products', label: 'Products' }, 'Laptop']);
 
         expect(crumbTexts(markup)).toEqual(['Catalog', 'Products', 'Laptop']);
-        expect(markup).toContain('href="/products">Catalog</a>');
-        expect(markup).toContain('href="/products">Products</a>');
+        expect(markup).toMatch(/href="\/products"[^>]*>Catalog<\/a>/);
+        expect(markup).toMatch(/href="\/products"[^>]*>Products<\/a>/);
         expect(markup).toMatch(/<span[^>]*aria-current="page"[^>]*>Laptop<\/span>/);
         expect(markup.match(/aria-current="page"/g)).toHaveLength(1);
+    });
+
+    // OSS-1686 — the current page looked almost the same as the links before it
+    it('sets the current page larger and heavier, on the baseline of the links', () => {
+        const markup = render('/products/1', [{ path: '/products', label: 'Products' }, 'Laptop']);
+
+        expect(markup).toMatch(
+            /<span data-slot="breadcrumb-page"[^>]*class="[^"]*truncate text-base font-semibold"/,
+        );
+        expect(markup).toMatch(/<ol data-slot="breadcrumb-list" class="[^"]*items-baseline/);
+    });
+
+    // OSS-1686 — below md the parent kept its width and the current page had none
+    it('lets only the parent shrink below md', () => {
+        const markup = render('/products/1/variants/2', [
+            { path: '/products', label: 'Products' },
+            { path: '/products/1', label: 'Laptop' },
+            'Laptop 13 inch',
+        ]);
+
+        expect(markup.match(/max-md:shrink(?!-)/g)).toHaveLength(1);
+        expect(markup).toMatch(
+            /<li[^>]*class="[^"]*max-md:shrink[^"]*"[^>]*><a href="\/products\/1"[^>]*>Laptop<\/a>/,
+        );
     });
 
     // OSS-1237 — the customer detail page showed "Customers / Customers"
     it('drops a section crumb named like its item when the page has a crumb for that path', () => {
         const markup = render('/customers/1', [{ path: '/customers', label: <>Customers</> }, 'Jane Doe']);
 
-        expect(crumbTexts(markup)).toEqual(['Customers', 'Jane Doe']);
+        expect(crumbTexts(markup)).toEqual(['Customers v', 'Jane Doe']);
     });
 
     it('keeps the section crumb on a sibling page of that section', () => {
@@ -84,7 +187,47 @@ describe('GeneratedBreadcrumbs', () => {
             'VIP',
         ]);
 
-        expect(crumbTexts(markup)).toEqual(['Customers', 'Customer Groups', 'VIP']);
+        expect(crumbTexts(markup)).toEqual(['Customers', 'Customer Groups v', 'VIP']);
+    });
+
+    // OSS-1676 — the section crumb could not switch to the other pages of its section
+    describe('section page menu', () => {
+        it('makes the page crumb of the section a menu', () => {
+            const markup = render('/channels/1', [{ path: '/channels', label: 'Channels' }, 'Default']);
+
+            expect(crumbTexts(markup)).toEqual(['Settings', 'Channels v', 'Default']);
+        });
+
+        it('marks the menu as the current page on the list page', () => {
+            const markup = render('/items', [{ path: '/items', label: 'Items' }]);
+
+            expect(crumbTexts(markup)).toEqual(['Items v']);
+            expect(markup).toMatch(/<li[^>]*aria-current="page"[^>]*><button/);
+            expect(markup).toMatch(/<button[^>]*class="[^"]*text-base/);
+        });
+
+        // The variant page sits below its product: "Items / Items / Laptop" otherwise
+        it('names the section one time when the trail goes through its main page', () => {
+            const markup = render('/item-variants/2', [
+                { path: '/items', label: 'Items' },
+                { path: '/items/1', label: 'Laptop' },
+                'Laptop 13 inch',
+            ]);
+
+            expect(crumbTexts(markup)).toEqual(['Items v', 'Laptop', 'Laptop 13 inch']);
+        });
+
+        it('shows no menu in a section with one page', () => {
+            const markup = render('/products/1', [{ path: '/products', label: 'Products' }, 'Laptop']);
+
+            expect(markup).not.toContain('breadcrumb-menu');
+        });
+
+        it('shows no menu on a page outside the nav menu', () => {
+            const markup = render('/my-extension', [{ path: '/my-extension', label: 'My extension' }]);
+
+            expect(crumbTexts(markup)).toEqual(['My extension']);
+        });
     });
 
     it('collapses the crumbs before the parent into an ellipsis below md', () => {
@@ -98,13 +241,13 @@ describe('GeneratedBreadcrumbs', () => {
             /<li[^>]*class="(?:[^"]* )?md:hidden[^"]*"[^>]*><span data-slot="breadcrumb-ellipsis"/,
         );
         expect(markup).toMatch(
-            /<li[^>]*class="[^"]*max-md:hidden[^"]*"[^>]*><a href="\/products">Catalog<\/a>/,
+            /<li[^>]*class="[^"]*max-md:hidden[^"]*"[^>]*><a href="\/products"[^>]*>Catalog<\/a>/,
         );
         expect(markup).toMatch(
-            /<li[^>]*class="[^"]*max-md:hidden[^"]*"[^>]*><a href="\/products">Products<\/a>/,
+            /<li[^>]*class="[^"]*max-md:hidden[^"]*"[^>]*><a href="\/products"[^>]*>Products<\/a>/,
         );
         expect(markup).not.toMatch(
-            /<li[^>]*class="[^"]*max-md:hidden[^"]*"[^>]*><a href="\/products\/1">Laptop/,
+            /<li[^>]*class="[^"]*max-md:hidden[^"]*"[^>]*><a href="\/products\/1"[^>]*>Laptop/,
         );
     });
 
@@ -122,12 +265,18 @@ describe('GeneratedBreadcrumbs', () => {
 
         beforeEach(() => {
             actEnvironment.IS_REACT_ACT_ENVIRONMENT = true;
+            // jsdom has no layout. The menu crumb measures its label.
+            Range.prototype.getBoundingClientRect = () => new DOMRect();
+            vi.stubGlobal('CSS', { escape: (value: string) => value });
             container = document.createElement('div');
+            document.body.append(container);
             root = createRoot(container);
         });
 
         afterEach(() => {
             act(() => root.unmount());
+            container.remove();
+            vi.unstubAllGlobals();
             delete actEnvironment.IS_REACT_ACT_ENVIRONMENT;
         });
 
@@ -143,6 +292,54 @@ describe('GeneratedBreadcrumbs', () => {
             return crumbTexts(container.innerHTML);
         };
         const products = [{ path: '/products', label: 'Products' }];
+
+        // The menu opens on mousedown, and mounts its popup after a tick
+        const openMenu = async () => {
+            await act(async () => {
+                container
+                    .querySelector('[data-slot="breadcrumb-menu"]')
+                    ?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+                await new Promise(resolve => setTimeout(resolve, 50));
+            });
+            return Array.from(document.querySelectorAll('[role="menuitemradio"]'));
+        };
+
+        // OSS-1676 — the options are the pages the sidebar lists: order and permissions
+        it('lists the permitted pages of the section as links, in sidebar order', async () => {
+            hasPermissions.mockImplementation(permissions => !permissions.includes('ReadCatalog'));
+            show('success', '/items', [{ path: '/items', label: 'Items' }]);
+
+            const options = await openMenu();
+
+            expect(options.map(option => option.textContent)).toEqual(['Facets', 'Items']);
+            expect(options.map(option => option.getAttribute('href'))).toEqual(['/facets', '/items']);
+            expect(options.map(option => option.getAttribute('aria-checked'))).toEqual(['false', 'true']);
+        });
+
+        it('marks a locked page in the menu with the lock icon', async () => {
+            const [navItem] = platformPromotionFixture.navItems.filter(item => item.promoted);
+            registerLockedNavigation({
+                ...platformPromotionFixture,
+                navItems: [{ ...navItem, sectionId: 'shop' }],
+            });
+            show('success', '/items', [{ path: '/items', label: 'Items' }]);
+
+            const options = await openMenu();
+            const locked = options.filter(option => option.querySelector('[data-testid="locked-icon"]'));
+
+            expect(locked.map(option => option.getAttribute('href'))).toEqual([navItem.url]);
+        });
+
+        it('closes the menu when the page changes', async () => {
+            show('success', '/items', [{ path: '/items', label: 'Items' }]);
+            expect(await openMenu()).not.toHaveLength(0);
+
+            show('success', '/facets', [{ path: '/facets', label: 'Facets' }]);
+
+            expect(
+                container.querySelector('[data-slot="breadcrumb-menu"]')?.getAttribute('aria-expanded'),
+            ).toBe('false');
+        });
         const showsLoadingCrumb = () => container.querySelector('[data-slot="skeleton"]') !== null;
 
         // OSS-1486 — while the next page loads, the breadcrumb showed the previous page
@@ -167,13 +364,21 @@ describe('GeneratedBreadcrumbs', () => {
             expect(showsLoadingCrumb()).toBe(false);
         });
 
+        // OSS-1686 — the skeleton takes the line height of the current page, so nothing moves
+        it('sizes the loading crumb from the line of the current page', () => {
+            show('pending', '/products/1');
+
+            const skeleton = container.querySelector('[data-slot="breadcrumb-page"] [data-slot="skeleton"]');
+            expect(skeleton?.classList).toContain('h-[0.8lh]');
+        });
+
         // OSS-1486 — the section crumb of the next page joined the crumbs of the current one
         it('never mixes the crumbs of the current and the next page', () => {
             show('success', '/products', products);
 
             // The location is the next page, the matches are still the current page
             const crumbs = show('success', '/products', products, '/customers/5');
-            expect(crumbs).toEqual(['Customers']);
+            expect(crumbs).toEqual(['Customers v']);
             expect(crumbs).not.toContain('Products');
             expect(showsLoadingCrumb()).toBe(true);
         });
@@ -182,7 +387,7 @@ describe('GeneratedBreadcrumbs', () => {
             show('success', '/products', products);
             show('pending', '/customers/5');
 
-            expect(show('error', '/customers/5')).toEqual(['Customers']);
+            expect(show('error', '/customers/5')).toEqual(['Customers v']);
             expect(showsLoadingCrumb()).toBe(false);
         });
     });

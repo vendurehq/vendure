@@ -1,7 +1,10 @@
 import { setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import React from 'react';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { useForm } from 'react-hook-form';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { UserSettingsContext, type UserSettingsContextType } from '../../providers/user-settings.js';
@@ -10,7 +13,8 @@ import { createPlatformPromotionState } from '../platform-promotion/platform-pro
 import { globalRegistry } from '../registry/global-registry.js';
 import { ActionBarItem } from './action-bar-item-wrapper.js';
 import { registerDashboardActionBarItem, registerDashboardPageBlock } from './layout-extensions.js';
-import { PageActionBar, PageBlock, PageLayout } from './page-layout.js';
+import { PageActionsSlotContext } from './page-actions-slot-context.js';
+import { Page, PageActionBar, PageBlock, PageLayout, PageTitle } from './page-layout.js';
 import { PageContext } from './page-provider.js';
 
 const useIsMobileMock = vi.hoisted(() => vi.fn(() => false));
@@ -19,6 +23,10 @@ const platformPromotionMock = vi.hoisted(() => ({ hideAll: true }));
 
 vi.mock('@/vdb/hooks/use-platform-promotion.js', () => ({
     usePlatformPromotion: () => createPlatformPromotionState([], platformPromotionMock.hideAll),
+}));
+
+vi.mock('@/vdb/components/shared/navigation-confirmation.js', () => ({
+    NavigationConfirmation: () => null,
 }));
 
 vi.mock('@/vdb/hooks/use-mobile.js', () => ({
@@ -274,6 +282,49 @@ describe('PageLayout', () => {
         expect(getRenderedBlockIds(markup)).toEqual(['page-block-full']);
     });
 
+    // OSS-1673 — a page without side blocks shows its main blocks in one centred column.
+    it('renders one centred main column and no side column when there are no side blocks', () => {
+        const markup = renderPageLayout(
+            <>
+                <PageBlock column="full" blockId="full-block">
+                    <div data-testid="page-block-full">full</div>
+                </PageBlock>
+                <PageBlock column="main" blockId="main-form">
+                    <div data-testid="page-block-main">main</div>
+                </PageBlock>
+            </>,
+        );
+        const container = document.createElement('div');
+        container.innerHTML = markup;
+        const main = container.querySelector('[data-column="main"]');
+
+        expect(container.querySelector('[data-column="side"]')).toBeNull();
+        expect(main?.className).toContain('mx-auto');
+        expect(main?.querySelector('[data-testid="page-block-main"]')).not.toBeNull();
+        expect(main?.querySelector('[data-testid="page-block-full"]')).toBeNull();
+    });
+
+    // OSS-1673 — a side block from an extension brings back the two-column layout.
+    it('renders the side column when an extension adds a side block', () => {
+        registerDashboardPageBlock({
+            id: 'extension-side',
+            location: { pageId: 'customer-list', column: 'side', position: { blockId: 'main-form', order: 'after' } },
+            component: () => <div data-testid="page-block-extension-side">side</div>,
+        });
+        const markup = renderPageLayout(
+            <PageBlock column="main" blockId="main-form">
+                <div data-testid="page-block-main">main</div>
+            </PageBlock>,
+        );
+        const container = document.createElement('div');
+        container.innerHTML = markup;
+
+        expect(container.querySelector('[data-column="main"]')?.className).not.toContain('mx-auto');
+        expect(
+            container.querySelector('[data-column="side"] [data-testid="page-block-extension-side"]'),
+        ).not.toBeNull();
+    });
+
     it("won't render blocks without required permissions", () => {
         hasPermissionsMock.mockReturnValue(false);
 
@@ -447,12 +498,12 @@ describe('PageLayout', () => {
         );
 
         expect(markup.match(/data-testid="platform-promotion-page-card"/g)).toHaveLength(1);
-        const sideColumn = markup.slice(markup.indexOf('@3xl/layout:col-span-1'));
+        const sideColumn = markup.slice(markup.indexOf('data-column="side"'));
         expect(sideColumn.indexOf('page-block-state')).toBeLessThan(
             sideColumn.indexOf('platform-promotion-page-card'),
         );
         expect(markup.indexOf('page-block-order-table')).toBeLessThan(
-            markup.indexOf('@3xl/layout:col-span-1'),
+            markup.indexOf('data-column="side"'),
         );
     });
 
@@ -496,5 +547,177 @@ describe('PageLayout', () => {
         expect(withEntity.match(/data-testid="action-bar-dropdown-trigger"/g)).toHaveLength(1);
         expect(withEntity).toContain('aria-label="More actions"');
         expect(withEntity).not.toContain('entity-info-trigger');
+    });
+});
+
+function renderPage(children: React.ReactNode) {
+    useIsMobileMock.mockReturnValue(false);
+    const contextValue = {
+        settings: { devMode: false, displayUiExtensionPoints: false },
+    } as unknown as UserSettingsContextType;
+    return renderToStaticMarkup(
+        <I18nProvider i18n={i18n}>
+            <UserSettingsContext.Provider value={contextValue}>
+                <Page pageId="customer-list">{children}</Page>
+            </UserSettingsContext.Provider>
+        </I18nProvider>,
+    );
+}
+
+// OSS-1681 — the last breadcrumb names the page, so the page title is not shown
+describe('Page title', () => {
+    beforeEach(() => {
+        hasPermissionsMock.mockReturnValue(true);
+        globalRegistry.get('dashboardActionBarItemRegistry').clear();
+    });
+
+    it('renders the title as one visually hidden h1 with the page-heading test id', () => {
+        const markup = renderPage(<PageTitle>Customers</PageTitle>);
+
+        expect(markup.match(/<h1\b/g)).toHaveLength(1);
+        expect(markup).toMatch(/<h1[^>]*class="[^"]*\bsr-only\b[^"]*"[^>]*>Customers<\/h1>/);
+        expect(markup).toContain('data-testid="page-heading"');
+    });
+
+    it('renders no header row when the page has no action bar', () => {
+        const withoutActions = renderPage(<PageTitle>Customers</PageTitle>);
+        const withActions = renderPage([
+            <PageTitle key="title">Customers</PageTitle>,
+            <PageActionBar key="actions">
+                <ActionBarItem itemId="save-button">
+                    <button type="button">Save</button>
+                </ActionBarItem>
+            </PageActionBar>,
+        ]);
+
+        expect(withoutActions).not.toContain('data-slot="page-header"');
+        expect(withActions).toContain('data-slot="page-header"');
+    });
+});
+
+// OSS-1682 — the page actions render in the header bar, outside the page form
+describe('Page actions in the header bar', () => {
+    beforeEach(() => {
+        hasPermissionsMock.mockReturnValue(true);
+        useIsMobileMock.mockReturnValue(false);
+        globalRegistry.get('dashboardActionBarItemRegistry').clear();
+    });
+
+    function FormPage({ onSubmit }: Readonly<{ onSubmit: () => void }>) {
+        const form = useForm({ defaultValues: { name: '' } });
+        return (
+            <Page
+                pageId="customer-detail"
+                form={form}
+                submitHandler={(event: React.FormEvent) => {
+                    event.preventDefault();
+                    onSubmit();
+                }}
+            >
+                <PageTitle>Customer</PageTitle>
+                <PageActionBar>
+                    <ActionBarItem itemId="save-button">
+                        <button type="submit" data-testid="save">
+                            Save
+                        </button>
+                    </ActionBarItem>
+                </PageActionBar>
+                <input name="name" />
+            </Page>
+        );
+    }
+
+    it('renders the actions into the slot and links the submit button to the page form', async () => {
+        (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+        const slot = document.createElement('div');
+        const host = document.createElement('div');
+        document.body.append(slot, host);
+        const onSubmit = vi.fn();
+        const contextValue = {
+            settings: { devMode: false, displayUiExtensionPoints: false },
+        } as unknown as UserSettingsContextType;
+        const root = createRoot(host);
+
+        await act(async () => {
+            root.render(
+                <I18nProvider i18n={i18n}>
+                    <UserSettingsContext.Provider value={contextValue}>
+                        <PageActionsSlotContext.Provider value={slot}>
+                            <FormPage onSubmit={onSubmit} />
+                        </PageActionsSlotContext.Provider>
+                    </UserSettingsContext.Provider>
+                </I18nProvider>,
+            );
+        });
+
+        const form = host.querySelector('form');
+        const button = slot.querySelector<HTMLButtonElement>('[data-testid="save"]');
+        expect(form?.id).toBeTruthy();
+        expect(button).not.toBeNull();
+        expect(form?.contains(button)).toBe(false);
+        expect(host.querySelector('[data-slot="page-header"]')).toBeNull();
+        expect(button?.getAttribute('form')).toBe(form?.id);
+        expect(button?.form).toBe(form);
+
+        await act(async () => {
+            button?.click();
+        });
+        expect(onSubmit).toHaveBeenCalledTimes(1);
+
+        await act(async () => root.unmount());
+        slot.remove();
+        host.remove();
+    });
+
+    // OSS-1702 — while the next route loads, the hidden page's actions leave the header.
+    it('hides and unlinks the actions while the page is hidden by a loading route', async () => {
+        (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+        const slot = document.createElement('div');
+        const host = document.createElement('div');
+        document.body.append(slot, host);
+        const onSubmit = vi.fn();
+        const contextValue = {
+            settings: { devMode: false, displayUiExtensionPoints: false },
+        } as unknown as UserSettingsContextType;
+        const pending = new Promise<never>(() => undefined);
+        function NextPage(): React.ReactNode {
+            return React.use(pending);
+        }
+        const tree = (loading: boolean) => (
+            <I18nProvider i18n={i18n}>
+                <UserSettingsContext.Provider value={contextValue}>
+                    <PageActionsSlotContext.Provider value={slot}>
+                        <React.Suspense fallback={<div data-testid="pending" />}>
+                            <FormPage onSubmit={onSubmit} />
+                            {loading && <NextPage />}
+                        </React.Suspense>
+                    </PageActionsSlotContext.Provider>
+                </UserSettingsContext.Provider>
+            </I18nProvider>
+        );
+        const root = createRoot(host);
+        await act(async () => root.render(tree(false)));
+        const container = slot.querySelector<HTMLElement>('[data-slot="page-actions"]');
+        const button = slot.querySelector<HTMLButtonElement>('[data-testid="save"]');
+        expect(container?.style.display).toBe('');
+
+        await act(async () => root.render(tree(true)));
+        expect(host.querySelector('[data-testid="pending"]')).not.toBeNull();
+        expect(container?.style.display).toBe('none');
+        expect(container?.inert).toBe(true);
+        expect(button?.hasAttribute('form')).toBe(false);
+        await act(async () => {
+            button?.click();
+        });
+        expect(onSubmit).not.toHaveBeenCalled();
+
+        await act(async () => root.render(tree(false)));
+        expect(container?.style.display).toBe('');
+        expect(container?.inert).toBe(false);
+        expect(button?.getAttribute('form')).toBe(host.querySelector('form')?.id);
+
+        await act(async () => root.unmount());
+        slot.remove();
+        host.remove();
     });
 });

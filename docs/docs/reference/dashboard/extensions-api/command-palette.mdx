@@ -44,8 +44,8 @@ type DashboardCommandPaletteItemDefinition = | DashboardCommandPaletteLinkItem
 
 Holds the ⌘K command palette of the Dashboard: the dialog and the Mod+K shortcut. The
 Dashboard's app layout renders it, so an extension does not need to. The shortcut lives
-here, not in the top bar trigger, so it keeps working when an extension replaces the
-`search` toolbar item.
+here, not in a trigger, so it works on every page whatever the sidebar and the top bar
+show.
 
 The palette lists the pages of the nav menu and the entries of
 `commandPaletteItems` in `defineDashboardExtension`.
@@ -59,27 +59,27 @@ Parameters
 
 <MemberInfo kind="parameter" type={`Readonly<{ children: React.ReactNode }>`} />
 
-## useOpenCommandPalette
-
-<GenerationInfo sourceFile="packages/dashboard/src/lib/components/layout/command-palette.tsx" sourceLine="121" packageName="@vendure/dashboard" since="4.0.0" />
-
-Returns a function that opens the ⌘K command palette, or `null` outside a
-[CommandPaletteProvider](/reference/dashboard/extensions-api/command-palette#commandpaletteprovider). Use it to open the palette from your own component, such
-as a toolbar item that replaces the built-in `search` item.
-
-```ts title="Signature"
-function useOpenCommandPalette(): void
-```
 ## CommandPaletteTrigger
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/components/layout/command-palette.tsx" sourceLine="134" packageName="@vendure/dashboard" since="4.0.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/layout/command-palette.tsx" sourceLine="125" packageName="@vendure/dashboard" since="4.0.0" />
 
-The search field of the top bar, which opens the ⌘K command palette. It renders nothing
-outside a [CommandPaletteProvider](/reference/dashboard/extensions-api/command-palette#commandpaletteprovider).
+A search field which opens the ⌘K command palette. The Dashboard draws it at the top of
+the sidebar; an extension can place another one, for example in the top bar as a toolbar
+item. By default it becomes an icon button below 768px. It renders nothing outside a
+[CommandPaletteProvider](/reference/dashboard/extensions-api/command-palette#commandpaletteprovider).
+
+`className`, `collapse` and `aria-keyshortcuts` are passed to the design system's
+`SearchTrigger`.
 
 ```ts title="Signature"
-function CommandPaletteTrigger(): void
+function CommandPaletteTrigger(props: Readonly<Pick<SearchTriggerProps, 'className' | 'collapse' | 'aria-keyshortcuts'>>): void
 ```
+Parameters
+
+### props
+
+<MemberInfo kind="parameter" type={`Readonly<Pick<SearchTriggerProps, 'className' | 'collapse' | 'aria-keyshortcuts'>>`} />
+
 ## registerCommandPaletteItem
 
 <GenerationInfo sourceFile="packages/dashboard/src/lib/framework/command-palette/command-palette-extensions.ts" sourceLine="18" packageName="@vendure/dashboard" since="4.0.0" />
@@ -259,3 +259,14 @@ Not allowed: an entry that runs an action opens no page.
 
 
 </div>
+## useOpenCommandPalette
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-open-command-palette.ts" sourceLine="14" packageName="@vendure/dashboard" since="4.0.0" />
+
+Returns a function that opens the ⌘K command palette, or `null` outside a
+[CommandPaletteProvider](/reference/dashboard/extensions-api/command-palette#commandpaletteprovider). Use it to open the palette from your own component, such
+as a toolbar item that replaces the built-in `search` item.
+
+```ts title="Signature"
+function useOpenCommandPalette(): void
+```

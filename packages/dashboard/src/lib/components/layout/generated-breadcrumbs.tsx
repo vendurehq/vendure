@@ -1,21 +1,27 @@
+import { LockedNavIcon } from '@/vdb/components/platform-promotion/platform-promo.js';
 import {
     Breadcrumb,
     BreadcrumbEllipsis,
     BreadcrumbItem,
     BreadcrumbLink,
     BreadcrumbList,
+    BreadcrumbMenu,
     BreadcrumbPage,
     BreadcrumbSeparator,
 } from '@/vdb/components/ui/breadcrumb.js';
 import { Skeleton } from '@/vdb/components/ui/skeleton.js';
 import type { NavMenuItem, NavMenuSection } from '@/vdb/framework/nav-menu/nav-menu-extensions.js';
 import { getNavMenuConfig } from '@/vdb/framework/nav-menu/nav-menu-extensions.js';
+import { getLockedCapability } from '@/vdb/framework/platform-promotion/locked-capabilities.js';
+import { getLockedNavItemCapability } from '@/vdb/framework/platform-promotion/register-locked-navigation.js';
+import { usePlatformPromotion } from '@/vdb/hooks/use-platform-promotion.js';
 import { cn } from '@/vdb/lib/utils.js';
 import { useLingui } from '@lingui/react';
 import { Trans } from '@lingui/react/macro';
 import { Link, useRouterState } from '@tanstack/react-router';
 import * as React from 'react';
 import { Fragment } from 'react';
+import { useResolvedNavMenu } from './use-resolved-nav-menu.js';
 
 export interface BreadcrumbPair {
     label: string | React.ReactElement;
@@ -26,7 +32,16 @@ export type BreadcrumbShorthand = string | React.ReactElement;
 
 export type PageBreadcrumb = BreadcrumbPair | BreadcrumbShorthand;
 
-type SectionCrumb = BreadcrumbPair & { repeatsItem?: boolean; item?: BreadcrumbPair };
+// A section title that names no page of its own never becomes the menu crumb.
+type Crumb = BreadcrumbPair & { isSectionTitle?: boolean };
+
+type SectionCrumb = Crumb & {
+    sectionId?: string;
+    repeatsItem?: boolean;
+    item?: BreadcrumbPair;
+    /** The page named like the section, e.g. "Products" in the Products section. */
+    mainPagePath?: string;
+};
 
 const isBaseRoute = (p: string) => p === '' || p === `/`;
 
@@ -39,12 +54,20 @@ const stripTrailingSlash = (p: string) => (p !== '/' && p.endsWith('/') ? p.slic
 function LoadingCrumb() {
     return (
         <>
-            <Skeleton className="inline-block h-4 w-24 align-middle" aria-hidden="true" />
+            <Skeleton className="inline-block h-[0.8lh] w-24 align-middle" aria-hidden="true" />
             <span className="sr-only">
                 <Trans>Loading…</Trans>
             </span>
         </>
     );
+}
+
+/** The lock of a locked Platform page, as in the sidebar. */
+function LockedPageIcon({ item }: Readonly<{ item: NavMenuItem }>) {
+    const state = usePlatformPromotion();
+    const capability = getLockedNavItemCapability(item);
+    const promotion = capability ? getLockedCapability(state, capability) : undefined;
+    return promotion ? <LockedNavIcon promotion={promotion} /> : null;
 }
 
 export function GeneratedBreadcrumbs() {
@@ -64,6 +87,9 @@ export function GeneratedBreadcrumbs() {
     });
     const { i18n } = useLingui();
     const navMenuConfig = getNavMenuConfig();
+    const resolvedMenu = useResolvedNavMenu(navMenuConfig.sections);
+    // The menu is open for the page it was opened on, so a navigation closes it.
+    const [menuOpenPath, setMenuOpenPath] = React.useState<string>();
 
     const normalizeBreadcrumb = (breadcrumb: any, pathname: string): BreadcrumbPair[] => {
         if (typeof breadcrumb === 'string') {
@@ -128,10 +154,13 @@ export function GeneratedBreadcrumbs() {
                 return {
                     label: translateSectionTitle(section.title),
                     path: item.url,
+                    sectionId: section.id,
                     // A section named like its matched item ("Customers" > "Customers")
                     // would repeat the page's own crumb for the same path.
                     repeatsItem: section.title === item.title,
+                    isSectionTitle: section.title !== item.title,
                     item: { label: translateSectionTitle(item.title), path: item.url },
+                    mainPagePath: section.items.find(i => i.title === section.title)?.url,
                 };
             }
         }
@@ -163,13 +192,13 @@ export function GeneratedBreadcrumbs() {
     };
 
     const sectionCrumb = React.useMemo(() => findSectionCrumb(currentPath), [currentPath, navMenuConfig]);
-    const breadcrumbs: BreadcrumbPair[] = React.useMemo(() => {
+    const breadcrumbs: Crumb[] = React.useMemo(() => {
         if (!pageLoaded) {
             // The crumbs of the nav menu item at once, and a placeholder for the
             // crumb that the loader of a page below that item adds.
-            const crumbs: BreadcrumbPair[] = [];
+            const crumbs: Crumb[] = [];
             if (sectionCrumb && !(sectionCrumb.repeatsItem && sectionCrumb.item)) {
-                crumbs.push({ label: sectionCrumb.label, path: sectionCrumb.path });
+                crumbs.push(sectionCrumb);
             }
             if (sectionCrumb?.item) {
                 crumbs.push(sectionCrumb.item);
@@ -183,47 +212,96 @@ export function GeneratedBreadcrumbs() {
             }
             return crumbs;
         }
-        const repeatsPageCrumb =
-            sectionCrumb?.repeatsItem && pageCrumbs.some(crumb => crumb.path === sectionCrumb.path);
+        // The page may sit below another page of its section: a variant's trail goes
+        // through its product, so "Products" is already there.
+        const repeatsPageCrumb = pageCrumbs.some(crumb => crumb.path === sectionCrumb?.mainPagePath);
         const arr = sectionCrumb && !repeatsPageCrumb ? [sectionCrumb, ...pageCrumbs] : pageCrumbs;
         return arr.filter(
             (c, i, self) => self.findIndex(x => x.path === c.path && x.label === c.label) === i,
         );
     }, [pageLoaded, sectionCrumb, pageCrumbs, currentPath]);
+    // The first crumb that is a page of the section switches between its pages.
+    const menuSection = resolvedMenu.find(section => section.id === sectionCrumb?.sectionId);
+    const menuPages = menuSection && 'items' in menuSection ? (menuSection.items ?? []) : [];
+    const pageOfCrumb = ({ path, isSectionTitle }: Crumb) =>
+        isSectionTitle
+            ? undefined
+            : menuPages.find(page => stripTrailingSlash(page.url) === stripTrailingSlash(path));
+    const menuIndex = menuPages.length > 1 ? breadcrumbs.findIndex(crumb => pageOfCrumb(crumb)) : -1;
+    const menuPage = menuIndex === -1 ? undefined : pageOfCrumb(breadcrumbs[menuIndex]);
     const last = breadcrumbs.length - 1;
     // Below 768px only the parent and the current page fit next to the sidebar
     // toggle. The crumbs before them collapse into the ellipsis.
     const collapsesBelowMd = (index: number) => index < last - 1;
     return (
         <Breadcrumb className="min-w-0">
-            <BreadcrumbList className="flex-nowrap">
+            {/* The current page is set larger than the links, so the crumbs align on their
+            text baseline rather than on their centers. */}
+            <BreadcrumbList className="flex-nowrap items-baseline">
                 {last > 1 && (
                     <>
-                        <BreadcrumbItem className="md:hidden">
+                        {/* The ellipsis is an icon without a text baseline. */}
+                        <BreadcrumbItem className="self-center md:hidden">
                             <BreadcrumbEllipsis />
                         </BreadcrumbItem>
                         <BreadcrumbSeparator className="md:hidden" />
                     </>
                 )}
-                {breadcrumbs.map(({ label, path }, index) => (
-                    <Fragment key={`${path}-${index}`}>
-                        <BreadcrumbItem
-                            className={cn(
-                                index === last ? 'min-w-0' : 'shrink-0',
-                                collapsesBelowMd(index) && 'max-md:hidden',
+                {breadcrumbs.map(({ label, path }, index) => {
+                    const isMenu = index === menuIndex;
+                    return (
+                        // The menu keeps its key, so it stays mounted from page to page.
+                        <Fragment key={isMenu ? 'menu' : `${path}-${index}`}>
+                            <BreadcrumbItem
+                                // OSS-1706: here because `BreadcrumbMenu` does not forward it.
+                                aria-current={isMenu && index === last ? 'page' : undefined}
+                                className={cn(
+                                    index === last ? 'min-w-0' : 'shrink-0',
+                                    // Below 768px the parent shortens too, so that it
+                                    // does not push the current page out of the header.
+                                    index === last - 1 && 'max-md:min-w-0 max-md:shrink',
+                                    collapsesBelowMd(index) && 'max-md:hidden',
+                                )}
+                            >
+                                {isMenu && menuSection && menuPage ? (
+                                    <BreadcrumbMenu
+                                        label={translateSectionTitle(menuSection.title)}
+                                        value={menuPage.id}
+                                        // OSS-1706: without it the first label slot of the menu is
+                                        // empty, and the crumb loses its text baseline.
+                                        placeholder={translateSectionTitle(menuPage.title)}
+                                        options={menuPages.map(page => ({
+                                            value: page.id,
+                                            label: translateSectionTitle(page.title),
+                                            render: <Link to={page.url} />,
+                                            detail: getLockedNavItemCapability(page) ? (
+                                                <LockedPageIcon item={page} />
+                                            ) : undefined,
+                                        }))}
+                                        open={menuOpenPath === currentPath}
+                                        onOpenChange={open => setMenuOpenPath(open ? currentPath : undefined)}
+                                        // OSS-1706: one line height in both sizes. The design-system
+                                        // label sets its own height and does not shrink it again.
+                                        className={cn(index === last && 'text-base', 'leading-6')}
+                                    />
+                                ) : index === last ? (
+                                    <BreadcrumbPage className="truncate text-base font-semibold">
+                                        {label}
+                                    </BreadcrumbPage>
+                                ) : (
+                                    <BreadcrumbLink className="max-md:truncate" render={<Link to={path} />}>
+                                        {label}
+                                    </BreadcrumbLink>
+                                )}
+                            </BreadcrumbItem>
+                            {index < last && (
+                                <BreadcrumbSeparator
+                                    className={cn(collapsesBelowMd(index) && 'max-md:hidden')}
+                                />
                             )}
-                        >
-                            {index === last ? (
-                                <BreadcrumbPage className="truncate">{label}</BreadcrumbPage>
-                            ) : (
-                                <BreadcrumbLink render={<Link to={path} />}>{label}</BreadcrumbLink>
-                            )}
-                        </BreadcrumbItem>
-                        {index < last && (
-                            <BreadcrumbSeparator className={cn(collapsesBelowMd(index) && 'max-md:hidden')} />
-                        )}
-                    </Fragment>
-                ))}
+                        </Fragment>
+                    );
+                })}
             </BreadcrumbList>
         </Breadcrumb>
     );

@@ -382,6 +382,7 @@ export * from './hooks/use-insights-refresh.js';
 export * from './hooks/use-job-queue-polling.js';
 export * from './hooks/use-local-format.js';
 export * from './hooks/use-mobile.js';
+export * from './hooks/use-open-command-palette.js';
 export * from './hooks/use-page-block.js';
 export * from './hooks/use-page.js';
 export * from './hooks/use-paginated-list.js';

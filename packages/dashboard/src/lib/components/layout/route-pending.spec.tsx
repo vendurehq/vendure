@@ -103,8 +103,8 @@ describe('RoutePending', () => {
 
         expect(skeletonKind(markup)).toBe('detail');
         expect(markup.match(/data-slot="data-table"/g)).toHaveLength(1);
-        const main = markup.indexOf('@3xl/layout:col-span-3');
-        const side = markup.indexOf('@3xl/layout:col-span-1');
+        const main = markup.indexOf('data-column="main"');
+        const side = markup.indexOf('data-column="side"');
         expect(main).toBeGreaterThan(-1);
         expect(markup.indexOf('data-slot="data-table"')).toBeGreaterThan(main);
         expect(markup.indexOf('data-slot="data-table"')).toBeLessThan(side);

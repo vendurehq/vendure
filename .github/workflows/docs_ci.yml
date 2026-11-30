@@ -24,6 +24,8 @@ on:
             - master
             - minor
             - major
+            # The design system v3 adoption branch. Remove it when the adoption merges into major.
+            - feat/ds-v3-adoption
         paths:
             - 'docs/**'
             - '!docs/manifest.json'

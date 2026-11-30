@@ -3,6 +3,7 @@ import {
     DashboardCommandPaletteItemDefinition,
 } from '@/vdb/framework/extension-api/types/command-palette.js';
 import { NavMenuItem, NavMenuSection } from '@/vdb/framework/nav-menu/nav-menu-extensions.js';
+import { movedToEnd } from '@/vdb/framework/nav-menu/resolve-nav-menu.js';
 import type { LucideIcon } from 'lucide-react';
 import { buildShortcutMap } from './navigation-shortcuts.js';
 
@@ -49,6 +50,8 @@ export interface CommandPaletteExtensionOptions {
      * is a section the administrator cannot see still gets that section's heading.
      */
     sectionTitles?: ReadonlyMap<string, string>;
+    /** Whether the page of a nav menu item is shown as locked. */
+    isLocked?: (item: NavMenuItem) => boolean;
 }
 
 /**
@@ -57,11 +60,17 @@ export interface CommandPaletteExtensionOptions {
  * when the `G` chord accepts it, so the hint never names a key that does nothing.
  *
  * Extension entries the administrator has the permissions for are then added: see
- * {@link addExtensionItems}.
+ * {@link addExtensionItems}. Locked pages come last: after the other rows of their group,
+ * and a group of only locked pages after all other groups.
  */
 export function buildCommandPaletteGroups(
     resolved: Array<NavMenuSection | NavMenuItem>,
-    { extensionItems = [], hasPermissions = () => true, sectionTitles }: CommandPaletteExtensionOptions = {},
+    {
+        extensionItems = [],
+        hasPermissions = () => true,
+        sectionTitles,
+        isLocked = () => false,
+    }: CommandPaletteExtensionOptions = {},
 ): CommandPaletteGroup[] {
     const groups = buildNavGroups(resolved);
     const permitted = extensionItems.filter(item => {
@@ -72,7 +81,12 @@ export function buildCommandPaletteGroups(
             Array.isArray(item.requiresPermission) ? item.requiresPermission : [item.requiresPermission],
         );
     });
-    return addExtensionItems(groups, permitted, sectionTitles);
+    const isLockedRow = (row: CommandPaletteItem) => !!row.source && isLocked(row.source);
+    const rows = addExtensionItems(groups, permitted, sectionTitles).map(group => ({
+        ...group,
+        items: movedToEnd(group.items, isLockedRow),
+    }));
+    return movedToEnd(rows, group => group.items.every(isLockedRow));
 }
 
 /** Sorts by `order` ascending, entries without one last, then by title. */

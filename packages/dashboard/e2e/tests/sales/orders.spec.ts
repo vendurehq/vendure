@@ -616,9 +616,8 @@ test.describe('Orders', () => {
         await customerPopover.getByLabel('Email address').fill(email);
         await customerPopover.getByRole('button', { name: /Create customer/i }).click();
 
-        // The mutation runs and the customer becomes set on the order
-        await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
-        await expect(page.getByRole('button', { name: /Inline Customer/i })).toBeVisible({
+        // The mutation runs and the customer becomes set on the order: its name links to the customer
+        await expect(page.getByRole('link', { name: /Inline Customer/i })).toBeVisible({
             timeout: 10_000,
         });
     });
@@ -716,8 +715,9 @@ test.describe('Orders', () => {
         await expect(page.getByText('123 Main St')).toBeVisible();
         await expect(page.getByText('London')).toBeVisible();
 
-        // Click the Edit button for the shipping address
-        const editButtons = page.getByRole('button', { name: 'Edit' });
+        // Click the Edit button for the shipping address. Exact: the order line's
+        // "Edit custom fields" button comes first in the page.
+        const editButtons = page.getByRole('button', { name: 'Edit', exact: true });
         await editButtons.first().click();
 
         // The address should still be visible after clicking Edit
@@ -740,8 +740,9 @@ test.describe('Orders', () => {
         await page.goto(`/orders/${orderId}/modify`);
         await expect(page.getByRole('heading', { name: 'Modify order' })).toBeVisible({ timeout: 10_000 });
 
-        // Click "Edit" on shipping address
-        const editButtons = page.getByRole('button', { name: 'Edit' });
+        // Click "Edit" on shipping address. Exact: the order line's "Edit custom fields"
+        // button comes first in the page.
+        const editButtons = page.getByRole('button', { name: 'Edit', exact: true });
         await editButtons.first().click();
 
         // The address selector popover opens — switch to the "New address" tab
@@ -1063,14 +1064,15 @@ test.describe('Orders', () => {
             await expect(dialog.getByText(/Add payment/i).first()).toBeVisible();
 
             // the payment method options should open
-            const selectPaymentMethod = dialog.getByRole('button', { name: /Select item/ });
+            const selectPaymentMethod = dialog.getByRole('combobox', { name: /Select item/ });
             await expect(selectPaymentMethod).toBeVisible({ timeout: 10_000 });
             await selectPaymentMethod.click();
 
             // Options are labelled `${name} (${code})`. Match `test-payment` (created by
             // `createNewOrder`) exactly: `payment-methods.spec.ts` creates "E2E Test Payment",
             // and a substring match resolves to both until that spec renames or deletes it.
-            const standardPayment = dialog.getByRole('option', {
+            // The options list renders in a portal, outside the dialog.
+            const standardPayment = page.getByRole('option', {
                 name: 'Test Payment (test-payment)',
                 exact: true,
             });
