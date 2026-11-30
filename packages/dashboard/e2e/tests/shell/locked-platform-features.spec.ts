@@ -13,6 +13,15 @@ const customerCardCount = new Set(
     snapshot.pageBlocks.filter(b => b.pageId === 'customer-detail').map(b => b.capability),
 ).size;
 
+// The Platform sections of the top part of the sidebar, which are locked here.
+const lockedTopSections = snapshot.navSections
+    .filter(
+        section =>
+            section.placement === 'top' &&
+            snapshot.navItems.some(item => item.promoted && item.sectionId === section.id),
+    )
+    .sort((a, b) => a.order - b.order || a.label.localeCompare(b.label));
+
 const BLOCKED_HOSTS =
     /api\.vendure\.io|posthog|google-analytics|googletagmanager|segment\.(io|com)|mixpanel|amplitude|plausible|hotjar/;
 
@@ -93,6 +102,21 @@ test.describe('Locked Platform features', () => {
         await expect(page.locator('[data-slot="tooltip-content"]')).toContainText(
             new RegExp(`${lockedCapability.tier} plan`, 'i'),
         );
+    });
+
+    // OSS-1698: the groups the user cannot open come after the ones they can.
+    test('lists the locked groups after the groups the user can open', async ({ page }) => {
+        await page.goto('/customers');
+        const topMenu = page.locator('[data-slot="sidebar"] [data-sidebar="menu"]').filter({
+            has: page.getByRole('link', { name: 'Insights' }),
+        });
+        const rows = topMenu.locator(':scope > li');
+        await expect(rows.getByTestId('locked-nav-icon').first()).toBeVisible();
+
+        const count = await rows.count();
+        for (const [index, section] of lockedTopSections.entries()) {
+            await expect(rows.nth(count - lockedTopSections.length + index)).toContainText(section.label);
+        }
     });
 
     test('opens a blurred locked page with the promo at the Platform route', async ({ page }) => {
