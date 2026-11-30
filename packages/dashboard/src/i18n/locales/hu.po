@@ -105,6 +105,10 @@ msgstr ""
 msgid "Edit link"
 msgstr "Hivatkozás szerkesztése"
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Set up payments"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/draft-order-status.tsx
 msgid "Add at least one item to the order"
 msgstr "Adjon hozzá legalább egy tételt a megrendeléshez"
@@ -238,6 +242,10 @@ msgstr "Továbbiak hozzáadása ({0} kijelölve)"
 #~ msgid "View values"
 #~ msgstr "Értékek megtekintése"
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Missing prices"
+msgstr ""
+
 #: src/lib/components/layout/command-palette.tsx
 msgid "Search (command palette)"
 msgstr ""
@@ -274,6 +282,14 @@ msgstr ""
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "When this is enabled, the prices entered in the product catalog will be included in the tax for the default tax zone."
 msgstr "Ha ez engedélyezve van, a termékkatalógusban megadott árak tartalmazzák az alapértelmezett adózóna adóját."
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "No payment method"
+msgstr ""
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Zone without countries"
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/create-product-variants-dialog.tsx
 #~ msgid "Create variants for your product"
@@ -347,8 +363,8 @@ msgid "Growth"
 msgstr ""
 
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
-msgid "Loading top products…"
-msgstr "Legnépszerűbb termékek betöltése…"
+#~ msgid "Loading top products…"
+#~ msgstr "Legnépszerűbb termékek betöltése…"
 
 #: src/lib/components/shared/error-page.tsx
 msgid "Go to dashboard"
@@ -429,14 +445,13 @@ msgid "{0, plural, one {Moving # collection into the selected collection} other 
 msgstr "{0, plural, one {# gyűjtemény áthelyezése a kiválasztott gyűjteménybe} other {# gyűjtemény áthelyezése a kiválasztott gyűjteménybe}}"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
-msgid "Dismiss"
-msgstr ""
+#~ msgid "Dismiss"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_system/healthchecks.tsx
 #~ msgid "All resources are up and running"
 #~ msgstr "Minden erőforrás működik"
 
-#: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/lib/components/layout/command-palette.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
@@ -511,8 +526,8 @@ msgid "Successfully created stock location"
 msgstr "A raktárhely sikeresen létrehozva"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
-msgid "Hide for now"
-msgstr ""
+#~ msgid "Hide for now"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/index.tsx
 msgid "No widgets to add"
@@ -563,6 +578,7 @@ msgid "Refund total cannot be negative"
 msgstr "A visszatérítés összege nem lehet negatív"
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "View details"
 msgstr "Részletek megtekintése"
 
@@ -590,6 +606,10 @@ msgstr ""
 msgctxt "date-range"
 msgid "Last 7 days"
 msgstr "Utolsó 7 nap"
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Fix it"
+msgstr ""
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
@@ -725,6 +745,10 @@ msgstr "A termékopció sikeresen létrehozva"
 msgid "Create new customer"
 msgstr ""
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Set tax zone"
+msgstr ""
+
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "We couldn't load the stock levels"
 msgstr "Nem sikerült betölteni a készletszinteket"
@@ -807,6 +831,10 @@ msgstr "Teljesített tételek"
 msgid "Successfully updated order"
 msgstr "Megrendelés sikeresen frissítve"
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Add stock location"
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Inherit filters"
 msgstr "Szűrők öröklése"
@@ -823,6 +851,10 @@ msgstr "Az összes felhasználó számára látható globális mentett nézetek 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods.tsx
 msgid "Search payment methods..."
 msgstr "Fizetési módok keresése..."
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Rebuild index"
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
 msgid "Edit option group {name}"
@@ -1299,6 +1331,10 @@ msgstr "Termék létrehozása sikertelen"
 msgid "Customer"
 msgstr "Vásárló"
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Unknown tax-inclusive rate"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Metadata returned by the payment handler."
 msgstr "A fizetéskezelő által visszaadott metaadatok."
@@ -1339,8 +1375,8 @@ msgid "Select the next state for the order"
 msgstr "Válassza ki a megrendelés következő állapotát"
 
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
-msgid "{count} selected"
-msgstr "{count} kijelölve"
+#~ msgid "{count} selected"
+#~ msgstr "{count} kijelölve"
 
 #: src/lib/components/layout/language-dialog.tsx
 msgid "Locale"
@@ -1383,6 +1419,11 @@ msgstr "A fizetés sikeresen hozzáadva a megrendeléshez"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "Sets the stock level at which a variant is considered to be out of stock in this channel. Using a negative value enables backorder support. Product variants can override this."
+msgstr ""
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Set up shipping"
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -1505,6 +1546,7 @@ msgstr "Válassza ki, mi történjen a megmaradt készlettel"
 
 #: src/lib/components/layout/command-palette.tsx
 #: src/lib/components/layout/command-palette.tsx
+#: src/lib/components/layout/nav-main.tsx
 msgid "Search"
 msgstr ""
 
@@ -1512,6 +1554,10 @@ msgstr ""
 #: src/lib/components/data-table/data-table-settings-menu.tsx
 msgid "Table settings"
 msgstr "Táblázatbeállítások"
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Unknown tax country"
+msgstr ""
 
 #: src/lib/components/layout/nav-user.tsx
 #~ msgid "Explore Platform & Cloud"
@@ -1767,6 +1813,10 @@ msgstr "Visszatérítés összesen:"
 #~ msgid "Notifications ({activeCount})"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Missing tax rate"
+msgstr ""
+
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "View job result"
@@ -1947,6 +1997,10 @@ msgstr "Oszlop hozzáadása elé"
 msgid "Channel Languages"
 msgstr "Csatorna nyelvei"
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "{count, plural, one {# error} other {# errors}}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Failed to create option group"
@@ -2017,10 +2071,6 @@ msgstr "{0, plural, one {# eszköz feltöltése sikertelen} other {# eszköz fel
 msgid "We couldn't load these metrics"
 msgstr "Nem sikerült betölteni ezeket a mutatókat"
 
-#: src/lib/framework/dashboard-widget/orders-summary/index.tsx
-msgid "We couldn't load the orders summary"
-msgstr ""
-
 #: src/lib/components/shared/channel-selector.tsx
 msgid "Select a channel"
 msgstr "Csatorna kiválasztása"
@@ -2045,6 +2095,10 @@ msgstr "Teljesítés részletei"
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Discard remaining stock"
 msgstr "Megmaradt készlet elvetése"
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Store setup issue"
+msgstr ""
 
 #: src/lib/components/data-input/datetime-input.tsx
 #~ msgid "Now"
@@ -2158,11 +2212,15 @@ msgid "Countries"
 msgstr "Országok"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
-msgid "Loading metrics…"
-msgstr "Mutatók betöltése…"
+#~ msgid "Loading metrics…"
+#~ msgstr "Mutatók betöltése…"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Customer account verified"
+msgstr ""
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "No shipping for a zone"
 msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
@@ -2548,6 +2606,10 @@ msgstr "Nincsenek tulajdonságértékek"
 #: src/app/routes/_authenticated/_channels/components/tax-country-select.tsx
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "None"
+msgstr ""
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "A check could not run"
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
@@ -3392,13 +3454,14 @@ msgstr "Nézet mentése"
 msgid "In channel"
 msgstr ""
 
+#. placeholder {0}: ids.length
 #. placeholder {0}: selectedIds.size
 #. placeholder {0}: selectedTags.length
-#. placeholder {0}: selectedValues.size
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/data-table/data-table-faceted-filter.tsx
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/components/shared/configurable-operation-arg-summary.tsx
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
 msgid "{0} selected"
 msgstr "{0} kijelölve"
@@ -3414,6 +3477,10 @@ msgstr "Megrendelés módosítása"
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Selected Items"
 msgstr "Kiválasztott elemek"
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Set shipping zone"
+msgstr ""
 
 #: src/app/routes/_authenticated/_facets/facets.tsx
 msgid "Values"
@@ -3500,6 +3567,10 @@ msgstr ""
 msgid "is null"
 msgstr "üres"
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "{count, plural, one {# warning} other {# warnings}}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-sheet.tsx
 msgid "These are the customers in the <0>{customerGroupName}</0> customer group."
 msgstr "Ezek a <0>{customerGroupName}</0> vásárlói csoport tagjai."
@@ -3580,6 +3651,10 @@ msgstr "Új adókategória"
 msgid "Successfully created channel"
 msgstr "A csatorna sikeresen létrehozva"
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Change password"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Successfully updated customer"
 msgstr "Vásárló sikeresen frissítve"
@@ -3595,6 +3670,10 @@ msgstr "Adatok megtekintése"
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Delete View"
 msgstr "Nézet törlése"
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Tax country outside the default zone"
+msgstr ""
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "Failed to assign {entityIdsLength} {entityType} to the selected channels"
@@ -3899,6 +3978,10 @@ msgstr "Számlázási cím módosítva"
 msgid "Manage option groups"
 msgstr ""
 
+#: src/lib/framework/dashboard-widget/orders-summary/index.tsx
+msgid "We couldn't load the orders summary"
+msgstr ""
+
 #: src/lib/components/data-input/select-with-options.tsx
 msgid "Select an option"
 msgstr "Válasszon egy lehetőséget"
@@ -4043,6 +4126,11 @@ msgstr "Megrendelési előzmények"
 msgid "Override"
 msgstr "Felülbírálás"
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Edit channel"
+msgstr ""
+
 #: src/lib/components/shared/alerts.tsx
 #~ msgid "Notifications"
 #~ msgstr ""
@@ -4120,6 +4208,11 @@ msgstr "Szállítási mód tesztelése folyamatban..."
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "API key"
+msgstr ""
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Add tax rate"
 msgstr ""
 
 #: src/lib/components/layout/nav-user.tsx
@@ -4277,6 +4370,10 @@ msgstr "Új link kérése"
 #: src/lib/components/data-table/data-table-settings-menu.tsx
 msgid "Columns"
 msgstr "Oszlopok"
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "No default shipping zone"
+msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/rich-text-editor.tsx
 msgid "Failed to upload image"
@@ -4527,6 +4624,7 @@ msgstr ""
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
+#: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "Try again"
 msgstr "Próbálja újra"
@@ -4625,6 +4723,7 @@ msgid "Failed to reorder items"
 msgstr "Elemek átrendezése sikertelen"
 
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
+#: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 msgid "Total Orders"
 msgstr "Megrendelések összesen"
 
@@ -4658,6 +4757,10 @@ msgstr "E-mail frissítés kérve"
 msgid "Error transitioning to state"
 msgstr "Hiba az állapotváltás során"
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Search index out of date"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Successfully created customer group"
 msgstr "A vásárlói csoport sikeresen létrehozva"
@@ -4686,6 +4789,10 @@ msgstr "Ország kiválasztása"
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "Failed to update shipping method"
 msgstr "Szállítási mód frissítése sikertelen"
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Review tax rates"
+msgstr ""
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "{deleted, plural, one {Deleted {deleted} stock location} other {Deleted {deleted} stock locations}}"
@@ -4748,8 +4855,8 @@ msgid "Failed to remove role"
 msgstr ""
 
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
-msgid "Loading stock levels…"
-msgstr "Készletszintek betöltése…"
+#~ msgid "Loading stock levels…"
+#~ msgstr "Készletszintek betöltése…"
 
 #: src/app/routes/_authenticated/_collections/components/collection-contents-sheet.tsx
 msgid "Collection contents for {collectionName}"
@@ -5382,6 +5489,10 @@ msgstr "Tétel hozzáadása"
 msgid "Successfully created API key"
 msgstr "API key sikeresen létrehozva"
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Overlapping tax rates"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Verify account"
@@ -5484,6 +5595,10 @@ msgstr "szerepel"
 msgid "Email"
 msgstr "E-mail"
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Add prices"
+msgstr ""
+
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 #: src/lib/components/data-table/add-filter-menu.tsx
 msgid "Filter"
@@ -5509,8 +5624,8 @@ msgid "Manage your personal saved views for this table"
 msgstr "Személyes mentett nézetek kezelése ehhez a táblázathoz"
 
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
-msgid "Loading customers…"
-msgstr "Vásárlók betöltése…"
+#~ msgid "Loading customers…"
+#~ msgstr "Vásárlók betöltése…"
 
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 #~ msgid "Filter by tags"
@@ -5656,6 +5771,7 @@ msgid "All possible order states and their transitions. The current state is hig
 msgstr "Az összes lehetséges rendelési állapot és azok átmenetei. A jelenlegi állapot ki van emelve."
 
 #. js-lingui-explicit-id
+#: src/lib/framework/defaults.ts
 #: src/lib/framework/defaults.ts
 msgid "Orders"
 msgstr "Megrendelések"
@@ -6048,12 +6164,17 @@ msgstr ""
 msgid "Select operator"
 msgstr "Válasszon operátort"
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "No stock location"
+msgstr ""
+
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Product Variants"
 msgstr "Termékváltozatok"
 
 #. js-lingui-explicit-id
+#: src/lib/framework/defaults.ts
 #: src/lib/framework/defaults.ts
 msgid "Products"
 msgstr "Termékek"
@@ -6133,7 +6254,11 @@ msgstr "Új eladó"
 #: src/lib/components/layout/generated-breadcrumbs.tsx
 #: src/lib/components/layout/route-pending.tsx
 #: src/lib/components/layout/route-pending.tsx
+#: src/lib/components/shared/configurable-operation-arg-summary.tsx
+#: src/lib/components/shared/configurable-operation-multi-selector.tsx
 #: src/lib/components/ui/state-views.tsx
+#: src/lib/framework/dashboard-widget/orders-summary/index.tsx
+#: src/lib/framework/dashboard-widget/widget-skeletons.tsx
 msgid "Loading…"
 msgstr "Betöltés…"
 
@@ -6206,6 +6331,10 @@ msgstr "Vissza a bejelentkezéshez"
 msgid "No global views have been created yet."
 msgstr "Még nem lett globális nézet létrehozva."
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Edit zone"
+msgstr ""
+
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "Failed to update role"
 msgstr "Szerepkör frissítése sikertelen"
@@ -6272,6 +6401,10 @@ msgstr "Tulajdonságérték frissítése sikertelen"
 #: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #~ msgid "Remove group"
 #~ msgstr "Csoport eltávolítása"
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Nothing to sell"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Order fulfilled"
@@ -6446,6 +6579,10 @@ msgstr "Kiválasztás"
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Refunds ({0})"
 msgstr "Visszatérítések ({0})"
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "No shipping method"
+msgstr ""
 
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Last Executed"
@@ -6828,6 +6965,10 @@ msgstr ""
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 msgid "{0, plural, one {Uploaded # asset} other {Uploaded # assets}}"
 msgstr "{0, plural, one {# eszköz feltöltve} other {# eszköz feltöltve}}"
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Default superadmin password"
+msgstr ""
 
 #. placeholder {0}: selectedIds.length
 #: src/lib/components/data-input/product-multi-selector-input.tsx
@@ -7760,6 +7901,10 @@ msgstr "Áthúzott"
 msgid "Try selecting a different date range."
 msgstr "Próbáljon másik dátumtartományt választani."
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "{count, plural, one {# info} other {# info}}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 msgid "Successfully created zone"
 msgstr "Zóna sikeresen létrehozva"
@@ -7833,6 +7978,7 @@ msgstr ""
 msgid "Go to option group"
 msgstr ""
 
+#: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 msgid "Total Revenue"
 msgstr "Teljes bevétel"
@@ -8304,6 +8450,10 @@ msgstr "Fizetés teljesítve"
 msgid "This is a shared role, owned by the default channel. It can be assigned on every channel."
 msgstr ""
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Add products"
+msgstr ""
+
 #: src/app/routes/_authenticated/_promotions/components/promotion-conditions-selector.tsx
 msgid "Available Conditions"
 msgstr "Elérhető feltételek"
@@ -8370,6 +8520,10 @@ msgstr ""
 
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Actions for {rowLabel}"
+msgstr ""
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "Show {title} pages"
 msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
@@ -8489,6 +8643,10 @@ msgstr "Rendelési folyamat"
 msgid "No roles assigned"
 msgstr ""
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "No default tax zone"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Phone number"
@@ -8522,7 +8680,3 @@ msgstr "API key sikeresen frissítve"
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "These languages will be available for all channels to use"
 msgstr "Ezek a nyelvek minden csatorna számára elérhetők lesznek"
-
-#: src/lib/components/layout/nav-main.tsx
-msgid "Show {title} pages"
-msgstr ""
