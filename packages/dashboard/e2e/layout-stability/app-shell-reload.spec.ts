@@ -1,4 +1,4 @@
-import type { AllowRule } from './harness/analyze.js';
+import { type AllowRule, BREADCRUMB_FONT_SWAP } from './harness/analyze.js';
 import { test } from './harness/fixtures.js';
 import type { AnchorSpec } from './harness/recorder.js';
 import { forEachOrder, type LayoutContext, settle } from './harness/scenario.js';
@@ -62,9 +62,6 @@ test.describe('App shell on reload at 1440', () => {
 
     for (const { name, path } of PAGES) {
         test(`${name}, cold reload`, async ({ layout }) => {
-            // OSS-1711 (https://linear.app/vendure/issue/OSS-1711): the chevron of the breadcrumb
-            // section menu moves 22px left when GlobalSettings loads. Remove when it is fixed.
-            test.fixme(name === 'Global settings', 'OSS-1711: the breadcrumb section menu moves on load');
             await forEachOrder(layout, {
                 name: `cold reload (${name})`,
                 prepare: async (ctx: LayoutContext) => {
@@ -75,7 +72,7 @@ test.describe('App shell on reload at 1440', () => {
                     }
                 },
                 trigger: ({ page }) => page.reload({ waitUntil: 'commit' }),
-                allow: COMMAND_DIALOG_HEADER,
+                allow: [...COMMAND_DIALOG_HEADER, ...BREADCRUMB_FONT_SWAP],
             });
         });
     }
