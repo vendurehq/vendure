@@ -169,10 +169,12 @@ function PageActions({ formId, children }: Readonly<{ formId?: string; children:
         if (!slot || !formId || !container) {
             return;
         }
+        const linked = new Set<HTMLButtonElement>();
         const linkSubmitButtons = () => {
             for (const button of Array.from(container.querySelectorAll('button'))) {
                 if (button.type === 'submit' && !button.hasAttribute('form')) {
                     button.setAttribute('form', formId);
+                    linked.add(button);
                 }
             }
         };
@@ -184,8 +186,32 @@ function PageActions({ formId, children }: Readonly<{ formId?: string; children:
             attributes: true,
             attributeFilter: ['type', 'form'],
         });
-        return () => observer.disconnect();
+        return () => {
+            observer.disconnect();
+            // Unlinked, a button left in the header cannot submit this page's form.
+            for (const button of linked) {
+                if (button.getAttribute('form') === formId) {
+                    button.removeAttribute('form');
+                }
+            }
+        };
     }, [slot, formId]);
+
+    // While the next route loads, React keeps this page mounted but hidden, and
+    // runs the cleanup of its layout effects. The portal is outside the hidden
+    // page, so hide it here: the header then shows only the new page's skeleton.
+    useLayoutEffect(() => {
+        const container = containerRef.current;
+        if (!slot || !container) {
+            return;
+        }
+        container.style.removeProperty('display');
+        container.inert = false;
+        return () => {
+            container.style.setProperty('display', 'none');
+            container.inert = true;
+        };
+    }, [slot]);
 
     if (!slot) {
         return (
