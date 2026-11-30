@@ -125,11 +125,18 @@ export function Page({ children, pageId, entity, form, submitHandler, ...props }
         child => !isOfType(child, PageTitle) && !isOfType(child, PageActionBar),
     );
 
+    // The last breadcrumb names the page, so the title is only for screen readers.
+    // The header row holds the page actions and is left out when there are none.
     const pageHeader = (
-        <PageHeader className="items-center">
-            <PageHeaderContent>{pageTitle ?? <div />}</PageHeaderContent>
-            {pageActionBar && <PageHeaderActions>{pageActionBar}</PageHeaderActions>}
-        </PageHeader>
+        <>
+            {pageTitle}
+            {pageActionBar && (
+                <PageHeader className="items-center">
+                    <PageHeaderContent />
+                    <PageHeaderActions>{pageActionBar}</PageHeaderActions>
+                </PageHeader>
+            )}
+        </>
     );
 
     return (
@@ -428,14 +435,21 @@ export function DetailFormGrid({ children }: Readonly<{ children: React.ReactNod
 
 /**
  * @description
- * A component for displaying the title of a page. This should be used inside the {@link Page} component.
+ * The title of a page. This should be used inside the {@link Page} component.
+ *
+ * The title is the page's `h1` for screen readers and is not shown: the last
+ * breadcrumb in the header bar names the page.
  *
  * @docsCategory page-layout
  * @docsPage PageTitle
  * @since 3.3.0
  */
 export function PageTitle({ children }: Readonly<{ children: React.ReactNode }>) {
-    return <PageHeaderTitle data-testid="page-heading">{children}</PageHeaderTitle>;
+    return (
+        <PageHeaderTitle className="sr-only" data-testid="page-heading">
+            {children}
+        </PageHeaderTitle>
+    );
 }
 
 export type InlineDropdownItem = Omit<DashboardActionBarItem, 'type' | 'pageId'>;

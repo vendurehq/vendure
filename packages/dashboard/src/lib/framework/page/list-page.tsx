@@ -55,7 +55,8 @@ export interface ListPageProps<
     route: AnyRoute | (() => AnyRoute);
     /**
      @description
-     * The page title, which will display in the header area.
+     * The page title. It is the page's `h1` for screen readers and is not
+     * shown: the last breadcrumb names the page.
      */
     title: string | React.ReactElement;
     /**
