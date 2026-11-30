@@ -44,8 +44,8 @@ type DashboardCommandPaletteItemDefinition = | DashboardCommandPaletteLinkItem
 
 Holds the ⌘K command palette of the Dashboard: the dialog and the Mod+K shortcut. The
 Dashboard's app layout renders it, so an extension does not need to. The shortcut lives
-here, not in the top bar trigger, so it keeps working when an extension replaces the
-`search` toolbar item.
+here, not in a trigger, so it works on every page whatever the sidebar and the top bar
+show.
 
 The palette lists the pages of the nav menu and the entries of
 `commandPaletteItems` in `defineDashboardExtension`.
@@ -61,10 +61,12 @@ Parameters
 
 ## CommandPaletteTrigger
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/components/layout/command-palette.tsx" sourceLine="120" packageName="@vendure/dashboard" since="4.0.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/layout/command-palette.tsx" sourceLine="122" packageName="@vendure/dashboard" since="4.0.0" />
 
-The search field of the top bar, which opens the ⌘K command palette. It renders nothing
-outside a [CommandPaletteProvider](/reference/dashboard/extensions-api/command-palette#commandpaletteprovider).
+A search field which opens the ⌘K command palette. The Dashboard opens the palette from
+the Search item at the top of the sidebar and no longer draws this field; an extension
+can place it in the top bar as a toolbar item. It renders nothing outside a
+[CommandPaletteProvider](/reference/dashboard/extensions-api/command-palette#commandpaletteprovider).
 
 ```ts title="Signature"
 function CommandPaletteTrigger(): void

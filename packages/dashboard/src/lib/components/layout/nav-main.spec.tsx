@@ -18,6 +18,7 @@ import {
     buildDashboardUserContext,
     type DashboardUserContext,
 } from '../../framework/user-context/dashboard-user-context.js';
+import { CommandPaletteContext } from '../../providers/command-palette-context.js';
 import { NavMain } from './nav-main.js';
 
 const useDashboardUserContextMock = vi.hoisted(() => vi.fn());
@@ -318,6 +319,26 @@ describe('NavMain', () => {
             const ids = getRenderedNavIds(markup);
             expect(ids).not.toContain('customer-list');
             expect(ids).toContain('customer-groups');
+        });
+    });
+
+    // OSS-1684: search opens the command palette from the top of the sidebar.
+    describe('search item', () => {
+        it('is the first item of the sidebar, before Insights', () => {
+            useDashboardUserContextMock.mockReturnValue({ ctx: makeCtx(), ready: true });
+            const markup = renderToStaticMarkup(
+                <CommandPaletteContext.Provider value={() => undefined}>
+                    <NavMain items={vanillaConfig()} />
+                </CommandPaletteContext.Provider>,
+            );
+            const search = markup.indexOf('>Search<');
+            expect(search).toBeGreaterThan(-1);
+            expect(search).toBeLessThan(markup.indexOf('>Insights<'));
+            expect(markup).toContain('<kbd');
+        });
+
+        it('is left out without a command palette', () => {
+            expect(render(vanillaConfig())).not.toContain('>Search<');
         });
     });
 
