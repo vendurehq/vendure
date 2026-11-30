@@ -1,4 +1,4 @@
-import { Trans } from '@lingui/react/macro';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { Table } from '@tanstack/react-table';
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
 
@@ -11,6 +11,7 @@ interface DataTablePaginationProps<TData> {
 }
 
 export function DataTablePagination<TData>({ table }: DataTablePaginationProps<TData>) {
+    const { t } = useLingui();
     return (
         <div className="flex items-center justify-between px-2">
             <div className="flex-1" />
@@ -48,51 +49,45 @@ export function DataTablePagination<TData>({ table }: DataTablePaginationProps<T
                 <div className="flex items-center space-x-2">
                     <Button
                         variant="outline"
+                        size="icon"
                         type="button"
-                        className="hidden h-8 w-8 p-0 @lg:flex"
+                        className="hidden @lg:flex"
                         onClick={() => table.setPageIndex(0)}
                         disabled={!table.getCanPreviousPage()}
+                        aria-label={t`Go to first page`}
                     >
-                        <span className="sr-only">
-                            <Trans>Go to first page</Trans>
-                        </span>
                         <ChevronsLeft />
                     </Button>
                     <Button
                         variant="outline"
+                        size="icon"
                         type="button"
-                        className="h-8 w-8 p-0"
                         onClick={() => table.previousPage()}
                         disabled={!table.getCanPreviousPage()}
+                        aria-label={t`Go to previous page`}
                     >
-                        <span className="sr-only">
-                            <Trans>Go to previous page</Trans>
-                        </span>
                         <ChevronLeft />
                     </Button>
                     <span className="@md/table:hidden">{table.getState().pagination.pageIndex + 1}</span>
                     <Button
                         variant="outline"
+                        size="icon"
                         type="button"
-                        className="h-8 w-8 p-0"
                         onClick={() => table.nextPage()}
                         disabled={!table.getCanNextPage()}
+                        aria-label={t`Go to next page`}
                     >
-                        <span className="sr-only">
-                            <Trans>Go to next page</Trans>
-                        </span>
                         <ChevronRight />
                     </Button>
                     <Button
                         variant="outline"
+                        size="icon"
                         type="button"
-                        className="hidden h-8 w-8 p-0 lg:flex"
+                        className="hidden lg:flex"
                         onClick={() => table.setPageIndex(table.getPageCount() - 1)}
                         disabled={!table.getCanNextPage()}
+                        aria-label={t`Go to last page`}
                     >
-                        <span className="sr-only">
-                            <Trans>Go to last page</Trans>
-                        </span>
                         <ChevronsRight />
                     </Button>
                 </div>

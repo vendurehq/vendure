@@ -56,7 +56,7 @@ interface ToolbarItem {
 }
 
 // Approximate widths used to decide how many buttons fit before overflowing
-const ITEM_WIDTH = 36;
+const ITEM_WIDTH = 38;
 const SEPARATOR_WIDTH = 13;
 const HEADING_SELECT_WIDTH = 138;
 const OVERFLOW_BUTTON_WIDTH = 44;
@@ -382,8 +382,7 @@ export function ResponsiveToolbar({ editor, disabled, onRequestLinkEdit }: Reado
                             <Button
                                 type="button"
                                 variant="ghost"
-                                size="sm"
-                                className="h-8 px-2"
+                                size="icon"
                                 aria-label={t`More formatting options`}
                                 disabled={disabled}
                             />

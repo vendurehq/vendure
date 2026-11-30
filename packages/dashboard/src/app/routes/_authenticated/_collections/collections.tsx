@@ -295,16 +295,15 @@ function CollectionListPage() {
                             >
                                 {hasChildren && !isSearching ? (
                                     <Button
-                                        size="icon"
+                                        size="icon-xs"
                                         variant="ghost"
-                                        className="h-6 w-6 p-0 shrink-0 text-muted-foreground"
                                         aria-label={isExpanded ? t`Collapse` : t`Expand`}
                                         onClick={row.getToggleExpandedHandler()}
                                     >
                                         {isExpanded ? (
-                                            <FolderOpen className="h-4 w-4" />
+                                            <FolderOpen className="size-4" />
                                         ) : (
-                                            <Folder className="h-4 w-4" />
+                                            <Folder className="size-4" />
                                         )}
                                     </Button>
                                 ) : (
@@ -422,7 +421,6 @@ function CollectionListPage() {
                                 <Button
                                     size="sm"
                                     variant="ghost"
-                                    className="h-7 text-muted-foreground"
                                     onClick={() => handleLoadMoreChildren(original._parentId)}
                                 >
                                     <Trans>

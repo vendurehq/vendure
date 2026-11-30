@@ -26,8 +26,6 @@ export function ToolbarButton({
     const control =
         isActive !== undefined ? (
             <Toggle
-                size="sm"
-                className="h-8 w-8 p-0"
                 pressed={isActive}
                 onPressedChange={() => onClick()}
                 aria-label={label}
@@ -37,8 +35,7 @@ export function ToolbarButton({
             <Button
                 type="button"
                 variant="ghost"
-                size="sm"
-                className="h-8 w-8 p-0"
+                size="icon"
                 onClick={() => onClick()}
                 aria-label={label}
                 disabled={disabled}

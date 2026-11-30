@@ -43,8 +43,7 @@ export function TableGridPicker({ editor, disabled }: Readonly<TableGridPickerPr
                                 <Button
                                     type="button"
                                     variant="ghost"
-                                    size="sm"
-                                    className="h-8 w-8 p-0"
+                                    size="icon"
                                     aria-label={t`Insert table`}
                                     disabled={disabled}
                                 />

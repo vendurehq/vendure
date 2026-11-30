@@ -150,13 +150,12 @@ function SortableAsset({
                             render={
                                 <Button
                                     variant="secondary"
-                                    size="icon"
-                                    className="h-6 w-6 rounded-full"
+                                    size="icon-xs"
                                     aria-label={t`Actions for ${asset.name}`}
                                 />
                             }
                         >
-                            <EllipsisIcon className="h-4 w-4" />
+                            <EllipsisIcon className="size-4" />
                         </DropdownMenuTrigger>
                         <DropdownMenuContent>
                             <DropdownMenuItem onClick={() => onPreview(asset)}>
