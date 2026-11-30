@@ -72,7 +72,8 @@ export function ColumnHeaderWrapper({ children, columnId }: Readonly<ColumnHeade
                     )}
                 >
                     <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
-                        <PopoverTrigger render={<DevModeButton className="h-5 w-5 -top-2.5 -end-2.5" />} />
+                        {/* Inside the top-end corner. Centred on the corner, the button would be cut off by the table's scroll container. */}
+                        <PopoverTrigger render={<DevModeButton className="h-5 w-5 top-0.5 end-0.5" />} />
                         <PopoverContent className="w-48 p-3">
                             <div className="space-y-2">
                                 <div className="space-y-1">

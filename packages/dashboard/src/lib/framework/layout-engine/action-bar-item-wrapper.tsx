@@ -70,7 +70,8 @@ function DevModeActionBarWrapper({
                 )}
             >
                 <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
-                    <PopoverTrigger render={<DevModeButton className="h-5 w-5 -top-2.5 -end-2.5" />} />
+                    {/* Inside the top-end corner. Centred on the corner, the button would be cut off by the window. */}
+                    <PopoverTrigger render={<DevModeButton className="h-5 w-5 top-0.5 end-0.5" />} />
                     <PopoverContent className="w-40 p-2">
                         <div className="space-y-1.5">
                             {page.pageId && (

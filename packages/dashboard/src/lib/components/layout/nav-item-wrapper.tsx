@@ -73,13 +73,13 @@ export function NavItemWrapper({
             >
                 <div
                     className={cn(
-                        // Above the sidebar rail (`z-20`), which the button overlaps at the sidebar's edge.
-                        'absolute top-0 end-0 transition-[visibility] duration-fast ease-default z-30',
+                        'absolute top-0 end-0 transition-[visibility] duration-fast ease-default z-10',
                         isHovered || isPopoverOpen ? 'visible' : 'invisible',
                     )}
                 >
                     <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
-                        <PopoverTrigger render={<DevModeButton className="h-5 w-5 -top-2.5 -end-2.5" />} />
+                        {/* Inside the top-end corner. Centred on the corner, the button would be cut off by the sidebar's collapsible panel. */}
+                        <PopoverTrigger render={<DevModeButton className="h-5 w-5 top-0.5 end-0.5" />} />
                         <PopoverContent className="w-48 p-3">
                             <div className="space-y-2">
                                 <div className="space-y-1">
