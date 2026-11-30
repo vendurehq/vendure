@@ -29,20 +29,28 @@ export function ProductOptionGroupBadge({
     onRemoved,
 }: Readonly<ProductOptionGroupBadgeProps>) {
     const { t } = useLingui();
-    const { hasPermissions } = usePermissions();
+    const { hasPermissions, permissionsLoaded } = usePermissions();
     const [removeDialogOpen, setRemoveDialogOpen] = useState(false);
     const { remove, forceRemove, inUseGroupId, clearInUseGroup, isPending } = useRemoveOptionGroup(
         productId,
         { onRemoved },
     );
     const canRemove = onRemoved != null && hasPermissions(['UpdateProduct', 'UpdateCatalog']);
-    const removeProps: ChipRemoveProps = canRemove
+    // Until the permissions load, the remove button keeps its place, disabled, so the
+    // chips do not widen when it appears. It goes only if the permission is missing.
+    const removeShown = canRemove || (onRemoved != null && !permissionsLoaded);
+    const removeProps: ChipRemoveProps = removeShown
         ? { onRemove: () => setRemoveDialogOpen(true), removeLabel: t`Remove option group ${name}` }
         : {};
 
     return (
         <>
-            <Chip variant="default" className="text-xs" {...removeProps} disabled={canRemove && isPending}>
+            <Chip
+                variant="default"
+                className="text-xs"
+                {...removeProps}
+                disabled={removeShown && (isPending || !canRemove)}
+            >
                 {/* The name and the pencil are one link: a 12px pencil on its own sits too
                     close to the remove button to tap at 390 wide. */}
                 <Link
