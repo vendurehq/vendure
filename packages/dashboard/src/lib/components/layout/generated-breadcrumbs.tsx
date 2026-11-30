@@ -213,13 +213,18 @@ export function GeneratedBreadcrumbs() {
                         <BreadcrumbItem
                             className={cn(
                                 index === last ? 'min-w-0' : 'shrink-0',
+                                // Below 768px the parent shortens too, so that it
+                                // does not push the current page out of the header.
+                                index === last - 1 && 'max-md:min-w-0 max-md:shrink',
                                 collapsesBelowMd(index) && 'max-md:hidden',
                             )}
                         >
                             {index === last ? (
                                 <BreadcrumbPage className="truncate text-base font-semibold">{label}</BreadcrumbPage>
                             ) : (
-                                <BreadcrumbLink render={<Link to={path} />}>{label}</BreadcrumbLink>
+                                <BreadcrumbLink className="max-md:truncate" render={<Link to={path} />}>
+                                    {label}
+                                </BreadcrumbLink>
                             )}
                         </BreadcrumbItem>
                         {index < last && (

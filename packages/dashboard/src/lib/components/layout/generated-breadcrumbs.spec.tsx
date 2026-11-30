@@ -71,6 +71,30 @@ describe('GeneratedBreadcrumbs', () => {
         expect(markup.match(/aria-current="page"/g)).toHaveLength(1);
     });
 
+    // OSS-1686 — the current page looked almost the same as the links before it
+    it('sets the current page larger and heavier, on the baseline of the links', () => {
+        const markup = render('/products/1', [{ path: '/products', label: 'Products' }, 'Laptop']);
+
+        expect(markup).toMatch(
+            /<span data-slot="breadcrumb-page"[^>]*class="[^"]*truncate text-base font-semibold"/,
+        );
+        expect(markup).toMatch(/<ol data-slot="breadcrumb-list" class="[^"]*items-baseline/);
+    });
+
+    // OSS-1686 — below md the parent kept its width and the current page had none
+    it('lets only the parent shrink below md', () => {
+        const markup = render('/products/1/variants/2', [
+            { path: '/products', label: 'Products' },
+            { path: '/products/1', label: 'Laptop' },
+            'Laptop 13 inch',
+        ]);
+
+        expect(markup.match(/max-md:shrink(?!-)/g)).toHaveLength(1);
+        expect(markup).toMatch(
+            /<li[^>]*class="[^"]*max-md:shrink[^"]*"[^>]*><a href="\/products\/1">Laptop<\/a>/,
+        );
+    });
+
     // OSS-1237 — the customer detail page showed "Customers / Customers"
     it('drops a section crumb named like its item when the page has a crumb for that path', () => {
         const markup = render('/customers/1', [{ path: '/customers', label: <>Customers</> }, 'Jane Doe']);
@@ -165,6 +189,16 @@ describe('GeneratedBreadcrumbs', () => {
                 'Laptop',
             ]);
             expect(showsLoadingCrumb()).toBe(false);
+        });
+
+        // OSS-1686 — the skeleton takes the line height of the current page, so nothing moves
+        it('sizes the loading crumb from the line of the current page', () => {
+            show('pending', '/products/1');
+
+            const skeleton = container.querySelector(
+                '[data-slot="breadcrumb-page"] [data-slot="skeleton"]',
+            );
+            expect(skeleton?.classList).toContain('h-[0.8lh]');
         });
 
         // OSS-1486 — the section crumb of the next page joined the crumbs of the current one
