@@ -237,7 +237,8 @@ describe('EmailPlugin', () => {
                 .setFrom('"test from" <noreply@test.com>')
                 .setRecipient(() => 'test@test.com')
                 .setSubject('Hello')
-                .setTemplateVars(event => ({ order: new Order({ subTotal: 123 }) }));
+                // Spike A (OSS-1605): v4 stores `total`, which v3 derived from `subTotal` in a getter.
+                .setTemplateVars(event => ({ order: new Order({ subTotal: 123, total: 123 }) }));
 
             await initPluginWithHandlers([handler]);
 

@@ -387,3 +387,36 @@ export function writeWorkingCopyView(order: {
         Object.assign(surcharge, surchargePriceValues(surcharge));
     }
 }
+
+/**
+ * @description
+ * Writes rate-based prices into the stored price fields of an in-memory Order that was built from
+ * inputs, and was never priced: the line, shipping line and surcharge prices, and the order
+ * totals. It's for mock and test orders, such as the email plugin's preview events, which v3
+ * priced with getters. A real Order is priced by the `OrderPricingStrategy` (RFC OSS-1571, 9b,
+ * "other packages"). Tax line amounts are left as they are.
+ *
+ * @since 4.0.0
+ */
+export function applyRateBasedPrices<
+    T extends {
+        lines?: ViewLine[];
+        shippingLines?: ViewShippingLine[];
+        surcharges?: ViewSurcharge[];
+    },
+>(order: T): T {
+    writeWorkingCopyView(order);
+    const totals = rateBasedOrderTotals(order);
+    const surchargeTotal = (order.surcharges ?? []).reduce((total, s) => total + (s.price ?? 0), 0);
+    const surchargeTotalWithTax = (order.surcharges ?? []).reduce(
+        (total, s) => total + (s.priceWithTax ?? 0),
+        0,
+    );
+    Object.assign(order, totals, {
+        surchargeTotal,
+        surchargeTotalWithTax,
+        total: totals.subTotal + surchargeTotal + totals.shipping,
+        totalWithTax: totals.subTotalWithTax + surchargeTotalWithTax + totals.shippingWithTax,
+    });
+    return order;
+}

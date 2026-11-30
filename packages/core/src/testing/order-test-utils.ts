@@ -3,6 +3,7 @@ import { Omit } from '@vendure/common/lib/omit';
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../api/common/request-context';
+import { applyRateBasedPrices } from '../common/order-pricing/price-arithmetic';
 import { Surcharge } from '../entity';
 import { Channel } from '../entity/channel/channel.entity';
 import { OrderLine } from '../entity/order-line/order-line.entity';
@@ -200,11 +201,14 @@ export function createOrder(
             }),
     );
 
-    return new Order({
-        couponCodes: [],
-        lines,
-        shippingLines: [],
-        surcharges: orderConfig.surcharges || [],
-        modifications: [],
-    });
+    // The order holds rate-based prices before it is priced, as the v3 getters gave them.
+    return applyRateBasedPrices(
+        new Order({
+            couponCodes: [],
+            lines,
+            shippingLines: [],
+            surcharges: orderConfig.surcharges || [],
+            modifications: [],
+        }),
+    );
 }
