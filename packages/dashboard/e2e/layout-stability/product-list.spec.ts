@@ -300,8 +300,13 @@ for (const viewport of VIEWPORTS) {
                             .getByRole('button', { name: 'Delete' })
                             .click();
                     },
-                    // Rows from the deleted one down may change; nothing above it.
-                    allow: [{ anchor: new RegExp(`^rows:(${rowsFrom(index)})$`) }],
+                    // Rows from the deleted one down may change; nothing above it. The rows
+                    // below move up as one layout-shift entry each; the anchors of the rows
+                    // above still fail the test if they move.
+                    allow: [
+                        { anchor: new RegExp(`^rows:(${rowsFrom(index)})$`) },
+                        { node: /(^|> )tr\[data-slot="table-row"\]$/ },
+                    ],
                 });
             });
         });
