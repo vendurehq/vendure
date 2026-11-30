@@ -77,7 +77,7 @@ defineDashboardExtension({
             title: 'Content',
             icon: FileTextIcon,
             placement: 'top', // Platform area
-            order: 350, // After Orders (300), before Customers (400)
+            order: 350, // After Customers (300), before Products (400)
         },
         {
             id: 'integrations',
@@ -127,7 +127,7 @@ The sidebar draws each section from the items the current administrator may see:
 
 The navigation sidebar is divided into two areas:
 
-- **Top Placement (`'top'`)**: The "Platform" area for core functionality (Insights, Products, Orders, etc.)
+- **Top Placement (`'top'`)**: The "Platform" area for core functionality (Insights, Orders, Customers, etc.)
 - **Bottom Placement (`'bottom'`)**: The "Administration" area for system and configuration sections (System, Settings)
 
 ### Placement Examples
@@ -168,9 +168,9 @@ Order values are scoped within each placement area. This means:
 **Top Placement (Platform):**
 
 - Insights: 100
-- Products (`catalog`): 200
-- Orders (`sales`): 300
-- Customers: 400
+- Orders (`sales`): 200
+- Customers: 300
+- Products (`catalog`): 400
 - Marketing: 500
 
 **Bottom Placement (Administration):**
@@ -178,7 +178,7 @@ Order values are scoped within each placement area. This means:
 - Settings: 100
 - System: 200
 
-This means if you want to add a section between Products and Orders in the top area, you might use `order: 250`. If you want to add a section between Settings and System in the bottom area, you could use `order: 150`.
+This means if you want to add a section between Orders and Customers in the top area, you might use `order: 250`. If you want to add a section between Settings and System in the bottom area, you could use `order: 150`.
 
 :::note[Default Placement]
 If you don't specify a `placement`, sections default to `'top'` placement.
@@ -423,7 +423,7 @@ The title, the group heading and the keywords are passed through the Dashboard's
 
 ### Opening the palette from your own component
 
-The Dashboard opens the palette from the Search item at the top of the sidebar, and with ⌘K on every page. An extension can open it from its own component too. `useOpenCommandPalette()` returns a function that opens the palette, and `CommandPaletteTrigger` is a ready-made search field. The `search` toolbar item draws nothing, so an item that replaces it, as below, is drawn where the search field used to be.
+The Dashboard opens the palette from the search field at the top of the sidebar (an icon button when the sidebar is collapsed), and with ⌘K on every page. An extension can open it from its own component too. `useOpenCommandPalette()` returns a function that opens the palette, and `CommandPaletteTrigger` is a ready-made search field. The `search` toolbar item draws nothing, so an item that replaces it, as below, is drawn in the top bar, where the search field was in earlier versions.
 
 ```tsx title="src/plugins/my-plugin/dashboard/index.tsx"
 import { Button, defineDashboardExtension, useOpenCommandPalette } from '@vendure/dashboard';
@@ -497,7 +497,7 @@ defineDashboardExtension({
             title: 'Content',
             icon: FileTextIcon,
             placement: 'top', // Platform area
-            order: 250, // Between Products (200) and Orders (300)
+            order: 250, // Between Orders (200) and Customers (300)
         },
         {
             id: 'media',

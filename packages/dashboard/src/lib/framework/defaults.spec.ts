@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { buildInitialWidgetState } from './dashboard-widget/insights-layout.js';
 import { getVisibleDashboardWidgets } from './dashboard-widget/widget-extensions.js';
 import { registerDefaults } from './defaults.js';
+import { getNavMenuConfig } from './nav-menu/nav-menu-extensions.js';
 
 describe('built-in Insights widgets', () => {
     // #5616: the built-in widgets tile without holes for a user with no saved layout
@@ -44,5 +45,24 @@ describe('built-in Insights widgets', () => {
             expect(y).toBeGreaterThanOrEqual(ordersSummary.y + ordersSummary.h);
             expect(y).toBeLessThan(latestOrders.y + latestOrders.h);
         }
+    });
+});
+
+describe('built-in nav sections', () => {
+    // OSS-1671: the top items follow the daily workflow
+    it('orders the top items Insights, Orders, Customers, Products, Marketing', () => {
+        registerDefaults();
+
+        const top = getNavMenuConfig()
+            .sections.filter(section => section.placement === 'top')
+            .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+            .map(section => [section.id, section.title, section.order]);
+        expect(top).toEqual([
+            ['insights', 'Insights', 100],
+            ['sales', 'Orders', 200],
+            ['customers', 'Customers', 300],
+            ['catalog', 'Products', 400],
+            ['marketing', 'Marketing', 500],
+        ]);
     });
 });

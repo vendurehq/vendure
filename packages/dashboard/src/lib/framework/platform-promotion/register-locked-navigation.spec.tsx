@@ -33,7 +33,7 @@ describe('registerLockedNavigation', () => {
                     id: 'customers',
                     title: 'Customers',
                     placement: 'top',
-                    order: 400,
+                    order: 300,
                     items: [{ id: 'customers', title: 'Customers', url: '/customers', order: 100 }],
                 },
             ],

@@ -12,12 +12,6 @@ const MAIN = 'main[data-slot="app-shell-main"]';
 
 const INSIGHTS_ANCHORS: AnchorSpec[] = [
     {
-        key: 'title',
-        display: 'title row',
-        selector: '[data-slot="page-header"]',
-        props: ['x', 'y', 'width', 'height'],
-    },
-    {
         key: 'widget',
         display: 'widget',
         selector: `${MAIN} [data-slot="card"]`,
