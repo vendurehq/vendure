@@ -1,4 +1,3 @@
-import { CopyableText } from '@/vdb/components/shared/copyable-text.js';
 import { Popover, PopoverContent, PopoverTrigger } from '@/vdb/components/ui/popover.js';
 import { usePageBlock } from '@/vdb/hooks/use-page-block.js';
 import { usePage } from '@/vdb/hooks/use-page.js';
@@ -7,6 +6,7 @@ import { cn } from '@/vdb/lib/utils.js';
 import React, { useEffect, useState } from 'react';
 import { DevModeButton } from '../../framework/layout-engine/dev-mode-button.js';
 import {
+    DevModeDetail,
     devModeOutlineClassName,
     useDevModeButtonPlacement,
 } from '../../framework/layout-engine/location-wrapper.js';
@@ -81,22 +81,9 @@ export function ColumnHeaderWrapper({ children, columnId }: Readonly<ColumnHeade
                         <PopoverContent className="w-48 p-3">
                             <div className="space-y-2">
                                 <div className="space-y-1">
-                                    {pageId && (
-                                        <div className="text-xs">
-                                            <div className="text-muted-foreground mb-0.5">pageId</div>
-                                            <CopyableText value={pageId} />
-                                        </div>
-                                    )}
-                                    {blockId && (
-                                        <div className="text-xs">
-                                            <div className="text-muted-foreground mb-0.5">blockId</div>
-                                            <CopyableText value={blockId} />
-                                        </div>
-                                    )}
-                                    <div className="text-xs">
-                                        <div className="text-muted-foreground mb-0.5">column</div>
-                                        <CopyableText value={columnId} />
-                                    </div>
+                                    {pageId && <DevModeDetail label="pageId" value={pageId} />}
+                                    {blockId && <DevModeDetail label="blockId" value={blockId} />}
+                                    <DevModeDetail label="column" value={columnId} />
                                 </div>
                             </div>
                         </PopoverContent>

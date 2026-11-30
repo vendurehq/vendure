@@ -116,6 +116,21 @@ export function useDevModeButtonPlacement(offset: DevModeOutlineOffset, size: 's
     };
 }
 
+/**
+ * @description
+ * One labelled, copyable value in a dev-mode popover, such as a page ID.
+ *
+ * @internal
+ */
+export function DevModeDetail({ label, value }: Readonly<{ label: string; value: string }>) {
+    return (
+        <div className="text-xs">
+            <div className="text-muted-foreground mb-0.5">{label}</div>
+            <CopyableText value={value} />
+        </div>
+    );
+}
+
 export interface LocationWrapperProps {
     children: React.ReactNode;
     identifier?: string;
@@ -209,24 +224,9 @@ export function LocationWrapper({ children, identifier }: Readonly<LocationWrapp
                         <PopoverContent className="w-48 p-3">
                             <div className="space-y-2">
                                 <div className="space-y-1">
-                                    {pageId && (
-                                        <div className="text-xs">
-                                            <div className="text-muted-foreground mb-0.5">pageId</div>
-                                            <CopyableText value={pageId} />
-                                        </div>
-                                    )}
-                                    {blockId && (
-                                        <div className="text-xs">
-                                            <div className="text-muted-foreground mb-0.5">blockId</div>
-                                            <CopyableText value={blockId} />
-                                        </div>
-                                    )}
-                                    {identifier && (
-                                        <div className="text-xs">
-                                            <div className="text-muted-foreground mb-0.5">identifier</div>
-                                            <CopyableText value={identifier} />
-                                        </div>
-                                    )}
+                                    {pageId && <DevModeDetail label="pageId" value={pageId} />}
+                                    {blockId && <DevModeDetail label="blockId" value={blockId} />}
+                                    {identifier && <DevModeDetail label="identifier" value={identifier} />}
                                 </div>
                             </div>
                         </PopoverContent>

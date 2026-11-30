@@ -1,4 +1,3 @@
-import { CopyableText } from '@/vdb/components/shared/copyable-text.js';
 import { PermissionGuard } from '@/vdb/components/shared/permission-guard.js';
 import { Popover, PopoverContent, PopoverTrigger } from '@/vdb/components/ui/popover.js';
 import { usePage } from '@/vdb/hooks/use-page.js';
@@ -7,7 +6,7 @@ import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { cn } from '@/vdb/lib/utils.js';
 import React, { useEffect, useState } from 'react';
 import { DevModeButton } from './dev-mode-button.js';
-import { devModeOutlineClassName, useDevModeButtonPlacement } from './location-wrapper.js';
+import { DevModeDetail, devModeOutlineClassName, useDevModeButtonPlacement } from './location-wrapper.js';
 
 // Singleton state for hover tracking across all action bar items
 let globalHoveredActionBarItemId: string | null = null;
@@ -75,16 +74,8 @@ function DevModeActionBarWrapper({
                     <PopoverTrigger render={<DevModeButton {...buttonProps} />} />
                     <PopoverContent className="w-40 p-2">
                         <div className="space-y-1.5">
-                            {page.pageId && (
-                                <div className="text-xs">
-                                    <div className="text-muted-foreground mb-0.5">pageId</div>
-                                    <CopyableText value={page.pageId} />
-                                </div>
-                            )}
-                            <div className="text-xs">
-                                <div className="text-muted-foreground mb-0.5">itemId</div>
-                                <CopyableText value={itemId} />
-                            </div>
+                            {page.pageId && <DevModeDetail label="pageId" value={page.pageId} />}
+                            <DevModeDetail label="itemId" value={itemId} />
                         </div>
                     </PopoverContent>
                 </Popover>

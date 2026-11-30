@@ -1,7 +1,7 @@
-import { CopyableText } from '@/vdb/components/shared/copyable-text.js';
 import { Popover, PopoverContent, PopoverTrigger } from '@/vdb/components/ui/popover.js';
 import { DevModeButton } from '@/vdb/framework/layout-engine/dev-mode-button.js';
 import {
+    DevModeDetail,
     devModeOutlineClassName,
     useDevModeButtonPlacement,
 } from '@/vdb/framework/layout-engine/location-wrapper.js';
@@ -73,10 +73,7 @@ export function DevModeToolbarItemWrapper({
                 <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
                     <PopoverTrigger render={<DevModeButton {...buttonProps} />} />
                     <PopoverContent className="w-40 p-2">
-                        <div className="text-xs">
-                            <div className="text-muted-foreground mb-0.5">itemId</div>
-                            <CopyableText value={itemId} />
-                        </div>
+                        <DevModeDetail label="itemId" value={itemId} />
                     </PopoverContent>
                 </Popover>
             </div>

@@ -1,10 +1,10 @@
-import { CopyableText } from '@/vdb/components/shared/copyable-text.js';
 import { Popover, PopoverContent, PopoverTrigger } from '@/vdb/components/ui/popover.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { cn } from '@/vdb/lib/utils.js';
 import React, { useEffect, useState } from 'react';
 import { DevModeButton } from '../../framework/layout-engine/dev-mode-button.js';
 import {
+    DevModeDetail,
     devModeOutlineClassName,
     useDevModeButtonPlacement,
 } from '../../framework/layout-engine/location-wrapper.js';
@@ -87,15 +87,9 @@ export function NavItemWrapper({
                         <PopoverContent className="w-48 p-3">
                             <div className="space-y-2">
                                 <div className="space-y-1">
-                                    <div className="text-xs">
-                                        <div className="text-muted-foreground mb-0.5">locationId</div>
-                                        <CopyableText value={locationId} />
-                                    </div>
+                                    <DevModeDetail label="locationId" value={locationId} />
                                     {order !== undefined && (
-                                        <div className="text-xs">
-                                            <div className="text-muted-foreground mb-0.5">order</div>
-                                            <CopyableText value={order.toString()} />
-                                        </div>
+                                        <DevModeDetail label="order" value={order.toString()} />
                                     )}
                                 </div>
                             </div>
