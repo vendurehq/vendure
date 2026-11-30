@@ -1,0 +1,15 @@
+{
+    "manifestVersion": 1,
+    "package": "@vendure-e2e/plugin-list-cli-plugin",
+    "version": "1.0.0",
+    "commands": [],
+    "pluginLists": [
+        {
+            "function": "defineShopExtension",
+            "modules": ["@vendure-e2e/plugin-list-cli-plugin"],
+            "property": "plugins",
+            "idProperty": "id",
+            "defaultId": "store"
+        }
+    ]
+}

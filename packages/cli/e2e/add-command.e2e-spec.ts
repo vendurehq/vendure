@@ -9,7 +9,10 @@ import { cpSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { createTestProject, installCliPluginFixture } from './cli-test-utils.js';
+
 const cliPath = join(import.meta.dirname, '..', 'dist', 'cli.js');
+const FIXTURE_DIR = join(import.meta.dirname, 'fixtures', 'test-project');
 
 interface Run {
     envelope: any;
@@ -237,5 +240,92 @@ describe('vendure add subcommands', { timeout: 120_000 }, () => {
         expect(exitCode).toBe(COMMAND_EXIT_CODES.incomplete);
         expect(stderr).toContain('vendure add entity --name "Review"');
         expect(stderr).toContain('--plugin');
+    });
+});
+
+// A config that is not a VendureConfig in the source, such as a Cloud Config, lists its plugins in a
+// call that a package describes in its manifest.
+describe('vendure add plugin with a plugin list a package describes', { timeout: 120_000 }, () => {
+    const extensionConfig = (plugins: string) =>
+        [
+            "import { defineShopConfig, defineShopExtension } from '@vendure-e2e/plugin-list-cli-plugin';",
+            '',
+            "const erp = defineShopExtension({ id: 'erp', plugins: [] });",
+            `const store = defineShopExtension({ id: 'store', plugins: ${plugins} });`,
+            '',
+            'export const config = defineShopConfig({ plugins: [erp, store] });',
+            '',
+        ].join('\n');
+
+    function projectWithExtensionConfig(plugins: string) {
+        const project = createTestProject('add-plugin-list');
+        installCliPluginFixture(project, 'plugin-list-cli-plugin');
+        project.writeFile('tsconfig.json', readFileSync(join(FIXTURE_DIR, 'tsconfig.json'), 'utf-8'));
+        rmSync(join(project.projectDir, 'vendure-config.ts'));
+        project.writeFile('src/vendure-config.ts', extensionConfig(plugins));
+        return project;
+    }
+
+    it('adds the plugin to the default extension, and the other add commands find it', async () => {
+        const project = projectWithExtensionConfig('[]');
+        try {
+            const created = await runCli(project.projectDir, ['add', 'plugin', 'reviews', '--json']);
+            const entity = await runCli(project.projectDir, [
+                'add',
+                'entity',
+                'ProductReview',
+                '--plugin',
+                'ReviewsPlugin',
+                '--json',
+            ]);
+            const service = await runCli(project.projectDir, [
+                'add',
+                'service',
+                'ReviewService',
+                '--plugin',
+                'ReviewsPlugin',
+                '--json',
+            ]);
+
+            expect(created.exitCode, created.stderr).toBe(0);
+            expect(created.envelope).toMatchObject({ status: 'ok', output: { plugin: 'ReviewsPlugin' } });
+            const config = project.readFile('src/vendure-config.ts');
+            expect(config).toContain("defineShopExtension({ id: 'erp', plugins: [] })");
+            expect(config).toContain("id: 'store', plugins: [ReviewsPlugin.init({})]");
+            expect(config).toContain("import { ReviewsPlugin } from './plugins/reviews/reviews.plugin';");
+            expect(project.fileExists('src/plugins/reviews/reviews.plugin.ts')).toBe(true);
+            expect(entity.envelope).toMatchObject({ status: 'ok', output: { plugin: 'ReviewsPlugin' } });
+            expect(service.envelope).toMatchObject({ status: 'ok' });
+            expect(project.fileExists('src/plugins/reviews/services/review.service.ts')).toBe(true);
+        } finally {
+            project.cleanup();
+        }
+    });
+
+    it('names the file and line of a list it cannot edit, and writes nothing', async () => {
+        const project = projectWithExtensionConfig('someOtherPlugins');
+        try {
+            const { envelope, exitCode } = await runCli(project.projectDir, [
+                'add',
+                'plugin',
+                'reviews',
+                '--json',
+            ]);
+
+            expect(exitCode).toBe(1);
+            expect(envelope).toMatchObject({
+                status: 'error',
+                error: {
+                    code: 'add.plugin-list-not-editable',
+                    message:
+                        'Could not add the plugin to the plugin list at src/vendure-config.ts:4: "plugins" of ' +
+                        'defineShopExtension() is not an array literal. Nothing was written.',
+                },
+            });
+            expect(project.readFile('src/vendure-config.ts')).toBe(extensionConfig('someOtherPlugins'));
+            expect(project.fileExists('src/plugins')).toBe(false);
+        } finally {
+            project.cleanup();
+        }
     });
 });

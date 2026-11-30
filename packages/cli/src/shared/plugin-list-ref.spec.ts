@@ -1,0 +1,184 @@
+import { Project } from 'ts-morph';
+import { describe, expect, it } from 'vitest';
+
+import {
+    DeclaredPluginList,
+    declaredPluginLists,
+    findPluginList,
+    PluginListNotEditableError,
+} from './plugin-list-ref.js';
+import type { ResolvedCommandManifest } from './resolve-cli-plugins.js';
+
+const shopList: DeclaredPluginList = {
+    packageName: '@acme/shop',
+    descriptor: {
+        function: 'defineShopExtension',
+        modules: ['@acme/shop', '@acme/shop-config'],
+        property: 'plugins',
+        idProperty: 'id',
+        defaultId: 'store',
+    },
+};
+
+function projectWith(files: Record<string, string>): Project {
+    const project = new Project({ useInMemoryFileSystem: true });
+    project.createDirectory('/app');
+    for (const [file, text] of Object.entries(files)) {
+        project.createSourceFile(`/app/${file}`, text);
+    }
+    return project;
+}
+
+function errorOf(fn: () => unknown): PluginListNotEditableError {
+    try {
+        fn();
+    } catch (e) {
+        if (e instanceof PluginListNotEditableError) {
+            return e;
+        }
+        throw e;
+    }
+    throw new Error('expected a PluginListNotEditableError');
+}
+
+describe('findPluginList', () => {
+    it('finds the plugins array of the call a package describes, and adds to it', () => {
+        const project = projectWith({
+            'src/vendure-config.ts': [
+                "import { defineShopConfig, defineShopExtension } from '@acme/shop';",
+                "const store = defineShopExtension({ id: 'store', plugins: [SearchPlugin.init({})] });",
+                'export const config = defineShopConfig({ plugins: [store] });',
+            ].join('\n'),
+        });
+
+        const list = findPluginList(project, [shopList]);
+        list?.addToPluginsArray('ReviewsPlugin.init({})');
+
+        expect(list?.declaredBy).toBe('@acme/shop');
+        expect(list?.id).toBe('store');
+        expect(list?.sourceFile.getText()).toContain(
+            'plugins: [SearchPlugin.init({}), ReviewsPlugin.init({})]',
+        );
+    });
+
+    it('matches a call imported under another name, or through a namespace import', () => {
+        const aliased = projectWith({
+            'a.ts': "import { defineShopExtension as ext } from '@acme/shop-config';\next({ id: 'x', plugins: [] });",
+        });
+        const namespaced = projectWith({
+            'b.ts': "import * as shop from '@acme/shop';\nshop.defineShopExtension({ id: 'x', plugins: [] });",
+        });
+
+        expect(findPluginList(aliased, [shopList])?.id).toBe('x');
+        expect(findPluginList(namespaced, [shopList])?.id).toBe('x');
+    });
+
+    it('ignores a function of the same name from another module, so a VendureConfig is looked for', () => {
+        const project = projectWith({
+            'a.ts': "import { defineShopExtension } from './local';\ndefineShopExtension({ plugins: [] });",
+        });
+
+        expect(findPluginList(project, [shopList])).toBeUndefined();
+    });
+
+    it('picks the call whose id is the default when there are several', () => {
+        const project = projectWith({
+            'a.ts': [
+                "import { defineShopExtension } from '@acme/shop';",
+                "defineShopExtension({ id: 'erp', plugins: [] });",
+                "defineShopExtension({ id: 'store', plugins: [] });",
+            ].join('\n'),
+        });
+
+        expect(findPluginList(project, [shopList])?.id).toBe('store');
+    });
+
+    it('stops, naming every call, when several calls have no default', () => {
+        const project = projectWith({
+            'a.ts': [
+                "import { defineShopExtension } from '@acme/shop';",
+                "defineShopExtension({ id: 'erp', plugins: [] });",
+                "defineShopExtension({ id: 'crm', plugins: [] });",
+            ].join('\n'),
+        });
+
+        const error = errorOf(() => findPluginList(project, [shopList]));
+
+        expect(error.location).toBe('a.ts:2');
+        expect(error.reason).toBe(
+            'there are 2 defineShopExtension() calls ("erp" (a.ts:2), "crm" (a.ts:3)), and none has the id "store"',
+        );
+    });
+
+    it('stops at the file and line of a plugins list that is not an array literal', () => {
+        const project = projectWith({
+            'a.ts': [
+                "import { defineShopExtension } from '@acme/shop';",
+                'const mine = [];',
+                "defineShopExtension({ id: 'store',",
+                '    plugins: mine });',
+            ].join('\n'),
+        });
+
+        const error = errorOf(() => findPluginList(project, [shopList]));
+
+        expect(error.location).toBe('a.ts:4');
+        expect(error.reason).toBe('"plugins" of defineShopExtension() is not an array literal');
+    });
+
+    it('stops when the argument is not an object literal, or has no plugins property', () => {
+        const notLiteral = projectWith({
+            'a.ts': "import { defineShopExtension } from '@acme/shop';\ndefineShopExtension(input);",
+        });
+        const noPlugins = projectWith({
+            'a.ts': "import { defineShopExtension } from '@acme/shop';\ndefineShopExtension({ ...base });",
+        });
+
+        expect(errorOf(() => findPluginList(notLiteral, [shopList])).reason).toBe(
+            'the argument of defineShopExtension() is not an object literal',
+        );
+        expect(errorOf(() => findPluginList(noPlugins, [shopList])).reason).toBe(
+            'the argument of defineShopExtension() has no "plugins" property',
+        );
+    });
+
+    it('looks only in the file named with --config', () => {
+        const project = projectWith({
+            'other.ts':
+                "import { defineShopExtension } from '@acme/shop';\ndefineShopExtension({ id: 'store', plugins: [] });",
+            'config.ts': 'export const config = {};',
+        });
+
+        expect(findPluginList(project, [shopList], { configFile: 'config.ts' })).toBeUndefined();
+        expect(findPluginList(project, [shopList], { configFile: 'other.ts' })?.id).toBe('store');
+    });
+});
+
+describe('declaredPluginLists', () => {
+    const manifest = (packageName: string, scope: 'project' | 'user', pluginLists?: unknown[]) =>
+        ({
+            packageName,
+            scope,
+            definitionsPath: '',
+            manifest: {
+                manifestVersion: 1,
+                package: packageName,
+                version: '1.0.0',
+                commands: [],
+                pluginLists,
+            },
+        }) as unknown as ResolvedCommandManifest;
+
+    it("lists the project's packages first, and skips a descriptor the CLI cannot use", () => {
+        const lists = declaredPluginLists([
+            manifest('@a/user', 'user', [shopList.descriptor]),
+            manifest('@a/none', 'project'),
+            manifest('@a/project', 'project', [
+                { function: '', modules: [], property: 'plugins' },
+                shopList.descriptor,
+            ]),
+        ]);
+
+        expect(lists.map(l => l.packageName)).toEqual(['@a/project', '@a/user']);
+    });
+});

@@ -1555,8 +1555,43 @@ await writeCommandManifest('./dist', '@acme/vendure-cli', '1.0.0', commands, { c
 - **TypeScript files the config points at:** once a resolver returns a config, the CLI loads `.env` and registers
   ts-node for the project, so the files the config names, such as `.ts` migrations, load whether or not the resolver
   called `ctx.loadModule`.
-- **`vendure add plugin`** edits the config file, so it still needs a `VendureConfig` in the source. When it finds
-  none, its `add.vendure-config-not-found` error names the project or the packages that have a config resolver.
+- **`vendure add plugin`** edits the source, so a resolved config is no use to it. It needs a plugin list in the
+  source: one that a package describes (see below), or the `plugins` of a `VendureConfig`. When it finds neither,
+  its `add.vendure-config-not-found` error names the project or the packages that have a config resolver.
+
+#### Describing where the config's plugins are
+
+When a package's kind of config lists plugins in a call of its own, such as
+`defineShopExtension({ id: 'store', plugins: [...] })`, the package can tell `vendure add plugin` where the list is.
+Pass the description to the build step:
+
+```ts title="scripts/build-manifest.ts"
+await writeCommandManifest('./dist', '@acme/vendure-cli', '1.0.0', commands, {
+    configResolver,
+    pluginLists: [
+        {
+            function: 'defineShopExtension',
+            modules: ['@acme/shop'],
+            property: 'plugins',
+            idProperty: 'id',
+            defaultId: 'store',
+        },
+    ],
+});
+```
+
+- **The manifest** records the descriptions as `pluginLists`. The CLI reads them and runs no code of the package.
+- **Matching:** `vendure add plugin` looks for calls to `function` that the file imports from one of `modules`,
+  by name, under another name, or through a namespace import. It adds the new plugin to the array literal of
+  `property` in the call's first argument, and imports the plugin in that file.
+- **Several calls:** the CLI picks the one whose `idProperty` is `defaultId`, a string literal. With no such call,
+  or more than one, it stops.
+- **Order:** the descriptions of the packages the project enables come first, then those enabled for the whole
+  machine, each in the order they are listed. The first description that matches a call is used. When none matches,
+  the CLI adds the plugin to the `VendureConfig` in the source. `--config` limits the search to that file.
+- **Errors:** a match the CLI cannot edit safely, such as a `plugins` that is not an array literal, a first argument
+  that is not an object literal, or several calls with no default, ends the command with
+  `add.plugin-list-not-editable`. The error names the file and line, and nothing is written.
 
 #### A config resolver in the project
 

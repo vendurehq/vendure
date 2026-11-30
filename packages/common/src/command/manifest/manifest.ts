@@ -102,6 +102,67 @@ export interface CommandManifest {
      * @since 4.0.0
      */
     hasConfigResolver?: true;
+    /**
+     * Where the package's kind of config declares lists of plugins in the project's source, for
+     * `vendure add plugin`. The CLI reads them from the manifest and runs no code of the package.
+     *
+     * @since 4.0.0
+     */
+    pluginLists?: PluginListDescriptor[];
+}
+
+/**
+ * @description
+ * Describes a call in a project's source that declares a list of plugins, such as
+ * `defineMyExtension({ id: 'store', plugins: [...] })`. A package whose config is not a
+ * `VendureConfig` declared in the source lists these in its manifest, so `vendure add plugin` can
+ * add a new plugin to the list. The CLI finds a call to `function` that the file imports from one
+ * of `modules`, takes the object literal that is its first argument, and adds the plugin to the
+ * array literal of its `property`.
+ *
+ * @since 4.0.0
+ */
+export interface PluginListDescriptor {
+    /** The name of the function, as the module exports it. */
+    function: string;
+    /** The modules that export the function. A call to a function of the same name from another module is not a match. */
+    modules: string[];
+    /** The property of the call's first argument that holds the array of plugins. */
+    property: string;
+    /**
+     * A property of the call's first argument whose string value names the list. With
+     * `defaultId`, it picks one list when the source has several calls.
+     */
+    idProperty?: string;
+    /** The `idProperty` value of the list a plugin is added to when the source has several. */
+    defaultId?: string;
+}
+
+/**
+ * What is wrong with a plugin list descriptor, or `undefined` when nothing is. The build refuses
+ * a descriptor with a violation, and the CLI ignores one.
+ *
+ * @since 4.0.0
+ */
+export function pluginListViolation(descriptor: unknown): string | undefined {
+    const d = (descriptor ?? {}) as Partial<Record<keyof PluginListDescriptor, unknown>>;
+    const isName = (value: unknown) => typeof value === 'string' && value.trim() !== '';
+    if (!isName(d.function)) {
+        return '"function" must be a non-empty string';
+    }
+    if (!Array.isArray(d.modules) || d.modules.length === 0 || !d.modules.every(isName)) {
+        return '"modules" must be a non-empty list of module names';
+    }
+    if (!isName(d.property)) {
+        return '"property" must be a non-empty string';
+    }
+    if (d.idProperty !== undefined && !isName(d.idProperty)) {
+        return '"idProperty" must be a non-empty string when it is given';
+    }
+    if (d.defaultId !== undefined && (!isName(d.defaultId) || d.idProperty === undefined)) {
+        return '"defaultId" must be a non-empty string, and needs "idProperty"';
+    }
+    return undefined;
 }
 
 export interface MergedManifestCommand extends ManifestCommand {

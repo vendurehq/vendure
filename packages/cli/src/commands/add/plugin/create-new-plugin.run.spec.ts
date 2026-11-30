@@ -7,7 +7,10 @@ import { run } from './create-new-plugin.run.js';
 
 vi.mock('../../../shared/open-project.js', () => ({
     openProject: vi.fn(() =>
-        Promise.resolve({ project: { getSourceFiles: () => [] }, vendureTsConfig: undefined }),
+        Promise.resolve({
+            project: { getSourceFiles: () => [], getRootDirectories: () => [] },
+            vendureTsConfig: undefined,
+        }),
     ),
 }));
 vi.mock('../../../shared/vendure-config-ref.js', async importOriginal => {
@@ -83,7 +86,43 @@ describe('vendure add plugin without a VendureConfig in the source', () => {
             code: 'add.vendure-config-not-found',
             details: { message: 'Multiple Vendure config files found.' },
         });
-        expect(enabledManifests).not.toHaveBeenCalled();
+        expect(configResolverOwners).not.toHaveBeenCalled();
+    });
+
+    it('names the plugin lists it looked for when a package with a config resolver describes them', async () => {
+        vi.mocked(configResolverOwners).mockReturnValueOnce(['@acme/cloud']);
+        vi.mocked(enabledManifests).mockReturnValueOnce({
+            plugins: [
+                {
+                    packageName: '@acme/cloud',
+                    scope: 'project',
+                    definitionsPath: '',
+                    manifest: {
+                        manifestVersion: 1,
+                        package: '@acme/cloud',
+                        version: '1.0.0',
+                        commands: [],
+                        hasConfigResolver: true,
+                        pluginLists: [
+                            { function: 'defineExtension', modules: ['@acme/cloud'], property: 'plugins' },
+                        ],
+                    },
+                },
+            ],
+            unreadable: [],
+        });
+
+        const result = await run({ name: 'reviews', dir: '/nonexistent/reviews-plugin' });
+
+        expect(result).toMatchObject({
+            code: 'add.vendure-config-not-found',
+            details: {
+                message: expect.stringContaining(
+                    'This command can add a plugin only to a VendureConfig declared in the source, or to a ' +
+                        'plugin list declared with defineExtension() from @acme/cloud.',
+                ),
+            },
+        });
     });
 
     it('reports the error as it is when no package has a config resolver', async () => {

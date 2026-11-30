@@ -57,12 +57,17 @@ describe('CLI plugin defineCommand commands', { timeout: 60_000 }, () => {
         'clashing-defined-commands-cli-plugin',
         'parent-commands-cli-plugin',
         'extension-cli-plugin',
+        'plugin-list-cli-plugin',
     ])('ships a %s manifest built from its declarations, without @vendure/cli', async fixture => {
         const dir = join(FIXTURES_DIR, fixture);
-        const { commands, groups, extensions } = await import(join(dir, 'commands.js'));
+        const { commands, groups, extensions, pluginLists } = await import(join(dir, 'commands.js'));
         const shipped = readManifestFile(join(dir, 'vendure-commands.json'));
         expect(
-            await buildCommandManifest(shipped.package, shipped.version, commands, { groups, extensions }),
+            await buildCommandManifest(shipped.package, shipped.version, commands, {
+                groups,
+                extensions,
+                pluginLists,
+            }),
         ).toEqual(shipped);
     });
 
