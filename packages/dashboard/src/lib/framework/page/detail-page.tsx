@@ -58,7 +58,8 @@ export interface DetailPageProps<
     route: AnyRoute;
     /**
      * @description
-     * The title of the page.
+     * The title of the page. It is the page's `h1` for screen readers and is
+     * not shown: the last breadcrumb names the page.
      */
     title: (entity: ResultOf<T>[EntityField]) => string;
     /**
