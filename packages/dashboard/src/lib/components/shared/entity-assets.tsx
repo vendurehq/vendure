@@ -151,6 +151,7 @@ function SortableAsset({
                                 <Button
                                     variant="secondary"
                                     size="icon"
+                                    // eslint-disable-next-line button-repaint/no-restricted-syntax -- OSS-1678: the 40px click area of icon-xs takes the drag of the thumbnail
                                     className="h-6 w-6 rounded-full"
                                     aria-label={t`Actions for ${asset.name}`}
                                 />

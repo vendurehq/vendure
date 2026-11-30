@@ -127,7 +127,7 @@ function JsonValueDialog({
                     <Button
                         variant="outline"
                         size="sm"
-                        className="max-w-[300px] justify-start gap-2 font-mono text-xs"
+                        className="max-w-[300px] justify-start font-mono"
                     />
                 }
             >

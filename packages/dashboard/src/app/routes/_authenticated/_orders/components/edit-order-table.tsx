@@ -285,22 +285,22 @@ export function EditOrderTable({
                                 <div className="flex gap-4">
                                     {order.couponCodes?.length > 0 && (
                                         <div className="flex flex-wrap gap-2">
-                                            {order.couponCodes.map(code => (
+                                            {order.couponCodes.map(name => (
                                                 <div
-                                                    key={code}
+                                                    key={name}
                                                     className="flex items-center gap-2 px-3 py-1 text-sm border rounded-md"
                                                 >
-                                                    <span>{code}</span>
+                                                    <span>{name}</span>
                                                     <Button
                                                         type="button"
                                                         variant="ghost"
-                                                        size="sm"
-                                                        className="h-6 w-6 p-0"
+                                                        size="icon-xs"
+                                                        aria-label={t`Remove ${name}`}
                                                         onClick={() =>
-                                                            onRemoveCouponCode({ couponCode: code })
+                                                            onRemoveCouponCode({ couponCode: name })
                                                         }
                                                     >
-                                                        <Trash2 className="h-4 w-4" />
+                                                        <Trash2 className="size-4" />
                                                     </Button>
                                                 </div>
                                             ))}
