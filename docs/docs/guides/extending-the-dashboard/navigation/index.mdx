@@ -77,7 +77,7 @@ defineDashboardExtension({
             title: 'Content',
             icon: FileTextIcon,
             placement: 'top', // Platform area
-            order: 350, // After Sales (300), before Customers (400)
+            order: 350, // After Customers (300), before Products (400)
         },
         {
             id: 'integrations',
@@ -115,11 +115,19 @@ For documentation on all the configuration properties available, see the referen
 - [DashboardNavSectionDefinition](/reference/dashboard/extensions-api/navigation#dashboardnavsectiondefinition)
 - [NavMenuItem](/reference/dashboard/extensions-api/navigation#navmenuitem)
 
+### How a section appears in the sidebar
+
+The sidebar draws each section from the items the current administrator may see:
+
+- **Several items**: the section title links to the first item, and a chevron beside it opens and closes the list of items. Clicking "Content" in the example above opens the Articles page and expands the section.
+- **First item with the section's title**: when the first item has the same title as the section, as with Products and Customers, the section title is that page's link, and the list shows only the other items.
+- **One item**: the section is drawn as that item, a plain link with the item's title and no chevron. The built-in `sales` section holds only Orders, so it shows as an "Orders" link. If you add a second item to such a section, it becomes a section with a chevron again.
+
 ## Section Placement and Ordering
 
 The navigation sidebar is divided into two areas:
 
-- **Top Placement (`'top'`)**: The "Platform" area for core functionality (Dashboard, Catalog, Sales, etc.)
+- **Top Placement (`'top'`)**: The "Platform" area for core functionality (Insights, Orders, Customers, etc.)
 - **Bottom Placement (`'bottom'`)**: The "Administration" area for system and configuration sections (System, Settings)
 
 ### Placement Examples
@@ -160,9 +168,9 @@ Order values are scoped within each placement area. This means:
 **Top Placement (Platform):**
 
 - Insights: 100
-- Catalog: 200
-- Sales: 300
-- Customers: 400
+- Orders (`sales`): 200
+- Customers: 300
+- Products (`catalog`): 400
 - Marketing: 500
 
 **Bottom Placement (Administration):**
@@ -170,7 +178,7 @@ Order values are scoped within each placement area. This means:
 - Settings: 100
 - System: 200
 
-This means if you want to add a section between Catalog and Sales in the top area, you might use `order: 250`. If you want to add a section between Settings and System in the bottom area, you could use `order: 150`.
+This means if you want to add a section between Orders and Customers in the top area, you might use `order: 250`. If you want to add a section between Settings and System in the bottom area, you could use `order: 150`.
 
 :::note[Default Placement]
 If you don't specify a `placement`, sections default to `'top'` placement.
@@ -415,7 +423,7 @@ The title, the group heading and the keywords are passed through the Dashboard's
 
 ### Opening the palette from your own component
 
-An extension that replaces the `search` toolbar item can reuse the palette. `CommandPaletteTrigger` is the built-in search field, and `useOpenCommandPalette()` returns a function that opens the palette. The ⌘K shortcut keeps working either way.
+The Dashboard opens the palette from the Search item at the top of the sidebar, and with ⌘K on every page. An extension can open it from its own component too. `useOpenCommandPalette()` returns a function that opens the palette, and `CommandPaletteTrigger` is a ready-made search field. The `search` toolbar item draws nothing, so an item that replaces it, as below, is drawn where the search field used to be.
 
 ```tsx title="src/plugins/my-plugin/dashboard/index.tsx"
 import { Button, defineDashboardExtension, useOpenCommandPalette } from '@vendure/dashboard';
@@ -489,7 +497,7 @@ defineDashboardExtension({
             title: 'Content',
             icon: FileTextIcon,
             placement: 'top', // Platform area
-            order: 250, // Between Catalog (200) and Sales (300)
+            order: 250, // Between Orders (200) and Customers (300)
         },
         {
             id: 'media',

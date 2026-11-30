@@ -1,5 +1,4 @@
 import { Card } from '@/vdb/components/ui/card.js';
-import { PageHeader, PageHeaderActions, PageHeaderContent } from '@/vdb/components/ui/page-header.js';
 import { Skeleton } from '@/vdb/components/ui/skeleton.js';
 import { Spinner } from '@/vdb/components/ui/spinner.js';
 import { AUTHENTICATED_ROUTE_PREFIX } from '@/vdb/constants.js';
@@ -10,7 +9,9 @@ import {
 } from '@/vdb/framework/page/detail-page-skeleton.js';
 import { Trans } from '@lingui/react/macro';
 import { useMatch } from '@tanstack/react-router';
+import { usePageActionsSlot } from '@/vdb/hooks/use-page-actions-slot.js';
 import React from 'react';
+import { createPortal } from 'react-dom';
 
 declare module '@tanstack/react-router' {
     interface StaticDataRouteOption {
@@ -26,35 +27,34 @@ declare module '@tanstack/react-router' {
 const LIST_ROWS = 10;
 
 /**
- * The page frame of `Page`: the same gap and header row, with a
- * skeleton title and action.
+ * The page frame of `Page`: the same gap, with a skeleton action in the header
+ * bar where the page actions go. The page title is not shown, so it has no
+ * skeleton.
  */
 function PageSkeleton({
     kind,
     actionWidth,
     children,
 }: Readonly<{ kind: 'list' | 'detail'; actionWidth: string; children: React.ReactNode }>) {
+    const pageActionsSlot = usePageActionsSlot();
     return (
         <div className="space-y-4" data-skeleton={kind}>
             <span className="sr-only" role="status">
                 <Trans>Loading…</Trans>
             </span>
-            <PageHeader className="items-center" aria-hidden="true">
-                <PageHeaderContent>
-                    <Skeleton className="h-4.5 w-32" />
-                </PageHeaderContent>
-                <PageHeaderActions>
-                    {/* As high as a button: 34px. */}
-                    <Skeleton className={`h-8.5 ${actionWidth}`} />
-                </PageHeaderActions>
-            </PageHeader>
+            {pageActionsSlot &&
+                createPortal(
+                    // As high as a button: 34px.
+                    <Skeleton className={`h-8.5 ${actionWidth}`} aria-hidden="true" />,
+                    pageActionsSlot,
+                )}
             <div aria-hidden="true">{children}</div>
         </div>
     );
 }
 
 /**
- * The shape of a list page while its route loads: the title row, then the
+ * The shape of a list page while its route loads: the
  * table card with its toolbar and rows.
  */
 export function ListPageSkeleton() {
@@ -82,7 +82,7 @@ export function ListPageSkeleton() {
 }
 
 /**
- * The shape of a detail page while its route loads: the title row, then the
+ * The shape of a detail page while its route loads: the
  * page's blocks in its columns. Without a layout, one form card and two side cards.
  */
 export function DetailPageSkeleton({

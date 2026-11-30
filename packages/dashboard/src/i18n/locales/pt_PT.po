@@ -1764,8 +1764,8 @@ msgid "Total refund:"
 msgstr "Reembolso total:"
 
 #: src/lib/components/shared/alerts.tsx
-msgid "Notifications ({activeCount})"
-msgstr ""
+#~ msgid "Notifications ({activeCount})"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
@@ -1992,8 +1992,8 @@ msgstr "Eliminar encomenda rascunho"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
-msgid "Catalog"
-msgstr "Catálogo"
+#~ msgid "Catalog"
+#~ msgstr "Catálogo"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
@@ -4054,8 +4054,8 @@ msgid "Override"
 msgstr "Substituir"
 
 #: src/lib/components/shared/alerts.tsx
-msgid "Notifications"
-msgstr ""
+#~ msgid "Notifications"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #: src/lib/components/shared/multi-select.tsx
@@ -5339,8 +5339,8 @@ msgid "Select next state"
 msgstr "Selecionar próximo estado"
 
 #: src/lib/components/shared/alerts.tsx
-msgid "No alerts"
-msgstr "Sem alertas"
+#~ msgid "No alerts"
+#~ msgstr "Sem alertas"
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #~ msgid "Moving {0} collection{1} into {2}"
@@ -6586,8 +6586,8 @@ msgstr "Atendimento #{0} criado"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/alert/search-index-buffer-alert/search-index-buffer-alert.ts
-msgid "Running pending search index updates"
-msgstr "A executar atualizações pendentes do índice de pesquisa"
+#~ msgid "Running pending search index updates"
+#~ msgstr "A executar atualizações pendentes do índice de pesquisa"
 
 #: src/app/routes/_authenticated/_roles/roles.tsx
 msgid "This is a default Role and cannot be modified"
@@ -6665,8 +6665,8 @@ msgid "Copy ID"
 msgstr ""
 
 #: src/lib/components/shared/alerts.tsx
-msgid "Alerts"
-msgstr "Alertas"
+#~ msgid "Alerts"
+#~ msgstr "Alertas"
 
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 msgid "Option Values"
@@ -6690,8 +6690,8 @@ msgstr "Variante eliminada com sucesso"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
-msgid "Sales"
-msgstr "Vendas"
+#~ msgid "Sales"
+#~ msgstr "Vendas"
 
 #: src/lib/components/data-table/data-table-bulk-actions.tsx
 msgid "{selectedCount} selected"
@@ -8546,4 +8546,8 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 msgid "Saved addresses"
+msgstr ""
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "Show {title} pages"
 msgstr ""

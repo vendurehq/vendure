@@ -1764,8 +1764,8 @@ msgid "Total refund:"
 msgstr "退款總計："
 
 #: src/lib/components/shared/alerts.tsx
-msgid "Notifications ({activeCount})"
-msgstr ""
+#~ msgid "Notifications ({activeCount})"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
@@ -1992,8 +1992,8 @@ msgstr "刪除草稿訂單"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
-msgid "Catalog"
-msgstr "目錄"
+#~ msgid "Catalog"
+#~ msgstr "目錄"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
@@ -4054,8 +4054,8 @@ msgid "Override"
 msgstr "覆蓋"
 
 #: src/lib/components/shared/alerts.tsx
-msgid "Notifications"
-msgstr ""
+#~ msgid "Notifications"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #: src/lib/components/shared/multi-select.tsx
@@ -5339,8 +5339,8 @@ msgid "Select next state"
 msgstr "選取下一個狀態"
 
 #: src/lib/components/shared/alerts.tsx
-msgid "No alerts"
-msgstr "無提醒"
+#~ msgid "No alerts"
+#~ msgstr "無提醒"
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #~ msgid "Moving {0} collection{1} into {2}"
@@ -6586,8 +6586,8 @@ msgstr "已建立履行 #{0}"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/alert/search-index-buffer-alert/search-index-buffer-alert.ts
-msgid "Running pending search index updates"
-msgstr "正在執行待處理的搜尋索引更新"
+#~ msgid "Running pending search index updates"
+#~ msgstr "正在執行待處理的搜尋索引更新"
 
 #: src/app/routes/_authenticated/_roles/roles.tsx
 msgid "This is a default Role and cannot be modified"
@@ -6665,8 +6665,8 @@ msgid "Copy ID"
 msgstr ""
 
 #: src/lib/components/shared/alerts.tsx
-msgid "Alerts"
-msgstr "警示"
+#~ msgid "Alerts"
+#~ msgstr "警示"
 
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 msgid "Option Values"
@@ -6690,8 +6690,8 @@ msgstr "變體已成功刪除"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
-msgid "Sales"
-msgstr "銷售"
+#~ msgid "Sales"
+#~ msgstr "銷售"
 
 #: src/lib/components/data-table/data-table-bulk-actions.tsx
 msgid "{selectedCount} selected"
@@ -8546,4 +8546,8 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 msgid "Saved addresses"
+msgstr ""
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "Show {title} pages"
 msgstr ""

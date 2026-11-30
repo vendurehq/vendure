@@ -1,5 +1,5 @@
 import { AppSidebar } from '@/vdb/components/layout/app-sidebar.js';
-import { CommandPaletteProvider, CommandPaletteTrigger } from '@/vdb/components/layout/command-palette.js';
+import { CommandPaletteProvider } from '@/vdb/components/layout/command-palette.js';
 import { DevModeIndicator } from '@/vdb/components/layout/dev-mode-indicator.js';
 import { GeneratedBreadcrumbs } from '@/vdb/components/layout/generated-breadcrumbs.js';
 import { PermissionGuard } from '@/vdb/components/shared/permission-guard.js';
@@ -13,12 +13,12 @@ import {
     DashboardToolbarItemDefinition,
     ToolbarItemPosition,
 } from '@/vdb/framework/extension-api/types/toolbar.js';
+import { PageActionsSlotContext } from '@/vdb/framework/layout-engine/page-actions-slot-context.js';
 import { getToolbarItemRegistry } from '@/vdb/framework/toolbar/toolbar-extensions.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { formatShortcut } from '@/vdb/keyboard-shortcut.js';
 import { Outlet } from '@tanstack/react-router';
 import React from 'react';
-import { Alerts } from '../shared/alerts.js';
 import { DevModeToolbarItemWrapper } from './toolbar-item-wrapper.js';
 
 interface BuiltInToolbarItem {
@@ -87,18 +87,24 @@ function ToolbarItems() {
     const extensionItems = Array.from(getToolbarItemRegistry().values());
 
     const builtinItems: BuiltInToolbarItem[] = [
+        // Search moved to the top of the sidebar. The id stays as an anchor that draws
+        // nothing: an item placed before or after it keeps its place, and an item that
+        // replaces it is drawn in its place.
         {
             id: 'search',
-            component: CommandPaletteTrigger,
+            component: () => null,
+            shouldRender: false,
         },
         {
             id: 'dev-mode-indicator',
             component: DevModeIndicator,
             shouldRender: settings.devMode,
         },
+        // Alerts are removed. The id stays as an anchor that draws nothing, like `search`.
         {
             id: 'alerts',
-            component: Alerts,
+            component: () => null,
+            shouldRender: false,
         },
     ];
 
@@ -143,36 +149,41 @@ function ToolbarItems() {
 }
 
 export function AppLayout() {
+    // The header bar element that `Page` renders the page actions into.
+    const [pageActionsSlot, setPageActionsSlot] = React.useState<HTMLElement | null>(null);
     return (
         <SidebarProvider className="h-svh">
             <CommandPaletteProvider>
                 <AppSidebar />
                 <SidebarInset render={<div />} className="overflow-hidden">
-                    <AppShellHeader>
-                        <div className="flex items-center justify-start gap-1.5 min-w-0 overflow-hidden -m-1 p-1">
-                            <Tooltip>
-                                <TooltipTrigger render={<SidebarTrigger className="-ml-1 shrink-0" />} />
-                                <TooltipContent>
-                                    Toggle sidebar <Kbd className="ms-2">{formatShortcut('mod+B')}</Kbd>
-                                </TooltipContent>
-                            </Tooltip>
-                            <Separator
-                                orientation="vertical"
-                                className="me-2 shrink-0 data-vertical:h-4 data-vertical:self-center"
-                            />
-                            <GeneratedBreadcrumbs />
-                        </div>
-                        <div className="ms-auto flex items-center justify-end gap-2 shrink-0">
-                            <ToolbarItems />
-                        </div>
-                    </AppShellHeader>
-                    <AppShellMain>
-                        <div className={pageFrameClassName}>
-                            <CustomProviders location={'layout'}>
-                                <Outlet />
-                            </CustomProviders>
-                        </div>
-                    </AppShellMain>
+                    <PageActionsSlotContext.Provider value={pageActionsSlot}>
+                        <AppShellHeader>
+                            <div className="flex items-center justify-start gap-1.5 min-w-0 overflow-hidden -m-1 p-1">
+                                <Tooltip>
+                                    <TooltipTrigger render={<SidebarTrigger className="-ml-1 shrink-0" />} />
+                                    <TooltipContent>
+                                        Toggle sidebar <Kbd className="ms-2">{formatShortcut('mod+B')}</Kbd>
+                                    </TooltipContent>
+                                </Tooltip>
+                                <Separator
+                                    orientation="vertical"
+                                    className="me-2 shrink-0 data-vertical:h-4 data-vertical:self-center"
+                                />
+                                <GeneratedBreadcrumbs />
+                            </div>
+                            <div className="ms-auto flex items-center justify-end gap-2 shrink-0">
+                                <ToolbarItems />
+                                <div ref={setPageActionsSlot} className="contents" />
+                            </div>
+                        </AppShellHeader>
+                        <AppShellMain>
+                            <div className={pageFrameClassName}>
+                                <CustomProviders location={'layout'}>
+                                    <Outlet />
+                                </CustomProviders>
+                            </div>
+                        </AppShellMain>
+                    </PageActionsSlotContext.Provider>
                 </SidebarInset>
             </CommandPaletteProvider>
         </SidebarProvider>

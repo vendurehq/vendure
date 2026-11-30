@@ -23,8 +23,10 @@ import {
 } from '@/vdb/framework/nav-menu/nav-menu-extensions.js';
 import { getLockedCapability } from '@/vdb/framework/platform-promotion/locked-capabilities.js';
 import { getLockedNavItemCapability } from '@/vdb/framework/platform-promotion/register-locked-navigation.js';
+import { useOpenCommandPalette } from '@/vdb/hooks/use-open-command-palette.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { usePlatformPromotion } from '@/vdb/hooks/use-platform-promotion.js';
+import { CommandPaletteContext } from '@/vdb/providers/command-palette-context.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
 import * as React from 'react';
@@ -44,14 +46,12 @@ function isPaletteShortcut(event: KeyboardEvent) {
 // A stable empty list, so the memos below do not rerun on every render before extensions load.
 const NO_SECTIONS: Array<NavMenuSection | NavMenuItem> = [];
 
-const CommandPaletteContext = React.createContext<(() => void) | null>(null);
-
 /**
  * @description
  * Holds the ⌘K command palette of the Dashboard: the dialog and the Mod+K shortcut. The
  * Dashboard's app layout renders it, so an extension does not need to. The shortcut lives
- * here, not in the top bar trigger, so it keeps working when an extension replaces the
- * `search` toolbar item.
+ * here, not in a trigger, so it works on every page whatever the sidebar and the top bar
+ * show.
  *
  * The palette lists the pages of the nav menu and the entries of
  * `commandPaletteItems` in `defineDashboardExtension`.
@@ -110,22 +110,10 @@ export function CommandPaletteProvider({ children }: Readonly<{ children: React.
 
 /**
  * @description
- * Returns a function that opens the ⌘K command palette, or `null` outside a
- * {@link CommandPaletteProvider}. Use it to open the palette from your own component, such
- * as a toolbar item that replaces the built-in `search` item.
- *
- * @docsCategory extensions-api
- * @docsPage CommandPalette
- * @since 4.0.0
- */
-export function useOpenCommandPalette() {
-    return React.useContext(CommandPaletteContext);
-}
-
-/**
- * @description
- * The search field of the top bar, which opens the ⌘K command palette. It renders nothing
- * outside a {@link CommandPaletteProvider}.
+ * A search field which opens the ⌘K command palette. The Dashboard opens the palette from
+ * the Search item at the top of the sidebar and no longer draws this field; an extension
+ * can place it in the top bar as a toolbar item. It renders nothing outside a
+ * {@link CommandPaletteProvider}.
  *
  * @docsCategory extensions-api
  * @docsPage CommandPalette
