@@ -106,6 +106,24 @@ test.describe('Locked Platform features', () => {
 
     // OSS-1698: the groups the user cannot open come after the ones they can.
     test('lists the locked groups after the groups the user can open', async ({ page }) => {
+        // Watches every state of the sidebar from the first render, so a locked row which
+        // shows above another row for one frame fails the test too.
+        await page.addInitScript(() => {
+            new MutationObserver(() => {
+                for (const menu of document.querySelectorAll('[data-slot="sidebar"] [data-sidebar="menu"]')) {
+                    const locked = [...menu.querySelectorAll(':scope > li')].map(
+                        row =>
+                            !!row.querySelector(
+                                ':scope > [data-sidebar="menu-button"] [data-testid="locked-nav-icon"]',
+                            ),
+                    );
+                    const first = locked.indexOf(true);
+                    if (first !== -1 && locked.includes(false, first)) {
+                        (window as unknown as { __lockedFirst: boolean }).__lockedFirst = true;
+                    }
+                }
+            }).observe(document, { childList: true, subtree: true });
+        });
         await page.goto('/customers');
         const topMenu = page.locator('[data-slot="sidebar"] [data-sidebar="menu"]').filter({
             has: page.getByRole('link', { name: 'Insights' }),
@@ -117,6 +135,7 @@ test.describe('Locked Platform features', () => {
         for (const [index, section] of lockedTopSections.entries()) {
             await expect(rows.nth(count - lockedTopSections.length + index)).toContainText(section.label);
         }
+        expect(await page.evaluate(() => '__lockedFirst' in window)).toBe(false);
     });
 
     test('opens a blurred locked page with the promo at the Platform route', async ({ page }) => {
