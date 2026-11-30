@@ -42,6 +42,7 @@ import { CustomFieldConfig } from '../../../config/custom-field/custom-field-typ
 import { findOptionsArrayToObject } from '../../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { VendureEntity } from '../../../entity/base/base.entity';
+import { CancellationLine } from '../../../entity/order-line-reference/cancellation-line.entity';
 import { FulfillmentLine } from '../../../entity/order-line-reference/fulfillment-line.entity';
 import { OrderModificationLine } from '../../../entity/order-line-reference/order-modification-line.entity';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
@@ -78,12 +79,13 @@ import {
     toShippingMethodSelections,
 } from '../shipping-calculator/shipping-calculator';
 import { TranslatorService } from '../translator/translator.service';
-import { calculateOrderLineUnitPrice } from '../utils/calculate-order-line-unit-price';
 import { couponCodesMatch } from '../utils/coupon-codes-match';
 import { changesCouponCodes } from '../utils/modify-order-changes';
 import { getOrderChannelContext } from '../utils/order-channel-context';
 import { getOrdersFromLines, orderLinesAreAllCancelled } from '../utils/order-utils';
 import { patchEntity } from '../utils/patch-entity';
+import { trackSurchargeTaxLines } from '../utils/save-surcharge-tax-lines';
+import { OrderLinePriceEntry, setOrderLinePrices } from '../utils/set-order-line-price';
 
 import { addShippingCancellationAdjustment } from './add-shipping-cancellation-adjustment';
 
@@ -396,10 +398,25 @@ export class OrderModifier {
                 // A partial cancellation bypasses `OrderCalculator` recalculation entirely, so the
                 // `PROMOTION` adjustments are rescaled here to preserve the invariant that they are
                 // stored scaled to the current quantity.
+                const priceBefore = orderLine.proratedLinePrice;
+                const priceWithTaxBefore = orderLine.proratedLinePriceWithTax;
                 orderLine.setQuantityRescalingAdjustments(orderLine.quantity - line.quantity);
+                if (line.quantity > 0) {
+                    // Records what the cancelled units were worth, so that their refund does not
+                    // change if the remaining units are repriced later.
+                    await this.connection.getRepository(ctx, CancellationLine).save(
+                        new CancellationLine({
+                            orderLineId: orderLine.id,
+                            quantity: line.quantity,
+                            price: priceBefore - orderLine.proratedLinePrice,
+                            priceWithTax: priceWithTaxBefore - orderLine.proratedLinePriceWithTax,
+                        }),
+                    );
+                }
                 await this.connection.getRepository(ctx, OrderLine).update(line.orderLineId, {
                     quantity: orderLine.quantity,
                     adjustments: orderLine.adjustments,
+                    taxLines: orderLine.taxLines,
                 });
 
                 await this.eventBus.publish(new OrderLineEvent(ctx, order, orderLine, 'cancelled'));
@@ -724,30 +741,22 @@ export class OrderModifier {
         // was placed with, even when an address change moves the tax Zone or country. They are only
         // taxed again.
         const { orderItemPriceCalculationStrategy } = this.configService.orderOptions;
+        const entries: OrderLinePriceEntry[] = [];
         for (const orderLine of updatedOrderLines) {
             const variant = await this.productVariantService.applyChannelPriceAndTax(
                 orderLine.productVariant,
                 ctx,
                 order,
             );
-            const priceResult = await calculateOrderLineUnitPrice(
-                ctx,
-                orderItemPriceCalculationStrategy,
-                order,
-                orderLine,
+            entries.push({
+                line: orderLine,
                 variant,
-                {
-                    isNewLine: !existingOrderLineIds.has(String(orderLine.id)),
-                    currencyChanged: ctx.currencyCode !== order.currencyCode,
-                },
-            );
-            if (!priceResult) {
-                // No price for the buyer now: the line keeps its current price
-                continue;
-            }
-            orderLine.listPrice = priceResult.price;
-            orderLine.listPriceIncludesTax = priceResult.priceIncludesTax;
+                isNewLine: !existingOrderLineIds.has(String(orderLine.id)),
+            });
         }
+        await setOrderLinePrices(ctx, orderItemPriceCalculationStrategy, order, entries, {
+            currencyChanged: ctx.currencyCode !== order.currencyCode,
+        });
 
         if (freezePromotions) {
             // The Promotions recorded on the Order are the ones the customer agreed to when they
@@ -760,9 +769,11 @@ export class OrderModifier {
             // non-nullable `Promotion.name`.
             order.promotions = activePromotionsPre;
         }
+        const saveSurchargeTaxLines = trackSurchargeTaxLines(order.surcharges);
         await this.orderCalculator.applyPriceAdjustments(ctx, order, promotions, updatedOrderLines, {
             recalculateShipping: input.options?.recalculateShipping,
             freezePromotions,
+            recalculateTax: input.options?.recalculateTax ?? undefined,
         });
         if (shippingMethodsSet) {
             const shippingError = await this.priceSelectedShippingLines(
@@ -829,6 +840,7 @@ export class OrderModifier {
             .save(modification);
         await this.connection.getRepository(ctx, Order).save(order);
         await this.connection.getRepository(ctx, ShippingLine).save(order.shippingLines, { reload: false });
+        await saveSurchargeTaxLines(ctx, this.connection);
         await this.eventBus.publish(new OrderEvent(ctx, order, 'updated', input));
         return { order, modification: createdModification, promotionsFrozen: freezePromotions };
     }
@@ -886,11 +898,12 @@ export class OrderModifier {
         if (shippingLinesToDelete.length) {
             await this.connection.getRepository(ctx, ShippingLine).remove(shippingLinesToDelete);
         }
-        // assign the ShippingLines to the OrderLines
+        // Detach every OrderLine, in the database and in memory, so that a line which the strategy
+        // does not assign below keeps no reference to a removed or changed ShippingLine
         await this.connection
             .getRepository(ctx, OrderLine)
             .createQueryBuilder('line')
-            .update({ shippingLine: undefined })
+            .update({ shippingLineId: () => 'NULL' })
             .whereInIds(order.lines.map(l => l.id))
             .execute();
         for (const line of order.lines) {
@@ -1026,6 +1039,9 @@ export class OrderModifier {
             // of every property of an existing customFields object being null
             // or equal to the defaultValue
             for (const def of customFieldDefs) {
+                if (this.isServerSetCustomField(def)) {
+                    continue;
+                }
                 const key = def.name;
                 const existingValue = this.coerceValue(def, existingCustomFields);
                 if (existingValue != null && (!def.list || existingValue?.length !== 0)) {
@@ -1061,6 +1077,9 @@ export class OrderModifier {
             const key = def.name;
             const existingValue = this.coerceValue(def, existingCustomFields);
             if (def.type !== 'relation' && existingValue !== undefined) {
+                if (this.isServerSetCustomField(def) && inputCustomFields?.[key] === undefined) {
+                    continue;
+                }
                 const valuesMatch =
                     JSON.stringify(inputCustomFields?.[key]) === JSON.stringify(existingValue);
                 const undefinedMatchesNull = existingValue === null && inputCustomFields?.[key] === undefined;
@@ -1088,6 +1107,15 @@ export class OrderModifier {
             }
         }
         return true;
+    }
+
+    /**
+     * The API input cannot contain a readonly or an internal custom field. Only server-side code can set
+     * these fields, frequently after the OrderLine is created. When the input does not specify such a
+     * field, the field must not prevent a match with an existing OrderLine.
+     */
+    private isServerSetCustomField(def: CustomFieldConfig): boolean {
+        return def.readonly === true || def.internal === true;
     }
 
     /**

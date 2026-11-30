@@ -1,6 +1,11 @@
 import { type Page, expect, test } from '@playwright/test';
 
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
+import {
+    createPriceFactorFixture,
+    selectAssignChannel,
+    typePriceFactor,
+} from '../../utils/price-factor-fixture.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
 async function navigateToLaptopProduct(page: Page) {
@@ -64,20 +69,37 @@ test.describe('Product detail features', () => {
     });
 
     // The Enabled switch was moved from the sidebar into the action bar. Toggling it must
-    // mark the form dirty and persist only on Update (no instant mutation). Restores the
-    // original state at the end so other tests that rely on the seeded product are unaffected.
+    // mark the form dirty and persist only on Update (no instant mutation).
     test('enabled switch in the action bar toggles the form dirty and persists on update', async ({
         page,
     }) => {
-        // Navigate to the seeded "Laptop" product via search to avoid race conditions
-        await navigateToLaptopProduct(page);
-
-        const productId = page.url().split('/products/')[1].split(/[/?#]/)[0];
-        const enabledSwitch = page.getByTestId('product-enabled-switch').getByRole('switch');
-        await expect(enabledSwitch).toBeVisible();
-        const wasChecked = await enabledSwitch.isChecked();
+        // Use a dedicated product, not the seeded "Laptop": switching Laptop off pollutes the other
+        // tests that run in parallel, and a failed restore leaves it off for the retry as well.
+        const client = new VendureAdminClient(page);
+        await client.login();
+        const { createProduct } = await client.gql(
+            `mutation ($input: CreateProductInput!) { createProduct(input: $input) { id } }`,
+            {
+                input: {
+                    enabled: true,
+                    translations: [
+                        {
+                            languageCode: 'en',
+                            name: 'E2E Enabled Switch Product',
+                            slug: `e2e-enabled-switch-${Date.now()}`,
+                            description: '',
+                        },
+                    ],
+                },
+            },
+        );
+        const productId = createProduct.id as string;
 
         try {
+            await page.goto(`/products/${productId}`);
+            const enabledSwitch = page.getByTestId('product-enabled-switch').getByRole('switch');
+            await expect(enabledSwitch).toBeChecked({ timeout: 10_000 });
+
             // The form is pristine on load, so Update is disabled (no instant mutation)
             await expect(page.getByRole('button', { name: 'Update' })).toBeDisabled({ timeout: 10_000 });
 
@@ -103,20 +125,11 @@ test.describe('Product detail features', () => {
             await page.reload();
             await expect(page).toHaveURL(/\/products\/.+/);
             const reloadedSwitch = page.getByTestId('product-enabled-switch').getByRole('switch');
-            if (wasChecked) {
-                await expect(reloadedSwitch).not.toBeChecked();
-            } else {
-                await expect(reloadedSwitch).toBeChecked();
-            }
+            await expect(reloadedSwitch).not.toBeChecked();
         } finally {
-            // Restore the original state directly via the admin API so downstream tests see the
-            // product unchanged even if an assertion above failed mid-test.
-            const client = new VendureAdminClient(page);
-            await client.login();
-            await client.gql(
-                `mutation ($input: UpdateProductInput!) { updateProduct(input: $input) { id enabled } }`,
-                { input: { id: productId, enabled: wasChecked } },
-            );
+            await client.gql(`mutation ($id: ID!) { deleteProduct(id: $id) { result } }`, {
+                id: productId,
+            });
         }
     });
 
@@ -1108,6 +1121,39 @@ test.describe('per-channel enabled on the product detail page', () => {
                 `mutation ($input: UpdateProductInput!) { updateProduct(input: $input) { id } }`,
                 { input: { id: productId, enabledInChannel: true } },
             );
+        }
+    });
+});
+
+test.describe('Product detail assign to channel', () => {
+    // #5950 — the channels block uses the same price conversion factor as the bulk action
+    test('blocks an invalid price conversion factor and assigns with a typed one', async ({ page }) => {
+        const fixture = await createPriceFactorFixture(page, 'detail');
+        try {
+            await page.goto(`/products/${fixture.productId}`);
+            await page.getByRole('button', { name: 'Assign to channel' }).click();
+            let dialog = await selectAssignChannel(page, fixture.channelCode);
+            await typePriceFactor(dialog, '-1');
+            await expect(dialog.getByRole('button', { name: 'Assign' })).toBeDisabled();
+
+            // Unparseable text must not keep Assign disabled once the dialog is reopened empty
+            await typePriceFactor(dialog, '1e');
+            await dialog.getByRole('button', { name: 'Cancel' }).click();
+            await expect(dialog).toBeHidden();
+            await page.getByRole('button', { name: 'Assign to channel' }).click();
+            dialog = await selectAssignChannel(page, fixture.channelCode);
+            await expect(dialog.getByRole('spinbutton')).toHaveAttribute('aria-invalid', 'false');
+            const assign = dialog.getByRole('button', { name: 'Assign' });
+            await expect(assign).toBeEnabled();
+
+            const factor = await typePriceFactor(dialog, '0.25');
+            await expect(factor).toHaveValue('0.25');
+            await expect(assign).toBeEnabled();
+            await assign.click();
+            await expect(dialog).toBeHidden();
+            await expect.poll(fixture.priceInChannel).toBe(250);
+        } finally {
+            await fixture.cleanup();
         }
     });
 });

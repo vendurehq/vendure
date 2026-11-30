@@ -136,7 +136,7 @@ function ProductDetailPage() {
     const { t } = useLingui();
     const refreshRef = useRef<() => void>(() => {});
     const { channels } = useChannel();
-    const { priceFactor, priceFactorField } = usePriceFactor();
+    const { priceFactor, priceFactorField, priceFactorValid } = usePriceFactor();
     const { enabledInChannel, channelAvailabilityField } = useChannelAvailabilityOption();
 
     const { form, submitHandler, entity, isPending, refreshEntity, resetForm } = useDetailPage({
@@ -410,6 +410,7 @@ function ProductDetailPage() {
                                     {channelAvailabilityField}
                                 </>
                             }
+                            additionalAssignFieldsValid={priceFactorValid}
                             queryKeyScope={['DetailPage', 'product']}
                         />
                     </PageBlock>

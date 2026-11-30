@@ -1,6 +1,7 @@
 import { RequestContext } from '../../api/common/request-context';
 import { PriceCalculationResult } from '../../common/types/common-types';
 import { InjectableStrategy } from '../../common/types/injectable-strategy';
+import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { Buyer } from '../catalog/product-variant-buyer-price-strategy';
@@ -76,7 +77,8 @@ export interface OrderItemPriceCalculationStrategy extends InjectableStrategy {
     /**
      * @description
      * Receives the ProductVariant to be added to the Order as well as any OrderLine custom fields and returns
-     * the price for a single unit.
+     * the price for a single unit as an integer at the configured {@link MoneyStrategy} precision.
+     * For example, at precision 4, return `9595` for a unit price of 0.9595.
      *
      * Note: if you have any `relation` type custom fields defined on the OrderLine entity, they will only be
      * passed in to this method if they are set to `eager: true`. Otherwise, you can use the {@link EntityHydrator}
@@ -99,4 +101,67 @@ export interface OrderItemPriceCalculationStrategy extends InjectableStrategy {
         quantity: number,
         options?: { buyer?: Buyer },
     ): PriceCalculationResult | Promise<PriceCalculationResult>;
+
+    /**
+     * @description
+     * Optionally returns the price of whole lines, for their quantities, as integers in the
+     * smallest unit of the configured {@link MoneyStrategy} precision. Use this when an external
+     * system such as an ERP prices a line as a total that no whole unit price reproduces.
+     *
+     * For example, at precision 2 an ERP may price 20 units at 1.235 each as 24.70. Return
+     * `{ price: 2470, priceIncludesTax: true }` for that line. The line total is then exactly 24.70,
+     * and the unit price shown for the line is the rounded 1.24.
+     *
+     * Vendure calls this once each time it reprices lines, with every line it is repricing, so
+     * that an ERP can price them in a single request. That happens whenever an OrderLine is added
+     * or its quantity changes, and for all lines when the Order moves to `ArrangingPayment`. Return
+     * an array with one entry per line, in the same order. An entry of `undefined` prices that line
+     * with `calculateUnitPrice` instead.
+     *
+     * Vendure applies tax and promotions to the line total. A partial cancellation scales the
+     * existing quote to the remaining units without calling this method. The quote is stored on the
+     * OrderLine, so placed Orders keep their prices if this method is later removed.
+     *
+     * @example
+     * ```ts
+     * export class ErpPriceCalculationStrategy implements OrderItemPriceCalculationStrategy {
+     *     calculateUnitPrice(ctx, productVariant) {
+     *         return { price: productVariant.listPrice, priceIncludesTax: productVariant.listPriceIncludesTax };
+     *     }
+     *
+     *     async calculateLinePrices(ctx, order, lines) {
+     *         const quotes = await erpClient.priceLines(
+     *             lines.map(line => ({ sku: line.productVariant.sku, quantity: line.quantity })),
+     *         );
+     *         return quotes.map(quote => ({ price: quote.totalInCents, priceIncludesTax: quote.grossPrices }));
+     *     }
+     * }
+     * ```
+     *
+     * @since 3.9.0
+     */
+    calculateLinePrices?(
+        ctx: RequestContext,
+        order: Order,
+        lines: LinePriceCalculationInput[],
+    ): Array<PriceCalculationResult | undefined> | Promise<Array<PriceCalculationResult | undefined>>;
+}
+
+/**
+ * @description
+ * One OrderLine passed to `OrderItemPriceCalculationStrategy.calculateLinePrices`.
+ *
+ * @docsCategory Orders
+ * @since 3.9.0
+ */
+export interface LinePriceCalculationInput {
+    orderLine: OrderLine;
+    productVariant: ProductVariant;
+    /**
+     * @description
+     * The OrderLine custom fields. Relation custom fields are only included if they are
+     * `eager: true`.
+     */
+    orderLineCustomFields: { [key: string]: any };
+    quantity: number;
 }
