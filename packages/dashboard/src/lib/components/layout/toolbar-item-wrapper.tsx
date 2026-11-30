@@ -54,20 +54,22 @@ export function DevModeToolbarItemWrapper({
 
     return (
         <div
-            // Matches the radius of the search trigger.
+            // Matches the radius of the top-bar items, such as the dev-mode chip.
             className={cn('rounded-lg', devModeOutlineClassName(isHovered || isPopoverOpen, 'item'))}
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
         >
             <div
                 className={cn(
-                    'absolute bottom-0 end-0 transition-[visibility] duration-fast ease-default z-10',
+                    // The top bar has no room above an item, so the button sits below the outline.
+                    // This box spans the gap up to the item, so the pointer stays inside the
+                    // wrapper on its way to the button.
+                    'absolute top-full -end-1 h-6.5 w-5 transition-[visibility] duration-fast ease-default z-10',
                     isHovered || isPopoverOpen ? 'visible' : 'invisible',
                 )}
             >
                 <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
-                    {/* The top bar has no room above an item, so the button sits below the outline. */}
-                    <PopoverTrigger render={<DevModeButton className="h-5 w-5 top-1.5 -end-1" />} />
+                    <PopoverTrigger render={<DevModeButton className="h-5 w-5 top-1.5 end-0" />} />
                     <PopoverContent className="w-40 p-2">
                         <div className="text-xs">
                             <div className="text-muted-foreground mb-0.5">itemId</div>

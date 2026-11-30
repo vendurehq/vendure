@@ -65,12 +65,14 @@ function DevModeActionBarWrapper({
         >
             <div
                 className={cn(
-                    'absolute top-0 end-0 transition-[visibility] duration-fast ease-default z-10',
+                    // The button sits above the outline. This box spans the gap down to the item,
+                    // so the pointer stays inside the wrapper on its way to the button.
+                    'absolute -top-6.5 -end-1 h-6.5 w-5 transition-[visibility] duration-fast ease-default z-10',
                     isHovered || isPopoverOpen ? 'visible' : 'invisible',
                 )}
             >
                 <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
-                    <PopoverTrigger render={<DevModeButton className="h-5 w-5 -top-6.5 -end-1" />} />
+                    <PopoverTrigger render={<DevModeButton className="h-5 w-5 top-0 end-0" />} />
                     <PopoverContent className="w-40 p-2">
                         <div className="space-y-1.5">
                             {page.pageId && (

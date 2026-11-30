@@ -110,7 +110,13 @@ export function LocationWrapper({ children, identifier }: Readonly<LocationWrapp
                 onMouseLeave={handleMouseLeave}
             >
                 <div
-                    className={`absolute top-0 end-0 transition-[visibility] duration-fast ease-default z-10 ${isHovered || isPopoverOpen ? 'visible' : 'invisible'}`}
+                    className={cn(
+                        'absolute transition-[visibility] duration-fast ease-default z-10',
+                        // The page's button sits above the outline. This box spans the gap down to
+                        // the page, so the pointer stays inside the wrapper on its way to the button.
+                        isPageWrapper && !identifier ? '-top-7.5 -end-2.5 h-7.5 w-5' : 'top-0 end-0',
+                        isHovered || isPopoverOpen ? 'visible' : 'invisible',
+                    )}
                 >
                     <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
                         <PopoverTrigger
@@ -123,7 +129,7 @@ export function LocationWrapper({ children, identifier }: Readonly<LocationWrapp
                                         identifier
                                             ? 'top-0 end-0'
                                             : isPageWrapper
-                                              ? 'h-5 w-5 -top-7.5 -end-2.5'
+                                              ? 'h-5 w-5 top-0 end-0'
                                               : 'top-2 end-2'
                                     }
                                 />
