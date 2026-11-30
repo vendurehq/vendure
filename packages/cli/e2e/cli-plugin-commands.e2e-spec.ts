@@ -362,6 +362,9 @@ describe('CLI plugin collisions', () => {
             const rival = await project.runCliCommand(['rival'], { expectError: true });
             expect(rival.exitCode).toBe(1);
             expect(rival.stderr).toContain('Unknown command "rival"');
+            // An enabled plugin is never called "not enabled".
+            expect(rival.stderr).toContain('is enabled but did not register "rival". It failed to register');
+            expect(rival.stderr).not.toContain('not enabled');
         } finally {
             project.cleanup();
         }
@@ -386,6 +389,30 @@ describe('CLI plugin discovery without activation', () => {
             expect(unknown.stderr).toContain('Unknown command "project"');
             expect(unknown.stderr).toContain(`It is provided by ${packageName}`);
             expect(unknown.stderr).toContain(`vendure plugins add ${packageName}`);
+        } finally {
+            project.cleanup();
+        }
+    });
+});
+
+// CLO-1562: enabling a package the project has not installed named a listing
+// that did not exist instead of the missing install.
+describe('CLI plugin enabling', () => {
+    it('says the package is not installed, and how to install it', async () => {
+        const project = createTestProject('cli-plugin-add-not-installed');
+        try {
+            project.writeFile('bun.lock', '');
+
+            const result = await project.runCliCommand(['plugins', 'add', '@vendure-e2e/cloud-cli-plugin'], {
+                expectError: true,
+            });
+            const output = result.stdout + result.stderr;
+
+            expect(result.exitCode).toBe(1);
+            expect(output).toContain('@vendure-e2e/cloud-cli-plugin is not installed in ');
+            expect(output).toContain('Install it with: bun add -D @vendure-e2e/cloud-cli-plugin');
+            expect(output).not.toContain('Listed in vendure.cli.plugins');
+            expect(readEnabledCliPlugins(project)).toEqual([]);
         } finally {
             project.cleanup();
         }

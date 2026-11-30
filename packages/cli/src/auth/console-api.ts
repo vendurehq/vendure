@@ -24,6 +24,44 @@ export class ConsoleTokenRefusedError extends Error {
     }
 }
 
+/**
+ * Console answered 429. `retryAfterSeconds` is when its limit resets, when
+ * Console said so.
+ */
+export class ConsoleRateLimitedError extends Error {
+    constructor(readonly retryAfterSeconds?: number) {
+        super(
+            `Vendure Console is receiving too many requests (HTTP 429).${describeReset(retryAfterSeconds)}`,
+        );
+        this.name = 'ConsoleRateLimitedError';
+    }
+}
+
+function describeReset(seconds: number | undefined): string {
+    if (seconds === undefined) {
+        return '';
+    }
+    return ` The limit resets in ${seconds} ${seconds === 1 ? 'second' : 'seconds'}.`;
+}
+
+/**
+ * The signed-in user is not an active member of the Customer Account that was
+ * asked for. `organizations` are the accounts the user is a member of.
+ */
+export class OrganizationNotFoundError extends Error {
+    constructor(
+        readonly requested: string,
+        readonly organizations: AuthOrganization[],
+    ) {
+        super(
+            organizations.length
+                ? `You are not an active member of a Customer Account "${requested}". Your Customer Accounts:\n${describeOrganizations(organizations)}`
+                : 'You are not an active member of any Vendure Console Customer Account.',
+        );
+        this.name = 'OrganizationNotFoundError';
+    }
+}
+
 const REQUEST_TIMEOUT_MS = 15_000;
 const MAX_RESPONSE_BYTES = 1024 * 1024;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -81,6 +119,11 @@ export async function fetchOrganizations(
     if (response.status === 401) {
         throw new ConsoleTokenRefusedError();
     }
+    if (response.status === 429) {
+        throw new ConsoleRateLimitedError(
+            readRetryAfterSeconds(response.headers, (options.now ?? Date.now)()),
+        );
+    }
     if (!response.ok) {
         throw new Error(`Vendure Console answered the organization lookup with HTTP ${response.status}.`);
     }
@@ -132,6 +175,34 @@ async function consoleRequest(
         if (options.signal?.aborted) throw error;
         throw new Error(`Could not reach Vendure Console at ${consoleApi.apiOrigin}.`);
     }
+}
+
+/**
+ * Seconds until Console's rate limit resets. Console's throttlers send
+ * `Retry-After` and a named `Retry-After-<throttler>` header per throttler,
+ * each as seconds or an HTTP date. The longest wait is the one that matters.
+ */
+function readRetryAfterSeconds(headers: Headers, now: number): number | undefined {
+    let longest: number | undefined;
+    headers.forEach((value, name) => {
+        if (name !== 'retry-after' && !name.startsWith('retry-after-')) {
+            return;
+        }
+        const seconds = parseRetryAfter(value.trim(), now);
+        if (seconds !== undefined && (longest === undefined || seconds > longest)) {
+            longest = seconds;
+        }
+    });
+    return longest;
+}
+
+function parseRetryAfter(value: string, now: number): number | undefined {
+    if (/^\d+$/.test(value)) {
+        return Number(value);
+    }
+    // An HTTP date names its weekday and month. This keeps `Date.parse` from reading other values as dates.
+    const date = /[a-z]/i.test(value) ? Date.parse(value) : Number.NaN;
+    return Number.isNaN(date) ? undefined : Math.max(0, Math.ceil((date - now) / 1000));
 }
 
 async function readJson(response: Response): Promise<unknown> {
@@ -188,18 +259,14 @@ export function resolveOrganization(organizations: AuthOrganization[], input: st
     }
     if (matches.length > 1) {
         throw new Error(
-            `More than one of your organizations is named "${wanted}". ` +
+            `More than one of your Customer Accounts is named "${wanted}". ` +
                 `Pass its Account identifier instead:\n${describeOrganizations(matches)}`,
         );
     }
-    throw new Error(
-        organizations.length
-            ? `You are not an active member of an organization "${wanted}". Your organizations:\n${describeOrganizations(organizations)}`
-            : 'You are not an active member of any Vendure Console organization.',
-    );
+    throw new OrganizationNotFoundError(wanted, organizations);
 }
 
-function describeOrganizations(organizations: AuthOrganization[]): string {
+export function describeOrganizations(organizations: AuthOrganization[]): string {
     return organizations.map(org => `  ${org.name} (${org.customerAccountId})`).join('\n');
 }
 

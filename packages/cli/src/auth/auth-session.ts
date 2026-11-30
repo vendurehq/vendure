@@ -1,8 +1,13 @@
+import { setTimeout as sleep } from 'node:timers/promises';
+
 import {
     NotLoggedInError,
     ReauthenticationRequiredError,
+    RenewalFailureDetails,
     SessionLockUnavailableError,
+    SessionRefreshUnavailableError,
     SessionRejectedError,
+    isRenewalRefused,
 } from './auth-errors';
 import { AuthOptions, getAuthFilePath, getAuthLockPath, resolveConsoleApiUrl } from './auth-options';
 import {
@@ -17,6 +22,7 @@ import {
 } from './auth-store';
 import {
     AuthOrganization,
+    ConsoleRateLimitedError,
     ConsoleTokenRefusedError,
     fetchOrganizations,
     fetchWorkosClient,
@@ -26,6 +32,7 @@ import {
 import { FileLockOptions, withFileLock } from './file-lock';
 import {
     DeviceAuthorization,
+    PollOptions,
     WORKOS_REQUEST_TIMEOUT_MS,
     WorkosAuthentication,
     WorkosClient,
@@ -52,6 +59,30 @@ export interface AuthStatus {
     organization?: StoredOrganization | null;
     /** When the current access token expires, as epoch milliseconds. It is renewed automatically. */
     accessTokenExpiresAt?: number;
+    /**
+     * Set by {@link checkAuthStatus} only. `true` when the login was renewed.
+     * `false` when the authentication service refused to renew it, so only a
+     * new sign-in helps. Absent when the check could not finish.
+     *
+     * @since 3.8.2
+     */
+    renewable?: boolean;
+    /**
+     * Set by {@link checkAuthStatus} when the renewal failed.
+     *
+     * @since 3.8.2
+     */
+    renewalError?: RenewalError;
+}
+
+/**
+ * Why {@link checkAuthStatus} could not renew the login. `code` and `status`
+ * are what the authentication service answered, when it answered.
+ *
+ * @since 3.8.2
+ */
+export interface RenewalError extends RenewalFailureDetails {
+    message: string;
 }
 
 /** What {@link logout} did. @since 3.8.0 */
@@ -67,11 +98,30 @@ export interface DeviceLoginOptions extends AuthOptions {
     /** Shows the user the code and URL to approve. Called once, before polling starts. */
     onDeviceAuthorization?: (device: DeviceAuthorization) => void | Promise<void>;
     /**
+     * Called before the login waits for Vendure Console's rate limit to reset,
+     * with the seconds it waits. The wait is at most a minute.
+     *
+     * @since 3.8.3
+     */
+    onRateLimited?: (retryAfterSeconds: number) => void;
+    /**
      * Scope the new session to this organization rather than the one chosen in
      * the browser: a Customer Account id (Console's "Account identifier") or
      * its name, ignoring case. Resolved through Vendure Console after sign-in.
      */
     organization?: string;
+    /**
+     * Without `organization`, called when the user is an active member of more
+     * than one Console organization. `current` is the one chosen in the browser,
+     * when it is one of them. Resolves the organization to scope the session to,
+     * or `undefined` to keep the browser's choice.
+     *
+     * @since 3.8.3
+     */
+    chooseOrganization?: (
+        organizations: AuthOrganization[],
+        current: AuthOrganization | undefined,
+    ) => Promise<AuthOrganization | undefined>;
 }
 
 /**
@@ -79,6 +129,13 @@ export interface DeviceLoginOptions extends AuthOptions {
  * is still in flight when the token runs out.
  */
 const ACCESS_TOKEN_SKEW_MS = 60_000;
+
+/**
+ * The longest Retry-After the login waits for before it asks Vendure Console
+ * once more. Console's throttlers block for at most a minute, and the Vendure
+ * Cloud CLI waits up to the same limit.
+ */
+const MAX_RATE_LIMIT_WAIT_SECONDS = 60;
 
 /**
  * `staleMs` covers the worst case of two refresh exchanges timing out (a
@@ -148,9 +205,9 @@ const activeRefreshes = new Map<string, Promise<string>>();
  * redundant exchange is what strands a login.
  *
  * @throws NotLoggedInError when this machine has no login.
- * @throws SessionRejectedError when WorkOS refused the refresh token. The stored login is removed.
+ * @throws SessionRejectedError when the authentication service refused the refresh token. The stored login is removed.
  * @throws SessionRefreshUnavailableError on a transient failure. The stored login is kept.
- * @throws ReauthenticationRequiredError when WorkOS needs a new sign-in. The stored login is kept.
+ * @throws ReauthenticationRequiredError when the authentication service needs a new sign-in. The stored login is kept.
  * @throws SessionLockUnavailableError when the login's lock cannot be taken. Nothing is spent.
  * @since 3.8.0
  */
@@ -250,10 +307,18 @@ function discardIfStillSpent(spentRefreshToken: string, options: AuthOptions): v
  * login already on this machine. The WorkOS client is the one the selected
  * Vendure Console publishes, so Console accepts the tokens.
  *
+ * When Vendure Console answers the organization lookup with a 429, the lookup
+ * is retried once after its Retry-After, if that is at most a minute. When the
+ * lookup or the scoping to an organization is still rate-limited, the approved
+ * login is stored with the organization chosen in the browser, so it costs no
+ * new device code, and an error says so.
+ *
  * @throws SessionLockUnavailableError when the login's lock cannot be taken.
  * @since 3.8.0
  */
-export async function loginWithDevice(options: DeviceLoginOptions = {}): Promise<AuthStatus> {
+export async function loginWithDevice(
+    options: DeviceLoginOptions & Pick<PollOptions, 'sleep'> = {},
+): Promise<AuthStatus> {
     const consoleApiUrl = resolveConsoleApiUrl(options);
     // Before the browser step, so a Console that cannot be reached fails before
     // the user approves anything.
@@ -271,30 +336,146 @@ export async function loginWithDevice(options: DeviceLoginOptions = {}): Promise
         user: authentication.user,
         organization: scope,
     });
-    let organization: StoredOrganization | null;
-    if (options.organization) {
-        const target = resolveOrganization(
-            await fetchOrganizations(consoleApiUrl, authentication.accessToken, options),
-            options.organization,
-        );
-        organization = toStoredOrganization(target);
+    // The organization the login is being scoped to, for the rate-limit message.
+    let wanted = options.organization;
+    const scopeTo = async (target: AuthOrganization): Promise<StoredOrganization> => {
+        wanted = target.name;
+        const scoped = toStoredOrganization(target);
         if (tokenOrganizationId(authentication) !== target.workosOrganizationId) {
-            assertStorable(toSession(organization), options);
+            assertStorable(toSession(scoped), options);
             // The browser chose another organization, or none. This refresh token
             // exists only in this process, so spending it needs no lock.
             authentication = await scopeToOrganization(client, authentication.refreshToken, target, options);
         }
         if (tokenOrganizationId(authentication) !== target.workosOrganizationId) {
-            throw new Error(`WorkOS did not scope the login to ${target.name}.`);
+            throw new Error(`The authentication service did not scope the login to ${target.name}.`);
         }
-    } else {
-        organization = await describeTokenOrganization(consoleApiUrl, authentication, options);
+        return scoped;
+    };
+    let organizations: AuthOrganization[] | undefined;
+    const lookUpOrganizations = () =>
+        retryWhenRateLimited(
+            () => fetchOrganizations(consoleApiUrl, authentication.accessToken, options),
+            options,
+        );
+    let organization: StoredOrganization | null;
+    try {
+        if (options.organization) {
+            organizations = await lookUpOrganizations();
+            organization = await scopeTo(resolveOrganization(organizations, options.organization));
+        } else {
+            const tokenOrganization = tokenOrganizationId(authentication);
+            organizations = await lookUpOrganizations().catch(error => {
+                // An interrupted login stores nothing, so the previous login stays.
+                if (options.signal?.aborted) throw error;
+                return undefined;
+            });
+            const current = organizations?.find(org => org.workosOrganizationId === tokenOrganization);
+            const chosen =
+                organizations && organizations.length > 1
+                    ? await options.chooseOrganization?.(organizations, current)
+                    : undefined;
+            // A first device login often has no organization; with only one to choose, use it.
+            const only = !current && organizations?.length === 1 ? organizations[0] : undefined;
+            const target = chosen ?? only;
+            if (target) {
+                organization = await scopeTo(target);
+            } else if (current) {
+                organization = toStoredOrganization(current);
+            } else {
+                // Console could not list the organizations, or the token's is not among them.
+                organization = describeKnownOrganization(tokenOrganization, undefined);
+            }
+        }
+    } catch (error) {
+        const rateLimit = describeRateLimit(error);
+        if (!rateLimit) {
+            throw error;
+        }
+        // The device flow is complete and its refresh token unspent: WorkOS
+        // spends nothing on a 429. Storing it saves the user a new device code.
+        const kept = describeKnownOrganization(tokenOrganizationId(authentication), organizations);
+        await withSessionLock(options, () => {
+            writeStoredAuth(toSession(kept), options);
+            return Promise.resolve();
+        });
+        throw new Error(describeKeptLogin(authentication.user.email, wanted, rateLimit, kept));
     }
     const session = toSession(organization);
     return withSessionLock(options, () => {
         writeStoredAuth(session, options);
         return Promise.resolve(readAuthStatus(options));
     });
+}
+
+/**
+ * Runs a Vendure Console request once more after a 429 whose Retry-After is at
+ * most {@link MAX_RATE_LIMIT_WAIT_SECONDS}. Without a Retry-After, or with a
+ * longer one, the 429 is thrown at once. Two attempts and one wait at most.
+ */
+async function retryWhenRateLimited<T>(
+    request: () => Promise<T>,
+    options: PollOptions & Pick<DeviceLoginOptions, 'onRateLimited'>,
+): Promise<T> {
+    try {
+        return await request();
+    } catch (error) {
+        if (
+            !(error instanceof ConsoleRateLimitedError) ||
+            error.retryAfterSeconds === undefined ||
+            error.retryAfterSeconds > MAX_RATE_LIMIT_WAIT_SECONDS
+        ) {
+            throw error;
+        }
+        options.onRateLimited?.(error.retryAfterSeconds);
+        const wait = options.sleep ?? ((ms, signal) => sleep(ms, undefined, { signal }));
+        await wait(error.retryAfterSeconds * 1000, options.signal);
+        return request();
+    }
+}
+
+/**
+ * Describes a rate-limited request during login, or returns `undefined` for
+ * any other failure. A 429 from WorkOS carries no reset time the CLI reads.
+ */
+function describeRateLimit(error: unknown): string | undefined {
+    if (error instanceof ConsoleRateLimitedError) {
+        return error.message;
+    }
+    if (error instanceof SessionRefreshUnavailableError && error.status === 429) {
+        return 'the authentication service is receiving too many requests (HTTP 429).';
+    }
+    return undefined;
+}
+
+/** Says that a rate-limited login was stored, and with which organization. */
+function describeKeptLogin(
+    email: string,
+    wanted: string | undefined,
+    rateLimit: string,
+    kept: StoredOrganization | null,
+): string {
+    const scope = kept ? `, scoped to ${kept.name ?? kept.workosOrganizationId}` : ' without an organization';
+    return (
+        `Signed in as ${email}, but the login could not be scoped to ${wanted ?? 'an organization'}: ` +
+        `${rateLimit} The login is stored${scope}. ` +
+        'To use another Customer Account, run `vendure auth login --organization <Account identifier>` ' +
+        'once the limit has reset.'
+    );
+}
+
+/** The organization a token is scoped to, named when Console listed it. */
+function describeKnownOrganization(
+    workosOrganizationId: string | null,
+    organizations: AuthOrganization[] | undefined,
+): StoredOrganization | null {
+    if (!workosOrganizationId) {
+        return null;
+    }
+    const known = organizations?.find(org => org.workosOrganizationId === workosOrganizationId);
+    return known
+        ? toStoredOrganization(known)
+        : { workosOrganizationId, customerAccountId: null, name: null };
 }
 
 /**
@@ -309,7 +490,7 @@ export async function loginWithDevice(options: DeviceLoginOptions = {}): Promise
  * organization is recorded with it.
  *
  * @throws NotLoggedInError when this machine has no login.
- * @throws SessionRejectedError when WorkOS refused the refresh token. The stored login is removed.
+ * @throws SessionRejectedError when the authentication service refused the refresh token. The stored login is removed.
  * @throws SessionLockUnavailableError when the login's lock cannot be taken. Nothing is spent.
  */
 export function scopeStoredLogin(
@@ -356,7 +537,8 @@ export function scopeStoredLogin(
                 ? `is now scoped to ${tokenOrganization.name ?? tokenOrganization.workosOrganizationId}`
                 : 'has no organization';
             throw new Error(
-                `WorkOS did not scope the login to ${organization.name}. The stored login ${current}. ` +
+                `The authentication service did not scope the login to ${organization.name}. ` +
+                    `The stored login ${current}. ` +
                     'Run vendure auth login --organization <Account identifier> to choose the account.',
             );
         }
@@ -379,7 +561,7 @@ async function scopeToOrganization(
     } catch (error) {
         if (error instanceof ReauthenticationRequiredError) {
             throw new Error(
-                `${target.name} requires a new sign-in through WorkOS (${error.code}). Run ` +
+                `${target.name} requires a new sign-in (${error.code}). Run ` +
                     `\`vendure auth login\` without --organization and choose ${target.name} in the browser.`,
             );
         }
@@ -397,15 +579,10 @@ async function describeTokenOrganization(
     options: AuthOptions,
 ): Promise<StoredOrganization | null> {
     const workosOrganizationId = tokenOrganizationId(authentication);
-    if (!workosOrganizationId) {
-        return null;
-    }
-    const known = await fetchOrganizations(consoleApiUrl, authentication.accessToken, options)
-        .then(organizations => organizations.find(org => org.workosOrganizationId === workosOrganizationId))
-        .catch(() => undefined);
-    return known
-        ? toStoredOrganization(known)
-        : { workosOrganizationId, customerAccountId: null, name: null };
+    const organizations = workosOrganizationId
+        ? await fetchOrganizations(consoleApiUrl, authentication.accessToken, options).catch(() => undefined)
+        : undefined;
+    return describeKnownOrganization(workosOrganizationId, organizations);
 }
 
 /**
@@ -509,6 +686,59 @@ export function readAuthStatus(options: AuthOptions = {}): AuthStatus {
         organization: stored.organization,
         ...(expiresAt === undefined ? {} : { accessTokenExpiresAt: expiresAt }),
     };
+}
+
+/**
+ * Describes the stored login like {@link readAuthStatus}, after renewing it to
+ * check that it can still be renewed. The renewal spends the refresh token and
+ * stores the new pair, the same as any renewal.
+ *
+ * When the authentication service refuses the renewal, `loggedIn` is `false`,
+ * `renewable` is `false` and `renewalError` says why. A refused refresh token
+ * (`invalid_grant`) also removes the stored login. When the check cannot
+ * finish, for example without a network, `loggedIn` describes the stored
+ * login, `renewable` is absent and `renewalError` says why.
+ *
+ * @since 3.8.2
+ */
+export async function checkAuthStatus(options: AuthOptions = {}): Promise<AuthStatus> {
+    const status = readAuthStatus(options);
+    const stored = readStoredAuth(options);
+    if (!stored) {
+        return status;
+    }
+    try {
+        // Passing the stored token as the failed one forces an exchange.
+        await refreshAccessToken(stored.accessToken, options);
+        return { ...readAuthStatus(options), renewable: true };
+    } catch (error) {
+        if (error instanceof NotLoggedInError) {
+            // Another command removed the login meanwhile.
+            return readAuthStatus(options);
+        }
+        const renewalError = toRenewalError(error);
+        if (isRenewalRefused(error)) {
+            return { ...status, loggedIn: false, renewable: false, renewalError };
+        }
+        return { ...status, renewalError };
+    }
+}
+
+function toRenewalError(error: unknown): RenewalError {
+    const message = error instanceof Error ? error.message : String(error);
+    if (
+        error instanceof SessionRejectedError ||
+        error instanceof SessionRefreshUnavailableError ||
+        error instanceof ReauthenticationRequiredError
+    ) {
+        const { code, status } = error;
+        return {
+            message,
+            ...(code === undefined ? {} : { code }),
+            ...(status === undefined ? {} : { status }),
+        };
+    }
+    return { message };
 }
 
 /** Whether a login for a different Vendure Console is on disk. */

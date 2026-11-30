@@ -52,6 +52,18 @@ export interface PollingJobQueueStrategyConfig {
     pollInterval?: number | ((queueName: string) => number);
     /**
      * @description
+     * The longest interval in ms between polls of an idle queue. When a poll finds no
+     * job, the interval before the next poll doubles, up to this value. When a poll finds
+     * a job, the interval returns to `pollInterval`.
+     *
+     * By default this equals `pollInterval`, so the interval does not change.
+     *
+     * @since 3.8.0
+     * @default pollInterval
+     */
+    maxIdlePollInterval?: number | ((queueName: string) => number);
+    /**
+     * @description
      * When a job is added to the JobQueue using `JobQueue.add()`, the calling
      * code may specify the number of retries in case of failure. This option allows
      * you to override that number and specify your own number of retries based on
@@ -85,12 +97,16 @@ class ActiveQueue<Data extends JobData<Data> = object> {
     private timer: any;
     private running = false;
     private activeJobs: Array<Job<Data>> = [];
+    private claimingNext = false;
+    private forceStopped = false;
 
     private errorNotifier$ = new Subject<[string, string]>();
     private queueStopped$ = new Subject<typeof STOP_SIGNAL>();
     private subscription: Subscription;
     private readonly pollInterval: number;
+    private readonly maxIdlePollInterval: number;
     private readonly concurrency: number;
+    private delay: number;
 
     constructor(
         private readonly queueName: string,
@@ -101,6 +117,14 @@ class ActiveQueue<Data extends JobData<Data> = object> {
             typeof this.jobQueueStrategy.pollInterval === 'function'
                 ? this.jobQueueStrategy.pollInterval(queueName)
                 : this.jobQueueStrategy.pollInterval;
+        const maxIdlePollInterval = this.jobQueueStrategy.maxIdlePollInterval;
+        this.maxIdlePollInterval = Math.max(
+            this.pollInterval,
+            (typeof maxIdlePollInterval === 'function'
+                ? maxIdlePollInterval(queueName)
+                : maxIdlePollInterval) ?? this.pollInterval,
+        );
+        this.delay = this.pollInterval;
         this.concurrency =
             typeof this.jobQueueStrategy.concurrency === 'function'
                 ? this.jobQueueStrategy.concurrency(queueName)
@@ -114,22 +138,50 @@ class ActiveQueue<Data extends JobData<Data> = object> {
             Logger.debug(stack);
         });
         this.running = true;
+        this.forceStopped = false;
         const runNextJobs = async () => {
+            let idle = false;
             try {
                 const runningJobsCount = this.activeJobs.length;
+                idle = runningJobsCount < this.concurrency;
                 for (let i = runningJobsCount; i < this.concurrency; i++) {
-                    const nextJob = await this.jobQueueStrategy.next(this.queueName);
+                    // Don't claim further jobs once stop() has been called, otherwise
+                    // shutdown would have to wait for each of them as well.
+                    if (!this.running) {
+                        break;
+                    }
+                    // next() may already mark the job as RUNNING in the store (the SQL strategy
+                    // does), so shutdown must also wait for an in-flight claim. Otherwise it can
+                    // close the connection and leave the job RUNNING with no worker.
+                    this.claimingNext = true;
+                    let nextJob: Job<Data> | undefined;
+                    try {
+                        nextJob = await this.jobQueueStrategy.next(this.queueName);
+                    } finally {
+                        this.claimingNext = false;
+                    }
                     if (nextJob) {
+                        idle = false;
                         // Track the job as active before awaiting the initial status update,
                         // so it stays visible to awaitRunningJobsOrTimeout() during a shutdown
                         // that races this update. If the update throws, remove it again so the
                         // concurrency slot isn't wedged.
                         this.activeJobs.push(nextJob);
+                        if (this.forceStopped) {
+                            await this.deferForceStoppedJob(nextJob);
+                            break;
+                        }
                         try {
                             await this.jobQueueStrategy.update(nextJob);
                         } catch (err) {
                             this.removeJobFromActive(nextJob);
                             throw err;
+                        }
+                        // Check synchronously, with no await between here and subscribing to
+                        // queueStopped$ below, so a forced stop cannot slip in between the two.
+                        if (this.forceStopped) {
+                            await this.deferForceStoppedJob(nextJob);
+                            break;
                         }
                         const onProgress = (job: Job) => this.jobQueueStrategy.update(job);
                         nextJob.on('progress', onProgress);
@@ -187,7 +239,8 @@ class ActiveQueue<Data extends JobData<Data> = object> {
                 ]);
             }
             if (this.running) {
-                this.timer = setTimeout(runNextJobs, this.pollInterval);
+                this.delay = idle ? Math.min(this.delay * 2, this.maxIdlePollInterval) : this.pollInterval;
+                this.timer = setTimeout(runNextJobs, this.delay);
             }
         };
 
@@ -217,7 +270,7 @@ class ActiveQueue<Data extends JobData<Data> = object> {
                 const timedOut =
                     stopActiveQueueTimeout === undefined ? false : now - start > stopActiveQueueTimeout;
 
-                if (this.activeJobs.length === 0) {
+                if (this.activeJobs.length === 0 && !this.claimingNext) {
                     clearTimeout(timeout);
                     resolve();
                     return;
@@ -226,9 +279,11 @@ class ActiveQueue<Data extends JobData<Data> = object> {
                 if (timedOut) {
                     Logger.warn(
                         `Timed out (${stopActiveQueueTimeout}ms) waiting for ` +
-                            `${this.activeJobs.length} active jobs in queue "${this.queueName}" ` +
-                            `to complete. Forcing stop...`,
+                            `${this.activeJobs.length} active jobs ` +
+                            `${this.claimingNext ? '(and a job being claimed) ' : ''}` +
+                            `in queue "${this.queueName}" to complete. Forcing stop...`,
                     );
+                    this.forceStopped = true;
                     this.queueStopped$.next(STOP_SIGNAL);
                     clearTimeout(timeout);
                     resolve();
@@ -248,6 +303,15 @@ class ActiveQueue<Data extends JobData<Data> = object> {
             };
             void pollActiveJobs();
         });
+    }
+
+    /**
+     * A job whose claim or initial update was still in flight when the graceful shutdown
+     * timed out has missed STOP_SIGNAL, so it must not be started. Return it to PENDING instead.
+     */
+    private async deferForceStoppedJob(job: Job<Data>): Promise<void> {
+        job.defer();
+        await this.onFailOrComplete(job);
     }
 
     private async onFailOrComplete(job: Job<Data>) {
@@ -279,6 +343,7 @@ class ActiveQueue<Data extends JobData<Data> = object> {
 export abstract class PollingJobQueueStrategy extends InjectableJobQueueStrategy {
     public concurrency: number | ((queueName: string) => number);
     public pollInterval: number | ((queueName: string) => number);
+    public maxIdlePollInterval?: number | ((queueName: string) => number);
     public setRetries: (queueName: string, job: Job) => number;
     public backOffStrategy?: BackoffStrategy;
     public gracefulShutdownTimeout: number;
@@ -293,6 +358,7 @@ export abstract class PollingJobQueueStrategy extends InjectableJobQueueStrategy
         if (concurrencyOrConfig && isObject(concurrencyOrConfig)) {
             this.concurrency = concurrencyOrConfig.concurrency ?? 1;
             this.pollInterval = concurrencyOrConfig.pollInterval ?? 200;
+            this.maxIdlePollInterval = concurrencyOrConfig.maxIdlePollInterval;
             this.backOffStrategy = concurrencyOrConfig.backoffStrategy ?? (() => 1000);
             this.setRetries = concurrencyOrConfig.setRetries ?? ((_, job) => job.retries);
             this.gracefulShutdownTimeout = concurrencyOrConfig.gracefulShutdownTimeout ?? 20_000;

@@ -11,6 +11,7 @@ import {
 import { ProjectCliPluginConfig } from './cli-command-definition';
 import { mergeEnvPluginNames, readGlobalCliConfig } from './cli-global-plugin-config';
 import { assertCliPlugin, CliPlugin } from './cli-plugin';
+import { addDevDependencyCommand, detectProjectPackageManager } from './package-manager';
 import { walkUp } from './project-validation';
 
 export interface PackageJsonLike {
@@ -42,6 +43,11 @@ export interface CliPluginLoadFailure {
     reason: string;
     /** Which allowlist listed it. */
     scope: CliPluginScopeKind;
+    /**
+     * True when the scope could not find the package at all, as opposed to
+     * finding it and failing to load it.
+     */
+    notInstalled: boolean;
 }
 
 /**
@@ -420,7 +426,13 @@ function owningScopes(scopes: PluginScope[]): Map<string, PluginScope> {
 
 /** Loads one package, recording either the plugin or the reason it could not be. */
 function loadInto(result: CliPluginLoadResult, scope: PluginScope, packageName: string): void {
-    const fail = (reason: string) => result.failures.push({ packageName, reason, scope: scope.kind });
+    const fail = (reason: string) =>
+        result.failures.push({
+            packageName,
+            reason,
+            scope: scope.kind,
+            notInstalled: !scope.resolvePackage(packageName),
+        });
 
     const ineligible = scope.check(packageName);
     if (ineligible) {
@@ -459,22 +471,65 @@ export function listInactiveCliPluginPackages(options: ResolveCliPluginsOptions 
 /**
  * As {@link listInactiveCliPluginPackages}, keeping the scope each package was
  * found in so a hint can name the command that would enable it.
+ *
+ * A package enabled in any scope is active, even though the other scope lists
+ * it as not enabled. A package installed in both scopes and enabled in neither
+ * is listed once, from the project, because the project's copy is the one that
+ * would be loaded.
  */
 export function listInactiveCliPlugins(options: ResolveCliPluginsOptions = {}): DiscoveredCliPlugin[] {
-    return discoverCliPlugins(options).filter(plugin => plugin.status === 'not-enabled');
+    const byPackage = new Map<string, DiscoveredCliPlugin>();
+    for (const plugin of inactiveCopies(discoverCliPlugins(options))) {
+        // Copies are in scope order, global first, so a project copy replaces a global one.
+        byPackage.set(plugin.packageName, plugin);
+    }
+    return [...byPackage.values()];
 }
 
 /**
  * Finds an inactive plugin package that declares it provides `commandName`
  * via `vendure.cliCommands`. Does not load plugin code.
+ *
+ * Every inactive copy is searched, since enabling either would provide the
+ * command. A project copy that declares it is preferred.
  */
 export function findInactivePluginProvidingCommand(
     commandName: string,
     options: ResolveCliPluginsOptions = {},
 ): DiscoveredCliPlugin | undefined {
-    return discoverCliPlugins(options).find(
-        plugin => plugin.status === 'not-enabled' && plugin.declaredCommands?.includes(commandName),
+    return inactiveCopies(discoverCliPlugins(options))
+        .filter(plugin => plugin.declaredCommands?.includes(commandName))
+        .pop();
+}
+
+/**
+ * Finds an enabled plugin package that declares `commandName` via
+ * `vendure.cliCommands`, for when that command was still not registered.
+ * Only the copy startup loads is considered: the project's, when both scopes
+ * enable the package. Does not load plugin code.
+ */
+export function findEnabledPluginDeclaringCommand(
+    commandName: string,
+    options: ResolveCliPluginsOptions = {},
+): DiscoveredCliPlugin | undefined {
+    const loadedCopies = new Map<string, DiscoveredCliPlugin>();
+    for (const plugin of discoverCliPlugins(options)) {
+        if (plugin.status !== 'not-enabled') {
+            loadedCopies.set(plugin.packageName, plugin);
+        }
+    }
+    return [...loadedCopies.values()].find(plugin => plugin.declaredCommands?.includes(commandName));
+}
+
+/**
+ * Every not-enabled copy of a package that no scope enables. A package enabled
+ * in any scope is active, even though the other scope lists it as not enabled.
+ */
+function inactiveCopies(discovered: DiscoveredCliPlugin[]): DiscoveredCliPlugin[] {
+    const active = new Set(
+        discovered.filter(plugin => plugin.status !== 'not-enabled').map(plugin => plugin.packageName),
     );
+    return discovered.filter(plugin => plugin.status === 'not-enabled' && !active.has(plugin.packageName));
 }
 
 export function listDirectDependencyNames(pkg: PackageJsonLike): string[] {
@@ -817,20 +872,37 @@ function getProjectPluginContext(options: ResolveCliPluginsOptions): ProjectPlug
 }
 
 /**
- * The project scope's eligibility rule: a listed package must be a direct
- * dependency and must resolve. Whether it then declares a usable plugin entry
- * is the same question in every scope, so {@link checkDeclaresPlugin} answers
- * that part for all of them.
+ * The project scope's eligibility rule: a package must be a direct dependency
+ * and must resolve. Whether it then declares a usable plugin entry is the same
+ * question in every scope, so {@link checkDeclaresPlugin} answers that part for
+ * all of them.
+ *
+ * `plugins add` runs this before the package is listed anywhere, so the
+ * messages say what is missing rather than where the package is listed.
  */
 function checkEnabledPluginStatically(
     packageName: string,
     context: ProjectPluginContext,
 ): string | undefined {
-    if (!context.directDependencyOrigins.has(packageName)) {
-        return `Listed in vendure.cli.plugins but is not a direct dependency of ${context.projectRoot}`;
+    const { projectRoot } = context;
+    const isDirect = context.directDependencyOrigins.has(packageName);
+    const isResolvable = context.resolvePackage(packageName) !== null;
+    if (!isDirect && !isResolvable) {
+        return `${packageName} is not installed in ${projectRoot}. Install it with: ${addDevDependencyCommand(
+            projectRoot,
+            packageName,
+        )}`;
     }
-    if (!context.resolvePackage(packageName)) {
-        return `Listed in vendure.cli.plugins but could not be resolved from ${context.projectRoot}. Check that it is installed.`;
+    if (!isDirect) {
+        return `${packageName} is not a direct dependency of ${projectRoot}. Add it with: ${addDevDependencyCommand(
+            projectRoot,
+            packageName,
+        )}`;
+    }
+    if (!isResolvable) {
+        return `${packageName} is a dependency of ${projectRoot} but is not installed. Run ${detectProjectPackageManager(
+            projectRoot,
+        )} install`;
     }
     return undefined;
 }

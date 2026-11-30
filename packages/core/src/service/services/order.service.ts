@@ -42,7 +42,7 @@ import { omit } from '@vendure/common/lib/omit';
 import { DEFAULT_REFUND_DESTINATION_CODE } from '@vendure/common/lib/shared-constants';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { getGraphQlInputName, summate } from '@vendure/common/lib/shared-utils';
-import { EntityManager, In, IsNull, LockNotSupportedOnGivenDriverError } from 'typeorm';
+import { EntityManager, In, IsNull, LockNotSupportedOnGivenDriverError, Not } from 'typeorm';
 import { FindOptionsUtils } from 'typeorm/find-options/FindOptionsUtils';
 
 import { RequestContext } from '../../api/common/request-context';
@@ -91,10 +91,11 @@ import { Channel } from '../../entity/channel/channel.entity';
 import { Customer } from '../../entity/customer/customer.entity';
 import { Fulfillment } from '../../entity/fulfillment/fulfillment.entity';
 import { HistoryEntry } from '../../entity/history-entry/history-entry.entity';
-import { Order } from '../../entity/order/order.entity';
-import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { FulfillmentLine } from '../../entity/order-line-reference/fulfillment-line.entity';
+import { RefundLine } from '../../entity/order-line-reference/refund-line.entity';
+import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { OrderModification } from '../../entity/order-modification/order-modification.entity';
+import { Order } from '../../entity/order/order.entity';
 import { Payment } from '../../entity/payment/payment.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { Promotion } from '../../entity/promotion/promotion.entity';
@@ -117,6 +118,7 @@ import { FulfillmentState } from '../helpers/fulfillment-state-machine/fulfillme
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { ApplyPriceAdjustmentsOptions, OrderCalculator } from '../helpers/order-calculator/order-calculator';
 import { OrderMerger } from '../helpers/order-merger/order-merger';
+import { addShippingCancellationAdjustment } from '../helpers/order-modifier/add-shipping-cancellation-adjustment';
 import { OrderModifier } from '../helpers/order-modifier/order-modifier';
 import { OrderState } from '../helpers/order-state-machine/order-state';
 import { OrderStateMachine } from '../helpers/order-state-machine/order-state-machine';
@@ -134,6 +136,8 @@ import {
 } from '../helpers/utils/order-utils';
 import { patchEntity } from '../helpers/utils/patch-entity';
 import { REFUND_ORDER_RELATIONS } from '../helpers/utils/refund-order-relations';
+import { trackSurchargeTaxLines } from '../helpers/utils/save-surcharge-tax-lines';
+import { setOrderLinePrices } from '../helpers/utils/set-order-line-price';
 
 import { ChannelService } from './channel.service';
 import { CountryService } from './country.service';
@@ -145,6 +149,26 @@ import { PaymentService } from './payment.service';
 import { ProductVariantService } from './product-variant.service';
 import { PromotionService } from './promotion.service';
 import { StockLevelService } from './stock-level.service';
+
+/**
+ * Thrown inside `cancelOrder` to roll back its transaction when the `Cancelled` transition is
+ * refused, and caught outside it to return the refusal as an error result.
+ */
+/**
+ * The Order which the `Cancelled` transition guards allowed in `cancelOrder`, with the transition's
+ * `finalize`, which runs the `onTransitionEnd` hooks.
+ */
+interface AllowedCancelledTransition {
+    order: Order;
+    fromState: OrderState;
+    finalize: () => Promise<any>;
+}
+
+class RefusedCancellation extends Error {
+    constructor(readonly result: OrderStateTransitionError) {
+        super(result.message);
+    }
+}
 
 /**
  * @description
@@ -1924,30 +1948,167 @@ export class OrderService implements OnApplicationBootstrap {
      * @description
      * Cancels an Order by transitioning it to the `Cancelled` state. If stock is being tracked for the ProductVariants
      * in the Order, then new {@link StockMovement}s will be created to correct the stock levels.
+     *
+     * When the cancellation would cancel every line, the `onTransitionStart` hooks of the {@link OrderProcess} run
+     * once, before anything is written, against an unsaved copy of the Order with the cancellation applied: its
+     * lines, shipping and totals are already cancelled, while the database still holds the uncancelled lines and
+     * stock. If a hook refuses the transition to `Cancelled`, by returning an error message or `false`, nothing
+     * is changed and an `OrderStateTransitionError` is returned. Otherwise the lines are cancelled and the same
+     * Order instance, with any changes the hooks made to it, completes the transition.
      */
     async cancelOrder(
         ctx: RequestContext,
         input: CancelOrderInput,
     ): Promise<ErrorResultUnion<CancelOrderResult, Order>> {
-        let allOrderItemsCancelled = false;
-        const cancelResult =
-            input.lines != null
-                ? await this.orderModifier.cancelOrderByOrderLines(ctx, input, input.lines)
-                : await this.cancelOrderById(ctx, input);
-
-        if (isGraphQlErrorResult(cancelResult)) {
-            return cancelResult;
-        } else {
-            allOrderItemsCancelled = cancelResult;
-        }
-
-        if (allOrderItemsCancelled) {
-            const transitionResult = await this.transitionToState(ctx, input.orderId, 'Cancelled');
-            if (isGraphQlErrorResult(transitionResult)) {
-                return transitionResult;
+        try {
+            return await this.connection.withTransaction(ctx, async txCtx => {
+                // Cancelling lines publishes events (OrderLineEvent, StockMovementEvent, HistoryEntryEvent)
+                // which subscribers receive once the outermost transaction commits, even when a savepoint
+                // inside it was rolled back. So a refusal must be known before the lines are cancelled.
+                const transitionCheck = await this.checkCancelledTransition(txCtx, input);
+                if (isGraphQlErrorResult(transitionCheck)) {
+                    return transitionCheck;
+                }
+                const cancelResult =
+                    input.lines != null
+                        ? await this.orderModifier.cancelOrderByOrderLines(txCtx, input, input.lines)
+                        : await this.cancelOrderById(txCtx, input);
+                if (isGraphQlErrorResult(cancelResult)) {
+                    return cancelResult;
+                }
+                const allOrderItemsCancelled = cancelResult;
+                if (allOrderItemsCancelled) {
+                    if (transitionCheck) {
+                        await this.completeCancelledTransition(txCtx, transitionCheck);
+                    } else {
+                        // This branch runs only when checkCancelledTransition() and cancelOrderByOrderLines()
+                        // disagree on whether every line is cancelled. The guards then run against the saved
+                        // lines, and a refusal rolls back this transaction (a savepoint when the caller already
+                        // has one), but the events published by the line cancellation still reach subscribers.
+                        Logger.warn(
+                            `cancelOrder could not check the Cancelled transition of Order ${String(
+                                input.orderId,
+                            )} before cancelling its lines`,
+                        );
+                        const transitionResult = await this.transitionToState(
+                            txCtx,
+                            input.orderId,
+                            'Cancelled',
+                        );
+                        if (isGraphQlErrorResult(transitionResult)) {
+                            throw new RefusedCancellation(transitionResult);
+                        }
+                        if (transitionResult.state !== 'Cancelled') {
+                            throw new RefusedCancellation(
+                                this.createCancelledTransitionError(txCtx, transitionResult.state),
+                            );
+                        }
+                    }
+                }
+                return assertFound(this.findOne(txCtx, input.orderId));
+            });
+        } catch (e: unknown) {
+            if (e instanceof RefusedCancellation) {
+                return e.result;
             }
+            throw e;
         }
-        return assertFound(this.findOne(ctx, input.orderId));
+    }
+
+    /**
+     * Runs the `Cancelled` transition guards (`canTransition` and every OrderProcess `onTransitionStart`) once,
+     * against an unsaved copy of the Order with the cancellation applied, so that a refusal is known before
+     * any line is cancelled. Returns the guarded Order and the transition's `finalize` when the cancellation will
+     * cancel every line and the guards allow it, the refusal when they do not, and `undefined` when the
+     * cancellation does not transition the Order or its input is invalid (cancelOrderByOrderLines then returns
+     * the matching validation error).
+     */
+    private async checkCancelledTransition(
+        ctx: RequestContext,
+        input: CancelOrderInput,
+    ): Promise<AllowedCancelledTransition | OrderStateTransitionError | undefined> {
+        const order = await this.getOrderOrThrow(ctx, input.orderId);
+        if (order.active) {
+            if (input.lines != null) {
+                // cancelOrderByOrderLines returns a CancelActiveOrderError.
+                return;
+            }
+            // An active Order is transitioned without touching its lines.
+        } else {
+            const lineInputs =
+                input.lines ?? order.lines.map(l => ({ orderLineId: l.id, quantity: l.quantity }));
+            const inputIsValid =
+                0 < summate(lineInputs, 'quantity') &&
+                lineInputs.every(lineInput => {
+                    const line = order.lines.find(l => idsAreEqual(l.id, lineInput.orderLineId));
+                    return line && lineInput.quantity <= line.quantity;
+                });
+            if (!inputIsValid) {
+                return;
+            }
+            // Mirrors the line, shipping and totals updates made by cancelOrderByOrderLines.
+            for (const lineInput of lineInputs) {
+                const line = order.lines.find(l => idsAreEqual(l.id, lineInput.orderLineId));
+                line?.setQuantityRescalingAdjustments(line.quantity - lineInput.quantity);
+            }
+            if (!order.lines.every(line => line.quantity === 0)) {
+                // A partial cancellation does not transition the Order.
+                return;
+            }
+            if (input.cancelShipping === true) {
+                order.shippingLines.forEach(addShippingCancellationAdjustment);
+            }
+            this.orderCalculator.calculateOrderTotals(order);
+        }
+        order.payments = await this.getOrderPayments(ctx, order.id);
+        const fromState = order.state;
+        const toState: OrderState = 'Cancelled';
+        let finalize: () => Promise<any>;
+        try {
+            // Runs canTransition and the onTransitionStart hooks on the copy. Its finalize()
+            // (onTransitionEnd) runs in completeCancelledTransition(), once the lines are cancelled.
+            ({ finalize } = await this.orderStateMachine.transition(ctx, order, toState));
+        } catch (e: any) {
+            const transitionError = ctx.translate(e.message, { fromState, toState });
+            return new OrderStateTransitionError({ transitionError, fromState, toState });
+        }
+        if (order.state !== toState) {
+            // An OrderProcess returned `false` from onTransitionStart.
+            return this.createCancelledTransitionError(ctx, fromState);
+        }
+        return { order, fromState, finalize };
+    }
+
+    /**
+     * Completes the `Cancelled` transition which checkCancelledTransition() allowed, on the Order instance
+     * the onTransitionStart hooks received, the same way as transitionToState() does. The lines, shipping
+     * lines and totals are taken from the cancellation as saved, rather than from the projection.
+     */
+    private async completeCancelledTransition(
+        ctx: RequestContext,
+        { order, fromState, finalize }: AllowedCancelledTransition,
+    ) {
+        const saved = await this.getOrderOrThrow(ctx, order.id);
+        order.lines = saved.lines;
+        order.shippingLines = saved.shippingLines;
+        order.surcharges = saved.surcharges;
+        order.subTotal = saved.subTotal;
+        order.subTotalWithTax = saved.subTotalWithTax;
+        order.shipping = saved.shipping;
+        order.shippingWithTax = saved.shippingWithTax;
+        await this.connection.getRepository(ctx, Order).save(order, { reload: false });
+        await this.eventBus.publish(new OrderStateTransitionEvent(fromState, 'Cancelled', ctx, order));
+        await finalize();
+        await this.connection.getRepository(ctx, Order).save(order, { reload: false });
+    }
+
+    private createCancelledTransitionError(ctx: RequestContext, fromState: OrderState) {
+        const toState: OrderState = 'Cancelled';
+        return new OrderStateTransitionError({
+            transitionError: ctx.translate('message.cannot-transition-order-from-to', { fromState, toState }),
+            fromState,
+            toState,
+        });
     }
 
     private async cancelOrderById(ctx: RequestContext, input: CancelOrderInput) {
@@ -2004,6 +2165,30 @@ export class OrderService implements OnApplicationBootstrap {
         ) {
             return new RefundOrderStateError({ orderState: order.state });
         }
+        // The deprecated line-based amount excludes lines that were not part of the placed order,
+        // such as lines that an order modification added. Recording RefundLines for them would mark
+        // unpaid units as refunded, so they are left out of the refund.
+        const legacyLineIds =
+            input.amount || input.targets?.length
+                ? []
+                : (input.lines ?? []).filter(line => 0 < line.quantity).map(line => line.orderLineId);
+        if (legacyLineIds.length) {
+            const unplacedLines = await this.connection.getRepository(ctx, OrderLine).find({
+                where: { id: In(legacyLineIds), orderPlacedQuantity: 0 },
+                select: { id: true },
+            });
+            if (unplacedLines.length) {
+                input = {
+                    ...input,
+                    lines: (input.lines ?? []).filter(
+                        line => !unplacedLines.some(unplaced => idsAreEqual(unplaced.id, line.orderLineId)),
+                    ),
+                };
+                if (!input.lines?.length && !input.shipping && !input.adjustment) {
+                    return new NothingToRefundError();
+                }
+            }
+        }
 
         const createdRefund = await this.paymentService.createRefund(ctx, input, order, payment);
 
@@ -2011,6 +2196,40 @@ export class OrderService implements OnApplicationBootstrap {
             await this.eventBus.publish(new RefundEvent(ctx, order, createdRefund, 'created'));
         }
         return createdRefund;
+    }
+
+    /** @internal */
+    async previewRefundLineTotal(ctx: RequestContext, orderId: ID, lines: OrderLineInput[]): Promise<number> {
+        const order = await this.getOrderOrThrow(ctx, orderId, ['lines', 'lines.cancellationLines']);
+        const refundLines = await this.connection.getRepository(ctx, RefundLine).find({
+            where: { orderLineId: In(lines.map(line => line.orderLineId)), refund: { state: Not('Failed') } },
+        });
+        for (const input of lines) {
+            const line = this.getOrderLineOrThrow(order, input.orderLineId);
+            if (input.quantity < 0) {
+                throw new UserInputError('errorResult.NEGATIVE_QUANTITY_ERROR');
+            }
+            // Cancelled units stay refundable, including units that an order modification added to
+            // a placed line. They do not count on a line that a modification added, which may not
+            // have been paid for.
+            const cancelled =
+                line.orderPlacedQuantity > 0 ? summate(line.cancellationLines ?? [], 'quantity') : 0;
+            const refundable =
+                Math.max(line.orderPlacedQuantity, line.quantity, cancelled + line.quantity) -
+                summate(
+                    refundLines.filter(refundLine => idsAreEqual(refundLine.orderLineId, line.id)),
+                    'quantity',
+                );
+            const requested = summate(
+                lines.filter(other => idsAreEqual(other.orderLineId, line.id)),
+                'quantity',
+            );
+            if (refundable < requested) {
+                throw new UserInputError('errorResult.QUANTITY_TOO_GREAT_ERROR');
+            }
+        }
+        // The Dashboard refunds by amount, so lines that an order modification added are included.
+        return this.paymentService.getRefundLineTotal(ctx, lines, true);
     }
 
     /**
@@ -2501,35 +2720,22 @@ export class OrderService implements OnApplicationBootstrap {
         if (updatedOrderLines?.length) {
             const { orderItemPriceCalculationStrategy, changedPriceHandlingStrategy } =
                 this.configService.orderOptions;
+            const entries: Array<{ line: OrderLine; variant: ProductVariant }> = [];
             for (const updatedOrderLine of updatedOrderLines) {
                 const variant = await this.productVariantService.applyChannelPriceAndTax(
                     updatedOrderLine.productVariant,
                     ctx,
                     order,
                 );
-                let priceResult = await orderItemPriceCalculationStrategy.calculateUnitPrice(
-                    ctx,
-                    variant,
-                    updatedOrderLine.customFields || {},
-                    order,
-                    updatedOrderLine.quantity,
-                );
-                const initialListPrice = updatedOrderLine.initialListPrice ?? priceResult.price;
-                if (initialListPrice !== priceResult.price) {
-                    priceResult = await changedPriceHandlingStrategy.handlePriceChange(
-                        ctx,
-                        priceResult,
-                        updatedOrderLine,
-                        order,
-                    );
-                }
-
-                if (updatedOrderLine.initialListPrice == null) {
-                    updatedOrderLine.initialListPrice = initialListPrice;
-                }
-                updatedOrderLine.listPrice = priceResult.price;
-                updatedOrderLine.listPriceIncludesTax = priceResult.priceIncludesTax;
+                entries.push({ line: updatedOrderLine, variant });
             }
+            await setOrderLinePrices(
+                ctx,
+                orderItemPriceCalculationStrategy,
+                order,
+                entries,
+                changedPriceHandlingStrategy,
+            );
         }
 
         // A blocking event handler or a concurrent request can add or remove a Surcharge after
@@ -2541,6 +2747,7 @@ export class OrderService implements OnApplicationBootstrap {
         // Get the shipping line IDs before doing the order calculation
         // step, which can in some cases change the applied shipping lines.
         const shippingLineIdsPre = order.shippingLines.map(l => l.id);
+        const saveSurchargeTaxLines = trackSurchargeTaxLines(order.surcharges);
 
         const updatedOrder = await this.orderCalculator.applyPriceAdjustments(
             ctx,
@@ -2580,6 +2787,7 @@ export class OrderService implements OnApplicationBootstrap {
         await this.promotionService.runPromotionSideEffects(ctx, order, activePromotionsPre);
         await this.connection.getRepository(ctx, OrderLine).save(updatedOrder.lines, { reload: false });
         await this.connection.getRepository(ctx, ShippingLine).save(order.shippingLines, { reload: false });
+        await saveSurchargeTaxLines(ctx, this.connection);
 
         return assertFound(this.findOne(ctx, order.id, relations));
     }
