@@ -69,6 +69,16 @@ export function ShippingMethodSelector({
                             // The 2px primary edge of a selected choice card: the border and one inset pixel
                             isSelected && 'border-primary hover:border-primary inset-ring inset-ring-primary',
                         )}
+                        onKeyDown={event => {
+                            // Enter on the method radio selects the method, as on an address card.
+                            // The method radio is the card's only key source: the option radios
+                            // stop their key events.
+                            if (event.key !== 'Enter') return;
+                            event.preventDefault();
+                            if (!isSelected) {
+                                onSelect({ shippingMethodId: method.id });
+                            }
+                        }}
                         onClick={event => {
                             // The radio and its label select the method themselves
                             if ((event.target as HTMLElement).closest('[role="radio"], label')) return;

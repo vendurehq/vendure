@@ -109,6 +109,16 @@ describe('ShippingMethodSelector', () => {
         expect(onSelect).not.toHaveBeenCalled();
     });
 
+    // jsdom does not hand a radio's key events to React parents, so the key goes to the card
+    it('selects a method when Enter is pressed in its card', () => {
+        const onSelect = render({});
+        const card = radio('Courier').closest('[data-slot="shipping-method-card"]') as HTMLElement;
+        act(() => {
+            card.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        });
+        expect(onSelect).toHaveBeenCalledWith({ shippingMethodId: '2' });
+    });
+
     it('chooses an option of a method without also selecting the method', () => {
         const onSelect = render({ selectedShippingMethodId: '2', selectedShippingOptionCode: 'morning' });
         act(() => radio('Evening').click());
