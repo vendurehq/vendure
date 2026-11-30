@@ -7,7 +7,7 @@ import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { cn } from '@/vdb/lib/utils.js';
 import React, { useEffect, useState } from 'react';
 import { DevModeButton } from './dev-mode-button.js';
-import { devModeOutlineClassName } from './location-wrapper.js';
+import { devModeOutlineClassName, useDevModeButtonPlacement } from './location-wrapper.js';
 
 // Singleton state for hover tracking across all action bar items
 let globalHoveredActionBarItemId: string | null = null;
@@ -31,6 +31,7 @@ function DevModeActionBarWrapper({
 }>) {
     const page = usePage();
     const [isPopoverOpen, setIsPopoverOpen] = useState(false);
+    const { anchorStyle, buttonProps } = useDevModeButtonPlacement('item', 'sm');
     const [hoveredId, setHoveredId] = useState<string | null>(globalHoveredActionBarItemId);
 
     // Generate a unique tracking ID that includes the page context
@@ -60,6 +61,7 @@ function DevModeActionBarWrapper({
         <div
             // Matches the radius of a default-size Button.
             className={cn('rounded-xl', devModeOutlineClassName(isHovered || isPopoverOpen, 'item'))}
+            style={anchorStyle}
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
         >
@@ -70,8 +72,7 @@ function DevModeActionBarWrapper({
                 )}
             >
                 <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
-                    {/* Inside the top-end corner. Centred on the corner, the button would be cut off by the window. */}
-                    <PopoverTrigger render={<DevModeButton className="h-5 w-5 top-0.5 end-0.5" />} />
+                    <PopoverTrigger render={<DevModeButton {...buttonProps} />} />
                     <PopoverContent className="w-40 p-2">
                         <div className="space-y-1.5">
                             {page.pageId && (

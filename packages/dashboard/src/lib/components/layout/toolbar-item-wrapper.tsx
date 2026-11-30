@@ -1,7 +1,10 @@
 import { CopyableText } from '@/vdb/components/shared/copyable-text.js';
 import { Popover, PopoverContent, PopoverTrigger } from '@/vdb/components/ui/popover.js';
 import { DevModeButton } from '@/vdb/framework/layout-engine/dev-mode-button.js';
-import { devModeOutlineClassName } from '@/vdb/framework/layout-engine/location-wrapper.js';
+import {
+    devModeOutlineClassName,
+    useDevModeButtonPlacement,
+} from '@/vdb/framework/layout-engine/location-wrapper.js';
 import { cn } from '@/vdb/lib/utils.js';
 import React, { useEffect, useState } from 'react';
 
@@ -29,6 +32,7 @@ export function DevModeToolbarItemWrapper({
     itemId: string;
 }>) {
     const [isPopoverOpen, setIsPopoverOpen] = useState(false);
+    const { anchorStyle, buttonProps } = useDevModeButtonPlacement('item', 'sm');
     const [hoveredId, setHoveredId] = useState<string | null>(globalHoveredToolbarItemId);
 
     const trackingId = `toolbar-${itemId}`;
@@ -56,6 +60,7 @@ export function DevModeToolbarItemWrapper({
         <div
             // Matches the radius of the top-bar items, such as the dev-mode chip.
             className={cn('rounded-lg', devModeOutlineClassName(isHovered || isPopoverOpen, 'item'))}
+            style={anchorStyle}
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
         >
@@ -66,7 +71,7 @@ export function DevModeToolbarItemWrapper({
                 )}
             >
                 <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
-                    <PopoverTrigger render={<DevModeButton className="h-5 w-5 -top-2.5 -end-2.5" />} />
+                    <PopoverTrigger render={<DevModeButton {...buttonProps} />} />
                     <PopoverContent className="w-40 p-2">
                         <div className="text-xs">
                             <div className="text-muted-foreground mb-0.5">itemId</div>

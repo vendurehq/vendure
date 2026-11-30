@@ -6,7 +6,10 @@ import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { cn } from '@/vdb/lib/utils.js';
 import React, { useEffect, useState } from 'react';
 import { DevModeButton } from '../../framework/layout-engine/dev-mode-button.js';
-import { devModeOutlineClassName } from '../../framework/layout-engine/location-wrapper.js';
+import {
+    devModeOutlineClassName,
+    useDevModeButtonPlacement,
+} from '../../framework/layout-engine/location-wrapper.js';
 
 // Singleton state for hover tracking
 let globalHoveredColumnId: string | null = null;
@@ -27,6 +30,7 @@ export function ColumnHeaderWrapper({ children, columnId }: Readonly<ColumnHeade
     const page = usePage();
     const pageBlock = usePageBlock({ optional: true });
     const [isPopoverOpen, setIsPopoverOpen] = useState(false);
+    const { anchorStyle, buttonProps } = useDevModeButtonPlacement('item', 'sm');
     const [hoveredId, setHoveredId] = useState<string | null>(globalHoveredColumnId);
     const blockId = pageBlock?.blockId ?? null;
     const pageId = page.pageId;
@@ -62,6 +66,7 @@ export function ColumnHeaderWrapper({ children, columnId }: Readonly<ColumnHeade
                     'min-h-8 flex flex-col justify-center rounded-lg',
                     devModeOutlineClassName(isHovered || isPopoverOpen, 'item'),
                 )}
+                style={anchorStyle}
                 onMouseEnter={handleMouseEnter}
                 onMouseLeave={handleMouseLeave}
             >
@@ -72,8 +77,7 @@ export function ColumnHeaderWrapper({ children, columnId }: Readonly<ColumnHeade
                     )}
                 >
                     <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
-                        {/* Inside the top-end corner. Centred on the corner, the button would be cut off by the table's scroll container. */}
-                        <PopoverTrigger render={<DevModeButton className="h-5 w-5 top-0.5 end-0.5" />} />
+                        <PopoverTrigger render={<DevModeButton {...buttonProps} />} />
                         <PopoverContent className="w-48 p-3">
                             <div className="space-y-2">
                                 <div className="space-y-1">
