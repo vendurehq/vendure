@@ -56,6 +56,10 @@ vi.mock('@/vdb/components/ui/sidebar.js', () => {
         SidebarGroupLabel: passThrough('div'),
         SidebarMenu: passThrough('div'),
         SidebarMenuButton: passThrough('div'),
+        SidebarMenuFlyout: passThrough('div'),
+        SidebarMenuFlyoutContent: passThrough('div'),
+        SidebarMenuFlyoutItem: passThrough('div'),
+        SidebarMenuFlyoutTrigger: passThrough('div'),
         SidebarMenuItem: passThrough('div'),
         SidebarMenuSub: passThrough('div'),
         SidebarMenuSubButton: passThrough('div'),
@@ -71,15 +75,6 @@ vi.mock('@/vdb/components/ui/collapsible.js', () => {
         Collapsible: passThrough,
         CollapsibleContent: passThrough,
         CollapsibleTrigger: passThrough,
-    };
-});
-
-vi.mock('@/vdb/components/ui/hover-card.js', () => {
-    const passThrough = ({ children }: { children?: React.ReactNode }) => <div>{children}</div>;
-    return {
-        HoverCard: passThrough,
-        HoverCardContent: passThrough,
-        HoverCardTrigger: passThrough,
     };
 });
 

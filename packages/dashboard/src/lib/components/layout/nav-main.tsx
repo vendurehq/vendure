@@ -1,12 +1,15 @@
 import { LockedNavIcon } from '@/vdb/components/platform-promotion/platform-promo.js';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/vdb/components/ui/collapsible.js';
-import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/vdb/components/ui/hover-card.js';
 import { Kbd } from '@/vdb/components/ui/kbd.js';
 import {
     SidebarGroup,
     SidebarGroupLabel,
     SidebarMenu,
     SidebarMenuButton,
+    SidebarMenuFlyout,
+    SidebarMenuFlyoutContent,
+    SidebarMenuFlyoutItem,
+    SidebarMenuFlyoutTrigger,
     SidebarMenuItem,
     SidebarMenuSub,
     SidebarMenuSubButton,
@@ -17,7 +20,6 @@ import { NavMenuItem, NavMenuSection } from '@/vdb/framework/nav-menu/nav-menu-e
 import { getLockedCapability } from '@/vdb/framework/platform-promotion/locked-capabilities.js';
 import { getLockedNavItemCapability } from '@/vdb/framework/platform-promotion/register-locked-navigation.js';
 import { usePlatformPromotion } from '@/vdb/hooks/use-platform-promotion.js';
-import { cn } from '@/vdb/lib/utils.js';
 import { useLingui } from '@lingui/react';
 import { Link, useRouter, useRouterState } from '@tanstack/react-router';
 import { ChevronRight } from 'lucide-react';
@@ -42,7 +44,6 @@ function LockedNavLabel({ item }: Readonly<{ item: NavMenuItem }>) {
 }
 
 const HOVER_OPEN_DELAY = 150;
-const HOVER_CLOSE_DELAY = 250;
 
 function ShortcutBadge({ shortcut }: { shortcut?: string }) {
     return shortcut ? <Kbd className="ms-auto">{shortcut.toUpperCase()}</Kbd> : null;
@@ -57,24 +58,17 @@ function CollapsedSectionMenu({
 }>) {
     const { i18n } = useLingui();
     return (
-        <HoverCard>
-            <HoverCardTrigger
+        <SidebarMenuFlyout>
+            <SidebarMenuFlyoutTrigger
                 delay={HOVER_OPEN_DELAY}
-                render={
-                    <SidebarMenuButton
-                        hasActiveChild={item.items?.some(subItem => isPathActive(subItem.url))}
-                    />
-                }
+                hasActiveChild={item.items?.some(subItem => isPathActive(subItem.url))}
             >
                 {item.icon && <item.icon />}
                 <span>{i18n.t(item.title)}</span>
-            </HoverCardTrigger>
-            {/* Set by hand: the card opens beside the collapsed rail and starts level with the item. */}
-            <HoverCardContent side="right" align="start" sideOffset={4} className="w-auto min-w-[8rem] p-1">
-                <p className="px-2 py-1.5 text-sm font-semibold" data-testid="sidebar-hover-title">
-                    {i18n.t(item.title)}
-                </p>
-                <div className="bg-border my-1 h-px" />
+            </SidebarMenuFlyoutTrigger>
+            <SidebarMenuFlyoutContent
+                label={<span data-testid="sidebar-hover-title">{i18n.t(item.title)}</span>}
+            >
                 {item.items?.map(subItem => (
                     <NavItemWrapper
                         key={subItem.id}
@@ -82,20 +76,17 @@ function CollapsedSectionMenu({
                         order={subItem.order}
                         parentLocationId={item.id}
                     >
-                        <Link
-                            to={subItem.url}
-                            className={cn(
-                                'flex items-center rounded-sm px-2 py-1.5 text-sm outline-hidden hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring',
-                                isPathActive(subItem.url) && 'bg-accent text-accent-foreground font-medium',
-                            )}
+                        <SidebarMenuFlyoutItem
+                            render={<Link to={subItem.url} />}
+                            active={isPathActive(subItem.url)}
                         >
                             <span className="min-w-0 flex-1 truncate">{i18n.t(subItem.title)}</span>
                             <LockedNavLabel item={subItem} />
-                        </Link>
+                        </SidebarMenuFlyoutItem>
                     </NavItemWrapper>
                 ))}
-            </HoverCardContent>
-        </HoverCard>
+            </SidebarMenuFlyoutContent>
+        </SidebarMenuFlyout>
     );
 }
 
