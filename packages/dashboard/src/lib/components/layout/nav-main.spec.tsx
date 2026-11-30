@@ -402,7 +402,7 @@ describe('NavMain', () => {
         });
 
         // OSS-1698: a granted capability can arrive after the first render.
-        it('puts a section back at its order once its capability is granted', () => {
+        it('draws a section last only while its capability is not granted', () => {
             platformPromotionMock.granted = ['quote.requests'];
             const granted = getRenderedNavIds(render(lockedConfig()));
             expect(granted).not.toContain('quotes');

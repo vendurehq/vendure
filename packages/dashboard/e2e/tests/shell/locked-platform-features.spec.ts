@@ -118,8 +118,12 @@ test.describe('Locked Platform features', () => {
                             ),
                     );
                     const first = locked.indexOf(true);
-                    if (first !== -1 && locked.includes(false, first)) {
-                        (window as unknown as { __lockedFirst: boolean }).__lockedFirst = true;
+                    if (first !== -1) {
+                        const seen = window as unknown as { __lockedSeen: boolean; __lockedFirst: boolean };
+                        seen.__lockedSeen = true;
+                        if (locked.includes(false, first)) {
+                            seen.__lockedFirst = true;
+                        }
                     }
                 }
             }).observe(document, { childList: true, subtree: true });
@@ -135,6 +139,8 @@ test.describe('Locked Platform features', () => {
         for (const [index, section] of lockedTopSections.entries()) {
             await expect(rows.nth(count - lockedTopSections.length + index)).toContainText(section.label);
         }
+        // The observer matched locked rows, and never saw one above another row.
+        expect(await page.evaluate(() => '__lockedSeen' in window)).toBe(true);
         expect(await page.evaluate(() => '__lockedFirst' in window)).toBe(false);
     });
 
