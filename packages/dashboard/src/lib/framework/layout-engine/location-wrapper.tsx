@@ -111,13 +111,13 @@ export function LocationWrapper({ children, identifier }: Readonly<LocationWrapp
             >
                 <div
                     className={cn(
-                        'absolute transition-[visibility] duration-fast ease-default z-10',
-                        // The page's button sits above the outline at the page's start, in the top
-                        // padding, 1px clear of the outline and of the header bar. The buttons of the
-                        // page actions sit in the same padding, under the header bar's end. This box
-                        // spans the gap down to the page, so the pointer stays inside the wrapper on
-                        // its way to the button.
-                        isPageWrapper && !identifier ? '-top-7.75 -start-2.5 h-7.75 w-5' : 'top-0 end-0',
+                        'absolute transition-[visibility] duration-fast ease-default',
+                        // Blocks fill the top of a page, so the page has no free area next to its
+                        // button. This box spans the gutter above the page, so the pointer can reach
+                        // the button from a gap between blocks without leaving the wrapper. It stays
+                        // under the header bar, so the buttons of the page actions that hang below the
+                        // bar keep working.
+                        isPageWrapper && !identifier ? 'bottom-full inset-x-0 h-4' : 'top-0 end-0 z-10',
                         isHovered || isPopoverOpen ? 'visible' : 'invisible',
                     )}
                 >
@@ -125,12 +125,10 @@ export function LocationWrapper({ children, identifier }: Readonly<LocationWrapp
                         <PopoverTrigger
                             render={
                                 <DevModeButton
-                                    // A block's or a field's button is centred on its top-end corner, so it
-                                    // stays clear of the controls in that corner, such as a table's menu.
+                                    // Centred on the top-end corner, so the button stays clear of the
+                                    // controls in that corner, such as a table's menu.
                                     className={
-                                        isPageWrapper && !identifier
-                                            ? 'h-5 w-5 top-0 start-0'
-                                            : '-top-3 -end-3'
+                                        isPageWrapper && !identifier ? 'top-1 -end-3' : '-top-3 -end-3'
                                     }
                                 />
                             }

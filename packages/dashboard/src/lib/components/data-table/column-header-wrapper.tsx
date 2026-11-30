@@ -67,12 +67,14 @@ export function ColumnHeaderWrapper({ children, columnId }: Readonly<ColumnHeade
             >
                 <div
                     className={cn(
-                        `absolute end-0 top-0 transition-[visibility] duration-fast ease-default z-10`,
+                        // The button is centred on the header's end edge. Inside a narrow column it
+                        // would cover the header text and the sort icon.
+                        'absolute end-0 top-1/2 transition-[visibility] duration-fast ease-default z-10',
                         isHovered || isPopoverOpen ? 'visible' : 'invisible',
                     )}
                 >
                     <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
-                        <PopoverTrigger render={<DevModeButton className={`h-5 w-5 end-1.5 top-1.5`} />} />
+                        <PopoverTrigger render={<DevModeButton className="h-5 w-5 -top-2.5 -end-2.5" />} />
                         <PopoverContent className="w-48 p-3">
                             <div className="space-y-2">
                                 <div className="space-y-1">
