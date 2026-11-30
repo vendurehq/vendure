@@ -18,7 +18,7 @@ import { graphql } from '@/vdb/graphql/graphql.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import { useDebounce } from '@uidotdev/usehooks';
-import { Plus, X } from 'lucide-react';
+import { Package, Plus, SearchX, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 // GraphQL queries
@@ -384,7 +384,7 @@ export function ProductMultiSelectorDialog({
                             <div className="space-y-2 p-2">
                                 {isLoading && <LoadingState variant="spinner" />}
                                 {!isLoading && items.length === 0 && (
-                                    <EmptyState size="sm" title={<Trans>No items found</Trans>} />
+                                    <EmptyState size="sm" icon={<SearchX />} title={<Trans>No items found</Trans>} />
                                 )}
                                 {!isLoading && items.length > 0 && (
                                     <ProductList
@@ -417,9 +417,11 @@ export function ProductMultiSelectorDialog({
 
                             <div className="space-y-2">
                                 {selectedIds.size === 0 ? (
-                                    <div className="text-center text-muted-foreground text-sm">
-                                        <Trans>No items selected</Trans>
-                                    </div>
+                                    <EmptyState
+                                        size="sm"
+                                        icon={<Package />}
+                                        title={<Trans>No items selected</Trans>}
+                                    />
                                 ) : selectedItems.length === 0 && isFetchingSelected ? (
                                     <LoadingState variant="spinner" label={<Trans>Loading selected items...</Trans>} />
                                 ) : (
