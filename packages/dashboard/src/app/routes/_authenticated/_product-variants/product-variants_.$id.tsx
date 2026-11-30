@@ -9,7 +9,7 @@ import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js'
 import { TaxCategorySelector } from '@/vdb/components/shared/tax-category-selector.js';
 import { TranslatableFormFieldWrapper } from '@/vdb/components/shared/translatable-form-field.js';
 import { Button } from '@/vdb/components/ui/button.js';
-import { Field, FieldLabel } from '@/vdb/components/ui/field.js';
+import { Field, FieldError, FieldLabel } from '@/vdb/components/ui/field.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Label } from '@/vdb/components/ui/label.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
@@ -622,11 +622,9 @@ function ProductVariantDetailPage() {
                                     }
                                 />
                             ))}
-                            {duplicateOptionsError && (
-                                <p className="text-sm text-destructive">{duplicateOptionsError}</p>
-                            )}
+                            {duplicateOptionsError && <FieldError>{duplicateOptionsError}</FieldError>}
                             {optionCreatePermissionError && (
-                                <p className="text-sm text-destructive">{optionCreatePermissionError}</p>
+                                <FieldError>{optionCreatePermissionError}</FieldError>
                             )}
                             <Link
                                 to={`/products/${entity.product.id}/variants`}
