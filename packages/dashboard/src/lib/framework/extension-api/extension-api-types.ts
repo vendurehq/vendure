@@ -97,6 +97,8 @@ export interface DashboardExtension {
     /**
      * @description
      * Allows you to define custom alerts that can be displayed in the dashboard.
+     *
+     * @deprecated Alerts are removed in Vendure 4. The field still compiles, and the alerts it lists are ignored.
      */
     alerts?: DashboardAlertDefinition[];
     /**
@@ -155,8 +157,7 @@ export interface DashboardExtension {
     /**
      * @description
      * Allows you to define custom toolbar items in the app shell header bar.
-     * Toolbar items appear alongside the breadcrumbs, Dev Mode indicator,
-     * and alerts icon.
+     * Toolbar items appear alongside the breadcrumbs and the Dev Mode indicator.
      *
      * @since 3.5.3
      */

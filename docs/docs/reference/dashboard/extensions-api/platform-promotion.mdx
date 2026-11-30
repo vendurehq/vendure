@@ -4,12 +4,16 @@ generated: true
 ---
 ## setPlatformGrantedCapabilities
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/platform-promotion/platform-granted-capabilities.ts" sourceLine="45" packageName="@vendure/dashboard" since="3.9.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/platform-promotion/platform-granted-capabilities.ts" sourceLine="49" packageName="@vendure/dashboard" since="3.9.0" />
 
 Reports the Vendure Platform capability keys that the current license grants. The
 Dashboard shows a locked item for each promoted Platform capability that is not in
 this set. The License Guard Dashboard extension calls this function. Each call
 replaces the earlier set.
+
+In the sidebar, a locked item comes after the other items of its section, and a section
+of only locked items comes after the other sections of its part of the sidebar. The
+command palette lists locked pages last.
 
 The Dashboard applies these rules:
 

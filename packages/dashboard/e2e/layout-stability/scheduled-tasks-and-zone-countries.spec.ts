@@ -57,11 +57,11 @@ test.describe('Scheduled Tasks and Zone countries layout at 1440', () => {
 
     test.describe('Zone countries', () => {
         // The countries table only: the frame of the detail page around it
-        // (title row, content height) is the detail page skeleton's to keep still.
+        // (content height) is the detail page skeleton's to keep still.
         // A function: Playwright reads an array here as a [value, options] pair.
         test.use({
             anchors: async ({}, use) =>
-                use(LIST_PAGE_ANCHORS.filter(a => a.key !== 'title' && a.key !== 'content')),
+                use(LIST_PAGE_ANCHORS.filter(a => a.key !== 'content')),
         });
 
         test('Zone countries, cold reload', async ({ layout }) => {

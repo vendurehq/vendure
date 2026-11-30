@@ -13,7 +13,7 @@ import {
     CommandShortcut,
 } from '@/vdb/components/ui/command.js';
 import { Kbd } from '@/vdb/components/ui/kbd.js';
-import { SearchTrigger } from '@/vdb/components/ui/search-trigger.js';
+import { SearchTrigger, SearchTriggerProps } from '@/vdb/components/ui/search-trigger.js';
 import { getCommandPaletteItems } from '@/vdb/framework/command-palette/command-palette-extensions.js';
 import { useDashboardExtensions } from '@/vdb/framework/extension-api/use-dashboard-extensions.js';
 import {
@@ -23,8 +23,10 @@ import {
 } from '@/vdb/framework/nav-menu/nav-menu-extensions.js';
 import { getLockedCapability } from '@/vdb/framework/platform-promotion/locked-capabilities.js';
 import { getLockedNavItemCapability } from '@/vdb/framework/platform-promotion/register-locked-navigation.js';
+import { useOpenCommandPalette } from '@/vdb/hooks/use-open-command-palette.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { usePlatformPromotion } from '@/vdb/hooks/use-platform-promotion.js';
+import { CommandPaletteContext } from '@/vdb/providers/command-palette-context.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
 import * as React from 'react';
@@ -44,14 +46,12 @@ function isPaletteShortcut(event: KeyboardEvent) {
 // A stable empty list, so the memos below do not rerun on every render before extensions load.
 const NO_SECTIONS: Array<NavMenuSection | NavMenuItem> = [];
 
-const CommandPaletteContext = React.createContext<(() => void) | null>(null);
-
 /**
  * @description
  * Holds the ⌘K command palette of the Dashboard: the dialog and the Mod+K shortcut. The
  * Dashboard's app layout renders it, so an extension does not need to. The shortcut lives
- * here, not in the top bar trigger, so it keeps working when an extension replaces the
- * `search` toolbar item.
+ * here, not in a trigger, so it works on every page whatever the sidebar and the top bar
+ * show.
  *
  * The palette lists the pages of the nav menu and the entries of
  * `commandPaletteItems` in `defineDashboardExtension`.
@@ -110,34 +110,34 @@ export function CommandPaletteProvider({ children }: Readonly<{ children: React.
 
 /**
  * @description
- * Returns a function that opens the ⌘K command palette, or `null` outside a
- * {@link CommandPaletteProvider}. Use it to open the palette from your own component, such
- * as a toolbar item that replaces the built-in `search` item.
+ * A search field which opens the ⌘K command palette. The Dashboard draws it at the top of
+ * the sidebar; an extension can place another one, for example in the top bar as a toolbar
+ * item. By default it becomes an icon button below 768px. It renders nothing outside a
+ * {@link CommandPaletteProvider}.
+ *
+ * `className`, `collapse` and `aria-keyshortcuts` are passed to the design system's
+ * `SearchTrigger`.
  *
  * @docsCategory extensions-api
  * @docsPage CommandPalette
  * @since 4.0.0
  */
-export function useOpenCommandPalette() {
-    return React.useContext(CommandPaletteContext);
-}
-
-/**
- * @description
- * The search field of the top bar, which opens the ⌘K command palette. It renders nothing
- * outside a {@link CommandPaletteProvider}.
- *
- * @docsCategory extensions-api
- * @docsPage CommandPalette
- * @since 4.0.0
- */
-export function CommandPaletteTrigger() {
+export function CommandPaletteTrigger(
+    props: Readonly<Pick<SearchTriggerProps, 'className' | 'collapse' | 'aria-keyshortcuts'>>,
+) {
     const openPalette = useOpenCommandPalette();
     const { t } = useLingui();
     if (!openPalette) {
         return null;
     }
-    return <SearchTrigger label={t`Search`} aria-label={t`Search (command palette)`} onClick={openPalette} />;
+    return (
+        <SearchTrigger
+            label={t`Search`}
+            aria-label={t`Search (command palette)`}
+            onClick={openPalette}
+            {...props}
+        />
+    );
 }
 
 /**
@@ -168,6 +168,7 @@ function CommandPaletteBody({ onDone }: Readonly<{ onDone: () => void }>) {
                 extensionItems: extensionsLoaded ? getCommandPaletteItems() : [],
                 hasPermissions,
                 sectionTitles: new Map(sections.map(section => [section.id, section.title])),
+                isLocked: item => !!getLockedNavItemCapability(item),
             }),
         [resolved, extensionsLoaded, hasPermissions, sections],
     );

@@ -1764,8 +1764,8 @@ msgid "Total refund:"
 msgstr "إجمالي الاسترداد:"
 
 #: src/lib/components/shared/alerts.tsx
-msgid "Notifications ({activeCount})"
-msgstr ""
+#~ msgid "Notifications ({activeCount})"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
@@ -1992,8 +1992,8 @@ msgstr "حذف طلب المسودة"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
-msgid "Catalog"
-msgstr "الكتالوج"
+#~ msgid "Catalog"
+#~ msgstr "الكتالوج"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
@@ -4054,8 +4054,8 @@ msgid "Override"
 msgstr "تجاوز"
 
 #: src/lib/components/shared/alerts.tsx
-msgid "Notifications"
-msgstr ""
+#~ msgid "Notifications"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #: src/lib/components/shared/multi-select.tsx
@@ -5339,8 +5339,8 @@ msgid "Select next state"
 msgstr "حدد الحالة التالية"
 
 #: src/lib/components/shared/alerts.tsx
-msgid "No alerts"
-msgstr "لا توجد تنبيهات"
+#~ msgid "No alerts"
+#~ msgstr "لا توجد تنبيهات"
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #~ msgid "Moving {0} collection{1} into {2}"
@@ -6586,8 +6586,8 @@ msgstr "تم إنشاء التنفيذ #{0}"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/alert/search-index-buffer-alert/search-index-buffer-alert.ts
-msgid "Running pending search index updates"
-msgstr "تشغيل تحديثات فهرس البحث المعلقة"
+#~ msgid "Running pending search index updates"
+#~ msgstr "تشغيل تحديثات فهرس البحث المعلقة"
 
 #: src/app/routes/_authenticated/_roles/roles.tsx
 msgid "This is a default Role and cannot be modified"
@@ -6665,8 +6665,8 @@ msgid "Copy ID"
 msgstr ""
 
 #: src/lib/components/shared/alerts.tsx
-msgid "Alerts"
-msgstr "التنبيهات"
+#~ msgid "Alerts"
+#~ msgstr "التنبيهات"
 
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 msgid "Option Values"
@@ -6690,8 +6690,8 @@ msgstr "تم حذف الشكل بنجاح"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
-msgid "Sales"
-msgstr "المبيعات"
+#~ msgid "Sales"
+#~ msgstr "المبيعات"
 
 #: src/lib/components/data-table/data-table-bulk-actions.tsx
 msgid "{selectedCount} selected"
@@ -8539,3 +8539,7 @@ msgstr "تم تحديث مفتاح API بنجاح"
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "These languages will be available for all channels to use"
 msgstr "ستكون هذه اللغات متاحة لجميع القنوات للاستخدام"
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "Show {title} pages"
+msgstr ""

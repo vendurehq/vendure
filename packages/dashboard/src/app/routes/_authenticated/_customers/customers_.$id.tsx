@@ -14,6 +14,7 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/vdb/components/ui/dialog.js';
+import { Field, FieldDescription, FieldError, FieldLabel } from '@/vdb/components/ui/field.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Label } from '@/vdb/components/ui/label.js';
 import { DEFAULT_CHANNEL_CODE, NEW_ENTITY_PATH } from '@/vdb/constants.js';
@@ -449,10 +450,10 @@ function VerifyAccountDialog({ customerId, onVerified }: { customerId: string; o
                         </Trans>
                     </DialogDescription>
                 </DialogHeader>
-                <div className="flex flex-col gap-2">
-                    <Label htmlFor="verify-password">
+                <Field data-invalid={!!error || undefined}>
+                    <FieldLabel htmlFor="verify-password">
                         <Trans>Password</Trans>
-                    </Label>
+                    </FieldLabel>
                     <Input
                         id="verify-password"
                         type="password"
@@ -464,18 +465,14 @@ function VerifyAccountDialog({ customerId, onVerified }: { customerId: string; o
                             setError(undefined);
                         }}
                     />
-                    <p className="text-muted-foreground text-sm">
+                    <FieldDescription>
                         <Trans>
                             Needed only for a customer who has no password yet, since that account cannot be
                             logged into. Leave empty for a customer who already has one.
                         </Trans>
-                    </p>
-                    {error && (
-                        <p className="text-destructive text-sm" data-testid="verify-account-error">
-                            {error}
-                        </p>
-                    )}
-                </div>
+                    </FieldDescription>
+                    {error && <FieldError data-testid="verify-account-error">{error}</FieldError>}
+                </Field>
                 <DialogFooter>
                     <DialogClose render={<Button type="button" variant="secondary" />}>
                         <Trans>Cancel</Trans>

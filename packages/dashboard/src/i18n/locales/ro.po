@@ -1728,8 +1728,8 @@ msgid "Total refund:"
 msgstr "Total rambursare:"
 
 #: src/lib/components/shared/alerts.tsx
-msgid "Notifications ({activeCount})"
-msgstr ""
+#~ msgid "Notifications ({activeCount})"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
@@ -1944,8 +1944,8 @@ msgstr "Șterge comanda ciornă"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
-msgid "Catalog"
-msgstr "Catalog"
+#~ msgid "Catalog"
+#~ msgstr "Catalog"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
@@ -3966,8 +3966,8 @@ msgid "Override"
 msgstr "Suprascrie"
 
 #: src/lib/components/shared/alerts.tsx
-msgid "Notifications"
-msgstr ""
+#~ msgid "Notifications"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #: src/lib/components/shared/multi-select.tsx
@@ -5228,8 +5228,8 @@ msgid "Select next state"
 msgstr "Selectează statusul următor"
 
 #: src/lib/components/shared/alerts.tsx
-msgid "No alerts"
-msgstr "Fără alerte"
+#~ msgid "No alerts"
+#~ msgstr "Fără alerte"
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #~ msgid "Moving {0} collection{1} into {2}"
@@ -6434,8 +6434,8 @@ msgstr "Livrare #{0} creată"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/alert/search-index-buffer-alert/search-index-buffer-alert.ts
-msgid "Running pending search index updates"
-msgstr "Se rulează actualizările în așteptare ale indexului de căutare"
+#~ msgid "Running pending search index updates"
+#~ msgstr "Se rulează actualizările în așteptare ale indexului de căutare"
 
 #: src/app/routes/_authenticated/_roles/roles.tsx
 msgid "This is a default Role and cannot be modified"
@@ -6513,8 +6513,8 @@ msgid "Copy ID"
 msgstr ""
 
 #: src/lib/components/shared/alerts.tsx
-msgid "Alerts"
-msgstr "Alerte"
+#~ msgid "Alerts"
+#~ msgstr "Alerte"
 
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 msgid "Option Values"
@@ -6538,8 +6538,8 @@ msgstr "Variantă ștearsă cu succes"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
-msgid "Sales"
-msgstr "Vânzări"
+#~ msgid "Sales"
+#~ msgstr "Vânzări"
 
 #: src/lib/components/data-table/data-table-bulk-actions.tsx
 msgid "{selectedCount} selected"
@@ -8331,3 +8331,7 @@ msgstr "Cheia API a fost actualizată cu succes"
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "These languages will be available for all channels to use"
 msgstr "Aceste limbi vor fi disponibile pentru toate canalele"
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "Show {title} pages"
+msgstr ""

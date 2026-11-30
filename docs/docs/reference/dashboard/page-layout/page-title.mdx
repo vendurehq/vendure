@@ -2,9 +2,12 @@
 title: "PageTitle"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/layout-engine/page-layout.tsx" sourceLine="397" packageName="@vendure/dashboard" since="3.3.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/layout-engine/page-layout.tsx" sourceLine="506" packageName="@vendure/dashboard" since="3.3.0" />
 
-A component for displaying the title of a page. This should be used inside the [Page](/reference/dashboard/page-layout/page#page) component.
+The title of a page. This should be used inside the [Page](/reference/dashboard/page-layout/page#page) component.
+
+The title is the page's `h1` for screen readers and is not shown: the last
+breadcrumb in the header bar names the page.
 
 ```ts title="Signature"
 function PageTitle(props: Readonly<{ children: React.ReactNode }>): void
