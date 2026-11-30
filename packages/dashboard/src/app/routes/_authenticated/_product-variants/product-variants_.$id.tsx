@@ -9,7 +9,7 @@ import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js'
 import { TaxCategorySelector } from '@/vdb/components/shared/tax-category-selector.js';
 import { TranslatableFormFieldWrapper } from '@/vdb/components/shared/translatable-form-field.js';
 import { Button } from '@/vdb/components/ui/button.js';
-import { Field, FieldError, FieldLabel } from '@/vdb/components/ui/field.js';
+import { Field, FieldError, FieldLabel, FieldLegend, FieldSet } from '@/vdb/components/ui/field.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Label } from '@/vdb/components/ui/label.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
@@ -20,12 +20,14 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/vdb/components/ui/too
 import { NEW_ENTITY_PATH } from '@/vdb/constants.js';
 import { addCustomFields } from '@/vdb/framework/document-introspection/add-custom-fields.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
+import { getDashboardPageBlocks } from '@/vdb/framework/layout-engine/layout-extensions.js';
 import {
     CustomFieldsPageBlock,
     DetailFormGrid,
     Page,
     PageActionBar,
     PageBlock,
+    type PageBlockProps,
     PageLayout,
     PageTitle,
 } from '@/vdb/framework/layout-engine/page-layout.js';
@@ -70,7 +72,8 @@ export const Route = createFileRoute('/_authenticated/_product-variants/product-
             pageId,
             blocks: [
                 { column: 'side', blockId: 'options', content: 'list', rows: 4, title: true },
-                { column: 'main', blockId: 'main-form' },
+                // The assets are in the main-form card, under the name and SKU.
+                { column: 'main', blockId: 'main-form', rows: 2 },
                 {
                     column: 'main',
                     blockId: 'custom-fields',
@@ -80,7 +83,6 @@ export const Route = createFileRoute('/_authenticated/_product-variants/product-
                 { column: 'main', blockId: 'price-and-tax', rows: 2, title: true },
                 { column: 'main', blockId: 'stock', rows: 4, title: true },
                 { column: 'side', blockId: 'facet-values', content: 'list', rows: 1, title: true },
-                { column: 'side', blockId: 'assets', content: 'media', rows: 2, title: true },
             ],
         },
     },
@@ -109,6 +111,22 @@ export const Route = createFileRoute('/_authenticated/_product-variants/product-
     }),
     errorComponent: ({ error }) => <ErrorPage error={error} />,
 });
+
+/**
+ * Renders nothing. The assets are in the `main-form` card, and this keeps `assets` as a
+ * block id that extension blocks can be placed before or after. `PageLayout` reads the
+ * `column` and `blockId` props of its children.
+ */
+function BlockAnchor(_props: Readonly<Pick<PageBlockProps, 'column' | 'blockId'>>) {
+    return null;
+}
+
+/** An extension block that replaces `assets` takes the place of the assets in the main-form card. */
+function isAssetsBlockReplaced() {
+    return getDashboardPageBlocks(pageId).some(
+        block => block.location.position.blockId === 'assets' && block.location.position.order === 'replace',
+    );
+}
 
 type PriceInput = NonNullable<VariablesOf<typeof updateProductVariantDocument>['input']['prices']>[number];
 
@@ -652,6 +670,28 @@ function ProductVariantDetailPage() {
                             render={({ field }) => <Input {...field} />}
                         />
                     </DetailFormGrid>
+                    {!isAssetsBlockReplaced() && (
+                        <FieldSet>
+                            <FieldLegend variant="label">
+                                <Trans>Assets</Trans>
+                            </FieldLegend>
+                            <EntityAssets
+                                assets={entity?.assets}
+                                featuredAsset={entity?.featuredAsset}
+                                value={form.getValues()}
+                                onChange={value => {
+                                    form.setValue('featuredAssetId', value.featuredAssetId ?? undefined, {
+                                        shouldDirty: true,
+                                        shouldValidate: true,
+                                    });
+                                    form.setValue('assetIds', value.assetIds ?? undefined, {
+                                        shouldDirty: true,
+                                        shouldValidate: true,
+                                    });
+                                }}
+                            />
+                        </FieldSet>
+                    )}
                 </PageBlock>
                 <CustomFieldsPageBlock column="main" entityType="ProductVariant" control={form.control} />
 
@@ -896,26 +936,7 @@ function ProductVariantDetailPage() {
                     />
                 </PageBlock>
 
-                <PageBlock column="side" blockId="assets" title={<Trans>Assets</Trans>}>
-                    <Field>
-                        <EntityAssets
-                            assets={entity?.assets}
-                            featuredAsset={entity?.featuredAsset}
-                            compact={true}
-                            value={form.getValues()}
-                            onChange={value => {
-                                form.setValue('featuredAssetId', value.featuredAssetId ?? undefined, {
-                                    shouldDirty: true,
-                                    shouldValidate: true,
-                                });
-                                form.setValue('assetIds', value.assetIds ?? undefined, {
-                                    shouldDirty: true,
-                                    shouldValidate: true,
-                                });
-                            }}
-                        />
-                    </Field>
-                </PageBlock>
+                <BlockAnchor column="side" blockId="assets" />
             </PageLayout>
         </Page>
     );

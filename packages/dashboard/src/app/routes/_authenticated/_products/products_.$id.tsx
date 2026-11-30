@@ -9,19 +9,21 @@ import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
 import { TranslatableFormFieldWrapper } from '@/vdb/components/shared/translatable-form-field.js';
 import { Button } from '@/vdb/components/ui/button.js';
-import { Field } from '@/vdb/components/ui/field.js';
+import { FieldLegend, FieldSet } from '@/vdb/components/ui/field.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Label } from '@/vdb/components/ui/label.js';
 import { Switch } from '@/vdb/components/ui/switch.js';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/vdb/components/ui/tooltip.js';
 import { NEW_ENTITY_PATH } from '@/vdb/constants.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
+import { getDashboardPageBlocks } from '@/vdb/framework/layout-engine/layout-extensions.js';
 import {
     CustomFieldsPageBlock,
     DetailFormGrid,
     Page,
     PageActionBar,
     PageBlock,
+    type PageBlockProps,
     PageLayout,
     PageTitle,
 } from '@/vdb/framework/layout-engine/page-layout.js';
@@ -67,12 +69,12 @@ export const Route = createFileRoute('/_authenticated/_products/products_/$id')(
         pendingSkeleton: {
             pageId,
             blocks: [
-                { column: 'main', blockId: 'main-form', editor: true },
+                // The assets are in the main-form card, under the description.
+                { column: 'main', blockId: 'main-form', rows: 2, editor: true },
                 { column: 'main', blockId: 'custom-fields', content: 'custom-fields', entityType: 'Product' },
                 { column: 'main', blockId: 'product-variants-table', content: 'table' },
                 { column: 'side', blockId: 'option-groups', content: 'list', rows: 3, title: true },
                 { column: 'side', blockId: 'facet-values', content: 'list', rows: 4, title: true },
-                { column: 'side', blockId: 'assets', content: 'media', rows: 2, title: true },
             ],
         },
     },
@@ -153,6 +155,22 @@ function NoVariantsPrompt({
                 <ListRowChevron />
             </ListRow>
         </div>
+    );
+}
+
+/**
+ * Renders nothing. The assets are in the `main-form` card, and this keeps `assets` as a
+ * block id that extension blocks can be placed before or after. `PageLayout` reads the
+ * `column` and `blockId` props of its children.
+ */
+function BlockAnchor(_props: Readonly<Pick<PageBlockProps, 'column' | 'blockId'>>) {
+    return null;
+}
+
+/** An extension block that replaces `assets` takes the place of the assets in the main-form card. */
+function isAssetsBlockReplaced() {
+    return getDashboardPageBlocks(pageId).some(
+        block => block.location.position.blockId === 'assets' && block.location.position.order === 'replace',
     );
 }
 
@@ -323,6 +341,28 @@ function ProductDetailPage() {
                         label={<Trans>Description</Trans>}
                         render={({ field }) => <RichTextInput {...field} />}
                     />
+                    {!isAssetsBlockReplaced() && (
+                        <FieldSet className="mt-6">
+                            <FieldLegend variant="label">
+                                <Trans>Assets</Trans>
+                            </FieldLegend>
+                            <EntityAssets
+                                assets={entity?.assets}
+                                featuredAsset={entity?.featuredAsset}
+                                value={form.getValues()}
+                                onChange={value => {
+                                    form.setValue('featuredAssetId', value.featuredAssetId ?? undefined, {
+                                        shouldDirty: true,
+                                        shouldValidate: true,
+                                    });
+                                    form.setValue('assetIds', value.assetIds ?? [], {
+                                        shouldDirty: true,
+                                        shouldValidate: true,
+                                    });
+                                }}
+                            />
+                        </FieldSet>
+                    )}
                 </PageBlock>
                 <CustomFieldsPageBlock column="main" entityType="Product" control={form.control} />
                 {entity && entity.variantList.totalItems > 0 && (
@@ -442,26 +482,7 @@ function ProductDetailPage() {
                     </PageBlock>
                 )}
 
-                <PageBlock column="side" blockId="assets" title={<Trans>Assets</Trans>}>
-                    <Field>
-                        <EntityAssets
-                            assets={entity?.assets}
-                            featuredAsset={entity?.featuredAsset}
-                            compact={true}
-                            value={form.getValues()}
-                            onChange={value => {
-                                form.setValue('featuredAssetId', value.featuredAssetId ?? undefined, {
-                                    shouldDirty: true,
-                                    shouldValidate: true,
-                                });
-                                form.setValue('assetIds', value.assetIds ?? [], {
-                                    shouldDirty: true,
-                                    shouldValidate: true,
-                                });
-                            }}
-                        />
-                    </Field>
-                </PageBlock>
+                <BlockAnchor column="side" blockId="assets" />
             </PageLayout>
         </Page>
     );
