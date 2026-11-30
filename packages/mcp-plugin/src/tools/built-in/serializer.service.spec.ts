@@ -842,14 +842,26 @@ describe('custom fields', () => {
         expect(serialized?.customFields).toBeUndefined();
     });
 
-    it('gives the custom fields of an order and of its lines', () => {
-        const serialized = service.order(adminCtx, {
+    it('gives a shopper the readable custom fields of an order and of its lines', () => {
+        const serialized = service.order(shopCtx, {
             id: 1,
             discounts: [],
-            customFields: { material: 'Oak' },
+            customFields: values,
             lines: [{ id: 2, quantity: 1, linePriceWithTax: 100, customFields: { engraving: 'For Sam' } }],
         } as any);
-        expect(serialized?.customFields).toMatchObject({ material: 'Oak' });
+        expect(serialized?.customFields).toEqual({
+            material: 'Oak',
+            lockedCode: 'L-1',
+            oldCode: 'O-1',
+            tagline: 'Sit well',
+            tags: ['wood', 'chair'],
+            dimensions: { width: 40 },
+            launchedAt: '2026-01-02T03:04:05.000Z',
+            restockDates: ['2026-02-01T00:00:00.000Z'],
+            badge: 'new',
+            apiKey: REDACTED_SECRET_PLACEHOLDER,
+            supplierId: 7,
+        });
         expect(serialized?.lines[0].customFields).toEqual({ engraving: 'For Sam' });
     });
 });

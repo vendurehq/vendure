@@ -216,8 +216,8 @@ describe('MCP built-in admin tools (direct mode)', () => {
         rateLimits: { oauthIp: false },
     };
     const config = mergeConfig(testConfig(), {
-        // Two Product custom fields no tool may write: one internal, one read-only. The others, and the
-        // Customer ones, are read back by the tools, each by the rules of its config.
+        // Two Product custom fields no tool may write: one internal, one read-only. get_product and
+        // get_customer read back the others.
         customFields: {
             Product: [
                 { name: 'internalCode', type: 'string', internal: true },
@@ -225,6 +225,9 @@ describe('MCP built-in admin tools (direct mode)', () => {
                 { name: 'material', type: 'string' },
                 { name: 'tagline', type: 'localeString' },
                 { name: 'margin', type: 'int', requiresPermission: Permission.ReadSettings },
+                { name: 'bundleVariant', type: 'relation', entity: ProductVariant },
+                { name: 'launchedAt', type: 'datetime' },
+                { name: 'restockDates', type: 'datetime', list: true },
             ],
             Customer: [
                 { name: 'loyaltyTier', type: 'string' },
@@ -2323,7 +2326,15 @@ describe('MCP built-in admin tools (direct mode)', () => {
             const token = await adminAccessToken();
             const translation = { base: { id: productId }, languageCode: LanguageCode.en };
             await connection.getRepository(adminCtx, Product).update(productId, {
-                customFields: { internalCode: 'X-1', lockedCode: 'L-1', material: 'Oak', margin: 40 },
+                customFields: {
+                    internalCode: 'X-1',
+                    lockedCode: 'L-1',
+                    material: 'Oak',
+                    margin: 40,
+                    bundleVariantId: variantId,
+                    launchedAt: new Date('2026-01-02T03:04:05.000Z'),
+                    restockDates: [new Date('2026-02-01T00:00:00.000Z')],
+                },
             });
             await connection
                 .getRepository(adminCtx, ProductTranslation)
@@ -2342,10 +2353,21 @@ describe('MCP built-in admin tools (direct mode)', () => {
                     material: 'Oak',
                     tagline: 'Sit well',
                     margin: 40,
+                    bundleVariantId: variantId,
+                    launchedAt: '2026-01-02T03:04:05.000Z',
+                    restockDates: ['2026-02-01T00:00:00.000Z'],
                 });
             } finally {
                 await connection.getRepository(adminCtx, Product).update(productId, {
-                    customFields: { internalCode: null, lockedCode: null, material: null, margin: null },
+                    customFields: {
+                        internalCode: null,
+                        lockedCode: null,
+                        material: null,
+                        margin: null,
+                        bundleVariantId: null,
+                        launchedAt: null,
+                        restockDates: null,
+                    },
                 });
                 await connection
                     .getRepository(adminCtx, ProductTranslation)
