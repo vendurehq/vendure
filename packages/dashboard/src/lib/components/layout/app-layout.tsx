@@ -17,7 +17,6 @@ import { PageActionsSlotContext } from '@/vdb/framework/layout-engine/page-actio
 import { getToolbarItemRegistry } from '@/vdb/framework/toolbar/toolbar-extensions.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { formatShortcut } from '@/vdb/keyboard-shortcut.js';
-import { cn } from '@/vdb/lib/utils.js';
 import { Outlet } from '@tanstack/react-router';
 import React from 'react';
 import { DevModeToolbarItemWrapper } from './toolbar-item-wrapper.js';
@@ -183,18 +182,7 @@ export function AppLayout() {
                             <div ref={setPageActionsSlot} className="contents" />
                         </AppShellHeader>
                         <AppShellMain>
-                            {/*
-                             * One 16px gap: the frame gutter equals the gap between cards.
-                             * Local until OSS-1691 makes 16px the design-system default; then delete the class.
-                             * The page width is 1480px (design system: 1180px), so a fullscreen laptop window
-                             * (1470-1728px) has 16px at the sides too. Wider windows keep the cap.
-                             */}
-                            <div
-                                className={cn(
-                                    pageFrameClassName,
-                                    'md:[--app-shell-page-gutter:--spacing(4)] [--app-shell-page-width:1480px]',
-                                )}
-                            >
+                            <div className={pageFrameClassName}>
                                 <CustomProviders location={'layout'}>
                                     <Outlet />
                                 </CustomProviders>

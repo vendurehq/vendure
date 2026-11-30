@@ -3,9 +3,9 @@ import { Editor } from '@tiptap/react';
 import { TableIcon } from 'lucide-react';
 import { useState } from 'react';
 
-import { Button } from '../../ui/button.js';
 import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover.js';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../ui/tooltip.js';
+import { ToolbarAction } from './toolbar-button.js';
 
 const MAX_ROWS = 6;
 const MAX_COLS = 8;
@@ -39,16 +39,7 @@ export function TableGridPicker({ editor, disabled }: Readonly<TableGridPickerPr
                 <TooltipTrigger
                     render={
                         <PopoverTrigger
-                            render={
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    className="h-8 w-8 p-0"
-                                    aria-label={t`Insert table`}
-                                    disabled={disabled}
-                                />
-                            }
+                            render={<ToolbarAction aria-label={t`Insert table`} disabled={disabled} />}
                         />
                     }
                 >
