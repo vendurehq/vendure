@@ -7,7 +7,7 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/vdb/components/ui/dialog.js';
-import { StatusBadge, type Tone } from '@/vdb/components/ui/status-badge.js';
+import { StatusBadge, statusBadgeVariants } from '@/vdb/components/ui/status-badge.js';
 import { useDynamicTranslations } from '@/vdb/hooks/use-dynamic-translations.js';
 import { useServerConfig } from '@/vdb/hooks/use-server-config.js';
 import { cn } from '@/vdb/lib/utils.js';
@@ -19,42 +19,6 @@ import { useMemo } from 'react';
 interface OrderProcessDialogProps {
     currentState: string;
 }
-
-// The state boxes: subtle tone slots per tone. They move to the design-system
-// tint recipes once `@vendure-io/ui` exports them (the boxes keep a real border,
-// which the dashed "next state" edge needs).
-const stateColors: Record<Tone, { bg: string; border: string; text: string }> = {
-    neutral: {
-        bg: 'bg-neutral-subtle',
-        border: 'border-neutral-border',
-        text: 'text-neutral-subtle-foreground',
-    },
-    info: {
-        bg: 'bg-info-subtle',
-        border: 'border-info-border',
-        text: 'text-info-subtle-foreground',
-    },
-    success: {
-        bg: 'bg-success-subtle',
-        border: 'border-success-border',
-        text: 'text-success-subtle-foreground',
-    },
-    warning: {
-        bg: 'bg-warning-subtle',
-        border: 'border-warning-border',
-        text: 'text-warning-subtle-foreground',
-    },
-    critical: {
-        bg: 'bg-destructive-subtle',
-        border: 'border-destructive-border',
-        text: 'text-destructive-subtle-foreground',
-    },
-    progress: {
-        bg: 'bg-neutral-subtle',
-        border: 'border-neutral-border',
-        text: 'text-neutral-subtle-foreground',
-    },
-};
 
 export function OrderProcessDialog({ currentState }: Readonly<OrderProcessDialogProps>) {
     const { t } = useLingui();
@@ -105,7 +69,6 @@ export function OrderProcessDialog({ currentState }: Readonly<OrderProcessDialog
                     <div className="space-y-2">
                         {orderProcess.map(state => {
                             const tone = orderStateDictionary.toneFor(state.name);
-                            const colors = stateColors[tone];
                             const isCurrent = state.name === currentState;
                             const isNext = nextStates.has(state.name);
 
@@ -113,20 +76,22 @@ export function OrderProcessDialog({ currentState }: Readonly<OrderProcessDialog
                                 <div key={state.name} className="flex items-start gap-3">
                                     <div
                                         className={cn(
-                                            'flex-shrink-0 w-52 rounded-md border px-3 py-2 text-sm font-medium',
-                                            colors.bg,
-                                            colors.border,
-                                            colors.text,
+                                            // The box is a large StatusBadge chip of the state's tone, so it
+                                            // and the pills of the same state share one fill, edge and label
+                                            statusBadgeVariants({ tone, size: 'lg' }),
+                                            'flex h-auto w-52 flex-shrink-0 justify-start whitespace-normal py-2 text-sm',
                                             isCurrent &&
                                                 'ring-2 ring-primary ring-offset-2 ring-offset-background',
-                                            // Dashed border for reachable next states, excluding
+                                            // Dashed edge for reachable next states, excluding
                                             // hard-failure states and destructive (irreversible)
-                                            // transitions like cancel to avoid visually suggesting them
+                                            // transitions like cancel to avoid visually suggesting them.
+                                            // The chip's edge is an inset ring, which cannot be dashed,
+                                            // so a dashed outline in the same tone mix replaces it.
                                             isNext &&
                                                 !isCurrent &&
                                                 tone !== 'critical' &&
                                                 !isDestructiveTransition(state.name) &&
-                                                'border-dashed',
+                                                'inset-ring-0 outline-dashed outline-(color:--status-tone)/34',
                                         )}
                                     >
                                         {getTranslatedOrderState(state.name)}
