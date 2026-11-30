@@ -175,7 +175,7 @@ function generateThemeInlineBlock(): string {
 
     // Type — the design-system scale, as in `@vendure-io/design-tokens/css/theme`.
     // `--text-*` and `--text-*--line-height` drive the `text-*` utilities
-    // (`text-sm` is 13px on a 20px line, not Tailwind's 14px).
+    // (`text-sm` is 14px on a 20px line, as in Tailwind).
     // `--font-<family>--font-feature-settings` turns on Inter's `cv11`, `ss01`
     // and `ss03` for the page and each `font-*` utility, and turns off Geist
     // Mono's ligatures. Weights and tracking match Tailwind's defaults today and
