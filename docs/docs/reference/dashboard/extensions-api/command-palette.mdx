@@ -59,20 +59,9 @@ Parameters
 
 <MemberInfo kind="parameter" type={`Readonly<{ children: React.ReactNode }>`} />
 
-## useOpenCommandPalette
-
-<GenerationInfo sourceFile="packages/dashboard/src/lib/components/layout/command-palette.tsx" sourceLine="121" packageName="@vendure/dashboard" since="4.0.0" />
-
-Returns a function that opens the ⌘K command palette, or `null` outside a
-[CommandPaletteProvider](/reference/dashboard/extensions-api/command-palette#commandpaletteprovider). Use it to open the palette from your own component, such
-as a toolbar item that replaces the built-in `search` item.
-
-```ts title="Signature"
-function useOpenCommandPalette(): void
-```
 ## CommandPaletteTrigger
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/components/layout/command-palette.tsx" sourceLine="134" packageName="@vendure/dashboard" since="4.0.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/layout/command-palette.tsx" sourceLine="120" packageName="@vendure/dashboard" since="4.0.0" />
 
 The search field of the top bar, which opens the ⌘K command palette. It renders nothing
 outside a [CommandPaletteProvider](/reference/dashboard/extensions-api/command-palette#commandpaletteprovider).
@@ -259,3 +248,14 @@ Not allowed: an entry that runs an action opens no page.
 
 
 </div>
+## useOpenCommandPalette
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-open-command-palette.ts" sourceLine="14" packageName="@vendure/dashboard" since="4.0.0" />
+
+Returns a function that opens the ⌘K command palette, or `null` outside a
+[CommandPaletteProvider](/reference/dashboard/extensions-api/command-palette#commandpaletteprovider). Use it to open the palette from your own component, such
+as a toolbar item that replaces the built-in `search` item.
+
+```ts title="Signature"
+function useOpenCommandPalette(): void
+```

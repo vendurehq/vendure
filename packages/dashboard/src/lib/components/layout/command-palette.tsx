@@ -23,8 +23,10 @@ import {
 } from '@/vdb/framework/nav-menu/nav-menu-extensions.js';
 import { getLockedCapability } from '@/vdb/framework/platform-promotion/locked-capabilities.js';
 import { getLockedNavItemCapability } from '@/vdb/framework/platform-promotion/register-locked-navigation.js';
+import { useOpenCommandPalette } from '@/vdb/hooks/use-open-command-palette.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { usePlatformPromotion } from '@/vdb/hooks/use-platform-promotion.js';
+import { CommandPaletteContext } from '@/vdb/providers/command-palette-context.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
 import * as React from 'react';
@@ -43,8 +45,6 @@ function isPaletteShortcut(event: KeyboardEvent) {
 
 // A stable empty list, so the memos below do not rerun on every render before extensions load.
 const NO_SECTIONS: Array<NavMenuSection | NavMenuItem> = [];
-
-const CommandPaletteContext = React.createContext<(() => void) | null>(null);
 
 /**
  * @description
@@ -106,20 +106,6 @@ export function CommandPaletteProvider({ children }: Readonly<{ children: React.
             </CommandDialog>
         </CommandPaletteContext.Provider>
     );
-}
-
-/**
- * @description
- * Returns a function that opens the ⌘K command palette, or `null` outside a
- * {@link CommandPaletteProvider}. Use it to open the palette from your own component, such
- * as a toolbar item that replaces the built-in `search` item.
- *
- * @docsCategory extensions-api
- * @docsPage CommandPalette
- * @since 4.0.0
- */
-export function useOpenCommandPalette() {
-    return React.useContext(CommandPaletteContext);
 }
 
 /**
