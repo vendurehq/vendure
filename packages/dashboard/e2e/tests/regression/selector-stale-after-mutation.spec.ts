@@ -36,7 +36,7 @@ test.describe('Entity selectors refetch after mutation', () => {
 
         const openTaxRateZoneDropdown = async () => {
             await gotoViaSidebar('Tax Rates');
-            await page.getByRole('button', { name: 'New Tax Rate' }).click();
+            await page.getByRole('link', { name: 'New Tax Rate' }).click();
             await expect(page).toHaveURL(/\/tax-rates\/new$/);
             await detail.formItem('Zone').getByRole('combobox').click();
             // Guard: without this, toHaveCount(0) also passes if it never opened.
@@ -52,7 +52,7 @@ test.describe('Entity selectors refetch after mutation', () => {
         await page.keyboard.press('Escape');
 
         await gotoViaSidebar('Zones');
-        await page.getByRole('button', { name: 'New Zone' }).click();
+        await page.getByRole('link', { name: 'New Zone' }).click();
         await detail.fillInput('Name', zoneName);
         await detail.clickCreate();
         await detail.expectSuccessToast(/created/i);

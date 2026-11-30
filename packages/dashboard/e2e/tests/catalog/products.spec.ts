@@ -127,7 +127,7 @@ test.describe('Product detail features', () => {
         await navigateToLaptopProduct(page);
 
         // The "Manage variants" button should be visible for the Laptop product
-        await expect(page.getByRole('button', { name: /Manage variants/i })).toBeVisible({ timeout: 10_000 });
+        await expect(page.getByRole('link', { name: /Manage variants/i })).toBeVisible({ timeout: 10_000 });
     });
 
     test('should navigate to manage variants page', async ({ page }) => {
@@ -137,7 +137,7 @@ test.describe('Product detail features', () => {
         await page.locator('table tbody tr').first().locator('[data-slot="data-table-row-link"]').first().click();
         await expect(page).toHaveURL(/\/products\/.+/);
 
-        const manageButton = page.getByRole('button', { name: /Manage variants/i });
+        const manageButton = page.getByRole('link', { name: /Manage variants/i });
         // Only proceed if the product has variants
         if (await manageButton.isVisible({ timeout: 5_000 }).catch(() => false)) {
             await manageButton.click();
@@ -173,7 +173,7 @@ test.describe('Product detail features', () => {
         await navigateToLaptopProduct(page);
 
         // Wait for the embedded variants table to be present
-        await expect(page.getByRole('button', { name: /Manage variants/i })).toBeVisible({
+        await expect(page.getByRole('link', { name: /Manage variants/i })).toBeVisible({
             timeout: 10_000,
         });
 
@@ -720,7 +720,7 @@ test.describe('Manage variants inline editing', () => {
             const optionInput = page.getByPlaceholder('Enter value and press Enter');
             await optionInput.fill('Small');
             await optionInput.press('Enter');
-            await expect(groupDialog.locator('[data-slot="badge"]', { hasText: 'Small' })).toBeVisible();
+            await expect(groupDialog.locator('[data-slot="chip"]', { hasText: 'Small' })).toBeVisible();
             await page.getByRole('button', { name: 'Save option group' }).click();
             await expect(groupDialog).toBeHidden({ timeout: 10_000 });
             await expect(page.getByRole('columnheader', { name: groupName })).toBeVisible({
