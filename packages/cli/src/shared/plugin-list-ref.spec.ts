@@ -145,6 +145,27 @@ describe('findPluginList', () => {
         );
     });
 
+    it('stops when more than one call has the default id, or the descriptor has no default', () => {
+        const twoStores = projectWith({
+            'a.ts': [
+                "import { defineShopExtension } from '@acme/shop';",
+                "defineShopExtension({ id: 'store', plugins: [] });",
+                "defineShopExtension({ id: 'store', plugins: [] });",
+            ].join('\n'),
+        });
+        const noDefault: DeclaredPluginList = {
+            packageName: '@acme/shop',
+            descriptor: { function: 'defineShopExtension', modules: ['@acme/shop'], property: 'plugins' },
+        };
+
+        expect(errorOf(() => findPluginList(twoStores, [shopList])).reason).toBe(
+            'there are 2 defineShopExtension() calls ("store" (a.ts:2), "store" (a.ts:3)), and more than one has the id "store"',
+        );
+        expect(errorOf(() => findPluginList(twoStores, [noDefault])).reason).toBe(
+            'there are 2 defineShopExtension() calls (a.ts:2, a.ts:3), and nothing says which one to add the plugin to',
+        );
+    });
+
     it('stops at the file and line of a plugins list that is not an array literal', () => {
         const project = projectWith({
             'a.ts': [

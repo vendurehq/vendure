@@ -98,17 +98,21 @@ export async function run(input: { name: string; dir?: string; config?: string }
 }
 
 /**
- * The path of the config file the user named with --config: the one source file whose path ends
- * with it, the rule `VendureConfigRef` and the other commands use. ts-morph gives every path with
- * forward slashes, so a Windows path is compared with them too. Several matches are an error, so
- * the plugin never goes into a file the user did not mean.
+ * The path of the config file the user named with --config: the source file at that path from the
+ * working directory, or else the one source file whose path ends with it at a folder boundary, such
+ * as `src/vendure-config.ts` for `vendure-config.ts`. ts-morph gives every path with forward
+ * slashes on every platform, so both sides are compared that way. Several matches are an error,
+ * so the plugin never goes into a file the user did not mean.
  */
 function configFilePath(project: Project, configFile: string): string | ErrorResult {
-    const wanted = configFile.replace(/\\/g, '/');
-    const matches = project
-        .getSourceFiles()
-        .map(sf => sf.getFilePath() as string)
-        .filter(file => file.endsWith(wanted));
+    const posix = (p: string) => p.replace(/\\/g, '/');
+    const files = project.getSourceFiles().map(sf => sf.getFilePath() as string);
+    const exact = posix(path.resolve(configFile));
+    if (files.includes(exact)) {
+        return exact;
+    }
+    const wanted = posix(configFile).replace(/^(\.\/)+/, '');
+    const matches = files.filter(file => file === wanted || file.endsWith(`/${wanted}`));
     if (matches.length === 1) {
         return matches[0];
     }

@@ -1,8 +1,8 @@
+import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { openProject } from '../../../shared/open-project.js';
-
 import { configResolverOwners, enabledManifests } from '../../../shared/load-project-config.js';
+import { openProject } from '../../../shared/open-project.js';
 import { VendureConfigRef } from '../../../shared/vendure-config-ref.js';
 
 import { run } from './create-new-plugin.run.js';
@@ -153,6 +153,27 @@ describe('vendure add plugin without a VendureConfig in the source', () => {
             details: { message: 'Could not find the VendureConfig declaration in your project.' },
         });
         expect(vi.mocked(VendureConfigRef).mock.calls.at(-1)?.[1]).toBe('/app/src/vendure-config.ts');
+    });
+
+    it('takes the file at the --config path from here first, then a match at a folder boundary', async () => {
+        const here = (file: string) => path.join(process.cwd(), file).replace(/\\/g, '/');
+        const files = [here('src/config.ts'), here('src/vendure-config.ts')];
+        vi.mocked(openProject).mockResolvedValue({
+            project: {
+                getSourceFiles: () => files.map(p => ({ getFilePath: () => p })),
+                getRootDirectories: () => [],
+            },
+            vendureTsConfig: undefined,
+        } as unknown as Awaited<ReturnType<typeof openProject>>);
+
+        for (const [config, file] of [
+            ['./src/vendure-config.ts', 'src/vendure-config.ts'],
+            ['src/config.ts', 'src/config.ts'],
+            ['config.ts', 'src/config.ts'],
+        ]) {
+            await run({ name: 'reviews', dir: '/nonexistent/reviews-plugin', config });
+            expect(vi.mocked(VendureConfigRef).mock.calls.at(-1)?.[1], config).toBe(here(file));
+        }
     });
 
     it('reports the error as it is when no package has a config resolver', async () => {
