@@ -75,6 +75,17 @@ export function TestPage() {
 }
 ```
 
+### What goes in which column
+
+On a detail page, decide the column of each block by what it holds:
+
+- **`main`: the thing itself.** What the item is: its name, code, description, images, price and stock.
+- **`side`: how it connects to other things.** Facet values, options, channels, availability.
+- **State and record data** (an enabled switch, a status, ids and dates) go in the `side` column, above the connections.
+
+For example, the Product Variant page shows its name, SKU and assets in one `main` card, then its
+price and stock. Its options and facet values are in the `side` column.
+
 :::info
 Full-width blocks are always rendered **above** the `main`/`side` columns, regardless of their
 order among the `PageLayout` children. This makes `column="full"` well-suited to wide content such
