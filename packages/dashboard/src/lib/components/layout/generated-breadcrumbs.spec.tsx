@@ -362,6 +362,17 @@ describe('GeneratedBreadcrumbs', () => {
             expect(menu()).not.toBe(asParent);
         });
 
+        // OSS-1730 — a pick keeps the menu, so it closes and gives the focus back to its button
+        it('keeps the menu mounted when a pick on a detail page opens a list', async () => {
+            show('success', '/items/1', [{ path: '/items', label: 'Items' }, 'Lamp']);
+            const before = menu();
+            expect(await openMenu()).not.toHaveLength(0);
+
+            show('success', '/facets', [{ path: '/facets', label: 'Facets' }]);
+
+            expect(menu()).toBe(before);
+        });
+
         const showsLoadingCrumb = () => container.querySelector('[data-slot="skeleton"]') !== null;
 
         // OSS-1486 — while the next page loads, the breadcrumb showed the previous page

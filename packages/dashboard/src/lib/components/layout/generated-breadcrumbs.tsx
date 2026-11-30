@@ -230,6 +230,19 @@ export function GeneratedBreadcrumbs() {
     const menuIndex = menuPages.length > 1 ? breadcrumbs.findIndex(crumb => pageOfCrumb(crumb)) : -1;
     const menuPage = menuIndex === -1 ? undefined : pageOfCrumb(breadcrumbs[menuIndex]);
     const last = breadcrumbs.length - 1;
+    // OSS-1730: the menu is set larger as the current page. Its label takes a new width one frame
+    // late, or eases to it, so the crumbs after it would slide. A navigation that changes the size
+    // mounts the menu again, so it measures before the first paint. A pick from the menu keeps
+    // it: the menu closes and gives the focus back to its button. Remove this when OSS-1732 is
+    // fixed in the design system.
+    const menuIsLast = menuIndex !== -1 && menuIndex === last;
+    const [menuMount, setMenuMount] = React.useState({ isLast: menuIsLast, count: 0 });
+    if (menuMount.isLast !== menuIsLast) {
+        setMenuMount({
+            isLast: menuIsLast,
+            count: menuOpenPath === undefined ? menuMount.count + 1 : menuMount.count,
+        });
+    }
     // Below 768px only the parent and the current page fit next to the sidebar
     // toggle. The crumbs before them collapse into the ellipsis.
     const collapsesBelowMd = (index: number) => index < last - 1;
@@ -251,10 +264,7 @@ export function GeneratedBreadcrumbs() {
                     const isMenu = index === menuIndex;
                     return (
                         // The menu stays mounted from page to page, so a pick swaps its label.
-                        // OSS-1730: its label eases to every new width, so the menu mounts again
-                        // when it becomes the current page or stops being it. Its text size
-                        // changes then, and the crumbs after it would slide.
-                        <Fragment key={isMenu ? `menu-${index === last}` : `${path}-${index}`}>
+                        <Fragment key={isMenu ? `menu-${menuMount.count}` : `${path}-${index}`}>
                             <BreadcrumbItem
                                 // OSS-1706: here because `BreadcrumbMenu` does not forward it.
                                 aria-current={isMenu && index === last ? 'page' : undefined}
