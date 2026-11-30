@@ -392,6 +392,25 @@ describe('NavMain', () => {
             expect(markup.match(/data-locked-tier=/g)).toHaveLength(LOCKED_IDS.length);
         });
 
+        // OSS-1698
+        it('draws the sections of only locked items after the other sections', () => {
+            const ids = getRenderedNavIds(render(lockedConfig()));
+            const lastOpen = ids.indexOf('customers');
+            for (const id of ['configurators', 'priceRules', 'approvals', 'quotes', 'advanced-search']) {
+                expect(ids.indexOf(id)).toBeGreaterThan(lastOpen);
+            }
+        });
+
+        // OSS-1698: a granted capability can arrive after the first render.
+        it('puts a section back at its order once its capability is granted', () => {
+            platformPromotionMock.granted = ['quote.requests'];
+            const granted = getRenderedNavIds(render(lockedConfig()));
+            expect(granted).not.toContain('quotes');
+            platformPromotionMock.granted = [];
+            const locked = getRenderedNavIds(render(lockedConfig()));
+            expect(locked.indexOf('quotes')).toBeGreaterThan(locked.indexOf('customers'));
+        });
+
         it('hides the item of a granted capability', () => {
             platformPromotionMock.granted = ['org.accounts'];
             const renderedIds = getRenderedNavIds(render(lockedConfig()));

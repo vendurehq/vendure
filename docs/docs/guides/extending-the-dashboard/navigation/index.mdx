@@ -163,6 +163,10 @@ Order values are scoped within each placement area. This means:
 - You can use the same order value in both top and bottom without conflict
   :::
 
+### Locked Platform entries
+
+The sidebar also lists pages of Vendure Platform plugins that are not installed, marked with a lock. They do not follow the `order` values of the other entries: a locked item comes after the other items of its section, and a section of only locked items comes after the other sections of its area. When the plugin is installed, its entries are placed by their `order` values. See [`setPlatformGrantedCapabilities`](/reference/dashboard/extensions-api/platform-promotion).
+
 ### Default Top-Level Orders
 
 **Top Placement (Platform):**
