@@ -22,6 +22,7 @@ import {
     refundOrderDocument,
 } from './graphql/shared-definitions';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
+import { adaptV39TaxLineCalculationStrategy } from './utils/v39-tax-line-adapter';
 
 /**
  * Stands in for an ERP that calculates the tax itself and rounds it its own way. It adds one minor
@@ -112,6 +113,8 @@ const orderTaxesDocument = adminGraphql(`
             id
             subTotal
             subTotalWithTax
+            surchargeTotal
+            surchargeTotalWithTax
             surcharges {
                 price
                 priceWithTax
@@ -139,7 +142,13 @@ describe('OrderLine tax amounts from a TaxLineCalculationStrategy', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
             paymentOptions: { paymentMethodHandlers: [singleStageRefundablePaymentMethod] },
-            taxOptions: { taxLineCalculationStrategy: new ErpTaxLineCalculationStrategy() },
+            // Spike A (OSS-1605): v4 drops the 3.9 amount hooks (design decision 9b Q1). The
+            // test-only adapter runs the same ERP strategy through calculateOrderTaxLines().
+            taxOptions: {
+                taxLineCalculationStrategy: adaptV39TaxLineCalculationStrategy(
+                    new ErpTaxLineCalculationStrategy(),
+                ),
+            },
         }),
     );
 
@@ -282,8 +291,11 @@ describe('OrderLine tax amounts from a TaxLineCalculationStrategy', () => {
         // The rate would give 200.
         expect(surcharge.taxLines[0].amount).toBe(201);
         expect(surcharge.priceWithTax).toBe(1201);
+        // Spike A (OSS-1605): since v4 the subTotal is the lines only and the surcharge's tax is
+        // in surchargeTotal (RFC 6.1). v3: subTotalWithTax - subTotal = line tax + 201.
         expect(order.subTotalWithTax - order.subTotal).toBe(
-            line.proratedLinePriceWithTax - line.proratedLinePrice + 201,
+            line.proratedLinePriceWithTax - line.proratedLinePrice,
         );
+        expect(order.surchargeTotalWithTax - order.surchargeTotal).toBe(201);
     });
 });
