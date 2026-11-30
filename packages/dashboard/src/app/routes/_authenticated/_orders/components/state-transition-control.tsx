@@ -19,6 +19,8 @@ export type StateTransitionAction = {
     onClick: () => void;
     disabled?: boolean;
     tone?: Tone;
+    /** The target state's own icon, from the dictionary's `iconFor`. Leave it out for the icon of `tone`. */
+    icon?: ReactNode;
     /** Marks an irreversible transition (e.g. cancel) so it renders with destructive styling. */
     destructive?: boolean;
 };
@@ -84,7 +86,10 @@ export function StateTransitionControl({
                                     variant={action.destructive ? 'destructive' : 'default'}
                                     disabled={action.disabled || isLoading}
                                 >
-                                    <ToneIcon tone={action.destructive ? 'critical' : (action.tone ?? 'neutral')} />
+                                    <ToneIcon
+                                        tone={action.destructive ? 'critical' : (action.tone ?? 'neutral')}
+                                        icon={action.destructive ? undefined : action.icon}
+                                    />
                                     <Trans>{action.label}</Trans>
                                 </DropdownMenuItem>
                             );
