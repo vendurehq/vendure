@@ -253,6 +253,7 @@ export function GeneratedBreadcrumbs() {
                         // The menu keeps its key, so it stays mounted from page to page.
                         <Fragment key={isMenu ? 'menu' : `${path}-${index}`}>
                             <BreadcrumbItem
+                                // OSS-1706: here because `BreadcrumbMenu` does not forward it.
                                 aria-current={isMenu && index === last ? 'page' : undefined}
                                 className={cn(
                                     index === last ? 'min-w-0' : 'shrink-0',
@@ -266,8 +267,8 @@ export function GeneratedBreadcrumbs() {
                                     <BreadcrumbMenu
                                         label={translateSectionTitle(menuSection.title)}
                                         value={menuPage.id}
-                                        // Without it the first label slot of the menu is empty,
-                                        // and the crumb loses its text baseline.
+                                        // OSS-1706: without it the first label slot of the menu is
+                                        // empty, and the crumb loses its text baseline.
                                         placeholder={translateSectionTitle(menuPage.title)}
                                         options={menuPages.map(page => ({
                                             value: page.id,
@@ -279,8 +280,8 @@ export function GeneratedBreadcrumbs() {
                                         }))}
                                         open={menuOpenPath === currentPath}
                                         onOpenChange={open => setMenuOpenPath(open ? currentPath : undefined)}
-                                        // One line height in both sizes: the design-system label
-                                        // sets its own height and does not shrink it again.
+                                        // OSS-1706: one line height in both sizes. The design-system
+                                        // label sets its own height and does not shrink it again.
                                         className={cn(index === last && 'text-base', 'leading-6')}
                                     />
                                 ) : index === last ? (
