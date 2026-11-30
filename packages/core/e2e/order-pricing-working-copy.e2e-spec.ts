@@ -1,8 +1,6 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { omit } from '@vendure/common/lib/omit';
 import {
-    createPricingWorkingCopy,
-    isPricingWorkingCopy,
     Order,
     OrderLine,
     OrderService,
@@ -12,6 +10,11 @@ import {
     Surcharge,
     TransactionalConnection,
 } from '@vendure/core';
+// Internal until OSS-1817 exports it.
+import {
+    createPricingWorkingCopy,
+    isPricingWorkingCopy,
+} from '@vendure/core/dist/service/helpers/order-pricing/order-pricing-working-copy';
 import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
