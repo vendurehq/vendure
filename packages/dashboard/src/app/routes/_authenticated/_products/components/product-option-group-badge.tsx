@@ -45,11 +45,7 @@ export function ProductOptionGroupBadge({
 
     return (
         <>
-            <Chip
-                variant="default"
-                {...removeProps}
-                disabled={removeShown && (isPending || !canRemove)}
-            >
+            <Chip variant="default" {...removeProps} disabled={removeShown && (isPending || !canRemove)}>
                 {/* The name and the pencil are one link: a 12px pencil on its own sits too
                     close to the remove button to tap at 390 wide. */}
                 <Link
