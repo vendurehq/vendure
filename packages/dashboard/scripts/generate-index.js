@@ -25,6 +25,7 @@ const EXCLUDED_PATHS = [
     'framework/page/detail-page-skeleton.tsx',
     'framework/layout-engine/page-skeleton-context.ts',
     'hooks/use-is-page-skeleton.ts',
+    'components/shared/refresh-icon.tsx',
 ];
 const LIB_DIR = path.join(__dirname, '..', 'src', 'lib');
 const INDEX_FILE = path.join(LIB_DIR, 'index.ts');
