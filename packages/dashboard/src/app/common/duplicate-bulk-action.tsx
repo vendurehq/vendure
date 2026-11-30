@@ -60,7 +60,9 @@ export function DuplicateBulkAction({
 
         setIsDuplicating(true);
         // One loading toast shows the progress, and the first result toast replaces it.
-        const progressToastId = toast.loading(t`Duplicating... (${0}/${entities.length})`);
+        const progressMessage = (progress: { completed: number; total: number }) =>
+            t`Duplicating... (${progress.completed}/${progress.total})`;
+        const progressToastId = toast.loading(progressMessage({ completed: 0, total: entities.length }));
         let progressToastReplaced = false;
         const replaceProgressToast = () => {
             if (progressToastReplaced) {
@@ -107,7 +109,9 @@ export function DuplicateBulkAction({
                     );
                 }
 
-                toast.loading(t`Duplicating... (${i + 1}/${entities.length})`, { id: progressToastId });
+                toast.loading(progressMessage({ completed: i + 1, total: entities.length }), {
+                    id: progressToastId,
+                });
             }
 
             // Show results
