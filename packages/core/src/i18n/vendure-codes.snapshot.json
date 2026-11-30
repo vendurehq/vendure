@@ -127,6 +127,7 @@
         "core.order-modification-state-error",
         "core.order-payment-state-error",
         "core.order-state-transition-error",
+        "core.order-total-would-be-negative-error",
         "core.password-already-set-error",
         "core.password-reset-token-expired-error",
         "core.password-reset-token-invalid-error",
