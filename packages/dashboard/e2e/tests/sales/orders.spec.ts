@@ -616,9 +616,8 @@ test.describe('Orders', () => {
         await customerPopover.getByLabel('Email address').fill(email);
         await customerPopover.getByRole('button', { name: /Create customer/i }).click();
 
-        // The mutation runs and the customer becomes set on the order
-        await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
-        await expect(page.getByRole('button', { name: /Inline Customer/i })).toBeVisible({
+        // The mutation runs and the customer becomes set on the order: its name links to the customer
+        await expect(page.getByRole('link', { name: /Inline Customer/i })).toBeVisible({
             timeout: 10_000,
         });
     });
