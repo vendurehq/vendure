@@ -1,3 +1,4 @@
+import type { TransactionIsolationLevel } from '../api/decorators/transaction.decorator';
 import { ApolloServerPlugin, CSRFPreventionOptions } from '@apollo/server';
 import { DynamicModule, Type } from '@nestjs/common';
 import { CorsOptions } from '@nestjs/common/interfaces/external/cors-options.interface';
@@ -5,7 +6,6 @@ import { LanguageCode } from '@vendure/common/lib/generated-types';
 import { ValidationContext } from 'graphql';
 import { DataSourceOptions } from 'typeorm';
 
-import type { TransactionIsolationLevel } from '../api/decorators/transaction.decorator';
 import { Middleware } from '../common';
 import { PermissionDefinition } from '../common/permission-definition';
 import { JobBufferStorageStrategy } from '../job-queue/job-buffer/job-buffer-storage-strategy';
@@ -32,11 +32,11 @@ import { ProductVariantPriceUpdateStrategy } from './catalog/product-variant-pri
 import { StockDisplayStrategy } from './catalog/stock-display-strategy';
 import { StockLocationStrategy } from './catalog/stock-location-strategy';
 import { CustomFields } from './custom-field/custom-field-types';
-import { EntityMetadataModifier } from './entity-metadata/entity-metadata-modifier';
 import { EntityDuplicator } from './entity/entity-duplicator';
 import { EntityIdStrategy } from './entity/entity-id-strategy';
 import { MoneyStrategy } from './entity/money-strategy';
 import { SlugStrategy } from './entity/slug-strategy';
+import { EntityMetadataModifier } from './entity-metadata/entity-metadata-modifier';
 import { FulfillmentHandler } from './fulfillment/fulfillment-handler';
 import { FulfillmentProcess } from './fulfillment/fulfillment-process';
 import { JobQueueStrategy } from './job-queue/job-queue-strategy';
@@ -51,6 +51,7 @@ import { OrderItemPriceCalculationStrategy } from './order/order-item-price-calc
 import { OrderLineDiscountDistributionStrategy } from './order/order-line-discount-distribution-strategy';
 import { OrderMergeStrategy } from './order/order-merge-strategy';
 import { OrderPlacedStrategy } from './order/order-placed-strategy';
+import { OrderPricingStrategy } from './order/order-pricing-strategy';
 import { OrderProcess } from './order/order-process';
 import { OrderRecalculationStrategy } from './order/order-recalculation-strategy';
 import { OrderSellerStrategy } from './order/order-seller-strategy';
@@ -705,6 +706,15 @@ export interface OrderOptions {
      * @default DefaultPriceCalculationStrategy
      */
     orderItemPriceCalculationStrategy?: OrderItemPriceCalculationStrategy;
+    /**
+     * @description
+     * Prices an order: returns the parts of the price snapshot that Vendure stores
+     * (RFC OSS-1571, 6.2). The default runs the v3 pricing steps over a working copy of the Order.
+     *
+     * @default DefaultOrderPricingStrategy
+     * @since 4.0.0
+     */
+    orderPricingStrategy?: OrderPricingStrategy;
     /**
      * @description
      * Allows the definition of custom states and transition logic for the order process state machine.
