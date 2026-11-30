@@ -72,7 +72,7 @@ export function DataTableSettingsMenu<TData>({
                 {onRefresh && (
                     <>
                         <DropdownMenuItem onClick={onRefresh} data-testid="dt-refresh-button">
-                            {isLoading ? <Spinner /> : <RefreshCw />}
+                            {isLoading ? <Spinner className="size-3.75" /> : <RefreshCw />}
                             <Trans>Refresh</Trans>
                         </DropdownMenuItem>
                         {showColumnControls && <DropdownMenuSeparator />}
