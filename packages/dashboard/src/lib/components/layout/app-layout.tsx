@@ -183,7 +183,10 @@ export function AppLayout() {
                             <div ref={setPageActionsSlot} className="contents" />
                         </AppShellHeader>
                         <AppShellMain>
-                            {/* One 16px gap: the frame gutter equals the gap between cards. */}
+                            {/*
+                             * One 16px gap: the frame gutter equals the gap between cards.
+                             * Local until OSS-1691 makes 16px the design-system default; then delete the class.
+                             */}
                             <div
                                 className={cn(
                                     pageFrameClassName,

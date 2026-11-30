@@ -282,6 +282,49 @@ describe('PageLayout', () => {
         expect(getRenderedBlockIds(markup)).toEqual(['page-block-full']);
     });
 
+    // OSS-1673 — a page without side blocks shows its main blocks in one centred column.
+    it('renders one centred main column and no side column when there are no side blocks', () => {
+        const markup = renderPageLayout(
+            <>
+                <PageBlock column="full" blockId="full-block">
+                    <div data-testid="page-block-full">full</div>
+                </PageBlock>
+                <PageBlock column="main" blockId="main-form">
+                    <div data-testid="page-block-main">main</div>
+                </PageBlock>
+            </>,
+        );
+        const container = document.createElement('div');
+        container.innerHTML = markup;
+        const main = container.querySelector('[data-column="main"]');
+
+        expect(container.querySelector('[data-column="side"]')).toBeNull();
+        expect(main?.className).toContain('mx-auto');
+        expect(main?.querySelector('[data-testid="page-block-main"]')).not.toBeNull();
+        expect(main?.querySelector('[data-testid="page-block-full"]')).toBeNull();
+    });
+
+    // OSS-1673 — a side block from an extension brings back the two-column layout.
+    it('renders the side column when an extension adds a side block', () => {
+        registerDashboardPageBlock({
+            id: 'extension-side',
+            location: { pageId: 'customer-list', column: 'side', position: { blockId: 'main-form', order: 'after' } },
+            component: () => <div data-testid="page-block-extension-side">side</div>,
+        });
+        const markup = renderPageLayout(
+            <PageBlock column="main" blockId="main-form">
+                <div data-testid="page-block-main">main</div>
+            </PageBlock>,
+        );
+        const container = document.createElement('div');
+        container.innerHTML = markup;
+
+        expect(container.querySelector('[data-column="main"]')?.className).not.toContain('mx-auto');
+        expect(
+            container.querySelector('[data-column="side"] [data-testid="page-block-extension-side"]'),
+        ).not.toBeNull();
+    });
+
     it("won't render blocks without required permissions", () => {
         hasPermissionsMock.mockReturnValue(false);
 
