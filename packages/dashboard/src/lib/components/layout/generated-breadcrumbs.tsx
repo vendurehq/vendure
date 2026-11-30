@@ -39,7 +39,7 @@ const stripTrailingSlash = (p: string) => (p !== '/' && p.endsWith('/') ? p.slic
 function LoadingCrumb() {
     return (
         <>
-            <Skeleton className="inline-block h-4 w-24 align-middle" aria-hidden="true" />
+            <Skeleton className="inline-block h-[0.8lh] w-24 align-middle" aria-hidden="true" />
             <span className="sr-only">
                 <Trans>Loading…</Trans>
             </span>
@@ -196,10 +196,13 @@ export function GeneratedBreadcrumbs() {
     const collapsesBelowMd = (index: number) => index < last - 1;
     return (
         <Breadcrumb className="min-w-0">
-            <BreadcrumbList className="flex-nowrap">
+            {/* The current page is set larger than the links, so the crumbs align on their
+            text baseline rather than on their centers. */}
+            <BreadcrumbList className="flex-nowrap items-baseline">
                 {last > 1 && (
                     <>
-                        <BreadcrumbItem className="md:hidden">
+                        {/* The ellipsis is an icon without a text baseline. */}
+                        <BreadcrumbItem className="self-center md:hidden">
                             <BreadcrumbEllipsis />
                         </BreadcrumbItem>
                         <BreadcrumbSeparator className="md:hidden" />
@@ -214,7 +217,7 @@ export function GeneratedBreadcrumbs() {
                             )}
                         >
                             {index === last ? (
-                                <BreadcrumbPage className="truncate">{label}</BreadcrumbPage>
+                                <BreadcrumbPage className="truncate text-base font-semibold">{label}</BreadcrumbPage>
                             ) : (
                                 <BreadcrumbLink render={<Link to={path} />}>{label}</BreadcrumbLink>
                             )}
