@@ -43,9 +43,9 @@ export class PluginListRef {
 }
 
 /**
- * The descriptors of the enabled packages, in the order their manifests are given, which puts the
- * project's packages first. It skips a descriptor with a violation, which a manifest the build
- * wrote never has.
+ * The descriptors of the enabled packages: the project's packages first, then those enabled for
+ * the whole machine, each in the order given. It skips a descriptor with a violation, which a
+ * manifest the build wrote never has.
  */
 export function declaredPluginLists(plugins: ResolvedCommandManifest[]): DeclaredPluginList[] {
     const ordered = [
@@ -62,8 +62,10 @@ export function declaredPluginLists(plugins: ResolvedCommandManifest[]): Declare
 /**
  * Finds the plugin list to add a plugin to: the calls in the project's source that the first
  * matching descriptor describes. It returns `undefined` when no descriptor matches a call, so the
- * caller can look for a `VendureConfig` instead. With several calls, it picks the one whose
- * `idProperty` is the descriptor's `defaultId`.
+ * caller can look for a `VendureConfig` instead. A single call is used whatever its id, so a
+ * project that renamed its only list still works. With several calls, it picks the one whose
+ * `idProperty` is the descriptor's `defaultId`. `configFile`, relative to the working directory,
+ * limits the search to that one file.
  *
  * It throws {@link PluginListNotEditableError} for a match it cannot edit safely, and changes
  * nothing.
@@ -77,9 +79,10 @@ export function findPluginList(
         return undefined;
     }
     const root = project.getRootDirectories()[0]?.getPath() ?? process.cwd();
+    const configPath = options.configFile ? path.resolve(options.configFile) : undefined;
     const sourceFiles = project
         .getSourceFiles()
-        .filter(sf => !options.configFile || sf.getFilePath().endsWith(path.normalize(options.configFile)));
+        .filter(sf => !configPath || path.resolve(sf.getFilePath()) === configPath);
     for (const list of lists) {
         const calls = sourceFiles.flatMap(sf => matchingCalls(sf, list.descriptor));
         if (calls.length) {
@@ -102,7 +105,10 @@ function pickList(calls: CallExpression[], list: DeclaredPluginList, root: strin
             .getProperty(descriptor.idProperty)
             ?.asKind(SyntaxKind.PropertyAssignment)
             ?.getInitializer();
-        return initializer && Node.isStringLiteral(initializer) ? initializer.getLiteralValue() : undefined;
+        return initializer &&
+            (Node.isStringLiteral(initializer) || Node.isNoSubstitutionTemplateLiteral(initializer))
+            ? initializer.getLiteralValue()
+            : undefined;
     };
 
     let call = calls[0];

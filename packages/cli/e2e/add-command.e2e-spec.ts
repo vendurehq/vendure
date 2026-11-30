@@ -5,7 +5,7 @@
 import { COMMAND_EXIT_CODES } from '@vendure/common/lib/command';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { cpSync, existsSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -327,5 +327,61 @@ describe('vendure add plugin with a plugin list a package describes', { timeout:
         } finally {
             project.cleanup();
         }
+    });
+});
+
+// A project with both a VendureConfig and a call a package describes: the call is used, unless
+// --config names the VendureConfig file.
+describe('vendure add plugin with a VendureConfig and a described plugin list', { timeout: 120_000 }, () => {
+    let dir: string;
+    const read = (path: string) => readFileSync(join(dir, path), 'utf-8');
+
+    beforeAll(() => {
+        // Inside the repository, so the project resolves `@vendure/core` and the VendureConfig type.
+        dir = join(import.meta.dirname, 'fixtures', `.tmp-add-both-${randomBytes(6).toString('hex')}`);
+        const shared = [join(FIXTURE_DIR, 'test.db'), join(FIXTURE_DIR, 'migrations')];
+        cpSync(FIXTURE_DIR, dir, { recursive: true, filter: path => !shared.some(s => path.startsWith(s)) });
+        const fixture = join(import.meta.dirname, 'fixtures', 'cli-plugins', 'plugin-list-cli-plugin');
+        cpSync(fixture, join(dir, 'node_modules', '@vendure-e2e', 'plugin-list-cli-plugin'), {
+            recursive: true,
+        });
+        const packageJson = JSON.parse(read('package.json'));
+        packageJson.dependencies['@vendure-e2e/plugin-list-cli-plugin'] = '1.0.0';
+        packageJson.vendure = { cli: { plugins: ['@vendure-e2e/plugin-list-cli-plugin'] } };
+        writeFileSync(join(dir, 'package.json'), JSON.stringify(packageJson, null, 2));
+        writeFileSync(
+            join(dir, 'src', 'extension.ts'),
+            "import { defineShopExtension } from '@vendure-e2e/plugin-list-cli-plugin';\n\n" +
+                "export const store = defineShopExtension({ id: 'store', plugins: [] });\n",
+        );
+    });
+
+    afterAll(() => {
+        rmSync(dir, { recursive: true, force: true });
+    });
+
+    it('adds the plugin to the VendureConfig file that --config names', async () => {
+        const { envelope, exitCode, stderr } = await runCli(dir, [
+            'add',
+            'plugin',
+            'first',
+            '--config',
+            'src/vendure-config.ts',
+            '--json',
+        ]);
+
+        expect(exitCode, stderr).toBe(0);
+        expect(envelope).toMatchObject({ status: 'ok', output: { plugin: 'FirstPlugin' } });
+        expect(read('src/vendure-config.ts')).toContain('FirstPlugin.init({})');
+        expect(read('src/extension.ts')).not.toContain('FirstPlugin');
+    });
+
+    it('adds the plugin to the described list, not the VendureConfig, without --config', async () => {
+        const { envelope, exitCode, stderr } = await runCli(dir, ['add', 'plugin', 'second', '--json']);
+
+        expect(exitCode, stderr).toBe(0);
+        expect(envelope).toMatchObject({ status: 'ok', output: { plugin: 'SecondPlugin' } });
+        expect(read('src/extension.ts')).toContain('plugins: [SecondPlugin.init({})]');
+        expect(read('src/vendure-config.ts')).not.toContain('SecondPlugin');
     });
 });

@@ -1584,11 +1584,12 @@ await writeCommandManifest('./dist', '@acme/vendure-cli', '1.0.0', commands, {
 - **Matching:** `vendure add plugin` looks for calls to `function` that the file imports from one of `modules`,
   by name, under another name, or through a namespace import. It adds the new plugin to the array literal of
   `property` in the call's first argument, and imports the plugin in that file.
-- **Several calls:** the CLI picks the one whose `idProperty` is `defaultId`, a string literal. With no such call,
-  or more than one, it stops.
+- **Which call:** a single call is used whatever its id. With several, the CLI picks the one whose `idProperty` is
+  `defaultId`, written as a string literal. With no such call, or more than one, it stops.
 - **Order:** the descriptions of the packages the project enables come first, then those enabled for the whole
-  machine, each in the order they are listed. The first description that matches a call is used. When none matches,
-  the CLI adds the plugin to the `VendureConfig` in the source. `--config` limits the search to that file.
+  machine, each in the order they are listed. The first description that matches a call is used, even when the
+  source also declares a `VendureConfig`. When none matches, the CLI adds the plugin to the `VendureConfig` in the
+  source. `--config` limits the search to that one file, so naming the `VendureConfig` file adds the plugin there.
 - **Errors:** a match the CLI cannot edit safely, such as a `plugins` that is not an array literal, a first argument
   that is not an object literal, or several calls with no default, ends the command with
   `add.plugin-list-not-editable`. The error names the file and line, and nothing is written.

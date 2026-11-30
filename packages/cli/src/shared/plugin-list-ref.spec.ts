@@ -142,15 +142,34 @@ describe('findPluginList', () => {
         );
     });
 
-    it('looks only in the file named with --config', () => {
+    it('looks only in the file named with --config, compared as a whole path', () => {
         const project = projectWith({
-            'other.ts':
+            'src/vendure-config.ts':
                 "import { defineShopExtension } from '@acme/shop';\ndefineShopExtension({ id: 'store', plugins: [] });",
             'config.ts': 'export const config = {};',
         });
 
+        expect(findPluginList(project, [shopList], { configFile: '/app/config.ts' })).toBeUndefined();
         expect(findPluginList(project, [shopList], { configFile: 'config.ts' })).toBeUndefined();
-        expect(findPluginList(project, [shopList], { configFile: 'other.ts' })?.id).toBe('store');
+        expect(findPluginList(project, [shopList], { configFile: '/app/src/vendure-config.ts' })?.id).toBe(
+            'store',
+        );
+    });
+
+    it('uses a single call whatever its id, and reads an id written as a template literal', () => {
+        const single = projectWith({
+            'a.ts': "import { defineShopExtension } from '@acme/shop';\ndefineShopExtension({ id: 'erp', plugins: [] });",
+        });
+        const template = projectWith({
+            'a.ts': [
+                "import { defineShopExtension } from '@acme/shop';",
+                "defineShopExtension({ id: 'erp', plugins: [] });",
+                'defineShopExtension({ id: `store`, plugins: [] });',
+            ].join('\n'),
+        });
+
+        expect(findPluginList(single, [shopList])?.id).toBe('erp');
+        expect(findPluginList(template, [shopList])?.id).toBe('store');
     });
 });
 
