@@ -80,6 +80,20 @@ export class OrderPricingRunner {
         run: OrderPricingRun,
         strategy: OrderPricingStrategy = this.configService.orderOptions.orderPricingStrategy,
     ): Promise<OrderPriceResult> {
+        const fingerprint = orderPricingFingerprint(ctx, {
+            ...run,
+            workingCopy: run.workingCopy ?? persisted,
+        });
+        const cache =
+            strategy === this.configService.orderOptions.orderPricingStrategy && persisted.id != null
+                ? requestPricingCache(ctx)
+                : undefined;
+        const cacheKey = `${String(persisted.id)}:${fingerprint}`;
+        const cached = cache?.get(cacheKey);
+        if (cached) {
+            this.storeResult(persisted, cached.workingCopy, cached.snapshot);
+            return cached.result;
+        }
         const workingCopy = run.workingCopy ?? createPricingWorkingCopy(persisted);
         const result = await strategy.priceOrder(ctx, {
             order: workingCopy,
@@ -89,13 +103,19 @@ export class OrderPricingRunner {
             reason: run.reason,
             options: run.options,
             promotions: run.promotions,
-            fingerprint: orderPricingFingerprint(ctx, { ...run, workingCopy }),
+            fingerprint,
         });
         const snapshot = assembleOrderPriceSnapshot(result);
         const violations = validateOrderPriceSnapshot(snapshot);
         if (violations.length) {
             throw new OrderPricingValidationError(violations);
         }
+        cache?.set(cacheKey, { result, workingCopy, snapshot });
+        this.storeResult(persisted, workingCopy, snapshot);
+        return result;
+    }
+
+    private storeResult(persisted: Order, workingCopy: Order, snapshot: OrderPriceSnapshot) {
         applyWorkingCopyInputs(persisted, workingCopy);
         const unmatched = writeSnapshotToOrder(persisted, snapshot);
         if (unmatched.length) {
@@ -104,8 +124,35 @@ export class OrderPricingRunner {
                 'OrderPricing',
             );
         }
-        return result;
     }
+}
+
+interface CachedPricing {
+    result: OrderPriceResult;
+    workingCopy: Order;
+    snapshot: OrderPriceSnapshot;
+}
+
+const requestCaches = new WeakMap<object, Map<string, CachedPricing>>();
+
+/**
+ * @description
+ * The pricing results of the current request, keyed on the order ID and the fingerprint (RFC
+ * OSS-1571, 6.2, "Caching ERP calls"). It's held on the underlying request, not on the
+ * RequestContext, because `withTransaction` and the seller contexts copy the context and a cache
+ * keyed on the context misses (9b). A context without a request (a job, a script) isn't cached.
+ */
+function requestPricingCache(ctx: RequestContext): Map<string, CachedPricing> | undefined {
+    const req = ctx.req as object | undefined;
+    if (!req) {
+        return undefined;
+    }
+    let cache = requestCaches.get(req);
+    if (!cache) {
+        cache = new Map();
+        requestCaches.set(req, cache);
+    }
+    return cache;
 }
 
 export interface OrderCancellationRun {
