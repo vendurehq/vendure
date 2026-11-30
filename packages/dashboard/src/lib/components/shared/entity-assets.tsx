@@ -143,7 +143,13 @@ function SortableAsset({
                     ${isDragging ? 'opacity-50 cursor-grabbing' : ''}
                 `}
             >
-                <VendureImage asset={asset} mode="crop" preset="tiny" />
+                {/* A fixed size: an image that fails to load would otherwise grow to fit its alt text. */}
+                <VendureImage
+                    asset={asset}
+                    mode="crop"
+                    preset="tiny"
+                    className={compact ? undefined : 'size-12.5'}
+                />
             </div>
 
             {/* Menu Trigger */}
