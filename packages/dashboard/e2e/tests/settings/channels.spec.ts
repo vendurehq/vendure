@@ -398,7 +398,7 @@ test.describe('Channels CRUD', () => {
             // Channels lives under the Settings section, which may need expanding.
             const channelsLink = sidebar.getByRole('link', { name: 'Channels', exact: true });
             if (!(await channelsLink.isVisible().catch(() => false))) {
-                await sidebar.getByRole('button', { name: 'Settings' }).click();
+                await sidebar.getByRole('button', { name: 'Show Settings pages' }).click();
             }
             await channelsLink.click();
             const lp = listPage(page);

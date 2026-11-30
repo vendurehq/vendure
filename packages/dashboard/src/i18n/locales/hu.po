@@ -1992,8 +1992,8 @@ msgstr "Piszkozat megrendelés törlése"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
-msgid "Catalog"
-msgstr "Katalógus"
+#~ msgid "Catalog"
+#~ msgstr "Katalógus"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
@@ -6677,8 +6677,8 @@ msgstr "Termékváltozat sikeresen törölve"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
-msgid "Sales"
-msgstr "Értékesítés"
+#~ msgid "Sales"
+#~ msgstr "Értékesítés"
 
 #: src/lib/components/data-table/data-table-bulk-actions.tsx
 msgid "{selectedCount} selected"
@@ -8522,3 +8522,7 @@ msgstr "API key sikeresen frissítve"
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "These languages will be available for all channels to use"
 msgstr "Ezek a nyelvek minden csatorna számára elérhetők lesznek"
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "Show {title} pages"
+msgstr ""

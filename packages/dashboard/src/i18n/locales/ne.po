@@ -1992,8 +1992,8 @@ msgstr "मस्यौदा अर्डर मेट्नुहोस्"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
-msgid "Catalog"
-msgstr "सूची"
+#~ msgid "Catalog"
+#~ msgstr "सूची"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
@@ -6690,8 +6690,8 @@ msgstr "भेरियन्ट सफलतापूर्वक मेटि�
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
-msgid "Sales"
-msgstr "बिक्री"
+#~ msgid "Sales"
+#~ msgstr "बिक्री"
 
 #: src/lib/components/data-table/data-table-bulk-actions.tsx
 msgid "{selectedCount} selected"
@@ -8539,3 +8539,7 @@ msgstr "API Key सफलतापूर्वक अपडेट गरिय�
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "These languages will be available for all channels to use"
 msgstr "यी भाषाहरू सबै च्यानलहरूलाई प्रयोग गर्नको लागि उपलब्ध हुनेछन्"
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "Show {title} pages"
+msgstr ""
