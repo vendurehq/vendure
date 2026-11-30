@@ -11,6 +11,8 @@ on:
             - master
             - major
             - minor
+            # The design system v3 adoption branch. Remove it when the adoption merges into major.
+            - feat/ds-v3-adoption
 
 env:
     CI: true
