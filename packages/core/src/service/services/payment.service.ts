@@ -748,9 +748,7 @@ export class PaymentService {
             relations: { cancellationLines: true },
         });
         // Lines with a quote or absolute tax amounts are refunded from their recorded values.
-        const quotedIds = lines
-            .filter(line => line.getRefundPriceParts().length > 0)
-            .map(line => line.id);
+        const quotedIds = lines.filter(line => line.getRefundPriceParts().length > 0).map(line => line.id);
         const previousRefunds = quotedIds.length
             ? await this.connection.getRepository(ctx, RefundLine).find({
                   where: { orderLineId: In(quotedIds), refund: { state: Not('Failed') } },
