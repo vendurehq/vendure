@@ -1,4 +1,5 @@
 import { Button } from '@/vdb/components/ui/button.js';
+import { FieldLabel } from '@/vdb/components/ui/field.js';
 import { Switch } from '@/vdb/components/ui/switch.js';
 import { Table, TableBody, TableCell, TableRow } from '@/vdb/components/ui/table.js';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/vdb/components/ui/tooltip.js';
@@ -113,14 +114,13 @@ export function PermissionsTableGrid({
                                                         setPermission(permission.name, checked)
                                                     }
                                                     disabled={readonly}
-                                                    className="scale-90"
                                                 />
-                                                <label
+                                                <FieldLabel
                                                     htmlFor={`${section.id}-${permission.name}`}
-                                                    className="text-xs text-center cursor-pointer leading-tight"
+                                                    className="text-center cursor-pointer"
                                                 >
                                                     {getPermissionLabel(permission, section.label)}
-                                                </label>
+                                                </FieldLabel>
                                             </TooltipTrigger>
                                             <TooltipContent side="top" className="max-w-[250px]">
                                                 <div className="text-xs">
