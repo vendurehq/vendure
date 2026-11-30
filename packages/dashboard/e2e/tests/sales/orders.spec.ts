@@ -715,8 +715,9 @@ test.describe('Orders', () => {
         await expect(page.getByText('123 Main St')).toBeVisible();
         await expect(page.getByText('London')).toBeVisible();
 
-        // Click the Edit button for the shipping address
-        const editButtons = page.getByRole('button', { name: 'Edit' });
+        // Click the Edit button for the shipping address. Exact: the order line's
+        // "Edit custom fields" button comes first in the page.
+        const editButtons = page.getByRole('button', { name: 'Edit', exact: true });
         await editButtons.first().click();
 
         // The address should still be visible after clicking Edit
