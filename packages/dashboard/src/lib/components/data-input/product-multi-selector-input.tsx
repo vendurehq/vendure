@@ -11,7 +11,7 @@ import {
     DialogTitle,
 } from '@/vdb/components/ui/dialog.js';
 import { Input } from '@/vdb/components/ui/input.js';
-import { Spinner } from '@/vdb/components/ui/spinner.js';
+import { EmptyState, LoadingState } from '@/vdb/components/ui/state-views.js';
 import { DashboardFormComponent } from '@/vdb/framework/form-engine/form-engine-types.js';
 import { api } from '@/vdb/graphql/api.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
@@ -147,22 +147,6 @@ interface ProductMultiSelectorProps {
     onSelectionChange: (selectedIds: string[]) => void;
     open: boolean;
     onOpenChange: (open: boolean) => void;
-}
-
-function LoadingState() {
-    return (
-        <div className="flex items-center justify-center text-muted-foreground">
-            <Spinner />
-        </div>
-    );
-}
-
-function EmptyState() {
-    return (
-        <div className="text-center text-muted-foreground">
-            <Trans>No items found</Trans>
-        </div>
-    );
 }
 
 function ProductList({
@@ -398,8 +382,10 @@ export function ProductMultiSelectorDialog({
                         {/* Items Grid */}
                         <div className="lg:col-span-2 overflow-auto flex flex-col">
                             <div className="space-y-2 p-2">
-                                {isLoading && <LoadingState />}
-                                {!isLoading && items.length === 0 && <EmptyState />}
+                                {isLoading && <LoadingState variant="spinner" />}
+                                {!isLoading && items.length === 0 && (
+                                    <EmptyState size="sm" title={<Trans>No items found</Trans>} />
+                                )}
                                 {!isLoading && items.length > 0 && (
                                     <ProductList
                                         items={items}
@@ -435,9 +421,7 @@ export function ProductMultiSelectorDialog({
                                         <Trans>No items selected</Trans>
                                     </div>
                                 ) : selectedItems.length === 0 && isFetchingSelected ? (
-                                    <div className="text-center text-muted-foreground text-sm">
-                                        <Trans>Loading selected items...</Trans>
-                                    </div>
+                                    <LoadingState variant="spinner" label={<Trans>Loading selected items...</Trans>} />
                                 ) : (
                                     selectedItems.map(item => (
                                         <div
