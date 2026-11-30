@@ -117,10 +117,14 @@ export function LocationWrapper({ children, identifier }: Readonly<LocationWrapp
                             render={
                                 <DevModeButton
                                     // A block's or a field's button sits inside its top-end corner. The
-                                    // page's top-end corner holds the page actions, so its button sits
-                                    // just above the outline.
+                                    // page's top-end corner holds the page actions, so its button sits on
+                                    // top of the outline, in the page's top padding.
                                     className={
-                                        identifier ? 'top-0 end-0' : isPageWrapper ? '-top-9 -end-2.5 border-2' : 'top-2 end-2'
+                                        identifier
+                                            ? 'top-0 end-0'
+                                            : isPageWrapper
+                                              ? 'h-5 w-5 -top-7.5 -end-2.5'
+                                              : 'top-2 end-2'
                                     }
                                 />
                             }
