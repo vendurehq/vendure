@@ -1,6 +1,7 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 import { Table } from '@tanstack/react-table';
-import { Ellipsis, RefreshCw } from 'lucide-react';
+import { Ellipsis } from 'lucide-react';
+import { RefreshIcon } from '../shared/refresh-icon.js';
 import { Button } from '../ui/button.js';
 import {
     DropdownMenu,
@@ -11,7 +12,6 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '../ui/dropdown-menu.js';
-import { Spinner } from '../ui/spinner.js';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip.js';
 import { DataTableColumnControls } from './data-table-view-options.js';
 
@@ -71,8 +71,12 @@ export function DataTableSettingsMenu<TData>({
             <DropdownMenuContent className="flex max-h-[70vh] w-max min-w-56 max-w-80 flex-col">
                 {onRefresh && (
                     <>
-                        <DropdownMenuItem onClick={onRefresh} data-testid="dt-refresh-button">
-                            {isLoading ? <Spinner className="size-3.75" /> : <RefreshCw />}
+                        <DropdownMenuItem
+                            onClick={onRefresh}
+                            aria-busy={isLoading}
+                            data-testid="dt-refresh-button"
+                        >
+                            <RefreshIcon spinning={isLoading} />
                             <Trans>Refresh</Trans>
                         </DropdownMenuItem>
                         {showColumnControls && <DropdownMenuSeparator />}
