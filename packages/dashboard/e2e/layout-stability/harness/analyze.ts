@@ -86,9 +86,31 @@ export function analyze(timeline: Timeline, allow: AllowRule[] = []): Analysis {
         s.sources.every(src =>
             allow.some(rule => rule.node?.test(src.node) && (!rule.label || rule.label.test(s.label))),
         );
-    const clsEntries = timeline.shifts.filter(s => !s.hadRecentInput && !excused(s));
+    const clsEntries = timeline.shifts.filter(
+        s => !s.hadRecentInput && !excused(s) && !isSubpixelShift(s),
+    );
     const cls = clsEntries.reduce((sum, s) => sum + s.value, 0);
     return { violations, cls, clsEntries };
+}
+
+/** The largest value of a layout-shift entry that can be a sub-pixel move. */
+const SUBPIXEL_SHIFT_VALUE = 0.0001;
+
+/**
+ * A layout-shift entry that no person can see: its value is below 0.0001 and every
+ * source keeps its rect after rounding to whole pixels (same x, y, width and height).
+ * Chrome on the Linux CI runner reports such entries for sub-pixel moves that macOS
+ * does not (an asset thumbnail on the Product page, for example). These specs exist
+ * to catch shifts a person can see, so such an entry does not count. Any entry whose
+ * rounded rect changes still counts, at any value.
+ */
+export function isSubpixelShift(s: ShiftEntry): boolean {
+    const same = (a: number[], b: number[]) => a.every((v, i) => Math.round(v) === Math.round(b[i]));
+    return (
+        s.value < SUBPIXEL_SHIFT_VALUE &&
+        s.sources.length > 0 &&
+        s.sources.every(src => same(src.previous, src.current))
+    );
 }
 
 function allowed(rules: AllowRule[], key: string, prop: AnchorProp, label: string) {
