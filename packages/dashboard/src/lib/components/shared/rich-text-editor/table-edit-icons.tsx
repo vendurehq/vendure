@@ -124,7 +124,6 @@ export function TableEditIcons({ editor, disabled }: Readonly<TableEditIconsProp
                     position: 'fixed',
                     top: columnIconTop,
                     left: columnIconLeft,
-                    zIndex: 1000,
                 }}
             >
                 <DropdownMenu>
@@ -171,7 +170,6 @@ export function TableEditIcons({ editor, disabled }: Readonly<TableEditIconsProp
                     position: 'fixed',
                     top: rowIconTop,
                     left: rowIconLeft,
-                    zIndex: 1000,
                 }}
             >
                 <DropdownMenu>
