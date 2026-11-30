@@ -1,5 +1,3 @@
-import { registerAlert } from '@/vdb/framework/alert/alert-extensions.js';
-import { searchIndexBufferAlert } from '@/vdb/framework/alert/search-index-buffer-alert/search-index-buffer-alert.js';
 import { setNavMenuConfig } from '@/vdb/framework/nav-menu/nav-menu-extensions.js';
 import { BUILT_IN_NAV_ITEM_IDS, BUILT_IN_NAV_SECTION_IDS } from '@/vdb/framework/nav-menu/nav-menu-ids.js';
 import { ChartLine, Percent, Settings2, ShoppingBag, Tags, Terminal, Users } from 'lucide-react';
@@ -326,6 +324,4 @@ export function registerDefaults() {
         minSize: { w: 3, h: 4 },
         requiresPermissions: ['ReadCustomer'],
     });
-
-    registerAlert(searchIndexBufferAlert);
 }
