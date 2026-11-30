@@ -122,7 +122,6 @@ export const MoveCollectionsBulkAction: BulkActionComponent<any> = ({ selection,
                 // Moving needs each collection's data, which rows on other pages do not have loaded.
                 disabled={missingRowIds.length > 0}
                 disabledReason={<Trans>Go to the pages of all selected collections first</Trans>}
-                closeOnClick={false}
             />
             <MoveCollectionsDialog
                 open={dialogOpen}
