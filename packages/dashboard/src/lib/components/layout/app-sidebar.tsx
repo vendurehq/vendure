@@ -19,7 +19,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     return (
         extensionsLoaded && (
             <Sidebar collapsible="icon" variant="sidebar" {...props} side="start">
-                <SidebarHeader className="md:pt-0">
+                <SidebarHeader>
                     <ChannelSwitcher />
                 </SidebarHeader>
                 <SidebarContent>
