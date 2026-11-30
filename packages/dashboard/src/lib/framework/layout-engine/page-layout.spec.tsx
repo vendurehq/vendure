@@ -10,7 +10,7 @@ import { createPlatformPromotionState } from '../platform-promotion/platform-pro
 import { globalRegistry } from '../registry/global-registry.js';
 import { ActionBarItem } from './action-bar-item-wrapper.js';
 import { registerDashboardActionBarItem, registerDashboardPageBlock } from './layout-extensions.js';
-import { PageActionBar, PageBlock, PageLayout } from './page-layout.js';
+import { Page, PageActionBar, PageBlock, PageLayout, PageTitle } from './page-layout.js';
 import { PageContext } from './page-provider.js';
 
 const useIsMobileMock = vi.hoisted(() => vi.fn(() => false));
@@ -496,5 +496,50 @@ describe('PageLayout', () => {
         expect(withEntity.match(/data-testid="action-bar-dropdown-trigger"/g)).toHaveLength(1);
         expect(withEntity).toContain('aria-label="More actions"');
         expect(withEntity).not.toContain('entity-info-trigger');
+    });
+});
+
+function renderPage(children: React.ReactNode) {
+    useIsMobileMock.mockReturnValue(false);
+    const contextValue = {
+        settings: { devMode: false, displayUiExtensionPoints: false },
+    } as unknown as UserSettingsContextType;
+    return renderToStaticMarkup(
+        <I18nProvider i18n={i18n}>
+            <UserSettingsContext.Provider value={contextValue}>
+                <Page pageId="customer-list">{children}</Page>
+            </UserSettingsContext.Provider>
+        </I18nProvider>,
+    );
+}
+
+// OSS-1681 — the last breadcrumb names the page, so the page title is not shown
+describe('Page title', () => {
+    beforeEach(() => {
+        hasPermissionsMock.mockReturnValue(true);
+        globalRegistry.get('dashboardActionBarItemRegistry').clear();
+    });
+
+    it('renders the title as one visually hidden h1 with the page-heading test id', () => {
+        const markup = renderPage(<PageTitle>Customers</PageTitle>);
+
+        expect(markup.match(/<h1\b/g)).toHaveLength(1);
+        expect(markup).toMatch(/<h1[^>]*class="[^"]*\bsr-only\b[^"]*"[^>]*>Customers<\/h1>/);
+        expect(markup).toContain('data-testid="page-heading"');
+    });
+
+    it('renders no header row when the page has no action bar', () => {
+        const withoutActions = renderPage(<PageTitle>Customers</PageTitle>);
+        const withActions = renderPage([
+            <PageTitle key="title">Customers</PageTitle>,
+            <PageActionBar key="actions">
+                <ActionBarItem itemId="save-button">
+                    <button type="button">Save</button>
+                </ActionBarItem>
+            </PageActionBar>,
+        ]);
+
+        expect(withoutActions).not.toContain('data-slot="page-header"');
+        expect(withActions).toContain('data-slot="page-header"');
     });
 });

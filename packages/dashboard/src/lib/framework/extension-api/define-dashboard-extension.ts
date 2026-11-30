@@ -10,7 +10,6 @@ import { globalRegistry } from '../registry/global-registry.js';
 import { registerDashboardCustomProviders } from './custom-providers.js';
 import { DashboardExtension } from './extension-api-types.js';
 import {
-    registerAlertExtensions,
     registerCommandPaletteExtensions,
     registerDataTableExtensions,
     registerDetailFormExtensions,
@@ -100,7 +99,6 @@ export function executeDashboardExtensionCallbacks() {
  *     routes: [],
  *     pageBlocks: [],
  *     actionBarItems: [],
- *     alerts: [],
  *     insights: { widgets: [] },
  *     customFormComponents: {},
  *     dataTables: [],
@@ -142,8 +140,6 @@ export function defineDashboardExtension(extension: DashboardExtension) {
         // Register detail form extensions
         registerDetailFormExtensions(extension.detailForms);
 
-        // Register alert extensions
-        registerAlertExtensions(extension.alerts);
 
         // Register login extensions
         registerLoginExtensions(extension.login);
