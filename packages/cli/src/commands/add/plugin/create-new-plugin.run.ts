@@ -55,24 +55,31 @@ export async function run(input: { name: string; dir?: string; config?: string }
         try {
             target = new VendureConfigRef(project, configFile);
         } catch (e) {
-            return fail(vendureConfigNotFound, { message: notFoundMessage(e, plugins, unreadable, lists) });
+            const message = e instanceof Error ? e.message : String(e);
+            // Several config files are in the source, or the --config file is missing: the user
+            // chose a file, so the resolver hint does not apply.
+            const showHint = e instanceof VendureConfigNotDeclaredError;
+            return fail(vendureConfigNotFound, {
+                message: notFoundMessage(message, showHint, plugins, unreadable, lists),
+            });
         }
         // The file --config names may hold neither a VendureConfig nor a described list.
         const file = target.getPathRelativeToProjectRoot();
         if (!target.configObject) {
             return fail(vendureConfigNotFound, {
                 message: notFoundMessage(
-                    new Error(`"${file}" declares no VendureConfig.`),
+                    `"${file}" declares no VendureConfig.`,
+                    true,
                     plugins,
                     unreadable,
                     lists,
-                    { declaredNone: true },
                 ),
             });
         }
         if (!target.getPluginsArray()) {
-            return fail(vendureConfigNotFound, {
-                message: `The VendureConfig in "${file}" has no plugins array to add the plugin to.`,
+            return fail(pluginListNotEditable, {
+                location: `${file}:${target.configObject.getStartLineNumber()}`,
+                reason: 'the VendureConfig has no "plugins" array literal',
             });
         }
     }
@@ -91,54 +98,58 @@ export async function run(input: { name: string; dir?: string; config?: string }
 }
 
 /**
- * The absolute path of the config file the user named with --config: the source file at that path
- * from the working directory, or else the one source file whose path ends with it, such as
- * `vendure-config.ts` for `src/vendure-config.ts`.
+ * The path of the config file the user named with --config: the one source file whose path ends
+ * with it, the rule `VendureConfigRef` and the other commands use. ts-morph gives every path with
+ * forward slashes, so a Windows path is compared with them too. Several matches are an error, so
+ * the plugin never goes into a file the user did not mean.
  */
 function configFilePath(project: Project, configFile: string): string | ErrorResult {
-    const exact = path.resolve(configFile);
-    const files = project.getSourceFiles().map(sf => sf.getFilePath() as string);
-    if (files.includes(exact)) {
-        return exact;
-    }
-    const suffix = path.sep + path.normalize(configFile).replace(/^(\.\.?[/\\])+/, '');
-    const matches = files.filter(file => file.endsWith(suffix));
+    const wanted = configFile.replace(/\\/g, '/');
+    const matches = project
+        .getSourceFiles()
+        .map(sf => sf.getFilePath() as string)
+        .filter(file => file.endsWith(wanted));
     if (matches.length === 1) {
         return matches[0];
     }
     return fail(vendureConfigNotFound, {
         message: matches.length
-            ? `More than one file matches "${configFile}": ${matches.join(', ')}. Give its path from here.`
+            ? `More than one file matches "${configFile}": ${matches.join(', ')}. Give more of its path.`
             : `Could not find a config file at "${configFile}".`,
     });
 }
 
+/**
+ * The message of `add.vendure-config-not-found`. With `showHint`, it names the config resolvers
+ * that may own the config, and the plugin lists that were looked for. No resolver is run.
+ */
 function notFoundMessage(
-    e: unknown,
+    message: string,
+    showHint: boolean,
     plugins: ReturnType<typeof enabledManifests>['plugins'],
     unreadable: ReturnType<typeof enabledManifests>['unreadable'],
     lists: DeclaredPluginList[],
-    options: { declaredNone?: boolean } = {},
 ): string {
-    const message = e instanceof Error ? e.message : String(e);
-    if (!(e instanceof VendureConfigNotDeclaredError) && !options.declaredNone) {
-        // Several config files are in the source, or the user named a --config file that is not
-        // there. Either way the user chose a file, so the resolver hint does not apply.
+    if (!showHint) {
         return message;
     }
-    // A config from a config resolver is not declared in the source. The resolver is not run:
-    // saying which package or project owns it, and which plugin lists were looked for, is enough.
     const resolvers = configResolverOwners(plugins);
     const looked = lists.map(l => `${l.descriptor.function}() from ${l.descriptor.modules.join(' or ')}`);
-    const hint =
-        resolvers.length || looked.length
-            ? message +
-              (resolvers.length
-                  ? ` This project's config may come from the config resolver of ${resolvers.join(' or ')}.`
-                  : '') +
-              ' This command can add a plugin only to a VendureConfig declared in the source' +
-              (looked.length ? `, or to a plugin list declared with ${looked.join(', ')}.` : '.')
-            : message;
-    return withUnreadableManifests(hint, unreadable, 'so whether they provide the config is not known')
-        .message;
+    const sentences = [message];
+    if (resolvers.length) {
+        sentences.push(
+            `This project's config may come from the config resolver of ${resolvers.join(' or ')}.`,
+        );
+    }
+    if (resolvers.length || looked.length) {
+        sentences.push(
+            'This command can add a plugin only to a VendureConfig declared in the source' +
+                (looked.length ? `, or to a plugin list declared with ${looked.join(', ')}.` : '.'),
+        );
+    }
+    return withUnreadableManifests(
+        sentences.join(' '),
+        unreadable,
+        'so whether they provide the config is not known',
+    ).message;
 }

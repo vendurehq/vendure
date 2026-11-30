@@ -94,6 +94,20 @@ describe('findPluginList', () => {
         expect(findPluginList(project, [shopList])).toBeUndefined();
     });
 
+    it('ignores a local name that shadows the imported function', () => {
+        const project = projectWith({
+            'a.ts': [
+                "import { defineShopExtension } from '@acme/shop';",
+                "defineShopExtension({ id: 'store', plugins: [] });",
+                'function other(defineShopExtension: (input: object) => void) {',
+                "    defineShopExtension({ id: 'local', plugins: [] });",
+                '}',
+            ].join('\n'),
+        });
+
+        expect(idOfListAddedTo(findPluginList(project, [shopList]))).toBe('store');
+    });
+
     it('ignores a function of the same name from another module, so a VendureConfig is looked for', () => {
         const project = projectWith({
             'a.ts': "import { defineShopExtension } from './local';\ndefineShopExtension({ plugins: [] });",

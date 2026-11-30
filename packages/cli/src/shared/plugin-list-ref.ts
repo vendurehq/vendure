@@ -1,7 +1,15 @@
 import type { PluginListDescriptor } from '@vendure/common/lib/command/manifest';
 import { pluginListViolation } from '@vendure/common/lib/command/manifest';
 import path from 'node:path';
-import { ArrayLiteralExpression, CallExpression, Node, Project, SourceFile, SyntaxKind } from 'ts-morph';
+import {
+    ArrayLiteralExpression,
+    CallExpression,
+    Node,
+    Project,
+    SourceFile,
+    SyntaxKind,
+    Symbol as TsMorphSymbol,
+} from 'ts-morph';
 
 import type { ResolvedCommandManifest } from './resolve-cli-plugins.js';
 
@@ -159,35 +167,38 @@ function listIdOf(call: CallExpression, descriptor: PluginListDescriptor): strin
  * through a namespace import from one of its modules.
  */
 function matchingCalls(sourceFile: SourceFile, descriptor: PluginListDescriptor): CallExpression[] {
-    const names = new Set<string>();
-    const namespaces = new Set<string>();
+    // The local symbols the imports bind, so a local variable that shadows the name is no match.
+    const functions = new Set<TsMorphSymbol>();
+    const namespaces = new Set<TsMorphSymbol>();
     for (const declaration of sourceFile.getImportDeclarations()) {
         // A type-only import brings in no function to call.
         if (declaration.isTypeOnly() || !descriptor.modules.includes(declaration.getModuleSpecifierValue())) {
             continue;
         }
         for (const named of declaration.getNamedImports()) {
-            if (!named.isTypeOnly() && named.getName() === descriptor.function) {
-                names.add(named.getAliasNode()?.getText() ?? named.getName());
+            const symbol = (named.getAliasNode() ?? named.getNameNode()).getSymbol();
+            if (!named.isTypeOnly() && named.getName() === descriptor.function && symbol) {
+                functions.add(symbol);
             }
         }
-        const namespace = declaration.getNamespaceImport();
+        const namespace = declaration.getNamespaceImport()?.getSymbol();
         if (namespace) {
-            namespaces.add(namespace.getText());
+            namespaces.add(namespace);
         }
     }
-    if (names.size === 0 && namespaces.size === 0) {
+    if (functions.size === 0 && namespaces.size === 0) {
         return [];
     }
     return sourceFile.getDescendantsOfKind(SyntaxKind.CallExpression).filter(call => {
         const callee = call.getExpression();
         if (Node.isIdentifier(callee)) {
-            return names.has(callee.getText());
+            const symbol = callee.getSymbol();
+            return !!symbol && functions.has(symbol);
         }
-        return (
-            Node.isPropertyAccessExpression(callee) &&
-            callee.getName() === descriptor.function &&
-            namespaces.has(callee.getExpression().getText())
-        );
+        if (!Node.isPropertyAccessExpression(callee) || callee.getName() !== descriptor.function) {
+            return false;
+        }
+        const namespace = callee.getExpression().getSymbol();
+        return !!namespace && namespaces.has(namespace);
     });
 }

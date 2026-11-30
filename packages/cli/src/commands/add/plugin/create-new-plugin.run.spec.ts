@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { openProject } from '../../../shared/open-project.js';
+
 import { configResolverOwners, enabledManifests } from '../../../shared/load-project-config.js';
 import { VendureConfigRef } from '../../../shared/vendure-config-ref.js';
 
@@ -123,6 +125,34 @@ describe('vendure add plugin without a VendureConfig in the source', () => {
                 ),
             },
         });
+    });
+
+    it('reads --config as the end of a source file path, in any separator, and refuses several matches', async () => {
+        const files = ['/app/src/vendure-config.ts', '/app/test/vendure-config.ts'];
+        const projectOf = (paths: string[]) =>
+            ({
+                project: {
+                    getSourceFiles: () => paths.map(p => ({ getFilePath: () => p })),
+                    getRootDirectories: () => [],
+                },
+                vendureTsConfig: undefined,
+            }) as unknown as Awaited<ReturnType<typeof openProject>>;
+        const runWith = (paths: string[], config: string) => {
+            vi.mocked(openProject).mockResolvedValueOnce(projectOf(paths));
+            return run({ name: 'reviews', dir: '/nonexistent/reviews-plugin', config });
+        };
+
+        await expect(runWith(files, 'vendure-config.ts')).resolves.toMatchObject({
+            details: { message: expect.stringContaining('More than one file matches "vendure-config.ts"') },
+        });
+        await expect(runWith(files, 'src/other.ts')).resolves.toMatchObject({
+            details: { message: 'Could not find a config file at "src/other.ts".' },
+        });
+        // Found, then handed to VendureConfigRef, which the test makes find no VendureConfig.
+        await expect(runWith(files, 'src\\vendure-config.ts')).resolves.toMatchObject({
+            details: { message: 'Could not find the VendureConfig declaration in your project.' },
+        });
+        expect(vi.mocked(VendureConfigRef).mock.calls.at(-1)?.[1]).toBe('/app/src/vendure-config.ts');
     });
 
     it('reports the error as it is when no package has a config resolver', async () => {
