@@ -52,6 +52,21 @@ describe('OrderLine entity', () => {
         expect(line.linePriceWithTax).toBe(2470);
     });
 
+    // Spike A (OSS-1605): #5947 converted and rounded promotion amounts for quoted lines only.
+    it('converts a promotion amount to the basis of an unquoted line, rounded once', () => {
+        const line = new LiveOrderLine({
+            quantity: 3,
+            listPrice: 1000,
+            listPriceIncludesTax: false,
+            taxLines: [{ description: 'VAT', taxRate: 20 }],
+            adjustments: [],
+        });
+        // A gross amount from a tax-inclusive channel: -1000 / 1.2 = -833.33
+        expect(line.getAdjustmentAmount(-1000, true)).toBe(-833);
+        expect(line.getAdjustmentAmount(-1000, false)).toBe(-1000);
+        expect(line.getAdjustmentAmount(-12.4, false)).toBe(-12);
+    });
+
     describe('discounts', () => {
         function createOrderLine(
             quantity: number,

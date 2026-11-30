@@ -344,12 +344,11 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
 
     /**
      * @description
-     * Converts a promotion amount from the channel's price basis to the line's.
+     * Converts a promotion amount from the channel's price basis to the line's, and rounds it once
+     * on the line total. 3.9 did both for quoted lines only; v4 does them for every line (#5947,
+     * RFC OSS-1571 9b).
      */
     getAdjustmentAmount(amount: number, includesTax: boolean): number {
-        if (!this.isQuoted()) {
-            return amount;
-        }
         if (includesTax === this.listPriceIncludesTax) {
             return roundMoney(amount);
         }
