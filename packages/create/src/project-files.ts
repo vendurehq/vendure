@@ -93,9 +93,8 @@ export function getServerPackageJson(input: ServerPackageJsonInput): Record<stri
     const devDependencies: Record<string, string> = {
         '@types/node': TYPES_NODE_VERSION,
         '@vendure/cli': vendure,
-        // The Vendure Cloud builder (`readDeclaredCoreVersion` in its `host-packages.ts`) refuses
-        // `@vendure/core` under `dependencies`, because Cloud supplies it to the running image.
-        // The self-hosting guide tells a self-hosted install to move it into `dependencies`.
+        // Vendure Cloud supplies `@vendure/core` to the running image and refuses it under
+        // `dependencies`. A self-hosted production install that omits dev dependencies moves it back.
         '@vendure/core': vendure,
         '@vendure/dashboard': vendure,
         ioredis: IOREDIS_VERSION,
