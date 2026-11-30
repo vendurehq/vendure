@@ -17,6 +17,28 @@ const setGlobalHoveredId = (id: string | null) => {
     hoverListeners.forEach(listener => listener(id));
 };
 
+const devModeOutlineOffsets = {
+    item: 'outline-offset-2',
+    block: 'outline-offset-4',
+    page: 'outline-offset-8',
+} as const;
+
+/**
+ * @description
+ * The classes for the outline that dev mode draws around a hovered element. An outline
+ * follows the element's own `border-radius` and widens it by its offset, so the caller
+ * adds the radius of the element it wraps and the outline keeps that shape.
+ *
+ * @internal
+ */
+export function devModeOutlineClassName(active: boolean, offset: keyof typeof devModeOutlineOffsets) {
+    return cn(
+        'relative outline-2 transition-[outline-color] duration-fast ease-default',
+        devModeOutlineOffsets[offset],
+        active ? 'outline-dev-mode' : 'outline-transparent',
+    );
+}
+
 export interface LocationWrapperProps {
     children: React.ReactNode;
     identifier?: string;
@@ -76,23 +98,30 @@ export function LocationWrapper({ children, identifier }: Readonly<LocationWrapp
         return (
             <div
                 className={cn(
-                    `ring-2 transition-[box-shadow] duration-fast ease-default relative rounded-none`,
-                    isHovered || isPopoverOpen
-                        ? 'ring-dev-mode ring-offset-4 ring-offset-background'
-                        : 'ring-transparent ring-offset-0',
-                    isPageWrapper && (isHovered || isPopoverOpen) ? 'ring-offset-8' : '',
+                    // A form field matches its input (`rounded-xl`). Page blocks are cards
+                    // (`rounded-2xl`), and the page wrapper uses the same radius.
+                    identifier ? 'rounded-xl' : 'rounded-2xl',
+                    devModeOutlineClassName(
+                        isHovered || isPopoverOpen,
+                        identifier ? 'item' : isPageWrapper ? 'page' : 'block',
+                    ),
                 )}
                 onMouseEnter={handleMouseEnter}
                 onMouseLeave={handleMouseLeave}
             >
                 <div
-                    className={`absolute top-1 right-1 transition-[visibility] duration-fast ease-default z-10 ${isHovered || isPopoverOpen ? 'visible' : 'invisible'}`}
+                    className={`absolute top-0 end-0 transition-[visibility] duration-fast ease-default z-10 ${isHovered || isPopoverOpen ? 'visible' : 'invisible'}`}
                 >
                     <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
                         <PopoverTrigger
                             render={
                                 <DevModeButton
-                                    className={isPageWrapper ? '-top-8 -end-1 border-2' : '-top-4 -end-4'}
+                                    // A block's or a field's button sits inside its top-end corner. The
+                                    // page's top-end corner holds the page actions, so its button sits
+                                    // just above the outline.
+                                    className={
+                                        identifier ? 'top-0 end-0' : isPageWrapper ? '-top-9 -end-2.5 border-2' : 'top-2 end-2'
+                                    }
                                 />
                             }
                         />

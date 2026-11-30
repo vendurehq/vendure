@@ -4,6 +4,7 @@ import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { cn } from '@/vdb/lib/utils.js';
 import React, { useEffect, useState } from 'react';
 import { DevModeButton } from '../../framework/layout-engine/dev-mode-button.js';
+import { devModeOutlineClassName } from '../../framework/layout-engine/location-wrapper.js';
 
 // Singleton state for hover tracking
 let globalHoveredNavId: string | null = null;
@@ -63,22 +64,24 @@ export function NavItemWrapper({
     if (settings.devMode) {
         return (
             <div
-                className={cn(
-                    'ring-2 ring-transparent rounded-md transition-[box-shadow] duration-fast ease-default relative',
-                    isHovered || isPopoverOpen ? 'ring-dev-mode ring-offset-1 ring-offset-background' : '',
-                )}
+                // Matches the radius of a sidebar menu button.
+                className={cn('rounded-lg', devModeOutlineClassName(isHovered || isPopoverOpen, 'item'))}
                 onMouseEnter={handleMouseEnter}
                 onMouseLeave={handleMouseLeave}
             >
                 <div
                     className={cn(
-                        `absolute right-0 transition-[visibility] duration-fast ease-default z-10`,
+                        'absolute top-0 end-0 transition-[visibility] duration-fast ease-default z-10',
                         isHovered || isPopoverOpen ? 'visible' : 'invisible',
-                        offset ? 'right-[26px] top-[3px]' : 'right-[3px] top-0.5 ',
                     )}
                 >
                     <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
-                        <PopoverTrigger render={<DevModeButton className={`h-5 w-5 top-0 end-0`} />} />
+                        <PopoverTrigger
+                            render={
+                                // With `offset`, the button stays clear of the item's chevron.
+                                <DevModeButton className={cn('h-5 w-5', offset ? 'top-1.5 end-6.5' : 'top-1 end-1')} />
+                            }
+                        />
                         <PopoverContent className="w-48 p-3">
                             <div className="space-y-2">
                                 <div className="space-y-1">
