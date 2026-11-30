@@ -297,6 +297,7 @@ function CollectionListPage() {
                                     <Button
                                         size="icon"
                                         variant="ghost"
+                                        // eslint-disable-next-line button-repaint/no-restricted-syntax -- OSS-1678: the 40px click area of icon-xs takes the clicks of the row link
                                         className="h-6 w-6 p-0 shrink-0 text-muted-foreground"
                                         aria-label={isExpanded ? t`Collapse` : t`Expand`}
                                         onClick={row.getToggleExpandedHandler()}
@@ -422,7 +423,6 @@ function CollectionListPage() {
                                 <Button
                                     size="sm"
                                     variant="ghost"
-                                    className="h-7 text-muted-foreground"
                                     onClick={() => handleLoadMoreChildren(original._parentId)}
                                 >
                                     <Trans>
