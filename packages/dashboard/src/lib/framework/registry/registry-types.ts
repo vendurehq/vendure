@@ -15,7 +15,6 @@ import { DashboardFormComponent } from '@/vdb/framework/form-engine/form-engine-
 import { DocumentNode } from 'graphql';
 
 import { DataDisplayComponent } from '../component-registry/component-registry.js';
-import { DashboardAlertDefinition } from '../extension-api/types/alerts.js';
 import { DashboardCommandPaletteItemDefinition } from '../extension-api/types/command-palette.js';
 import { DataTableDisplayComponent } from '../extension-api/types/data-table.js';
 import { NavMenuConfig } from '../nav-menu/nav-menu-extensions.js';
@@ -30,7 +29,6 @@ export interface GlobalRegistryContents {
     dashboardWidgetRegistry: Map<string, DashboardWidgetDefinition>;
     excludedDashboardWidgets: Set<string>;
     dashboardWidgetFilterRegistry: Map<string, DashboardWidgetFilterDefinition>;
-    dashboardAlertRegistry: Map<string, DashboardAlertDefinition>;
     inputComponents: Map<string, DashboardFormComponent>;
     displayComponents: Map<string, DataDisplayComponent | DataTableDisplayComponent>;
     bulkActionsRegistry: Map<string, BulkAction[]>;

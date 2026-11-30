@@ -1764,8 +1764,8 @@ msgid "Total refund:"
 msgstr "Toplam iade:"
 
 #: src/lib/components/shared/alerts.tsx
-msgid "Notifications ({activeCount})"
-msgstr ""
+#~ msgid "Notifications ({activeCount})"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
@@ -4054,8 +4054,8 @@ msgid "Override"
 msgstr "Geçersiz kıl"
 
 #: src/lib/components/shared/alerts.tsx
-msgid "Notifications"
-msgstr ""
+#~ msgid "Notifications"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #: src/lib/components/shared/multi-select.tsx
@@ -5339,8 +5339,8 @@ msgid "Select next state"
 msgstr "Sonraki durumu seç"
 
 #: src/lib/components/shared/alerts.tsx
-msgid "No alerts"
-msgstr "Uyarı yok"
+#~ msgid "No alerts"
+#~ msgstr "Uyarı yok"
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #~ msgid "Moving {0} collection{1} into {2}"
@@ -6586,8 +6586,8 @@ msgstr "Teslimat #{0} oluşturuldu"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/alert/search-index-buffer-alert/search-index-buffer-alert.ts
-msgid "Running pending search index updates"
-msgstr "Bekleyen arama dizini güncellemeleri çalıştırılıyor"
+#~ msgid "Running pending search index updates"
+#~ msgstr "Bekleyen arama dizini güncellemeleri çalıştırılıyor"
 
 #: src/app/routes/_authenticated/_roles/roles.tsx
 msgid "This is a default Role and cannot be modified"
@@ -6665,8 +6665,8 @@ msgid "Copy ID"
 msgstr ""
 
 #: src/lib/components/shared/alerts.tsx
-msgid "Alerts"
-msgstr "Uyarılar"
+#~ msgid "Alerts"
+#~ msgstr "Uyarılar"
 
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 msgid "Option Values"
