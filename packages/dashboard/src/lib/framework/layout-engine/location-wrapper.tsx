@@ -112,10 +112,12 @@ export function LocationWrapper({ children, identifier }: Readonly<LocationWrapp
                 <div
                     className={cn(
                         'absolute transition-[visibility] duration-fast ease-default z-10',
-                        // The page's button sits in the page's top padding, 1px clear of the outline
-                        // and of the top bar. This box spans the gap down to the page, so the pointer
-                        // stays inside the wrapper on its way to the button.
-                        isPageWrapper && !identifier ? '-top-7.75 -end-2.5 h-7.75 w-5' : 'top-0 end-0',
+                        // The page's button sits above the outline at the page's start, in the top
+                        // padding, 1px clear of the outline and of the header bar. The buttons of the
+                        // page actions sit in the same padding, under the header bar's end. This box
+                        // spans the gap down to the page, so the pointer stays inside the wrapper on
+                        // its way to the button.
+                        isPageWrapper && !identifier ? '-top-7.75 -start-2.5 h-7.75 w-5' : 'top-0 end-0',
                         isHovered || isPopoverOpen ? 'visible' : 'invisible',
                     )}
                 >
@@ -125,10 +127,10 @@ export function LocationWrapper({ children, identifier }: Readonly<LocationWrapp
                                 <DevModeButton
                                     // A block's or a field's button is centred on its top-end corner, so it
                                     // stays clear of the controls in that corner, such as a table's menu.
-                                    // The page's top-end corner holds the page actions, so its button sits
-                                    // above the outline.
                                     className={
-                                        isPageWrapper && !identifier ? 'h-5 w-5 top-0 end-0' : '-top-3 -end-3'
+                                        isPageWrapper && !identifier
+                                            ? 'h-5 w-5 top-0 start-0'
+                                            : '-top-3 -end-3'
                                     }
                                 />
                             }

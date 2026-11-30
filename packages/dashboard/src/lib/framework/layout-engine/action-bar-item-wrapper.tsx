@@ -65,16 +65,16 @@ function DevModeActionBarWrapper({
         >
             <div
                 className={cn(
-                    // The page outline shows too, 6px above the item, so the button sits above it in
-                    // the page's top padding, at the item's start. The page's own button takes the
-                    // end. This box spans the gap down to the item, so the pointer stays inside the
+                    // Page actions sit in the header bar, which has no room around them, so the
+                    // button sits just below the header bar, at the item's start. This box spans the
+                    // gap from the item across the bar's border, so the pointer stays inside the
                     // wrapper on its way to the button.
-                    'absolute -top-7.75 start-0 h-7.75 w-5 transition-[visibility] duration-fast ease-default z-10',
+                    'absolute top-full start-0 h-7.5 w-5 transition-[visibility] duration-fast ease-default z-10',
                     isHovered || isPopoverOpen ? 'visible' : 'invisible',
                 )}
             >
                 <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
-                    <PopoverTrigger render={<DevModeButton className="h-5 w-5 top-0 start-0" />} />
+                    <PopoverTrigger render={<DevModeButton className="h-5 w-5 top-2.5 start-0" />} />
                     <PopoverContent className="w-40 p-2">
                         <div className="space-y-1.5">
                             {page.pageId && (
