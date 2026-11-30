@@ -108,7 +108,9 @@ export function OrderProcessDialog({ currentState }: Readonly<OrderProcessDialog
                                                             key={target}
                                                             tone={targetTone}
                                                             icon={false}
-                                                            className={cn(isTargetCurrent && 'font-semibold')}
+                                                            // A chip label is already medium, so the current
+                                                            // state steps up to bold to stand out
+                                                            className={cn(isTargetCurrent && 'font-bold')}
                                                         >
                                                             {getTranslatedOrderState(target)}
                                                         </StatusBadge>
