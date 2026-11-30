@@ -79,7 +79,12 @@ export function ShippingMethodSelector({
                             }
                         }}
                     >
-                        <RadioGroupItem value={method.id} id={radioId} className="mt-0.5 focus-visible:outline-none" />
+                        {/* The background of a choice card radio indicator */}
+                        <RadioGroupItem
+                            value={method.id}
+                            id={radioId}
+                            className="mt-0.5 bg-background focus-visible:outline-none dark:bg-background"
+                        />
                         <div className="flex min-w-0 flex-1 flex-col gap-2">
                             <ChoiceCardContent>
                                 <ChoiceCardTitle>
