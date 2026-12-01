@@ -858,24 +858,29 @@ function ProductVariantDetailPage() {
                                         </SelectContent>
                                     </Select>
                                     {!field.value && (
-                                        <Controller
-                                            control={form.control}
-                                            name="outOfStockThreshold"
-                                            render={({ field: thresholdField }) => (
-                                                <Input
-                                                    type="number"
-                                                    className="w-28 shrink-0"
-                                                    aria-label={t`Custom out-of-stock threshold`}
-                                                    name={thresholdField.name}
-                                                    ref={thresholdField.ref}
-                                                    onBlur={thresholdField.onBlur}
-                                                    value={thresholdField.value ?? ''}
-                                                    onChange={e =>
-                                                        thresholdField.onChange(e.target.valueAsNumber)
-                                                    }
-                                                />
-                                            )}
-                                        />
+                                        <div className="w-28 shrink-0">
+                                            <FormFieldWrapper
+                                                control={form.control}
+                                                name="outOfStockThreshold"
+                                                render={({ field: thresholdField }) => (
+                                                    <Input
+                                                        type="number"
+                                                        aria-label={t`Custom out-of-stock threshold`}
+                                                        name={thresholdField.name}
+                                                        ref={thresholdField.ref}
+                                                        onBlur={thresholdField.onBlur}
+                                                        value={thresholdField.value ?? ''}
+                                                        onChange={e =>
+                                                            thresholdField.onChange(
+                                                                Number.isNaN(e.target.valueAsNumber)
+                                                                    ? null
+                                                                    : e.target.valueAsNumber,
+                                                            )
+                                                        }
+                                                    />
+                                                )}
+                                            />
+                                        </div>
                                     )}
                                 </div>
                             )}

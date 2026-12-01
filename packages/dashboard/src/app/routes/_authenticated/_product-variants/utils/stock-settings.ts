@@ -51,7 +51,9 @@ export function resolveEffectiveStockSettings(input: EffectiveStockSettingsInput
         thresholdDisabled: input.useGlobalOutOfStockThreshold,
         effectiveThreshold: input.useGlobalOutOfStockThreshold
             ? (input.channelOutOfStockThreshold ?? undefined)
-            : (input.outOfStockThreshold ?? 0),
+            : Number.isFinite(input.outOfStockThreshold)
+              ? (input.outOfStockThreshold as number)
+              : 0,
     };
 }
 

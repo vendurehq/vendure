@@ -136,6 +136,19 @@ describe('effectiveThreshold', () => {
             }).effectiveThreshold,
         ).toBe(7);
     });
+
+    it('is 0 while the own threshold input is empty', () => {
+        for (const outOfStockThreshold of [null, Number.NaN]) {
+            expect(
+                resolveEffectiveStockSettings({
+                    ...base,
+                    outOfStockThreshold,
+                    useGlobalOutOfStockThreshold: false,
+                    channelOutOfStockThreshold: 3,
+                }).effectiveThreshold,
+            ).toBe(0);
+        }
+    });
 });
 
 describe('getSaleableStock', () => {
