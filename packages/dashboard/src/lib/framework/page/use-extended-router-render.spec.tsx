@@ -11,7 +11,7 @@ import {
 } from '@tanstack/react-router';
 import { act, StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Each test imports fresh instances of these modules, because
 // use-dashboard-extensions.js keeps the loaded state at module level.
@@ -71,6 +71,13 @@ describe('useExtendedRouter rendering', () => {
     let warn: ReturnType<typeof vi.spyOn>;
     let committedRouters: Set<AnyRouter>;
     let appRenders: boolean[];
+
+    // The first import transforms the whole module graph, the design system included. On a busy
+    // machine that takes longer than the 10s hook timeout, so it runs once here, with more time.
+    // Each test's import after vi.resetModules() then only runs the transformed modules again.
+    beforeAll(async () => {
+        await import('./use-extended-router.js');
+    }, 60_000);
 
     beforeEach(async () => {
         vi.resetModules();
