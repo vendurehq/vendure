@@ -70,27 +70,27 @@ function EntityLabel({
     return (
         <Tooltip>
             <TooltipTrigger render={<div className="flex items-center gap-3 w-full" />}>
-            <div
-                className={`w-8 h-8 ${rounded ? 'rounded-full' : 'rounded overflow-hidden'} bg-muted flex-shrink-0`}
-            >
-                {imageUrl ? (
-                    <img
-                        src={imageUrl + '?preset=thumb'}
-                        alt={title}
-                        className="w-full h-full object-cover"
-                    />
-                ) : (
-                    <PlaceholderIcon letter={placeholderLetter} rounded={rounded} />
-                )}
-            </div>
-            <div className="flex-1 min-w-0">
-                {/* Only the title truncates, so a long one cannot hide the badge. */}
-                <div className="flex items-baseline-last gap-2 font-medium">
-                    <span className="min-w-0 truncate">{title}</span>
-                    {statusIndicator}
+                <div
+                    className={`w-8 h-8 ${rounded ? 'rounded-full' : 'rounded overflow-hidden'} bg-muted flex-shrink-0`}
+                >
+                    {imageUrl ? (
+                        <img
+                            src={imageUrl + '?preset=thumb'}
+                            alt={title}
+                            className="w-full h-full object-cover"
+                        />
+                    ) : (
+                        <PlaceholderIcon letter={placeholderLetter} rounded={rounded} />
+                    )}
                 </div>
-                <div className="text-sm text-muted-foreground truncate">{subtitle}</div>
-            </div>
+                <div className="flex-1 min-w-0">
+                    {/* Only the title truncates, so a long one cannot hide the badge. */}
+                    <div className="flex items-baseline-last gap-2 font-medium">
+                        <span className="min-w-0 truncate">{title}</span>
+                        {statusIndicator}
+                    </div>
+                    <div className="text-sm text-muted-foreground truncate">{subtitle}</div>
+                </div>
             </TooltipTrigger>
             <TooltipContent>{tooltipText || `${title} (${subtitle})`}</TooltipContent>
         </Tooltip>
@@ -221,7 +221,9 @@ const createEntityConfigs = (i18n: any, getTranslatedOrderState: (state: string)
                 subtitle={`SKU: ${item.sku} • Stock: ${item.stockOnHand ?? 0}`}
                 imageUrl={item.featuredAsset?.preview || item.product.featuredAsset?.preview}
                 placeholderLetter="V"
-                statusIndicator={<EntityStatusBadge condition={!item.enabled} text={<Trans>Disabled</Trans>} />}
+                statusIndicator={
+                    <EntityStatusBadge condition={!item.enabled} text={<Trans>Disabled</Trans>} />
+                }
                 tooltipText={`${item.product.name} - ${item.name} (SKU: ${item.sku})`}
             />
         ),
@@ -254,7 +256,9 @@ const createEntityConfigs = (i18n: any, getTranslatedOrderState: (state: string)
                 subtitle={`${item.slug} • ${item.productVariantCount || 0} products`}
                 imageUrl={item.featuredAsset?.preview}
                 placeholderLetter="C"
-                statusIndicator={<EntityStatusBadge condition={item.isPrivate} text={<Trans>Private</Trans>} />}
+                statusIndicator={
+                    <EntityStatusBadge condition={item.isPrivate} text={<Trans>Private</Trans>} />
+                }
                 tooltipText={`${item.name} (${item.slug})`}
             />
         ),
@@ -284,7 +288,9 @@ const createEntityConfigs = (i18n: any, getTranslatedOrderState: (state: string)
                 subtitle={`${item.code} • ${item.valueList?.totalItems || 0} values`}
                 placeholderLetter="F"
                 rounded
-                statusIndicator={<EntityStatusBadge condition={item.isPrivate} text={<Trans>Private</Trans>} />}
+                statusIndicator={
+                    <EntityStatusBadge condition={item.isPrivate} text={<Trans>Private</Trans>} />
+                }
                 tooltipText={`${item.name} (${item.code})`}
             />
         ),
@@ -453,7 +459,9 @@ const createEntityConfigs = (i18n: any, getTranslatedOrderState: (state: string)
                 subtitle={`${item.code} • ${item.handler?.code}`}
                 placeholderLetter="P"
                 rounded
-                statusIndicator={<EntityStatusBadge condition={!item.enabled} text={<Trans>Disabled</Trans>} />}
+                statusIndicator={
+                    <EntityStatusBadge condition={!item.enabled} text={<Trans>Disabled</Trans>} />
+                }
                 tooltipText={`${item.name} (${item.code})`}
             />
         ),
@@ -544,7 +552,9 @@ const createEntityConfigs = (i18n: any, getTranslatedOrderState: (state: string)
                     subtitle={parts.join(' • ')}
                     placeholderLetter="PR"
                     rounded
-                    statusIndicator={<EntityStatusBadge condition={!item.enabled} text={<Trans>Disabled</Trans>} />}
+                    statusIndicator={
+                        <EntityStatusBadge condition={!item.enabled} text={<Trans>Disabled</Trans>} />
+                    }
                     tooltipText={item.couponCode ? `${item.name} (${item.couponCode})` : item.name}
                 />
             );
