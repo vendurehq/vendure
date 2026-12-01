@@ -60,7 +60,7 @@ export function NavUser() {
                             <NavUserIdentity user={user} />
                         </DropdownMenuTrigger>
                         <DropdownMenuContent
-                            className="w-(--anchor-width) min-w-56 rounded-lg"
+                            className="w-(--anchor-width) min-w-56"
                             side={isMobile ? 'bottom' : 'right'}
                             // Set by hand: the trigger sits at the foot of the sidebar, so the
                             // menu ends at the trigger and grows upward.
