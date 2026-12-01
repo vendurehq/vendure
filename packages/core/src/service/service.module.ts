@@ -26,6 +26,7 @@ import { LocaleStringHydrator } from './helpers/locale-string-hydrator/locale-st
 import { OrderCalculator } from './helpers/order-calculator/order-calculator';
 import { OrderMerger } from './helpers/order-merger/order-merger';
 import { OrderModifier } from './helpers/order-modifier/order-modifier';
+import { OrderPricingRunner } from './helpers/order-pricing/order-pricing-runner';
 import { OrderSplitter } from './helpers/order-splitter/order-splitter';
 import { OrderStateMachine } from './helpers/order-state-machine/order-state-machine';
 import { PasswordCipher } from './helpers/password-cipher/password-cipher';
@@ -134,6 +135,7 @@ const helpers = [
     TranslatableSaver,
     PasswordCipher,
     OrderCalculator,
+    OrderPricingRunner,
     OrderStateMachine,
     FulfillmentStateMachine,
     OrderMerger,

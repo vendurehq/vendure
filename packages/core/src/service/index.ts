@@ -16,6 +16,7 @@ export * from './helpers/locale-string-hydrator/locale-string-hydrator';
 export * from './helpers/order-calculator/order-calculator';
 export * from './helpers/order-calculator/prorate';
 export * from './helpers/order-pricing/order-price-snapshot';
+export * from './helpers/order-pricing/order-pricing-runner';
 export {
     createPricingWorkingCopy,
     isPricingWorkingCopy,
