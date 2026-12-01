@@ -169,6 +169,10 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
                 line,
                 provided?.lines.find(l => idsAreEqual(l.orderLineId, line.id))?.taxLines ??
                     groupRounded?.get(line),
+                // A gross-priced line keeps its gross and its net moves: the strategy's tax is inside
+                // the gross price. With group rounding this is decision (c), so subTotalWithTax and
+                // totalWithTax match v3.
+                !!(provided || groupRounded),
             ),
         );
         const shippingLines = (order.shippingLines ?? []).map(shippingLine =>
