@@ -499,12 +499,14 @@ export function PageActionBar({
             break;
         }
     }
-    let visibleMergedItems = mergedItems;
-    if (isMobile) {
-        visibleMergedItems = mergedItems.filter(
-            (item, index) => item.type === 'extension' || index === primaryItemIndex,
+    // Keep each item's index in mergedItems so that the fallback itemId and React key
+    // of an extension are the same on mobile and desktop.
+    const visibleMergedItems = mergedItems
+        .map((mergedItem, index) => ({ mergedItem, index }))
+        .filter(
+            ({ mergedItem, index }) =>
+                !isMobile || mergedItem.type === 'extension' || index === primaryItemIndex,
         );
-    }
 
     // When the page provides its own actions, the primary slot is taken (e.g. Update/Save),
     // so extension buttons are demoted and may not render as primary. Checks mergedItems
@@ -546,7 +548,7 @@ export function PageActionBar({
                             <React.Fragment key={`plain-${index}`}>{child}</React.Fragment>
                         ))}
                     {/* Merged ActionBarItem children (filtered on mobile) */}
-                    {visibleMergedItems.map((mergedItem, index) => renderMergedItem(mergedItem, index))}
+                    {visibleMergedItems.map(({ mergedItem, index }) => renderMergedItem(mergedItem, index))}
                     {actionBarDropdownItems.length > 0 && (
                         <PageActionBarDropdown items={actionBarDropdownItems} page={page} />
                     )}
