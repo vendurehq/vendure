@@ -16,7 +16,7 @@ import {
 import { LoadingState } from '@/vdb/components/ui/state-views.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
-import { Trans, useLingui } from '@lingui/react/macro';
+import { Plural, Trans, useLingui } from '@lingui/react/macro';
 
 import { getDetailQueryOptions } from '@/vdb/framework/page/use-detail-page.js';
 
@@ -162,9 +162,19 @@ export function AssignFacetValuesDialog({
                         <Trans>Edit facet values</Trans>
                     </DialogTitle>
                     <DialogDescription>
-                        <Trans>
-                            Add or remove facet values for {entityIds.length} {entityType}
-                        </Trans>
+                        {entityType === 'products' ? (
+                            <Plural
+                                value={entityIdsLength}
+                                one="Add or remove facet values for # product"
+                                other="Add or remove facet values for # products"
+                            />
+                        ) : (
+                            <Plural
+                                value={entityIdsLength}
+                                one="Add or remove facet values for # variant"
+                                other="Add or remove facet values for # variants"
+                            />
+                        )}
                     </DialogDescription>
                 </DialogHeader>
 
@@ -174,10 +184,7 @@ export function AssignFacetValuesDialog({
                         <div className="text-sm font-medium">
                             <Trans>Add facet value</Trans>
                         </div>
-                        <FacetValueSelector
-                            onValueSelect={handleFacetValueSelect}
-                            placeholder="Search facet values..."
-                        />
+                        <FacetValueSelector onValueSelect={handleFacetValueSelect} />
                     </div>
 
                     {/* Entities table */}
@@ -189,7 +196,11 @@ export function AssignFacetValuesDialog({
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead>
-                                            <Trans>{entityType === 'products' ? 'Product' : 'Variant'}</Trans>
+                                            {entityType === 'products' ? (
+                                                <Trans>Product</Trans>
+                                            ) : (
+                                                <Trans>Variant</Trans>
+                                            )}
                                         </TableHead>
                                         {entityType === 'variants' && (
                                             <TableHead>

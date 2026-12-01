@@ -1,5 +1,5 @@
 import { DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
-import { setupI18n } from '@lingui/core';
+import { i18n as globalI18n, setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
@@ -20,9 +20,16 @@ vi.mock('@/vdb/hooks/use-channel.js', () => ({
     }),
 }));
 
+const { toastError } = vi.hoisted(() => ({ toastError: vi.fn() }));
+vi.mock('@/vdb/components/ui/sonner.js', () => ({ toast: { error: toastError } }));
+
+const mutationFn = vi.fn(() => Promise.resolve({}));
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const i18n = setupI18n({ locale: 'en', messages: { en: {} } });
+// The toasts use `plural` from `@lingui/core/macro`, which reads the global instance
+globalI18n.loadAndActivate({ locale: 'en', messages: {} });
 
 let container: HTMLDivElement;
 let root: Root;
@@ -40,7 +47,7 @@ beforeEach(() => {
                         onOpenChange={() => undefined}
                         entityIds={['1']}
                         entityType="products"
-                        mutationFn={() => Promise.resolve({})}
+                        mutationFn={mutationFn}
                         buildInput={channelId => ({ channelId })}
                     />
                 </QueryClientProvider>
@@ -88,6 +95,28 @@ describe('AssignToChannelDialog', () => {
 
         expect(document.querySelector('button[aria-label^="Remove"]')?.getAttribute('aria-label')).toBe(
             'Remove Default channel',
+        );
+    });
+
+    // OSS-1803 — one entity reads in the singular, whatever noun the caller passes
+    it('describes one entity in the singular', () => {
+        expect(document.body.textContent).toContain('Select channels to assign 1 item to');
+    });
+
+    // OSS-1803 — the failure toast must not show the code of the default channel
+    it('names the default channel when assigning to it fails', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        mutationFn.mockRejectedValueOnce(new Error('nope'));
+        await search('default');
+        await act(async () => document.querySelector<HTMLElement>('[role="option"]')!.click());
+
+        const assign = Array.from(document.querySelectorAll('button')).find(b => b.textContent === 'Assign')!;
+        await act(async () => assign.click());
+
+        await vi.waitFor(() =>
+            expect(toastError).toHaveBeenCalledWith('Failed to assign 1 products to 1 channel', {
+                description: 'Default channel',
+            }),
         );
     });
 });

@@ -540,7 +540,7 @@ export function NavMain({ items: allItems }: Readonly<{ items: Array<NavMenuSect
             {/* Bottom sections - will be pushed to the bottom by CSS */}
             {bottomSections.length ? (
                 <SidebarGroup className="mt-auto">
-                    <SidebarGroupLabel>Administration</SidebarGroupLabel>
+                    <SidebarGroupLabel>{t`Administration`}</SidebarGroupLabel>
                     <SidebarMenu>
                         {bottomSections.map(item =>
                             renderSection(item, openBottomSectionId === item.id, handleBottomSectionToggle),
