@@ -1,11 +1,8 @@
 import { DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
-import { setupI18n } from '@lingui/core';
-import { I18nProvider } from '@lingui/react';
-import { act } from 'react';
-import { createRoot, Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { EffectivePermissionsAssignment, EffectivePermissionsPanel } from './effective-permissions-panel.js';
+import { renderWithProviders } from './permissions-spec-setup.js';
 
 vi.mock('@/vdb/hooks/use-channel.js', () => ({
     useChannel: () => ({
@@ -35,31 +32,9 @@ vi.mock('./role-permissions-display.js', () => ({
     ),
 }));
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
-const i18n = setupI18n({ locale: 'en', messages: { en: {} } });
-
-let container: HTMLDivElement;
-let root: Root;
-
-beforeEach(() => {
-    container = document.createElement('div');
-    document.body.appendChild(container);
-    root = createRoot(container);
-});
-
-afterEach(() => {
-    act(() => root.unmount());
-    container.remove();
-});
-
 function renderPanel(assignments: EffectivePermissionsAssignment[], channelId?: string) {
-    act(() =>
-        root.render(
-            <I18nProvider i18n={i18n}>
-                <EffectivePermissionsPanel assignments={assignments} channelId={channelId} />
-            </I18nProvider>,
-        ),
+    const container = renderWithProviders(
+        <EffectivePermissionsPanel assignments={assignments} channelId={channelId} />,
     );
     const text = (id: string) => container.querySelector(`[data-testid="${id}"]`)?.textContent;
     return { channels: text('channels'), roles: text('roles') };
