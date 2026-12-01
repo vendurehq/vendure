@@ -2,10 +2,13 @@ import { filterAsync } from '@vendure/common/lib/filter-async';
 import { AdjustmentType } from '@vendure/common/lib/generated-types';
 
 import { RequestContext } from '../../../api/common/request-context';
+import { roundMoney } from '../../../common/round-money';
+import { grossPriceOf, netPriceOf } from '../../../common/tax-utils';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { ShippingCalculationResult } from '../../../config/shipping-method/shipping-calculator';
 import { Order } from '../../../entity/order/order.entity';
+import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Promotion } from '../../../entity/promotion/promotion.entity';
 import { ShippingMethodService } from '../../services/shipping-method.service';
 import { prorate } from '../order-calculator/prorate';
@@ -32,6 +35,36 @@ export interface OrderPricingStepDeps {
      * so the v4 snapshot can check that the shares add up to it (I6).
      */
     onOrderLevelDiscount?: (adjustmentSource: string, amount: number) => void;
+    /**
+     * v4 (RFC OSS-1571 9b, #5947): convert every promotion amount to the line's tax basis and
+     * round it once. v3 does both for quoted lines only (`OrderLine.getAdjustmentAmount`).
+     */
+    convertEveryPromotionAmount?: boolean;
+}
+
+/**
+ * @description
+ * A promotion amount in the Channel's tax basis, converted to the line's tax basis and rounded
+ * once on the line total. Unlike `OrderLine.getAdjustmentAmount`, this applies to every line,
+ * not only to quoted ones (RFC OSS-1571 9b, #5947).
+ */
+export function promotionAmountInLineBasis(line: OrderLine, amount: number, includesTax: boolean): number {
+    if (includesTax === line.listPriceIncludesTax) {
+        return roundMoney(amount);
+    }
+    // Promotions run while absolute tax amounts are detached, so the conversion uses the rate.
+    return roundMoney(includesTax ? netPriceOf(amount, line.taxRate) : grossPriceOf(amount, line.taxRate));
+}
+
+function adjustmentAmount(
+    deps: OrderPricingStepDeps,
+    line: OrderLine,
+    amount: number,
+    includesTax: boolean,
+): number {
+    return deps.convertEveryPromotionAmount
+        ? promotionAmountInLineBasis(line, amount, includesTax)
+        : line.getAdjustmentAmount(amount, includesTax);
 }
 
 export async function applyPromotions(
@@ -78,7 +111,7 @@ export async function applyOrderItemPromotions(
                 if (adjustment) {
                     line.addAdjustment({
                         ...adjustment,
-                        amount: line.getAdjustmentAmount(adjustment.amount, ctx.channel.pricesIncludeTax),
+                        amount: adjustmentAmount(deps, line, adjustment.amount, ctx.channel.pricesIncludeTax),
                     });
                     deps.recalculateTotals(order);
                 }
@@ -130,7 +163,9 @@ export async function applyOrderPromotions(
                     );
                     const distribution = prorate(weights, amount);
                     order.lines.forEach((line, i) => {
-                        const shareOfAmount = line.getAdjustmentAmount(
+                        const shareOfAmount = adjustmentAmount(
+                            deps,
+                            line,
                             distribution[i],
                             ctx.channel.pricesIncludeTax,
                         );

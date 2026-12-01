@@ -83,6 +83,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
             shippingMethodService: injector.get(ShippingMethodService),
             shippingCalculator: injector.get(ShippingCalculator),
             recalculateTotals: order => this.recalculateTotals(order),
+            convertEveryPromotionAmount: true,
         };
     }
 
