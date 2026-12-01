@@ -21,7 +21,12 @@ import {
     surchargePriceValues,
     v3OrderTotals,
 } from './price-arithmetic';
-import { V3OrderLine, V3ShippingLine, V3Surcharge } from './price-arithmetic.v3-reference';
+import {
+    v3CalculateOrderTotals,
+    V3OrderLine,
+    V3ShippingLine,
+    V3Surcharge,
+} from './price-arithmetic.v3-reference';
 
 const adj = (type: AdjustmentType, amount: number, source = `PROMOTION:${type}`): Adjustment => ({
     adjustmentSource: source,
@@ -115,9 +120,9 @@ describe('price-arithmetic', () => {
         await ensureConfigLoaded();
     });
 
-    it("stores the unit price of a tax-inclusive line with today's formula (RFC 6.1, 10.49 case)", () => {
-        // 13 / 1.24 = 10.48..., so 10 units are 104.8, which rounds to 105. 105 / 10 rounds to 11,
-        // but the unit price is 10.
+    it('prices a tax-inclusive unit and line separately, so the unit price is not the line price / quantity', () => {
+        // 13 / 1.24 = 10.48..., so the unit price rounds to 10, while 10 units are 104.8, which
+        // rounds to 105.
         const line = new OrderLine({
             listPrice: 13,
             listPriceIncludesTax: true,
@@ -154,6 +159,23 @@ describe('price-arithmetic', () => {
                 v3.unitPriceWithTaxChangeSinceAdded,
             );
         }
+    });
+
+    // The one deliberate change from the v3 getters: v3 divided distributed and other adjustments
+    // by Math.max(undefined, quantity), which is NaN, on a line without orderPlacedQuantity.
+    it('spreads distributed adjustments over the quantity of a line without orderPlacedQuantity', () => {
+        const input = {
+            listPrice: 1154,
+            listPriceIncludesTax: false,
+            initialListPrice: 1154,
+            quantity: 3,
+            adjustments: [adj(AdjustmentType.DISTRIBUTED_ORDER_PROMOTION, -333)],
+            taxLines: rateLines(19),
+        };
+        const values = orderLinePriceValues(new OrderLine(input));
+        expect(values).toEqual(orderLinePriceValues(new OrderLine({ ...input, orderPlacedQuantity: 0 })));
+        expect(values.proratedLinePrice).toBe(1154 * 3 - 333);
+        expect(new V3OrderLine(input).proratedLinePrice).toBeNaN();
     });
 
     it('matches the v3 ShippingLine and Surcharge getters', () => {
@@ -207,15 +229,13 @@ describe('price-arithmetic', () => {
                     new Surcharge({ listPrice: -333, listPriceIncludesTax: false, taxLines: rateLines(10) }),
                 ],
             });
-            // The strategy reads the parts' getters, so it runs over the v3 copies.
-            const v3Order = new Order({
+            const v3Totals = v3CalculateOrderTotals({
                 lines: order.lines.map(l => new V3OrderLine(l)),
                 shippingLines: order.shippingLines.map(l => new V3ShippingLine(l)),
                 surcharges: order.surcharges.map(l => new V3Surcharge(l)),
             });
-            expect(v3OrderTotals(order)).toEqual(
-                new DefaultOrderTaxCalculationStrategy().calculateOrderTotals(v3Order),
-            );
+            expect(v3OrderTotals(order)).toEqual(v3Totals);
+            expect(new DefaultOrderTaxCalculationStrategy().calculateOrderTotals(order)).toEqual(v3Totals);
         }
     });
 });

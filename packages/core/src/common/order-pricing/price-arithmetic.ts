@@ -5,13 +5,9 @@ import { roundMoney } from '../round-money';
 import { applyTaxShare, convertTaxBasis, getTaxShare, grossPriceOf, netPriceOf } from '../tax-utils';
 
 /**
- * @description
- * The pricing inputs of an order line. `OrderLine` has this shape, so an entity, a working
- * copy or a plain object can be passed.
- *
- * These functions hold the arithmetic that the `OrderLine`, `ShippingLine` and `Surcharge`
- * getters run on read in v3. In v4 the default pricing pipeline calls them once, and the
- * results are stored (RFC OSS-1571, 6.1 and 6.2).
+ * The pricing inputs of an order line. `OrderLine` has this shape, so an entity or a plain
+ * object can be passed. The functions in this file hold the price arithmetic of `OrderLine`,
+ * `ShippingLine`, `Surcharge` and the default order totals; the entity getters call them.
  */
 export interface OrderLinePricingInput {
     listPrice: number;
@@ -105,8 +101,17 @@ export function lineWithTaxBasis(line: OrderLinePricingInput, amount: number, wi
 }
 
 /**
- * The quantity an adjustment's line-total amount is spread over. Item promotions follow the
- * current quantity, distributed and other adjustments the larger of the placed and current one.
+ * The quantity that `adjustment.amount` (a line total) should be divided by to get a correct
+ * per-unit share. `PROMOTION` adjustments are recomputed against the current `quantity` on every
+ * recalculation, so that is their basis. The exception is a modification which freezes the
+ * Promotions (see `PromotionFreezeStrategy`): the line keeps its amount, so units added by the
+ * modification share the discount of the units that were paid for, and the line is discounted by
+ * the same total as before. Other types (`DISTRIBUTED_ORDER_PROMOTION`, `OTHER`) are a per-line
+ * share of an order-level amount that is redistributed by weight on every recalculation, so their
+ * basis is pinned to `orderPlacedQuantity` - otherwise a partially cancelled/refunded line's
+ * surviving units could absorb a bigger share than they're due. See #5127 for the full reasoning.
+ *
+ * A line without `orderPlacedQuantity` uses its `quantity`.
  */
 export function quantityBasisFor(line: OrderLinePricingInput, adjustment: Adjustment): number {
     const basis = (() => {
@@ -119,11 +124,14 @@ export function quantityBasisFor(line: OrderLinePricingInput, adjustment: Adjust
                 return Math.max(line.orderPlacedQuantity ?? 0, line.quantity);
         }
     })();
+    // An empty line has no units to divide across; every caller discards the result in that
+    // case, and 1 keeps a future caller that forgets from producing NaN (cf. #5101).
     return basis === 0 ? 1 : basis;
 }
 
 /**
- * The v3 `OrderLine.getPrice()` arithmetic.
+ * The price of `quantity` units of the line, net or gross, with no adjustments, the `PROMOTION`
+ * adjustments, or all of them. A line with a quote is priced from the quote, scaled to `quantity`.
  */
 export function orderLinePrice(
     line: OrderLinePricingInput,
@@ -145,6 +153,7 @@ export function orderLinePrice(
             }
         }
     }
+    // Rescaled promotions are rounded to whole units, so they can exceed the scaled quote.
     const total = quoted ? Math.max(0, amount + adjustmentTotal) : amount + adjustmentTotal;
     const roundingQuantity = quoted ? 1 : quantity;
     const listPriceBasis = !!line.listPriceIncludesTax;
@@ -152,6 +161,8 @@ export function orderLinePrice(
     if (taxShare == null) {
         return roundMoney(lineWithTaxBasis(line, total, withTax), roundingQuantity);
     }
+    // With absolute tax amounts, the tax is that amount's share of this exact total, rounded
+    // once. On the prorated line total it is exactly the stored amount.
     return applyTaxShare(roundMoney(total, roundingQuantity), taxShare, withTax);
 }
 
@@ -175,10 +186,16 @@ export function orderLinePriceValues(line: OrderLinePricingInput): OrderLinePric
 }
 
 /**
- * The v3 `OrderLine.discounts` arithmetic: adjustments grouped by source.
+ * The line's adjustments as discounts, net and gross.
  */
 export function orderLineDiscounts(line: OrderLinePricingInput): Discount[] {
+    // Group discounts together, so that it does not list a new
+    // discount row for each item in the line
     const groupedDiscounts = new Map<string, Discount>();
+    // See `quantityBasisFor()` for the quantity basis used per adjustment type. A
+    // quantity of 0 (e.g. a fully-cancelled line added by an OrderModification, which keeps
+    // `orderPlacedQuantity` at 0 too, per #5097) has no units left to hold a discount,
+    // regardless of what the stored adjustment amount is.
     for (const adjustment of line.adjustments ?? []) {
         const discountGroup = groupedDiscounts.get(adjustment.adjustmentSource);
         const lineAdjustmentAmount =
@@ -242,8 +259,8 @@ function shippingAdjustmentsTotal(line: ShippingLinePricingInput): number {
 }
 
 /**
- * The v3 `ShippingLine` getters. Note that `price` is not rounded when the list price includes
- * tax and no tax amounts are stored: v3 returns the unrounded net value.
+ * The prices of a shipping line. `price` is not rounded when the list price includes tax and no
+ * tax amounts are stored: it is the unrounded net value.
  */
 export function shippingLinePriceValues(line: ShippingLinePricingInput): ShippingLinePriceValues {
     const discounted = line.listPrice + shippingAdjustmentsTotal(line);
@@ -326,8 +343,9 @@ export interface V3OrderTotals {
 }
 
 /**
- * The v3 `DefaultOrderTaxCalculationStrategy.calculateOrderTotals()` arithmetic. Surcharges count
- * towards `subTotal`, as in v3.
+ * The order totals of `DefaultOrderTaxCalculationStrategy.calculateOrderTotals()`: the prorated
+ * line prices and the surcharges make up `subTotal`, and the discounted shipping prices make up
+ * `shipping`.
  */
 export function v3OrderTotals(order: OrderTotalsInput): V3OrderTotals {
     let subTotal = 0;

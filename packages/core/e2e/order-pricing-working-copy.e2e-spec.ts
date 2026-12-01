@@ -3,6 +3,7 @@ import { omit } from '@vendure/common/lib/omit';
 import {
     createPricingWorkingCopy,
     isPricingWorkingCopy,
+    mergeConfig,
     Order,
     OrderLine,
     OrderService,
@@ -12,6 +13,14 @@ import {
     Surcharge,
     TransactionalConnection,
 } from '@vendure/core';
+// The relation lists are internal.
+import {
+    LINE_RELATIONS_DROPPED,
+    LINE_RELATIONS_KEPT_BY_REFERENCE,
+    ORDER_RELATIONS_SKIPPED,
+    SHIPPING_LINE_RELATIONS_SKIPPED,
+    SURCHARGE_RELATIONS_SKIPPED,
+} from '@vendure/core/dist/service/helpers/order-pricing/order-pricing-working-copy';
 import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -22,12 +31,20 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-conf
 import { addItemToOrderDocument, setShippingMethodDocument } from './graphql/shop-definitions';
 
 /**
- * Spike A (OSS-1605), RFC OSS-1571 6.2: "The working copy is marked, and the save paths reject
- * it." Each test tries one way of persisting the working copy or one of its parts, and checks that
- * it throws and that the persisted rows are unchanged.
+ * The working copy is marked, and the save paths reject it. Each save test tries one way of
+ * persisting the working copy or one of its parts, and checks that it throws and that the
+ * persisted rows are unchanged.
  */
 describe('Order pricing working copy', () => {
-    const { server, shopClient } = createTestEnvironment(testConfig());
+    const { server, shopClient } = createTestEnvironment(
+        mergeConfig(testConfig(), {
+            customFields: {
+                Order: [{ name: 'giftMessage', type: 'string' }],
+                OrderLine: [{ name: 'engraving', type: 'string' }],
+                ShippingLine: [{ name: 'deliveryNote', type: 'string' }],
+            },
+        }),
+    );
     let connection: TransactionalConnection;
     let ctx: RequestContext;
     let order: Order;
@@ -117,11 +134,43 @@ describe('Order pricing working copy', () => {
         expect(copy.lines[0].productVariant).toBe(order.lines[0].productVariant);
         expect(copy.lines[0]).not.toBe(order.lines[0]);
         expect(copy.lines[0].adjustments).not.toBe(order.lines[0].adjustments);
+        expect(order.lines[0].customFields).toBeDefined();
+        expect(copy.lines[0].customFields).not.toBe(order.lines[0].customFields);
+        expect(copy.lines[0].customFields).toEqual(order.lines[0].customFields);
+        expect(copy.customFields).not.toBe(order.customFields);
+        expect(copy.shippingLines[0].customFields).not.toBe(order.shippingLines[0].customFields);
         expect((copy as any).payments).toBeUndefined();
         expect((copy.lines[0] as any).order).toBeUndefined();
         // Changing the copy leaves the persisted entity alone
         copy.lines[0].adjustments.push({} as any);
         expect(order.lines[0].adjustments.length).not.toBe(copy.lines[0].adjustments.length);
+        (copy.lines[0].customFields as any).engraving = 'changed';
+        expect((order.lines[0].customFields as any).engraving).not.toBe('changed');
+    });
+
+    it('skips or handles every relation of the copied entities', () => {
+        const relationsOf = (entity: any) =>
+            connection.rawConnection
+                .getMetadata(entity)
+                .relations.filter(relation => !relation.embeddedMetadata)
+                .map(relation => relation.propertyName)
+                .sort();
+        const notIn = (names: string[], ...sets: Array<Set<string>>) =>
+            names.filter(name => !sets.some(set => set.has(name)));
+        expect(notIn(relationsOf(Order), ORDER_RELATIONS_SKIPPED)).toEqual([]);
+        expect(
+            notIn(relationsOf(OrderLine), LINE_RELATIONS_DROPPED, LINE_RELATIONS_KEPT_BY_REFERENCE),
+        ).toEqual([]);
+        expect(notIn(relationsOf(ShippingLine), SHIPPING_LINE_RELATIONS_SKIPPED)).toEqual([]);
+        expect(notIn(relationsOf(Surcharge), SURCHARGE_RELATIONS_SKIPPED)).toEqual([]);
+    });
+
+    // TypeORM calls beforeUpdate only for changed columns, so an unchanged copy isn't refused.
+    // This records that the save writes nothing.
+    it('writes nothing when an unchanged copy is saved', async () => {
+        const before = await persistedState();
+        await connection.getRepository(ctx, Order).save(createPricingWorkingCopy(order), { reload: false });
+        expect(await persistedState()).toBe(before);
     });
 
     const savePaths: Array<[string, (copy: Order) => Promise<unknown>]> = [
