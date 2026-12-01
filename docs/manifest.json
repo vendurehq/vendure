@@ -694,7 +694,7 @@
           "title": "Deployment",
           "slug": "deployment",
           "file": "docs/guides/extending-the-dashboard/deployment/index.mdx",
-          "lastModified": "2026-11-06T13:48:45Z"
+          "lastModified": "2026-12-01T14:25:39+01:00"
         },
         {
           "title": "Tech Stack",
@@ -5385,7 +5385,7 @@
                   "title": "VendureDashboardPlugin",
                   "slug": "vendure-dashboard-plugin",
                   "file": "docs/reference/dashboard/vite-plugin/vendure-dashboard-plugin.mdx",
-                  "lastModified": "2026-11-17T15:49:22Z"
+                  "lastModified": "2026-12-01T14:25:39+01:00"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
