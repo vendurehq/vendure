@@ -8,8 +8,8 @@ import { useDynamicTranslations } from '@/vdb/hooks/use-dynamic-translations.js'
 import { orderStateDictionary } from '@/vdb/utils/state-type.js';
 import { useLingui } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
-import { ChevronDown, ChevronUp, CircleSlashIcon, TruckIcon } from 'lucide-react';
-import React, { useMemo, useState } from 'react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
+import { useMemo, useState } from 'react';
 
 type CustomerCellData = {
     customer: {
@@ -30,14 +30,6 @@ export const CustomerCell: DataTableCellComponent<CustomerCellData> = ({ row }) 
             {value.firstName} {value.lastName}
         </Link>
     );
-};
-
-// States whose shape says more than the tone icon. Every other state takes the icon of its tone.
-const orderStateIcons: Record<string, React.ReactNode> = {
-    PartiallyShipped: <TruckIcon />,
-    Shipped: <TruckIcon />,
-    PartiallyDelivered: <TruckIcon />,
-    Cancelled: <CircleSlashIcon />,
 };
 
 /**
@@ -62,7 +54,11 @@ export const OrderCodeCell: DataTableCellComponent<{ id: string; code: string }>
 export function OrderStateLabel({ state }: Readonly<{ state: string }>) {
     const { getTranslatedOrderState } = useDynamicTranslations();
     return (
-        <StatusBadge appearance="icon" tone={orderStateDictionary.toneFor(state)} icon={orderStateIcons[state]}>
+        <StatusBadge
+            appearance="icon"
+            tone={orderStateDictionary.toneFor(state)}
+            icon={orderStateDictionary.iconFor(state)}
+        >
             {getTranslatedOrderState(state)}
         </StatusBadge>
     );

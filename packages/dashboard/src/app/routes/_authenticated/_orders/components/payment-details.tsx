@@ -167,6 +167,7 @@ export function PaymentDetails({ payment, currencyCode, onSuccess }: Readonly<Pa
                         ? t`Cancel payment`
                         : t`Transition to ${getTranslatedPaymentState(state)}`,
                 tone: orderStateDictionary.toneFor(state),
+                icon: orderStateDictionary.iconFor(state),
                 destructive: isDestructiveTransition(state),
                 onClick: () => handlePaymentStateTransition(state),
                 disabled: transitionPaymentMutation.isPending || cancelPaymentMutation.isPending,

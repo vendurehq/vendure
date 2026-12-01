@@ -1401,6 +1401,10 @@ msgstr ""
 msgid "Set up shipping"
 msgstr ""
 
+#: src/lib/components/shared/entity-assets.tsx
+msgid "No assets"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Billing address set for order"
 msgstr "Buyurtma uchun hisob-kitob manzili o'rnatildi"
@@ -2834,8 +2838,8 @@ msgstr "Yetkazib berish usulini sinash"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
-msgid "Facet Values"
-msgstr "Faset qiymatlari"
+#~ msgid "Facet Values"
+#~ msgstr "Faset qiymatlari"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Successfully updated asset"
@@ -3325,7 +3329,6 @@ msgid "Cancel Job"
 msgstr "Ishni bekor qilish"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
-#: src/lib/components/shared/entity-assets.tsx
 msgid "No assets yet"
 msgstr ""
 
@@ -4637,7 +4640,9 @@ msgid "Not found"
 msgstr "Topilmadi"
 
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products.tsx
 #: src/lib/components/shared/assigned-facet-values.tsx
 msgid "Facet values"
@@ -8365,8 +8370,8 @@ msgid "The token is used to specify the channel when making API requests."
 msgstr "Token API so'rovlarini yuborishda kanalni belgilash uchun ishlatiladi."
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
-msgid "No addresses found"
-msgstr "Manzillar topilmadi"
+#~ msgid "No addresses found"
+#~ msgstr "Manzillar topilmadi"
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Fulfillment ID"

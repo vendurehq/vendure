@@ -122,7 +122,12 @@ function DraftOrderPage() {
         },
     });
 
-    const { data: eligibleShippingMethods } = useQuery({
+    const {
+        data: eligibleShippingMethods,
+        isLoading: isLoadingShippingMethods,
+        error: shippingMethodsError,
+        refetch: refetchShippingMethods,
+    } = useQuery({
         queryKey: ['eligibleShippingMethods', entity?.id],
         queryFn: () => api.query(draftOrderEligibleShippingMethodsDocument, { orderId: entity?.id ?? '' }),
         enabled: !!entity?.shippingAddress?.streetLine1,
@@ -453,6 +458,9 @@ function DraftOrderPage() {
                         eligibleShippingMethods={
                             eligibleShippingMethods?.eligibleShippingMethodsForDraftOrder ?? []
                         }
+                        isLoadingShippingMethods={isLoadingShippingMethods}
+                        shippingMethodsError={shippingMethodsError}
+                        onRetryShippingMethods={() => void refetchShippingMethods()}
                         onSetShippingMethod={e =>
                             setShippingMethodForDraftOrder({
                                 orderId: entity.id,

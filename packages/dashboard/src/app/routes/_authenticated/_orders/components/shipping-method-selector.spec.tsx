@@ -42,7 +42,9 @@ const courier = {
 let container: HTMLDivElement;
 let root: Root;
 
-function render(props: { selectedShippingMethodId?: string; selectedShippingOptionCode?: string }) {
+function render(
+    props: Partial<Omit<React.ComponentProps<typeof ShippingMethodSelector>, 'onSelect' | 'currencyCode'>>,
+) {
     const onSelect = vi.fn();
     act(() => {
         root.render(
@@ -124,5 +126,57 @@ describe('ShippingMethodSelector', () => {
         act(() => radio('Evening').click());
         expect(onSelect).toHaveBeenCalledTimes(1);
         expect(onSelect).toHaveBeenCalledWith({ shippingMethodId: '2', shippingOptionCode: 'evening' });
+    });
+});
+
+// OSS-1735 — the empty text shows only after the request returned no methods
+describe('ShippingMethodSelector request states', () => {
+    beforeEach(() => {
+        container = document.createElement('div');
+        document.body.appendChild(container);
+        root = createRoot(container);
+    });
+
+    afterEach(() => {
+        act(() => root.unmount());
+        container.remove();
+    });
+
+    it('shows method card skeletons, not the empty text, while the request runs', () => {
+        render({ eligibleShippingMethods: [], isLoading: true });
+        expect(container.querySelector('[data-slot="loading-state"]')).not.toBeNull();
+        expect(container.querySelectorAll('[data-skeleton="shipping-method-card"]')).toHaveLength(2);
+        expect(container.textContent).not.toContain('No shipping methods available');
+    });
+
+    it('shows the empty text when the request returned no methods', () => {
+        render({ eligibleShippingMethods: [], isLoading: false });
+        expect(container.querySelector('[data-slot="loading-state"]')).toBeNull();
+        expect(container.textContent).toContain('No shipping methods available');
+    });
+
+    it('shows the methods when the request returned some', () => {
+        render({ isLoading: false });
+        expect(container.querySelector('[data-slot="loading-state"]')).toBeNull();
+        expect(container.querySelectorAll('[data-slot="shipping-method-card"]')).toHaveLength(2);
+        expect(container.textContent).not.toContain('No shipping methods available');
+    });
+
+    it('keeps the methods on screen while they refetch', () => {
+        render({ isLoading: true });
+        expect(container.querySelector('[data-slot="loading-state"]')).toBeNull();
+        expect(container.querySelectorAll('[data-slot="shipping-method-card"]')).toHaveLength(2);
+    });
+
+    it('shows an error with a retry when the request failed', () => {
+        const onRetry = vi.fn();
+        render({ eligibleShippingMethods: [], error: new Error('failed'), onRetry });
+        expect(container.querySelector('[role="alert"]')).not.toBeNull();
+        expect(container.textContent).not.toContain('No shipping methods available');
+        const retry = Array.from(container.querySelectorAll('button')).find(b =>
+            b.textContent?.includes('Try again'),
+        );
+        act(() => retry?.click());
+        expect(onRetry).toHaveBeenCalledTimes(1);
     });
 });

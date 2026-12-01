@@ -11,5 +11,7 @@ export type { LoadingStateProps } from '@vendure-io/ui/components/molecules/stat
 
 export function LoadingState({ loadingLabel, ...props }: Readonly<LoadingStateProps>) {
     const { t } = useLingui();
-    return <BaseLoadingState loadingLabel={loadingLabel ?? t`Loading…`} {...props} />;
+    // The base always renders the hidden text. With a visible label it stays empty, so the
+    // live region reads the label once instead of "Loading…" and then the label.
+    return <BaseLoadingState loadingLabel={loadingLabel ?? (props.label ? '' : t`Loading…`)} {...props} />;
 }
