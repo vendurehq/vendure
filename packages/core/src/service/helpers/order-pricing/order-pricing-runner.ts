@@ -221,5 +221,5 @@ export function orderPricingFingerprint(
         shippingSelectionChanged: run.shippingSelectionChanged ?? false,
         promotions: (run.promotions ?? []).map(p => [id(p.id), p.updatedAt?.valueOf() ?? null]),
     };
-    return createHash('sha1').update(JSON.stringify(intent)).digest('hex');
+    return createHash('sha256').update(JSON.stringify(intent)).digest('hex');
 }
