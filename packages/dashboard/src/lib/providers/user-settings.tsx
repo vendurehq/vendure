@@ -91,8 +91,8 @@ export interface UserSettingsContextType {
     /**
      * @description
      * Changes whenever the settings are initialized from the server, including after a late
-     * successful read that follows a failed one. Unlike `settingsReady` it is not a one-way flag,
-     * so consumers can re-seed their state from the stored value when it changes.
+     * successful read that follows a failed one. `settingsReady` stays true in that case, so
+     * consumers which seed their state from the settings re-seed it when this value changes.
      */
     settingsInitializedAt: number;
     settings: UserSettings;
@@ -442,7 +442,7 @@ export const UserSettingsProvider: React.FC<UserSettingsProviderProps> = ({ quer
 };
 
 function logSettingsStoreWarning() {
-     
+    // eslint-disable-next-line no-console
     console.warn(
         [
             `User settings could not be fetched from the Vendure server.`,
