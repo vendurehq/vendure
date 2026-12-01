@@ -87,6 +87,12 @@ describe('sizeListColumns', () => {
         columns.forEach((column, i) => expect(column).toBe(own[i]));
     });
 
+    it('gives a state its badge width and never makes it the main column', () => {
+        const columns = sizeListColumns([field('state', 'String'), field('code', 'String')], {});
+        expect(meta(columns, 'state').width).toBe('10rem');
+        expect(meta(columns, 'code').width).toBe('100%');
+    });
+
     it('makes a code the main column when no name comes before it', () => {
         const columns = sizeListColumns(
             [field('id', 'ID'), field('code', 'String'), field('token', 'String')],

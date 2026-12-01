@@ -14,6 +14,8 @@ const IDENTIFIER_WIDTH = '12rem';
 /** A SKU or a token: shows its start, which tells one from another. */
 const SHORT_IDENTIFIER_WIDTH = '9rem';
 const SHORT_IDENTIFIER_FIELD_NAMES = new Set(['sku', 'token']);
+/** A state, shown as a badge: "Payment authorized", "Partially delivered". */
+const STATE_WIDTH = '10rem';
 /** A text column next to the main column: a name part, a phone number, a list of chips. */
 const TEXT_WIDTH = '7rem';
 /** The narrowest the main column gets. */
@@ -46,6 +48,7 @@ function widthForField(fieldInfo: FieldInfo | undefined): string | undefined {
         case 'DateTime':
             return '11rem';
     }
+    if (fieldInfo.type === 'String' && fieldInfo.name === 'state') return STATE_WIDTH;
     if (fieldInfo.type === 'String' && SHORT_IDENTIFIER_FIELD_NAMES.has(fieldInfo.name)) {
         return SHORT_IDENTIFIER_WIDTH;
     }
@@ -53,9 +56,11 @@ function widthForField(fieldInfo: FieldInfo | undefined): string | undefined {
     return undefined;
 }
 
-/** A column that can be the main column: a text column, which includes a code. */
+/** A column that can be the main column: a text column, which includes a code, but not a state. */
 function isTextField(fieldInfo: FieldInfo | undefined): boolean {
-    return !fieldInfo || (fieldInfo.type === 'String' && !fieldInfo.list);
+    if (!fieldInfo) return true;
+    if (fieldInfo.type !== 'String' || fieldInfo.list) return false;
+    return widthForField(fieldInfo) == null || IDENTIFIER_FIELD_NAMES.has(fieldInfo.name);
 }
 
 type ColumnMeta = DataTableColumnMeta & { fieldInfo?: FieldInfo };

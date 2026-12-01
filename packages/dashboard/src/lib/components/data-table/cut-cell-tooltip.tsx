@@ -25,7 +25,12 @@ function isCut(cell: HTMLElement): boolean {
         const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
         for (let node = walker.nextNode(); node; node = walker.nextNode()) {
             const parent = node.parentElement;
-            if (!node.textContent?.trim() || !parent?.checkVisibility({ visibilityProperty: true })) continue;
+            if (
+                !node.textContent?.trim() ||
+                parent?.checkVisibility?.({ visibilityProperty: true }) === false
+            ) {
+                continue;
+            }
             range.selectNodeContents(node);
             const text = range.getBoundingClientRect();
             if (text.width > 0 && (rtl ? text.left < end - 0.5 : text.right > end + 0.5)) return true;
@@ -55,7 +60,8 @@ export function CutCellTooltip({ children }: Readonly<{ children: React.ReactNod
     React.useEffect(() => () => clearTimeout(timer.current), []);
 
     const onPointerMove = (event: React.PointerEvent) => {
-        if (event.pointerType === 'touch') return;
+        // A DOM without layout (unit tests) has no elementsFromPoint.
+        if (event.pointerType === 'touch' || typeof document.elementsFromPoint !== 'function') return;
         const next = document
             .elementsFromPoint(event.clientX, event.clientY)
             .find(element => element.matches(CELL_SELECTOR)) as HTMLElement | undefined;
