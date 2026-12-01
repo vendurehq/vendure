@@ -63,6 +63,9 @@ import { createPaginationState, syncPaginationState } from './data-table-paginat
 const NO_ITEMS: never[] = [];
 
 const DRAG_HANDLE_COLUMN_ID = '__drag_handle__';
+// The drag handle's loading cell: an empty box of the grip icon's size, so the handle
+// column has one width while the rows load and once they arrive.
+const DRAG_HANDLE_SKELETON = <span className="block size-4" />;
 
 interface DraggableRowProps<TData> {
     row: Row<TData>;
@@ -424,7 +427,6 @@ export function DataTable<TData>({
     }, [selectedItemIds]);
 
     const handleRowSelectionChange = (nextSelection: RowSelectionState) => {
-
         items.forEach(item => {
             const id = getRowItemId(item);
             if (nextSelection[id]) {
@@ -483,7 +485,9 @@ export function DataTable<TData>({
                 id: DRAG_HANDLE_COLUMN_ID,
                 header: '',
                 cell: () => null, // Rendered by DraggableRow
-                size: 40,
+                // The handle's column has this width while the rows load too; a column
+                // without one takes a share of the spare width until the rows arrive.
+                meta: { width: '2.5rem' },
                 enableSorting: false,
                 enableHiding: false,
             };
@@ -802,7 +806,11 @@ export function DataTable<TData>({
                         onTableReady={handleTableReady}
                         isLoading={isLoading}
                         expectedTotal={expectedTotal}
-                        skeletonCells={skeletonCells}
+                        skeletonCells={
+                            isDraggableEnabled
+                                ? { [DRAG_HANDLE_COLUMN_ID]: DRAG_HANDLE_SKELETON, ...skeletonCells }
+                                : skeletonCells
+                        }
                         rowLinks={rowLinks}
                         frame={frame}
                         pagination={

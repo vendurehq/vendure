@@ -39,12 +39,16 @@ function FacetListPage() {
                 },
                 isPrivate: {
                     header: () => <Trans>Visibility</Trans>,
+                    meta: { contentInset: 'status-badge' },
                     cell: ({ row }) => {
                         const isPrivate = row.original.isPrivate;
                         // Public is the default and shows only on row hover; private is the
                         // deliberate config choice worth spotting — info, not warning.
                         return (
-                            <StatusBadge tone={isPrivate ? 'info' : 'neutral'} reveal={isPrivate ? 'always' : 'row'}>
+                            <StatusBadge
+                                tone={isPrivate ? 'info' : 'neutral'}
+                                reveal={isPrivate ? 'always' : 'row'}
+                            >
                                 {isPrivate ? <Trans>private</Trans> : <Trans>public</Trans>}
                             </StatusBadge>
                         );

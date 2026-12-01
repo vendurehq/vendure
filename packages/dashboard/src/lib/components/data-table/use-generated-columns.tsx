@@ -160,7 +160,17 @@ export function useGeneratedColumns<T extends TypedDocumentNode<any, any>>({
 
             return columnHelper.accessor(fieldInfo.name as any, {
                 id: fieldInfo.name,
-                meta: { fieldInfo, isCustomField, ...(meta ?? {}) },
+                meta: {
+                    fieldInfo,
+                    isCustomField,
+                    // The default cell of a Boolean is a StatusBadge. A declared inset lines the
+                    // header up with the badge text while the skeleton shows too, so the column
+                    // does not widen when the rows arrive.
+                    ...(fieldInfo.type === 'Boolean' && typeof customCell !== 'function'
+                        ? { contentInset: 'status-badge' as const }
+                        : {}),
+                    ...(meta ?? {}),
+                },
                 enableColumnFilter,
                 enableSorting: fieldInfo.isScalar && enableSorting,
                 // Filtering is done on the server side, but we set this to 'equalsString' because
@@ -353,7 +363,7 @@ function getRowActions(
 }
 
 // String fields that hold an identifier a user copies into other places.
-const IDENTIFIER_FIELD_NAMES = new Set(['code', 'slug', 'sku', 'couponCode', 'token']);
+export const IDENTIFIER_FIELD_NAMES = new Set(['code', 'slug', 'sku', 'couponCode', 'token']);
 
 type CellRenderer = (cellContext: CellContext<any, any>) => ReactNode;
 

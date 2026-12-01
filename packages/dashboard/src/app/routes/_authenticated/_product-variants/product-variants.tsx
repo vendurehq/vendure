@@ -56,6 +56,7 @@ function ProductListPage() {
                 },
                 product: {
                     header: t`Product`,
+                    meta: { width: '10rem' },
                     enableSorting: false,
                     cell: ({ row: { original } }) => (
                         <DetailPageButton
