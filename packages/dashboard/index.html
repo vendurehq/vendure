@@ -331,60 +331,10 @@
         .boot-list {
             flex-direction: column;
         }
+        /* The toolbar strip of the list card. The column names, rows and footer depend on the list, so
+           the page's own skeleton draws them. */
         .boot-toolbar {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            height: 70px;
-            flex-shrink: 0;
-            padding: 0 16px;
-        }
-        .boot-tabs {
-            width: 40px;
-            height: 14px;
-            margin-inline-end: auto;
-        }
-        .boot-input {
-            width: 256px;
-            height: 34px;
-        }
-        .boot-button {
-            width: 80px;
-            height: 34px;
-        }
-        .boot-row {
-            display: flex;
-            align-items: center;
-            gap: 32px;
-            height: 48px;
-            flex-shrink: 0;
-            padding: 0 16px;
-            border-top: 1px solid var(--border);
-        }
-        .boot-cell {
-            flex: 1;
-            height: 12px;
-        }
-        .boot-cell:last-child {
-            flex: 0 0 80px;
-        }
-        .boot-row-head {
-            height: 40px;
-        }
-        .boot-row-head > .boot-cell {
-            height: 10px;
-        }
-        .boot-footer {
-            justify-content: space-between;
-            height: 67px;
-        }
-        .boot-count {
-            width: 48px;
-            height: 12px;
-        }
-        .boot-pager {
-            width: 200px;
-            height: 34px;
+            height: 69px;
         }
         .boot-detail {
             grid-template-columns: 14fr 5fr;
@@ -453,8 +403,7 @@
         }
         @media (max-width: 767px) {
             .boot-sidebar,
-            .boot-separator,
-            .boot-hide-narrow {
+            .boot-separator {
                 display: none;
             }
             .boot-main {
@@ -517,21 +466,7 @@
             </div>
             <div class="boot-main">
                 <div class="boot-page">
-                    <div class="boot-list boot-card">
-                        <div class="boot-toolbar"><span class="boot-bone boot-tabs"></span><span class="boot-bone boot-input boot-hide-narrow"></span><span class="boot-bone boot-button"></span></div>
-                        <div class="boot-row boot-row-head"><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell boot-hide-narrow"></span><span class="boot-bone boot-cell"></span></div>
-                        <div class="boot-row"><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell boot-hide-narrow"></span><span class="boot-bone boot-cell"></span></div>
-                        <div class="boot-row"><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell boot-hide-narrow"></span><span class="boot-bone boot-cell"></span></div>
-                        <div class="boot-row"><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell boot-hide-narrow"></span><span class="boot-bone boot-cell"></span></div>
-                        <div class="boot-row"><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell boot-hide-narrow"></span><span class="boot-bone boot-cell"></span></div>
-                        <div class="boot-row"><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell boot-hide-narrow"></span><span class="boot-bone boot-cell"></span></div>
-                        <div class="boot-row"><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell boot-hide-narrow"></span><span class="boot-bone boot-cell"></span></div>
-                        <div class="boot-row"><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell boot-hide-narrow"></span><span class="boot-bone boot-cell"></span></div>
-                        <div class="boot-row"><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell boot-hide-narrow"></span><span class="boot-bone boot-cell"></span></div>
-                        <div class="boot-row"><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell boot-hide-narrow"></span><span class="boot-bone boot-cell"></span></div>
-                        <div class="boot-row"><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell boot-hide-narrow"></span><span class="boot-bone boot-cell"></span></div>
-                        <div class="boot-row boot-footer"><span class="boot-bone boot-count"></span><span class="boot-bone boot-pager"></span></div>
-                    </div>
+                    <div class="boot-list boot-card"><div class="boot-toolbar"></div></div>
                     <div class="boot-detail">
                         <div class="boot-card">
                             <div class="boot-card-body">
