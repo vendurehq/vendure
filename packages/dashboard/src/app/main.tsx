@@ -1,4 +1,5 @@
 import { RoutePending } from '@/vdb/components/layout/route-pending.js';
+import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { Toaster } from '@/vdb/components/ui/sonner.js';
 import { Spinner } from '@/vdb/components/ui/spinner.js';
 import { ErrorState } from '@/vdb/components/ui/state-views.js';
@@ -56,6 +57,9 @@ const routerOptions: RouterOptions<AnyRoute, any> = {
     defaultErrorComponent: ({ error }: { error: Error }) => (
         <ErrorState title={`An error occurred: ${error.message}`} />
     ),
+    // For a loader that throws `notFound()`. A path that no route matches has its own route,
+    // `routes/_authenticated/$.tsx`.
+    defaultNotFoundComponent: () => <ErrorPage kind="not-found" />,
 };
 
 // Create a type-only router instance for TypeScript type registration
