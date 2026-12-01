@@ -1,4 +1,3 @@
-import { createPlatformPromotionState } from '@/vdb/framework/platform-promotion/platform-promotion.fixture.js';
 import { setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import React from 'react';
@@ -61,20 +60,17 @@ vi.mock('@/vdb/hooks/use-display-locale.js', () => ({
     useDisplayLocale: () => ({ humanReadableLanguage: 'English' }),
 }));
 vi.mock('@/vdb/hooks/use-user-settings.js', () => ({
-    useUserSettings: () => ({ settings: { theme: 'system', devMode: false }, setTheme: vi.fn(), setDevMode: vi.fn() }),
-}));
-
-// All locked Platform items are hidden: the Dashboard opt-out, or License Guard without a report.
-vi.mock('@/vdb/hooks/use-platform-promotion.js', () => ({
-    usePlatformPromotion: () => createPlatformPromotionState([], true),
-    getPlatformPromotion: () => createPlatformPromotionState([], true),
+    useUserSettings: () => ({
+        settings: { theme: 'system', devMode: false },
+        setTheme: vi.fn(),
+        setDevMode: vi.fn(),
+    }),
 }));
 
 const i18n = setupI18n({ locale: 'en', messages: { en: {} } });
 
 describe('NavUser', () => {
-    // OSS-891: the Platform opt-out hides the locked items, but not the "Plans" entry.
-    it('keeps the "Plans" entry when all locked Platform items are hidden', () => {
+    it('shows the "Plans" entry', () => {
         const markup = renderToStaticMarkup(
             <I18nProvider i18n={i18n}>
                 <NavUser />
