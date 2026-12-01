@@ -91,6 +91,10 @@ function ModifyOrderPage() {
         queryKey: ['eligibleShippingMethods', entity?.id],
         queryFn: () => api.query(draftOrderEligibleShippingMethodsDocument, { orderId: entity?.id ?? '' }),
         enabled: !!entity?.shippingAddress?.streetLine1,
+        // The key carries the order id, so the app-wide keepPreviousData default would
+        // show one order's shipping methods on another. An explicit undefined is needed
+        // to override that default; omitting the option is not the same thing.
+        placeholderData: undefined,
     });
 
     const { transitionToPreModifyingState, ManuallySelectNextState, selectNextState, transitionToState } =
