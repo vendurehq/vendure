@@ -66,82 +66,18 @@ export function useTransitionOrderToState(orderId: string | undefined) {
         }
     };
 
-    const ManuallySelectNextState = (props: { availableStates: string[] }) => {
-        const manuallyTransition = useMutation({
-            mutationFn: api.mutate(transitionOrderToStateDocument),
-            onSuccess: (result: ResultOf<typeof transitionOrderToStateDocument>) => {
-                if (result.transitionOrderToState?.__typename === 'OrderStateTransitionError') {
-                    setTransitionError(result.transitionOrderToState.transitionError);
-                } else {
-                    setTransitionError(undefined);
-                    setSelectStateOpen(false);
-                    onSuccessFn?.();
-                }
-            },
-            onError: error => {
-                setTransitionError(error.message);
-            },
-        });
-        const [selectedState, setSelectedState] = useState<string | undefined>(undefined);
-        const [transitionError, setTransitionError] = useState<string | undefined>(undefined);
-        if (!orderId) {
-            return null;
-        }
-        const onTransitionClick = () => {
-            if (!selectedState) {
-                return;
-            }
-            manuallyTransition.mutateAsync({
-                id: orderId,
-                state: selectedState,
-            });
-        };
-        return (
-            <Dialog open={selectStateOpen} onOpenChange={setSelectStateOpen}>
-                <DialogContent showCloseButton>
-                    <DialogHeader>
-                        <DialogTitle>
-                            <Trans>Select next state</Trans>
-                        </DialogTitle>
-                    </DialogHeader>
-                    <DialogDescription>
-                        <Trans>Select the next state for the order</Trans>
-                    </DialogDescription>
-                    <Select items={Object.fromEntries(props.availableStates.map(state => [state, state]))} value={selectedState} onValueChange={(value) => { if (value != null) setSelectedState(value) }}>
-                        <SelectTrigger>
-                            <SelectValue placeholder="Select a state" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {props.availableStates.map(state => (
-                                <SelectItem key={state} value={state}>
-                                    {state}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                    {transitionError && (
-                        <Alert tone="critical">
-                            <AlertDescription>
-                                <Trans>Error transitioning to state</Trans>: {transitionError}
-                            </AlertDescription>
-                        </Alert>
-                    )}
-                    <DialogFooter>
-                        <Button type="button" disabled={!selectedState} onClick={onTransitionClick}>
-                            <Trans>Transition to selected state</Trans>
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
-        );
-    };
     return {
         isLoading,
         error,
         preModifyingState: data,
         transitionToPreModifyingState,
         transitionToState,
-        ManuallySelectNextState,
+        nextStateDialogProps: {
+            orderId,
+            open: selectStateOpen,
+            onOpenChange: setSelectStateOpen,
+            onSuccess: onSuccessFn,
+        },
         selectNextState: ({ onSuccess }: { onSuccess?: () => void | Promise<void> }) => {
             setSelectStateOpen(true);
             if (onSuccess) {
@@ -149,4 +85,110 @@ export function useTransitionOrderToState(orderId: string | undefined) {
             }
         },
     };
+}
+
+interface ManuallySelectNextStateProps {
+    orderId: string | undefined;
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    onSuccess?: () => void;
+    availableStates: string[];
+}
+
+/**
+ * The dialog in which the user picks the next state of an order. Pass it the
+ * `nextStateDialogProps` of `useTransitionOrderToState`.
+ */
+export function ManuallySelectNextState({
+    open,
+    orderId,
+    ...formProps
+}: Readonly<ManuallySelectNextStateProps>) {
+    if (!orderId) {
+        return null;
+    }
+    return (
+        <Dialog open={open} onOpenChange={formProps.onOpenChange}>
+            <DialogContent showCloseButton>
+                {/* Mounted while the dialog is open, so each opening starts with no state picked. */}
+                <NextStateForm orderId={orderId} {...formProps} />
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+function NextStateForm({
+    orderId,
+    onOpenChange,
+    onSuccess,
+    availableStates,
+}: Readonly<Omit<ManuallySelectNextStateProps, 'open' | 'orderId'> & { orderId: string }>) {
+    const [selectedState, setSelectedState] = useState<string | null>(null);
+    const [transitionError, setTransitionError] = useState<string | undefined>(undefined);
+    const manuallyTransition = useMutation({
+        mutationFn: api.mutate(transitionOrderToStateDocument),
+        onSuccess: (result: ResultOf<typeof transitionOrderToStateDocument>) => {
+            if (result.transitionOrderToState?.__typename === 'OrderStateTransitionError') {
+                setTransitionError(result.transitionOrderToState.transitionError);
+            } else {
+                setTransitionError(undefined);
+                onOpenChange(false);
+                onSuccess?.();
+            }
+        },
+        onError: error => {
+            setTransitionError(error.message);
+        },
+    });
+    const onTransitionClick = () => {
+        if (!selectedState) {
+            return;
+        }
+        manuallyTransition.mutateAsync({
+            id: orderId,
+            state: selectedState,
+        });
+    };
+    return (
+        <>
+            <DialogHeader>
+                <DialogTitle>
+                    <Trans>Select next state</Trans>
+                </DialogTitle>
+            </DialogHeader>
+            <DialogDescription>
+                <Trans>Select the next state for the order</Trans>
+            </DialogDescription>
+            <Select
+                items={Object.fromEntries(availableStates.map(state => [state, state]))}
+                value={selectedState}
+                onValueChange={value => {
+                    if (value != null) setSelectedState(value);
+                }}
+            >
+                <SelectTrigger>
+                    <SelectValue placeholder="Select a state" />
+                </SelectTrigger>
+                <SelectContent>
+                    {availableStates.map(state => (
+                        <SelectItem key={state} value={state}>
+                            {state}
+                        </SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
+            {transitionError && (
+                <Alert tone="critical">
+                    <AlertDescription>
+                        <Trans>Error transitioning to state</Trans>: {transitionError}
+                    </AlertDescription>
+                </Alert>
+            )}
+            <DialogFooter>
+                <Button type="button" disabled={!selectedState} onClick={onTransitionClick}>
+                    <Trans>Transition to selected state</Trans>
+                </Button>
+            </DialogFooter>
+        </>
+    );
 }
