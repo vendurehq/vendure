@@ -14,6 +14,7 @@ import {
     SqljsInitializer,
 } from '@vendure/testing';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import type { Server } from 'node:http';
 import path from 'node:path';
 import { Readable, Stream, Writable } from 'node:stream';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -141,6 +142,12 @@ export default async function globalSetup() {
         productsCsvPath: path.join(__dirname, '../../core/e2e/fixtures/e2e-products-full.csv'),
         customerCount: 5,
     });
+
+    // The test client (`page.request`) keeps idle sockets open with no time limit, and ignores the
+    // server's `Keep-Alive: timeout=5` header. Node closes an idle socket after 6 s, so a call sent
+    // in that moment fails with `read ECONNRESET`. Leave idle sockets open: teardown closes them.
+    const httpServer: Server = server.app.getHttpServer();
+    httpServer.keepAliveTimeout = 0;
 
     // Seed the readonly relation custom fields of #4902 on the "laptop" product. Readonly custom
     // fields are not in the GraphQL input types, so they cannot be set via the Admin API.
