@@ -71,7 +71,7 @@ export const Route = createFileRoute('/_authenticated/_products/products_/$id')(
                 { column: 'main', blockId: 'custom-fields', content: 'custom-fields', entityType: 'Product' },
                 { column: 'main', blockId: 'product-variants-table', content: 'table' },
                 { column: 'side', blockId: 'option-groups', content: 'list', rows: 3, title: true },
-                { column: 'side', blockId: 'facet-values', content: 'list', rows: 4, title: true },
+                { column: 'side', blockId: 'facet-values', content: 'field', title: true },
             ],
         },
     },

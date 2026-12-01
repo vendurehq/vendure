@@ -32,11 +32,12 @@ export interface DetailPageSkeletonBlock {
      * - `form` (default): rows of two fields.
      * - `table`: a data table with its header, column row, rows and pagination.
      * - `list`: lines of text or chips.
+     * - `field`: one input, without a label, such as a chips field.
      * - `media`: an image or preview, with `rows` lines under it.
      * - `custom-fields`: the fields of `entityType`, as `CustomFieldsPageBlock`
      *   draws them. Nothing when the entity has no custom fields.
      */
-    content?: 'form' | 'table' | 'list' | 'media' | 'custom-fields';
+    content?: 'form' | 'table' | 'list' | 'field' | 'media' | 'custom-fields';
     /** The entity type of a `custom-fields` block. */
     entityType?: string;
     /** Rows of fields, table rows or lines. */
@@ -67,7 +68,7 @@ export interface DetailPageSkeletonBlock {
  *             blocks: [
  *                 { column: 'main', blockId: 'main-form', editor: true },
  *                 { column: 'main', blockId: 'product-variants-table', content: 'table' },
- *                 { column: 'side', blockId: 'facet-values', content: 'list', title: true },
+ *                 { column: 'side', blockId: 'facet-values', content: 'field', title: true },
  *             ],
  *         },
  *     },
@@ -235,6 +236,7 @@ function BlockSkeleton(block: Readonly<DetailPageSkeletonBlock>) {
                 <FormSkeleton rows={block.rows ?? 1} editor={block.editor} media={block.media} />
             )}
             {content === 'list' && <ListSkeleton rows={block.rows ?? 2} />}
+            {content === 'field' && <Skeleton className="h-8.5 w-full" />}
             {content === 'media' && (
                 <div className="space-y-4">
                     <Skeleton className={column === 'side' ? 'h-40 w-full' : 'h-75 w-full'} />
