@@ -5,9 +5,9 @@ import { ChevronDown, MoreHorizontal } from 'lucide-react';
 import React, { useState } from 'react';
 import { useSavedViews } from '../../hooks/use-saved-views.js';
 import { SavedView } from '../../types/saved-views.js';
-import { ColumnConfig } from './data-table-context.js';
 import { findMatchingSavedView } from '../../utils/saved-views-utils.js';
 import { Button } from '../ui/button.js';
+import { Chip } from '../ui/chip.js';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -15,6 +15,7 @@ import {
     DropdownMenuTrigger,
 } from '../ui/dropdown-menu.js';
 import { Tabs, TabsList, TabsTrigger } from '../ui/tabs.js';
+import { ColumnConfig } from './data-table-context.js';
 import { GlobalViewsSheet } from './global-views-sheet.js';
 import { SaveViewDialog } from './save-view-dialog.js';
 import { UserViewsSheet } from './user-views-sheet.js';
@@ -120,28 +121,18 @@ export const DataTableViewsTabs: React.FC = () => {
                 </DropdownMenu>
             )}
             {isUnsaved && (
-                <div className="flex items-center gap-1 rounded-md border border-dashed border-input pl-2.5 pr-1 py-0.5 text-sm">
-                    <span className="text-muted-foreground">
+                <div className="flex items-center gap-1">
+                    <Chip variant="outline">
                         <Trans>Unsaved view</Trans>
-                    </span>
-                    <Button
-                        variant="secondary"
-                        size="xs"
-                        onClick={() => setSaveDialogOpen(true)}
-                    >
+                    </Chip>
+                    <Button variant="secondary" size="xs" onClick={() => setSaveDialogOpen(true)}>
                         <Trans>Save</Trans>
                     </Button>
                 </div>
             )}
             <DropdownMenu>
                 <DropdownMenuTrigger
-                    render={
-                        <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={t`View options`}
-                        />
-                    }
+                    render={<Button variant="ghost" size="icon-sm" aria-label={t`View options`} />}
                 >
                     <MoreHorizontal />
                 </DropdownMenuTrigger>
@@ -163,7 +154,9 @@ export const DataTableViewsTabs: React.FC = () => {
                 searchTerm={searchTerm}
             />
             <UserViewsSheet open={userSheetOpen} onOpenChange={setUserSheetOpen} />
-            {canManageGlobalViews && <GlobalViewsSheet open={globalSheetOpen} onOpenChange={setGlobalSheetOpen} />}
+            {canManageGlobalViews && (
+                <GlobalViewsSheet open={globalSheetOpen} onOpenChange={setGlobalSheetOpen} />
+            )}
         </div>
     );
 };

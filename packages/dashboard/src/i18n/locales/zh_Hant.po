@@ -801,7 +801,6 @@ msgstr "管理員"
 msgid "Start free trial"
 msgstr ""
 
-#: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/providers/format-messages.ts
 #: src/lib/providers/format-messages.ts
@@ -1356,8 +1355,8 @@ msgid "Failed to create collection"
 msgstr "建立集合失敗"
 
 #: src/lib/components/data-table/data-table-pagination.tsx
-msgid "Go to first page"
-msgstr "前往第一頁"
+#~ msgid "Go to first page"
+#~ msgstr "前往第一頁"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "Copy API key"
@@ -2437,8 +2436,8 @@ msgid "A variant with these options already exists: {0} ({1})"
 msgstr ""
 
 #: src/lib/components/data-table/data-table-pagination.tsx
-msgid "Go to last page"
-msgstr "前往最後一頁"
+#~ msgid "Go to last page"
+#~ msgstr "前往最後一頁"
 
 #: src/lib/components/shared/rich-text-editor/table-grid-picker.tsx
 msgid "Insert {row} by {col} table"
@@ -7139,7 +7138,6 @@ msgstr "庫存位置"
 msgid "Failed to update variant"
 msgstr "更新變體失敗"
 
-#: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/providers/format-messages.ts
 #: src/lib/providers/format-messages.ts
