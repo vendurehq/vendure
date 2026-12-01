@@ -9,7 +9,7 @@ import { v4UpgradeColumns } from './v4-upgrade-columns';
  * @description
  * The options of {@link V4UpgradePlugin}.
  *
- * @docsCategory V4UpgradePlugin
+ * @docsCategory core plugins/V4UpgradePlugin
  */
 export interface V4UpgradePluginOptions {
     /**
@@ -61,7 +61,7 @@ const TABLE_ENTITIES: Record<string, Type<any>> = {
  * The plugin works on Vendure 3.7 and later 3.x versions. A v4 server refuses to start with it:
  * remove it when you upgrade.
  *
- * @docsCategory V4UpgradePlugin
+ * @docsCategory core plugins/V4UpgradePlugin
  */
 @VendurePlugin({
     imports: [PluginCommonModule],

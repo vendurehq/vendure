@@ -1,0 +1,25 @@
+---
+title: "V4UpgradePluginOptions"
+generated: true
+---
+<GenerationInfo sourceFile="packages/v4-upgrade-plugin/src/v4-upgrade.plugin.ts" sourceLine="14" packageName="@vendure/v4-upgrade-plugin" />
+
+The options of [V4UpgradePlugin](/reference/core-plugins/v4upgrade-plugin/#v4upgradeplugin).
+
+```ts title="Signature"
+interface V4UpgradePluginOptions {
+    layout?: number;
+}
+```
+
+<div className="members-wrapper">
+
+### layout
+
+<MemberInfo kind="property" type={`number`} default={`the latest layout`}   />
+
+The layout to create. Once a database has a layout, pin it here: a later version of the
+plugin can add a layout, and moving to it means another migration.
+
+
+</div>

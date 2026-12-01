@@ -3,6 +3,20 @@ import { V4StagingColumn, V4StagingColumnKind, V4StagingEntity, V4UpgradeLayout 
 // Layout 1 of the v4 upgrade plugin (Linear OSS-1818). Published layouts never change: the v4
 // migration (OSS-1835) recognises this exact set and renames each column to its `v4Name`.
 // `layout-1.spec.ts` pins it to a literal copy.
+//
+// How the v4 migration consumes it (OSS-1835):
+// 1. Detect: the database has layout 1 when every column (database name from the naming strategy
+//    applied to `propertyName`), the index and both tables exist. With some but not all of them,
+//    refuse and list what is missing. A later layout only adds, so pick the highest complete one.
+// 2. Fill the orders that changed since the high-water mark in `v4_upgrade_state` (OSS-1836) and
+//    those never filled.
+// 3. Per column: when `replacesV3Column`, drop the v3 column of that name; then rename the staging
+//    column to the naming strategy's name for `v4Name`. On 3.9, also drop the 3.9-only columns
+//    that v4 replaces (`order_line_reference.price`/`priceWithTax`, `quotedLinePrice`...).
+// 4. Rename `IDX_v4_order_line_pricing_key` to the v4 index name (SQLite: drop and create).
+// 5. `INSERT INTO surcharge (...) SELECT ... FROM v4_staged_surcharge`, then drop
+//    `v4_staged_surcharge` and `v4_upgrade_state`.
+// 6. On 3.7, add `order.pricingUpdatedAt` (3.8+ has it; it isn't in the layout).
 
 const columns = (
     entity: V4StagingEntity,
@@ -35,7 +49,7 @@ const columns = (
  * * The tables `v4_staged_surcharge` ({@link V4StagedSurcharge}) and `v4_upgrade_state`
  *   ({@link V4UpgradeState}).
  *
- * @docsCategory V4UpgradePlugin
+ * @docsCategory core plugins/V4UpgradePlugin
  * @docsPage Layouts
  */
 export const V4_UPGRADE_LAYOUT_1: V4UpgradeLayout = {

@@ -4,4 +4,4 @@ Prepares a Vendure 3.7+ database for the upgrade to v4, so a large shop can do t
 
 `npm install @vendure/v4-upgrade-plugin`
 
-For documentation, see [docs.vendure.io/reference/core-plugins/v4-upgrade-plugin/](https://docs.vendure.io/reference/core-plugins/v4-upgrade-plugin/)
+For documentation, see [docs.vendure.io/reference/core-plugins/v4upgrade-plugin/](https://docs.vendure.io/reference/core-plugins/v4upgrade-plugin/)

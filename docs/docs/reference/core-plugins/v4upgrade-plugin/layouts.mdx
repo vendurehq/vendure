@@ -1,0 +1,340 @@
+---
+title: "Layouts"
+generated: true
+---
+## V4StagedSurcharge
+
+<GenerationInfo sourceFile="packages/v4-upgrade-plugin/src/entities/v4-staged-surcharge.entity.ts" sourceLine="16" packageName="@vendure/v4-upgrade-plugin" />
+
+A surcharge that the v4 upgrade adds to an order, such as a rounding difference, prepared ahead
+of the upgrade. Its columns are those of a v4 `surcharge` row: the upgrade copies the rows into
+`surcharge` and drops this table.
+
+Part of layout 1. Registered by [V4UpgradePlugin](/reference/core-plugins/v4upgrade-plugin/#v4upgradeplugin).
+
+```ts title="Signature"
+class V4StagedSurcharge extends VendureEntity {
+    constructor(input?: DeepPartial<V4StagedSurcharge>)
+    @Index()
+    @ManyToOne(type => Order, { onDelete: 'CASCADE' })
+    order: Order;
+    @Column()
+    description: string;
+    @Column()
+    sku: string;
+    @Money()
+    listPrice: number;
+    @Column()
+    listPriceIncludesTax: boolean;
+    @Column('simple-json')
+    taxLines: TaxLine[];
+    @Column('varchar')
+    type: string;
+    @Column('varchar')
+    source: string;
+    @Money()
+    price: number;
+    @Money()
+    priceWithTax: number;
+}
+```
+* Extends: [`VendureEntity`](/reference/typescript-api/entities/vendure-entity#vendureentity)
+
+
+
+<div className="members-wrapper">
+
+### order
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/order#order'>Order</a>`}   />
+
+
+### description
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### sku
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### listPrice
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### listPriceIncludesTax
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### taxLines
+
+<MemberInfo kind="property" type={`TaxLine[]`}   />
+
+
+### type
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### source
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### price
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### priceWithTax
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+
+
+</div>
+## V4UpgradeState
+
+<GenerationInfo sourceFile="packages/v4-upgrade-plugin/src/entities/v4-upgrade-state.entity.ts" sourceLine="13" packageName="@vendure/v4-upgrade-plugin" />
+
+The progress of preparing a database for v4, as key-value pairs, for example how far the
+background fill has got. The v4 upgrade reads it and then drops the table.
+
+Part of layout 1. Registered by [V4UpgradePlugin](/reference/core-plugins/v4upgrade-plugin/#v4upgradeplugin).
+
+```ts title="Signature"
+class V4UpgradeState {
+    @PrimaryColumn('varchar')
+    key: string;
+    @Column('simple-json', { nullable: true })
+    value: unknown;
+    @UpdateDateColumn()
+    updatedAt: Date;
+}
+```
+
+<div className="members-wrapper">
+
+### key
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### value
+
+<MemberInfo kind="property" type={`unknown`}   />
+
+
+### updatedAt
+
+<MemberInfo kind="property" type={`Date`}   />
+
+
+
+
+</div>
+## V4_UPGRADE_LAYOUT_1
+
+<GenerationInfo sourceFile="packages/v4-upgrade-plugin/src/layouts/layout-1.ts" sourceLine="41" packageName="@vendure/v4-upgrade-plugin" />
+
+Layout 1: the v4 order pricing columns, under staging names.
+
+* `order_line` (18): the 14 v4 line and unit prices, `charges`, `pricingKey` with a unique index
+  on the order and the key, and the v4 `adjustments` and `taxLines`.
+* `shipping_line` (7): `price`, `priceWithTax`, `discountedPrice`, `discountedPriceWithTax`,
+  `charges`, `adjustments` and `taxLines`.
+* `surcharge` (5): `type`, `source`, `price`, `priceWithTax` and `taxLines`.
+* `order` (12): `surchargeTotal`, `surchargeTotalWithTax`, `total`, `totalWithTax`,
+  `pricingStatus`, `pricingMeta`, `pricingProblems`, `taxSummary`, and the v4 `subTotal`,
+  `subTotalWithTax`, `shipping` and `shippingWithTax`, which cover the order lines only.
+* `order_line_reference` (5): the v4 cancellation line `linePrice`, `linePriceWithTax`,
+  `adjustments`, `charges` and `taxLines`.
+* The tables `v4_staged_surcharge` ([V4StagedSurcharge](/reference/core-plugins/v4upgrade-plugin/layouts#v4stagedsurcharge)) and `v4_upgrade_state`
+  ([V4UpgradeState](/reference/core-plugins/v4upgrade-plugin/layouts#v4upgradestate)).
+
+## V4_UPGRADE_LAYOUTS
+
+<GenerationInfo sourceFile="packages/v4-upgrade-plugin/src/layouts/layouts.ts" sourceLine="11" packageName="@vendure/v4-upgrade-plugin" />
+
+Every published layout, by version.
+
+## V4_UPGRADE_LATEST_LAYOUT
+
+<GenerationInfo sourceFile="packages/v4-upgrade-plugin/src/layouts/layouts.ts" sourceLine="20" packageName="@vendure/v4-upgrade-plugin" />
+
+The version of the latest layout, which [V4UpgradePlugin](/reference/core-plugins/v4upgrade-plugin/#v4upgradeplugin) uses unless told otherwise.
+
+## V4StagingEntity
+
+<GenerationInfo sourceFile="packages/v4-upgrade-plugin/src/layouts/types.ts" sourceLine="10" packageName="@vendure/v4-upgrade-plugin" />
+
+The core entity whose table holds a staging column. The v4 `CancellationLine` columns are on
+`OrderLineReference`, whose table `order_line_reference` holds every kind of line reference; 3.x
+before 3.9 has no `CancellationLine` entity.
+
+```ts title="Signature"
+type V4StagingEntity = 'Order' | 'OrderLine' | 'ShippingLine' | 'Surcharge' | 'OrderLineReference'
+```
+## V4StagingColumnKind
+
+<GenerationInfo sourceFile="packages/v4-upgrade-plugin/src/layouts/types.ts" sourceLine="20" packageName="@vendure/v4-upgrade-plugin" />
+
+The kind of a staging column. `money` columns use the column options of the configured
+MoneyStrategy, `json` columns are `simple-json` and `varchar` columns hold a string.
+
+```ts title="Signature"
+type V4StagingColumnKind = 'money' | 'json' | 'varchar'
+```
+## V4StagingColumn
+
+<GenerationInfo sourceFile="packages/v4-upgrade-plugin/src/layouts/types.ts" sourceLine="29" packageName="@vendure/v4-upgrade-plugin" />
+
+A column that the plugin adds. It is nullable and has no database default.
+
+```ts title="Signature"
+interface V4StagingColumn {
+    entity: V4StagingEntity;
+    propertyName: string;
+    v4Name: string;
+    kind: V4StagingColumnKind;
+    replacesV3Column: boolean;
+}
+```
+
+<div className="members-wrapper">
+
+### entity
+
+<MemberInfo kind="property" type={`<a href='/reference/core-plugins/v4upgrade-plugin/layouts#v4stagingentity'>V4StagingEntity</a>`}   />
+
+
+### propertyName
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### v4Name
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### kind
+
+<MemberInfo kind="property" type={`<a href='/reference/core-plugins/v4upgrade-plugin/layouts#v4stagingcolumnkind'>V4StagingColumnKind</a>`}   />
+
+
+### replacesV3Column
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+
+
+</div>
+## V4StagingIndex
+
+<GenerationInfo sourceFile="packages/v4-upgrade-plugin/src/layouts/types.ts" sourceLine="54" packageName="@vendure/v4-upgrade-plugin" />
+
+An index that the plugin adds. `columns` are property names, as in `@Index()`. The name is fixed,
+so it doesn't change when the v4 upgrade renames the columns.
+
+```ts title="Signature"
+interface V4StagingIndex {
+    entity: V4StagingEntity;
+    name: string;
+    columns: string[];
+    unique: boolean;
+}
+```
+
+<div className="members-wrapper">
+
+### entity
+
+<MemberInfo kind="property" type={`<a href='/reference/core-plugins/v4upgrade-plugin/layouts#v4stagingentity'>V4StagingEntity</a>`}   />
+
+
+### name
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### columns
+
+<MemberInfo kind="property" type={`string[]`}   />
+
+
+### unique
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+
+
+</div>
+## V4UpgradeLayout
+
+<GenerationInfo sourceFile="packages/v4-upgrade-plugin/src/layouts/types.ts" sourceLine="70" packageName="@vendure/v4-upgrade-plugin" />
+
+A set of staging columns, indices and tables. Each published layout is fixed: a later layout adds
+to it and never changes it, so the v4 upgrade can tell from the columns of a database which
+layout it has.
+
+```ts title="Signature"
+interface V4UpgradeLayout {
+    version: number;
+    columns: readonly V4StagingColumn[];
+    indices: readonly V4StagingIndex[];
+    tables: readonly string[];
+}
+```
+
+<div className="members-wrapper">
+
+### version
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### columns
+
+<MemberInfo kind="property" type={`readonly <a href='/reference/core-plugins/v4upgrade-plugin/layouts#v4stagingcolumn'>V4StagingColumn</a>[]`}   />
+
+
+### indices
+
+<MemberInfo kind="property" type={`readonly <a href='/reference/core-plugins/v4upgrade-plugin/layouts#v4stagingindex'>V4StagingIndex</a>[]`}   />
+
+
+### tables
+
+<MemberInfo kind="property" type={`readonly string[]`}   />
+
+
+
+
+</div>
+## v4UpgradeColumns
+
+<GenerationInfo sourceFile="packages/v4-upgrade-plugin/src/v4-upgrade-columns.ts" sourceLine="36" packageName="@vendure/v4-upgrade-plugin" />
+
+An [EntityMetadataModifier](/reference/typescript-api/configuration/entity-options#entitymetadatamodifier) that declares the columns and indices of a layout on the core
+entities, as nullable columns without a database default. Money columns copy the options of
+`Order.subTotal`, which carry the column type of the configured MoneyStrategy.
+
+It skips a column or index that is already declared, so it can run more than once.
+[V4UpgradePlugin](/reference/core-plugins/v4upgrade-plugin/#v4upgradeplugin) adds it; use the plugin rather than this modifier.
+
+```ts title="Signature"
+function v4UpgradeColumns(layout: V4UpgradeLayout): EntityMetadataModifier
+```
+Parameters
+
+### layout
+
+<MemberInfo kind="parameter" type={`<a href='/reference/core-plugins/v4upgrade-plugin/layouts#v4upgradelayout'>V4UpgradeLayout</a>`} />
+

@@ -4,7 +4,7 @@
  * `OrderLineReference`, whose table `order_line_reference` holds every kind of line reference; 3.x
  * before 3.9 has no `CancellationLine` entity.
  *
- * @docsCategory V4UpgradePlugin
+ * @docsCategory core plugins/V4UpgradePlugin
  * @docsPage Layouts
  */
 export type V4StagingEntity = 'Order' | 'OrderLine' | 'ShippingLine' | 'Surcharge' | 'OrderLineReference';
@@ -14,7 +14,7 @@ export type V4StagingEntity = 'Order' | 'OrderLine' | 'ShippingLine' | 'Surcharg
  * The kind of a staging column. `money` columns use the column options of the configured
  * MoneyStrategy, `json` columns are `simple-json` and `varchar` columns hold a string.
  *
- * @docsCategory V4UpgradePlugin
+ * @docsCategory core plugins/V4UpgradePlugin
  * @docsPage Layouts
  */
 export type V4StagingColumnKind = 'money' | 'json' | 'varchar';
@@ -23,7 +23,7 @@ export type V4StagingColumnKind = 'money' | 'json' | 'varchar';
  * @description
  * A column that the plugin adds. It is nullable and has no database default.
  *
- * @docsCategory V4UpgradePlugin
+ * @docsCategory core plugins/V4UpgradePlugin
  * @docsPage Layouts
  */
 export interface V4StagingColumn {
@@ -48,7 +48,7 @@ export interface V4StagingColumn {
  * An index that the plugin adds. `columns` are property names, as in `@Index()`. The name is fixed,
  * so it doesn't change when the v4 upgrade renames the columns.
  *
- * @docsCategory V4UpgradePlugin
+ * @docsCategory core plugins/V4UpgradePlugin
  * @docsPage Layouts
  */
 export interface V4StagingIndex {
@@ -64,7 +64,7 @@ export interface V4StagingIndex {
  * to it and never changes it, so the v4 upgrade can tell from the columns of a database which
  * layout it has.
  *
- * @docsCategory V4UpgradePlugin
+ * @docsCategory core plugins/V4UpgradePlugin
  * @docsPage Layouts
  */
 export interface V4UpgradeLayout {

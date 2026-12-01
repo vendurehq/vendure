@@ -10,7 +10,7 @@ import { Column, Entity, Index, ManyToOne } from 'typeorm';
  *
  * Part of layout 1. Registered by {@link V4UpgradePlugin}.
  *
- * @docsCategory V4UpgradePlugin
+ * @docsCategory core plugins/V4UpgradePlugin
  * @docsPage Layouts
  */
 @Entity('v4_staged_surcharge')
