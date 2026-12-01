@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { BaseListPage } from '../../page-objects/list-page.base.js';
+import { openBulkActionsMenu } from '../../utils/bulk-actions.js';
 import {
     createPriceFactorFixture,
     selectAssignChannel,
@@ -16,10 +17,7 @@ async function openBulkAssignDialog(
     await lp.expectLoaded();
     await lp.search(fixture.productName);
     await lp.getRows().filter({ hasText: fixture.productName }).getByRole('checkbox').click();
-    await page
-        .locator('[data-slot="data-table-bulk-actions"]')
-        .getByRole('button', { name: 'Actions', exact: true })
-        .click();
+    await openBulkActionsMenu(page);
     await page.getByRole('menuitem', { name: 'Assign to channel' }).click();
     return selectAssignChannel(page, fixture.channelCode);
 }

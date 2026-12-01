@@ -1,5 +1,7 @@
 import { type Locator, type Page, expect } from '@playwright/test';
 
+import { openBulkActionsMenu } from '../utils/bulk-actions.js';
+
 export interface ListPageConfig {
     /** URL path, e.g. '/tax-categories' */
     path: string;
@@ -90,13 +92,8 @@ export class BaseListPage {
     async bulkDelete(indices: number[] | 'all') {
         await this.selectRows(indices);
         // Open "Actions" dropdown
-        await this.page
-            .locator('[data-slot="data-table-bulk-actions"]')
-            .getByRole('button', { name: 'Actions', exact: true })
-            .click();
-        // Click "Delete" in the dropdown. AlertDialogTrigger renders role="button"
-        // instead of role="menuitem", so match by text within the menu.
-        await this.page.locator('[role="menu"]').getByText('Delete', { exact: true }).click();
+        await openBulkActionsMenu(this.page);
+        await this.page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
         // Confirm in the AlertDialog
         await this.page.locator('[role="alertdialog"]').getByRole('button', { name: 'Continue' }).click();
     }
