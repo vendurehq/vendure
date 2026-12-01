@@ -5021,7 +5021,7 @@
                   "title": "DefineDashboardExtension",
                   "slug": "define-dashboard-extension",
                   "file": "docs/reference/dashboard/extensions-api/define-dashboard-extension.mdx",
-                  "lastModified": "2026-11-17T10:15:18Z"
+                  "lastModified": "2026-12-01T20:39:21Z"
                 },
                 {
                   "title": "DetailForms",
@@ -5347,25 +5347,25 @@
                   "title": "Page",
                   "slug": "page",
                   "file": "docs/reference/dashboard/page-layout/page.mdx",
-                  "lastModified": "2026-11-17T10:15:18Z"
+                  "lastModified": "2026-12-01T20:39:21Z"
                 },
                 {
                   "title": "PageActionBar",
                   "slug": "page-action-bar",
                   "file": "docs/reference/dashboard/page-layout/page-action-bar.mdx",
-                  "lastModified": "2026-11-17T10:15:18Z"
+                  "lastModified": "2026-12-01T20:39:21Z"
                 },
                 {
                   "title": "PageBlock",
                   "slug": "page-block",
                   "file": "docs/reference/dashboard/page-layout/page-block.mdx",
-                  "lastModified": "2026-11-18T11:13:14Z"
+                  "lastModified": "2026-12-01T20:39:21Z"
                 },
                 {
                   "title": "PageTitle",
                   "slug": "page-title",
                   "file": "docs/reference/dashboard/page-layout/page-title.mdx",
-                  "lastModified": "2026-10-22T08:19:54Z"
+                  "lastModified": "2026-12-01T20:39:21Z"
                 },
                 {
                   "title": "UsePageBlock",
@@ -5374,7 +5374,7 @@
                   "lastModified": "2026-01-28T14:49:21+01:00"
                 }
               ],
-              "lastModified": "2026-10-22T08:19:54Z"
+              "lastModified": "2026-12-01T20:39:21Z"
             },
             {
               "title": "Vite Plugin",
@@ -5385,7 +5385,7 @@
                   "title": "VendureDashboardPlugin",
                   "slug": "vendure-dashboard-plugin",
                   "file": "docs/reference/dashboard/vite-plugin/vendure-dashboard-plugin.mdx",
-                  "lastModified": "2026-12-01T14:25:39+01:00"
+                  "lastModified": "2026-12-01T20:39:21Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
