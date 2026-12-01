@@ -1,5 +1,5 @@
 import { Card, CardFooter, CardTitle } from '@/vdb/components/ui/card.js';
-import { Field, FieldLabel, FieldLegend, FieldSet } from '@/vdb/components/ui/field.js';
+import { Field, FieldDescription, FieldLabel, FieldLegend, FieldSet } from '@/vdb/components/ui/field.js';
 import { Skeleton } from '@/vdb/components/ui/skeleton.js';
 import {
     DetailFormGrid,
@@ -42,8 +42,9 @@ export interface DetailPageSkeletonBlock {
      * - `media`: an image or preview, with `rows` lines under it.
      * - `custom-fields`: the fields of `entityType`, as `CustomFieldsPageBlock`
      *   draws them. Nothing when the entity has no custom fields.
+     * - `fields`: the fields listed in `fields`, one under the other.
      */
-    content?: 'form' | 'table' | 'list' | 'field' | 'media' | 'custom-fields';
+    content?: 'form' | 'table' | 'list' | 'field' | 'media' | 'custom-fields' | 'fields';
     /** The entity type of a `custom-fields` block. */
     entityType?: string;
     /** Rows of fields, table rows or lines. */
@@ -58,6 +59,14 @@ export interface DetailPageSkeletonBlock {
      */
     media?: boolean;
     /**
+     * The editor and the assets field of a form as they draw for an entity
+     * without a description and without assets: the editor at its least
+     * height, and the add-asset tile in place of the featured asset.
+     */
+    empty?: boolean;
+    /** The fields of a `fields` block, in order. */
+    fields?: DetailPageSkeletonField[];
+    /**
      * A `table` block in the shape of the page's own table on its first load:
      * its columns, its selection column, its pagination row and as many rows
      * as it will draw. Without it, a table of five columns and `rows` rows.
@@ -66,14 +75,28 @@ export interface DetailPageSkeletonBlock {
 }
 
 /**
+ * A field of a `fields` block:
+ *
+ * - `switch`: a label, a switch and a description of `descriptionLines` lines.
+ * - `operations`: saved configurable operations, such as collection filters,
+ *   as `ConfigurableOperationMultiSelector` draws them while their definitions
+ *   load: `rows` sentence rows and the add button.
+ */
+export type DetailPageSkeletonField =
+    | { control: 'switch'; descriptionLines?: number }
+    | { control: 'operations'; rows: number };
+
+/**
  * The table of a `table` block, as the page's `DataTable` draws it.
  */
 export interface DetailPageSkeletonTable {
     /**
      * One entry per column, in order, with the column's `meta.width` and
-     * `meta.contentInset`, so the column row has the table's widths.
+     * `meta.contentInset`, so the column row has the table's widths, and the
+     * column's skeleton cell when the table sets one in `skeletonCells`, so
+     * the rows have the table's row height.
      */
-    columns: Array<Pick<DataTableColumnMeta, 'width' | 'contentInset'>>;
+    columns: Array<Pick<DataTableColumnMeta, 'width' | 'contentInset'> & { skeleton?: React.ReactNode }>;
     /** The table has a selection column (it has bulk actions). */
     selectable?: boolean;
     /**
@@ -138,7 +161,8 @@ function FormSkeleton({
     rows,
     editor,
     media,
-}: Readonly<{ rows: number; editor?: boolean; media?: boolean }>) {
+    empty,
+}: Readonly<{ rows: number; editor?: boolean; media?: boolean; empty?: boolean }>) {
     return (
         <>
             {Array.from({ length: rows }, (_, index) => (
@@ -149,7 +173,8 @@ function FormSkeleton({
                     </DetailFormGrid>
                     {editor && index === 0 && (
                         <div className="mb-6">
-                            <FieldSkeleton className="h-28 w-full" />
+                            {/* Empty, the editor is its toolbar (51px) and its least content height (64px). */}
+                            <FieldSkeleton className={empty ? 'h-29.25 w-full' : 'h-28 w-full'} />
                         </div>
                     )}
                 </React.Fragment>
@@ -162,7 +187,8 @@ function FormSkeleton({
                         <FieldLegend variant="label">
                             <Skeleton className="h-[1lh] w-16" />
                         </FieldLegend>
-                        <Skeleton className="size-34" />
+                        {/* Without assets, the add-asset tile; with them, the featured asset. */}
+                        <Skeleton className={empty ? 'size-16' : 'size-34'} />
                     </FieldSet>
                 </div>
             )}
@@ -177,6 +203,60 @@ function ListSkeleton({ rows }: Readonly<{ rows: number }>) {
                 <Skeleton key={index} className="h-6 w-full" />
             ))}
         </div>
+    );
+}
+
+function SwitchFieldSkeleton({ descriptionLines = 0 }: Readonly<{ descriptionLines?: number }>) {
+    return (
+        <Field>
+            <FieldLabel>
+                <Skeleton className="h-[1lh] w-24" />
+            </FieldLabel>
+            {/* The size of the default Switch. */}
+            <Skeleton className="h-[18.4px] w-8 rounded-full" />
+            {descriptionLines > 0 && (
+                <FieldDescription>
+                    {Array.from({ length: descriptionLines }, (_, index) => (
+                        <span key={index} className="flex h-lh items-center">
+                            <Skeleton
+                                className={
+                                    index === descriptionLines - 1 ? 'h-[0.8lh] w-2/3' : 'h-[0.8lh] w-full'
+                                }
+                            />
+                        </span>
+                    ))}
+                </FieldDescription>
+            )}
+        </Field>
+    );
+}
+
+/** The loading state of `ConfigurableOperationMultiSelector` in a field without a label. */
+function OperationsFieldSkeleton({ rows }: Readonly<{ rows: number }>) {
+    return (
+        <Field>
+            <div className="mt-4 space-y-4">
+                {rows > 0 && (
+                    <div>
+                        {Array.from({ length: rows }, (_, index) => (
+                            <React.Fragment key={index}>
+                                {index > 0 && <div className="my-1.5 border-t" />}
+                                <div className="flex h-8.5 items-center justify-between gap-2">
+                                    <Skeleton className="h-[0.8lh] w-64 max-w-full" />
+                                    <div className="flex shrink-0 items-center gap-2">
+                                        <Skeleton className="size-6" />
+                                        <Skeleton className="size-6" />
+                                    </div>
+                                </div>
+                            </React.Fragment>
+                        ))}
+                    </div>
+                )}
+                <div className="pt-2">
+                    <Skeleton className="h-8.5 w-44" />
+                </div>
+            </div>
+        </Field>
     );
 }
 
@@ -230,11 +310,20 @@ function PageTableSkeleton({ table }: Readonly<{ table: DetailPageSkeletonTable 
     const expectedTotal = useRememberedListTotal(table.rowCountKey?.(params), null);
     const columns = React.useMemo<ColumnDef<unknown>[]>(
         () =>
-            table.columns.map((meta, index) => ({
+            table.columns.map(({ skeleton: _skeleton, ...meta }, index) => ({
                 id: `column-${index}`,
                 header: () => <Skeleton className="h-[0.8lh] w-16" />,
                 meta,
             })),
+        [table.columns],
+    );
+    const skeletonCells = React.useMemo(
+        () =>
+            Object.fromEntries(
+                table.columns.flatMap(({ skeleton }, index) =>
+                    skeleton === undefined ? [] : [[`column-${index}`, skeleton]],
+                ),
+            ),
         [table.columns],
     );
     return (
@@ -243,6 +332,7 @@ function PageTableSkeleton({ table }: Readonly<{ table: DetailPageSkeletonTable 
             columns={columns}
             isLoading
             expectedTotal={expectedTotal}
+            skeletonCells={skeletonCells}
             pagination={{
                 page: 1,
                 pageSize: PAGE_SIZE,
@@ -317,8 +407,21 @@ function BlockSkeleton(block: Readonly<DetailPageSkeletonBlock>) {
             title={title ? <Skeleton className="h-[1lh] w-28" /> : undefined}
         >
             {content === 'form' && (
-                <FormSkeleton rows={block.rows ?? 1} editor={block.editor} media={block.media} />
+                <FormSkeleton
+                    rows={block.rows ?? 1}
+                    editor={block.editor}
+                    media={block.media}
+                    empty={block.empty}
+                />
             )}
+            {content === 'fields' &&
+                block.fields?.map((field, index) =>
+                    field.control === 'switch' ? (
+                        <SwitchFieldSkeleton key={index} descriptionLines={field.descriptionLines} />
+                    ) : (
+                        <OperationsFieldSkeleton key={index} rows={field.rows} />
+                    ),
+                )}
             {content === 'list' && <ListSkeleton rows={block.rows ?? 2} />}
             {content === 'field' && <Skeleton className="h-8.5 w-full" />}
             {content === 'media' && (
