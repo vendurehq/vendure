@@ -43,7 +43,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, type UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import { AssetsBlockAnchor, MainFormAssetsField } from '../_products/components/main-form-assets.js';
+import { AssetsBlockAnchor, MainFormAssetsField } from '../components/main-form-assets.js';
 import { AddCurrencyDropdown } from './components/add-currency-dropdown.js';
 import { AddStockLocationDropdown } from './components/add-stock-location-dropdown.js';
 import { VariantOptionSelect } from './components/variant-option-select.js';

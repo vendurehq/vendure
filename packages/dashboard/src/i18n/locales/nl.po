@@ -3750,8 +3750,7 @@ msgstr "{totalItems, plural, one {# bestand gevonden} other {# bestanden gevonde
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 #: src/app/routes/_authenticated/_assets/assets.tsx
 #: src/app/routes/_authenticated/_assets/assets.tsx
-#: src/app/routes/_authenticated/_collections/collections_.$id.tsx
-#: src/app/routes/_authenticated/_products/components/main-form-assets.tsx
+#: src/app/routes/_authenticated/components/main-form-assets.tsx
 msgid "Assets"
 msgstr "Middelen"
 

@@ -1,12 +1,10 @@
 import { requireGeneratedSlug, SlugInput } from '@/vdb/components/data-input/index.js';
 import { RichTextInput } from '@/vdb/components/data-input/rich-text-input.js';
 import { PageBreadcrumb } from '@/vdb/components/layout/generated-breadcrumbs.js';
-import { EntityAssets } from '@/vdb/components/shared/entity-assets.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
 import { TranslatableFormFieldWrapper } from '@/vdb/components/shared/translatable-form-field.js';
 import { Button } from '@/vdb/components/ui/button.js';
-import { Field, FieldLabel } from '@/vdb/components/ui/field.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Switch } from '@/vdb/components/ui/switch.js';
 import { NEW_ENTITY_PATH } from '@/vdb/constants.js';
@@ -35,6 +33,7 @@ import {
     createCollectionDocument,
     updateCollectionDocument,
 } from './collections.graphql.js';
+import { AssetsBlockAnchor, MainFormAssetsField } from '../components/main-form-assets.js';
 import { CollectionContentsPreviewTable } from './components/collection-contents-preview-table.js';
 import { CollectionContentsTable } from './components/collection-contents-table.js';
 import { CollectionFiltersSelector } from './components/collection-filters-selector.js';
@@ -48,7 +47,7 @@ export const Route = createFileRoute('/_authenticated/_collections/collections_/
             pageId,
             blocks: [
                 { column: 'side', blockId: 'privacy', content: 'list', rows: 3 },
-                { column: 'main', blockId: 'main-form', editor: true },
+                { column: 'main', blockId: 'main-form', editor: true, media: true },
                 {
                     column: 'main',
                     blockId: 'custom-fields',
@@ -56,7 +55,6 @@ export const Route = createFileRoute('/_authenticated/_collections/collections_/
                     entityType: 'Collection',
                 },
                 { column: 'main', blockId: 'filters', content: 'list', rows: 4, title: true },
-                { column: 'side', blockId: 'assets', content: 'media', rows: 2 },
                 { column: 'main', blockId: 'contents', content: 'table' },
             ],
         },
@@ -235,6 +233,12 @@ function CollectionDetailPage() {
                         label={<Trans>Description</Trans>}
                         render={({ field }) => <RichTextInput {...field} />}
                     />
+                    <MainFormAssetsField
+                        assets={entity?.assets}
+                        featuredAsset={entity?.featuredAsset}
+                        form={form}
+                        className="mt-6"
+                    />
                 </PageBlock>
                 <CustomFieldsPageBlock column="main" entityType="Collection" control={form.control} />
                 <PageBlock column="main" blockId="filters" title={<Trans>Filters</Trans>}>
@@ -264,29 +268,7 @@ function CollectionDetailPage() {
                         )}
                     />
                 </PageBlock>
-                <PageBlock column="side" blockId="assets">
-                    <Field>
-                        <FieldLabel>
-                            <Trans>Assets</Trans>
-                        </FieldLabel>
-                        <EntityAssets
-                            assets={entity?.assets}
-                            featuredAsset={entity?.featuredAsset}
-                            compact={true}
-                            value={form.getValues()}
-                            onChange={value => {
-                                form.setValue('featuredAssetId', value.featuredAssetId ?? undefined, {
-                                    shouldDirty: true,
-                                    shouldValidate: true,
-                                });
-                                form.setValue('assetIds', value.assetIds ?? [], {
-                                    shouldDirty: true,
-                                    shouldValidate: true,
-                                });
-                            }}
-                        />
-                    </Field>
-                </PageBlock>
+                <AssetsBlockAnchor column="side" blockId="assets" />
                 <PageBlock column="main" blockId="contents" layout="bare">
                     {shouldPreviewContents || creatingNewEntity ? (
                         <CollectionContentsPreviewTable

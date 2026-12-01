@@ -46,13 +46,13 @@ export const Route = createFileRoute('/_authenticated/_profile/profile')({
             pageId,
             blocks: [
                 { column: 'main', blockId: 'main-form', rows: 2 },
+                { column: 'main', blockId: 'profile-picture', content: 'list', rows: 3, title: true },
                 {
                     column: 'main',
                     blockId: 'custom-fields',
                     content: 'custom-fields',
                     entityType: 'Administrator',
                 },
-                { column: 'side', blockId: 'profile-picture', content: 'media', title: true },
                 { column: 'side', blockId: 'auth-methods', content: 'list', rows: 2, title: true },
             ],
         },
@@ -180,7 +180,7 @@ function ProfilePage() {
                         />
                     </DetailFormGrid>
                 </PageBlock>
-                <PageBlock column="side" blockId="profile-picture" title={<Trans>Profile picture</Trans>}>
+                <PageBlock column="main" blockId="profile-picture" title={<Trans>Profile picture</Trans>}>
                     <div className="flex items-center gap-4">
                         <AdministratorAvatar
                             preview={user?.avatar?.preview}
