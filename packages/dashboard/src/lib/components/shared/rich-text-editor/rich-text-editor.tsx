@@ -10,6 +10,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import { api } from '../../../graphql/api.js';
+import { InputGroup } from '../../ui/input-group.js';
 import { createAssetsDocument } from '../asset/asset-documents.js';
 import { LinkBubbleMenu } from './link-bubble-menu.js';
 import { ResizableImage } from './resizable-image.js';
@@ -32,6 +33,8 @@ const extensions = [
         link: {
             openOnClick: false,
             HTMLAttributes: {
+                // This class is written into the saved HTML, so it stays unchanged.
+                // The visible look comes from the `a` rule in the style block below.
                 class: 'text-brand underline underline-offset-2 cursor-pointer hover:text-brand/80',
             },
             validate: href => /^https?:\/\//.test(href),
@@ -100,7 +103,10 @@ export function RichTextEditor({ value, onChange, disabled = false, placeholder 
         },
         editorProps: {
             attributes: {
-                class: `rich-text-editor placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/10 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive field-sizing-content min-h-16 w-full bg-transparent px-3 py-2 text-base transition-[color,box-shadow] outline-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm max-h-[500px] overflow-y-auto ${disabled ? 'cursor-not-allowed opacity-50' : ''}`,
+                // `input-group-control` gives the InputGroup around the editor its
+                // field focus ring and invalid hairline, as for an Input inside it
+                'data-slot': 'input-group-control',
+                class: `rich-text-editor field-sizing-content min-h-16 w-full bg-transparent px-2.5 py-2 text-base outline-none md:text-sm max-h-[500px] overflow-y-auto ${disabled ? 'cursor-not-allowed opacity-50' : ''}`,
             },
             handlePaste: (_view, event) => {
                 const files = Array.from(event.clipboardData?.files ?? []).filter(file =>
@@ -187,8 +193,13 @@ export function RichTextEditor({ value, onChange, disabled = false, placeholder 
     }
 
     return (
-        <div
-            className="border rounded-md overflow-hidden"
+        // `static` undoes the InputGroup's `relative`: the bubble menus are
+        // positioned against a parent outside the editor, so `overflow-hidden`
+        // (which rounds the toolbar corners) does not clip them.
+        // `bg-transparent` drops the field fill, so the editor shows the
+        // surface it sits on, as before. InputGroup has no variant without it.
+        <InputGroup
+            className="static h-auto flex-col items-stretch overflow-hidden bg-transparent"
             data-testid="rich-text-editor"
             onKeyDown={event => {
                 // The app sidebar toggles on a window-level mod+B listener; keep
@@ -207,42 +218,42 @@ export function RichTextEditor({ value, onChange, disabled = false, placeholder 
             <style>{`
                 .rich-text-editor h1 {
                     font-size: 2em;
-                    font-weight: 700;
+                    font-weight: var(--font-weight-bold);
                     margin-top: 0.67em;
                     margin-bottom: 0.67em;
                     line-height: 1.2;
                 }
                 .rich-text-editor h2 {
                     font-size: 1.5em;
-                    font-weight: 600;
+                    font-weight: var(--font-weight-semibold);
                     margin-top: 0.83em;
                     margin-bottom: 0.83em;
                     line-height: 1.3;
                 }
                 .rich-text-editor h3 {
                     font-size: 1.17em;
-                    font-weight: 600;
+                    font-weight: var(--font-weight-semibold);
                     margin-top: 1em;
                     margin-bottom: 1em;
                     line-height: 1.4;
                 }
                 .rich-text-editor h4 {
                     font-size: 1em;
-                    font-weight: 600;
+                    font-weight: var(--font-weight-semibold);
                     margin-top: 1.33em;
                     margin-bottom: 1.33em;
                     line-height: 1.4;
                 }
                 .rich-text-editor h5 {
                     font-size: 0.83em;
-                    font-weight: 600;
+                    font-weight: var(--font-weight-semibold);
                     margin-top: 1.67em;
                     margin-bottom: 1.67em;
                     line-height: 1.5;
                 }
                 .rich-text-editor h6 {
                     font-size: 0.67em;
-                    font-weight: 600;
+                    font-weight: var(--font-weight-semibold);
                     margin-top: 2.33em;
                     margin-bottom: 2.33em;
                     line-height: 1.6;
@@ -254,7 +265,7 @@ export function RichTextEditor({ value, onChange, disabled = false, placeholder 
                 }
                 .rich-text-editor strong,
                 .rich-text-editor b {
-                    font-weight: 700;
+                    font-weight: var(--font-weight-bold);
                 }
                 .rich-text-editor em,
                 .rich-text-editor i {
@@ -308,12 +319,18 @@ export function RichTextEditor({ value, onChange, disabled = false, placeholder 
                 }
                 .rich-text-editor a {
                     color: var(--primary);
-                    text-decoration: underline;
-                    text-underline-offset: 2px;
+                    text-decoration-line: underline;
+                    text-decoration-color: var(--brand-indicator);
+                    text-decoration-thickness: 1px;
+                    text-underline-offset: 4px;
                     cursor: pointer;
+                    transition-property: color, text-decoration-color;
+                    transition-duration: var(--transition-duration-quick);
+                    transition-timing-function: var(--ease-soft);
                 }
                 .rich-text-editor a:hover {
-                    opacity: 0.8;
+                    color: var(--brand-text);
+                    text-decoration-color: var(--brand-text);
                 }
                 .rich-text-editor img,
                 .rich-text-editor .rich-text-image {
@@ -321,11 +338,11 @@ export function RichTextEditor({ value, onChange, disabled = false, placeholder 
                     height: auto;
                     display: inline-block;
                     margin: 0.5em 0;
-                    border-radius: 4px;
+                    border-radius: var(--radius-md);
                 }
                 .rich-text-editor img.ProseMirror-selectednode,
                 .rich-text-editor .rich-text-image.ProseMirror-selectednode {
-                    outline: 2px solid var(--primary);
+                    outline: 2px solid var(--ring);
                     outline-offset: 2px;
                 }
                 .rich-text-editor table {
@@ -336,7 +353,7 @@ export function RichTextEditor({ value, onChange, disabled = false, placeholder 
                     margin: 1em 0;
                     overflow: hidden;
                     border: 2px solid var(--color-muted);
-                    border-radius: 6px;
+                    border-radius: var(--radius-lg);
                 }
                 .rich-text-editor table colgroup,
                 .rich-text-editor table col {
@@ -365,7 +382,7 @@ export function RichTextEditor({ value, onChange, disabled = false, placeholder 
                 }
                 .rich-text-editor table th,
                 .rich-text-editor .rich-text-table-header {
-                    font-weight: 600;
+                    font-weight: var(--font-weight-semibold);
                     text-align: left;
                     background-color: var(--muted);
                 }
@@ -400,7 +417,7 @@ export function RichTextEditor({ value, onChange, disabled = false, placeholder 
                 }
                 .rich-text-editor pre {
                     background-color: var(--muted);
-                    border-radius: 6px;
+                    border-radius: var(--radius-lg);
                     padding: 1em;
                     overflow-x: auto;
                     margin: 1em 0;
@@ -427,11 +444,11 @@ export function RichTextEditor({ value, onChange, disabled = false, placeholder 
                 .rich-text-editor .is-editor-empty:first-child::before {
                     content: attr(data-placeholder);
                     float: left;
-                    color: var(--muted-foreground);
+                    color: var(--faint-foreground);
                     pointer-events: none;
                     height: 0;
                 }
             `}</style>
-        </div>
+        </InputGroup>
     );
 }
