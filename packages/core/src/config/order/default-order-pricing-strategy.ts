@@ -18,6 +18,7 @@ import {
     shippingLinePriceValues,
     surchargePriceValues,
 } from '../../common/order-pricing/price-arithmetic';
+import { reconcileGrossAmounts } from '../../common/order-pricing/reconcile-gross-amounts';
 import { roundMoney } from '../../common/round-money';
 import { withoutTaxAmounts } from '../../common/tax-utils';
 import { idsAreEqual } from '../../common/utils';
@@ -99,6 +100,17 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
             onOrderLevelDiscount: (adjustmentSource, amount) =>
                 orderLevelDiscounts.push({ adjustmentSource, amount }),
         };
+
+        // The tax amounts a placed order was paid with. An unchanged line keeps them, even when
+        // the ERP now answers differently (RFC 6.3, "Placed orders keep what was paid").
+        const paidTaxLines = new Map(
+            order.orderPlacedAt && options.recalculateTax !== true
+                ? order.lines
+                      .filter(line => !input.changedLineIds.some(id => idsAreEqual(id, line.id)))
+                      .filter(line => line.taxLines?.length && line.taxLines.every(t => t.amount != null))
+                      .map(line => [line, (line.taxLines ?? []).map(t => ({ ...t })) as SnapshotTaxLine[]])
+                : [],
+        );
 
         // Step 1: line prices
         if (input.priceLines !== false) {
@@ -189,7 +201,12 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         const keptLines = options.recalculateTax === true ? [] : (input.keptLines ?? []);
         const lines = order.lines.map(line => {
             const kept = keptLines.find(k => idsAreEqual(k.orderLineId, line.id));
-            const providedTaxLines = provided?.lines.find(l => idsAreEqual(l.orderLineId, line.id))?.taxLines;
+            const paid =
+                promotionsBefore.get(line) === adjustmentsKey(line) ? paidTaxLines.get(line) : undefined;
+            const providedTaxLines =
+                provided && paid
+                    ? paid
+                    : provided?.lines.find(l => idsAreEqual(l.orderLineId, line.id))?.taxLines;
             if (
                 kept &&
                 promotionsBefore.get(line) === adjustmentsKey(line) &&
@@ -197,7 +214,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
             ) {
                 return kept;
             }
-            return this.priceLine(
+            const priced = this.priceLine(
                 line,
                 providedTaxLines ?? groupRounded?.get(line),
                 // A gross-priced line keeps its gross and its net moves: the strategy's tax is inside
@@ -205,6 +222,11 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
                 // totalWithTax match v3.
                 !!(provided || groupRounded),
             );
+            // Tax amounts from a strategy: spread them over the price, the discounts and the charges
+            // (RFC 6.5). Group rounding and the rates keep today's values.
+            return provided && providedTaxLines
+                ? reconcileGrossAmounts(priced, line.quantity, line.listPriceIncludesTax ? 'gross' : 'net')
+                : priced;
         });
         const shippingLines = (order.shippingLines ?? []).map(shippingLine =>
             this.priceShippingLine(

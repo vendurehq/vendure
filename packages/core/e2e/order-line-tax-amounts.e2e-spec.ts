@@ -1,8 +1,10 @@
 import {
-    CalculateShippingLineTaxLinesArgs,
-    CalculateSurchargeTaxLinesArgs,
-    CalculateTaxLinesArgs,
+    DefaultTaxLineCalculationStrategy,
     mergeConfig,
+    Order,
+    OrderTaxLinesResult,
+    RequestContext,
+    TaxLine,
     TaxLineCalculationStrategy,
 } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
@@ -22,37 +24,53 @@ import {
     refundOrderDocument,
 } from './graphql/shared-definitions';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
-import { adaptV39TaxLineCalculationStrategy } from './utils/v39-tax-line-adapter';
 
 /**
  * Stands in for an ERP that calculates the tax itself and rounds it its own way. It adds one minor
  * unit to the tax that the rate gives, so the tests can tell its amount from Vendure's own result.
+ *
+ * Spike B (OSS-1606): written against v4's hook. It answers for the whole Order in one call, and
+ * `calculate()` gives the rates (RFC 6.2, 9b Q1). Spike A ran the 3.9 version through an adapter.
  */
 class ErpTaxLineCalculationStrategy implements TaxLineCalculationStrategy {
-    calculate({ orderLine, applicableTaxRate }: CalculateTaxLinesArgs) {
-        const lineTotal = orderLine.listPriceIncludesTax
-            ? orderLine.proratedLinePriceWithTax
-            : orderLine.proratedLinePrice;
-        return [
-            {
-                description: applicableTaxRate.name,
-                taxRate: applicableTaxRate.value,
-                amount: Math.round((lineTotal * applicableTaxRate.value) / 100) + 1,
-            },
-        ];
+    static calls = 0;
+    private rates = new DefaultTaxLineCalculationStrategy();
+
+    calculate(...args: Parameters<TaxLineCalculationStrategy['calculate']>) {
+        return this.rates.calculate(...args);
     }
 
-    calculateSurchargeTaxLines({ surcharge, taxLines }: CalculateSurchargeTaxLinesArgs) {
-        const [rateTaxLine] = taxLines;
-        return [{ ...rateTaxLine, amount: Math.round((surcharge.price * rateTaxLine.taxRate) / 100) + 1 }];
-    }
-
-    calculateShippingLineTaxLines({ shippingLine, taxLines }: CalculateShippingLineTaxLinesArgs) {
-        const [rateTaxLine] = taxLines;
-        const price = shippingLine.listPriceIncludesTax
-            ? shippingLine.discountedPriceWithTax
-            : shippingLine.discountedPrice;
-        return [{ ...rateTaxLine, amount: Math.round((price * rateTaxLine.taxRate) / 100) + 1 }];
+    async calculateOrderTaxLines(ctx: RequestContext, order: Order): Promise<OrderTaxLinesResult> {
+        ErpTaxLineCalculationStrategy.calls++;
+        const plusOne = (
+            base: number,
+            taxLines: TaxLine[],
+        ): OrderTaxLinesResult['lines'][number]['taxLines'] =>
+            taxLines.map(t => ({
+                description: t.description,
+                taxRate: t.taxRate,
+                amount: Math.round((base * t.taxRate) / 100) + 1,
+            }));
+        return {
+            lines: order.lines.map(line => ({
+                orderLineId: line.id,
+                taxLines: plusOne(
+                    line.listPriceIncludesTax ? line.proratedLinePriceWithTax : line.proratedLinePrice,
+                    line.taxLines,
+                ),
+            })),
+            shippingLines: order.shippingLines.map(s => ({
+                shippingLineId: s.id,
+                taxLines: plusOne(
+                    s.listPriceIncludesTax ? s.discountedPriceWithTax : s.discountedPrice,
+                    s.taxLines,
+                ),
+            })),
+            surcharges: order.surcharges.map(s => ({
+                surchargeId: s.id,
+                taxLines: plusOne(s.price, s.taxLines),
+            })),
+        };
     }
 }
 
@@ -142,13 +160,7 @@ describe('OrderLine tax amounts from a TaxLineCalculationStrategy', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
             paymentOptions: { paymentMethodHandlers: [singleStageRefundablePaymentMethod] },
-            // Spike A (OSS-1605): v4 drops the 3.9 amount hooks (design decision 9b Q1). The
-            // test-only adapter runs the same ERP strategy through calculateOrderTaxLines().
-            taxOptions: {
-                taxLineCalculationStrategy: adaptV39TaxLineCalculationStrategy(
-                    new ErpTaxLineCalculationStrategy(),
-                ),
-            },
+            taxOptions: { taxLineCalculationStrategy: new ErpTaxLineCalculationStrategy() },
         }),
     );
 

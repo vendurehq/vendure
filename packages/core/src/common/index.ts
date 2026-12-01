@@ -14,6 +14,7 @@ export * from './instrument-decorator';
 export * from './permission-definition';
 export * from './round-money';
 export { applyRateBasedPrices } from './order-pricing/price-arithmetic';
+export { reconcileGrossAmounts } from './order-pricing/reconcile-gross-amounts';
 export * from './self-refreshing-cache';
 export * from './types/common-types';
 export * from './types/entity-relation-paths';
