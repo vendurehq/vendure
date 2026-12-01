@@ -1,6 +1,7 @@
 import { OrderTaxSummary, TaxLine } from '@vendure/common/lib/generated-types';
 import { summate } from '@vendure/common/lib/shared-utils';
 
+import { v3OrderTotals } from '../../common/order-pricing/price-arithmetic';
 import { hasTaxAmounts, sumTaxAmounts } from '../../common/tax-utils';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
@@ -20,25 +21,7 @@ import { OrderTaxCalculationStrategy, OrderTotalsResult } from './order-tax-calc
  */
 export class DefaultOrderTaxCalculationStrategy implements OrderTaxCalculationStrategy {
     calculateOrderTotals(order: Order): OrderTotalsResult {
-        let subTotal = 0;
-        let subTotalWithTax = 0;
-        for (const line of order.lines ?? []) {
-            subTotal += line.proratedLinePrice;
-            subTotalWithTax += line.proratedLinePriceWithTax;
-        }
-        for (const surcharge of order.surcharges ?? []) {
-            subTotal += surcharge.price;
-            subTotalWithTax += surcharge.priceWithTax;
-        }
-
-        let shipping = 0;
-        let shippingWithTax = 0;
-        for (const shippingLine of order.shippingLines ?? []) {
-            shipping += shippingLine.discountedPrice;
-            shippingWithTax += shippingLine.discountedPriceWithTax;
-        }
-
-        return { subTotal, subTotalWithTax, shipping, shippingWithTax };
+        return v3OrderTotals(order);
     }
 
     calculateTaxSummary(order: Order): OrderTaxSummary[] {

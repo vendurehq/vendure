@@ -4,10 +4,16 @@ import { summate } from '@vendure/common/lib/shared-utils';
 import { Column, Entity, Index, ManyToOne, OneToMany } from 'typeorm';
 
 import { Calculated } from '../../common/calculated-decorator';
+import {
+    isQuotedLine,
+    orderLineDiscounts,
+    orderLinePrice,
+    orderLineTaxableTotal,
+    orderLineUnitPriceChangeSinceAdded,
+    orderLineUnitPriceForPromotion,
+} from '../../common/order-pricing/price-arithmetic';
 import { roundMoney } from '../../common/round-money';
 import {
-    applyTaxShare,
-    getTaxShare,
     grossPriceOf,
     hasTaxAmounts,
     netPriceOf,
@@ -205,11 +211,7 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
      */
     @Calculated()
     get unitPriceChangeSinceAdded(): number {
-        const { initialListPrice, listPriceIncludesTax } = this;
-        const initialPrice = listPriceIncludesTax
-            ? netPriceOf(initialListPrice, this.taxRate)
-            : initialListPrice;
-        return roundMoney(this.withTaxBasis(this.listPrice, false) - initialPrice);
+        return orderLineUnitPriceChangeSinceAdded(this, false);
     }
 
     /**
@@ -218,11 +220,7 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
      */
     @Calculated()
     get unitPriceWithTaxChangeSinceAdded(): number {
-        const { initialListPrice, listPriceIncludesTax } = this;
-        const initialPriceWithTax = listPriceIncludesTax
-            ? initialListPrice
-            : grossPriceOf(initialListPrice, this.taxRate);
-        return roundMoney(this.withTaxBasis(this.listPrice, true) - initialPriceWithTax);
+        return orderLineUnitPriceChangeSinceAdded(this, true);
     }
 
     /**
@@ -321,34 +319,7 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
 
     @Calculated()
     get discounts(): Discount[] {
-        const priceIncludesTax = this.listPriceIncludesTax;
-        // Group discounts together, so that it does not list a new
-        // discount row for each item in the line
-        const groupedDiscounts = new Map<string, Discount>();
-        // See `quantityBasisFor()` for the quantity basis used per adjustment type. A
-        // quantity of 0 (e.g. a fully-cancelled line added by an OrderModification, which keeps
-        // `orderPlacedQuantity` at 0 too, per #5097) has no units left to hold a discount,
-        // regardless of what the stored adjustment amount is.
-        for (const adjustment of this.adjustments) {
-            const discountGroup = groupedDiscounts.get(adjustment.adjustmentSource);
-            const lineAdjustmentAmount =
-                this.quantity === 0
-                    ? 0
-                    : (adjustment.amount / this.quantityBasisFor(adjustment)) * this.quantity;
-            const amount = this.withTaxBasis(lineAdjustmentAmount, false);
-            const amountWithTax = this.withTaxBasis(lineAdjustmentAmount, true);
-            if (discountGroup) {
-                discountGroup.amount += amount;
-                discountGroup.amountWithTax += amountWithTax;
-            } else {
-                groupedDiscounts.set(adjustment.adjustmentSource, {
-                    ...(adjustment as Omit<Adjustment, '__typename'>),
-                    amount: roundMoney(amount),
-                    amountWithTax: roundMoney(amountWithTax),
-                });
-            }
-        }
-        return [...groupedDiscounts.values()];
+        return orderLineDiscounts(this);
     }
 
     /**
@@ -445,7 +416,7 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
      * @internal
      */
     getTaxableLineTotal(): number {
-        return this.getPrice(!!this.listPriceIncludesTax, this.quantity, 'all');
+        return orderLineTaxableTotal(this);
     }
 
     addAdjustment(adjustment: Adjustment) {
@@ -539,7 +510,7 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
      * @internal
      */
     isQuoted(): boolean {
-        return this.getQuote() != null;
+        return isQuotedLine(this);
     }
 
     /**
@@ -558,11 +529,7 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
      * @since 3.9.0
      */
     getUnitPriceForPromotion(withTax: boolean): number {
-        const quote = this.getQuote();
-        if (quote) {
-            return this.withTaxBasis(quote.price / quote.quantity, withTax);
-        }
-        return withTax ? this.unitPriceWithTax : this.unitPrice;
+        return orderLineUnitPriceForPromotion(this, withTax);
     }
 
     private getPrice(
@@ -570,85 +537,6 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
         quantity: number,
         adjustments?: AdjustmentType.PROMOTION | 'all',
     ): number {
-        const quote = this.getQuote();
-        const quoted = quote != null;
-        const amount = quote ? this.scaleAmount(quote.price, quantity, quote.quantity) : this.listPrice;
-        let adjustmentTotal = 0;
-        if (adjustments && this.quantity > 0) {
-            for (const adjustment of this.adjustments ?? []) {
-                if (adjustments === 'all' || adjustments === adjustment.type) {
-                    const basis = this.quantityBasisFor(adjustment);
-                    adjustmentTotal += quoted
-                        ? this.scaleAmount(adjustment.amount, quantity, basis)
-                        : adjustment.amount / basis;
-                }
-            }
-        }
-        // Rescaled promotions are rounded to whole units, so they can exceed the scaled quote.
-        const total = quoted ? Math.max(0, amount + adjustmentTotal) : amount + adjustmentTotal;
-        const roundingQuantity = quoted ? 1 : quantity;
-        const listPriceBasis = !!this.listPriceIncludesTax;
-        const taxShare = withTax === listPriceBasis ? undefined : this.getTaxShare();
-        if (taxShare == null) {
-            return roundMoney(this.withTaxBasis(total, withTax), roundingQuantity);
-        }
-        // With absolute tax amounts, the tax is that amount's share of this exact total, rounded
-        // once. On the prorated line total it is exactly the stored amount.
-        return applyTaxShare(roundMoney(total, roundingQuantity), taxShare, withTax);
-    }
-
-    private getTaxShare(): number | undefined {
-        return getTaxShare(this.taxLines);
-    }
-
-    private getQuote(): { price: number; quantity: number } | undefined {
-        const { quotedLinePrice, quotedQuantity } = this;
-        return quotedLinePrice != null && quotedQuantity != null && quotedQuantity > 0
-            ? { price: quotedLinePrice, quantity: quotedQuantity }
-            : undefined;
-    }
-
-    private scaleAmount(amount: number, quantity: number, basis: number): number {
-        return quantity === basis ? amount : (amount * quantity) / basis;
-    }
-
-    private withTaxBasis(amount: number, withTax: boolean): number {
-        if (!!this.listPriceIncludesTax === withTax) {
-            return amount;
-        }
-        const taxShare = this.getTaxShare();
-        if (taxShare != null) {
-            return withTax ? amount * (1 + taxShare) : amount * (1 - taxShare);
-        }
-        return withTax ? grossPriceOf(amount, this.taxRate) : netPriceOf(amount, this.taxRate);
-    }
-
-    /**
-     * @description
-     * The quantity that `adjustment.amount` (a line total) should be divided by to get a correct
-     * per-unit share. `PROMOTION` adjustments are recomputed against the current `this.quantity`
-     * on every recalculation, so that is their basis. The exception is a modification which
-     * freezes the Promotions (see `PromotionFreezeStrategy`): the line keeps its amount, so units
-     * added by the modification share the discount of the units that were paid for, and the line
-     * is discounted by the same total as before. Other types (`DISTRIBUTED_ORDER_PROMOTION`, `OTHER`)
-     * are a per-line share of an order-level amount that is redistributed by weight on every
-     * recalculation, so their basis is pinned to `orderPlacedQuantity` - otherwise a partially
-     * cancelled/refunded line's surviving units could absorb a bigger share than they're due. See
-     * #5127 for the full reasoning.
-     */
-    private quantityBasisFor(adjustment: Adjustment): number {
-        const basis = (() => {
-            switch (adjustment.type) {
-                case AdjustmentType.PROMOTION:
-                    return this.quantity;
-                case AdjustmentType.DISTRIBUTED_ORDER_PROMOTION:
-                case AdjustmentType.OTHER:
-                default:
-                    return Math.max(this.orderPlacedQuantity, this.quantity);
-            }
-        })();
-        // An empty line has no units to divide across; every caller discards the result in that
-        // case, and 1 keeps a future caller that forgets from producing NaN (cf. #5101).
-        return basis === 0 ? 1 : basis;
+        return orderLinePrice(this, withTax, quantity, adjustments);
     }
 }
