@@ -789,7 +789,6 @@ msgstr "관리자"
 msgid "Start free trial"
 msgstr ""
 
-#: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/providers/format-messages.ts
 #: src/lib/providers/format-messages.ts
@@ -1348,8 +1347,8 @@ msgid "Failed to create collection"
 msgstr "컬렉션 생성 실패"
 
 #: src/lib/components/data-table/data-table-pagination.tsx
-msgid "Go to first page"
-msgstr "첫 페이지로 이동"
+#~ msgid "Go to first page"
+#~ msgstr "첫 페이지로 이동"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "Copy API key"
@@ -2429,8 +2428,8 @@ msgid "A variant with these options already exists: {0} ({1})"
 msgstr ""
 
 #: src/lib/components/data-table/data-table-pagination.tsx
-msgid "Go to last page"
-msgstr "마지막 페이지로 이동"
+#~ msgid "Go to last page"
+#~ msgstr "마지막 페이지로 이동"
 
 #: src/lib/components/shared/rich-text-editor/table-grid-picker.tsx
 msgid "Insert {row} by {col} table"
@@ -7094,7 +7093,6 @@ msgstr "재고 위치"
 msgid "Failed to update variant"
 msgstr ""
 
-#: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/providers/format-messages.ts
 #: src/lib/providers/format-messages.ts

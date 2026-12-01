@@ -801,7 +801,6 @@ msgstr "Beheerders"
 msgid "Start free trial"
 msgstr ""
 
-#: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/providers/format-messages.ts
 #: src/lib/providers/format-messages.ts
@@ -1360,8 +1359,8 @@ msgid "Failed to create collection"
 msgstr "Collectie aanmaken mislukt"
 
 #: src/lib/components/data-table/data-table-pagination.tsx
-msgid "Go to first page"
-msgstr "Ga naar eerste pagina"
+#~ msgid "Go to first page"
+#~ msgstr "Ga naar eerste pagina"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "Copy API key"
@@ -2441,8 +2440,8 @@ msgid "A variant with these options already exists: {0} ({1})"
 msgstr ""
 
 #: src/lib/components/data-table/data-table-pagination.tsx
-msgid "Go to last page"
-msgstr "Ga naar laatste pagina"
+#~ msgid "Go to last page"
+#~ msgstr "Ga naar laatste pagina"
 
 #: src/lib/components/shared/rich-text-editor/table-grid-picker.tsx
 msgid "Insert {row} by {col} table"
@@ -7134,7 +7133,6 @@ msgstr "Voorraadlocaties"
 msgid "Failed to update variant"
 msgstr "Variant bijwerken mislukt"
 
-#: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/providers/format-messages.ts
 #: src/lib/providers/format-messages.ts

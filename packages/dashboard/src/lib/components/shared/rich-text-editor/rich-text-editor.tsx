@@ -6,10 +6,12 @@ import { TableKit } from '@tiptap/extension-table';
 import { TextStyle } from '@tiptap/extension-text-style';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useFieldControlProps } from '@vendure-io/ui/components/atoms/field';
+import { ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import { api } from '../../../graphql/api.js';
+import { Field } from '../../ui/field.js';
 import { InputGroup } from '../../ui/input-group.js';
 import { createAssetsDocument } from '../asset/asset-documents.js';
 import { LinkBubbleMenu } from './link-bubble-menu.js';
@@ -64,78 +66,109 @@ const extensions = [
     }),
 ];
 
+/**
+ * Keeps the state of the enclosing `Field` away from everything that is not the editor's value:
+ * the toolbar, its dialogs and the menus. Controls read the nearest `Field`, so a `Field` which
+ * is not invalid gives them their normal look. `contents` leaves the layout as it was.
+ */
+function OutsideFieldState({ children }: Readonly<{ children: ReactNode }>) {
+    return (
+        // Its own slot and no role: it is not a form field
+        <Field
+            orientation="horizontal"
+            className="contents text-foreground"
+            data-slot="rich-text-controls"
+            role="presentation"
+        >
+            {children}
+        </Field>
+    );
+}
+
 export interface RichTextEditorProps {
     value: string;
     onChange: (value: string) => void;
     disabled?: boolean;
+    /**
+     * Marks the editor as `aria-invalid`, which gives it the field error look.
+     * Defaults to the state of the enclosing `Field`.
+     */
+    invalid?: boolean;
     placeholder?: string;
 }
 
-export function RichTextEditor({ value, onChange, disabled = false, placeholder }: Readonly<RichTextEditorProps>) {
+export function RichTextEditor({
+    value,
+    onChange,
+    disabled = false,
+    invalid,
+    placeholder,
+}: Readonly<RichTextEditorProps>) {
     const { t } = useLingui();
     const isInternalUpdate = useRef(false);
     const [linkEditToken, setLinkEditToken] = useState(0);
     const requestLinkEdit = useCallback(() => setLinkEditToken(token => token + 1), []);
 
     const editorExtensions = useMemo(() => {
-        return placeholder
-            ? [...extensions, Placeholder.configure({ placeholder })]
-            : extensions;
+        return placeholder ? [...extensions, Placeholder.configure({ placeholder })] : extensions;
     }, [placeholder]);
 
     const uploadImagesRef = useRef<(files: File[], pos?: number) => void>(() => undefined);
 
-    const editor = useEditor({
-        parseOptions: {
-            preserveWhitespace: 'full',
-        },
-        extensions: editorExtensions,
-        content: value,
-        editable: !disabled,
-        onUpdate: ({ editor }) => {
-            if (!disabled && !editor.isDestroyed) {
-                isInternalUpdate.current = true;
-                const newValue = editor.getHTML();
-                if (value !== newValue) {
-                    onChange(newValue);
-                }
-            }
-        },
-        editorProps: {
-            attributes: {
-                // `input-group-control` gives the InputGroup around the editor its
-                // field focus ring and invalid hairline, as for an Input inside it
-                'data-slot': 'input-group-control',
-                class: `rich-text-editor field-sizing-content min-h-16 w-full bg-transparent px-2.5 py-2 text-base outline-none md:text-sm max-h-[500px] overflow-y-auto ${disabled ? 'cursor-not-allowed opacity-50' : ''}`,
+    const editor = useEditor(
+        {
+            parseOptions: {
+                preserveWhitespace: 'full',
             },
-            handlePaste: (_view, event) => {
-                const files = Array.from(event.clipboardData?.files ?? []).filter(file =>
-                    file.type.startsWith('image/'),
-                );
-                if (files.length === 0) {
-                    return false;
+            extensions: editorExtensions,
+            content: value,
+            editable: !disabled,
+            onUpdate: ({ editor }) => {
+                if (!disabled && !editor.isDestroyed) {
+                    isInternalUpdate.current = true;
+                    const newValue = editor.getHTML();
+                    if (value !== newValue) {
+                        onChange(newValue);
+                    }
                 }
-                event.preventDefault();
-                uploadImagesRef.current(files);
-                return true;
             },
-            handleDrop: (view, event, _slice, moved) => {
-                if (moved) {
-                    return false;
-                }
-                const files = Array.from(event.dataTransfer?.files ?? []).filter(file =>
-                    file.type.startsWith('image/'),
-                );
-                if (files.length === 0) {
-                    return false;
-                }
-                event.preventDefault();
-                const coords = view.posAtCoords({ left: event.clientX, top: event.clientY });
-                uploadImagesRef.current(files, coords?.pos);
-                return true;
+            editorProps: {
+                attributes: {
+                    // `input-group-control` gives the InputGroup around the editor its
+                    // field focus ring and invalid hairline, as for an Input inside it
+                    'data-slot': 'input-group-control',
+                    class: `rich-text-editor field-sizing-content min-h-16 w-full bg-transparent px-2.5 py-2 text-base outline-none md:text-sm max-h-[500px] overflow-y-auto ${disabled ? 'cursor-not-allowed opacity-50' : ''}`,
+                },
+                handlePaste: (_view, event) => {
+                    const files = Array.from(event.clipboardData?.files ?? []).filter(file =>
+                        file.type.startsWith('image/'),
+                    );
+                    if (files.length === 0) {
+                        return false;
+                    }
+                    event.preventDefault();
+                    uploadImagesRef.current(files);
+                    return true;
+                },
+                handleDrop: (view, event, _slice, moved) => {
+                    if (moved) {
+                        return false;
+                    }
+                    const files = Array.from(event.dataTransfer?.files ?? []).filter(file =>
+                        file.type.startsWith('image/'),
+                    );
+                    if (files.length === 0) {
+                        return false;
+                    }
+                    event.preventDefault();
+                    const coords = view.posAtCoords({ left: event.clientX, top: event.clientY });
+                    uploadImagesRef.current(files, coords?.pos);
+                    return true;
+                },
             },
         },
-    }, [editorExtensions]);
+        [editorExtensions],
+    );
 
     const { mutateAsync: createAssets } = useMutation({
         mutationFn: api.mutate(createAssetsDocument),
@@ -188,6 +221,18 @@ export function RichTextEditor({ value, onChange, disabled = false, placeholder 
         }
     }, [disabled, editor]);
 
+    // As `Input` does it: an explicit value wins, else the state of the enclosing Field
+    const ariaInvalid = !!useFieldControlProps({ 'aria-invalid': invalid })['aria-invalid'];
+
+    // Set on the DOM node: `editorProps.attributes` is only read when the editor is created
+    useLayoutEffect(() => {
+        if (ariaInvalid) {
+            editor?.view.dom.setAttribute('aria-invalid', 'true');
+        } else {
+            editor?.view.dom.removeAttribute('aria-invalid');
+        }
+    }, [ariaInvalid, editor]);
+
     if (!editor) {
         return null;
     }
@@ -209,10 +254,16 @@ export function RichTextEditor({ value, onChange, disabled = false, placeholder 
                 }
             }}
         >
-            <ResponsiveToolbar editor={editor} disabled={disabled} onRequestLinkEdit={requestLinkEdit} />
+            <OutsideFieldState>
+                <ResponsiveToolbar editor={editor} disabled={disabled} onRequestLinkEdit={requestLinkEdit} />
+            </OutsideFieldState>
             <EditorContent editor={editor} />
-            <SelectionBubbleMenu editor={editor} onRequestLinkEdit={requestLinkEdit} />
-            <LinkBubbleMenu editor={editor} editRequestToken={linkEditToken} />
+            <OutsideFieldState>
+                <SelectionBubbleMenu editor={editor} onRequestLinkEdit={requestLinkEdit} />
+                <LinkBubbleMenu editor={editor} editRequestToken={linkEditToken} />
+            </OutsideFieldState>
+            {/* Direct children: they track the size of their parent, and `contents` has none.
+                Their buttons set their own colour and do not read the Field state. */}
             <TableEditIcons editor={editor} disabled={disabled} />
             <TableDeleteMenu editor={editor} disabled={disabled} />
             <style>{`
@@ -395,7 +446,7 @@ export function RichTextEditor({ value, onChange, disabled = false, placeholder 
                     top: 0;
                     bottom: 0;
                     width: 4px;
-                    background-color: var(--primary);
+                    background-color: var(--ring);
                     pointer-events: none;
                 }
                 .rich-text-editor table p {
@@ -411,7 +462,7 @@ export function RichTextEditor({ value, onChange, disabled = false, placeholder 
                 .rich-text-editor code {
                     background-color: var(--muted);
                     border-radius: 3px;
-                    font-family: 'Courier New', Courier, monospace;
+                    font-family: var(--font-mono);
                     padding: 0.2em 0.4em;
                     font-size: 0.9em;
                 }
