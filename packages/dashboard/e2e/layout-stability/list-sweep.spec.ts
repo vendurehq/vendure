@@ -46,6 +46,18 @@ function listRoutes(): string[] {
 interface Measure {
     cls: number;
     top: string;
+    /** The largest sideways move of a column: a header's x or width, else empty. */
+    column: string;
+}
+
+/** The column header whose x or width changed most. */
+function columnMover(timeline: Timeline, analysis: Analysis): string {
+    const [violation] = analysis.violations
+        .filter(v => v.key.startsWith('header') && (v.prop === 'x' || v.prop === 'width'))
+        .sort((a, b) => Math.abs(b.to - b.from) - Math.abs(a.to - a.from));
+    if (!violation) return '';
+    const delta = Math.round((violation.to - violation.from) * 100) / 100;
+    return `${anchorName(timeline.specs, violation.key)} ${violation.prop} ${delta > 0 ? '+' : ''}${delta} px`;
 }
 
 /** The element that moved most: the largest anchor change, else the largest layout-shift source. */
@@ -69,14 +81,18 @@ async function measure(
 ): Promise<Measure | string> {
     try {
         const { timeline, analysis } = await runScenario(ctx, { name, prepare, trigger }, []);
-        return { cls: analysis.cls, top: topMover(timeline, analysis) };
+        return {
+            cls: analysis.cls,
+            top: topMover(timeline, analysis),
+            column: columnMover(timeline, analysis),
+        };
     } catch (error) {
         return `error: ${(error as Error).message.split('\n')[0]}`;
     }
 }
 
 const cell = (m: Measure | string) =>
-    typeof m === 'string' ? `${m} |  ` : `${m.cls.toFixed(4)} | ${m.top || '—'}`;
+    typeof m === 'string' ? `${m} |  |  ` : `${m.cls.toFixed(4)} | ${m.top || '—'} | ${m.column || '—'}`;
 
 /** Writes through a temporary file, so a worker that reads the folder never sees half a file. */
 function writeAtomic(file: string, content: string) {
@@ -93,8 +109,8 @@ function writeTable(dir: string) {
         .map(file => JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8')))
         .sort((a, b) => a.route.localeCompare(b.route));
     const lines = [
-        '| List | CLS, cold reload | Top move, cold reload | CLS, next page | Top move, next page |',
-        '| --- | --- | --- | --- | --- |',
+        '| List | CLS, cold reload | Top move, cold reload | Column move, cold reload | CLS, next page | Top move, next page | Column move, next page |',
+        '| --- | --- | --- | --- | --- | --- | --- |',
         ...rows.map(r => `| ${r.route} | ${cell(r.reload)} | ${cell(r.paging)} |`),
     ];
     writeAtomic(path.join(dir, 'table.md'), lines.join('\n') + '\n');
