@@ -4074,6 +4074,10 @@ msgstr "Заяви нова връзка"
 msgid "Columns"
 msgstr "Колони"
 
+#: src/lib/components/shared/asset/hotspot-canvas.tsx
+msgid "Place hotspot"
+msgstr ""
+
 #: src/lib/components/shared/rich-text-editor/rich-text-editor.tsx
 msgid "Failed to upload image"
 msgstr "Неуспешно качване на изображение"

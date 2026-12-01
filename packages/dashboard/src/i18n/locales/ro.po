@@ -3962,6 +3962,10 @@ msgstr "Solicită un link nou"
 msgid "Columns"
 msgstr "Coloane"
 
+#: src/lib/components/shared/asset/hotspot-canvas.tsx
+msgid "Place hotspot"
+msgstr ""
+
 #: src/lib/components/shared/rich-text-editor/rich-text-editor.tsx
 msgid "Failed to upload image"
 msgstr "Nu s-a putut încărca imaginea"

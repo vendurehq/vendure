@@ -36,8 +36,8 @@ function render(props: Partial<AssetFocalPointEditorProps> = {}) {
         ),
     );
     // The canvas is the 200 x 100 px box around the image, at the viewport origin.
-    const canvas = container.querySelector('img')!.parentElement!;
-    canvas.getBoundingClientRect = () => new DOMRect(0, 0, 200, 100);
+    container.querySelector('img')!.parentElement!.getBoundingClientRect = () => new DOMRect(0, 0, 200, 100);
+    const canvas = container.querySelector('button[aria-label="Place hotspot"]');
     return { onFocalPointChange, onCancel, canvas };
 }
 
@@ -95,7 +95,7 @@ describe('AssetFocalPointEditor', () => {
 
     it('moves the marker when the user clicks the image', () => {
         const { onFocalPointChange, canvas } = render();
-        fire(canvas, 'click', { clientX: 100, clientY: 10 });
+        fire(canvas!, 'click', { detail: 1, clientX: 100, clientY: 10 });
         fire(confirm(), 'click');
         expect(onFocalPointChange).toHaveBeenCalledWith({ x: 0.5, y: 0.1 });
     });

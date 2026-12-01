@@ -4054,6 +4054,10 @@ msgstr "Zatraži novu poveznicu"
 msgid "Columns"
 msgstr "Stupci"
 
+#: src/lib/components/shared/asset/hotspot-canvas.tsx
+msgid "Place hotspot"
+msgstr ""
+
 #: src/lib/components/shared/rich-text-editor/rich-text-editor.tsx
 msgid "Failed to upload image"
 msgstr "Prijenos slike nije uspio"

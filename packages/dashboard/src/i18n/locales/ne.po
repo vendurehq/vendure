@@ -4054,6 +4054,10 @@ msgstr "नयाँ लिङ्क अनुरोध गर्नुहोस
 msgid "Columns"
 msgstr "स्तम्भहरू"
 
+#: src/lib/components/shared/asset/hotspot-canvas.tsx
+msgid "Place hotspot"
+msgstr ""
+
 #: src/lib/components/shared/rich-text-editor/rich-text-editor.tsx
 msgid "Failed to upload image"
 msgstr "छवि अपलोड गर्न असफल भयो"

@@ -104,7 +104,8 @@ function clampPercent(value: number) {
  * removes one. {@link HotspotEditor} adds a selection list to it. Use the canvas directly when the
  * rest of the editor needs another layout.
  *
- * Click the canvas to place the hotspot of the selected item, and drag a hotspot to move it. The
+ * Click the canvas to place the hotspot of the selected item, and drag a hotspot to move it. With
+ * the keyboard, press Enter or Space on the canvas to place an unplaced hotspot in the centre. The
  * arrow keys move a focused hotspot by 1%, or by 10% with Shift, and Delete removes it.
  *
  * @docsCategory components
@@ -140,8 +141,16 @@ export function HotspotCanvas({
         };
     };
 
-    const handleCanvasClick = (event: React.MouseEvent) => {
+    const handlePlaceClick = (event: React.MouseEvent) => {
         if (!selectedId) {
+            return;
+        }
+        // A click that the keyboard started (Enter or Space) has no pointer position, and places
+        // an unplaced hotspot in the centre. The arrow keys then move it.
+        if (event.detail === 0) {
+            if (!positions[selectedId]) {
+                onPositionChange(selectedId, { x: 50, y: 50 });
+            }
             return;
         }
         const position = positionFromPointer(event);
@@ -154,7 +163,6 @@ export function HotspotCanvas({
         if (event.button !== 0) {
             return;
         }
-        event.stopPropagation();
         event.currentTarget.setPointerCapture?.(event.pointerId);
         draggingId.current = id;
         onSelectedIdChange(id);
@@ -205,15 +213,15 @@ export function HotspotCanvas({
     };
 
     return (
-        // The click handler places a hotspot with the pointer. The hotspots offer the same
-        // actions with the keyboard, and the parent adds its own keyboard way to place one.
-        <div
-            ref={canvasRef}
-            onClick={handleCanvasClick}
-            style={style}
-            className={cn('relative', selectedId && 'cursor-crosshair', className)}
-        >
+        <div ref={canvasRef} style={style} className={cn('relative', className)}>
             {children}
+            <button
+                type="button"
+                aria-label={t`Place hotspot`}
+                disabled={!selectedId}
+                onClick={handlePlaceClick}
+                className="absolute inset-0 size-full cursor-crosshair focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset disabled:pointer-events-none"
+            />
             {items.map((item, index) => {
                 const position = positions[item.id];
                 if (!position) {
@@ -227,7 +235,6 @@ export function HotspotCanvas({
                         aria-label={t`Hotspot: ${item.label}`}
                         aria-pressed={isSelected}
                         data-hotspot-id={item.id}
-                        onClick={event => event.stopPropagation()}
                         onPointerDown={event => handleMarkerPointerDown(event, item.id)}
                         onPointerMove={event => handleMarkerPointerMove(event, item.id)}
                         onPointerUp={handleMarkerPointerEnd}

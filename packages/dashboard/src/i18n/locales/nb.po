@@ -4054,6 +4054,10 @@ msgstr "Be om en ny lenke"
 msgid "Columns"
 msgstr "Kolonner"
 
+#: src/lib/components/shared/asset/hotspot-canvas.tsx
+msgid "Place hotspot"
+msgstr ""
+
 #: src/lib/components/shared/rich-text-editor/rich-text-editor.tsx
 msgid "Failed to upload image"
 msgstr "Kunne ikke laste opp bildet"

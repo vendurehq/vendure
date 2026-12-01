@@ -79,7 +79,9 @@ export interface HotspotEditorProps {
  *
  * To place a hotspot, select an item in the list and click the drawing. Drag a hotspot to move it.
  * The arrow keys move a focused hotspot by 1%, or by 10% with Shift. The list supports the
- * arrow keys, Home and End to select an item, and Delete to remove its hotspot.
+ * arrow keys, Home and End to select an item, and Delete to remove its hotspot. To place a hotspot
+ * with the keyboard, select an item, tab to the drawing and press Enter. This places it in the
+ * centre, where the arrow keys can move it.
  *
  * The drawing is shown in an `<img>` element, so scripts inside an SVG file never run.
  *
@@ -125,22 +127,27 @@ export function HotspotEditor({
     const optionId = (id: string) => `${baseId}-${id}`;
     const selectedPosition = selectedId ? positions[selectedId] : undefined;
 
-    const handleListKeyDown = (event: React.KeyboardEvent) => {
+    const handleOptionKeyDown = (event: React.KeyboardEvent, id: string) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            onSelectedIdChange(id);
+            return;
+        }
         if (event.key === 'Delete' || event.key === 'Backspace') {
-            if (selectedId && selectedPosition) {
+            if (positions[id]) {
                 event.preventDefault();
-                onPositionChange(selectedId, null);
+                onPositionChange(id, null);
             }
             return;
         }
-        const currentIndex = items.findIndex(item => item.id === selectedId);
+        const currentIndex = items.findIndex(item => item.id === id);
         let nextIndex: number;
         switch (event.key) {
             case 'ArrowDown':
                 nextIndex = Math.min(items.length - 1, currentIndex + 1);
                 break;
             case 'ArrowUp':
-                nextIndex = currentIndex < 0 ? 0 : Math.max(0, currentIndex - 1);
+                nextIndex = Math.max(0, currentIndex - 1);
                 break;
             case 'Home':
                 nextIndex = 0;
@@ -152,8 +159,10 @@ export function HotspotEditor({
                 return;
         }
         event.preventDefault();
-        if (items[nextIndex]) {
-            onSelectedIdChange(items[nextIndex].id);
+        const next = items[nextIndex];
+        if (next) {
+            onSelectedIdChange(next.id);
+            document.getElementById(optionId(next.id))?.focus();
         }
     };
 
@@ -165,11 +174,8 @@ export function HotspotEditor({
                 </p>
                 <ul
                     role="listbox"
-                    tabIndex={0}
                     aria-label={t`Items`}
-                    aria-activedescendant={selectedId ? optionId(selectedId) : undefined}
-                    onKeyDown={handleListKeyDown}
-                    className="flex flex-col gap-1 rounded-md border p-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    className="flex flex-col gap-1 rounded-md border p-1"
                 >
                     {items.map((item, index) => {
                         const isSelected = item.id === selectedId;
@@ -180,9 +186,11 @@ export function HotspotEditor({
                                 id={optionId(item.id)}
                                 role="option"
                                 aria-selected={isSelected}
+                                tabIndex={isSelected || (!selectedId && index === 0) ? 0 : -1}
                                 onClick={() => onSelectedIdChange(item.id)}
+                                onKeyDown={event => handleOptionKeyDown(event, item.id)}
                                 className={cn(
-                                    'flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm',
+                                    'flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
                                     isSelected ? 'bg-accent text-accent-foreground' : 'hover:bg-accent/50',
                                 )}
                             >

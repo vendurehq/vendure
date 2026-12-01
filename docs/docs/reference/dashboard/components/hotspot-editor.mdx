@@ -161,7 +161,7 @@ The URL used when `source` is not set.
 </div>
 ## HotspotEditor
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/asset/hotspot-editor.tsx" sourceLine="114" packageName="@vendure/dashboard" since="4.0.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/asset/hotspot-editor.tsx" sourceLine="116" packageName="@vendure/dashboard" since="4.0.0" />
 
 Shows a drawing and lets the user place, move and remove one hotspot for each item of a list,
 for example the parts shown on a product image or a technical drawing. The component is
@@ -169,7 +169,9 @@ controlled: it keeps no state, and the parent applies the changes it reports.
 
 To place a hotspot, select an item in the list and click the drawing. Drag a hotspot to move it.
 The arrow keys move a focused hotspot by 1%, or by 10% with Shift. The list supports the
-arrow keys, Home and End to select an item, and Delete to remove its hotspot.
+arrow keys, Home and End to select an item, and Delete to remove its hotspot. To place a hotspot
+with the keyboard, select an item, tab to the drawing and press Enter. This places it in the
+centre, where the arrow keys can move it.
 
 The drawing is shown in an `<img>` element, so scripts inside an SVG file never run.
 

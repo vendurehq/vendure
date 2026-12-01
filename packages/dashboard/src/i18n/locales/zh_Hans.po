@@ -4054,6 +4054,10 @@ msgstr "请求新链接"
 msgid "Columns"
 msgstr "列"
 
+#: src/lib/components/shared/asset/hotspot-canvas.tsx
+msgid "Place hotspot"
+msgstr ""
+
 #: src/lib/components/shared/rich-text-editor/rich-text-editor.tsx
 msgid "Failed to upload image"
 msgstr "图片上传失败"
