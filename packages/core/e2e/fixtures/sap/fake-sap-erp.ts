@@ -165,7 +165,13 @@ export class FakeSapErp {
                 addCondition(active[n], { type: 'HM00', value }),
             );
         }
+        // ZVEN, the shop's own discount, comes after the header conditions in the pricing
+        // procedure, so it doesn't move their split.
         for (const item of active) {
+            const discount = items.find(i => i.itemId === item.itemId)?.externalDiscount;
+            if (discount) {
+                addCondition(item, { type: 'ZVEN', value: discount });
+            }
             this.applyTax(item);
         }
         const netValue = sum(active.map(i => i.netValue + i.depositValue));
@@ -288,9 +294,6 @@ export class FakeSapErp {
                     });
                 }
             }
-        }
-        if (item.externalDiscount) {
-            addCondition(result, { type: 'ZVEN', value: item.externalDiscount });
         }
         if (material.deposit) {
             result.depositValue = material.deposit * item.quantity;

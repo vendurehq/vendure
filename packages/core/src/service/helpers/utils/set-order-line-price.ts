@@ -5,6 +5,7 @@ import { PriceCalculationResult } from '../../../common/types/common-types';
 import { ChangedPriceHandlingStrategy } from '../../../config/order/changed-price-handling-strategy';
 import {
     LinePriceCalculationInput,
+    LinePriceResult,
     OrderItemPriceCalculationStrategy,
 } from '../../../config/order/order-item-price-calculation-strategy';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
@@ -56,7 +57,7 @@ export async function setOrderLinePrices(
     // A fully cancelled line keeps the price used for refunds.
     const toPrice = entries.filter(({ line }) => !(line.quantity === 0 && line.isQuoted()));
     const quotable = toPrice.filter(({ line }) => line.quantity > 0);
-    const quotes = new Map<OrderLine, PriceCalculationResult>();
+    const quotes = new Map<OrderLine, LinePriceResult>();
     if (strategy.calculateLinePrices && quotable.length) {
         const inputs: LinePriceCalculationInput[] = quotable.map(({ line, variant }) => ({
             orderLine: line,
@@ -90,7 +91,7 @@ async function applyPrice(
     strategy: OrderItemPriceCalculationStrategy,
     order: Order,
     { line, variant, isNewLine = true }: OrderLinePriceEntry,
-    quote: PriceCalculationResult | undefined,
+    quote: LinePriceResult | undefined,
     { changedPriceHandling, currencyChanged = false, beforePriceComparison }: SetOrderLinePricesOptions,
 ) {
     const calculated = quote
@@ -118,4 +119,24 @@ async function applyPrice(
     const keepQuote = quote && price.price === unitPrice && price.priceIncludesTax === quote.priceIncludesTax;
     line.quotedLinePrice = keepQuote ? quote.price : null;
     line.quotedQuantity = keepQuote ? line.quantity : null;
+    // The ERP's own parts of the line replace the ones from its previous answer (spike B).
+    line.adjustments = [
+        ...(line.adjustments ?? []).filter(isPromotionAdjustment),
+        ...(keepQuote ? (quote.adjustments ?? []) : []).map(a => ({ ...a, data: {} })),
+    ];
+    line.charges = (keepQuote ? (quote.charges ?? []) : []).map(c => ({
+        adjustmentSource: c.adjustmentSource,
+        description: c.description,
+        amount: c.amount,
+        amountWithTax: c.amount,
+        ...(c.taxLines ? { taxLines: c.taxLines.map(t => ({ ...t, amount: 0 })) } : {}),
+    }));
+}
+
+/**
+ * An adjustment from one of Vendure's promotions, which the promotions step owns. Any other
+ * adjustment on a line is a part a price strategy returned, such as an ERP's discount.
+ */
+export function isPromotionAdjustment(adjustment: { adjustmentSource: string }): boolean {
+    return adjustment.adjustmentSource.startsWith('PROMOTION:');
 }

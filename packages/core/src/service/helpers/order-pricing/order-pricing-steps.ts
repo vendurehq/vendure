@@ -1,5 +1,6 @@
 import { filterAsync } from '@vendure/common/lib/filter-async';
 import { AdjustmentType } from '@vendure/common/lib/generated-types';
+import { isPromotionAdjustment } from '../utils/set-order-line-price';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { roundMoney } from '../../../common/round-money';
@@ -58,8 +59,9 @@ export async function applyOrderItemPromotions(
 ): Promise<void> {
     // Clear every line before testing any promotion. Otherwise the discounts from the previous
     // calculation still reduce the subTotal which conditions such as minimum_order_amount test.
+    // Only the promotions' own adjustments: an ERP's discounts from step 1 stay (spike B).
     for (const line of order.lines) {
-        line.clearAdjustments();
+        line.adjustments = (line.adjustments ?? []).filter(a => !isPromotionAdjustment(a));
     }
     deps.recalculateTotals(order);
 
@@ -94,7 +96,9 @@ export async function applyOrderPromotions(
     promotions: Promotion[],
 ): Promise<void> {
     const orderHasDistributedPromotions = !!order.discounts.find(
-        adjustment => adjustment.type === AdjustmentType.DISTRIBUTED_ORDER_PROMOTION,
+        adjustment =>
+            adjustment.type === AdjustmentType.DISTRIBUTED_ORDER_PROMOTION &&
+            isPromotionAdjustment(adjustment),
     );
     if (orderHasDistributedPromotions) {
         // If the Order currently has any Order-level discounts applied, we need to
@@ -102,7 +106,9 @@ export async function applyOrderPromotions(
         // Order-level discounts may become invalid, which will require _all_ OrderItems
         // to be saved.
         order.lines.forEach(line => {
-            line.clearAdjustments(AdjustmentType.DISTRIBUTED_ORDER_PROMOTION);
+            line.adjustments = (line.adjustments ?? []).filter(
+                a => a.type !== AdjustmentType.DISTRIBUTED_ORDER_PROMOTION || !isPromotionAdjustment(a),
+            );
         });
     }
 

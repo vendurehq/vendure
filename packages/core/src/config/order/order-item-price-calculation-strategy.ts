@@ -1,3 +1,4 @@
+import { AdjustmentType } from '@vendure/common/lib/generated-types';
 import { RequestContext } from '../../api/common/request-context';
 import { PriceCalculationResult } from '../../common/types/common-types';
 import { InjectableStrategy } from '../../common/types/injectable-strategy';
@@ -144,8 +145,38 @@ export interface OrderItemPriceCalculationStrategy extends InjectableStrategy {
         ctx: RequestContext,
         order: Order,
         lines: LinePriceCalculationInput[],
-    ): Array<PriceCalculationResult | undefined> | Promise<Array<PriceCalculationResult | undefined>>;
+    ): Array<LinePriceResult | undefined> | Promise<Array<LinePriceResult | undefined>>;
 }
+
+/**
+ * @description
+ * A line price from `calculateLinePrices`. `price` is the line total before discounts.
+ *
+ * Spike B (OSS-1606): an ERP can return its own discounts and charges for the line, as separate
+ * parts (RFC 6.1 and 6.5, G9). Vendure stores them as they are and doesn't spread them again.
+ *
+ * * `adjustments`: zero or negative line totals, in the same basis as `price` (net or gross).
+ *   `PROMOTION` is an item-level discount, `DISTRIBUTED_ORDER_PROMOTION` a share of a header
+ *   discount. The source names the ERP condition, for example `erp:HB00`. The promotions step
+ *   keeps them: it only replaces the adjustments of Vendure's promotions.
+ * * `charges`: positive net amounts that aren't part of the price, such as SAP's HM00 spread over
+ *   the items. Taxed like the line unless they carry their own `taxLines` (rates only here; the
+ *   amounts come from `calculateOrderTaxLines` or the rates).
+ */
+export type LinePriceResult = PriceCalculationResult & {
+    adjustments?: Array<{
+        adjustmentSource: string;
+        type: AdjustmentType;
+        description: string;
+        amount: number;
+    }>;
+    charges?: Array<{
+        adjustmentSource: string;
+        description: string;
+        amount: number;
+        taxLines?: Array<{ description: string; taxRate: number }>;
+    }>;
+};
 
 /**
  * @description

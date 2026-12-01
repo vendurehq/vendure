@@ -4,8 +4,8 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { RequestContext } from '../../api/common/request-context';
 import { SnapshotTaxLine } from '../../common/order-pricing/order-price-snapshot-types';
 import { InjectableStrategy } from '../../common/types/injectable-strategy';
-import { Order } from '../../entity/order/order.entity';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
+import { Order } from '../../entity/order/order.entity';
 import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
 import { Surcharge } from '../../entity/surcharge/surcharge.entity';
 import { TaxRate } from '../../entity/tax-rate/tax-rate.entity';
@@ -124,7 +124,16 @@ export interface TaxLineCalculationStrategy extends InjectableStrategy {
  * @since 4.0.0
  */
 export interface OrderTaxLinesResult {
-    lines: Array<{ orderLineId: ID; taxLines: SnapshotTaxLine[] }>;
+    lines: Array<{
+        orderLineId: ID;
+        taxLines: SnapshotTaxLine[];
+        /**
+         * Spike B (OSS-1606): the tax of a line charge that has its own tax lines, such as a
+         * deposit, matched by `adjustmentSource`. A charge taxed like its line is part of
+         * `taxLines`.
+         */
+        charges?: Array<{ adjustmentSource: string; taxLines: SnapshotTaxLine[] }>;
+    }>;
     shippingLines: Array<{ shippingLineId: ID; taxLines: SnapshotTaxLine[] }>;
     surcharges: Array<{ surchargeId: ID; taxLines: SnapshotTaxLine[] }>;
 }

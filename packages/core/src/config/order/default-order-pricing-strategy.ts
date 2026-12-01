@@ -9,7 +9,11 @@ import type { ConfigService } from '../config.service';
 
 import { RequestContext } from '../../api/common/request-context';
 import { Injector } from '../../common/injector';
-import { PricedAdjustment, SnapshotTaxLine } from '../../common/order-pricing/order-price-snapshot-types';
+import {
+    PricedAdjustment,
+    PricedCharge,
+    SnapshotTaxLine,
+} from '../../common/order-pricing/order-price-snapshot-types';
 import {
     OrderLinePricingInput,
     orderLinePrice,
@@ -224,9 +228,28 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
             );
             // Tax amounts from a strategy: spread them over the price, the discounts and the charges
             // (RFC 6.5). Group rounding and the rates keep today's values.
-            return provided && providedTaxLines
-                ? reconcileGrossAmounts(priced, line.quantity, line.listPriceIncludesTax ? 'gross' : 'net')
-                : priced;
+            if (!provided || !providedTaxLines) {
+                return priced;
+            }
+            const chargeTax = provided.lines.find(l => idsAreEqual(l.orderLineId, line.id))?.charges ?? [];
+            return reconcileGrossAmounts(
+                {
+                    ...priced,
+                    charges: priced.charges.map(charge => {
+                        const own = chargeTax.find(c => c.adjustmentSource === charge.adjustmentSource);
+                        return own && charge.taxLines?.length
+                            ? {
+                                  ...charge,
+                                  taxLines: own.taxLines,
+                                  amountWithTax:
+                                      charge.amount + own.taxLines.reduce((a, t) => a + t.amount, 0),
+                              }
+                            : charge;
+                    }),
+                },
+                line.quantity,
+                line.listPriceIncludesTax ? 'gross' : 'net',
+            );
         });
         const shippingLines = (order.shippingLines ?? []).map(shippingLine =>
             this.priceShippingLine(
@@ -535,7 +558,7 @@ export function priceLineFromRates(
         }
         taxLines = providedTaxLines;
     } else {
-        taxLines = splitTax(line.taxLines, proratedGross - proratedNet);
+        taxLines = splitTax(line.taxLines, proratedGross - proratedNet + rateChargeTax(line));
     }
     const ordered = [
         ...(line.adjustments ?? []).filter(a => a.type === AdjustmentType.PROMOTION),
@@ -577,7 +600,7 @@ export function priceLineFromRates(
         linePrice,
         linePriceWithTax,
         adjustments,
-        charges: [],
+        charges: priceChargesFromRates(line),
         taxLines,
         unitPrice: v.unitPrice,
         unitPriceWithTax: v.unitPriceWithTax,
@@ -588,6 +611,36 @@ export function priceLineFromRates(
         unitPriceChangeSinceAdded: orderLineUnitPriceChangeSinceAdded(line, false),
         unitPriceWithTaxChangeSinceAdded: orderLineUnitPriceChangeSinceAdded(line, true),
     };
+}
+
+/**
+ * A line's charges (spike B). A charge with its own tax lines is taxed with them. Any other charge
+ * is taxed like its line, so its tax is part of the line's tax lines.
+ */
+function priceChargesFromRates(line: OrderLine): PricedCharge[] {
+    const lineRate = (line.taxLines ?? []).reduce((total, t) => total + t.taxRate, 0);
+    return (line.charges ?? []).map(charge => {
+        if (charge.taxLines?.length) {
+            const taxLines = charge.taxLines.map(t => ({
+                description: t.description,
+                taxRate: t.taxRate,
+                amount: roundMoney((charge.amount * t.taxRate) / 100),
+            }));
+            return {
+                ...charge,
+                taxLines,
+                amountWithTax: charge.amount + taxLines.reduce((a, t) => a + t.amount, 0),
+            };
+        }
+        const { taxLines: _none, ...rest } = charge;
+        return { ...rest, amountWithTax: charge.amount + roundMoney((charge.amount * lineRate) / 100) };
+    });
+}
+
+function rateChargeTax(line: OrderLine): number {
+    return priceChargesFromRates(line)
+        .filter(c => !c.taxLines?.length)
+        .reduce((total, c) => total + c.amountWithTax - c.amount, 0);
 }
 
 export function priceShippingLineFromRates(
