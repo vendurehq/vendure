@@ -38,6 +38,7 @@ import { TaxCategory } from '../tax-category/tax-category.entity';
  * @docsCategory entities
  */
 @Entity()
+@Index(['order', 'pricingKey'], { unique: true })
 export class OrderLine extends VendureEntity implements HasCustomFields {
     constructor(input?: DeepPartial<OrderLine>) {
         super(input);
@@ -94,6 +95,15 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
     @Index()
     @ManyToOne(type => Order, order => order.lines, { onDelete: 'CASCADE' })
     order: Order;
+
+    /**
+     * @description
+     * Set on a line the {@link OrderPricingStrategy} owns, such as a free goods item an ERP adds
+     * through `afterPricing` (RFC 6.2). Unique per Order, so two concurrent requests can't add the
+     * same line twice. `null` on the customer's own lines. Spike B (OSS-1606).
+     */
+    @Column({ type: 'varchar', nullable: true })
+    pricingKey: string | null;
 
     @OneToMany(type => OrderLineReference, lineRef => lineRef.orderLine)
     linesReferences: OrderLineReference[];

@@ -1,12 +1,14 @@
 import { AdjustmentType } from '@vendure/common/lib/generated-types';
 import {
     DefaultTaxLineCalculationStrategy,
+    Injector,
     LinePriceCalculationInput,
     LinePriceResult,
     Order,
     OrderLine,
     OrderPriceResult,
     OrderPricingInput,
+    OrderPricingIntentChanges,
     OrderPricingStrategy,
     OrderTaxLinesResult,
     PriceCalculationResult,
@@ -14,6 +16,7 @@ import {
     RequestContext,
     StrategyLayer,
     TaxLineCalculationStrategy,
+    TransactionalConnection,
 } from '@vendure/core';
 
 import { FakeSapErp, SapItem, SapPricingResult, SapRequestItem } from './fake-sap-erp';
@@ -63,9 +66,37 @@ function itemId(line: OrderLine) {
     return String(line.id);
 }
 
+export function freeGoodsKey(mainItemId: string) {
+    return `sap-free-goods:${mainItemId}`;
+}
+
+interface FreeGoodsState {
+    /** The keys of the free goods lines the order had after the run. */
+    present: string[];
+    /** Free goods the customer removed. They stay removed while their main item is there. */
+    refused: string[];
+}
+
+/**
+ * A free goods line that was there before, is still determined by SAP, and is gone now was
+ * removed by the customer. A line `afterPricing` removed is no longer determined, so it isn't a
+ * refusal.
+ */
+function freeGoodsState(order: Order, freeGoods: SapPricingResult['freeGoods']): FreeGoodsState {
+    const previous = (order.pricingMeta?.freeGoods ?? { present: [], refused: [] }) as FreeGoodsState;
+    const present = order.lines
+        .filter(l => freeGoodsFor(l) && l.quantity > 0)
+        .map(l => l.pricingKey as string);
+    const wanted = freeGoods.map(g => freeGoodsKey(g.mainItemId));
+    const mainItems = new Set(order.lines.map(l => freeGoodsKey(String(l.id))));
+    const removedByCustomer = previous.present.filter(k => !present.includes(k) && wanted.includes(k));
+    const refused = [...new Set([...previous.refused, ...removedByCustomer])].filter(k => mainItems.has(k));
+    return { present, refused };
+}
+
 /** The free goods item a line stands for (TANN), from its `pricingKey`. */
 export function freeGoodsFor(line: OrderLine): string | undefined {
-    const key = (line as any).pricingKey as string | null | undefined;
+    const key = line.pricingKey;
     return key?.startsWith('sap-free-goods:') ? key.slice('sap-free-goods:'.length) : undefined;
 }
 
@@ -217,6 +248,41 @@ export class SapTaxLineStrategy implements TaxLineCalculationStrategy {
  */
 export class SapDocumentLayer extends StrategyLayer.passThrough<OrderPricingStrategy>() {
     static priority = 500;
+    private connection: TransactionalConnection;
+
+    init(injector: Injector) {
+        this.connection = injector.get(TransactionalConnection);
+    }
+
+    /**
+     * Exclusive free goods (TANN, SAP-8): SAP says which free items the document should have.
+     * Vendure adds them as lines the strategy owns, keyed on the main item, and removes the ones
+     * SAP no longer determines. A gift the customer removed stays removed (6.2), from the refusals
+     * kept in `pricingMeta` (decision D3).
+     */
+    async afterPricing(ctx: RequestContext, order: Order): Promise<OrderPricingIntentChanges | undefined> {
+        const sapMeta = order.pricingMeta?.sap as { freeGoods: SapPricingResult['freeGoods'] } | undefined;
+        if (!sapMeta) {
+            return undefined;
+        }
+        const state = (order.pricingMeta?.freeGoods ?? { present: [], refused: [] }) as FreeGoodsState;
+        const addLines = [];
+        for (const g of sapMeta.freeGoods) {
+            const pricingKey = freeGoodsKey(g.mainItemId);
+            if (state.refused.includes(pricingKey)) {
+                continue;
+            }
+            const variant = await this.connection
+                .getRepository(ctx, ProductVariant)
+                .findOneOrFail({ where: { sku: g.material } });
+            addLines.push({ productVariantId: variant.id, quantity: g.quantity, pricingKey });
+        }
+        const wanted = new Set(sapMeta.freeGoods.map(g => freeGoodsKey(g.mainItemId)));
+        const removeLines = order.lines
+            .filter(l => freeGoodsFor(l) && !wanted.has(l.pricingKey as string))
+            .map(l => l.pricingKey as string);
+        return { addLines, removeLines };
+    }
 
     async priceOrder(ctx: RequestContext, input: OrderPricingInput): Promise<OrderPriceResult> {
         const result = await this.inner.priceOrder(ctx, input);
@@ -256,6 +322,7 @@ export class SapDocumentLayer extends StrategyLayer.passThrough<OrderPricingStra
             meta: {
                 ...(result.meta ?? {}),
                 sap: { finalAmount: header.finalAmount, diff: header.diff, freeGoods },
+                freeGoods: freeGoodsState(input.order, freeGoods),
             },
         };
     }

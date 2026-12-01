@@ -97,6 +97,7 @@ import { assertFound, idsAreEqual } from '../../common/utils';
 import { RelationCustomFieldConfig } from '../../config';
 import { ConfigService } from '../../config/config.service';
 import { Logger } from '../../config/logger/vendure-logger';
+import { OrderPricingIntentChanges } from '../../config/order/order-pricing-strategy';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { isRetriableTransactionError } from '../../connection/is-retriable-transaction-error';
 import { LockRowOptions, TransactionalConnection } from '../../connection/transactional-connection';
@@ -134,6 +135,7 @@ import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-build
 import { ApplyPriceAdjustmentsOptions, OrderCalculator } from '../helpers/order-calculator/order-calculator';
 import { OrderMerger } from '../helpers/order-merger/order-merger';
 import { OrderModifier } from '../helpers/order-modifier/order-modifier';
+import { readStoredPriceResult } from '../helpers/order-pricing/order-cancellation';
 import { writeSnapshotToOrder } from '../helpers/order-pricing/order-price-snapshot';
 import { OrderPricingRunner } from '../helpers/order-pricing/order-pricing-runner';
 import { OrderState } from '../helpers/order-state-machine/order-state';
@@ -2933,8 +2935,129 @@ export class OrderService implements OnApplicationBootstrap {
         await this.connection.getRepository(ctx, OrderLine).save(updatedOrder.lines, { reload: false });
         await this.connection.getRepository(ctx, ShippingLine).save(order.shippingLines, { reload: false });
         await saveSurchargePrices(ctx, this.connection, updatedOrder);
+        await this.applyAfterPricing(ctx, order.id);
 
         return assertFound(this.findOne(ctx, order.id, relations));
+    }
+
+    /** The Orders whose `afterPricing` changes are being applied, per request (spike B). */
+    private afterPricingRuns = new WeakMap<object, Set<string>>();
+
+    /**
+     * Calls the strategy's `afterPricing` hook on an active Order, applies the changes it returns
+     * and prices the Order once more (RFC OSS-1571, 6.2). The hook is called again after that run;
+     * changes it still wants are logged, not applied. Spike B (OSS-1606).
+     */
+    private async applyAfterPricing(ctx: RequestContext, orderId: ID): Promise<void> {
+        const strategy = this.configService.orderOptions.orderPricingStrategy;
+        if (!strategy.afterPricing) {
+            return;
+        }
+        const scope = (ctx.req as object | undefined) ?? ctx;
+        let running = this.afterPricingRuns.get(scope);
+        if (!running) {
+            running = new Set();
+            this.afterPricingRuns.set(scope, running);
+        }
+        const key = String(orderId);
+        const order = await this.connection.getEntityOrThrow(ctx, Order, orderId, {
+            relations: ['lines', 'lines.productVariant', 'shippingLines', 'surcharges'],
+        });
+        if (!order.active) {
+            return;
+        }
+        const changes = pendingIntentChanges(
+            order,
+            await strategy.afterPricing(ctx, order, readStoredPriceResult(order)),
+        );
+        if (!changes) {
+            return;
+        }
+        if (running.has(key)) {
+            Logger.warn(
+                `Order ${order.code}: afterPricing still wants changes after the extra pricing run`,
+                'OrderPricing',
+            );
+            return;
+        }
+        running.add(key);
+        try {
+            const changed = await this.applyIntentChanges(ctx, order, changes);
+            const reloaded = await this.getOrderOrThrow(ctx, orderId);
+            await this.applyPriceAdjustments(
+                ctx,
+                reloaded,
+                reloaded.lines.filter(l => changed.some(c => idsAreEqual(c, l.id))),
+            );
+        } finally {
+            running.delete(key);
+        }
+    }
+
+    /**
+     * Adds, updates and removes the strategy's own lines. A line is added with
+     * `INSERT ... ON CONFLICT DO NOTHING` on its unique `pricingKey`, then read back, so a
+     * concurrent request that added it first wins and nothing is duplicated (decision D2).
+     */
+    private async applyIntentChanges(
+        ctx: RequestContext,
+        order: Order,
+        changes: OrderPricingIntentChanges,
+    ): Promise<ID[]> {
+        const repo = this.connection.getRepository(ctx, OrderLine);
+        const changed: ID[] = [];
+        for (const add of changes.addLines ?? []) {
+            let line = order.lines.find(l => l.pricingKey === add.pricingKey);
+            if (!line) {
+                const variant = await this.connection.getEntityOrThrow(
+                    ctx,
+                    ProductVariant,
+                    add.productVariantId,
+                    {
+                        relations: ['taxCategory', 'product'],
+                        channelId: ctx.channelId,
+                    },
+                );
+                const priced = await this.productVariantService.applyChannelPriceAndTax(variant, ctx, order);
+                const featuredAssetId = priced.featuredAssetId ?? priced.product.featuredAssetId;
+                await repo
+                    .createQueryBuilder()
+                    .insert()
+                    .into(OrderLine)
+                    .values({
+                        order: { id: order.id },
+                        productVariant: { id: priced.id },
+                        taxCategory: { id: priced.taxCategory.id },
+                        ...(featuredAssetId ? { featuredAsset: { id: featuredAssetId } } : {}),
+                        listPrice: priced.listPrice,
+                        listPriceIncludesTax: priced.listPriceIncludesTax,
+                        adjustments: [],
+                        taxLines: [],
+                        quantity: add.quantity,
+                        orderPlacedQuantity: 0,
+                        pricingKey: add.pricingKey,
+                    } as any)
+                    .orIgnore()
+                    .execute();
+                line = await repo.findOneOrFail({
+                    where: { order: { id: order.id }, pricingKey: add.pricingKey },
+                    relations: { productVariant: true },
+                });
+                await this.eventBus.publish(new OrderLineEvent(ctx, order, line, 'created'));
+            }
+            if (line.quantity !== add.quantity) {
+                await this.orderModifier.updateOrderLineQuantity(ctx, line, add.quantity, order);
+            }
+            changed.push(line.id);
+        }
+        for (const pricingKey of changes.removeLines ?? []) {
+            const line = order.lines.find(l => l.pricingKey === pricingKey);
+            if (line) {
+                await repo.delete(line.id);
+                await this.eventBus.publish(new OrderLineEvent(ctx, order, line, 'deleted'));
+            }
+        }
+        return changed;
     }
 
     /**
@@ -3137,4 +3260,18 @@ export class OrderService implements OnApplicationBootstrap {
             }
         }
     }
+}
+
+/** The changes that would change something, or undefined when there are none. */
+function pendingIntentChanges(
+    order: Order,
+    changes: OrderPricingIntentChanges | undefined,
+): OrderPricingIntentChanges | undefined {
+    const addLines = (changes?.addLines ?? []).filter(
+        add => order.lines.find(l => l.pricingKey === add.pricingKey)?.quantity !== add.quantity,
+    );
+    const removeLines = (changes?.removeLines ?? []).filter(key =>
+        order.lines.some(l => l.pricingKey === key),
+    );
+    return addLines.length || removeLines.length ? { addLines, removeLines } : undefined;
 }

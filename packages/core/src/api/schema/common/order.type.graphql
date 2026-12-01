@@ -176,6 +176,8 @@ type OrderLine implements Node {
     id: ID!
     createdAt: DateTime!
     updatedAt: DateTime!
+    "Set on a line the OrderPricingStrategy owns, such as a free goods item (spike B)"
+    pricingKey: String
     productVariant: ProductVariant!
     featuredAsset: Asset
     "The price of a single unit, excluding tax and discounts"

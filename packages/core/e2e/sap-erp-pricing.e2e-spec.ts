@@ -49,6 +49,7 @@ export const ORDER_FIELDS = `
     lines {
         id
         quantity
+        pricingKey
         productVariant { sku }
         unitPrice
         linePrice
@@ -523,6 +524,81 @@ describe('SAP-style ERP pricing (spike B)', () => {
             // The goods stay sold: the snapshot doesn't change.
             expect(afterRefund.totalWithTax).toBe(afterCancel.totalWithTax);
             expect(line(afterRefund, 'BOTTLE').quantity).toBe(4);
+        });
+    });
+
+    describe('free goods (SAP-8, 6.2 afterPricing)', () => {
+        const rule = { material: 'NUT', per: 10, free: 1, freeMaterial: 'GIFT' };
+        const gift = (order: any) =>
+            order.lines.find((l: any) => l.pricingKey?.startsWith('sap-free-goods:'));
+
+        it('inclusive free goods (NRAB) are a discount on the main line, with no extra line', async () => {
+            sap.erp.configure({
+                freeGoods: 'inclusive',
+                freeGoodsRule: { ...rule, freeMaterial: undefined },
+            });
+            const order = await add(NUT, 10);
+            expect(line(order, 'NUT').discounts.map((d: any) => [d.adjustmentSource, d.amount])).toEqual([
+                ['erp:NRAB', -101],
+            ]);
+            expect(order.lines.length).toBe(1);
+        });
+
+        it('exclusive free goods (TANN) are added as a line the strategy owns, free of charge', async () => {
+            sap.erp.configure({ freeGoods: 'exclusive', freeGoodsRule: rule });
+            const order = await add(NUT, 20);
+            const nut = line(order, 'NUT');
+            expect(gift(order)).toMatchObject({
+                quantity: 2,
+                pricingKey: `sap-free-goods:${nut.id.replace('T_', '')}`,
+                productVariant: { sku: 'GIFT' },
+                linePrice: 1000,
+                proratedLinePrice: 0,
+                proratedLinePriceWithTax: 0,
+            });
+            expect(gift(order).discounts.map((d: any) => d.adjustmentSource)).toEqual(['erp:R100']);
+            // The cart run, then one extra run for the added line: two SAP calls, no third.
+            expect(sap.erp.calls.length).toBe(2);
+        });
+
+        it('follows the main item: more units, more free goods; under the threshold, none', async () => {
+            sap.erp.configure({ freeGoods: 'exclusive', freeGoodsRule: rule });
+            let order = await add(NUT, 20);
+            const nutId = line(order, 'NUT').id;
+            order = await adjust(nutId, 30);
+            expect(gift(order).quantity).toBe(3);
+            order = await adjust(nutId, 5);
+            expect(gift(order)).toBeUndefined();
+            order = await adjust(nutId, 10);
+            expect(gift(order).quantity).toBe(1);
+        });
+
+        it('a free goods line the customer removes stays removed', async () => {
+            sap.erp.configure({ freeGoods: 'exclusive', freeGoodsRule: rule });
+            let order = await add(NUT, 20);
+            order = await remove(gift(order).id);
+            expect(gift(order)).toBeUndefined();
+            order = await adjust(line(order, 'NUT').id, 30);
+            expect(gift(order)).toBeUndefined();
+            const { activeOrder } = await shopClient.query(ACTIVE_ORDER);
+            expect(gift(activeOrder)).toBeUndefined();
+        });
+
+        // Decision D2. On Postgres the requests really run at once. SPIKE_CONCURRENCY_ROUNDS
+        // repeats the race (spike B's comparison used 25).
+        it('concurrent requests add the free goods line once', async () => {
+            sap.erp.configure({ freeGoods: 'exclusive', freeGoodsRule: rule });
+            const rounds = Number(process.env.SPIKE_CONCURRENCY_ROUNDS ?? 1);
+            const giftCounts: number[] = [];
+            for (let round = 0; round < rounds; round++) {
+                await shopClient.asAnonymousUser();
+                await add(NUT, 9);
+                // Each request alone takes the nut line to 10 or more.
+                await Promise.allSettled([add(NUT, 1), add(SCREW, 1), add(NUT, 2)]);
+                const { activeOrder } = await shopClient.query(ACTIVE_ORDER);
+                giftCounts.push(activeOrder.lines.filter((l: any) => l.pricingKey).length);
+            }
+            expect(giftCounts).toEqual(Array(rounds).fill(1));
         });
     });
 });
