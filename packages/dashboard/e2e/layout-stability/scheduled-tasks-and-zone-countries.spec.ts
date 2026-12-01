@@ -1,6 +1,6 @@
 import { BREADCRUMB_FONT_SWAP } from './harness/analyze.js';
 import { LIST_PAGE_ANCHORS, TABLE, waitForList } from './harness/anchors.js';
-import { test } from './harness/fixtures.js';
+import { expect, test } from './harness/fixtures.js';
 import { forEachOrder, type LayoutContext, settle } from './harness/scenario.js';
 
 /**
@@ -86,7 +86,7 @@ test.describe('Scheduled Tasks and Zone countries layout at 1440', () => {
         // OSS-1717 (https://linear.app/vendure/issue/OSS-1717): the page skeleton drew a 10-row
         // table, then the zone's table drew its one row (432px shorter).
         test('Zone countries, cold reload', async ({ layout }) => {
-            await forEachOrder(layout, {
+            const runs = await forEachOrder(layout, {
                 name: 'cold reload (zone countries)',
                 prepare: async ctx => {
                     if (!/\/zones\/[^/]+$/.test(new URL(ctx.page.url()).pathname)) await openFirstZone(ctx);
@@ -97,6 +97,9 @@ test.describe('Scheduled Tasks and Zone countries layout at 1440', () => {
                 },
                 allow: BREADCRUMB_FONT_SWAP,
             });
+            // The zone's table requests its countries once it is drawn. Without this, a run
+            // that ended on the page skeleton would pass.
+            for (const run of runs) expect(run.released).toContain('ZoneMembers');
         });
     });
 });
