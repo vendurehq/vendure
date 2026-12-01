@@ -314,11 +314,6 @@ msgstr "البائعون"
 msgid "Options"
 msgstr "الخيارات"
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgctxt "Vendure Platform plan name"
-msgid "Growth"
-msgstr ""
-
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "Loading top products…"
 msgstr "جارٍ تحميل أفضل المنتجات…"
@@ -687,10 +682,6 @@ msgstr "المسؤولون"
 #~ msgid "Gross price: <0/>"
 #~ msgstr "السعر الإجمالي: <0/>"
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgid "Start free trial"
-msgstr ""
-
 #: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
 msgid "Go to next page"
@@ -780,10 +771,6 @@ msgstr "إنشاء {enabledCount} متغيرات"
 msgid "Payment #{0} transitioned to {1}"
 msgstr "تم نقل الدفع #{0} إلى {1}"
 
-#: src/lib/components/platform-promotion/platform-promotion-page-card.tsx
-msgid "{count, plural, one {# more for collections with Vendure Platform: {names}} other {# more for collections with Vendure Platform: {names}}}"
-msgstr ""
-
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 msgid "Error loading customer history: {0}"
@@ -837,10 +824,6 @@ msgstr "نقل المجموعات"
 #: src/app/routes/_authenticated/_roles/roles.tsx
 msgid "Roles"
 msgstr "الأدوار"
-
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgid "More with Vendure Platform"
-msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 msgid "This cancels every item in the order and releases the allocated stock. No payment is refunded or cancelled."
@@ -1563,10 +1546,6 @@ msgstr "لم يتم العثور على نتائج"
 msgid "Set a shipping address and select a shipping method"
 msgstr "قم بتعيين عنوان الشحن واختيار طريقة الشحن"
 
-#: src/lib/components/platform-promotion/platform-promotion-page-card.tsx
-msgid "{count, plural, one {# more for products with Vendure Platform: {names}} other {# more for products with Vendure Platform: {names}}}"
-msgstr ""
-
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Off"
 msgstr "إيقاف"
@@ -1644,10 +1623,6 @@ msgstr ""
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid ", {0} selected"
 msgstr "، {0} محدد"
-
-#: src/lib/components/platform-promotion/platform-promo.tsx
-#~ msgid "Scale"
-#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Re-apply promotions"
@@ -1915,10 +1890,6 @@ msgstr "قبل"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to set customer for order: {0}"
 msgstr "فشل تعيين العميل للطلب: {0}"
-
-#: src/lib/components/platform-promotion/platform-promotion-page-card.tsx
-msgid "{count, plural, one {# more for roles with Vendure Platform: {names}} other {# more for roles with Vendure Platform: {names}}}"
-msgstr ""
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Size"
@@ -2373,10 +2344,6 @@ msgstr ""
 msgid "A reason for the refund is required"
 msgstr "سبب الاسترداد مطلوب"
 
-#: src/lib/components/platform-promotion/platform-promotion-page-card.tsx
-msgid "More with Platform"
-msgstr ""
-
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Could not remove option group"
 msgstr "تعذرت إزالة مجموعة الخيارات"
@@ -2455,10 +2422,6 @@ msgstr "طريقة الدفع"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Destination"
-msgstr ""
-
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgid "Or add it to this project:"
 msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
@@ -2557,10 +2520,6 @@ msgstr "إزالة من المنطقة"
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Select from globally available languages for this channel"
 msgstr "حدد من اللغات المتاحة عالميًا لهذه القناة"
-
-#: src/lib/components/platform-promotion/platform-promotion-page-card.tsx
-msgid "{count, plural, one {# more for customers with Vendure Platform: {names}} other {# more for customers with Vendure Platform: {names}}}"
-msgstr ""
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload timed out"
@@ -3379,10 +3338,6 @@ msgstr "فئة ضريبية جديدة"
 #~ msgid "No stock locations available on current channel"
 #~ msgstr "لا توجد مواقع مخزون متاحة على القناة الحالية"
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-#~ msgid "Enterprise"
-#~ msgstr ""
-
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "Successfully created channel"
 msgstr "تم إنشاء القناة بنجاح"
@@ -3604,12 +3559,6 @@ msgstr ""
 msgid "Image"
 msgstr "الصورة"
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-#: src/lib/components/platform-promotion/platform-promo.tsx
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgid "Upgrade to {tierLabel}"
-msgstr ""
-
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "Successfully created administrator"
 msgstr "تم إنشاء المسؤول بنجاح"
@@ -3806,10 +3755,6 @@ msgstr "أمس"
 #~ msgid "Are you sure you want to remove {0} {1} from this zone?"
 #~ msgstr "هل أنت متأكد أنك تريد إزالة {0} {1} من هذه المنطقة؟"
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-#~ msgid "Growth"
-#~ msgstr ""
-
 #. placeholder {0}: addedSurcharges.length
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Adding {0} surcharge(s)"
@@ -3856,7 +3801,6 @@ msgstr "لم يتم تحديد علامات"
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
-#: src/lib/components/platform-promotion/platform-promo.tsx
 msgid "Back"
 msgstr "رجوع"
 
@@ -4326,11 +4270,6 @@ msgstr "اللغات المتاحة"
 msgid "Color 3"
 msgstr ""
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgctxt "Vendure Platform plan name"
-msgid "Scale"
-msgstr ""
-
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "{saleable} in stock"
 msgstr "{saleable} في المخزون"
@@ -4654,10 +4593,6 @@ msgstr "تصفح واختر ملفًا"
 msgid "Select a tax category"
 msgstr "حدد فئة ضريبية"
 
-#: src/lib/components/layout/nav-user.tsx
-msgid "Plans"
-msgstr ""
-
 #~ msgid "fulfillmentState.Created"
 #~ msgstr "تم الإنشاء"
 
@@ -4824,10 +4759,6 @@ msgstr "{0, plural, zero {تعذر حذف {2} موقع مخزون} one {تعذر
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "Unsaved view"
 msgstr "عرض غير محفوظ"
-
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgid "Talk to sales"
-msgstr ""
 
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 #~ msgid "{rejected, plural, one {{0}} other {{1}}}"
@@ -5471,10 +5402,6 @@ msgstr "مسؤول عام"
 #~ msgid "Some resources are down"
 #~ msgstr "بعض الموارد معطلة"
 
-#: src/lib/components/platform-promotion/platform-promotion-page-card.tsx
-msgid "{count, plural, one {# more with Vendure Platform: {names}} other {# more with Vendure Platform: {names}}}"
-msgstr ""
-
 #: src/lib/components/shared/rich-text-editor/resizable-image.tsx
 msgid "Resize image from left"
 msgstr "تغيير حجم الصورة من اليسار"
@@ -5659,10 +5586,6 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Payment failed"
 msgstr "فشل الدفع"
-
-#: src/lib/components/platform-promotion/platform-promotion-page-card.tsx
-msgid "{count, plural, one {# more for orders with Vendure Platform: {names}} other {# more for orders with Vendure Platform: {names}}}"
-msgstr ""
 
 #: src/lib/components/layout/channel-switcher.tsx
 msgid "Add channel"
@@ -6151,10 +6074,6 @@ msgstr "إلغاء التعديل"
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Apply filters to the table and click \"Save View\" to get started."
 msgstr "طبق الفلاتر على الجدول وانقر على \"حفظ العرض\" للبدء."
-
-#: src/lib/components/platform-promotion/platform-promo.tsx
-#~ msgid "Starter"
-#~ msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
 msgid "Link URL"
@@ -6720,11 +6639,6 @@ msgstr "تم تحديث البائع بنجاح"
 msgid "Assign role"
 msgstr ""
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgid "{tierLabel} plan"
-msgstr ""
-
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 msgid "Failed to transition order to state"
 msgstr "فشل نقل الطلب إلى الحالة"
@@ -6733,11 +6647,6 @@ msgstr "فشل نقل الطلب إلى الحالة"
 #: src/lib/components/shared/history-timeline/history-timeline-with-grouping.tsx
 msgid "Show all ({0})"
 msgstr "عرض الكل ({0})"
-
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgctxt "Vendure Platform plan name"
-msgid "Starter"
-msgstr ""
 
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 msgid "Failed to create tax rate"
@@ -7194,11 +7103,6 @@ msgstr "اختيار ملفات"
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Email update verified"
 msgstr "تم التحقق من تحديث البريد الإلكتروني"
-
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgctxt "Vendure Platform plan name"
-msgid "Enterprise"
-msgstr ""
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is between"
