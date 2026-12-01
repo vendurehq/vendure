@@ -42,14 +42,13 @@ import {
 import { Button } from '../ui/button.js';
 import { Checkbox } from '../ui/checkbox.js';
 import {
-    DropdownMenu,
-    DropdownMenuContent,
     DropdownMenuGroup,
     DropdownMenuItem,
     DropdownMenuLabel,
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '../ui/dropdown-menu.js';
+import { BulkActionMenu, BulkActionMenuContent } from './bulk-action-menu.js';
 import { DataTableBulkActionItem } from './data-table-bulk-action-item.js';
 import { DataTableColumnHeader } from './data-table-column-header.js';
 import { getRowLabel } from './row-label.js';
@@ -301,9 +300,9 @@ function getRowActions(
         enableHiding: false,
         cell: ({ row, table }) => {
             return (
-                <DropdownMenu>
+                <BulkActionMenu>
                     <RowActionsTrigger entity={row.original} />
-                    <DropdownMenuContent className="min-w-56">
+                    <BulkActionMenuContent className="min-w-56">
                         {hasRowActions && (
                             <DropdownMenuGroup>
                                 {rowActions.map((action, index) => (
@@ -346,8 +345,8 @@ function getRowActions(
                                 <DeleteMutationRowAction deleteMutation={deleteMutation} row={row} />
                             </DropdownMenuGroup>
                         )}
-                    </DropdownMenuContent>
-                </DropdownMenu>
+                    </BulkActionMenuContent>
+                </BulkActionMenu>
             );
         },
     };

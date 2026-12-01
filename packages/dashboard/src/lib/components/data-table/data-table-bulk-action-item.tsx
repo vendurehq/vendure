@@ -1,4 +1,5 @@
 import { ConfirmDialog } from '@/vdb/components/ui/confirm-dialog.js';
+import { useBulkActionMenu } from '@/vdb/hooks/use-bulk-action-menu.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { Trans } from '@lingui/react/macro';
 import { LucideIcon } from 'lucide-react';
@@ -57,6 +58,13 @@ export interface DataTableBulkActionItemProps {
      * @since 4.0.0
      */
     disabledReason?: React.ReactNode;
+    /**
+     * @description
+     * Whether a click closes the menu. Bulk-action menus keep their items mounted
+     * after they close, so an item can close the menu and still open a dialog that
+     * it renders. Set it to `false` only to keep the menu open, for example to show
+     * progress in the item's label.
+     */
     closeOnClick?: boolean;
 }
 
@@ -111,6 +119,10 @@ export function DataTableBulkActionItem({
     const { hasPermissions } = usePermissions();
     const userHasPermission = hasPermissions(requiresPermission ?? []);
     const isDisabled = !userHasPermission || !!disabled;
+    // Outside a BulkActionMenu, closing the menu unmounts this item and the
+    // dialog it renders, so an item with a confirm dialog keeps the menu open.
+    const inBulkActionMenu = useBulkActionMenu() !== null;
+    const itemClosesMenu = inBulkActionMenu ? closeOnClick : confirmationText ? false : closeOnClick;
 
     const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
         e.preventDefault();
@@ -130,7 +142,7 @@ export function DataTableBulkActionItem({
     const item = (
         <DropdownMenuItem
             variant={variant}
-            closeOnClick={confirmationText ? false : closeOnClick}
+            closeOnClick={itemClosesMenu}
             onClick={handleClick}
             disabled={isDisabled}
             className={className}
