@@ -250,14 +250,16 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
                     qb1 => {
                         return qb1
                             .from(Order, 'order')
-                            .select('order.shipping + order.subTotal', 'total')
+                            .select('order.shipping + order.subTotal', 'tot')
                             .addSelect('order.id', 'oid');
                     },
                     't1',
                     't1.oid = order.id',
                 )
-                .addSelect('t1.total', 'total'),
-        expression: 'total',
+                .addSelect('t1.tot', 'tot'),
+        // Not `total`: that is also a column name in v4 (OSS-1818), which makes the bare alias
+        // ambiguous in a WHERE clause.
+        expression: 'tot',
     })
     get total(): number {
         return this.subTotal + (this.shipping || 0);
