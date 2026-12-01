@@ -16,7 +16,7 @@ const IDENTIFIER_WIDTH = '12rem';
  * share of the spare width: the table shares it out by the columns' widths
  * without content, which are their headers' and this.
  */
-const MAIN_MIN_WIDTH = '12rem';
+const MAIN_MIN_WIDTH = '10rem';
 
 /** The width of a column whose content has a known width, by its field type. */
 function widthForField(fieldInfo: FieldInfo | undefined): string | undefined {
@@ -27,11 +27,11 @@ function widthForField(fieldInfo: FieldInfo | undefined): string | undefined {
         case 'ID':
             return '6rem';
         case 'Boolean':
-            return '9rem';
+            return '8rem';
         case 'Int':
         case 'Float':
         case 'Money':
-            return '8rem';
+            return '7rem';
         case 'DateTime':
             return '11rem';
     }
