@@ -69,8 +69,13 @@ describe('V4PricingSnapshotPlugin', () => {
 
     it('has every listed column, nullable and without a default', async () => {
         const missing: string[] = [];
+        // Loading a table is slow on MariaDB, so load each table once rather than once per column.
+        const tables = new Map<string, Awaited<ReturnType<typeof tableColumns>>>();
+        for (const entity of new Set(V4_ORDER_PRICING_COLUMNS.map(c => c.entity))) {
+            tables.set(entity, await tableColumns(tableOf(entity)));
+        }
         for (const column of V4_ORDER_PRICING_COLUMNS) {
-            const table = await tableColumns(tableOf(column.entity));
+            const table = tables.get(column.entity)!;
             const found = table.columns.find(c => c.name === column.name);
             if (!found) {
                 missing.push(`${column.entity}.${column.name}`);
