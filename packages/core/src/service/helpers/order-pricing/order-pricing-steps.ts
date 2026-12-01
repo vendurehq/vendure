@@ -27,6 +27,11 @@ export interface OrderPricingStepDeps {
     shippingMethodService: ShippingMethodService;
     shippingCalculator: ShippingCalculator;
     recalculateTotals: (order: Order) => void;
+    /**
+     * Called with the amount of each order-level discount before it is shared over the lines,
+     * so the v4 snapshot can check that the shares add up to it (I6).
+     */
+    onOrderLevelDiscount?: (adjustmentSource: string, amount: number) => void;
 }
 
 export async function applyPromotions(
@@ -116,6 +121,7 @@ export async function applyOrderPromotions(
                 const adjustment = await promotion.apply(ctx, { order }, state);
                 if (adjustment && adjustment.amount !== 0) {
                     const amount = adjustment.amount;
+                    deps.onOrderLevelDiscount?.(adjustment.adjustmentSource, amount);
                     const { orderLineDiscountDistributionStrategy } = deps.configService.orderOptions;
                     const weights = await Promise.all(
                         order.lines.map(line =>

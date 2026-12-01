@@ -19,3 +19,4 @@ export * from './types/entity-relation-paths';
 export * from './types/injectable-strategy';
 export * from './types/locale-types';
 export * from './utils';
+export * from './order-pricing/order-price-snapshot-types';

@@ -1,9 +1,11 @@
 import { TaxLine } from '@vendure/common/lib/generated-types';
+import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
+import { SnapshotTaxLine } from '../../common/order-pricing/order-price-snapshot-types';
 import { InjectableStrategy } from '../../common/types/injectable-strategy';
-import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
+import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
 import { Surcharge } from '../../entity/surcharge/surcharge.entity';
 import { TaxRate } from '../../entity/tax-rate/tax-rate.entity';
@@ -102,6 +104,29 @@ export interface TaxLineCalculationStrategy extends InjectableStrategy {
      * @since 3.9.0
      */
     calculateSurchargeTaxLines?(args: CalculateSurchargeTaxLinesArgs): TaxLine[] | Promise<TaxLine[]>;
+
+    /**
+     * @description
+     * Returns the tax lines, with amounts, for every part of the order in one call. In v4 this is
+     * the only source of tax amounts (RFC OSS-1571, 6.2 step 5). It gets the pricing working
+     * copy, after promotions and shipping. When it isn't implemented, the amounts are computed
+     * from the rates.
+     *
+     * @since 4.0.0
+     */
+    calculateOrderTaxLines?(ctx: RequestContext, order: Order): Promise<OrderTaxLinesResult>;
+}
+
+/**
+ * @description
+ * The result of {@link TaxLineCalculationStrategy}`.calculateOrderTaxLines()`.
+ *
+ * @since 4.0.0
+ */
+export interface OrderTaxLinesResult {
+    lines: Array<{ orderLineId: ID; taxLines: SnapshotTaxLine[] }>;
+    shippingLines: Array<{ shippingLineId: ID; taxLines: SnapshotTaxLine[] }>;
+    surcharges: Array<{ surchargeId: ID; taxLines: SnapshotTaxLine[] }>;
 }
 
 /**

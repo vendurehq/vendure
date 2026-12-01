@@ -15,6 +15,11 @@ export * from './helpers/list-query-builder/list-query-builder';
 export * from './helpers/locale-string-hydrator/locale-string-hydrator';
 export * from './helpers/order-calculator/order-calculator';
 export * from './helpers/order-calculator/prorate';
+export * from './helpers/order-pricing/order-price-snapshot';
+export {
+    createPricingWorkingCopy,
+    isPricingWorkingCopy,
+} from './helpers/order-pricing/order-pricing-working-copy';
 export * from './helpers/order-merger/order-merger';
 export * from './helpers/order-modifier/order-modifier';
 export * from './helpers/order-splitter/order-splitter';
