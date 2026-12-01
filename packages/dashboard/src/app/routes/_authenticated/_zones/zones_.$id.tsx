@@ -26,12 +26,14 @@ const pageId = 'zone-detail';
 export const Route = createFileRoute('/_authenticated/_zones/zones_/$id')({
     component: ZoneDetailPage,
     staticData: {
+        // No countries table: a skeleton table has a fixed number of rows and columns,
+        // and a zone often has one country. The table draws once the zone is known,
+        // with as many skeleton rows as the zone had at the last visit.
         pendingSkeleton: {
             pageId,
             blocks: [
                 { column: 'main', blockId: 'main-form' },
                 { column: 'main', blockId: 'custom-fields', content: 'custom-fields', entityType: 'Zone' },
-                { column: 'main', blockId: 'countries', content: 'table' },
             ],
         },
     },
