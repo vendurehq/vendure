@@ -1,9 +1,13 @@
-import { CopyableText } from '@/vdb/components/shared/copyable-text.js';
 import { Popover, PopoverContent, PopoverTrigger } from '@/vdb/components/ui/popover.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { cn } from '@/vdb/lib/utils.js';
 import React, { useEffect, useState } from 'react';
 import { DevModeButton } from '../../framework/layout-engine/dev-mode-button.js';
+import {
+    DevModeDetail,
+    devModeOutlineClassName,
+    useDevModeButtonPlacement,
+} from '../../framework/layout-engine/location-wrapper.js';
 
 // Singleton state for hover tracking
 let globalHoveredNavId: string | null = null;
@@ -19,6 +23,9 @@ export interface NavItemWrapperProps {
     locationId: string;
     order?: number;
     parentLocationId?: string;
+    /**
+     * @deprecated No longer has an effect. The dev-mode button always sits on the top-end corner.
+     */
     offset?: boolean;
 }
 
@@ -27,10 +34,10 @@ export function NavItemWrapper({
     locationId,
     order,
     parentLocationId,
-    offset,
 }: Readonly<NavItemWrapperProps>) {
     const { settings } = useUserSettings();
     const [isPopoverOpen, setIsPopoverOpen] = useState(false);
+    const { anchorStyle, buttonProps } = useDevModeButtonPlacement('item', 'sm');
     const [hoveredId, setHoveredId] = useState<string | null>(globalHoveredNavId);
 
     const isHovered = hoveredId === locationId;
@@ -63,34 +70,26 @@ export function NavItemWrapper({
     if (settings.devMode) {
         return (
             <div
-                className={cn(
-                    'ring-2 ring-transparent rounded-md transition-[box-shadow] duration-fast ease-default relative',
-                    isHovered || isPopoverOpen ? 'ring-dev-mode ring-offset-1 ring-offset-background' : '',
-                )}
+                // Matches the radius of a sidebar menu button.
+                className={cn('rounded-lg', devModeOutlineClassName(isHovered || isPopoverOpen, 'item'))}
+                style={anchorStyle}
                 onMouseEnter={handleMouseEnter}
                 onMouseLeave={handleMouseLeave}
             >
                 <div
                     className={cn(
-                        `absolute right-0 transition-[visibility] duration-fast ease-default z-10`,
+                        'absolute top-0 end-0 transition-[visibility] duration-fast ease-default z-10',
                         isHovered || isPopoverOpen ? 'visible' : 'invisible',
-                        offset ? 'right-[26px] top-[3px]' : 'right-[3px] top-0.5 ',
                     )}
                 >
                     <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
-                        <PopoverTrigger render={<DevModeButton className={`h-5 w-5 top-0 end-0`} />} />
+                        <PopoverTrigger render={<DevModeButton {...buttonProps} />} />
                         <PopoverContent className="w-48 p-3">
                             <div className="space-y-2">
                                 <div className="space-y-1">
-                                    <div className="text-xs">
-                                        <div className="text-muted-foreground mb-0.5">locationId</div>
-                                        <CopyableText value={locationId} />
-                                    </div>
+                                    <DevModeDetail label="locationId" value={locationId} />
                                     {order !== undefined && (
-                                        <div className="text-xs">
-                                            <div className="text-muted-foreground mb-0.5">order</div>
-                                            <CopyableText value={order.toString()} />
-                                        </div>
+                                        <DevModeDetail label="order" value={order.toString()} />
                                     )}
                                 </div>
                             </div>

@@ -3,6 +3,7 @@ import { Button } from '@/vdb/components/ui/button.js';
 import { Checkbox } from '@/vdb/components/ui/checkbox.js';
 import { Form } from '@/vdb/components/ui/form.js';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/vdb/components/ui/input-group.js';
+import { EmptyState } from '@/vdb/components/ui/state-views.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
 import { api } from '@/vdb/graphql/api.js';
 import { useChannel } from '@/vdb/hooks/use-channel.js';
@@ -10,7 +11,7 @@ import { zodResolver } from '@/vdb/lib/zod.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
 import { useDebounce } from '@uidotdev/usehooks';
-import { ChevronLeft, Save, Search } from 'lucide-react';
+import { ChevronLeft, Save, Search, SearchX } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -204,11 +205,12 @@ export function GenerateVariantsPanel({
                     <TableBody>
                         {filteredVariants.length === 0 && (
                             <TableRow>
-                                <TableCell
-                                    colSpan={showVariantTools ? 5 : 3}
-                                    className="text-center text-muted-foreground py-8"
-                                >
-                                    <Trans>No variants match the current filter.</Trans>
+                                <TableCell colSpan={showVariantTools ? 5 : 3}>
+                                    <EmptyState
+                                        size="sm"
+                                        icon={<SearchX />}
+                                        title={<Trans>No variants match the current filter.</Trans>}
+                                    />
                                 </TableCell>
                             </TableRow>
                         )}

@@ -95,6 +95,9 @@ export function ZoneCountriesTable({
             rowCountKey={`zone-countries:${zoneId}`}
             bulkActions={bulkActions}
             title={title}
+            // Without a title (the zone sheet), column settings would be the only tool,
+            // drawn alone in an otherwise empty row above these three fixed columns.
+            disableViewOptions={title == null}
             actions={
                 canAddCountries ? (
                     <CountrySelector

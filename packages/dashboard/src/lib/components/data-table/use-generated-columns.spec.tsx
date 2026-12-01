@@ -69,12 +69,13 @@ function generateColumn(
     pageId: string,
     columnId: string,
     additionalColumns?: AdditionalColumns<any>,
+    columnFields = fields,
 ): { id?: string; cell?: any } {
     const captured: { columns?: Array<{ id?: string; cell?: any }> } = {};
 
     function Harness() {
         const { columns } = useGeneratedColumns({
-            fields,
+            fields: columnFields,
             customizeColumns,
             additionalColumns,
             includeSelectionColumn: false,
@@ -188,6 +189,29 @@ describe('useGeneratedColumns display component precedence', () => {
         });
 
         expect(renderCell(column)).toBe('<span>late-registered</span>');
+    });
+});
+
+describe('useGeneratedColumns empty cells', () => {
+    function renderEmptyCell(name: string, type: string): string {
+        const field = { name, type, nullable: true, list: false, isPaginatedList: false, isScalar: false };
+        const context = {
+            cell: { getValue: () => null },
+            column: { id: name, columnDef: { meta: {} } },
+            row: { original: { [name]: null } },
+        } as unknown as CellContext<any, any>;
+        return renderCell(generateColumn('test-page-empty', name, undefined, [field]), context);
+    }
+
+    // OSS-1636 — a row without an image shows the thumbnail-sized placeholder
+    it('renders the image placeholder for an Asset field without a value', () => {
+        const markup = renderEmptyCell('featuredAsset', 'Asset');
+        expect(markup).toContain('lucide-image');
+        expect(markup).toContain('width:50px;height:50px');
+    });
+
+    it('leaves the cell of any other field without a value blank', () => {
+        expect(renderEmptyCell('description', 'String')).toBe('');
     });
 });
 

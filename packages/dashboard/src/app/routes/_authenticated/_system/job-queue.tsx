@@ -1,11 +1,13 @@
 import { Button } from '@/vdb/components/ui/button.js';
-import { RelativeTime } from '@/vdb/components/ui/relative-time.js';
 import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
+    DropdownMenuRadioGroup,
+    DropdownMenuRadioItem,
     DropdownMenuTrigger,
 } from '@/vdb/components/ui/dropdown-menu.js';
+import { RelativeTime } from '@/vdb/components/ui/relative-time.js';
 import { defineStateEntries, StatusBadge } from '@/vdb/components/ui/status-badge.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { ListPage } from '@/vdb/framework/page/list-page.js';
@@ -162,9 +164,7 @@ function JobQueuePage() {
             route={Route}
             customizeColumns={{
                 createdAt: {
-                    cell: ({ row }) => (
-                        <RelativeTime value={row.original.createdAt} />
-                    ),
+                    cell: ({ row }) => <RelativeTime value={row.original.createdAt} />,
                 },
                 data: {
                     cell: ({ row }) => (
@@ -247,7 +247,7 @@ function JobQueuePage() {
                                             <DropdownMenuItem
                                                 onClick={() => cancelJobMutation.mutate(row.original.id)}
                                                 disabled={cancelJobMutation.isPending}
-                                                className="text-destructive focus:text-destructive"
+                                                variant="destructive"
                                             >
                                                 <Ban />
                                                 <Trans>Cancel Job</Trans>
@@ -311,15 +311,19 @@ function JobQueuePage() {
                         <ChevronDown className="h-4 w-4" />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent>
-                        {REFRESH_INTERVALS.map(interval => (
-                            <DropdownMenuItem
-                                key={interval.value}
-                                onClick={() => setRefreshInterval(interval.value)}
-                                className={refreshInterval === interval.value ? 'bg-accent' : ''}
-                            >
-                                {interval.label}
-                            </DropdownMenuItem>
-                        ))}
+                        <DropdownMenuRadioGroup value={refreshInterval}>
+                            {REFRESH_INTERVALS.map(interval => (
+                                <DropdownMenuRadioItem
+                                    key={interval.value}
+                                    value={interval.value}
+                                    // A radio item keeps the menu open by default; this menu closes on select.
+                                    closeOnClick
+                                    onClick={() => setRefreshInterval(interval.value)}
+                                >
+                                    {interval.label}
+                                </DropdownMenuRadioItem>
+                            ))}
+                        </DropdownMenuRadioGroup>
                     </DropdownMenuContent>
                 </DropdownMenu>
             </ActionBarItem>

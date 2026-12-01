@@ -13,6 +13,7 @@ import {
 import { Label } from '@/vdb/components/ui/label.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
 import { Separator } from '@/vdb/components/ui/separator.js';
+import { LoadingState } from '@/vdb/components/ui/state-views.js';
 import { api } from '@/vdb/graphql/api.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
 import { schemaLanguageCodes as globalLanguageCodes } from '@/vdb/graphql/schema-enums.js';
@@ -264,9 +265,7 @@ export function ManageLanguagesDialog({ open, onClose }: ManageLanguagesDialogPr
                                 </span>
                             </div>
                         ) : globalSettingsLoading ? (
-                            <div className="text-sm text-muted-foreground">
-                                <Trans>Loading global settings...</Trans>
-                            </div>
+                            <LoadingState variant="spinner" label={<Trans>Loading global settings...</Trans>} />
                         ) : globalSettingsError ? (
                             <Alert tone="critical">
                                 <AlertDescription>
