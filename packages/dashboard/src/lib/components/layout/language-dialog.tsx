@@ -75,7 +75,7 @@ export function LanguageDialog() {
                                 </>,
                             ]),
                         )}
-                        defaultValue={settings.displayLanguage}
+                        value={settings.displayLanguage}
                         onValueChange={value => {
                             if (value != null) handleLanguageChange(value);
                         }}
@@ -107,7 +107,7 @@ export function LanguageDialog() {
                                 </>,
                             ]),
                         )}
-                        defaultValue={settings.displayLocale}
+                        value={settings.displayLocale ?? null}
                         onValueChange={value => {
                             if (value != null) setDisplayLocale(value);
                         }}
@@ -133,7 +133,7 @@ export function LanguageDialog() {
                 </span>
                 <Select
                     items={Object.fromEntries(availableCurrencyCodes.map(c => [c, formatCurrencyName(c)]))}
-                    defaultValue={selectedCurrency}
+                    value={selectedCurrency}
                     onValueChange={value => {
                         if (value != null) setSelectedCurrency(value);
                     }}
