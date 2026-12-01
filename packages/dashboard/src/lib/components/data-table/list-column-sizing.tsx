@@ -98,7 +98,7 @@ export function sizeListColumns<TData>(
         const width = meta.width ?? (meta.minWidth == null ? widthForField(meta.fieldInfo) : undefined);
         return {
             ...column,
-            meta: width == null ? meta : { ...meta, width },
+            meta: width == null ? column.meta : { ...meta, width },
             cell: fitToColumn(column.cell ?? renderValue),
         };
     });

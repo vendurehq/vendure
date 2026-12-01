@@ -86,6 +86,11 @@ describe('sizeListColumns', () => {
         columns.forEach((column, i) => expect(column).toBe(own[i]));
     });
 
+    it('leaves a column without meta and without a new width without meta', () => {
+        const columns = sizeListColumns([field('name', 'String'), { id: 'extra', cell: () => null }], {});
+        expect(columns[1].meta).toBeUndefined();
+    });
+
     it('wraps each cell once, so a cell keeps its component type across renders', () => {
         const cell = () => 'x';
         const [first] = sizeListColumns([{ ...field('name', 'String'), cell }], {});
