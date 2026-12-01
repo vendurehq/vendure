@@ -59,6 +59,9 @@ test.describe('Channel switcher with a scrolling channel list', () => {
         const filterTop = await top(filter);
         const addChannel = menu.getByRole('menuitem', { name: 'Add channel' });
         await expect(addChannel).not.toBeInViewport();
+        // The list does not scroll sideways
+        const viewport = menu.locator('[data-slot="scroll-area-viewport"]');
+        expect(await viewport.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
 
         await menu.getByRole('menuitem', { name: channelCodes[2] }).hover();
         await page.mouse.wheel(0, 100_000);
@@ -79,18 +82,28 @@ test.describe('Channel switcher with a scrolling channel list', () => {
         const addChannel = menu.getByRole('menuitem', { name: 'Add channel' });
         await expect(menu.getByRole('menuitem').first()).toBeFocused();
 
-        // Down to the end of the list, then back up to its first Channel
+        // Down to the end of the list, then back up
         await page.keyboard.press('End');
         await expect(addChannel).toBeFocused();
         await expect(addChannel).toBeInViewport({ ratio: 1 });
         await expect(first).not.toBeInViewport({ ratio: 1 });
 
         const itemCount = await menu.getByRole('menuitem').count();
-        for (let i = 0; i < itemCount; i++) {
-            if (await first.evaluate(el => el === document.activeElement)) break;
-            await page.keyboard.press('ArrowUp');
-        }
-        await expect(first).toBeFocused();
+        const arrowUpTo = async (item: Locator) => {
+            for (let i = 0; i < itemCount; i++) {
+                if (await item.evaluate(el => el === document.activeElement)) break;
+                await page.keyboard.press('ArrowUp');
+            }
+            await expect(item).toBeFocused();
+        };
+
+        // A row in the middle of the list stops below the 4px gap, not under it
+        const middle = menu.getByRole('menuitem', { name: channelCodes[3] });
+        await arrowUpTo(middle);
+        const viewport = menu.locator('[data-slot="scroll-area-viewport"]');
+        await expect.poll(async () => (await top(middle)) - (await top(viewport))).toBeGreaterThan(3.5);
+
+        await arrowUpTo(first);
         await expect(first).toBeInViewport({ ratio: 1 });
         await expect(filter).toBeInViewport({ ratio: 1 });
         expect(await top(first)).toBeGreaterThanOrEqual(await bottom(filter));
