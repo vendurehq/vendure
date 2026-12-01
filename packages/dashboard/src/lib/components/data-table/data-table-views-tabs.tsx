@@ -8,6 +8,7 @@ import { SavedView } from '../../types/saved-views.js';
 import { ColumnConfig } from './data-table-context.js';
 import { findMatchingSavedView } from '../../utils/saved-views-utils.js';
 import { Button } from '../ui/button.js';
+import { Chip } from '../ui/chip.js';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -120,15 +121,11 @@ export const DataTableViewsTabs: React.FC = () => {
                 </DropdownMenu>
             )}
             {isUnsaved && (
-                <div className="flex items-center gap-1 rounded-md border border-dashed border-input pl-2.5 pr-1 py-0.5 text-sm">
-                    <span className="text-muted-foreground">
+                <div className="flex items-center gap-1">
+                    <Chip variant="outline">
                         <Trans>Unsaved view</Trans>
-                    </span>
-                    <Button
-                        variant="secondary"
-                        size="xs"
-                        onClick={() => setSaveDialogOpen(true)}
-                    >
+                    </Chip>
+                    <Button variant="secondary" size="xs" onClick={() => setSaveDialogOpen(true)}>
                         <Trans>Save</Trans>
                     </Button>
                 </div>
