@@ -10,6 +10,7 @@ import {
 } from '../../../common/order-pricing/order-price-snapshot-types';
 import { idsAreEqual } from '../../../common/utils';
 import {
+    OrderLevelDiscount,
     OrderLinePriceResult,
     OrderPriceResult,
     ShippingLinePriceResult,
@@ -55,9 +56,9 @@ export interface OrderPriceSnapshot {
      * The amount of each order-level discount before it was shared over the lines, in the
      * channel's price basis. Used for I6.
      */
-    orderLevelDiscounts?: Array<{ adjustmentSource: string; amount: number }>;
+    orderLevelDiscounts?: OrderLevelDiscount[];
     /**
-     * Lines with fewer units than were placed. Spike A: I6 skips the discounts they share.
+     * Lines with fewer units than were placed. I6 skips the discounts they share.
      */
     reducedLineIds?: ID[];
 }
@@ -88,7 +89,8 @@ const sum = (values: number[]) => values.reduce((total, value) => total + value,
 const sumTax = (taxLines: SnapshotTaxLine[] | undefined) => sum((taxLines ?? []).map(t => t.amount));
 
 export function assembleOrderPriceSnapshot(
-    result: OrderPriceResult & Pick<OrderPriceSnapshot, 'orderLevelDiscounts' | 'reducedLineIds'>,
+    result: OrderPriceResult,
+    order?: { reducedLineIds?: ID[] },
 ): OrderPriceSnapshot {
     const lines: OrderLineSnapshot[] = result.lines.map(line => {
         const promotion = line.adjustments.filter(a => a.type === AdjustmentType.PROMOTION);
@@ -136,7 +138,7 @@ export function assembleOrderPriceSnapshot(
         meta: result.meta,
         promotions: result.promotions,
         orderLevelDiscounts: result.orderLevelDiscounts,
-        reducedLineIds: result.reducedLineIds,
+        reducedLineIds: order?.reducedLineIds,
     };
     snapshot.taxSummary = result.taxSummary ?? groupTaxSummary(snapshot);
     return snapshot;

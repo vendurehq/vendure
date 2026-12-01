@@ -88,7 +88,11 @@ export class OrderPricingRunner {
             promotions: run.promotions,
             fingerprint,
         });
-        const snapshot = assembleOrderPriceSnapshot(result);
+        const snapshot = assembleOrderPriceSnapshot(result, {
+            reducedLineIds: (workingCopy.lines ?? [])
+                .filter(line => (line.orderPlacedQuantity ?? 0) > line.quantity)
+                .map(line => line.id),
+        });
         const violations = validateOrderPriceSnapshot(snapshot);
         if (violations.length) {
             throw new OrderPricingValidationError(violations);
@@ -123,41 +127,76 @@ function requestPricingCache(ctx: RequestContext): Map<string, OrderPricingRunRe
 
 /**
  * @description
- * A stable hash of the pricing intent (RFC OSS-1571, 6.2): lines, coupon codes, shipping lines,
- * surcharges, addresses, customer, channel, currency, tax zone, reason and options.
+ * A stable hash of everything a pricing run reads (RFC OSS-1571, 6.2): the lines with their
+ * prices, quotes, adjustments, tax lines and custom fields; the shipping lines and surcharges with
+ * theirs; coupon codes, addresses, customer, tax target and the Order's custom fields; the
+ * channel, currency and price basis of the request; and the run's reason, options, changed lines,
+ * shipping selection and candidate promotions.
  */
 export function orderPricingFingerprint(
     ctx: RequestContext,
     order: Order,
-    run: Pick<OrderPricingRun, 'reason' | 'options'>,
+    run: Pick<
+        OrderPricingRun,
+        'reason' | 'options' | 'changedLineIds' | 'shippingSelectionChanged' | 'promotions'
+    >,
 ): string {
+    const adjustments = (items: Array<{ adjustmentSource: string; type: string; amount: number }> = []) =>
+        items.map(a => [a.adjustmentSource, a.type, a.amount]);
+    const taxLines = (items: Array<{ description: string; taxRate: number; amount?: number }> = []) =>
+        items.map(t => [t.description, t.taxRate, t.amount ?? null]);
+    const id = (value: ID | null | undefined) => (value != null ? String(value) : null);
     const intent = {
         lines: (order.lines ?? []).map(l => [
-            String(l.id),
-            String(l.productVariantId),
+            id(l.id),
+            id(l.productVariantId),
+            id(l.taxCategoryId),
             l.quantity,
+            l.orderPlacedQuantity,
+            l.listPrice,
+            l.listPriceIncludesTax,
+            l.initialListPrice,
+            l.quotedLinePrice,
+            l.quotedQuantity,
+            adjustments(l.adjustments),
+            taxLines(l.taxLines),
             l.customFields,
         ]),
         couponCodes: order.couponCodes ?? [],
         shippingLines: (order.shippingLines ?? []).map(s => [
-            String(s.id),
-            String(s.shippingMethodId),
+            id(s.id),
+            id(s.shippingMethodId),
             s.shippingOptionCode,
-        ]),
-        surcharges: (order.surcharges ?? []).map(s => [
-            String(s.id),
-            s.sku,
             s.listPrice,
             s.listPriceIncludesTax,
+            adjustments(s.adjustments),
+            taxLines(s.taxLines),
+            s.customFields,
+        ]),
+        surcharges: (order.surcharges ?? []).map(s => [
+            id(s.id),
+            s.sku,
+            s.description,
+            s.listPrice,
+            s.listPriceIncludesTax,
+            taxLines(s.taxLines),
+            // Surcharge has no custom fields.
         ]),
         shippingAddress: order.shippingAddress,
         billingAddress: order.billingAddress,
-        customerId: order.customerId != null ? String(order.customerId) : null,
+        customerId: id(order.customerId),
+        taxZoneId: id(order.taxZoneId),
+        taxCountryCode: order.taxCountryCode ?? null,
+        orderCurrencyCode: order.currencyCode ?? null,
+        orderCustomFields: order.customFields,
         channelId: String(ctx.channelId),
+        pricesIncludeTax: ctx.channel?.pricesIncludeTax ?? null,
         currencyCode: ctx.currencyCode,
-        taxZoneId: order.taxZoneId != null ? String(order.taxZoneId) : null,
         reason: run.reason,
         options: run.options,
+        changedLineIds: (run.changedLineIds ?? []).map(String),
+        shippingSelectionChanged: run.shippingSelectionChanged ?? false,
+        promotions: (run.promotions ?? []).map(p => [id(p.id), p.updatedAt?.valueOf() ?? null]),
     };
     return createHash('sha1').update(JSON.stringify(intent)).digest('hex');
 }

@@ -27,6 +27,7 @@ import { TaxRate } from '../../entity/tax-rate/tax-rate.entity';
 import { OrderLevelTaxCalculationStrategy } from '../tax/order-level-tax-calculation-strategy';
 
 import {
+    OrderLevelDiscount,
     OrderLinePriceResult,
     OrderPriceResult,
     OrderPricingInput,
@@ -90,7 +91,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
     async priceOrder(ctx: RequestContext, input: OrderPricingInput): Promise<OrderPriceResult> {
         const { order, options } = input;
         const freezePromotions = options.freezePromotions === true;
-        const orderLevelDiscounts: Array<{ adjustmentSource: string; amount: number }> = [];
+        const orderLevelDiscounts: OrderLevelDiscount[] = [];
         const deps: OrderPricingStepDeps = {
             ...this.stepDeps,
             onOrderLevelDiscount: (adjustmentSource, amount) =>
@@ -197,13 +198,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
             surcharges,
             promotions: order.promotions ?? [],
             status: 'final',
-            // Spike A: read by core for I6, not part of the RFC's result.
-            ...({
-                orderLevelDiscounts,
-                reducedLineIds: order.lines
-                    .filter(l => (l.orderPlacedQuantity ?? 0) > l.quantity)
-                    .map(l => l.id),
-            } as object),
+            orderLevelDiscounts,
         };
     }
 

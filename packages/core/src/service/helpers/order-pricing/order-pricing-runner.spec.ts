@@ -1,4 +1,4 @@
-import { LanguageCode } from '@vendure/common/lib/generated-types';
+import { AdjustmentType, LanguageCode } from '@vendure/common/lib/generated-types';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { RequestContext } from '../../../api/common/request-context';
@@ -7,6 +7,10 @@ import { ConfigService } from '../../../config/config.service';
 import { OrderPriceResult, OrderPricingStrategy } from '../../../config/order/order-pricing-strategy';
 import { Channel } from '../../../entity/channel/channel.entity';
 import { Order } from '../../../entity/order/order.entity';
+import { OrderLine } from '../../../entity/order-line/order-line.entity';
+import { Promotion } from '../../../entity/promotion/promotion.entity';
+import { ShippingLine } from '../../../entity/shipping-line/shipping-line.entity';
+import { Surcharge } from '../../../entity/surcharge/surcharge.entity';
 
 import { OrderPricingValidationError } from './order-price-snapshot';
 import { OrderPricingRunner } from './order-pricing-runner';
@@ -110,6 +114,152 @@ describe('OrderPricingRunner', () => {
             await runner.priceOrder(ctx, createOrder(), run, other);
             await runner.priceOrder(ctx, createOrder(), run, other);
             expect(calls).toBe(2);
+        });
+    });
+
+    describe('fingerprint: every input a run reads misses the cache', () => {
+        function fullOrder() {
+            return new Order({
+                id: 1,
+                code: 'ABC',
+                currencyCode: 'USD' as any,
+                couponCodes: [],
+                customerId: 3,
+                taxZoneId: 2,
+                taxCountryCode: 'DE',
+                shippingAddress: { countryCode: 'DE' },
+                billingAddress: {},
+                customFields: { note: 'a' },
+                lines: [
+                    new OrderLine({
+                        id: 10,
+                        productVariantId: 20,
+                        taxCategoryId: 1,
+                        quantity: 2,
+                        orderPlacedQuantity: 0,
+                        listPrice: 1000,
+                        listPriceIncludesTax: false,
+                        initialListPrice: 1000,
+                        adjustments: [],
+                        taxLines: [{ description: 'VAT', taxRate: 20 }],
+                        customFields: { engraving: 'x' },
+                    }),
+                ],
+                shippingLines: [
+                    new ShippingLine({
+                        id: 30,
+                        shippingMethodId: 1,
+                        listPrice: 500,
+                        listPriceIncludesTax: false,
+                        adjustments: [],
+                        taxLines: [{ description: 'VAT', taxRate: 20 }],
+                        customFields: { slot: 'am' },
+                    }),
+                ],
+                surcharges: [
+                    new Surcharge({
+                        id: 40,
+                        sku: 'FEE',
+                        description: 'fee',
+                        listPrice: 100,
+                        listPriceIncludesTax: false,
+                        taxLines: [{ description: 'VAT', taxRate: 20 }],
+                    }),
+                ],
+            });
+        }
+        const promotion = (updatedAt: number) => new Promotion({ id: 5, updatedAt: new Date(updatedAt) });
+        type Run = Parameters<OrderPricingRunner['priceOrder']>[2];
+        const baseRun = (): Run => ({ ...run, promotions: [promotion(1000)] });
+
+        const changes: Array<[string, (o: Order) => void, (() => Partial<Run>)?]> = [
+            ['line quantity', o => (o.lines[0].quantity = 3)],
+            ['line list price', o => (o.lines[0].listPrice = 1100)],
+            ['line price basis', o => (o.lines[0].listPriceIncludesTax = true)],
+            ['line initial list price', o => (o.lines[0].initialListPrice = 900)],
+            ['line quote', o => (o.lines[0].quotedLinePrice = 1900)],
+            ['line placed quantity', o => (o.lines[0].orderPlacedQuantity = 2)],
+            ['line tax category', o => (o.lines[0].taxCategoryId = 2)],
+            ['line tax rate', o => (o.lines[0].taxLines = [{ description: 'VAT', taxRate: 19 }])],
+            [
+                'line adjustment',
+                o =>
+                    (o.lines[0].adjustments = [
+                        {
+                            adjustmentSource: 'PROMOTION:5',
+                            type: AdjustmentType.PROMOTION,
+                            description: 'x',
+                            amount: -100,
+                        },
+                    ]),
+            ],
+            ['line custom fields', o => (o.lines[0].customFields = { engraving: 'y' })],
+            ['shipping method', o => (o.shippingLines[0].shippingMethodId = 2)],
+            ['shipping option', o => (o.shippingLines[0].shippingOptionCode = 'express')],
+            ['shipping price', o => (o.shippingLines[0].listPrice = 600)],
+            ['shipping tax rate', o => (o.shippingLines[0].taxLines = [{ description: 'VAT', taxRate: 7 }])],
+            ['shipping custom fields', o => (o.shippingLines[0].customFields = { slot: 'pm' })],
+            ['surcharge price', o => (o.surcharges[0].listPrice = 200)],
+            ['surcharge description', o => (o.surcharges[0].description = 'other fee')],
+            ['surcharge tax rate', o => (o.surcharges[0].taxLines = [{ description: 'VAT', taxRate: 7 }])],
+            ['coupon codes', o => (o.couponCodes = ['SUMMER'])],
+            ['shipping address', o => (o.shippingAddress = { countryCode: 'AT' })],
+            ['billing address', o => (o.billingAddress = { countryCode: 'AT' })],
+            ['customer', o => (o.customerId = 4)],
+            ['tax zone', o => (o.taxZoneId = 3)],
+            ['tax country', o => (o.taxCountryCode = 'AT')],
+            ['order currency', o => (o.currencyCode = 'EUR' as any)],
+            ['order custom fields', o => (o.customFields = { note: 'b' })],
+            ['reason', () => undefined, () => ({ reason: 'checkout' })],
+            ['options', () => undefined, () => ({ options: { freezePromotions: true } })],
+            ['changed lines', () => undefined, () => ({ changedLineIds: [10] })],
+            ['shipping selection', () => undefined, () => ({ shippingSelectionChanged: true })],
+            ['candidate promotions', () => undefined, () => ({ promotions: [] })],
+            ['an edited promotion', () => undefined, () => ({ promotions: [promotion(2000)] })],
+        ];
+
+        it('hits when nothing changed', async () => {
+            reset();
+            const ctx = createContext({});
+            await runner.priceOrder(ctx, fullOrder(), baseRun());
+            await runner.priceOrder(ctx, fullOrder(), baseRun());
+            expect(calls).toBe(1);
+        });
+
+        it.each(changes)('misses on a changed %s', async (_, change, runChange) => {
+            reset();
+            const ctx = createContext({});
+            await runner.priceOrder(ctx, fullOrder(), baseRun());
+            const changed = fullOrder();
+            change(changed);
+            await runner.priceOrder(ctx, changed, { ...baseRun(), ...runChange?.() });
+            expect(calls).toBe(2);
+        });
+
+        it('misses for a channel with another price basis or currency', async () => {
+            reset();
+            const req = {};
+            await runner.priceOrder(createContext(req), fullOrder(), baseRun());
+            const grossChannel = new RequestContext({
+                req: req as any,
+                apiType: 'shop',
+                channel: new Channel({ id: 1, pricesIncludeTax: true }),
+                authorizedAsOwnerOnly: false,
+                languageCode: LanguageCode.en,
+                isAuthorized: true,
+            });
+            await runner.priceOrder(grossChannel, fullOrder(), baseRun());
+            const otherCurrency = new RequestContext({
+                req: req as any,
+                apiType: 'shop',
+                channel: new Channel({ id: 1, pricesIncludeTax: false }),
+                authorizedAsOwnerOnly: false,
+                languageCode: LanguageCode.en,
+                isAuthorized: true,
+                currencyCode: 'EUR' as any,
+            });
+            await runner.priceOrder(otherCurrency, fullOrder(), baseRun());
+            expect(calls).toBe(3);
         });
     });
 

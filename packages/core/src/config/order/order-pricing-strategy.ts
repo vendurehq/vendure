@@ -104,6 +104,16 @@ export interface SurchargePriceResult {
     taxLines: SnapshotTaxLine[];
 }
 
+/**
+ * @description
+ * An order-level discount before Vendure's distribution shares it over the lines, in the Channel's
+ * price basis. Zero or negative.
+ */
+export interface OrderLevelDiscount {
+    adjustmentSource: string;
+    amount: number;
+}
+
 export interface OrderPricingProblem {
     orderLineId?: ID;
     message: string;
@@ -119,6 +129,11 @@ export interface OrderPriceResult {
     shippingLines: ShippingLinePriceResult[];
     surcharges: SurchargePriceResult[];
     promotions: Promotion[];
+    /**
+     * The order-level discounts as they were before being shared over the lines. When given,
+     * Vendure checks that the `DISTRIBUTED_ORDER_PROMOTION` shares of each add up to it (I6).
+     */
+    orderLevelDiscounts?: OrderLevelDiscount[];
     /**
      * When missing, Vendure groups the tax lines by description, rate and code.
      */
