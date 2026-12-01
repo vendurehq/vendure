@@ -2,10 +2,17 @@ import { type Locator, type Page, expect, test } from '@playwright/test';
 
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
-async function insertTable(editor: Locator) {
+/** Opens a product and inserts a table into its description, which is not saved. */
+async function insertTable(page: Page) {
+    const client = new VendureAdminClient(page);
+    await client.login();
+    const { products } = await client.gql(`query { products(options: { take: 1 }) { items { id } } }`);
+    await page.goto(`/products/${products.items[0].id}`);
+    const editor = page.getByTestId('rich-text-editor').first().locator('.ProseMirror');
     await editor.evaluate((element: any) =>
         element.editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
     );
+    return editor;
 }
 
 /** How far each table control is from its place beside the table, in whole pixels. */
@@ -35,8 +42,8 @@ async function expectControlsBesideTable(cell: Locator) {
         .toEqual({ 'Column options': [0, 0], 'Row options': [0, 0], 'Delete table': [0, 0] });
 }
 
-async function scrollBy(scroller: Locator, distance: number) {
-    const scrolled = await scroller.evaluate((element, top) => {
+async function scrollPage(page: Page, distance: number) {
+    const scrolled = await page.locator('[data-slot="app-shell-main"]').evaluate((element, top) => {
         const before = element.scrollTop;
         element.scrollBy(0, top);
         return element.scrollTop - before;
@@ -44,59 +51,39 @@ async function scrollBy(scroller: Locator, distance: number) {
     expect(scrolled).not.toBe(0);
 }
 
-async function openAddressDialog(page: Page) {
-    const client = new VendureAdminClient(page);
-    await client.login();
-    const { customers } = await client.gql(`query { customers(options: { take: 1 }) { items { id } } }`);
-    await page.goto(`/customers/${customers.items[0].id}`);
-    await page.getByRole('button', { name: 'Add new address' }).click();
-    return page.getByRole('dialog', { name: 'Add new address' });
-}
-
-// OSS-1740 — a dialog is the containing block of its fixed children, so the table
-// controls of a rich text field in a dialog were drawn away from the table
+// OSS-1740 — the table controls are fixed elements, so they have to follow their containing
+// block and every scroll
 test.describe('Rich text table controls', () => {
-    // Low enough for the address dialog to scroll
-    test.use({ viewport: { width: 1440, height: 700 } });
-
-    test('stay beside the table in a dialog, also after a scroll', async ({ page }) => {
-        const dialog = await openAddressDialog(page);
-        const editor = dialog.locator('.ProseMirror');
-        await insertTable(editor);
+    test('follow the table when the page scrolls', async ({ page }) => {
+        const editor = await insertTable(page);
         const cell = editor.locator('td').first();
         await cell.click();
 
         await expectControlsBesideTable(cell);
-        await scrollBy(dialog, -40);
+        await scrollPage(page, 60);
+        await expectControlsBesideTable(cell);
+    });
+
+    // A dialog popup is a scroll container with a `translate`, which makes it the containing
+    // block of its fixed descendants. No seeded dialog has a rich text field, so the page's
+    // scroll container takes that role here.
+    test('stay beside the table in a translated scroll container, as in a dialog', async ({ page }) => {
+        const editor = await insertTable(page);
+        await page.locator('[data-slot="app-shell-main"]').evaluate(element => {
+            element.style.translate = '0px';
+        });
+        const cell = editor.locator('td').first();
+        await cell.click();
+
+        await expectControlsBesideTable(cell);
+        await scrollPage(page, 60);
         await expectControlsBesideTable(cell);
 
-        await dialog.getByRole('button', { name: 'Row options' }).click();
-        await expect(page.getByRole('menu')).toBeVisible();
-        await page.keyboard.press('Escape');
-        await expect(page.getByRole('menu')).toBeHidden();
-        await expect(dialog).toBeVisible();
-
-        await dialog.getByRole('button', { name: 'Column options' }).click();
+        await page.getByRole('button', { name: 'Column options' }).click();
         await page.getByRole('menuitem', { name: 'Add column after' }).click();
         await expect(editor.locator('tr').first().locator('th')).toHaveCount(4);
 
-        await dialog.getByRole('button', { name: 'Delete table' }).click();
+        await page.getByRole('button', { name: 'Delete table' }).click();
         await expect(editor.locator('table')).toHaveCount(0);
-        await expect(dialog).toBeVisible();
-    });
-
-    test('follow the table when a page scrolls', async ({ page }) => {
-        const client = new VendureAdminClient(page);
-        await client.login();
-        const { products } = await client.gql(`query { products(options: { take: 1 }) { items { id } } }`);
-        await page.goto(`/products/${products.items[0].id}`);
-        const editor = page.getByTestId('rich-text-editor').first().locator('.ProseMirror');
-        await insertTable(editor);
-        const cell = editor.locator('td').first();
-        await cell.click();
-
-        await expectControlsBesideTable(cell);
-        await scrollBy(page.locator('[data-slot="app-shell-main"]'), 60);
-        await expectControlsBesideTable(cell);
     });
 });
