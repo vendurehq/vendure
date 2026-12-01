@@ -32,6 +32,34 @@ async function openFirstZone(ctx: LayoutContext) {
     await settle(ctx);
 }
 
+/**
+ * Hands over every held operation but ZoneDetail until the router draws the
+ * page skeleton. The router draws it only when the route loader takes longer
+ * than its pending time, which a fast machine rarely does in the harness.
+ */
+async function holdZoneUntilPageSkeleton(ctx: LayoutContext) {
+    const skeleton = ctx.page.locator('[data-skeleton="detail"]');
+    for (let round = 0; round < 50; round++) {
+        if ((await skeleton.count()) > 0) {
+            // The router keeps the skeleton up for a minimum time (`defaultPendingMinMs`
+            // in src/app/main.tsx). A release within it draws the page by a timer the
+            // harness does not wait for, and the run would end on the skeleton. Measured:
+            // a release 300ms after the skeleton drew the page 250ms later, one after 1s
+            // drew it at once.
+            await ctx.page.waitForTimeout(1_000);
+            return;
+        }
+        const next = ctx.network.pending().find(op => op.name !== 'ZoneDetail');
+        if (next) {
+            await next.release();
+            await settle(ctx);
+        } else {
+            await skeleton.waitFor({ state: 'attached', timeout: 1_000 }).catch(() => undefined);
+        }
+    }
+    throw new Error(`No page skeleton while ZoneDetail is held. Held: ${ctx.network.describeHeld()}`);
+}
+
 test.describe('Scheduled Tasks and Zone countries layout at 1440', () => {
     test.use({ viewport: { width: 1440, height: 900 } });
     test.describe.configure({ timeout: 300_000 });
@@ -55,15 +83,18 @@ test.describe('Scheduled Tasks and Zone countries layout at 1440', () => {
             anchors: async ({}, use) => use(LIST_PAGE_ANCHORS.filter(a => a.key !== 'content')),
         });
 
-        // OSS-1717 (https://linear.app/vendure/issue/OSS-1717): the 10-row skeleton becomes
-        // one row (432px shorter). Remove the fixme when it is fixed.
-        test.fixme('Zone countries, cold reload', async ({ layout }) => {
+        // OSS-1717 (https://linear.app/vendure/issue/OSS-1717): the page skeleton drew a 10-row
+        // table, then the zone's table drew its one row (432px shorter).
+        test('Zone countries, cold reload', async ({ layout }) => {
             await forEachOrder(layout, {
                 name: 'cold reload (zone countries)',
                 prepare: async ctx => {
                     if (!/\/zones\/[^/]+$/.test(new URL(ctx.page.url()).pathname)) await openFirstZone(ctx);
                 },
-                trigger: ({ page }) => page.reload({ waitUntil: 'commit' }),
+                trigger: async ctx => {
+                    await ctx.page.reload({ waitUntil: 'commit' });
+                    await holdZoneUntilPageSkeleton(ctx);
+                },
                 allow: BREADCRUMB_FONT_SWAP,
             });
         });
