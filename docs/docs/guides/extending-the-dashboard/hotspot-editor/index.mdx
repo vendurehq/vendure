@@ -1,0 +1,82 @@
+---
+title: 'Hotspot Editor'
+metaTitle: 'Hotspot Editor for the Vendure Dashboard'
+metaDescription: 'Use the HotspotEditor component to let administrators place, move and remove hotspots on a product image or technical drawing in the Vendure Dashboard.'
+---
+
+The `HotspotEditor` component shows a drawing and lets an administrator place one hotspot for each item of a list. Use it when a plugin needs to link list items to positions on an image, for example labels on a product photo or numbered points on a diagram.
+
+The component knows nothing about your data. You pass the drawing, the items and their positions, and it reports every change. It keeps no state of its own.
+
+## Usage
+
+```tsx title="src/plugins/my-plugin/dashboard/components/label-positions.tsx"
+import { HotspotEditor, HotspotEditorAsset, HotspotPosition } from '@vendure/dashboard';
+import { useState } from 'react';
+
+const asset: HotspotEditorAsset = {
+    preview: '/assets/bicycle.svg',
+    name: 'Bicycle',
+};
+
+const items = [
+    { id: 'frame', label: 'Frame' },
+    { id: 'saddle', label: 'Saddle' },
+    { id: 'wheel', label: 'Wheel' },
+];
+
+export function LabelPositions() {
+    const [positions, setPositions] = useState<Record<string, HotspotPosition | undefined>>({});
+    const [selectedId, setSelectedId] = useState<string | null>(items[0].id);
+
+    return (
+        <HotspotEditor
+            asset={asset}
+            items={items}
+            positions={positions}
+            selectedId={selectedId}
+            onSelectedIdChange={setSelectedId}
+            onPositionChange={(id, position) =>
+                setPositions(current => ({ ...current, [id]: position ?? undefined }))
+            }
+        />
+    );
+}
+```
+
+In a form, keep `positions` in your form state instead of `useState`, and update it in `onPositionChange`.
+
+## Props
+
+- `asset`: the drawing. Any object with a `preview` URL works, including a Vendure `Asset`. The component uses `source` instead when it is set.
+- `items`: the items that get a hotspot each. Each item has an `id`, a `label` and an optional `marker`.
+- `positions`: the hotspot of each item, keyed by item ID. An item without an entry has no hotspot.
+- `selectedId`: the ID of the selected item, or `null`.
+- `onSelectedIdChange`: called with the item ID when the user selects an item in the list or presses its hotspot.
+- `onPositionChange`: called with the item ID and the new position when the user places or moves a hotspot, and with `null` when they remove it.
+- `className`: extra classes for the outer element.
+
+A `HotspotPosition` has an `x` and a `y` value in percent, from 0 to 100, of the image width and height. The origin is the top-left corner, so the values stay correct at any display size.
+
+By default a hotspot shows the 1-based index of its item. Set `marker` on an item to show other text, such as a part number.
+
+## Interaction
+
+- Select an item in the list and click the drawing to place its hotspot. Clicking again moves it.
+- Drag a hotspot to move it.
+- Press the **Remove hotspot** button to clear the hotspot of the selected item.
+
+The component works with the keyboard too:
+
+- In the list, `ArrowUp`, `ArrowDown`, `Home` and `End` change the selected item. `Delete` removes its hotspot.
+- On a focused hotspot, the arrow keys move it by 1%. Hold `Shift` to move it by 10%. `Delete` removes it.
+
+## SVG assets
+
+The component renders the drawing in an `<img>` element. A browser never runs scripts in an SVG that it loads this way, so an uploaded SVG file cannot execute code in the Dashboard. Do not replace this with inline SVG markup.
+
+An SVG should have a `viewBox` so that it scales to the width of the editor.
+
+## API reference
+
+The full API is in the [HotspotEditor reference](/reference/dashboard/components/hotspot-editor).

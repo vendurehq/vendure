@@ -1,0 +1,209 @@
+---
+title: "HotspotEditor"
+generated: true
+---
+## HotspotEditorProps
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/asset/hotspot-editor.tsx" sourceLine="75" packageName="@vendure/dashboard" since="4.0.0" />
+
+The props for the [HotspotEditor](/reference/dashboard/components/hotspot-editor#hotspoteditor) component.
+
+```ts title="Signature"
+interface HotspotEditorProps {
+    asset: HotspotEditorAsset;
+    items: HotspotEditorItem[];
+    positions: Record<string, HotspotPosition | undefined>;
+    selectedId: string | null;
+    onSelectedIdChange: (id: string) => void;
+    onPositionChange: (id: string, position: HotspotPosition | null) => void;
+    className?: string;
+}
+```
+
+<div className="members-wrapper">
+
+### asset
+
+<MemberInfo kind="property" type={`<a href='/reference/dashboard/components/hotspot-editor#hotspoteditorasset'>HotspotEditorAsset</a>`}   />
+
+The drawing to show, a raster image or an SVG.
+### items
+
+<MemberInfo kind="property" type={`<a href='/reference/dashboard/components/hotspot-editor#hotspoteditoritem'>HotspotEditorItem</a>[]`}   />
+
+The items that get a hotspot each.
+### positions
+
+<MemberInfo kind="property" type={`Record<string, <a href='/reference/dashboard/components/hotspot-editor#hotspotposition'>HotspotPosition</a> | undefined>`}   />
+
+The hotspot position of each item, keyed by item ID. An item without an entry has no hotspot.
+### selectedId
+
+<MemberInfo kind="property" type={`string | null`}   />
+
+The ID of the selected item, or `null` for none.
+### onSelectedIdChange
+
+<MemberInfo kind="property" type={`(id: string) => void`}   />
+
+Called when the user selects an item, in the list or by pressing its hotspot.
+### onPositionChange
+
+<MemberInfo kind="property" type={`(id: string, position: <a href='/reference/dashboard/components/hotspot-editor#hotspotposition'>HotspotPosition</a> | null) => void`}   />
+
+Called when the user places or moves a hotspot (with the new position) or removes it
+(with `null`).
+### className
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+
+
+</div>
+## HotspotPosition
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/asset/hotspot-editor.tsx" sourceLine="16" packageName="@vendure/dashboard" since="4.0.0" />
+
+A position on the drawing, in percent (0 to 100) of the image width (`x`) and height (`y`),
+measured from the top-left corner.
+
+```ts title="Signature"
+interface HotspotPosition {
+    x: number;
+    y: number;
+}
+```
+
+<div className="members-wrapper">
+
+### x
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### y
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+
+
+</div>
+## HotspotEditorItem
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/asset/hotspot-editor.tsx" sourceLine="29" packageName="@vendure/dashboard" since="4.0.0" />
+
+An item that gets one hotspot on the drawing.
+
+```ts title="Signature"
+interface HotspotEditorItem {
+    id: string;
+    label: string;
+    marker?: string;
+}
+```
+
+<div className="members-wrapper">
+
+### id
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### label
+
+<MemberInfo kind="property" type={`string`}   />
+
+The text shown in the selection list.
+### marker
+
+<MemberInfo kind="property" type={`string`}   />
+
+The text shown on the hotspot, for example a position number. Defaults to the
+1-based index of the item in the `items` list.
+
+
+</div>
+## HotspotEditorAsset
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/asset/hotspot-editor.tsx" sourceLine="52" packageName="@vendure/dashboard" since="4.0.0" />
+
+The drawing to show. Any object with a URL fits, including a Vendure `Asset`.
+
+```ts title="Signature"
+interface HotspotEditorAsset {
+    source?: string | null;
+    preview: string;
+    name?: string | null;
+}
+```
+
+<div className="members-wrapper">
+
+### source
+
+<MemberInfo kind="property" type={`string | null`}   />
+
+The URL of the original file. Used when set.
+### preview
+
+<MemberInfo kind="property" type={`string`}   />
+
+The URL used when `source` is not set.
+### name
+
+<MemberInfo kind="property" type={`string | null`}   />
+
+
+
+
+</div>
+## HotspotEditor
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/asset/hotspot-editor.tsx" sourceLine="157" packageName="@vendure/dashboard" since="4.0.0" />
+
+Shows a drawing and lets the user place, move and remove one hotspot for each item of a list,
+for example the parts shown on a product image or a technical drawing. The component is
+controlled: it keeps no state, and the parent applies the changes it reports.
+
+To place a hotspot, select an item in the list and click the drawing. Drag a hotspot to move it.
+The arrow keys move a focused hotspot by 1%, or by 10% with Shift. The list supports the
+arrow keys, Home and End to select an item, and Delete to remove its hotspot.
+
+The drawing is shown in an `<img>` element, so scripts inside an SVG file never run.
+
+*Example*
+
+```tsx
+import { HotspotEditor, HotspotPosition } from '@vendure/dashboard';
+import { useState } from 'react';
+
+export function PartPositions({ asset, parts }) {
+    const [positions, setPositions] = useState<Record<string, HotspotPosition | undefined>>({});
+    const [selectedId, setSelectedId] = useState<string | null>(null);
+
+    return (
+        <HotspotEditor
+            asset={asset}
+            items={parts.map(part => ({ id: part.id, label: part.name }))}
+            positions={positions}
+            selectedId={selectedId}
+            onSelectedIdChange={setSelectedId}
+            onPositionChange={(id, position) =>
+                setPositions(current => ({ ...current, [id]: position ?? undefined }))
+            }
+        />
+    );
+}
+```
+
+```ts title="Signature"
+function HotspotEditor(props: Readonly<HotspotEditorProps>): void
+```
+Parameters
+
+### props
+
+<MemberInfo kind="parameter" type={`Readonly<<a href='/reference/dashboard/components/hotspot-editor#hotspoteditorprops'>HotspotEditorProps</a>>`} />
+

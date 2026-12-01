@@ -1450,6 +1450,10 @@ msgstr "管理員"
 msgid "Removed from group"
 msgstr "已從群組中移除"
 
+#: src/lib/components/shared/asset/hotspot-editor.tsx
+msgid "Not placed"
+msgstr ""
+
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Width"
 msgstr "寬度"
@@ -1798,6 +1802,10 @@ msgstr "訂單修改 #{0}"
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Add column before"
 msgstr "在前面新增欄"
+
+#: src/lib/components/shared/asset/hotspot-editor.tsx
+msgid "Items"
+msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Channel Languages"
@@ -3657,6 +3665,10 @@ msgstr "客戶歷程"
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "Successfully updated facet values for {entityIdsLength} {entityType}"
 msgstr "已成功為 {entityIdsLength} {entityType} 更新屬性值"
+
+#: src/lib/components/shared/asset/hotspot-editor.tsx
+msgid "Select an item, then click the drawing to place its hotspot."
+msgstr ""
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to remove customer from group"
@@ -7163,6 +7175,10 @@ msgstr ""
 msgid "The variant could not be added. Ensure the parent product is enabled."
 msgstr "無法新增變體。請確保父產品已啟用。"
 
+#: src/lib/components/shared/asset/hotspot-editor.tsx
+msgid "Remove hotspot"
+msgstr ""
+
 #: src/lib/components/shared/paginated-list-data-table.tsx
 #~ msgid "An unknown error occurred"
 #~ msgstr "發生未知錯誤"
@@ -7935,6 +7951,11 @@ msgstr "完成退款"
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Payment method is required"
 msgstr "付款方式為必填欄位"
+
+#. placeholder {0}: item.label
+#: src/lib/components/shared/asset/hotspot-editor.tsx
+msgid "Hotspot: {0}"
+msgstr ""
 
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx

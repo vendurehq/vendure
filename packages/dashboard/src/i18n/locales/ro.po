@@ -1418,6 +1418,10 @@ msgstr "Administratori"
 msgid "Removed from group"
 msgstr "Eliminat din grup"
 
+#: src/lib/components/shared/asset/hotspot-editor.tsx
+msgid "Not placed"
+msgstr ""
+
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Width"
 msgstr "Lățime"
@@ -1754,6 +1758,10 @@ msgstr "Modificare comandă #{0}"
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Add column before"
 msgstr "Adaugă coloană înainte"
+
+#: src/lib/components/shared/asset/hotspot-editor.tsx
+msgid "Items"
+msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Channel Languages"
@@ -3573,6 +3581,10 @@ msgstr "Istoric client"
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "Successfully updated facet values for {entityIdsLength} {entityType}"
 msgstr "Valorile atributului au fost actualizate cu succes pentru {entityIdsLength} {entityType}"
+
+#: src/lib/components/shared/asset/hotspot-editor.tsx
+msgid "Select an item, then click the drawing to place its hotspot."
+msgstr ""
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to remove customer from group"
@@ -6979,6 +6991,10 @@ msgstr ""
 msgid "The variant could not be added. Ensure the parent product is enabled."
 msgstr "Varianta nu a putut fi adăugată. Asigurați-vă că produsul părinte este activat."
 
+#: src/lib/components/shared/asset/hotspot-editor.tsx
+msgid "Remove hotspot"
+msgstr ""
+
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 msgid "Metrics"
 msgstr "Metrici"
@@ -7727,6 +7743,11 @@ msgstr "Finalizează rambursarea"
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Payment method is required"
 msgstr "Metoda de plată este obligatorie"
+
+#. placeholder {0}: item.label
+#: src/lib/components/shared/asset/hotspot-editor.tsx
+msgid "Hotspot: {0}"
+msgstr ""
 
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
