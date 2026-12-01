@@ -1829,6 +1829,25 @@ test.describe('Orders', () => {
             });
         });
 
+        // #6037 — "Refund & Cancel" must open the refund dialog on a mobile viewport
+        test('should open the refund dialog from the action bar menu on a mobile viewport', async ({
+            page,
+        }) => {
+            test.setTimeout(60_000);
+
+            const client = new VendureAdminClient(page);
+            await client.login();
+            const orderId = await createPaidOrder(client);
+
+            await page.setViewportSize({ width: 390, height: 844 });
+            await page.goto(`/orders/${orderId}`);
+            await openRefundDialog(page);
+
+            const dialog = page.getByRole('dialog');
+            await expect(dialog).toBeVisible({ timeout: 5_000 });
+            await expect(dialog.getByTestId('refund-quantity').first()).toBeVisible();
+        });
+
         test('should offer refund and cancel rather than cancel when a payment is settled', async ({
             page,
         }) => {
