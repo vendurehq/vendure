@@ -1,6 +1,10 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+import { satisfies } from 'semver';
 import { MetadataArgsStorage } from 'typeorm/metadata-args/MetadataArgsStorage';
 import { describe, expect, it } from 'vitest';
+
+import { coreEntitiesMap } from '../entity/entities';
+import { getCompatibility } from '../plugin/plugin-metadata';
 
 import {
     V4_ORDER_PRICING_COLUMNS,
@@ -8,6 +12,7 @@ import {
     V4_ORDER_PRICING_SNAPSHOT_COLUMNS,
     v4PricingSnapshotColumns,
 } from './v4_0_order_pricing_snapshot_columns';
+import { V4PricingSnapshotPlugin } from './v4_0_order_pricing_snapshot_plugin';
 
 /**
  * The list as frozen at the 3.9.0 release (OSS-1818). Plan B shops have exactly these columns in
@@ -73,9 +78,12 @@ const describeColumn = (c: { entity: string; name: string; kind: string; role: s
 
 const ENTITIES = ['Order', 'OrderLine', 'ShippingLine', 'Surcharge', 'CancellationLine'] as const;
 
-/** Stand-ins for the 3.9 entities, with the money columns the modifier copies its options from. */
+/**
+ * An empty metadata storage with the core entities' 3.9 money columns, which the modifier copies its
+ * options from. (On a real server `setMoneyStrategy()` registers them at bootstrap.)
+ */
 function storageOf39() {
-    const targets = Object.fromEntries(ENTITIES.map(name => [name, { [name]: class {} }[name]])) as Record<
+    const targets = Object.fromEntries(ENTITIES.map(name => [name, coreEntitiesMap[name]])) as Record<
         string,
         new () => unknown
     >;
@@ -186,8 +194,32 @@ describe('v4PricingSnapshotColumns()', () => {
         expect(storage.indices).toHaveLength(1);
     });
 
+    it('ignores a column of the same name on another class with the same entity name', () => {
+        const { storage, initial } = storageOf39();
+        const OrderLine = { OrderLine: class {} }.OrderLine;
+        storage.columns.push({
+            target: OrderLine,
+            propertyName: 'pricingKey',
+            mode: 'regular',
+            options: { type: 'varchar', nullable: true },
+        });
+        void v4PricingSnapshotColumns()(storage);
+        const added = storage.columns.slice(initial + 1).filter(c => c.target === coreEntitiesMap.OrderLine);
+        expect(added.map(c => c.options.name)).toContain('pricingKey');
+    });
+
     it('throws when a 3.9 money column to copy from is missing', () => {
         const storage = { columns: [], indices: [] } as unknown as MetadataArgsStorage;
         expect(() => v4PricingSnapshotColumns()(storage)).toThrow(/cannot find OrderLine\.listPrice/);
+    });
+});
+
+describe('V4PricingSnapshotPlugin', () => {
+    it('is compatible with 3.x and refuses v4, including its prereleases', () => {
+        const range = getCompatibility(V4PricingSnapshotPlugin)!;
+        const check = (version: string) =>
+            satisfies(version, range, { loose: true, includePrerelease: true });
+        expect([check('3.8.2'), check('3.9.0'), check('3.9.5')]).toEqual([true, true, true]);
+        expect([check('4.0.0-next.0'), check('4.0.0'), check('4.1.0')]).toEqual([false, false, false]);
     });
 });

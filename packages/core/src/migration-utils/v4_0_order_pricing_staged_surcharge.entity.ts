@@ -6,15 +6,16 @@ import { VendureEntity } from '../entity/base/base.entity';
 import { Money } from '../entity/money.decorator';
 import { Order } from '../entity/order/order.entity';
 
+// Plan B staging table (Linear OSS-1818; filled by the 3.9.x pre-backfill, OSS-1836).
 /**
  * @description
- * Plan B staging table (RFC OSS-1571, 6.8). The v4 backfill adds a surcharge to an order whose
- * stored totals differ from the sum of its parts (a rounding or migration difference). 3.9 reads
- * the `surcharge` table, so the 3.9 pre-backfill writes these surcharges here instead. The v4
- * migration copies the rows into `surcharge` and drops this table.
+ * Holds the surcharges that the v4 migration adds to existing orders, when they are computed on a
+ * running 3.x server. The migration adds a surcharge to an order whose stored totals differ from
+ * the sum of its parts (a rounding or other difference). 3.x reads the `surcharge` table, so these
+ * rows wait here until the v4 migration copies them into `surcharge` and drops this table.
  *
  * The columns are those of a v4 `surcharge` row. Registered by {@link V4PricingSnapshotPlugin}.
- * The table is frozen at the 3.9.0 release, as the columns of {@link V4_ORDER_PRICING_COLUMNS} are.
+ * Like {@link V4_ORDER_PRICING_COLUMNS}, the table doesn't change after the 3.9.0 release.
  *
  * @since 3.9.0
  * @docsCategory migration

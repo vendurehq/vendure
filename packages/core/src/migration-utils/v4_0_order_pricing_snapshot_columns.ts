@@ -2,6 +2,14 @@ import { ColumnOptions } from 'typeorm';
 import { MetadataArgsStorage } from 'typeorm/metadata-args/MetadataArgsStorage';
 
 import { EntityMetadataModifier } from '../config/entity-metadata/entity-metadata-modifier';
+import { Order } from '../entity/order/order.entity';
+import { OrderLine } from '../entity/order-line/order-line.entity';
+import { CancellationLine } from '../entity/order-line-reference/cancellation-line.entity';
+import { ShippingLine } from '../entity/shipping-line/shipping-line.entity';
+import { Surcharge } from '../entity/surcharge/surcharge.entity';
+
+// The v4 order pricing work (Linear OSS-1562, spec in the RFC OSS-1571, this list OSS-1818).
+// "Staging" columns serve the 3.9.x pre-backfill (OSS-1836), plan B in RFC 6.8.
 
 /**
  * @description
@@ -19,14 +27,14 @@ export type OrderPricingColumnKind = 'money' | 'json' | 'varchar';
  * @description
  * What a v4 order pricing column is for:
  *
- * * `snapshot`: a stored price of the v4 snapshot (RFC OSS-1571, 6.1). The v4 entities declare it,
- *   and the backfill fills it.
- * * `key`: a v4 column that isn't part of the snapshot (`OrderLine.pricingKey`). The v4 entities
- *   declare it, and the backfill leaves it null.
- * * `staging`: plan B only. On 3.9, the pre-backfill writes the v4 value of a column that 3.9 still
- *   reads (`adjustments`, `taxLines`, `subTotal`, `shipping`) here, so 3.9 keeps working. The v4
- *   migration drops the 3.9 column and renames the staging column into its place. The v4 entities
- *   don't declare staging columns.
+ * * `snapshot`: a price that v4 stores on the order or one of its parts. The v4 entities declare
+ *   it, and the v4 migration fills it for existing orders.
+ * * `key`: a v4 column that holds no price (`OrderLine.pricingKey`). The v4 entities declare it,
+ *   and the v4 migration leaves it null.
+ * * `staging`: holds the v4 value of a column that 3.x still reads (`adjustments`, `taxLines`,
+ *   `subTotal`, `shipping`), so it can be filled on a running 3.x server without changing what 3.x
+ *   shows. The v4 migration drops the 3.x column and renames the staging column into its place.
+ *   The v4 entities don't declare staging columns.
  *
  * @since 3.9.0
  * @docsCategory migration
@@ -43,7 +51,7 @@ export type OrderPricingColumnRole = 'snapshot' | 'key' | 'staging';
  * @docsPage v4PricingSnapshotColumns
  */
 export interface OrderPricingSnapshotColumn {
-    /** The entity class name. `CancellationLine` lives in the `order_line_reference` table. */
+    /** The core entity. `CancellationLine` lives in the `order_line_reference` table. */
     entity: 'Order' | 'OrderLine' | 'ShippingLine' | 'Surcharge' | 'CancellationLine';
     /**
      * The database column name. For `snapshot` and `key` columns this is also the v4 property name.
@@ -53,7 +61,7 @@ export interface OrderPricingSnapshotColumn {
     name: string;
     kind: OrderPricingColumnKind;
     role: OrderPricingColumnRole;
-    /** For a `staging` column: the 3.9 column whose place it takes in v4. */
+    /** For a `staging` column: the 3.x column whose place it takes in v4. */
     replaces?: string;
 }
 
@@ -88,13 +96,13 @@ const staging = (entity: Entity, kind: OrderPricingColumnKind, replaces: string[
 
 /**
  * @description
- * Every column the v4 order pricing work adds to the 3.9 schema. All of them are nullable and have
- * no database default: on 3.9 they stay null until the pre-backfill fills them.
+ * Every column that v4 order pricing adds to the order tables. All of them are nullable and have no
+ * database default: on 3.x they stay null until something fills them ahead of the upgrade.
  *
- * **This list is frozen at the 3.9.0 release.** A plan B shop adds these columns to its 3.9
- * database (see {@link V4PricingSnapshotPlugin}). The v4 entities declare the `snapshot` and `key`
- * columns with exactly these names, kinds and options, so the v4 migration generator proposes no
- * `ALTER` for them. Changing an entry after 3.9.0 breaks that.
+ * **This list doesn't change after the 3.9.0 release.** A shop can add these columns to its 3.x
+ * database with {@link V4PricingSnapshotPlugin}. The v4 entities declare the `snapshot` and `key`
+ * columns with exactly these names, kinds and options, so for that shop the v4 migration generator
+ * proposes no `ALTER` for them.
  *
  * Per table: `order_line` 18, `shipping_line` 7, `surcharge` 5, `order` 12,
  * `order_line_reference` 5. Of these, 37 are `snapshot` columns, 1 is a `key` column and 9 are
@@ -149,7 +157,7 @@ export const V4_ORDER_PRICING_COLUMNS: readonly OrderPricingSnapshotColumn[] = [
 
 /**
  * @description
- * The 37 columns of the v4 order pricing snapshot (RFC OSS-1571, 6.1): the `snapshot` entries of
+ * The 37 prices that v4 stores on an order and its parts: the `snapshot` entries of
  * {@link V4_ORDER_PRICING_COLUMNS}.
  *
  * @since 3.9.0
@@ -161,7 +169,8 @@ export const V4_ORDER_PRICING_SNAPSHOT_COLUMNS: readonly OrderPricingSnapshotCol
 
 /**
  * @description
- * The indices of the v4 order pricing list. Frozen at the 3.9.0 release, as the columns are.
+ * The indices that v4 order pricing adds. Like {@link V4_ORDER_PRICING_COLUMNS}, this list doesn't
+ * change after the 3.9.0 release.
  *
  * @since 3.9.0
  * @docsCategory migration
@@ -184,7 +193,15 @@ const KNOWN_COLUMNS: Record<Entity, string> = {
     CancellationLine: 'price',
 };
 
-/** The 3.9 property name of a listed column. 3.9 has getters with the v4 names. */
+const ENTITY_CLASSES: Record<Entity, unknown> = {
+    Order,
+    OrderLine,
+    ShippingLine,
+    Surcharge,
+    CancellationLine,
+};
+
+/** The 3.x property name of a listed column. 3.x has getters with the v4 names. */
 function propertyNameOf39(column: Pick<OrderPricingSnapshotColumn, 'name' | 'role'>): string {
     return column.role === 'staging'
         ? column.name
@@ -193,20 +210,20 @@ function propertyNameOf39(column: Pick<OrderPricingSnapshotColumn, 'name' | 'rol
 
 /**
  * @description
- * Plan B for large shops (RFC OSS-1571, 6.8): an {@link EntityMetadataModifier} for a **3.9**
- * server that declares every column of {@link V4_ORDER_PRICING_COLUMNS} as a nullable column, and
- * the indices of {@link V4_ORDER_PRICING_INDICES}. The 3.9 server then runs with the columns in
- * place, and neither `synchronize` nor the migration generator drops them or proposes any change to
- * them. A pre-backfill fills them on the live 3.9 database, and the v4 migration only backfills the
- * orders changed since.
+ * Adds the v4 order pricing columns to a 3.x server, so a large shop can create and fill them before
+ * it upgrades, which shortens the upgrade. An {@link EntityMetadataModifier} that declares every
+ * column of {@link V4_ORDER_PRICING_COLUMNS} as a nullable column, and the indices of
+ * {@link V4_ORDER_PRICING_INDICES}. The 3.x server then runs with the columns in place, and neither
+ * `synchronize` nor the migration generator drops them or proposes any change to them.
  *
- * Property names are prefixed with `v4` (`v4LinePrice`), so they don't clash with the 3.9 getters.
- * The database names are the v4 ones. Nothing in 3.9 reads these properties.
+ * Property names are prefixed with `v4` (`v4LinePrice`), so they don't clash with the 3.x getters.
+ * The database names are the v4 ones. Nothing in 3.x reads these properties.
  *
  * Use {@link V4PricingSnapshotPlugin}, which adds this modifier and also registers the staging
  * table for migration surcharges.
  *
- * On a v4 server (whose entities declare the columns themselves) the modifier adds nothing.
+ * The modifier skips a column or index that an entity already declares. It is meant for 3.x only:
+ * on v4, whose entities declare no staging columns, it would add them.
  *
  * @since 3.9.0
  * @docsCategory migration
@@ -218,11 +235,10 @@ export function v4PricingSnapshotColumns(
     indices: readonly OrderPricingSnapshotIndex[] = V4_ORDER_PRICING_INDICES,
 ): EntityMetadataModifier {
     return (storage: MetadataArgsStorage) => {
-        const targetName = (target: unknown) => (target as { name?: string } | undefined)?.name;
         const known = (entity: Entity) => {
             const propertyName = KNOWN_COLUMNS[entity];
             const column = storage.columns.find(
-                c => c.propertyName === propertyName && targetName(c.target) === entity,
+                c => c.propertyName === propertyName && c.target === ENTITY_CLASSES[entity],
             );
             if (!column) {
                 throw new Error(`v4PricingSnapshotColumns: cannot find ${entity}.${propertyName}`);
@@ -232,11 +248,11 @@ export function v4PricingSnapshotColumns(
         for (const column of columns) {
             const exists = storage.columns.some(
                 c =>
-                    targetName(c.target) === column.entity &&
+                    c.target === ENTITY_CLASSES[column.entity] &&
                     (c.options.name ?? c.propertyName) === column.name,
             );
             if (exists) {
-                // Declared by the entity itself (a v4 server), or by an earlier run of this modifier.
+                // Declared by the entity itself, or by an earlier run of this modifier.
                 continue;
             }
             const base = known(column.entity);
