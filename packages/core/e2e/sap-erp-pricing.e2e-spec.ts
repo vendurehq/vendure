@@ -592,9 +592,12 @@ describe('SAP-style ERP pricing (spike B)', () => {
             const giftCounts: number[] = [];
             for (let round = 0; round < rounds; round++) {
                 await shopClient.asAnonymousUser();
-                await add(NUT, 9);
-                // Each request alone takes the nut line to 10 or more.
-                await Promise.allSettled([add(NUT, 1), add(SCREW, 1), add(NUT, 2)]);
+                sap.erp.configure({ freeGoods: 'none' });
+                await add(NUT, 10);
+                // The cart qualifies, and three requests that touch different lines each want to
+                // add the free goods line.
+                sap.erp.configure({ freeGoods: 'exclusive' });
+                await Promise.all([add(SCREW, 1), add('T_4', 1), add(JAN, 1)]);
                 const { activeOrder } = await shopClient.query(ACTIVE_ORDER);
                 giftCounts.push(activeOrder.lines.filter((l: any) => l.pricingKey).length);
             }
