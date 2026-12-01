@@ -44,6 +44,9 @@ function CustomerListPage() {
             }}
             route={Route}
             customizeColumns={{
+                emailAddress: {
+                    meta: { width: '15rem' },
+                },
                 user: {
                     header: () => <Trans>Status</Trans>,
                     meta: { contentInset: 'status-badge' },

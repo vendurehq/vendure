@@ -32,12 +32,14 @@ function OptionGroupListPage() {
             }}
             customizeColumns={{
                 name: {
-                    cell: ({ row }) => (
-                        <DetailPageButton id={row.original.id} label={row.original.name} />
-                    ),
+                    cell: ({ row }) => <DetailPageButton id={row.original.id} label={row.original.name} />,
+                },
+                code: {
+                    meta: { width: '16rem' },
                 },
                 options: {
                     header: () => <Trans>Options</Trans>,
+                    meta: { width: '20rem' },
                     cell: ({ row }) => {
                         const options = row.original.options ?? [];
                         const maxDisplay = 5;
@@ -86,10 +88,7 @@ function OptionGroupListPage() {
             ]}
             route={Route}
         >
-            <ActionBarItem
-                itemId="create-button"
-                requiresPermission={['CreateProduct', 'CreateCatalog']}
-            >
+            <ActionBarItem itemId="create-button" requiresPermission={['CreateProduct', 'CreateCatalog']}>
                 <Button render={<Link to="./new" />}>
                     <PlusIcon className="mr-2 h-4 w-4" />
                     <Trans>New Option Group</Trans>
