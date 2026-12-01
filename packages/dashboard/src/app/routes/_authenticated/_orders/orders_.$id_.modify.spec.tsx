@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
     orderId: 'A',
     query: vi.fn(),
     orderTableProps: undefined as any,
+    surchargeFormProps: undefined as any,
+    summaryProps: undefined as any,
 }));
 
 vi.mock('@tanstack/react-router', async importOriginal => ({
@@ -56,13 +58,23 @@ vi.mock('./components/edit-order-table.js', () => ({
         return null;
     },
 }));
-vi.mock('./components/add-surcharge-form.js', () => ({ AddSurchargeForm: () => null }));
+vi.mock('./components/add-surcharge-form.js', () => ({
+    AddSurchargeForm: (props: object) => {
+        mocks.surchargeFormProps = props;
+        return null;
+    },
+}));
 vi.mock('./components/customer-address-selector.js', () => ({ CustomerAddressSelector: () => null }));
 vi.mock('./components/order-address.js', () => ({ OrderAddress: () => null }));
 vi.mock('./components/order-modification-preview-dialog.js', () => ({
     OrderModificationPreviewDialog: () => null,
 }));
-vi.mock('./components/order-modification-summary.js', () => ({ OrderModificationSummary: () => null }));
+vi.mock('./components/order-modification-summary.js', () => ({
+    OrderModificationSummary: (props: object) => {
+        mocks.summaryProps = props;
+        return null;
+    },
+}));
 vi.mock('./components/use-transition-order-to-state.js', () => ({
     useTransitionOrderToState: () => ({ ManuallySelectNextState: () => null }),
 }));
@@ -118,5 +130,22 @@ describe('ModifyOrderPage', () => {
         await renderOrder('B');
         expect(mocks.orderTableProps.eligibleShippingMethods).toEqual([]);
         expect(mocks.orderTableProps.isLoadingShippingMethods).toBe(true);
+    });
+
+    // OSS-1801
+    it('keeps pending changes for the same order only', async () => {
+        mocks.query.mockResolvedValue({ eligibleShippingMethodsForDraftOrder: [] });
+        const surcharge = { description: 'Fee', price: 1200, priceIncludesTax: false };
+
+        await renderOrder('A');
+        act(() => mocks.surchargeFormProps.onAddSurcharge(surcharge));
+
+        // A refetch of the same order
+        await renderOrder('A');
+        expect(mocks.summaryProps.modifyOrderInput.surcharges).toEqual([surcharge]);
+
+        await renderOrder('B');
+        expect(mocks.summaryProps.modifyOrderInput.orderId).toBe('B');
+        expect(mocks.summaryProps.modifyOrderInput.surcharges).toEqual([]);
     });
 });
