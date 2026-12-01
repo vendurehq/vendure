@@ -455,15 +455,28 @@ test.describe('Channel required-field validation', () => {
             .locator('[data-slot="combobox-chip"]')
             .filter({ hasText: currency });
 
-    // These tests create channels; without this they only pass against a cold database.
-    test.afterAll(async ({ browser }) => {
+    // The codes of the channels the running test may create. Each test deletes only its own
+    // channels: these tests run in parallel, and an `afterAll` runs in every worker that ran one
+    // of them, so a group-wide cleanup deleted the channel of a test still running in another
+    // worker. A unique code per attempt also keeps a retry clear of the failed attempt's channel.
+    let channelCodes: string[] = [];
+    const newChannelCode = (name: string) => {
+        const code = `e2e-default-${name}-${Date.now()}`;
+        channelCodes.push(code);
+        return code;
+    };
+
+    test.afterEach(async ({ browser }) => {
+        const codes = channelCodes;
+        channelCodes = [];
+        if (!codes.length) {
+            return;
+        }
         const page = await browser.newPage();
         const client = new VendureAdminClient(page);
         await client.login();
         const { channels } = await client.gql(`query { channels { items { id code } } }`);
-        for (const channel of channels.items.filter((c: { code: string }) =>
-            c.code.startsWith('e2e-default-'),
-        )) {
+        for (const channel of channels.items.filter((c: { code: string }) => codes.includes(c.code))) {
             await client.gql(`mutation ($id: ID!) { deleteChannel(id: $id) { result } }`, {
                 id: channel.id,
             });
@@ -513,8 +526,9 @@ test.describe('Channel required-field validation', () => {
         await dp.gotoNew();
         await dp.expectNewPageLoaded();
 
-        await dp.fillInput('Code', 'e2e-default-source-channel');
-        await dp.fillInput('Token', 'e2e-default-source-token');
+        const code = newChannelCode('source');
+        await dp.fillInput('Code', code);
+        await dp.fillInput('Token', code);
 
         // Nothing is available, so there is nothing to make the default. Wait for the popup to
         // be open before asserting it holds no options: a popup that has not mounted yet has
@@ -562,8 +576,9 @@ test.describe('Channel required-field validation', () => {
         await dp.gotoNew();
         await dp.expectNewPageLoaded();
 
-        await dp.fillInput('Code', 'e2e-default-dropped-channel');
-        await dp.fillInput('Token', 'e2e-default-dropped-token');
+        const code = newChannelCode('dropped');
+        await dp.fillInput('Code', code);
+        await dp.fillInput('Token', code);
         await dp.selectOption('Default tax zone', 'Europe');
         await dp.selectOption('Default shipping zone', 'Europe');
 

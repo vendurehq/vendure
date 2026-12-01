@@ -85,6 +85,7 @@ function TaxRateListPage() {
                     cell: ({ row }) => <DetailPageButton id={row.original.id} label={row.original.name} />,
                 },
                 enabled: {
+                    meta: { contentInset: 'status-badge' },
                     cell: ({ row }) => <BooleanDisplayBadge value={row.original.enabled} />,
                 },
                 category: {

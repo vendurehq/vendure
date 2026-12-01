@@ -344,6 +344,8 @@ function CollectionListPage() {
                 },
                 productVariantCount: {
                     header: () => <Trans>Contents</Trans>,
+                    // The inset of a small outline button, so the header lines up with its label.
+                    meta: { contentInset: 'calc(var(--spacing) * 2.5 + 1px)' },
                     cell: ({ row }) => {
                         return (
                             <CollectionContentsSheet

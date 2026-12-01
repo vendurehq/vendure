@@ -16,7 +16,9 @@ import { ColumnFiltersState, ColumnSort, SortingState, Table } from '@tanstack/r
 import { ColumnDef, Row, TableOptions, VisibilityState } from '@tanstack/table-core';
 import type { DataTableColumnMeta } from '@vendure-io/ui/components/molecules/data-table/data-table';
 import React from 'react';
+import { CutCellTooltip } from '../data-table/cut-cell-tooltip.js';
 import { getColumnVisibility, getStandardizedDefaultColumnOrder } from '../data-table/data-table-utils.js';
+import { listSkeletonCells, sizeListColumns } from '../data-table/list-column-sizing.js';
 import { useGeneratedColumns } from '../data-table/use-generated-columns.js';
 import { PaginatedListContext } from './paginated-list-context.js';
 
@@ -590,7 +592,7 @@ export function PaginatedListDataTable<
         _defaultColumnOrder,
     );
 
-    const { columns, customFieldColumnNames } = useGeneratedColumns({
+    const { columns: generatedColumns, customFieldColumnNames } = useGeneratedColumns({
         fields,
         customizeColumns,
         rowActions,
@@ -600,7 +602,11 @@ export function PaginatedListDataTable<
         defaultColumnOrder: getStandardizedDefaultColumnOrder(defaultColumnOrder),
         includeSelectionColumn,
     });
-    const columnVisibility = getColumnVisibility(columns, defaultColumnVisibility, customFieldColumnNames);
+    const columnVisibility = getColumnVisibility(
+        generatedColumns,
+        defaultColumnVisibility,
+        customFieldColumnNames,
+    );
     // DataTable owns column visibility and reports it via onColumnVisibilityChange. Mirror it
     // here so the list query selects every visible column, including when the caller does
     // not persist visibility.
@@ -610,6 +616,18 @@ export function PaginatedListDataTable<
         onColumnVisibilityChange?.(table, visibility);
     };
     const effectiveColumnVisibility = { ...columnVisibility, ...liveColumnVisibility };
+    // Column widths come from the column definitions, not from the rows, so the columns
+    // keep their place when the rows replace the skeleton and on every page.
+    // By value: the visibility object is new on every render.
+    const visibilityKey = JSON.stringify(effectiveColumnVisibility);
+    const columns = React.useMemo(
+        () => sizeListColumns(generatedColumns, JSON.parse(visibilityKey) as VisibilityState),
+        [generatedColumns, visibilityKey],
+    );
+    const listSkeletons = React.useMemo(
+        () => ({ ...listSkeletonCells(generatedColumns), ...skeletonCells }),
+        [generatedColumns, skeletonCells],
+    );
     // Get the actual visible columns and only fetch those
     const visibleColumns = columns
         // Filter out invisible columns, but _always_ select "id"
@@ -690,42 +708,44 @@ export function PaginatedListDataTable<
             {isError && errorState ? (
                 errorState({ error: error as Error, retry: () => refetch() })
             ) : (
-                <DataTable
-                    columns={columns}
-                    data={loaded ? transformedData : undefined}
-                    isLoading={isFetching}
-                    page={page}
-                    itemsPerPage={itemsPerPage}
-                    sorting={sorting}
-                    columnFilters={columnFilters}
-                    totalItems={loaded ? (listData?.totalItems ?? 0) : null}
-                    onPageChange={onPageChange}
-                    onSortChange={onSortChange}
-                    onFilterChange={onFilterChange}
-                    onColumnVisibilityChange={handleColumnVisibilityChange}
-                    onSearchTermChange={onSearchTermChange ? term => setSearchTerm(term) : undefined}
-                    searchPlaceholder={searchPlaceholder}
-                    defaultColumnVisibility={columnVisibility}
-                    facetedFilters={facetedFilters}
-                    disableViewOptions={disableViewOptions}
-                    enableViews={enableViews}
-                    bulkActions={bulkActions}
-                    selectedItems={selectedItems}
-                    onSelectionChange={onSelectionChange}
-                    selectionStorageKey={selectionStorageKey}
-                    rowCountKey={filtered ? undefined : rowCountKey}
-                    skeletonCells={skeletonCells}
-                    rowLinks={rowLinks}
-                    setTableOptions={setTableOptions}
-                    onRefresh={refetchPaginatedList}
-                    onReorder={onReorder}
-                    disableDragAndDrop={disableDragAndDrop}
-                    emptyStateAction={emptyStateAction}
-                    emptyStateIllustration={emptyStateIllustration}
-                    title={title}
-                    actions={actions}
-                    frame={frame}
-                />
+                <CutCellTooltip>
+                    <DataTable
+                        columns={columns}
+                        data={loaded ? transformedData : undefined}
+                        isLoading={isFetching}
+                        page={page}
+                        itemsPerPage={itemsPerPage}
+                        sorting={sorting}
+                        columnFilters={columnFilters}
+                        totalItems={loaded ? (listData?.totalItems ?? 0) : null}
+                        onPageChange={onPageChange}
+                        onSortChange={onSortChange}
+                        onFilterChange={onFilterChange}
+                        onColumnVisibilityChange={handleColumnVisibilityChange}
+                        onSearchTermChange={onSearchTermChange ? term => setSearchTerm(term) : undefined}
+                        searchPlaceholder={searchPlaceholder}
+                        defaultColumnVisibility={columnVisibility}
+                        facetedFilters={facetedFilters}
+                        disableViewOptions={disableViewOptions}
+                        enableViews={enableViews}
+                        bulkActions={bulkActions}
+                        selectedItems={selectedItems}
+                        onSelectionChange={onSelectionChange}
+                        selectionStorageKey={selectionStorageKey}
+                        rowCountKey={filtered ? undefined : rowCountKey}
+                        skeletonCells={listSkeletons}
+                        rowLinks={rowLinks}
+                        setTableOptions={setTableOptions}
+                        onRefresh={refetchPaginatedList}
+                        onReorder={onReorder}
+                        disableDragAndDrop={disableDragAndDrop}
+                        emptyStateAction={emptyStateAction}
+                        emptyStateIllustration={emptyStateIllustration}
+                        title={title}
+                        actions={actions}
+                        frame={frame}
+                    />
+                </CutCellTooltip>
             )}
         </PaginatedListContext.Provider>
     );

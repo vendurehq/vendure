@@ -206,7 +206,11 @@ function JobQueuePage() {
                         ) : null;
                     },
                 },
+                id: {
+                    meta: { width: '9rem' },
+                },
                 state: {
+                    meta: { width: '10rem' },
                     cell: ({ row, table }) => {
                         const cancelJobMutation = useMutation({
                             mutationFn: (jobId: string) => api.mutate(cancelJobDocument, { jobId }),

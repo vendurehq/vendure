@@ -180,7 +180,7 @@ export function DataTableFacetedFilter<TData, TValue>({
             setResolvedOptions(options);
         }
     }, [optionsFn]);
-    const isBoolean = (column?.columnDef?.meta as any)?.fieldInfo.type === 'Boolean';
+    const isBoolean = (column?.columnDef?.meta as any)?.fieldInfo?.type === 'Boolean';
 
     const selectedOptions = resolvedOptions.filter(option => selectedValues.has(option.value));
     let valueLabel: string | undefined;
