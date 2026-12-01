@@ -31,6 +31,11 @@ function renderPresets(calendarLocale?: Locale) {
     return picker.presets;
 }
 
+function selectPreset(id: string, calendarLocale?: Locale) {
+    const value = renderPresets(calendarLocale).find(preset => preset.id === id)?.value;
+    return typeof value === 'function' ? value() : value;
+}
+
 describe('DateRangePicker presets', () => {
     beforeEach(() => {
         // Tuesday, 1 December 2026, at local noon
@@ -47,10 +52,18 @@ describe('DateRangePicker presets', () => {
         { language: 'German', locale: de, from: '2026-11-30', to: '2026-12-06' },
         { language: 'Arabic', locale: ar, from: '2026-11-28', to: '2026-12-04' },
     ])('starts "This week" like the calendar in $language', ({ locale, from, to }) => {
-        const thisWeek = renderPresets(locale).find(preset => preset.id === 'this-week');
-        const value = thisWeek?.value;
+        expect(selectPreset('this-week', locale)).toEqual({ from, to });
+    });
 
-        expect(typeof value === 'function' ? value() : value).toEqual({ from, to });
+    it.each([
+        { today: new Date(2026, 11, 31, 12), from: '2026-11-01', to: '2026-11-30' },
+        { today: new Date(2026, 2, 1, 12), from: '2026-02-01', to: '2026-02-28' },
+        { today: new Date(2028, 2, 1, 12), from: '2028-02-01', to: '2028-02-29' },
+        { today: new Date(2027, 0, 15, 12), from: '2026-12-01', to: '2026-12-31' },
+    ])('selects $from to $to as "Last month"', ({ today, from, to }) => {
+        vi.setSystemTime(today);
+
+        expect(selectPreset('last-month')).toEqual({ from, to });
     });
 
     it('keeps the preset labels and their message ids', () => {

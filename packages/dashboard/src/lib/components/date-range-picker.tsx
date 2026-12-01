@@ -14,6 +14,7 @@ import {
     startOfMonth,
     startOfWeek,
     subDays,
+    subMonths,
 } from 'date-fns';
 import type { Locale } from 'date-fns/locale';
 
@@ -99,7 +100,7 @@ function getPresets(calendarLocale: Locale | undefined): readonly DateRangePrese
             id: 'last-month',
             label: <Trans context="date-range">Last month</Trans>,
             value: () => {
-                const lastMonth = subDays(new Date(), 30);
+                const lastMonth = subMonths(new Date(), 1);
                 return {
                     from: toCalendarString(startOfMonth(lastMonth)),
                     to: toCalendarString(endOfMonth(lastMonth)),
