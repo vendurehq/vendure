@@ -2,6 +2,7 @@ import { useChannelCodeLabel } from '@/vdb/components/shared/channel-code-label.
 import { MultiSelect } from '@/vdb/components/shared/multi-select.js';
 import { useChannel } from '@/vdb/hooks/use-channel.js';
 import { useRoles } from '@/vdb/hooks/use-roles.js';
+import { isSuperAdminRole } from '@/vdb/utils/is-super-admin-role.js';
 import { Trans } from '@lingui/react/macro';
 import { useState } from 'react';
 
@@ -56,8 +57,16 @@ export function EffectivePermissionsPanel({
     // incomplete permission list, understating what the user can do there, so it is not
     // offered at all.
     const resolvableRoleIds = new Set(roles.map(role => role.id));
+    // The SuperAdmin Role is stored as one assignment on the default Channel and applies on
+    // every Channel.
+    const superAdminRoleIds = completeAssignments
+        .map(assignment => assignment.roleId)
+        .filter(roleId => isSuperAdminRole(roles.find(role => role.id === roleId)));
     const channelIdsInUse = Array.from(
-        new Set(completeAssignments.map(assignment => assignment.channelId)),
+        new Set([
+            ...completeAssignments.map(assignment => assignment.channelId),
+            ...(superAdminRoleIds.length ? channels.map(channel => channel.id) : []),
+        ]),
     ).filter(channelId =>
         completeAssignments
             .filter(assignment => assignment.channelId === channelId)
@@ -74,9 +83,14 @@ export function EffectivePermissionsPanel({
         return null;
     }
 
-    const roleIds = completeAssignments
-        .filter(assignment => assignment.channelId === selectedChannelId)
-        .map(assignment => assignment.roleId);
+    const roleIds = Array.from(
+        new Set([
+            ...superAdminRoleIds,
+            ...completeAssignments
+                .filter(assignment => assignment.channelId === selectedChannelId)
+                .map(assignment => assignment.roleId),
+        ]),
+    );
 
     const items = channelIdsInUse.map(channelId => {
         // Fallback for a Channel the active user cannot read through the channels query.

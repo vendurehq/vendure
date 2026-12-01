@@ -5,6 +5,7 @@ import { api } from '@/vdb/graphql/api.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
 import { useGroupedPermissions } from '@/vdb/hooks/use-grouped-permissions.js';
 import { cn } from '@/vdb/lib/utils.js';
+import { isSuperAdminRole } from '@/vdb/utils/is-super-admin-role.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import { Check, Minus } from 'lucide-react';
@@ -57,8 +58,19 @@ export function RolePermissionsDisplay({ value = [] }: Readonly<RolePermissionsD
 
     const roles = data?.roles.items ?? [];
 
+    // The SuperAdmin Role does not list its permissions: the server grants it every assignable one.
+    const assignableNames = new Set(
+        groupedPermissions
+            .flatMap(group => group.permissions)
+            .filter(permission => permission.assignable)
+            .map(permission => permission.name),
+    );
     const grantingRoles = (permissionName: string) =>
-        roles.filter(role => role.permissions.includes(permissionName as any));
+        roles.filter(
+            role =>
+                role.permissions.includes(permissionName as any) ||
+                (isSuperAdminRole(role) && assignableNames.has(permissionName)),
+        );
 
     if (!roles.length) return null;
 

@@ -1,4 +1,7 @@
-import { useFormatSettings } from '@vendure-io/ui/components/molecules/format-provider';
+import { i18n, type Messages } from '@lingui/core';
+import { I18nProvider } from '@lingui/react';
+import { FormatProvider, useFormatSettings } from '@vendure-io/ui/components/molecules/format-provider';
+import { MultiSelect } from '@vendure-io/ui/components/molecules/multi-select';
 import type { Locale } from 'date-fns/locale';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -7,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDayPickerLocaleLoader } from '@/vdb/components/data-input/day-picker-locales.js';
 
 import { FormatBridge } from './format-bridge.js';
+import { useFormatMessages } from './format-messages.js';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -34,9 +38,11 @@ function render(bcp47Tag: string) {
     display.bcp47Tag = bcp47Tag;
     act(() =>
         root.render(
-            <FormatBridge>
-                <Probe />
-            </FormatBridge>,
+            <I18nProvider i18n={i18n}>
+                <FormatBridge>
+                    <Probe />
+                </FormatBridge>
+            </I18nProvider>,
         ),
     );
 }
@@ -49,6 +55,7 @@ function finishLoad(tag: string) {
 
 describe('FormatBridge calendar locale', () => {
     beforeEach(() => {
+        i18n.loadAndActivate({ locale: 'en', messages: {} });
         pending.clear();
         seen = [];
         vi.mocked(getDayPickerLocaleLoader).mockImplementation(tag => {
@@ -95,5 +102,118 @@ describe('FormatBridge calendar locale', () => {
 
         render('ne');
         expect(container.textContent).toBe('default');
+    });
+});
+
+const catalogs = import.meta.glob<{ messages: Messages }>('../../i18n/locales/{de,ar}.po');
+
+async function activate(locale: 'de' | 'ar') {
+    const { messages } = await catalogs[`../../i18n/locales/${locale}.po`]();
+    i18n.loadAndActivate({ locale, messages });
+}
+
+function placeholders(text: string) {
+    return [...text.matchAll(/\{(\w+)\}/g)].map(match => match[1]).sort();
+}
+
+describe('FormatBridge texts', () => {
+    beforeEach(() => {
+        container = document.createElement('div');
+        document.body.appendChild(container);
+        root = createRoot(container);
+    });
+
+    afterEach(async () => {
+        await act(async () => root.unmount());
+        container.remove();
+        i18n.loadAndActivate({ locale: 'en', messages: {} });
+    });
+
+    function WithMessages({ children }: { children: React.ReactNode }) {
+        return <FormatProvider messages={useFormatMessages()}>{children}</FormatProvider>;
+    }
+
+    async function renderMultiSelect(value: string[]) {
+        await act(async () => {
+            root.render(
+                <I18nProvider i18n={i18n}>
+                    <WithMessages>
+                        <MultiSelect
+                            items={['Red', 'Blue']}
+                            value={value}
+                            onValueChange={() => undefined}
+                            aria-label="Colours"
+                        />
+                    </WithMessages>
+                </I18nProvider>,
+            );
+        });
+    }
+
+    it('gives the design-system MultiSelect its plain texts in German', async () => {
+        await activate('de');
+        await renderMultiSelect([]);
+
+        expect(container.querySelector('input')?.getAttribute('placeholder')).toBe('Artikel auswählen');
+    });
+
+    it('gives the design-system MultiSelect a German text with its placeholder filled in', async () => {
+        await activate('de');
+        await renderMultiSelect(['Red']);
+
+        expect(container.querySelector('[aria-label="Red entfernen"]')).not.toBeNull();
+    });
+
+    async function readMessages(locale: 'en' | 'de' | 'ar') {
+        if (locale === 'en') {
+            i18n.loadAndActivate({ locale, messages: {} });
+        } else {
+            await activate(locale);
+        }
+        let messages: Record<string, Record<string, string>> = {};
+        function Harness() {
+            messages = useFormatMessages() as typeof messages;
+            return null;
+        }
+        await act(async () => {
+            root.render(
+                <I18nProvider i18n={i18n}>
+                    <Harness />
+                </I18nProvider>,
+            );
+        });
+        return messages;
+    }
+
+    it('passes the design-system placeholders through Lingui unchanged', async () => {
+        const english = await readMessages('en');
+
+        expect(english.multiSelect.remove).toBe('Remove {label}');
+        expect(english.dataTable.removeFilter).toBe('Remove {column} filter');
+        expect(english.tablePagination.range).toBe('{start}–{end} of {total}');
+    });
+
+    // Tests and extensions find these by the library's English name, so English must not change.
+    it('keeps the library English for landmark and chip names', async () => {
+        const english = await readMessages('en');
+
+        expect(english.breadcrumb.nav).toBe('breadcrumb');
+        expect(english.pagination.nav).toBe('pagination');
+        expect(english.combobox.more).toBe('{count} more');
+    });
+
+    // The design system fills `{label}`, `{count}` and the like. A translation that lost or
+    // renamed one would show the raw placeholder or drop the value.
+    it.each(['de', 'ar'] as const)('keeps the design-system placeholders in every %s text', async locale => {
+        const english = await readMessages('en');
+        const translated = await readMessages(locale);
+
+        for (const [group, texts] of Object.entries(english)) {
+            for (const [key, text] of Object.entries(texts)) {
+                const result = translated[group][key];
+                expect(result, `${group}.${key}`).not.toBe('');
+                expect(placeholders(result), `${group}.${key}: ${result}`).toEqual(placeholders(text));
+            }
+        }
     });
 });
