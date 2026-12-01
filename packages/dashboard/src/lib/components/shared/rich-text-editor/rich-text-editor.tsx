@@ -226,10 +226,15 @@ export function RichTextEditor({
 
     // Set on the DOM node: `editorProps.attributes` is only read when the editor is created
     useLayoutEffect(() => {
+        // A destroyed editor has no view: reading `view.dom` throws. The editor that replaces it
+        // runs this effect again.
+        if (!editor || editor.isDestroyed) {
+            return;
+        }
         if (ariaInvalid) {
-            editor?.view.dom.setAttribute('aria-invalid', 'true');
+            editor.view.dom.setAttribute('aria-invalid', 'true');
         } else {
-            editor?.view.dom.removeAttribute('aria-invalid');
+            editor.view.dom.removeAttribute('aria-invalid');
         }
     }, [ariaInvalid, editor]);
 
