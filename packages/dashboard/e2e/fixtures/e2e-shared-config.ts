@@ -232,6 +232,17 @@ export const e2eCustomFields: CustomFields = {
         },
     ],
     OrderLine: [{ name: 'giftFrom', type: 'relation', entity: Customer, nullable: true }],
+    // A rich text field in a dialog (the customer address form), for
+    // layout/rich-text-table-controls.spec.ts.
+    Address: [
+        {
+            name: 'deliveryNotes',
+            type: 'text',
+            nullable: true,
+            label: [{ languageCode: LanguageCode.en, value: 'Delivery Notes' }],
+            ui: { component: 'rich-text-form-input' },
+        },
+    ],
 };
 
 export const e2ePaymentMethodHandlers = [dummyPaymentHandler];
