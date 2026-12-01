@@ -195,9 +195,11 @@ export function RichTextEditor({ value, onChange, disabled = false, placeholder 
     return (
         // `static` undoes the InputGroup's `relative`: the bubble menus are
         // positioned against a parent outside the editor, so `overflow-hidden`
-        // (which rounds the toolbar corners) does not clip them
+        // (which rounds the toolbar corners) does not clip them.
+        // `bg-transparent` drops the field fill, so the editor shows the
+        // surface it sits on, as before. InputGroup has no variant without it.
         <InputGroup
-            className="static h-auto flex-col items-stretch overflow-hidden"
+            className="static h-auto flex-col items-stretch overflow-hidden bg-transparent"
             data-testid="rich-text-editor"
             onKeyDown={event => {
                 // The app sidebar toggles on a window-level mod+B listener; keep
