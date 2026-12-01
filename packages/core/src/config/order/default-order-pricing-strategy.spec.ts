@@ -276,6 +276,25 @@ describe('DefaultOrderPricingStrategy', () => {
             }
         });
 
+        it('keeps the rate tax on the line price of a line discounted to zero', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            setTax(
+                undefined,
+                strategyTax(o => ({
+                    lines: o.lines.map(l => ({ orderLineId: l.id, taxLines: vat(0) })),
+                    shippingLines: o.shippingLines.map(s => ({ shippingLineId: s.id, taxLines: vat(100) })),
+                    surcharges: [],
+                })),
+            );
+            const order = testOrder(ctx, [{ listPrice: 1000 }]);
+            const { result } = await runner.priceOrder(ctx, order, run([itemPromotion(100)]));
+            const [line] = result.lines;
+            expect(line.linePrice).toBe(1000);
+            expect(line.linePriceWithTax).toBe(1200);
+            expect(line.adjustments[0].amount).toBe(-1000);
+            expect(line.adjustments[0].amountWithTax).toBe(-1200);
+        });
+
         // Review of #6139, finding 10
         it('throws when calculateOrderTaxLines leaves out a part or returns an unknown one', async () => {
             const ctx = createRequestContext({ pricesIncludeTax: false });

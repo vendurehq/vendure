@@ -471,14 +471,15 @@ export function largestRemainder(exact: number[], target: number): number[] {
  * comes from the strategy rather than from the rates. The tax is spread in proportion to the
  * kept side (the net for a net price, the gross for a gross price that keeps its gross), so the
  * final level gets exactly the strategy's tax and no single adjustment carries the difference.
+ * A part discounted to zero has nothing to spread over: its earlier levels keep the rate tax.
  */
-function taxAtLevels(kept: number[], tax: number): number[] {
+function taxAtLevels(kept: number[], rateTax: number[], tax: number): number[] {
     const last = kept[kept.length - 1];
     return kept.map((value, i) => {
-        if (i === kept.length - 1 || last === 0) {
+        if (i === kept.length - 1) {
             return tax;
         }
-        return roundMoney((tax * value) / last);
+        return last === 0 ? rateTax[i] : roundMoney((tax * value) / last);
     });
 }
 
@@ -497,11 +498,12 @@ function levelValues(
         return { net: rateNet, gross: rateGross };
     }
     const tax = providedTaxLines.reduce((total, t) => total + t.amount, 0);
+    const rateTax = rateGross.map((g, i) => g - rateNet[i]);
     if (keepGross) {
-        const grossTaxes = taxAtLevels(rateGross, tax);
+        const grossTaxes = taxAtLevels(rateGross, rateTax, tax);
         return { net: rateGross.map((g, i) => g - grossTaxes[i]), gross: rateGross };
     }
-    const taxes = taxAtLevels(rateNet, tax);
+    const taxes = taxAtLevels(rateNet, rateTax, tax);
     return { net: rateNet, gross: rateNet.map((n, i) => n + taxes[i]) };
 }
 
