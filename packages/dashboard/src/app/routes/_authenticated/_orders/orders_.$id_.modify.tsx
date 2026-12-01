@@ -27,7 +27,10 @@ import { EditOrderTable } from './components/edit-order-table.js';
 import { OrderAddress } from './components/order-address.js';
 import { OrderModificationPreviewDialog } from './components/order-modification-preview-dialog.js';
 import { OrderModificationSummary } from './components/order-modification-summary.js';
-import { useTransitionOrderToState } from './components/use-transition-order-to-state.js';
+import {
+    ManuallySelectNextState,
+    useTransitionOrderToState,
+} from './components/use-transition-order-to-state.js';
 import { draftOrderEligibleShippingMethodsDocument, orderDetailDocument } from './orders.graphql.js';
 import { loadModifyingOrder } from './utils/order-detail-loaders.js';
 import { AddressFragment } from './utils/order-types.js';
@@ -104,7 +107,7 @@ function ModifyOrder() {
         placeholderData: undefined,
     });
 
-    const { transitionToPreModifyingState, ManuallySelectNextState, selectNextState, transitionToState } =
+    const { transitionToPreModifyingState, nextStateDialogProps, selectNextState, transitionToState } =
         useTransitionOrderToState(entity?.id ?? '');
 
     const orderLineCustomFields = useCustomFieldConfig('OrderLine');
@@ -380,7 +383,7 @@ function ModifyOrder() {
                     </div>
                 </PageBlock>
             </PageLayout>
-            <ManuallySelectNextState availableStates={entity.nextStates} />
+            <ManuallySelectNextState {...nextStateDialogProps} availableStates={entity.nextStates} />
         </Page>
     );
 }
