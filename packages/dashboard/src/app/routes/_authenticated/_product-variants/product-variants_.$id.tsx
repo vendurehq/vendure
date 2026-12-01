@@ -922,14 +922,19 @@ function ProductVariantDetailPage() {
                                     </TableHeader>
                                     <TableBody>
                                         {stockLevels.map((stockLevel, index) => {
-                                            const stockAllocated =
-                                                entity?.stockLevels.find(
-                                                    sl => sl.stockLocation.id === stockLevel.stockLocationId,
-                                                )?.stockAllocated ?? 0;
+                                            const savedStockLevel = entity?.stockLevels.find(
+                                                sl => sl.stockLocation.id === stockLevel.stockLocationId,
+                                            );
+                                            const stockAllocated = savedStockLevel?.stockAllocated ?? 0;
+                                            // The saved row carries its location name, so the column does not
+                                            // change width when the stock locations load. A row added on this
+                                            // page is not saved yet and takes the name from that list.
                                             const stockLocationName =
+                                                savedStockLevel?.stockLocation.name ??
                                                 stockLocations.find(
                                                     sl => sl.id === stockLevel.stockLocationId,
-                                                )?.name ?? '';
+                                                )?.name ??
+                                                '';
                                             const tracked =
                                                 (stockLevel.trackInventory ?? 'INHERIT') === 'INHERIT'
                                                     ? effectiveStock.effectiveTrackInventory
