@@ -1592,7 +1592,7 @@
                   "title": "CalculatedPropertySubscriber",
                   "slug": "calculated-property-subscriber",
                   "file": "docs/reference/typescript-api/data-access/calculated-property-subscriber.mdx",
-                  "lastModified": "2026-01-28T14:49:21+01:00"
+                  "lastModified": "2026-12-01T17:21:17Z"
                 },
                 {
                   "title": "DataSourceHolder",
@@ -1944,7 +1944,7 @@
                   "title": "OrderLine",
                   "slug": "order-line",
                   "file": "docs/reference/typescript-api/entities/order-line.mdx",
-                  "lastModified": "2026-11-25T15:50:32Z"
+                  "lastModified": "2026-12-01T17:21:17Z"
                 },
                 {
                   "title": "OrderLineReference",
@@ -2094,7 +2094,7 @@
                   "title": "ShippingLine",
                   "slug": "shipping-line",
                   "file": "docs/reference/typescript-api/entities/shipping-line.mdx",
-                  "lastModified": "2026-11-19T07:53:12Z"
+                  "lastModified": "2026-12-01T17:21:17Z"
                 },
                 {
                   "title": "ShippingMethod",
@@ -3920,7 +3920,7 @@
                   "title": "OrderTaxCalculationStrategy",
                   "slug": "order-tax-calculation-strategy",
                   "file": "docs/reference/typescript-api/tax/order-tax-calculation-strategy.mdx",
-                  "lastModified": "2026-11-25T15:50:32Z"
+                  "lastModified": "2026-12-01T17:21:17Z"
                 },
                 {
                   "title": "TaxLineCalculationStrategy",
