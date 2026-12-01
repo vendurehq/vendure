@@ -10,8 +10,8 @@ import React from 'react';
 import { type UseFormReturn } from 'react-hook-form';
 
 /**
- * The Product and Product Variant pages show their assets in the `main-form` card.
- * This block renders nothing and keeps `assets` as a block id: `PageLayout` reads the
+ * The Product, Product Variant and Collection pages show their assets in the `main-form`
+ * card. This block renders nothing and keeps `assets` as a block id: `PageLayout` reads the
  * `column` and `blockId` props of its children, and places the extension blocks that
  * target `assets` here.
  */

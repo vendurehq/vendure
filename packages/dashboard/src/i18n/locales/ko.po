@@ -1576,6 +1576,10 @@ msgstr "컬렉션이 생성되었습니다"
 msgid "Price"
 msgstr "가격"
 
+#: src/lib/components/shared/assigned-facet-values.tsx
+msgid "Search facet values…"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
 msgid "Draft order"
@@ -3738,8 +3742,7 @@ msgstr "{totalItems, plural, other {에셋 # 개를 찾았습니다}}"
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 #: src/app/routes/_authenticated/_assets/assets.tsx
 #: src/app/routes/_authenticated/_assets/assets.tsx
-#: src/app/routes/_authenticated/_collections/collections_.$id.tsx
-#: src/app/routes/_authenticated/_products/components/main-form-assets.tsx
+#: src/app/routes/_authenticated/components/main-form-assets.tsx
 msgid "Assets"
 msgstr "에셋"
 
@@ -4706,6 +4709,7 @@ msgstr ""
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/products.tsx
+#: src/lib/components/shared/assigned-facet-values.tsx
 msgid "Facet values"
 msgstr "속성 값"
 

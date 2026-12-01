@@ -51,9 +51,9 @@ export const Route = createFileRoute('/_authenticated/_assets/assets_/$id')({
         pendingSkeleton: {
             pageId,
             blocks: [
+                { column: 'main', blockId: 'asset-name' },
                 { column: 'main', blockId: 'asset-preview', content: 'media' },
                 { column: 'main', blockId: 'custom-fields', content: 'custom-fields', entityType: 'Asset' },
-                { column: 'side', blockId: 'asset-name', content: 'list', rows: 4 },
                 { column: 'side', blockId: 'asset-properties', content: 'list', rows: 5 },
                 { column: 'side', blockId: 'asset-size', content: 'list', rows: 2 },
                 { column: 'side', blockId: 'asset-tags', content: 'list', rows: 3 },
@@ -173,6 +173,19 @@ function AssetDetailPage() {
                 </ActionBarItem>
             </PageActionBar>
             <PageLayout>
+                <PageBlock column="main" blockId="asset-name">
+                    <TranslatableFormFieldWrapper
+                        control={form.control}
+                        name="name"
+                        label={<Trans>Display name</Trans>}
+                        description={
+                            <Trans>
+                                The source file remains unchanged. Keep the original extension or omit it.
+                            </Trans>
+                        }
+                        render={({ field }) => <Input {...field} />}
+                    />
+                </PageBlock>
                 <PageBlock column="main" blockId="asset-preview">
                     <div className="relative flex items-center justify-center bg-muted/30 rounded-lg min-h-[300px] overflow-auto resize-y">
                         <AssetFocalPointEditor
@@ -201,19 +214,6 @@ function AssetDetailPage() {
                     </div>
                 </PageBlock>
                 <CustomFieldsPageBlock column="main" entityType={'Asset'} control={form.control} />
-                <PageBlock column="side" blockId="asset-name">
-                    <TranslatableFormFieldWrapper
-                        control={form.control}
-                        name="name"
-                        label={<Trans>Display name</Trans>}
-                        description={
-                            <Trans>
-                                The source file remains unchanged. Keep the original extension or omit it.
-                            </Trans>
-                        }
-                        render={({ field }) => <Input {...field} />}
-                    />
-                </PageBlock>
                 <PageBlock column="side" blockId="asset-properties">
                     <AssetProperties asset={entity} />
                 </PageBlock>

@@ -43,9 +43,9 @@ import { Layers, Package, PlusIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Controller, type UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
+import { AssetsBlockAnchor, MainFormAssetsField } from '../components/main-form-assets.js';
 import { AddOptionGroupDialog } from './components/add-option-group-dialog.js';
 import { GenerateVariantsPanel } from './components/generate-variants-panel.js';
-import { AssetsBlockAnchor, MainFormAssetsField } from './components/main-form-assets.js';
 import { ProductOptionGroupBadge } from './components/product-option-group-badge.js';
 import { ProductVariantsTable } from './components/product-variants-table.js';
 import { SharedOptionGroupWarning } from './components/shared-option-group-warning.js';
@@ -71,7 +71,7 @@ export const Route = createFileRoute('/_authenticated/_products/products_/$id')(
                 { column: 'main', blockId: 'custom-fields', content: 'custom-fields', entityType: 'Product' },
                 { column: 'main', blockId: 'product-variants-table', content: 'table' },
                 { column: 'side', blockId: 'option-groups', content: 'list', rows: 3, title: true },
-                { column: 'side', blockId: 'facet-values', content: 'list', rows: 4, title: true },
+                { column: 'side', blockId: 'facet-values', content: 'field', title: true },
             ],
         },
     },
