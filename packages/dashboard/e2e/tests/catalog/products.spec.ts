@@ -57,9 +57,11 @@ test.describe('Product detail features', () => {
             page.locator('[data-slot="card-title"]').getByText('Facet Values', { exact: true }),
         ).toBeVisible();
 
-        // Assets block
+        // OSS-1710 — the assets are in the main card, under the description
         await expect(
-            page.locator('[data-slot="card-title"]').getByText('Assets', { exact: true }),
+            page
+                .locator('[data-column="main"] [data-slot="field-legend"]')
+                .getByText('Assets', { exact: true }),
         ).toBeVisible();
     });
 

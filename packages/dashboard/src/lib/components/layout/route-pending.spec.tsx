@@ -110,6 +110,27 @@ describe('RoutePending', () => {
         expect(markup.indexOf('data-slot="data-table"')).toBeLessThan(side);
     });
 
+    // OSS-1710 — the Product and Product Variant pages show their assets in the main-form card
+    it('draws the assets field after the rows of a form with media', () => {
+        const layout = (media: boolean): DetailPageSkeletonLayout => ({
+            pageId: 'skeleton-spec-media-page',
+            blocks: [{ column: 'main', blockId: 'main-form', editor: true, media }],
+        });
+        const withMedia = render('/_authenticated/_products/products_/$id', {
+            pendingSkeleton: layout(true),
+        });
+        const withoutMedia = render('/_authenticated/_products/products_/$id', {
+            pendingSkeleton: layout(false),
+        });
+
+        expect(withMedia.match(/data-slot="field-set"/g)).toHaveLength(1);
+        expect(withMedia).toContain('size-34');
+        expect(withMedia.lastIndexOf('data-slot="field"')).toBeLessThan(
+            withMedia.indexOf('data-slot="field-set"'),
+        );
+        expect(withoutMedia).not.toContain('data-slot="field-set"');
+    });
+
     it('draws the extension blocks registered for the page as skeleton cards', () => {
         registerDashboardPageBlock({
             id: 'skeleton-spec-extension',

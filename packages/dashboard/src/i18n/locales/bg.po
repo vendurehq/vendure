@@ -1069,7 +1069,6 @@ msgid "Order draft is ready to be completed"
 msgstr "Черновата на поръчката е готова за завършване"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/components/shared/multi-select.tsx
 msgid "Show fewer"
 msgstr ""
 
@@ -2739,6 +2738,10 @@ msgstr "Редакция"
 #~ msgid "Variant updated successfully"
 #~ msgstr "Вариантът е актуализиран успешно"
 
+#: src/lib/components/shared/entity-assets.tsx
+msgid "No featured asset"
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Filter by collection name"
 msgstr "Филтриране по име на колекция"
@@ -3403,6 +3406,7 @@ msgid "Cancel Job"
 msgstr "Отмени задание"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
+#: src/lib/components/shared/entity-assets.tsx
 msgid "No assets yet"
 msgstr ""
 
@@ -3770,8 +3774,7 @@ msgstr "{totalItems, plural, one {Намерен # ресурс} other {Наме
 #: src/app/routes/_authenticated/_assets/assets.tsx
 #: src/app/routes/_authenticated/_assets/assets.tsx
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_products/products_.$id.tsx
+#: src/app/routes/_authenticated/_products/components/main-form-assets.tsx
 msgid "Assets"
 msgstr "Медия"
 
@@ -3941,6 +3944,7 @@ msgstr "{0, plural, one {Преместване на # колекция на н�
 msgid "Refund only partially completed"
 msgstr ""
 
+#: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 #: src/lib/components/data-input/relation-selector.tsx
 msgid "Remove {name}"
 msgstr ""
@@ -4170,7 +4174,6 @@ msgstr ""
 #~ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/components/shared/multi-select.tsx
 msgid "+{hiddenCount} more"
 msgstr ""
 
@@ -5342,6 +5345,7 @@ msgstr "Състоянието на изпълнение е актуализир
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -8329,6 +8333,7 @@ msgstr "Колекциите се зареждат..."
 msgid "Successfully updated facet value"
 msgstr "Успешно актуализирана стойност на аспекта"
 
+#: src/lib/components/shared/entity-assets.tsx
 #: src/lib/components/shared/entity-assets.tsx
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Add asset"
