@@ -7,12 +7,12 @@ import path from 'path';
  * tree of the dashboard's own routes. Only used when the dashboard is served from its source
  * (see `DashboardMode`); the pre-built bundle already contains the route tree.
  *
- * `components`/`hooks`/`utils` are siblings of the routes and must stay excluded.
+ * `components`/`hooks`/`utils` and spec files are siblings of the routes and must stay excluded.
  */
 export function buildTanstackRouterPluginConfig(packageRoot: string): Partial<Config> {
     return {
         autoCodeSplitting: true,
-        routeFileIgnorePattern: '.graphql.ts|components|hooks|utils',
+        routeFileIgnorePattern: '.graphql.ts|components|hooks|utils|\\.spec\\.tsx?$',
         routesDirectory: path.join(packageRoot, 'src/app/routes'),
         generatedRouteTree: path.join(packageRoot, 'src/app/routeTree.gen.ts'),
     };
