@@ -1,6 +1,7 @@
 import { DashboardFormComponentProps } from '@/vdb/framework/form-engine/form-engine-types.js';
 import { isFieldDisabled } from '@/vdb/framework/form-engine/utils.js';
-import { useMemo } from 'react';
+import { useFieldControlProps } from '@vendure-io/ui/components/atoms/field';
+import { AriaAttributes, useMemo } from 'react';
 import { RichTextEditor } from '../shared/rich-text-editor/rich-text-editor.js';
 
 /**
@@ -16,17 +17,32 @@ export function RichTextInput({
     fieldDef,
     disabled,
     placeholder,
-}: Readonly<DashboardFormComponentProps & { placeholder?: string }>) {
+    'aria-invalid': ariaInvalid,
+}: Readonly<
+    DashboardFormComponentProps & { placeholder?: string; 'aria-invalid'?: AriaAttributes['aria-invalid'] }
+>) {
     const readOnly = isFieldDisabled(disabled, fieldDef);
+    // As `Input` does it: an explicit `aria-invalid` wins, else the state of the enclosing Field
+    const fieldState = useFieldControlProps({ 'aria-invalid': ariaInvalid })['aria-invalid'];
+    const invalid = !!fieldState && fieldState !== 'false';
     const strippedPlaceholder = useMemo(
         () =>
             placeholder
-                ? new DOMParser().parseFromString(placeholder, 'text/html').body.textContent?.trim() || undefined
+                ? new DOMParser().parseFromString(placeholder, 'text/html').body.textContent?.trim() ||
+                  undefined
                 : undefined,
         [placeholder],
     );
 
-    return <RichTextEditor value={value} onChange={onChange} disabled={readOnly} placeholder={strippedPlaceholder} />;
+    return (
+        <RichTextEditor
+            value={value}
+            onChange={onChange}
+            disabled={readOnly}
+            invalid={invalid}
+            placeholder={strippedPlaceholder}
+        />
+    );
 }
 
 RichTextInput.metadata = {

@@ -1,0 +1,91 @@
+import { setupI18n } from '@lingui/core';
+import { I18nProvider } from '@lingui/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, AriaAttributes } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { Field } from '../ui/field.js';
+import { RichTextInput } from './rich-text-input.js';
+
+vi.mock('@/vdb/graphql/api.js', () => ({ api: { mutate: () => vi.fn() } }));
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const i18n = setupI18n({ locale: 'en', messages: { en: {} } });
+const queryClient = new QueryClient();
+
+let container: HTMLDivElement;
+let root: Root;
+
+beforeEach(() => {
+    vi.stubGlobal(
+        'ResizeObserver',
+        class {
+            observe() {}
+            unobserve() {}
+            disconnect() {}
+        },
+    );
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+});
+
+afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+    vi.unstubAllGlobals();
+});
+
+async function render({
+    fieldInvalid,
+    ariaInvalid,
+}: {
+    fieldInvalid?: boolean;
+    ariaInvalid?: AriaAttributes['aria-invalid'];
+}) {
+    const props = { value: '<p>Text</p>', onChange: vi.fn(), 'aria-invalid': ariaInvalid } as any;
+    await act(async () => {
+        root.render(
+            <I18nProvider i18n={i18n}>
+                <QueryClientProvider client={queryClient}>
+                    <Field data-invalid={fieldInvalid || undefined}>
+                        <RichTextInput {...props} />
+                    </Field>
+                </QueryClientProvider>
+            </I18nProvider>,
+        );
+    });
+}
+
+const editor = () => container.querySelector('.rich-text-editor') as HTMLElement;
+
+// OSS-1741
+describe('RichTextInput invalid state', () => {
+    it('marks the editor, and not the text style select, inside an invalid Field', async () => {
+        await render({ fieldInvalid: true });
+
+        expect(editor().getAttribute('aria-invalid')).toBe('true');
+        expect(container.querySelector('[role="combobox"]')?.getAttribute('aria-invalid')).toBe('false');
+    });
+
+    it('marks the editor from the aria-invalid prop of the form field wrappers', async () => {
+        await render({ ariaInvalid: true });
+
+        expect(editor().getAttribute('aria-invalid')).toBe('true');
+    });
+
+    it('updates the mounted editor when the state changes', async () => {
+        await render({});
+        const element = editor();
+        expect(element.hasAttribute('aria-invalid')).toBe(false);
+
+        await render({ fieldInvalid: true });
+        expect(editor()).toBe(element);
+        expect(element.getAttribute('aria-invalid')).toBe('true');
+
+        await render({});
+        expect(element.hasAttribute('aria-invalid')).toBe(false);
+    });
+});

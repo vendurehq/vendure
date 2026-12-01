@@ -68,10 +68,18 @@ export interface RichTextEditorProps {
     value: string;
     onChange: (value: string) => void;
     disabled?: boolean;
+    /** Marks the editor as `aria-invalid`, which gives it the field error look. */
+    invalid?: boolean;
     placeholder?: string;
 }
 
-export function RichTextEditor({ value, onChange, disabled = false, placeholder }: Readonly<RichTextEditorProps>) {
+export function RichTextEditor({
+    value,
+    onChange,
+    disabled = false,
+    invalid = false,
+    placeholder,
+}: Readonly<RichTextEditorProps>) {
     const { t } = useLingui();
     const isInternalUpdate = useRef(false);
     const [linkEditToken, setLinkEditToken] = useState(0);
@@ -187,6 +195,15 @@ export function RichTextEditor({ value, onChange, disabled = false, placeholder 
             editor.setEditable(!disabled, false);
         }
     }, [disabled, editor]);
+
+    // Set on the DOM node: `editorProps.attributes` is only read when the editor is created
+    useLayoutEffect(() => {
+        if (invalid) {
+            editor?.view.dom.setAttribute('aria-invalid', 'true');
+        } else {
+            editor?.view.dom.removeAttribute('aria-invalid');
+        }
+    }, [invalid, editor]);
 
     if (!editor) {
         return null;
