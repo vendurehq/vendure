@@ -76,7 +76,8 @@ vi.mock('./components/order-modification-summary.js', () => ({
     },
 }));
 vi.mock('./components/use-transition-order-to-state.js', () => ({
-    useTransitionOrderToState: () => ({ ManuallySelectNextState: () => null }),
+    ManuallySelectNextState: () => null,
+    useTransitionOrderToState: () => ({}),
 }));
 vi.mock('./utils/order-detail-loaders.js', () => ({ loadModifyingOrder: vi.fn() }));
 vi.mock('./utils/order-utils.js', () => ({ computePendingOrder: (order: unknown) => order }));
