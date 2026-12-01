@@ -4,16 +4,24 @@ import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useSortedLanguages } from '@/vdb/hooks/use-sorted-languages.js';
 import { useUiLanguageLoader } from '@/vdb/hooks/use-ui-language-loader.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
-import { Trans } from '@lingui/react/macro';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { useMemo, useState } from 'react';
 import { uiConfig } from 'virtual:vendure-ui-config';
 import { Button } from '../ui/button.js';
-import { DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog.js';
+import {
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '../ui/dialog.js';
 import { Label } from '../ui/label.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select.js';
 
 export function LanguageDialog() {
     const { i18n } = uiConfig;
+    const { t } = useLingui();
     const { loadAndActivateLocale } = useUiLanguageLoader();
     const { availableLocales, availableLanguages } = i18n;
     const { settings, setDisplayLanguage, setDisplayLocale } = useUserSettings();
@@ -58,9 +66,19 @@ export function LanguageDialog() {
                         <Trans>Display language</Trans>
                     </Label>
                     <Select
-                        items={Object.fromEntries(sortedLanguages.map(({ code, label }) => [code, <><span className="uppercase text-muted-foreground">{code}</span> <span>{label}</span></>]))}
+                        items={Object.fromEntries(
+                            sortedLanguages.map(({ code, label }) => [
+                                code,
+                                <>
+                                    <span className="uppercase text-muted-foreground">{code}</span>{' '}
+                                    <span>{label}</span>
+                                </>,
+                            ]),
+                        )}
                         defaultValue={settings.displayLanguage}
-                        onValueChange={(value) => { if (value != null) handleLanguageChange(value) }}
+                        onValueChange={value => {
+                            if (value != null) handleLanguageChange(value);
+                        }}
                     >
                         <SelectTrigger className="w-full">
                             <SelectValue placeholder="Select a language" />
@@ -80,12 +98,22 @@ export function LanguageDialog() {
                         <Trans>Locale</Trans>
                     </Label>
                     <Select
-                        items={Object.fromEntries(sortedLocales.map(({ code, label }) => [code, <><span className="uppercase text-muted-foreground">{code}</span> <span>{label}</span></>]))}
+                        items={Object.fromEntries(
+                            sortedLocales.map(({ code, label }) => [
+                                code,
+                                <>
+                                    <span className="uppercase text-muted-foreground">{code}</span>{' '}
+                                    <span>{label}</span>
+                                </>,
+                            ]),
+                        )}
                         defaultValue={settings.displayLocale}
-                        onValueChange={(value) => { if (value != null) setDisplayLocale(value) }}
+                        onValueChange={value => {
+                            if (value != null) setDisplayLocale(value);
+                        }}
                     >
                         <SelectTrigger className="w-full">
-                            <SelectValue placeholder="Select a locale" />
+                            <SelectValue placeholder={t`Select a locale`} />
                         </SelectTrigger>
                         <SelectContent>
                             {sortedLocales.map(({ code, label }) => (
@@ -106,7 +134,9 @@ export function LanguageDialog() {
                 <Select
                     items={Object.fromEntries(availableCurrencyCodes.map(c => [c, formatCurrencyName(c)]))}
                     defaultValue={selectedCurrency}
-                    onValueChange={(value) => { if (value != null) setSelectedCurrency(value) }}
+                    onValueChange={value => {
+                        if (value != null) setSelectedCurrency(value);
+                    }}
                 >
                     <SelectTrigger>
                         <SelectValue placeholder="Select a currency" />
@@ -139,7 +169,9 @@ export function LanguageDialog() {
                 </div>
             </div>
             <DialogFooter>
-                <DialogClose render={<Button />}>Close</DialogClose>
+                <DialogClose render={<Button />}>
+                    <Trans>Close</Trans>
+                </DialogClose>
             </DialogFooter>
         </DialogContent>
     );
