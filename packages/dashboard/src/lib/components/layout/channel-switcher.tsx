@@ -223,6 +223,12 @@ export function ChannelSwitcher() {
                                     // limits and a max height alone does not.
                                     className={cn(
                                         'flex min-h-0 flex-col',
+                                        // A 4px gap under the filter, only once the list is scrolled,
+                                        // so that a cut row does not touch it. The scroll padding keeps
+                                        // a focused row out from under the gap.
+                                        'before:absolute before:inset-x-0 before:top-0 before:z-10 before:h-1 before:bg-popover',
+                                        'before:hidden data-overflow-y-start:before:block',
+                                        '*:data-[slot=scroll-area-viewport]:scroll-pt-1',
                                         // In a very short window the popup scrolls instead of
                                         // shrinking the list away.
                                         orderedChannels.length > 1 && 'min-h-24',
@@ -234,9 +240,10 @@ export function ChannelSwitcher() {
                                             <Trans>No matches</Trans>
                                         </div>
                                     )}
+                                    {/* mx-0: the default negative margin lets the list scroll sideways. */}
                                     {isAvailable && canEdit ? (
                                         <>
-                                            <DropdownMenuSeparator />
+                                            <DropdownMenuSeparator className="mx-0" />
                                             <DropdownMenuItem
                                                 className="gap-2 p-2"
                                                 onClick={() => setShowChannelColorsDialog(true)}
@@ -247,7 +254,7 @@ export function ChannelSwitcher() {
                                         </>
                                     ) : null}
                                     <PermissionGuard requires={['CreateChannel']}>
-                                        <DropdownMenuSeparator />
+                                        <DropdownMenuSeparator className="mx-0" />
                                         <DropdownMenuItem
                                             className="gap-2 p-2 cursor-pointer"
                                             render={<Link to={'/channels/new'} />}
