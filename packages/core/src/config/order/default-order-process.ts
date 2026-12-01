@@ -108,6 +108,15 @@ export interface DefaultOrderProcessOptions {
     arrangingPaymentRequiresStock?: boolean;
     /**
      * @description
+     * Prevents transition to the `ArrangingPayment` state while the Order's `pricingStatus` is
+     * `estimate`, for example while an ERP is down or a pricing problem is unresolved (RFC 6.3).
+     *
+     * @default true
+     * @since 4.0.0
+     */
+    arrangingPaymentRequiresFinalPrices?: boolean;
+    /**
+     * @description
      * Prevents transition to the `PaymentAuthorized` or `PaymentSettled` states if the order
      * `totalWithTax` amount is not covered by Payment(s) in the corresponding states.
      *
@@ -344,6 +353,12 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                     recalculateShipping: false,
                     recalculateShippingPromotions: true,
                 });
+                if (
+                    options.arrangingPaymentRequiresFinalPrices !== false &&
+                    order.pricingStatus === 'estimate'
+                ) {
+                    return 'message.cannot-transition-to-payment-with-estimated-prices';
+                }
                 if (options.arrangingPaymentRequiresShipping !== false && order.shippingLines?.length) {
                     const eligibleMethods = await orderService.getEligibleShippingMethods(ctx, order.id);
                     // A line is ineligible if its ShippingMethod is, or if the chosen

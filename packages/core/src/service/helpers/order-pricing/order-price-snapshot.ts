@@ -3,6 +3,7 @@ import { ID } from '@vendure/common/lib/shared-types';
 
 import { InternalServerError } from '../../../common/error/errors';
 import {
+    OrderPricingProblem,
     OrderPricingStatus,
     PricedAdjustment,
     SnapshotTaxLine,
@@ -52,6 +53,7 @@ export interface OrderPriceSnapshot {
     taxSummary: SnapshotTaxSummaryEntry[];
     status: OrderPricingStatus;
     meta?: Record<string, any>;
+    problems?: OrderPricingProblem[];
     promotions: Promotion[];
     /**
      * The amount of each order-level discount before it was shared over the lines, in the
@@ -132,6 +134,7 @@ export function assembleOrderPriceSnapshot(
         taxSummary: [],
         status: result.status,
         meta: result.meta,
+        problems: result.problems,
         promotions: result.promotions,
         orderLevelDiscounts: result.orderLevelDiscounts,
     };
@@ -464,6 +467,7 @@ export function writeSnapshotToOrder(
     order.totalWithTax = snapshot.totalWithTax;
     order.pricingStatus = snapshot.status;
     order.pricingMeta = snapshot.meta ?? null;
+    order.pricingProblems = snapshot.problems?.length ? snapshot.problems : null;
     order.taxSummary = snapshot.taxSummary;
     order.promotions = snapshot.promotions;
     return unmatched;

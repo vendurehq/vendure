@@ -2,6 +2,7 @@ import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
 import {
+    OrderPricingProblem,
     OrderPricingStatus,
     PricedAdjustment,
     PricedCharge,
@@ -128,11 +129,7 @@ export interface SurchargePriceResult {
     taxLines: SnapshotTaxLine[];
 }
 
-export interface OrderPricingProblem {
-    orderLineId?: ID;
-    shippingLineId?: ID;
-    message: string;
-}
+export type { OrderPricingProblem };
 
 /**
  * @description
@@ -190,4 +187,41 @@ export interface OrderPricingStrategy extends InjectableStrategy {
         cancelledLines: Array<{ orderLineId: ID; quantity: number }>,
         previous: OrderPriceResult,
     ): Promise<OrderPriceResult>;
+
+    /**
+     * @description
+     * Optional. Runs after a cart run's snapshot is stored, inside the same transaction, for items
+     * the strategy adds or removes itself, such as an ERP's free goods (SAP's TANN items) (RFC
+     * OSS-1571, 6.2). `order` is the stored Order with its lines.
+     *
+     * It returns the changes to the intent, and Vendure applies them and prices the Order once
+     * more. Vendure calls the hook again after that run, and logs a warning when it still wants
+     * changes: at most one extra run per mutation.
+     *
+     * A line added here has a `pricingKey`, which is unique per Order. Adding a key that's there
+     * already sets that line's quantity, so two concurrent requests can't add the same line twice.
+     * The strategy decides what a customer's removal means (for example, a refused gift that
+     * stays removed); it can keep that in `meta`.
+     *
+     * Spike B (OSS-1606): the RFC has the hook change the intent through `OrderService`. Returning
+     * the changes lets Vendure own the writes, the dedupe and the extra run.
+     */
+    afterPricing?(
+        ctx: RequestContext,
+        order: Order,
+        result: OrderPriceResult,
+    ): Promise<OrderPricingIntentChanges | undefined>;
+}
+
+/**
+ * @description
+ * Changes to an Order's lines that {@link OrderPricingStrategy}`.afterPricing` asks for.
+ *
+ * @since 4.0.0
+ */
+export interface OrderPricingIntentChanges {
+    /** Lines to add, or, when a line with the key exists, to set the quantity of. */
+    addLines?: Array<{ productVariantId: ID; quantity: number; pricingKey: string }>;
+    /** Lines to remove, by `pricingKey`. Only lines the strategy owns can be removed. */
+    removeLines?: string[];
 }

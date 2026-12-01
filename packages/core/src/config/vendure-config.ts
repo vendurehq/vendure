@@ -1,10 +1,11 @@
-import type { TransactionIsolationLevel } from '../api/decorators/transaction.decorator';
 import { ApolloServerPlugin, CSRFPreventionOptions } from '@apollo/server';
 import { DynamicModule, Type } from '@nestjs/common';
 import { CorsOptions } from '@nestjs/common/interfaces/external/cors-options.interface';
 import { LanguageCode } from '@vendure/common/lib/generated-types';
 import { ValidationContext } from 'graphql';
 import { DataSourceOptions } from 'typeorm';
+import type { TransactionIsolationLevel } from '../api/decorators/transaction.decorator';
+import type { Order } from '../entity/order/order.entity';
 
 import { Middleware } from '../common';
 import { PermissionDefinition } from '../common/permission-definition';
@@ -32,11 +33,11 @@ import { ProductVariantPriceUpdateStrategy } from './catalog/product-variant-pri
 import { StockDisplayStrategy } from './catalog/stock-display-strategy';
 import { StockLocationStrategy } from './catalog/stock-location-strategy';
 import { CustomFields } from './custom-field/custom-field-types';
+import { EntityMetadataModifier } from './entity-metadata/entity-metadata-modifier';
 import { EntityDuplicator } from './entity/entity-duplicator';
 import { EntityIdStrategy } from './entity/entity-id-strategy';
 import { MoneyStrategy } from './entity/money-strategy';
 import { SlugStrategy } from './entity/slug-strategy';
-import { EntityMetadataModifier } from './entity-metadata/entity-metadata-modifier';
 import { FulfillmentHandler } from './fulfillment/fulfillment-handler';
 import { FulfillmentProcess } from './fulfillment/fulfillment-process';
 import { JobQueueStrategy } from './job-queue/job-queue-strategy';
@@ -715,6 +716,18 @@ export interface OrderOptions {
      * @since 4.0.0
      */
     orderPricingStrategy?: OrderPricingStrategy;
+    /**
+     * @description
+     * The largest total of the `rounding` surcharges a pricing run may return, in stored money
+     * units (RFC 6.9, G12). Over it, Vendure keeps the snapshot as an `estimate` with a
+     * `ROUNDING_LIMIT_EXCEEDED` pricing problem, and logs an error, so the order can't be paid.
+     *
+     * The default is one of the currency's smallest units per tax line on the order. Cash rounding,
+     * or an ERP with a rounding unit such as 0.05, configures more.
+     *
+     * @since 4.0.0
+     */
+    roundingPartLimit?: number | ((order: Order, defaultLimit: number) => number);
     /**
      * @description
      * Allows the definition of custom states and transition logic for the order process state machine.

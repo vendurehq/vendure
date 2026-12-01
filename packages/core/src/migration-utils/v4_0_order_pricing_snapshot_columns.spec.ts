@@ -37,9 +37,9 @@ function declaredOnEntity(entity: OrderPricingSnapshotColumn['entity'], name: st
 }
 
 describe('V4_ORDER_PRICING_SNAPSHOT_COLUMNS', () => {
-    it('has the 24 plan B columns, the 6 from the flip, the 5 of CancellationLine and Surcharge.source', () => {
-        expect(V4_ORDER_PRICING_SNAPSHOT_COLUMNS.length).toBe(36);
-        expect(new Set(V4_ORDER_PRICING_SNAPSHOT_COLUMNS.map(key)).size).toBe(36);
+    it('has the 24 plan B columns, the 6 from the flip, the 5 of CancellationLine and Surcharge.source, and Order.pricingProblems (spike B)', () => {
+        expect(V4_ORDER_PRICING_SNAPSHOT_COLUMNS.length).toBe(37);
+        expect(new Set(V4_ORDER_PRICING_SNAPSHOT_COLUMNS.map(key)).size).toBe(37);
     });
 
     it('matches the v4 entities: name, kind and nullable', () => {

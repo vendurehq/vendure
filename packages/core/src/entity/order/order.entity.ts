@@ -7,6 +7,7 @@ import type { RequestContext } from '../../api/common/request-context';
 import { Calculated } from '../../common/calculated-decorator';
 import { InternalServerError } from '../../common/error/errors';
 import {
+    OrderPricingProblem,
     OrderPricingStatus,
     PricedCharge,
     SnapshotTaxSummaryEntry,
@@ -292,6 +293,14 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
      */
     @Column('simple-json', { nullable: true })
     pricingMeta: Record<string, any> | null;
+
+    /**
+     * @description
+     * What the last pricing run couldn't price, or a rounding part over the limit (RFC 6.9). Set
+     * on every run; `null` when there were none. Spike B (OSS-1606).
+     */
+    @Column('simple-json', { nullable: true })
+    pricingProblems: OrderPricingProblem[] | null;
 
     /**
      * @description

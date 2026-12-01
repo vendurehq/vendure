@@ -73,6 +73,11 @@ type Order implements Node {
     """
     pricingStatus: OrderPricingStatus!
     """
+    What the last pricing run couldn't price, such as an item the ERP rejected, or a rounding part
+    over the limit. While there are problems the status is `estimate`. Spike B (OSS-1606).
+    """
+    pricingProblems: [OrderPricingProblem!]
+    """
     A summary of the taxes being applied to this Order
     """
     taxSummary: [OrderTaxSummary!]!
@@ -314,4 +319,11 @@ type Surcharge implements Node {
     price: Money!
     priceWithTax: Money!
     taxRate: Float!
+}
+
+type OrderPricingProblem {
+    orderLineId: ID
+    shippingLineId: ID
+    code: String
+    message: String!
 }

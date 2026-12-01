@@ -44,6 +44,21 @@ export type OrderPricingStatus = 'estimate' | 'final';
 
 /**
  * @description
+ * A part of the order the strategy couldn't price, or a check that failed (RFC 6.9).
+ */
+export interface OrderPricingProblem {
+    orderLineId?: string | number;
+    shippingLineId?: string | number;
+    /**
+     * A machine-readable reason, such as `ERP_ITEM_REJECTED` or `ROUNDING_LIMIT_EXCEEDED`
+     * (RFC 6.9).
+     */
+    code?: string;
+    message: string;
+}
+
+/**
+ * @description
  * `surcharge` is the default. A plugin can add its own types.
  */
 export type SurchargeType = 'surcharge' | 'rounding' | 'fee' | (string & {});

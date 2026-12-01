@@ -157,9 +157,47 @@ export class OrderPricingRunner {
         if (violations.length) {
             throw new OrderPricingValidationError(violations);
         }
+        this.checkRoundingLimit(ctx, persisted, snapshot);
         cache?.set(cacheKey, { result, workingCopy, snapshot });
         this.storeResult(persisted, workingCopy, snapshot);
         return { result };
+    }
+
+    /**
+     * The size of the `rounding` parts (RFC 6.9, case 3; G12). Over the limit, the snapshot is kept
+     * as an estimate with a `ROUNDING_LIMIT_EXCEEDED` problem, so the checkout guard refuses
+     * payment until the difference is explained.
+     */
+    private checkRoundingLimit(ctx: RequestContext, order: Order, snapshot: OrderPriceSnapshot) {
+        const rounding = snapshot.surcharges.filter(s => s.type === 'rounding');
+        if (!rounding.length) {
+            return;
+        }
+        const total = Math.abs(rounding.reduce((sum, s) => sum + s.priceWithTax, 0));
+        const taxLineCount =
+            snapshot.lines.reduce(
+                (n, l) =>
+                    n + l.taxLines.length + l.charges.reduce((c, ch) => c + (ch.taxLines?.length ?? 0), 0),
+                0,
+            ) +
+            snapshot.shippingLines.reduce((n, l) => n + l.taxLines.length, 0) +
+            snapshot.surcharges.filter(s => s.type !== 'rounding').reduce((n, s) => n + s.taxLines.length, 0);
+        const defaultLimit =
+            Math.max(taxLineCount, 1) * smallestCurrencyUnit(this.configService, ctx.currencyCode);
+        const configured = this.configService.orderOptions.roundingPartLimit;
+        const limit =
+            typeof configured === 'function'
+                ? configured(order, defaultLimit)
+                : typeof configured === 'number'
+                  ? configured
+                  : defaultLimit;
+        if (total <= limit) {
+            return;
+        }
+        const message = `The rounding parts total ${total}, over the limit of ${limit}`;
+        Logger.error(`Order ${String(order.id)}: ${message}`, 'OrderPricing');
+        snapshot.status = 'estimate';
+        snapshot.problems = [...(snapshot.problems ?? []), { code: 'ROUNDING_LIMIT_EXCEEDED', message }];
     }
 
     private storeResult(persisted: Order, workingCopy: Order, snapshot: OrderPriceSnapshot) {
@@ -285,4 +323,21 @@ export function orderPricingFingerprint(
         keptLineIds: (run.keptLineIds ?? []).map(String),
     };
     return createHash('sha1').update(JSON.stringify(intent)).digest('hex');
+}
+
+/**
+ * One of the currency's smallest units in stored money units: 10^(money precision − currency
+ * decimals). At precision 2, one cent; at precision 4, 100 (RFC 6.9, 9b).
+ */
+export function smallestCurrencyUnit(configService: ConfigService, currencyCode: string): number {
+    const precision = configService.entityOptions.moneyStrategy?.precision ?? 2;
+    let decimals = 2;
+    try {
+        decimals =
+            new Intl.NumberFormat('en', { style: 'currency', currency: currencyCode }).resolvedOptions()
+                .maximumFractionDigits ?? 2;
+    } catch {
+        // Unknown currency code: assume 2 decimals.
+    }
+    return Math.pow(10, Math.max(precision - decimals, 0));
 }

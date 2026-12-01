@@ -57,6 +57,7 @@ export const V4_ORDER_PRICING_SNAPSHOT_COLUMNS: readonly OrderPricingSnapshotCol
     ...money('Order', ['surchargeTotal', 'surchargeTotalWithTax', 'total', 'totalWithTax']),
     { entity: 'Order', name: 'pricingStatus', kind: 'varchar' },
     { entity: 'Order', name: 'pricingMeta', kind: 'json' },
+    { entity: 'Order', name: 'pricingProblems', kind: 'json' },
     { entity: 'Order', name: 'taxSummary', kind: 'json' },
     ...money('CancellationLine', ['linePrice', 'linePriceWithTax']),
     { entity: 'CancellationLine', name: 'adjustments', kind: 'json' },
