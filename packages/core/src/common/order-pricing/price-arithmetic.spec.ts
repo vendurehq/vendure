@@ -161,6 +161,23 @@ describe('price-arithmetic', () => {
         }
     });
 
+    // The one deliberate change from the v3 getters: v3 divided distributed and other adjustments
+    // by Math.max(undefined, quantity), which is NaN, on a line without orderPlacedQuantity.
+    it('spreads distributed adjustments over the quantity of a line without orderPlacedQuantity', () => {
+        const input = {
+            listPrice: 1154,
+            listPriceIncludesTax: false,
+            initialListPrice: 1154,
+            quantity: 3,
+            adjustments: [adj(AdjustmentType.DISTRIBUTED_ORDER_PROMOTION, -333)],
+            taxLines: rateLines(19),
+        };
+        const values = orderLinePriceValues(new OrderLine(input));
+        expect(values).toEqual(orderLinePriceValues(new OrderLine({ ...input, orderPlacedQuantity: 0 })));
+        expect(values.proratedLinePrice).toBe(1154 * 3 - 333);
+        expect(new V3OrderLine(input).proratedLinePrice).toBeNaN();
+    });
+
     it('matches the v3 ShippingLine and Surcharge getters', () => {
         for (const listPrice of [0, 13, 500, 999, 1154]) {
             for (const listPriceIncludesTax of [false, true]) {
