@@ -103,9 +103,14 @@ for (const viewport of VIEWPORTS) {
                 name: 'back navigation',
                 prepare: async ctx => {
                     await openList(ctx);
-                    await ctx.page.locator(`${TABLE} [data-slot="data-table-row-link"]`).first().click();
+                    const link = ctx.page.locator(`${TABLE} [data-slot="data-table-row-link"]`).first();
+                    const name = (await link.innerText()).trim();
+                    await link.click();
                     await ctx.page.waitForURL(/\/products\/[^/]+$/);
-                    await ctx.page.getByTestId('page-heading').waitFor();
+                    // The URL changes before the product page renders, and the list has a page
+                    // heading too. Going back before the product page shows only cancels the
+                    // navigation, so the list never reloads.
+                    await ctx.page.getByTestId('page-heading').filter({ hasText: name }).waitFor();
                     await settle(ctx);
                 },
                 trigger: async ({ page }) => {
