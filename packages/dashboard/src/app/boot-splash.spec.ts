@@ -119,7 +119,11 @@ describe('removeBootSplash', () => {
         document.body.innerHTML = '<div id="boot-splash"></div>';
         document.documentElement.setAttribute('data-boot-shell', 'home');
         document.documentElement.setAttribute('data-boot-filters', '1');
+        document.documentElement.style.setProperty('--boot-list-rows', '10');
+        document.documentElement.style.setProperty('--boot-list-body', '660px');
         removeBootSplash();
+        expect(document.documentElement.style.getPropertyValue('--boot-list-rows')).toBe('');
+        expect(document.documentElement.style.getPropertyValue('--boot-list-body')).toBe('');
         expect(document.getElementById('boot-splash')).toBeNull();
         expect(document.documentElement.hasAttribute('data-boot-shell')).toBe(false);
         expect(document.documentElement.hasAttribute('data-boot-filters')).toBe(false);

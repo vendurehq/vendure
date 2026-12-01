@@ -55,6 +55,29 @@
                 if (depth === 0 && filters > 0) {
                     html.setAttribute('data-boot-filters', String(filters));
                 }
+                // The list's row count and body height at its last visit, set before the first paint,
+                // so the footer is in place before the script after the list draws the rows.
+                var list = JSON.parse(localStorage.getItem('vendure-boot-lists') || '{}')[path];
+                var rows = list && Math.floor(Number(list.rows));
+                if (
+                    html.getAttribute('data-boot-shell') !== 'list' ||
+                    !list ||
+                    list.v !== 1 ||
+                    !(list.row > 0) ||
+                    !Array.isArray(list.cells) ||
+                    !Array.isArray(list.head) ||
+                    !(rows >= 0)
+                ) {
+                    return;
+                }
+                var perPage = Number(new URLSearchParams(location.search).get('perPage'));
+                var height = Number(list.body) > 0 ? Number(list.body) : rows * list.row;
+                if (perPage > 0 && perPage < rows) {
+                    rows = perPage;
+                    height = rows * list.row;
+                }
+                html.style.setProperty('--boot-list-rows', String(rows));
+                html.style.setProperty('--boot-list-body', height + 'px');
             } catch (e) {}
         })();
     </script>
@@ -397,7 +420,7 @@
             height: 40px;
         }
         .boot-body {
-            height: 480px;
+            height: var(--boot-list-body, 480px);
         }
         .boot-footer {
             height: 67px;
@@ -573,6 +596,59 @@
                         <div class="boot-body"></div>
                         <div class="boot-footer"><span class="boot-bone boot-count"></span><span class="boot-bone boot-per-page-label boot-hide-narrow"></span><span class="boot-bone boot-per-page"></span><span class="boot-bone boot-pager boot-pager-previous"></span><span class="boot-bone boot-pager boot-pager-next"></span></div>
                     </div>
+                    <!--
+                        The column names and the rows of the list, in the shape the list page had at
+                        its last visit: src/app/boot-splash.ts keeps it per path below the base path.
+                        The head script has set the row count. Right after the list, so the blocks
+                        are drawn before the first paint, or fill in a body of the right height.
+                    -->
+                    <script>
+                        (function () {
+                            try {
+                                var html = document.documentElement;
+                                var rows = parseInt(html.style.getPropertyValue('--boot-list-rows'), 10);
+                                if (html.getAttribute('data-boot-shell') !== 'list' || !(rows >= 0)) {
+                                    return;
+                                }
+                                var base = JSON.parse(localStorage.getItem('vendure-boot-shell')).base;
+                                var path = location.pathname.slice(base.length).replace(/^\/+|\/+$/g, '');
+                                var hint = JSON.parse(localStorage.getItem('vendure-boot-lists'))[path];
+                                var list = document.querySelector('#boot-splash .boot-list');
+                                var head = list.querySelector('.boot-row-head');
+                                var body = list.querySelector('.boot-body');
+                                var width = head.clientWidth;
+                                var scale = hint.width > 0 && width > 0 ? width / hint.width : 1;
+                                var bone = function (parent, b) {
+                                    if (!b || !(b.w > 0) || !(b.h > 0)) {
+                                        return;
+                                    }
+                                    // A square block (a thumbnail) keeps its size; a line follows its column.
+                                    var block = document.createElement('span');
+                                    block.className = 'boot-bone boot-at';
+                                    block.style.setProperty('inset-inline-start', b.x * scale + 'px');
+                                    block.style.setProperty('top', b.y + 'px');
+                                    block.style.setProperty('width', (b.w === b.h ? b.w : b.w * scale) + 'px');
+                                    block.style.setProperty('height', b.h + 'px');
+                                    block.style.setProperty('border-radius', (Number(b.r) || 0) + 'px');
+                                    parent.appendChild(block);
+                                };
+                                hint.head.forEach(function (b) {
+                                    bone(head, b);
+                                });
+                                // Rows below the screen are not drawn.
+                                var drawn = Math.min(rows, Math.ceil(window.innerHeight / hint.row));
+                                for (var i = 0; i < drawn; i++) {
+                                    var row = document.createElement('div');
+                                    row.className = 'boot-row';
+                                    row.style.setProperty('height', hint.row + 'px');
+                                    hint.cells.forEach(function (b) {
+                                        bone(row, b);
+                                    });
+                                    body.appendChild(row);
+                                }
+                            } catch (e) {}
+                        })();
+                    </script>
                     <div class="boot-detail">
                         <div class="boot-card">
                             <div class="boot-card-body">
@@ -596,75 +672,6 @@
         </div>
     </div>
 </div>
-<!--
-    The column names and the rows of the boot screen's list, in the shape the list page had at its
-    last visit: src/app/boot-splash.ts keeps it under this key, per path below the base path. It
-    runs before the first paint. Without a hint of this shape the list keeps its empty body.
--->
-<script>
-    (function () {
-        try {
-            if (document.documentElement.getAttribute('data-boot-shell') !== 'list') {
-                return;
-            }
-            var base = JSON.parse(localStorage.getItem('vendure-boot-shell')).base;
-            var path = location.pathname.slice(base.length).replace(/^\/+|\/+$/g, '');
-            var hint = JSON.parse(localStorage.getItem('vendure-boot-lists') || '{}')[path];
-            if (
-                !hint ||
-                hint.v !== 1 ||
-                !(hint.row > 0) ||
-                !Array.isArray(hint.cells) ||
-                !Array.isArray(hint.head)
-            ) {
-                return;
-            }
-            var list = document.querySelector('#boot-splash .boot-list');
-            var head = list.querySelector('.boot-row-head');
-            var body = list.querySelector('.boot-body');
-            var scale = hint.width > 0 && head.clientWidth > 0 ? head.clientWidth / hint.width : 1;
-            var bone = function (parent, b) {
-                if (!b || !(b.w > 0) || !(b.h > 0)) {
-                    return;
-                }
-                // A square block (a thumbnail) keeps its size; the others follow the column widths.
-                var block = document.createElement('span');
-                block.className = 'boot-bone boot-at';
-                block.style.setProperty('inset-inline-start', b.x * scale + 'px');
-                block.style.setProperty('top', b.y + 'px');
-                block.style.setProperty('width', (b.w === b.h ? b.w : b.w * scale) + 'px');
-                block.style.setProperty('height', b.h + 'px');
-                block.style.setProperty('border-radius', (Number(b.r) || 0) + 'px');
-                parent.appendChild(block);
-            };
-            hint.head.forEach(function (b) {
-                bone(head, b);
-            });
-            var rows = Math.floor(Number(hint.rows));
-            if (!(rows >= 0)) {
-                return;
-            }
-            var perPage = Number(new URLSearchParams(location.search).get('perPage'));
-            var height = Number(hint.body) > 0 ? Number(hint.body) : rows * hint.row;
-            if (perPage > 0 && perPage < rows) {
-                rows = perPage;
-                height = rows * hint.row;
-            }
-            body.style.setProperty('height', height + 'px');
-            // Rows below the screen are not drawn.
-            var drawn = Math.min(rows, Math.ceil(window.innerHeight / hint.row));
-            for (var i = 0; i < drawn; i++) {
-                var row = document.createElement('div');
-                row.className = 'boot-row';
-                row.style.setProperty('height', hint.row + 'px');
-                hint.cells.forEach(function (b) {
-                    bone(row, b);
-                });
-                body.appendChild(row);
-            }
-        } catch (e) {}
-    })();
-</script>
 <script type="module" src="/src/app/main.tsx"></script>
 </body>
 </html>

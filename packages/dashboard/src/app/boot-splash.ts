@@ -12,6 +12,8 @@ export function removeBootSplash() {
     document.getElementById('boot-splash')?.remove();
     document.documentElement.removeAttribute('data-boot-shell');
     document.documentElement.removeAttribute('data-boot-filters');
+    document.documentElement.style.removeProperty('--boot-list-rows');
+    document.documentElement.style.removeProperty('--boot-list-body');
 }
 
 /**
