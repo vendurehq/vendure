@@ -112,42 +112,49 @@ describe('generatePlatformPromotionSnapshot()', () => {
         expect(fs.readdirSync(dir).sort()).toEqual(['catalog.json', 'platform-promotion-snapshot.ts']);
     });
 
-    // #5898 - cleanup errors must not reject the promise or misreport a completed replacement.
-    it.each([false, true])(
-        'reports the refresh result even if cleanup fails (rename succeeds: %s)',
-        async succeeds => {
-            const source = writeCatalog({ dashboardPromotion: platformPromotionSnapshot });
-            vi.spyOn(fs, 'rmSync').mockImplementation(() => {
-                throw new Error('simulated cleanup failure');
-            });
-            if (!succeeds) {
-                vi.spyOn(fs, 'renameSync').mockImplementation(() => {
-                    throw new Error('simulated rename failure');
-                });
-            }
-
-            await expect(generatePlatformPromotionSnapshot(source, outputFile)).resolves.toBe(succeeds);
-
-            const contents = fs.readFileSync(outputFile, 'utf-8');
-            if (succeeds) {
-                expect(contents).toContain(
-                    'export const platformPromotionSnapshot: DashboardPromotionV1 = {',
-                );
-            } else {
-                expect(contents).toBe(existingSnapshot);
-                expect(console.warn).toHaveBeenCalledWith(
-                    'Platform catalog snapshot not changed: simulated rename failure',
-                );
-            }
-            expect(console.warn).toHaveBeenCalledWith(
-                'Could not remove temporary platform catalog snapshot: simulated cleanup failure',
-            );
-        },
-    );
-
-    // #5898 - concurrent refreshes must each finish with a complete snapshot and no temporary files.
-    it('supports concurrent refreshes of the same destination', async () => {
+    // #5898 - a cleanup error after a successful replacement must not report the refresh as failed.
+    it('reports success when cleanup fails after the snapshot is replaced', async () => {
         const source = writeCatalog({ dashboardPromotion: platformPromotionSnapshot });
+        vi.spyOn(fs, 'rmSync').mockImplementation(() => {
+            throw new Error('simulated cleanup failure');
+        });
+
+        await expect(generatePlatformPromotionSnapshot(source, outputFile)).resolves.toBe(true);
+
+        expect(fs.readFileSync(outputFile, 'utf-8')).toContain(
+            'export const platformPromotionSnapshot: DashboardPromotionV1 = {',
+        );
+        expect(console.warn).toHaveBeenCalledOnce();
+        expect(console.warn).toHaveBeenCalledWith(
+            'Could not remove temporary platform catalog snapshot: simulated cleanup failure',
+        );
+    });
+
+    // #5898 - a cleanup error after a failed replacement must not hide the original failure.
+    it('reports the rename failure when cleanup also fails', async () => {
+        const source = writeCatalog({ dashboardPromotion: platformPromotionSnapshot });
+        vi.spyOn(fs, 'rmSync').mockImplementation(() => {
+            throw new Error('simulated cleanup failure');
+        });
+        vi.spyOn(fs, 'renameSync').mockImplementation(() => {
+            throw new Error('simulated rename failure');
+        });
+
+        await expect(generatePlatformPromotionSnapshot(source, outputFile)).resolves.toBe(false);
+
+        expect(fs.readFileSync(outputFile, 'utf-8')).toBe(existingSnapshot);
+        expect(console.warn).toHaveBeenCalledWith(
+            'Platform catalog snapshot not changed: simulated rename failure',
+        );
+        expect(console.warn).toHaveBeenCalledWith(
+            'Could not remove temporary platform catalog snapshot: simulated cleanup failure',
+        );
+    });
+
+    // #5898 - concurrent refreshes must not share a temporary file.
+    it('uses a separate temporary directory for each refresh', async () => {
+        const source = writeCatalog({ dashboardPromotion: platformPromotionSnapshot });
+        const mkdtempSync = vi.spyOn(fs, 'mkdtempSync');
 
         await expect(
             Promise.all([
@@ -156,6 +163,10 @@ describe('generatePlatformPromotionSnapshot()', () => {
             ]),
         ).resolves.toEqual([true, true]);
 
+        const temporaryDirectories = mkdtempSync.mock.results.map(result => result.value as string);
+        expect(temporaryDirectories).toHaveLength(2);
+        expect(temporaryDirectories[0]).not.toBe(temporaryDirectories[1]);
+        expect(temporaryDirectories.map(d => path.dirname(d))).toEqual([dir, dir]);
         expect(fs.readFileSync(outputFile, 'utf-8')).toContain(platformPromotionSnapshot.capabilities[0].key);
         expect(fs.readdirSync(dir).sort()).toEqual(['catalog.json', 'platform-promotion-snapshot.ts']);
     });
