@@ -123,13 +123,16 @@ function FormSkeleton({
                 </React.Fragment>
             ))}
             {media && (
-                // The size of the featured asset of the full-size EntityAssets.
-                <FieldSet>
-                    <FieldLegend variant="label">
-                        <Skeleton className="h-[1lh] w-16" />
-                    </FieldLegend>
-                    <Skeleton className="size-64" />
-                </FieldSet>
+                // The full-size EntityAssets: the featured asset is two thumbnail rows tall, in the
+                // left column of the form grid.
+                <div className="grid @md:grid-cols-2 gap-6">
+                    <FieldSet>
+                        <FieldLegend variant="label">
+                            <Skeleton className="h-[1lh] w-16" />
+                        </FieldLegend>
+                        <Skeleton className="size-34" />
+                    </FieldSet>
+                </div>
             )}
         </>
     );

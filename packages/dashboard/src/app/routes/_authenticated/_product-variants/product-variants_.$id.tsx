@@ -3,13 +3,12 @@ import { NumberInput } from '@/vdb/components/data-input/number-input.js';
 import { AssignedFacetValues } from '@/vdb/components/shared/assigned-facet-values.js';
 import { ChannelAvailabilityFormField } from '@/vdb/components/shared/channel-availability.js';
 import { CustomFieldsForm } from '@/vdb/components/shared/custom-fields-form.js';
-import { EntityAssets } from '@/vdb/components/shared/entity-assets.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
 import { TaxCategorySelector } from '@/vdb/components/shared/tax-category-selector.js';
 import { TranslatableFormFieldWrapper } from '@/vdb/components/shared/translatable-form-field.js';
 import { Button } from '@/vdb/components/ui/button.js';
-import { Field, FieldError, FieldLabel, FieldLegend, FieldSet } from '@/vdb/components/ui/field.js';
+import { Field, FieldError, FieldLabel } from '@/vdb/components/ui/field.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Label } from '@/vdb/components/ui/label.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
@@ -44,7 +43,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, type UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import { AssetsBlockAnchor, MainFormAssets } from '../_products/components/main-form-assets.js';
+import { AssetsBlockAnchor, MainFormAssetsField } from '../_products/components/main-form-assets.js';
 import { AddCurrencyDropdown } from './components/add-currency-dropdown.js';
 import { AddStockLocationDropdown } from './components/add-stock-location-dropdown.js';
 import { VariantOptionSelect } from './components/variant-option-select.js';
@@ -659,31 +658,11 @@ function ProductVariantDetailPage() {
                             render={({ field }) => <Input {...field} />}
                         />
                     </DetailFormGrid>
-                    <MainFormAssets>
-                        <FieldSet>
-                            <FieldLegend variant="label">
-                                <Trans>Assets</Trans>
-                            </FieldLegend>
-                            {/* The thumbnails and the Add asset button stay in one column beside the featured asset. */}
-                            <div className="max-w-xl">
-                                <EntityAssets
-                                    assets={entity?.assets}
-                                    featuredAsset={entity?.featuredAsset}
-                                    value={form.getValues()}
-                                    onChange={value => {
-                                        form.setValue('featuredAssetId', value.featuredAssetId ?? undefined, {
-                                            shouldDirty: true,
-                                            shouldValidate: true,
-                                        });
-                                        form.setValue('assetIds', value.assetIds ?? undefined, {
-                                            shouldDirty: true,
-                                            shouldValidate: true,
-                                        });
-                                    }}
-                                />
-                            </div>
-                        </FieldSet>
-                    </MainFormAssets>
+                    <MainFormAssetsField
+                        assets={entity?.assets}
+                        featuredAsset={entity?.featuredAsset}
+                        form={form}
+                    />
                 </PageBlock>
                 <CustomFieldsPageBlock column="main" entityType="ProductVariant" control={form.control} />
 

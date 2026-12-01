@@ -124,7 +124,7 @@ describe('RoutePending', () => {
         });
 
         expect(withMedia.match(/data-slot="field-set"/g)).toHaveLength(1);
-        expect(withMedia).toContain('size-64');
+        expect(withMedia).toContain('size-34');
         expect(withMedia.lastIndexOf('data-slot="field"')).toBeLessThan(
             withMedia.indexOf('data-slot="field-set"'),
         );

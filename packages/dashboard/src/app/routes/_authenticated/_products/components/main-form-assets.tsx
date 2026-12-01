@@ -1,8 +1,13 @@
+import { EntityAssets } from '@/vdb/components/shared/entity-assets.js';
+import { FieldLegend, FieldSet } from '@/vdb/components/ui/field.js';
 import { getDashboardPageBlocks } from '@/vdb/framework/layout-engine/layout-extensions.js';
 import { type PageBlockProps } from '@/vdb/framework/layout-engine/page-layout.js';
+import { AssetFragment } from '@/vdb/graphql/fragments.js';
 import { usePage } from '@/vdb/hooks/use-page.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
+import { Trans } from '@lingui/react/macro';
 import React from 'react';
+import { type UseFormReturn } from 'react-hook-form';
 
 /**
  * The Product and Product Variant pages show their assets in the `main-form` card.
@@ -33,4 +38,47 @@ export function MainFormAssets({ children }: Readonly<{ children: React.ReactNod
         return hasPermissions(Array.isArray(required) ? required : [required]);
     });
     return replaced ? null : children;
+}
+
+/**
+ * The assets field of the `main-form` card. With fewer than 6 assets it takes the left column
+ * of the form grid, and with 6 or more the full width of the card.
+ */
+export function MainFormAssetsField({
+    assets,
+    featuredAsset,
+    form,
+    className,
+}: Readonly<{
+    assets?: AssetFragment[];
+    featuredAsset?: AssetFragment | null;
+    form: UseFormReturn<any>;
+    className?: string;
+}>) {
+    return (
+        <MainFormAssets>
+            <div className={`grid @md:grid-cols-2 gap-6 ${className ?? ''}`}>
+                <FieldSet className="@md:has-[[data-asset-count=many]]:col-span-2">
+                    <FieldLegend variant="label">
+                        <Trans>Assets</Trans>
+                    </FieldLegend>
+                    <EntityAssets
+                        assets={assets}
+                        featuredAsset={featuredAsset}
+                        value={form.getValues()}
+                        onChange={value => {
+                            form.setValue('featuredAssetId', value.featuredAssetId ?? undefined, {
+                                shouldDirty: true,
+                                shouldValidate: true,
+                            });
+                            form.setValue('assetIds', value.assetIds ?? [], {
+                                shouldDirty: true,
+                                shouldValidate: true,
+                            });
+                        }}
+                    />
+                </FieldSet>
+            </div>
+        </MainFormAssets>
+    );
 }
