@@ -130,11 +130,9 @@ export function CustomerAddressSelector({
                 }
             }}
         >
-            <PopoverTrigger render={<div className="flex items-center gap-2" />}>
-                <Button variant="outline" size="sm" type="button">
-                    <Plus className="h-4 w-4" />
-                    <Trans>Select address</Trans>
-                </Button>
+            <PopoverTrigger render={<Button variant="outline" size="sm" type="button" />}>
+                <Plus className="h-4 w-4" />
+                <Trans>Select address</Trans>
             </PopoverTrigger>
             <PopoverContent className="w-[520px] p-0">
                 <div className="p-4">

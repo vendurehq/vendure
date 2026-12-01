@@ -134,3 +134,43 @@ describe('CustomerAddressSelector without saved addresses', () => {
         expectNeverShown();
     });
 });
+
+describe('CustomerAddressSelector trigger', () => {
+    beforeEach(() => {
+        query.mockReset();
+        client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+        container = document.createElement('div');
+        document.body.appendChild(container);
+        root = createRoot(container);
+    });
+
+    afterEach(() => {
+        act(() => root.unmount());
+        container.remove();
+        client.clear();
+        document.body.innerHTML = '';
+        vi.restoreAllMocks();
+    });
+
+    // OSS-1790 — the trigger is the button itself, with no wrapper around it
+    it('renders the trigger as a single native button without a warning', () => {
+        const warn = vi.spyOn(console, 'warn');
+        const error = vi.spyOn(console, 'error');
+        query.mockReturnValue(new Promise(() => {}));
+        act(() => {
+            root.render(
+                <QueryClientProvider client={client}>
+                    <I18nProvider i18n={i18n}>
+                        <CustomerAddressSelector customerId="1" onSelect={vi.fn()} onSubmitNew={vi.fn()} />
+                    </I18nProvider>
+                </QueryClientProvider>,
+            );
+        });
+        const trigger = container.querySelector('[aria-haspopup]');
+        expect(trigger?.tagName).toBe('BUTTON');
+        expect(trigger?.textContent).toContain('Select address');
+        expect(trigger?.querySelector('button')).toBeNull();
+        expect(container.querySelectorAll('button')).toHaveLength(1);
+        expect([...warn.mock.calls, ...error.mock.calls]).toEqual([]);
+    });
+});
