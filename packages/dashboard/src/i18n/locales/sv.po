@@ -24,6 +24,7 @@ msgstr "Fullständigt namn"
 
 #: src/lib/components/data-input/relation-selector.tsx
 #: src/lib/components/shared/multi-select.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Select items"
 msgstr "Välj artiklar"
 
@@ -50,6 +51,7 @@ msgstr "Spårningskod"
 
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Select all rows"
 msgstr "Markera alla rader"
 
@@ -169,6 +171,10 @@ msgstr ""
 #: src/app/common/delete-bulk-action.tsx
 #~ msgid "Are you sure you want to delete {0} {entityName}?"
 #~ msgstr "Är du säker på att du vill ta bort {0} {entityName}?"
+
+#: src/lib/providers/format-messages.ts
+msgid "Displays the mobile sidebar."
+msgstr "Visar mobilens sidofält."
 
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 #~ msgid "Global out of stock threshold"
@@ -479,6 +485,10 @@ msgstr "Nej"
 msgid "Successfully updated product variant"
 msgstr "Produktvariant uppdaterad"
 
+#: src/lib/providers/format-messages.ts
+msgid "Open row actions"
+msgstr "Öppna radåtgärder"
+
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Upload images, videos, or files to start building your asset library."
 msgstr ""
@@ -596,6 +606,7 @@ msgid "{cancellableCount, plural, one {Cancel {cancellableCount} job?} other {Ca
 msgstr ""
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
+#: src/lib/providers/format-messages.ts
 msgid "More"
 msgstr "Mer"
 
@@ -654,8 +665,9 @@ msgid "Create \"{0}\""
 msgstr "Skapa \"{0}\""
 
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
 msgid "{count} filters"
-msgstr ""
+msgstr "{count} filter"
 
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Could not load orders"
@@ -673,9 +685,17 @@ msgstr "Välj önskat visningsspråk och regionsinställningar"
 #~ msgid "← Back"
 #~ msgstr ""
 
+#: src/lib/providers/format-messages.ts
+msgid "Clear date and time"
+msgstr "Rensa datum och tid"
+
 #: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
 msgid "Successfully removed {successCount} option groups from channel"
 msgstr "{successCount} alternativgrupper togs bort från kanal"
+
+#: src/lib/providers/format-messages.ts
+msgid "breadcrumb"
+msgstr "Brödsmulor"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "Shipping method is not eligible for this order"
@@ -783,13 +803,15 @@ msgstr ""
 
 #: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Go to next page"
 msgstr "Gå till nästa sida"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Add role"
-msgstr ""
+msgstr "Lägg till roll"
 
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
 msgid "Remove link"
@@ -856,6 +878,10 @@ msgstr "Sök betalningsmetoder..."
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Rebuild index"
 msgstr ""
+
+#: src/lib/providers/format-messages.ts
+msgid "{count} more"
+msgstr "{count} till"
 
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
 msgid "Edit option group {name}"
@@ -1141,6 +1167,8 @@ msgstr "Data som skickats till jobbet"
 #: src/lib/components/data-display/identifier.tsx
 #: src/lib/components/shared/copyable-text.tsx
 #: src/lib/framework/layout-engine/page-layout.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Copied"
 msgstr "Kopierat"
 
@@ -1183,6 +1211,10 @@ msgstr ""
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Name"
 msgstr "Namn"
+
+#: src/lib/providers/format-messages.ts
+msgid "Select row {row}"
+msgstr "Markera rad {row}"
 
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
@@ -1237,6 +1269,7 @@ msgid "Dimensions"
 msgstr "Mått"
 
 #: src/lib/components/ui/password-input.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Show password"
 msgstr "Visa lösenord"
 
@@ -1305,6 +1338,7 @@ msgstr "Nyckel"
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/lib/components/data-table/data-table-bulk-action-item.tsx
 #: src/lib/components/shared/navigation-confirmation.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Confirm"
 msgstr "Bekräfta"
 
@@ -1491,6 +1525,7 @@ msgid "Shipping address changed"
 msgstr "Leveransadress ändrad"
 
 #: src/lib/components/data-table/data-table-column-header.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Sort by {display}"
 msgstr "Sortera efter {display}"
 
@@ -1653,8 +1688,9 @@ msgid "When enabled, a promotion is available in the shop"
 msgstr "När aktiverad är kampanjen tillgänglig i butiken"
 
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Remove {label} filter"
-msgstr ""
+msgstr "Ta bort filtret {label}"
 
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 msgid "Go to the pages of all selected jobs first"
@@ -1699,6 +1735,10 @@ msgstr "Sök {name}..."
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Edit asset"
 msgstr "Redigera tillgång"
+
+#: src/lib/providers/format-messages.ts
+msgid "Open options"
+msgstr "Öppna alternativ"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Cancel payment"
@@ -1746,6 +1786,8 @@ msgstr "Sök facetter..."
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/shared/facet-value-selector.tsx
 #: src/lib/components/shared/multi-select.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "No results found"
 msgstr "Inga resultat hittades"
 
@@ -1863,6 +1905,10 @@ msgstr ""
 #: src/lib/components/shared/country-selector.tsx
 msgid "No countries found"
 msgstr "Inga länder hittades"
+
+#: src/lib/providers/format-messages.ts
+msgid "Toggle sidebar"
+msgstr "Visa/dölj sidofält"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -2420,6 +2466,7 @@ msgstr "Infoga {row} x {col}-tabell"
 #: src/lib/components/shared/navigation-confirmation.tsx
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Cancel"
 msgstr "Avbryt"
 
@@ -2427,6 +2474,10 @@ msgstr "Avbryt"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to update order custom fields: {0}"
 msgstr "Kunde inte uppdatera beställningens anpassade fält: {0}"
+
+#: src/lib/providers/format-messages.ts
+msgid "Previous"
+msgstr "Föregående"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
@@ -2591,6 +2642,10 @@ msgstr "Sök kundgrupper..."
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Refund required"
 msgstr "Återbetalning krävs"
+
+#: src/lib/providers/format-messages.ts
+msgid "{label} marked. Press Backspace again to remove it."
+msgstr "{label} markerad. Tryck på Backsteg igen för att ta bort den."
 
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
@@ -2767,6 +2822,7 @@ msgstr "Duplicera"
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/shared/customer-group-selector.tsx
+#: src/lib/providers/format-messages.ts
 msgid "No results"
 msgstr "Inga resultat"
 
@@ -3583,7 +3639,7 @@ msgstr ""
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Role"
-msgstr ""
+msgstr "Roll"
 
 #: src/lib/components/data-table/filters/data-table-enum-filter.tsx
 #: src/lib/components/data-table/human-readable-operator.tsx
@@ -3604,10 +3660,7 @@ msgstr "Detta är kunderna i kundgruppen <0>{customerGroupName}</0>."
 msgid "Manage global views"
 msgstr "Hantera globala vyer"
 
-#: src/app/routes/_authenticated/_administrators/components/effective-permissions-panel.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/components/layout/channel-switcher.tsx
-#: src/lib/components/shared/channel-availability.tsx
 #: src/lib/components/shared/channel-code-label.tsx
 msgid "Default channel"
 msgstr "Standardkanal"
@@ -3874,6 +3927,8 @@ msgstr "Kanal"
 
 #: src/lib/components/data-display/identifier.tsx
 #: src/lib/components/shared/copyable-text.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Copy"
 msgstr "Kopiera"
 
@@ -3937,8 +3992,9 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 #: src/lib/components/data-input/relation-selector.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Remove {name}"
-msgstr ""
+msgstr "Ta bort {name}"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -3987,6 +4043,10 @@ msgstr ""
 msgid "Delete table"
 msgstr ""
 
+#: src/lib/providers/format-messages.ts
+msgid "Loading time"
+msgstr "Läser in tid"
+
 #: src/lib/components/layout/nav-user.tsx
 msgctxt "theme"
 msgid "System"
@@ -4027,6 +4087,10 @@ msgstr "Kopiera till personlig"
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund total exceeds maximum refundable amount of {0}"
 msgstr "Total återbetalning överstiger maximalt återbetalningsbart belopp på {0}"
+
+#: src/lib/providers/format-messages.ts
+msgid "Next"
+msgstr "Nästa"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Delete Global View"
@@ -4163,7 +4227,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "+{hiddenCount} more"
-msgstr ""
+msgstr "+{hiddenCount} till"
 
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #~ msgid "Transaction ID is required"
@@ -4393,6 +4457,7 @@ msgid "Request a new link"
 msgstr "Begär en ny länk"
 
 #: src/lib/components/data-table/data-table-settings-menu.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Columns"
 msgstr "Kolumner"
 
@@ -4552,8 +4617,8 @@ msgid "in"
 msgstr "i"
 
 #: src/lib/components/shared/role-selector.tsx
-msgid "Search roles..."
-msgstr "Sök roller..."
+#~ msgid "Search roles..."
+#~ msgstr "Sök roller..."
 
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 #~ msgid "Successfully cancelled {fulfilled} jobs"
@@ -4586,6 +4651,7 @@ msgstr "Bearbetar..."
 #~ msgstr "{totalItems} {0} hittades"
 
 #: src/lib/components/date-range-picker.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Select date range"
 msgstr "Välj datumintervall"
 
@@ -4640,17 +4706,20 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
 msgid "Only roles you hold are shown."
-msgstr ""
+msgstr "Endast roller som du själv har visas."
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "We couldn't load assets"
 msgstr ""
 
+#: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Try again"
 msgstr "Försök igen"
 
@@ -4928,6 +4997,10 @@ msgstr ""
 #~ msgid "e.g. Size"
 #~ msgstr "t.ex. Storlek"
 
+#: src/lib/providers/format-messages.ts
+msgid "More pages"
+msgstr "Fler sidor"
+
 #: src/app/routes/_authenticated/_payment-methods/components/payment-eligibility-checker-selector.tsx
 msgid "No checkers found"
 msgstr "Inga kontroller hittades"
@@ -4971,6 +5044,10 @@ msgstr "Ny lagerplats"
 #: src/lib/components/data-input/relation-selector.tsx
 msgid "Select item"
 msgstr "Välj artikel"
+
+#: src/lib/providers/format-messages.ts
+msgid "Time"
+msgstr "Tid"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "{shownCount} of {totalCount} channels"
@@ -5033,6 +5110,7 @@ msgid "Passwords do not match"
 msgstr "Lösenorden matchar inte"
 
 #: src/lib/components/data-input/datetime-input.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Pick a date and time"
 msgstr "Välj datum och tid"
 
@@ -5170,8 +5248,8 @@ msgid "Retrying"
 msgstr ""
 
 #: src/lib/components/shared/currency-selector.tsx
-msgid "Search currencies..."
-msgstr "Sök valutor..."
+#~ msgid "Search currencies..."
+#~ msgstr "Sök valutor..."
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
@@ -5542,6 +5620,10 @@ msgstr "Laddar förhandsgranskning..."
 msgid "Back to search"
 msgstr "Tillbaka till sökning"
 
+#: src/lib/providers/format-messages.ts
+msgid "Clear date range"
+msgstr "Rensa datumintervall"
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View duplicated successfully"
 msgstr "Vy duplicerad"
@@ -5576,8 +5658,10 @@ msgstr ""
 msgid "Countries"
 msgstr "Länder"
 
+#: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
 #: src/lib/components/login/forgot-password-form.tsx
 #: src/lib/components/login/reset-password-form.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Something went wrong"
 msgstr "Något gick fel"
 
@@ -5882,6 +5966,10 @@ msgstr "Betalning genomförd"
 msgid "orderState.Shipped"
 msgstr "Skickad"
 
+#: src/lib/providers/format-messages.ts
+msgid "pagination"
+msgstr "Paginering"
+
 #: src/lib/components/shared/form-error-summary.tsx
 msgid "This cannot be saved until the following are fixed:"
 msgstr ""
@@ -6142,8 +6230,6 @@ msgid "This customer will belong to the default channel's customer base. To crea
 msgstr "Den här kunden kommer att tillhöra kundbasen för standardkanalen. Byt först till rätt kanal för att skapa en kund för en annan butik."
 
 #: src/app/routes/_authenticated/_channels/channels.tsx
-#: src/lib/components/shared/assign-to-channel-dialog.tsx
-#: src/lib/components/shared/channel-selector.tsx
 msgid "Search channels..."
 msgstr "Sök kanaler..."
 
@@ -6259,8 +6345,9 @@ msgid "Search promotions..."
 msgstr "Sök kampanjer..."
 
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Select all on this page"
-msgstr ""
+msgstr "Markera alla på den här sidan"
 
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
@@ -6272,6 +6359,7 @@ msgstr "Rotera nyckel"
 #~ msgstr "Det gick inte att skapa produktvarianter"
 
 #: src/lib/components/ui/password-input.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Hide password"
 msgstr "Dölj lösenord"
 
@@ -6295,6 +6383,13 @@ msgstr "Ny säljare"
 #: src/lib/components/ui/state-views.tsx
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 #: src/lib/framework/dashboard-widget/widget-skeletons.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Loading…"
 msgstr "Läser in…"
 
@@ -6788,6 +6883,7 @@ msgid "Enabled"
 msgstr "Aktiverad"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Items per page"
 msgstr "Antal per sida"
 
@@ -7016,8 +7112,8 @@ msgid "All widgets are hidden. Use the \"Add widget\" button to add them back."
 msgstr "Alla widgetar är dolda. Använd knappen \"Lägg till widget\" för att lägga till dem igen."
 
 #: src/lib/components/shared/language-selector.tsx
-msgid "Search languages..."
-msgstr "Sök språk..."
+#~ msgid "Search languages..."
+#~ msgstr "Sök språk..."
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -7031,6 +7127,8 @@ msgstr "Det gick inte att uppdatera varianten"
 
 #: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Go to previous page"
 msgstr "Gå till föregående sida"
 
@@ -7082,6 +7180,7 @@ msgstr "Variantnamn"
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/lib/components/shared/configurable-operation-input.tsx
 #: src/lib/components/shared/configurable-operation-input.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Remove"
 msgstr "Ta bort"
 
@@ -7376,6 +7475,7 @@ msgstr "Administratör har uppdaterats"
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Clear filters"
 msgstr "Rensa filter"
 
@@ -7493,8 +7593,9 @@ msgid "Forgot password?"
 msgstr "Glömt lösenordet?"
 
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Clear selection on this page"
-msgstr ""
+msgstr "Rensa markeringen på den här sidan"
 
 #: src/app/routes/_authenticated/_orders/components/use-transition-order-to-state.tsx
 msgid "Transition to selected state"
@@ -7537,6 +7638,10 @@ msgstr ""
 msgid "Visible to customer"
 msgstr "Synlig för kund"
 
+#: src/lib/providers/format-messages.ts
+msgid "Sidebar"
+msgstr "Sidofält"
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Successfully created option group"
@@ -7564,6 +7669,10 @@ msgstr "Kund hittades inte"
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select {0}s"
 msgstr "Välj {0}"
+
+#: src/lib/providers/format-messages.ts
+msgid "{start}–{end} of {total}"
+msgstr "{start}–{end} av {total}"
 
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "New facet values to add:"
@@ -7744,6 +7853,10 @@ msgstr "Skapa din första kampanj"
 msgid "Defaults to the default language."
 msgstr ""
 
+#: src/lib/providers/format-messages.ts
+msgid "Loading date"
+msgstr "Läser in datum"
+
 #: src/lib/components/data-input/custom-field-list-input.tsx
 #: src/lib/components/data-input/custom-field-list-input.tsx
 msgid "Remove item"
@@ -7817,6 +7930,10 @@ msgstr "E-postuppdatering verifierad"
 msgctxt "Vendure Platform plan name"
 msgid "Enterprise"
 msgstr ""
+
+#: src/lib/providers/format-messages.ts
+msgid "Toggle columns"
+msgstr "Visa/dölj kolumner"
 
 #. placeholder {0}: field.value
 #. placeholder {0}: getItemName(item)
@@ -7946,6 +8063,7 @@ msgid "Successfully created zone"
 msgstr "Zon skapad"
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Value"
 msgstr "Värde"
 
@@ -8076,6 +8194,10 @@ msgstr "Använd som standardleveransadress"
 msgid "Edit slug manually"
 msgstr "Redigera slug manuellt"
 
+#: src/lib/providers/format-messages.ts
+msgid "Loading amount"
+msgstr "Läser in belopp"
+
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 msgid "Add filters to preview the collection contents."
 msgstr "Lägg till filter för att förhandsgranska samlingens innehåll."
@@ -8131,6 +8253,7 @@ msgstr "Flytta till toppnivå"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 #: src/lib/components/shared/channel-selector.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Clear"
 msgstr "Rensa"
 
@@ -8218,6 +8341,7 @@ msgstr "Misslyckades att ta bort facett från kanal: {message}"
 #~ msgstr "Ange länk"
 
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Pagination"
 msgstr "Paginering"
 
@@ -8232,6 +8356,10 @@ msgstr "Sök skattekategorier..."
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload failed — invalid server response"
 msgstr ""
+
+#: src/lib/providers/format-messages.ts
+msgid "0 of 0"
+msgstr "0 av 0"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Edit image"
@@ -8285,6 +8413,7 @@ msgstr "Visa resultat"
 
 #: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/framework/page/detail-page-skeleton.tsx
 msgid "Rows per page"
 msgstr "Rader per sida"
 
@@ -8503,10 +8632,9 @@ msgstr "Tillgängliga villkor"
 #~ msgid "Active filters"
 #~ msgstr "Aktiva filter"
 
-#: src/lib/components/data-table/data-table-active-filters-popover.tsx
-#: src/lib/components/data-table/data-table.tsx
-#~ msgid "Clear all"
-#~ msgstr "Rensa alla"
+#: src/lib/providers/format-messages.ts
+msgid "Clear all"
+msgstr "Rensa alla"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is greater than"
@@ -8519,6 +8647,8 @@ msgstr "Understruken"
 
 #: src/lib/components/layout/command-palette.tsx
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Close"
 msgstr "Stäng"
 

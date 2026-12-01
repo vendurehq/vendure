@@ -24,6 +24,7 @@ msgstr "全名"
 
 #: src/lib/components/data-input/relation-selector.tsx
 #: src/lib/components/shared/multi-select.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Select items"
 msgstr "選取項目"
 
@@ -50,6 +51,7 @@ msgstr "追蹤代碼"
 
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Select all rows"
 msgstr "選取所有列"
 
@@ -169,6 +171,10 @@ msgstr ""
 #: src/app/common/delete-bulk-action.tsx
 #~ msgid "Are you sure you want to delete {0} {entityName}?"
 #~ msgstr "確定要刪除 {0} {entityName} 嗎？"
+
+#: src/lib/providers/format-messages.ts
+msgid "Displays the mobile sidebar."
+msgstr "顯示行動裝置側邊欄。"
 
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 #~ msgid "Global out of stock threshold"
@@ -479,6 +485,10 @@ msgstr "否"
 msgid "Successfully updated product variant"
 msgstr "已成功更新商品變體"
 
+#: src/lib/providers/format-messages.ts
+msgid "Open row actions"
+msgstr "開啟列動作"
+
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Upload images, videos, or files to start building your asset library."
 msgstr ""
@@ -596,6 +606,7 @@ msgid "{cancellableCount, plural, one {Cancel {cancellableCount} job?} other {Ca
 msgstr ""
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
+#: src/lib/providers/format-messages.ts
 msgid "More"
 msgstr "更多"
 
@@ -654,8 +665,9 @@ msgid "Create \"{0}\""
 msgstr "建立「{0}」"
 
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
 msgid "{count} filters"
-msgstr ""
+msgstr "{count} 個篩選器"
 
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Could not load orders"
@@ -673,9 +685,17 @@ msgstr "選擇您偏好的顯示語言和地區設定"
 #~ msgid "← Back"
 #~ msgstr ""
 
+#: src/lib/providers/format-messages.ts
+msgid "Clear date and time"
+msgstr "清除日期與時間"
+
 #: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
 msgid "Successfully removed {successCount} option groups from channel"
 msgstr "已成功從頻道中移除 {successCount} 個選項群組"
+
+#: src/lib/providers/format-messages.ts
+msgid "breadcrumb"
+msgstr "階層式導覽"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "Shipping method is not eligible for this order"
@@ -783,13 +803,15 @@ msgstr ""
 
 #: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Go to next page"
 msgstr "前往下一頁"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Add role"
-msgstr ""
+msgstr "新增角色"
 
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
 msgid "Remove link"
@@ -856,6 +878,10 @@ msgstr "搜尋付款方式..."
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Rebuild index"
 msgstr ""
+
+#: src/lib/providers/format-messages.ts
+msgid "{count} more"
+msgstr "另外 {count} 個"
 
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
 msgid "Edit option group {name}"
@@ -1141,6 +1167,8 @@ msgstr "傳遞給工作的資料"
 #: src/lib/components/data-display/identifier.tsx
 #: src/lib/components/shared/copyable-text.tsx
 #: src/lib/framework/layout-engine/page-layout.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Copied"
 msgstr "已複製"
 
@@ -1183,6 +1211,10 @@ msgstr ""
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Name"
 msgstr "名稱"
+
+#: src/lib/providers/format-messages.ts
+msgid "Select row {row}"
+msgstr "選取第 {row} 列"
 
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
@@ -1237,6 +1269,7 @@ msgid "Dimensions"
 msgstr "尺寸"
 
 #: src/lib/components/ui/password-input.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Show password"
 msgstr "顯示密碼"
 
@@ -1305,6 +1338,7 @@ msgstr "金鑰"
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/lib/components/data-table/data-table-bulk-action-item.tsx
 #: src/lib/components/shared/navigation-confirmation.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Confirm"
 msgstr "確認"
 
@@ -1491,6 +1525,7 @@ msgid "Shipping address changed"
 msgstr "配送地址已變更"
 
 #: src/lib/components/data-table/data-table-column-header.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Sort by {display}"
 msgstr "依 {display} 排序"
 
@@ -1653,8 +1688,9 @@ msgid "When enabled, a promotion is available in the shop"
 msgstr "啟用後，促銷在商店中可用"
 
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Remove {label} filter"
-msgstr ""
+msgstr "移除 {label} 篩選器"
 
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 msgid "Go to the pages of all selected jobs first"
@@ -1699,6 +1735,10 @@ msgstr "搜尋 {name}..."
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Edit asset"
 msgstr "編輯資源"
+
+#: src/lib/providers/format-messages.ts
+msgid "Open options"
+msgstr "開啟選項"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Cancel payment"
@@ -1746,6 +1786,8 @@ msgstr "搜尋屬性..."
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/shared/facet-value-selector.tsx
 #: src/lib/components/shared/multi-select.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "No results found"
 msgstr "找不到結果"
 
@@ -1863,6 +1905,10 @@ msgstr ""
 #: src/lib/components/shared/country-selector.tsx
 msgid "No countries found"
 msgstr "找不到國家"
+
+#: src/lib/providers/format-messages.ts
+msgid "Toggle sidebar"
+msgstr "切換側邊欄"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -2420,6 +2466,7 @@ msgstr "插入 {row}×{col} 表格"
 #: src/lib/components/shared/navigation-confirmation.tsx
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Cancel"
 msgstr "取消"
 
@@ -2427,6 +2474,10 @@ msgstr "取消"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to update order custom fields: {0}"
 msgstr "更新訂單自訂欄位失敗：{0}"
+
+#: src/lib/providers/format-messages.ts
+msgid "Previous"
+msgstr "上一頁"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
@@ -2591,6 +2642,10 @@ msgstr "搜尋客戶群組..."
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Refund required"
 msgstr "需要退款"
+
+#: src/lib/providers/format-messages.ts
+msgid "{label} marked. Press Backspace again to remove it."
+msgstr "已標記 {label}。再按一次 Backspace 鍵即可移除。"
 
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
@@ -2767,6 +2822,7 @@ msgstr "複製"
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/shared/customer-group-selector.tsx
+#: src/lib/providers/format-messages.ts
 msgid "No results"
 msgstr "無結果"
 
@@ -3583,7 +3639,7 @@ msgstr ""
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Role"
-msgstr ""
+msgstr "角色"
 
 #: src/lib/components/data-table/filters/data-table-enum-filter.tsx
 #: src/lib/components/data-table/human-readable-operator.tsx
@@ -3604,10 +3660,7 @@ msgstr "這些是 <0>{customerGroupName}</0> 客戶群組中的客戶。"
 msgid "Manage global views"
 msgstr "管理全域檢視"
 
-#: src/app/routes/_authenticated/_administrators/components/effective-permissions-panel.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/components/layout/channel-switcher.tsx
-#: src/lib/components/shared/channel-availability.tsx
 #: src/lib/components/shared/channel-code-label.tsx
 msgid "Default channel"
 msgstr "預設通路"
@@ -3874,6 +3927,8 @@ msgstr "通路"
 
 #: src/lib/components/data-display/identifier.tsx
 #: src/lib/components/shared/copyable-text.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Copy"
 msgstr "複製"
 
@@ -3937,8 +3992,9 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 #: src/lib/components/data-input/relation-selector.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Remove {name}"
-msgstr ""
+msgstr "移除 {name}"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -3987,6 +4043,10 @@ msgstr ""
 msgid "Delete table"
 msgstr ""
 
+#: src/lib/providers/format-messages.ts
+msgid "Loading time"
+msgstr "正在載入時間"
+
 #: src/lib/components/layout/nav-user.tsx
 msgctxt "theme"
 msgid "System"
@@ -4027,6 +4087,10 @@ msgstr "複製到個人"
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund total exceeds maximum refundable amount of {0}"
 msgstr "退款總額超過最大可退款金額 {0}"
+
+#: src/lib/providers/format-messages.ts
+msgid "Next"
+msgstr "下一頁"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Delete Global View"
@@ -4163,7 +4227,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "+{hiddenCount} more"
-msgstr ""
+msgstr "另外 {hiddenCount} 個"
 
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #~ msgid "Transaction ID is required"
@@ -4393,6 +4457,7 @@ msgid "Request a new link"
 msgstr "要求新連結"
 
 #: src/lib/components/data-table/data-table-settings-menu.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Columns"
 msgstr "欄"
 
@@ -4552,8 +4617,8 @@ msgid "in"
 msgstr "在"
 
 #: src/lib/components/shared/role-selector.tsx
-msgid "Search roles..."
-msgstr "搜尋角色..."
+#~ msgid "Search roles..."
+#~ msgstr "搜尋角色..."
 
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 #~ msgid "Successfully cancelled {fulfilled} jobs"
@@ -4586,6 +4651,7 @@ msgstr "處理中..."
 #~ msgstr "找到 {totalItems} 個{0}"
 
 #: src/lib/components/date-range-picker.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Select date range"
 msgstr "選擇日期範圍"
 
@@ -4640,17 +4706,20 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
 msgid "Only roles you hold are shown."
-msgstr ""
+msgstr "僅顯示您擁有的角色。"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "We couldn't load assets"
 msgstr ""
 
+#: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Try again"
 msgstr "重試"
 
@@ -4928,6 +4997,10 @@ msgstr ""
 #~ msgid "e.g. Size"
 #~ msgstr "例如：尺寸"
 
+#: src/lib/providers/format-messages.ts
+msgid "More pages"
+msgstr "更多頁面"
+
 #: src/app/routes/_authenticated/_payment-methods/components/payment-eligibility-checker-selector.tsx
 msgid "No checkers found"
 msgstr "找不到檢查器"
@@ -4971,6 +5044,10 @@ msgstr "新增庫存位置"
 #: src/lib/components/data-input/relation-selector.tsx
 msgid "Select item"
 msgstr "選取項目"
+
+#: src/lib/providers/format-messages.ts
+msgid "Time"
+msgstr "時間"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "{shownCount} of {totalCount} channels"
@@ -5033,6 +5110,7 @@ msgid "Passwords do not match"
 msgstr "密碼不相符"
 
 #: src/lib/components/data-input/datetime-input.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Pick a date and time"
 msgstr "選擇日期與時間"
 
@@ -5170,8 +5248,8 @@ msgid "Retrying"
 msgstr ""
 
 #: src/lib/components/shared/currency-selector.tsx
-msgid "Search currencies..."
-msgstr "搜尋貨幣..."
+#~ msgid "Search currencies..."
+#~ msgstr "搜尋貨幣..."
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
@@ -5542,6 +5620,10 @@ msgstr "正在載入預覽..."
 msgid "Back to search"
 msgstr "返回搜尋"
 
+#: src/lib/providers/format-messages.ts
+msgid "Clear date range"
+msgstr "清除日期範圍"
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View duplicated successfully"
 msgstr "檢視已成功複製"
@@ -5576,8 +5658,10 @@ msgstr ""
 msgid "Countries"
 msgstr "國家"
 
+#: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
 #: src/lib/components/login/forgot-password-form.tsx
 #: src/lib/components/login/reset-password-form.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Something went wrong"
 msgstr "發生錯誤"
 
@@ -5882,6 +5966,10 @@ msgstr "付款已完成"
 msgid "orderState.Shipped"
 msgstr "已出貨"
 
+#: src/lib/providers/format-messages.ts
+msgid "pagination"
+msgstr "分頁"
+
 #: src/lib/components/shared/form-error-summary.tsx
 msgid "This cannot be saved until the following are fixed:"
 msgstr ""
@@ -6142,8 +6230,6 @@ msgid "This customer will belong to the default channel's customer base. To crea
 msgstr "此客戶將屬於預設通路的客戶群。若要為其他店面建立客戶，請先切換至該通路。"
 
 #: src/app/routes/_authenticated/_channels/channels.tsx
-#: src/lib/components/shared/assign-to-channel-dialog.tsx
-#: src/lib/components/shared/channel-selector.tsx
 msgid "Search channels..."
 msgstr "搜尋通路..."
 
@@ -6259,8 +6345,9 @@ msgid "Search promotions..."
 msgstr "搜尋促銷..."
 
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Select all on this page"
-msgstr ""
+msgstr "選取此頁全部"
 
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
@@ -6272,6 +6359,7 @@ msgstr "輪換金鑰"
 #~ msgstr "建立產品變體失敗"
 
 #: src/lib/components/ui/password-input.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Hide password"
 msgstr "隱藏密碼"
 
@@ -6295,6 +6383,13 @@ msgstr "新增賣家"
 #: src/lib/components/ui/state-views.tsx
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 #: src/lib/framework/dashboard-widget/widget-skeletons.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Loading…"
 msgstr "載入中…"
 
@@ -6788,6 +6883,7 @@ msgid "Enabled"
 msgstr "已啟用"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Items per page"
 msgstr "每頁筆數"
 
@@ -7016,8 +7112,8 @@ msgid "All widgets are hidden. Use the \"Add widget\" button to add them back."
 msgstr "所有小工具均已隱藏。請使用「新增小工具」按鈕將其重新加入。"
 
 #: src/lib/components/shared/language-selector.tsx
-msgid "Search languages..."
-msgstr "搜尋語言..."
+#~ msgid "Search languages..."
+#~ msgstr "搜尋語言..."
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -7031,6 +7127,8 @@ msgstr "更新變體失敗"
 
 #: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Go to previous page"
 msgstr "前往上一頁"
 
@@ -7082,6 +7180,7 @@ msgstr "變體名稱"
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/lib/components/shared/configurable-operation-input.tsx
 #: src/lib/components/shared/configurable-operation-input.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Remove"
 msgstr "移除"
 
@@ -7376,6 +7475,7 @@ msgstr "成功更新管理員"
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Clear filters"
 msgstr "清除篩選器"
 
@@ -7493,8 +7593,9 @@ msgid "Forgot password?"
 msgstr "忘記密碼？"
 
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Clear selection on this page"
-msgstr ""
+msgstr "清除此頁選取"
 
 #: src/app/routes/_authenticated/_orders/components/use-transition-order-to-state.tsx
 msgid "Transition to selected state"
@@ -7537,6 +7638,10 @@ msgstr ""
 msgid "Visible to customer"
 msgstr "客戶可見"
 
+#: src/lib/providers/format-messages.ts
+msgid "Sidebar"
+msgstr "側邊欄"
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Successfully created option group"
@@ -7564,6 +7669,10 @@ msgstr "找不到客戶"
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select {0}s"
 msgstr "選取 {0}"
+
+#: src/lib/providers/format-messages.ts
+msgid "{start}–{end} of {total}"
+msgstr "第 {start}–{end} 項，共 {total} 項"
 
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "New facet values to add:"
@@ -7744,6 +7853,10 @@ msgstr "建立您的第一個促銷"
 msgid "Defaults to the default language."
 msgstr ""
 
+#: src/lib/providers/format-messages.ts
+msgid "Loading date"
+msgstr "正在載入日期"
+
 #: src/lib/components/data-input/custom-field-list-input.tsx
 #: src/lib/components/data-input/custom-field-list-input.tsx
 msgid "Remove item"
@@ -7817,6 +7930,10 @@ msgstr "電子郵件更新已驗證"
 msgctxt "Vendure Platform plan name"
 msgid "Enterprise"
 msgstr ""
+
+#: src/lib/providers/format-messages.ts
+msgid "Toggle columns"
+msgstr "切換欄"
 
 #. placeholder {0}: field.value
 #. placeholder {0}: getItemName(item)
@@ -7946,6 +8063,7 @@ msgid "Successfully created zone"
 msgstr "已成功建立區域"
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Value"
 msgstr "值"
 
@@ -8076,6 +8194,10 @@ msgstr "用作預設配送地址"
 msgid "Edit slug manually"
 msgstr "手動編輯 slug"
 
+#: src/lib/providers/format-messages.ts
+msgid "Loading amount"
+msgstr "正在載入金額"
+
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 msgid "Add filters to preview the collection contents."
 msgstr "新增篩選器以預覽集合內容。"
@@ -8131,6 +8253,7 @@ msgstr "移動到頂層"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 #: src/lib/components/shared/channel-selector.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Clear"
 msgstr "清除"
 
@@ -8218,6 +8341,7 @@ msgstr "從通路中移除屬性失敗：{message}"
 #~ msgstr "設定連結"
 
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Pagination"
 msgstr "分頁"
 
@@ -8232,6 +8356,10 @@ msgstr "搜尋稅務類別..."
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload failed — invalid server response"
 msgstr ""
+
+#: src/lib/providers/format-messages.ts
+msgid "0 of 0"
+msgstr "共 0 項"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Edit image"
@@ -8285,6 +8413,7 @@ msgstr "檢視結果"
 
 #: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/framework/page/detail-page-skeleton.tsx
 msgid "Rows per page"
 msgstr "每頁列數"
 
@@ -8503,10 +8632,9 @@ msgstr "可用條件"
 #~ msgid "Active filters"
 #~ msgstr "使用中的篩選條件"
 
-#: src/lib/components/data-table/data-table-active-filters-popover.tsx
-#: src/lib/components/data-table/data-table.tsx
-#~ msgid "Clear all"
-#~ msgstr "全部清除"
+#: src/lib/providers/format-messages.ts
+msgid "Clear all"
+msgstr "全部清除"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is greater than"
@@ -8519,6 +8647,8 @@ msgstr "底線"
 
 #: src/lib/components/layout/command-palette.tsx
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Close"
 msgstr "關閉"
 

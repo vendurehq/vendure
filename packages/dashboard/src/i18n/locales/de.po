@@ -24,6 +24,7 @@ msgstr "Vollständiger Name"
 
 #: src/lib/components/data-input/relation-selector.tsx
 #: src/lib/components/shared/multi-select.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Select items"
 msgstr "Artikel auswählen"
 
@@ -50,6 +51,7 @@ msgstr "Verfolgungscode"
 
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Select all rows"
 msgstr "Alle Zeilen auswählen"
 
@@ -169,6 +171,10 @@ msgstr ""
 #: src/app/common/delete-bulk-action.tsx
 #~ msgid "Are you sure you want to delete {0} {entityName}?"
 #~ msgstr "Möchten Sie wirklich {0} {entityName} löschen?"
+
+#: src/lib/providers/format-messages.ts
+msgid "Displays the mobile sidebar."
+msgstr "Zeigt die mobile Seitenleiste an."
 
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 #~ msgid "Global out of stock threshold"
@@ -479,6 +485,10 @@ msgstr "Nein"
 msgid "Successfully updated product variant"
 msgstr "Produktvariante erfolgreich aktualisiert"
 
+#: src/lib/providers/format-messages.ts
+msgid "Open row actions"
+msgstr "Zeilenaktionen öffnen"
+
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Upload images, videos, or files to start building your asset library."
 msgstr ""
@@ -596,6 +606,7 @@ msgid "{cancellableCount, plural, one {Cancel {cancellableCount} job?} other {Ca
 msgstr ""
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
+#: src/lib/providers/format-messages.ts
 msgid "More"
 msgstr "Mehr"
 
@@ -654,8 +665,9 @@ msgid "Create \"{0}\""
 msgstr "\"{0}\" erstellen"
 
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
 msgid "{count} filters"
-msgstr ""
+msgstr "{count} Filter"
 
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Could not load orders"
@@ -673,9 +685,17 @@ msgstr "Wählen Sie Ihre bevorzugte Anzeigesprache und Gebietsschema-Einstellung
 #~ msgid "← Back"
 #~ msgstr ""
 
+#: src/lib/providers/format-messages.ts
+msgid "Clear date and time"
+msgstr "Datum und Uhrzeit leeren"
+
 #: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
 msgid "Successfully removed {successCount} option groups from channel"
 msgstr "{successCount} Optionsgruppen erfolgreich aus dem Kanal entfernt"
+
+#: src/lib/providers/format-messages.ts
+msgid "breadcrumb"
+msgstr "Brotkrumen-Navigation"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "Shipping method is not eligible for this order"
@@ -783,13 +803,15 @@ msgstr ""
 
 #: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Go to next page"
 msgstr "Zur nächsten Seite"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Add role"
-msgstr ""
+msgstr "Rolle hinzufügen"
 
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
 msgid "Remove link"
@@ -856,6 +878,10 @@ msgstr "Zahlungsmethoden suchen..."
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Rebuild index"
 msgstr ""
+
+#: src/lib/providers/format-messages.ts
+msgid "{count} more"
+msgstr "{count} weitere"
 
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
 msgid "Edit option group {name}"
@@ -1141,6 +1167,8 @@ msgstr "Die Daten, die an den Job weitergegeben wurden"
 #: src/lib/components/data-display/identifier.tsx
 #: src/lib/components/shared/copyable-text.tsx
 #: src/lib/framework/layout-engine/page-layout.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Copied"
 msgstr "Kopiert"
 
@@ -1183,6 +1211,10 @@ msgstr ""
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Name"
 msgstr "Name"
+
+#: src/lib/providers/format-messages.ts
+msgid "Select row {row}"
+msgstr "Zeile {row} auswählen"
 
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
@@ -1237,6 +1269,7 @@ msgid "Dimensions"
 msgstr "Abmessungen"
 
 #: src/lib/components/ui/password-input.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Show password"
 msgstr "Passwort anzeigen"
 
@@ -1305,6 +1338,7 @@ msgstr "Schlüssel"
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/lib/components/data-table/data-table-bulk-action-item.tsx
 #: src/lib/components/shared/navigation-confirmation.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Confirm"
 msgstr "Bestätigen"
 
@@ -1491,6 +1525,7 @@ msgid "Shipping address changed"
 msgstr "Versandadresse geändert"
 
 #: src/lib/components/data-table/data-table-column-header.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Sort by {display}"
 msgstr "Nach {display} sortieren"
 
@@ -1653,8 +1688,9 @@ msgid "When enabled, a promotion is available in the shop"
 msgstr "Wenn aktiviert, ist eine Aktion im Shop verfügbar"
 
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Remove {label} filter"
-msgstr ""
+msgstr "Filter {label} entfernen"
 
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 msgid "Go to the pages of all selected jobs first"
@@ -1699,6 +1735,10 @@ msgstr "{name} suchen..."
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Edit asset"
 msgstr "Asset bearbeiten"
+
+#: src/lib/providers/format-messages.ts
+msgid "Open options"
+msgstr "Optionen öffnen"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Cancel payment"
@@ -1746,6 +1786,8 @@ msgstr "Facetten suchen..."
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/shared/facet-value-selector.tsx
 #: src/lib/components/shared/multi-select.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "No results found"
 msgstr "Keine Ergebnisse gefunden"
 
@@ -1863,6 +1905,10 @@ msgstr ""
 #: src/lib/components/shared/country-selector.tsx
 msgid "No countries found"
 msgstr "Keine Länder gefunden"
+
+#: src/lib/providers/format-messages.ts
+msgid "Toggle sidebar"
+msgstr "Seitenleiste ein-/ausblenden"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -2420,6 +2466,7 @@ msgstr "{row} x {col} Tabelle einfügen"
 #: src/lib/components/shared/navigation-confirmation.tsx
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Cancel"
 msgstr "Abbrechen"
 
@@ -2427,6 +2474,10 @@ msgstr "Abbrechen"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to update order custom fields: {0}"
 msgstr "Benutzerdefinierte Felder der Bestellung konnten nicht aktualisiert werden: {0}"
+
+#: src/lib/providers/format-messages.ts
+msgid "Previous"
+msgstr "Zurück"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
@@ -2591,6 +2642,10 @@ msgstr "Kundengruppen suchen..."
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Refund required"
 msgstr "Rückerstattung erforderlich"
+
+#: src/lib/providers/format-messages.ts
+msgid "{label} marked. Press Backspace again to remove it."
+msgstr "{label} markiert. Drücken Sie erneut die Rücktaste, um es zu entfernen."
 
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
@@ -2767,6 +2822,7 @@ msgstr "Duplizieren"
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/shared/customer-group-selector.tsx
+#: src/lib/providers/format-messages.ts
 msgid "No results"
 msgstr "Keine Ergebnisse"
 
@@ -3583,7 +3639,7 @@ msgstr ""
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Role"
-msgstr ""
+msgstr "Rolle"
 
 #: src/lib/components/data-table/filters/data-table-enum-filter.tsx
 #: src/lib/components/data-table/human-readable-operator.tsx
@@ -3604,10 +3660,7 @@ msgstr "Dies sind die Kunden in der Kundengruppe <0>{customerGroupName}</0>."
 msgid "Manage global views"
 msgstr "Globale Ansichten verwalten"
 
-#: src/app/routes/_authenticated/_administrators/components/effective-permissions-panel.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/components/layout/channel-switcher.tsx
-#: src/lib/components/shared/channel-availability.tsx
 #: src/lib/components/shared/channel-code-label.tsx
 msgid "Default channel"
 msgstr "Standardkanal"
@@ -3874,6 +3927,8 @@ msgstr "Kanal"
 
 #: src/lib/components/data-display/identifier.tsx
 #: src/lib/components/shared/copyable-text.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Copy"
 msgstr "Kopieren"
 
@@ -3937,8 +3992,9 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 #: src/lib/components/data-input/relation-selector.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Remove {name}"
-msgstr ""
+msgstr "{name} entfernen"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -3987,6 +4043,10 @@ msgstr ""
 msgid "Delete table"
 msgstr ""
 
+#: src/lib/providers/format-messages.ts
+msgid "Loading time"
+msgstr "Uhrzeit wird geladen"
+
 #: src/lib/components/layout/nav-user.tsx
 msgctxt "theme"
 msgid "System"
@@ -4027,6 +4087,10 @@ msgstr "In persönlich kopieren"
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund total exceeds maximum refundable amount of {0}"
 msgstr "Der Erstattungsbetrag übersteigt den maximal erstattungsfähigen Betrag von {0}"
+
+#: src/lib/providers/format-messages.ts
+msgid "Next"
+msgstr "Weiter"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Delete Global View"
@@ -4163,7 +4227,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "+{hiddenCount} more"
-msgstr ""
+msgstr "+{hiddenCount} weitere"
 
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #~ msgid "Transaction ID is required"
@@ -4393,6 +4457,7 @@ msgid "Request a new link"
 msgstr "Neuen Link anfordern"
 
 #: src/lib/components/data-table/data-table-settings-menu.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Columns"
 msgstr "Spalten"
 
@@ -4552,8 +4617,8 @@ msgid "in"
 msgstr "in"
 
 #: src/lib/components/shared/role-selector.tsx
-msgid "Search roles..."
-msgstr "Rollen suchen..."
+#~ msgid "Search roles..."
+#~ msgstr "Rollen suchen..."
 
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 #~ msgid "Successfully cancelled {fulfilled} jobs"
@@ -4586,6 +4651,7 @@ msgstr "Wird verarbeitet..."
 #~ msgstr "{totalItems} {0} gefunden"
 
 #: src/lib/components/date-range-picker.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Select date range"
 msgstr "Datumsbereich auswählen"
 
@@ -4640,17 +4706,20 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
 msgid "Only roles you hold are shown."
-msgstr ""
+msgstr "Es werden nur Rollen angezeigt, die Sie selbst haben."
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "We couldn't load assets"
 msgstr ""
 
+#: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Try again"
 msgstr "Erneut versuchen"
 
@@ -4928,6 +4997,10 @@ msgstr ""
 #~ msgid "e.g. Size"
 #~ msgstr "z.B. Größe"
 
+#: src/lib/providers/format-messages.ts
+msgid "More pages"
+msgstr "Weitere Seiten"
+
 #: src/app/routes/_authenticated/_payment-methods/components/payment-eligibility-checker-selector.tsx
 msgid "No checkers found"
 msgstr "Keine Prüfer gefunden"
@@ -4971,6 +5044,10 @@ msgstr "Neuer Lagerort"
 #: src/lib/components/data-input/relation-selector.tsx
 msgid "Select item"
 msgstr "Artikel auswählen"
+
+#: src/lib/providers/format-messages.ts
+msgid "Time"
+msgstr "Uhrzeit"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "{shownCount} of {totalCount} channels"
@@ -5033,6 +5110,7 @@ msgid "Passwords do not match"
 msgstr "Passwörter stimmen nicht überein"
 
 #: src/lib/components/data-input/datetime-input.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Pick a date and time"
 msgstr "Datum und Uhrzeit auswählen"
 
@@ -5170,8 +5248,8 @@ msgid "Retrying"
 msgstr ""
 
 #: src/lib/components/shared/currency-selector.tsx
-msgid "Search currencies..."
-msgstr "Währungen suchen..."
+#~ msgid "Search currencies..."
+#~ msgstr "Währungen suchen..."
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
@@ -5542,6 +5620,10 @@ msgstr "Lade Vorschau..."
 msgid "Back to search"
 msgstr "Zurück zur Suche"
 
+#: src/lib/providers/format-messages.ts
+msgid "Clear date range"
+msgstr "Datumsbereich leeren"
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View duplicated successfully"
 msgstr "Ansicht erfolgreich dupliziert"
@@ -5576,8 +5658,10 @@ msgstr ""
 msgid "Countries"
 msgstr "Länder"
 
+#: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
 #: src/lib/components/login/forgot-password-form.tsx
 #: src/lib/components/login/reset-password-form.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Something went wrong"
 msgstr "Etwas ist schiefgelaufen"
 
@@ -5882,6 +5966,10 @@ msgstr "Zahlung abgewickelt"
 msgid "orderState.Shipped"
 msgstr "Versandt"
 
+#: src/lib/providers/format-messages.ts
+msgid "pagination"
+msgstr "Seitennummerierung"
+
 #: src/lib/components/shared/form-error-summary.tsx
 msgid "This cannot be saved until the following are fixed:"
 msgstr ""
@@ -6142,8 +6230,6 @@ msgid "This customer will belong to the default channel's customer base. To crea
 msgstr "Dieser Kunde gehört zum Kundenstamm des Standardkanals. Um einen Kunden für einen anderen Shop anzulegen, wechseln Sie zuerst zu diesem Kanal."
 
 #: src/app/routes/_authenticated/_channels/channels.tsx
-#: src/lib/components/shared/assign-to-channel-dialog.tsx
-#: src/lib/components/shared/channel-selector.tsx
 msgid "Search channels..."
 msgstr "Kanäle suchen..."
 
@@ -6259,8 +6345,9 @@ msgid "Search promotions..."
 msgstr "Aktionen suchen..."
 
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Select all on this page"
-msgstr ""
+msgstr "Alle auf dieser Seite auswählen"
 
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
@@ -6272,6 +6359,7 @@ msgstr "Schlüssel rotieren"
 #~ msgstr "Produktvarianten konnten nicht erstellt werden"
 
 #: src/lib/components/ui/password-input.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Hide password"
 msgstr "Passwort verbergen"
 
@@ -6295,6 +6383,13 @@ msgstr "Neuer Verkäufer"
 #: src/lib/components/ui/state-views.tsx
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 #: src/lib/framework/dashboard-widget/widget-skeletons.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Loading…"
 msgstr "Wird geladen…"
 
@@ -6788,6 +6883,7 @@ msgid "Enabled"
 msgstr "Aktiviert"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Items per page"
 msgstr "Einträge pro Seite"
 
@@ -7016,8 +7112,8 @@ msgid "All widgets are hidden. Use the \"Add widget\" button to add them back."
 msgstr "Alle Widgets sind ausgeblendet. Verwenden Sie die Schaltfläche „Widget hinzufügen“, um sie wieder hinzuzufügen."
 
 #: src/lib/components/shared/language-selector.tsx
-msgid "Search languages..."
-msgstr "Sprachen suchen..."
+#~ msgid "Search languages..."
+#~ msgstr "Sprachen suchen..."
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -7031,6 +7127,8 @@ msgstr "Variante konnte nicht aktualisiert werden"
 
 #: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Go to previous page"
 msgstr "Zur vorherigen Seite"
 
@@ -7082,6 +7180,7 @@ msgstr "Variantenname"
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/lib/components/shared/configurable-operation-input.tsx
 #: src/lib/components/shared/configurable-operation-input.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Remove"
 msgstr "Entfernen"
 
@@ -7376,6 +7475,7 @@ msgstr "Administrator erfolgreich aktualisiert"
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Clear filters"
 msgstr "Filter löschen"
 
@@ -7493,8 +7593,9 @@ msgid "Forgot password?"
 msgstr "Passwort vergessen?"
 
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Clear selection on this page"
-msgstr ""
+msgstr "Auswahl auf dieser Seite aufheben"
 
 #: src/app/routes/_authenticated/_orders/components/use-transition-order-to-state.tsx
 msgid "Transition to selected state"
@@ -7537,6 +7638,10 @@ msgstr ""
 msgid "Visible to customer"
 msgstr "Für Kunden sichtbar"
 
+#: src/lib/providers/format-messages.ts
+msgid "Sidebar"
+msgstr "Seitenleiste"
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Successfully created option group"
@@ -7564,6 +7669,10 @@ msgstr "Kunde nicht gefunden"
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select {0}s"
 msgstr "{0} auswählen"
+
+#: src/lib/providers/format-messages.ts
+msgid "{start}–{end} of {total}"
+msgstr "{start}–{end} von {total}"
 
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "New facet values to add:"
@@ -7744,6 +7853,10 @@ msgstr "Erstellen Sie Ihre erste Aktion"
 msgid "Defaults to the default language."
 msgstr ""
 
+#: src/lib/providers/format-messages.ts
+msgid "Loading date"
+msgstr "Datum wird geladen"
+
 #: src/lib/components/data-input/custom-field-list-input.tsx
 #: src/lib/components/data-input/custom-field-list-input.tsx
 msgid "Remove item"
@@ -7817,6 +7930,10 @@ msgstr "E-Mail-Aktualisierung verifiziert"
 msgctxt "Vendure Platform plan name"
 msgid "Enterprise"
 msgstr ""
+
+#: src/lib/providers/format-messages.ts
+msgid "Toggle columns"
+msgstr "Spalten ein-/ausblenden"
 
 #. placeholder {0}: field.value
 #. placeholder {0}: getItemName(item)
@@ -7946,6 +8063,7 @@ msgid "Successfully created zone"
 msgstr "Zone erfolgreich erstellt"
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Value"
 msgstr "Wert"
 
@@ -8076,6 +8194,10 @@ msgstr "Als Standard-Versandadresse verwenden"
 msgid "Edit slug manually"
 msgstr "Slug manuell bearbeiten"
 
+#: src/lib/providers/format-messages.ts
+msgid "Loading amount"
+msgstr "Betrag wird geladen"
+
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 msgid "Add filters to preview the collection contents."
 msgstr "Filter hinzufügen, um die Sammlungsinhalte in der Vorschau anzuzeigen."
@@ -8131,6 +8253,7 @@ msgstr "An die oberste Ebene verschieben"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 #: src/lib/components/shared/channel-selector.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Clear"
 msgstr "Leeren"
 
@@ -8218,6 +8341,7 @@ msgstr "Fehler beim Entfernen der Facette aus dem Kanal: {message}"
 #~ msgstr "Link setzen"
 
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Pagination"
 msgstr "Seitennummerierung"
 
@@ -8232,6 +8356,10 @@ msgstr "Steuerkategorien suchen..."
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload failed — invalid server response"
 msgstr ""
+
+#: src/lib/providers/format-messages.ts
+msgid "0 of 0"
+msgstr "0 von 0"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Edit image"
@@ -8285,6 +8413,7 @@ msgstr "Ergebnis anzeigen"
 
 #: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/framework/page/detail-page-skeleton.tsx
 msgid "Rows per page"
 msgstr "Zeilen pro Seite"
 
@@ -8503,10 +8632,9 @@ msgstr "Verfügbare Bedingungen"
 #~ msgid "Active filters"
 #~ msgstr "Aktive Filter"
 
-#: src/lib/components/data-table/data-table-active-filters-popover.tsx
-#: src/lib/components/data-table/data-table.tsx
-#~ msgid "Clear all"
-#~ msgstr "Alle löschen"
+#: src/lib/providers/format-messages.ts
+msgid "Clear all"
+msgstr "Alle löschen"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is greater than"
@@ -8519,6 +8647,8 @@ msgstr "Unterstrichen"
 
 #: src/lib/components/layout/command-palette.tsx
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Close"
 msgstr "Schließen"
 

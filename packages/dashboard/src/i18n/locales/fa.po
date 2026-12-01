@@ -24,6 +24,7 @@ msgstr "نام کامل"
 
 #: src/lib/components/data-input/relation-selector.tsx
 #: src/lib/components/shared/multi-select.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Select items"
 msgstr "انتخاب موارد"
 
@@ -50,6 +51,7 @@ msgstr "کد پیگیری"
 
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Select all rows"
 msgstr "انتخاب همه ردیف‌ها"
 
@@ -169,6 +171,10 @@ msgstr ""
 #: src/app/common/delete-bulk-action.tsx
 #~ msgid "Are you sure you want to delete {0} {entityName}?"
 #~ msgstr "آیا مطمئن هستید که می‌خواهید {0} {entityName} را حذف کنید؟"
+
+#: src/lib/providers/format-messages.ts
+msgid "Displays the mobile sidebar."
+msgstr "نوار کناری موبایل را نمایش می‌دهد."
 
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 #~ msgid "Global out of stock threshold"
@@ -479,6 +485,10 @@ msgstr "خیر"
 msgid "Successfully updated product variant"
 msgstr "نوع محصول با موفقیت به‌روزرسانی شد"
 
+#: src/lib/providers/format-messages.ts
+msgid "Open row actions"
+msgstr "باز کردن اقدامات ردیف"
+
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Upload images, videos, or files to start building your asset library."
 msgstr ""
@@ -596,6 +606,7 @@ msgid "{cancellableCount, plural, one {Cancel {cancellableCount} job?} other {Ca
 msgstr ""
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
+#: src/lib/providers/format-messages.ts
 msgid "More"
 msgstr "بیشتر"
 
@@ -654,8 +665,9 @@ msgid "Create \"{0}\""
 msgstr "ایجاد \"{0}\""
 
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
 msgid "{count} filters"
-msgstr ""
+msgstr "{count} فیلتر"
 
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Could not load orders"
@@ -673,9 +685,17 @@ msgstr "زبان نمایش و تنظیمات منطقه‌ای مورد نظر 
 #~ msgid "← Back"
 #~ msgstr ""
 
+#: src/lib/providers/format-messages.ts
+msgid "Clear date and time"
+msgstr "پاک کردن تاریخ و زمان"
+
 #: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
 msgid "Successfully removed {successCount} option groups from channel"
 msgstr "{successCount} گروه گزینه با موفقیت از کانال حذف شد"
+
+#: src/lib/providers/format-messages.ts
+msgid "breadcrumb"
+msgstr "مسیر راهبری"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "Shipping method is not eligible for this order"
@@ -783,13 +803,15 @@ msgstr ""
 
 #: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Go to next page"
 msgstr "رفتن به صفحه بعدی"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Add role"
-msgstr ""
+msgstr "افزودن نقش"
 
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
 msgid "Remove link"
@@ -856,6 +878,10 @@ msgstr "جستجوی روش‌های پرداخت..."
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Rebuild index"
 msgstr ""
+
+#: src/lib/providers/format-messages.ts
+msgid "{count} more"
+msgstr "{count} مورد دیگر"
 
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
 msgid "Edit option group {name}"
@@ -1141,6 +1167,8 @@ msgstr "داده‌ای که به کار ارسال شده است"
 #: src/lib/components/data-display/identifier.tsx
 #: src/lib/components/shared/copyable-text.tsx
 #: src/lib/framework/layout-engine/page-layout.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Copied"
 msgstr "کپی شد"
 
@@ -1183,6 +1211,10 @@ msgstr ""
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Name"
 msgstr "نام"
+
+#: src/lib/providers/format-messages.ts
+msgid "Select row {row}"
+msgstr "انتخاب ردیف {row}"
 
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
@@ -1237,6 +1269,7 @@ msgid "Dimensions"
 msgstr "ابعاد"
 
 #: src/lib/components/ui/password-input.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Show password"
 msgstr "نمایش رمز عبور"
 
@@ -1305,6 +1338,7 @@ msgstr "کلید"
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/lib/components/data-table/data-table-bulk-action-item.tsx
 #: src/lib/components/shared/navigation-confirmation.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Confirm"
 msgstr "تایید"
 
@@ -1491,6 +1525,7 @@ msgid "Shipping address changed"
 msgstr "آدرس ارسال تغییر کرد"
 
 #: src/lib/components/data-table/data-table-column-header.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Sort by {display}"
 msgstr "مرتب‌سازی بر اساس {display}"
 
@@ -1653,8 +1688,9 @@ msgid "When enabled, a promotion is available in the shop"
 msgstr "وقتی فعال باشد، تبلیغات در فروشگاه موجود است"
 
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Remove {label} filter"
-msgstr ""
+msgstr "حذف فیلتر {label}"
 
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 msgid "Go to the pages of all selected jobs first"
@@ -1699,6 +1735,10 @@ msgstr "جستجوی {name}..."
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Edit asset"
 msgstr "ویرایش فایل"
+
+#: src/lib/providers/format-messages.ts
+msgid "Open options"
+msgstr "باز کردن گزینه‌ها"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Cancel payment"
@@ -1746,6 +1786,8 @@ msgstr "جستجوی ویژگی‌ها..."
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/shared/facet-value-selector.tsx
 #: src/lib/components/shared/multi-select.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "No results found"
 msgstr "هیچ نتیجه‌ای یافت نشد"
 
@@ -1863,6 +1905,10 @@ msgstr ""
 #: src/lib/components/shared/country-selector.tsx
 msgid "No countries found"
 msgstr "هیچ کشوری یافت نشد"
+
+#: src/lib/providers/format-messages.ts
+msgid "Toggle sidebar"
+msgstr "نمایش یا پنهان کردن نوار کناری"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -2420,6 +2466,7 @@ msgstr "درج جدول {row} در {col}"
 #: src/lib/components/shared/navigation-confirmation.tsx
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Cancel"
 msgstr "لغو"
 
@@ -2427,6 +2474,10 @@ msgstr "لغو"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to update order custom fields: {0}"
 msgstr "به‌روزرسانی فیلدهای سفارشی سفارش ناموفق بود: {0}"
+
+#: src/lib/providers/format-messages.ts
+msgid "Previous"
+msgstr "قبلی"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
@@ -2591,6 +2642,10 @@ msgstr "جستجوی گروه‌های مشتریان..."
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Refund required"
 msgstr "بازپرداخت مورد نیاز است"
+
+#: src/lib/providers/format-messages.ts
+msgid "{label} marked. Press Backspace again to remove it."
+msgstr "{label} علامت‌گذاری شد. برای حذف، دوباره Backspace را فشار دهید."
 
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
@@ -2767,6 +2822,7 @@ msgstr "تکثیر"
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/shared/customer-group-selector.tsx
+#: src/lib/providers/format-messages.ts
 msgid "No results"
 msgstr "نتیجه‌ای وجود ندارد"
 
@@ -3583,7 +3639,7 @@ msgstr ""
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Role"
-msgstr ""
+msgstr "نقش"
 
 #: src/lib/components/data-table/filters/data-table-enum-filter.tsx
 #: src/lib/components/data-table/human-readable-operator.tsx
@@ -3604,10 +3660,7 @@ msgstr "اینها مشتریان در گروه مشتری <0>{customerGroupName
 msgid "Manage global views"
 msgstr "مدیریت نماهای عمومی"
 
-#: src/app/routes/_authenticated/_administrators/components/effective-permissions-panel.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/components/layout/channel-switcher.tsx
-#: src/lib/components/shared/channel-availability.tsx
 #: src/lib/components/shared/channel-code-label.tsx
 msgid "Default channel"
 msgstr "کانال پیش‌فرض"
@@ -3874,6 +3927,8 @@ msgstr "کانال"
 
 #: src/lib/components/data-display/identifier.tsx
 #: src/lib/components/shared/copyable-text.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Copy"
 msgstr "کپی"
 
@@ -3937,8 +3992,9 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 #: src/lib/components/data-input/relation-selector.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Remove {name}"
-msgstr ""
+msgstr "حذف {name}"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -3987,6 +4043,10 @@ msgstr ""
 msgid "Delete table"
 msgstr ""
 
+#: src/lib/providers/format-messages.ts
+msgid "Loading time"
+msgstr "در حال بارگذاری زمان"
+
 #: src/lib/components/layout/nav-user.tsx
 msgctxt "theme"
 msgid "System"
@@ -4027,6 +4087,10 @@ msgstr "کپی به شخصی"
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund total exceeds maximum refundable amount of {0}"
 msgstr "کل بازپرداخت از حداکثر مبلغ قابل بازپرداخت {0} بیشتر است"
+
+#: src/lib/providers/format-messages.ts
+msgid "Next"
+msgstr "بعدی"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Delete Global View"
@@ -4163,7 +4227,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "+{hiddenCount} more"
-msgstr ""
+msgstr "+{hiddenCount} مورد دیگر"
 
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #~ msgid "Transaction ID is required"
@@ -4393,6 +4457,7 @@ msgid "Request a new link"
 msgstr "درخواست لینک جدید"
 
 #: src/lib/components/data-table/data-table-settings-menu.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Columns"
 msgstr "ستون‌ها"
 
@@ -4552,8 +4617,8 @@ msgid "in"
 msgstr "در"
 
 #: src/lib/components/shared/role-selector.tsx
-msgid "Search roles..."
-msgstr "جستجوی نقش‌ها..."
+#~ msgid "Search roles..."
+#~ msgstr "جستجوی نقش‌ها..."
 
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 #~ msgid "Successfully cancelled {fulfilled} jobs"
@@ -4586,6 +4651,7 @@ msgstr "در حال پردازش..."
 #~ msgstr "{totalItems} {0} یافت شد"
 
 #: src/lib/components/date-range-picker.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Select date range"
 msgstr "انتخاب بازه تاریخ"
 
@@ -4640,17 +4706,20 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
 msgid "Only roles you hold are shown."
-msgstr ""
+msgstr "فقط نقش‌هایی که دارید نمایش داده می‌شوند."
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "We couldn't load assets"
 msgstr ""
 
+#: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Try again"
 msgstr "دوباره تلاش کنید"
 
@@ -4928,6 +4997,10 @@ msgstr ""
 #~ msgid "e.g. Size"
 #~ msgstr "مثلا اندازه"
 
+#: src/lib/providers/format-messages.ts
+msgid "More pages"
+msgstr "صفحات بیشتر"
+
 #: src/app/routes/_authenticated/_payment-methods/components/payment-eligibility-checker-selector.tsx
 msgid "No checkers found"
 msgstr "بررسی‌کننده‌ای یافت نشد"
@@ -4971,6 +5044,10 @@ msgstr "محل انبار جدید"
 #: src/lib/components/data-input/relation-selector.tsx
 msgid "Select item"
 msgstr "انتخاب مورد"
+
+#: src/lib/providers/format-messages.ts
+msgid "Time"
+msgstr "زمان"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "{shownCount} of {totalCount} channels"
@@ -5033,6 +5110,7 @@ msgid "Passwords do not match"
 msgstr "رمزهای عبور مطابقت ندارند"
 
 #: src/lib/components/data-input/datetime-input.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Pick a date and time"
 msgstr "تاریخ و زمان را انتخاب کنید"
 
@@ -5170,8 +5248,8 @@ msgid "Retrying"
 msgstr ""
 
 #: src/lib/components/shared/currency-selector.tsx
-msgid "Search currencies..."
-msgstr "جستجوی ارزها..."
+#~ msgid "Search currencies..."
+#~ msgstr "جستجوی ارزها..."
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
@@ -5542,6 +5620,10 @@ msgstr "در حال بارگذاری پیش‌نمایش..."
 msgid "Back to search"
 msgstr "بازگشت به جستجو"
 
+#: src/lib/providers/format-messages.ts
+msgid "Clear date range"
+msgstr "پاک کردن بازه تاریخ"
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View duplicated successfully"
 msgstr "نما با موفقیت تکثیر شد"
@@ -5576,8 +5658,10 @@ msgstr ""
 msgid "Countries"
 msgstr "کشورها"
 
+#: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
 #: src/lib/components/login/forgot-password-form.tsx
 #: src/lib/components/login/reset-password-form.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Something went wrong"
 msgstr "مشکلی پیش آمد"
 
@@ -5882,6 +5966,10 @@ msgstr "پرداخت تسویه شده"
 msgid "orderState.Shipped"
 msgstr "ارسال شده"
 
+#: src/lib/providers/format-messages.ts
+msgid "pagination"
+msgstr "صفحه‌بندی"
+
 #: src/lib/components/shared/form-error-summary.tsx
 msgid "This cannot be saved until the following are fixed:"
 msgstr ""
@@ -6142,8 +6230,6 @@ msgid "This customer will belong to the default channel's customer base. To crea
 msgstr "این مشتری به پایگاه مشتریان کانال پیش‌فرض تعلق خواهد داشت. برای ایجاد مشتری برای فروشگاه دیگر، ابتدا به آن کانال بروید."
 
 #: src/app/routes/_authenticated/_channels/channels.tsx
-#: src/lib/components/shared/assign-to-channel-dialog.tsx
-#: src/lib/components/shared/channel-selector.tsx
 msgid "Search channels..."
 msgstr "جستجوی کانال‌ها..."
 
@@ -6259,8 +6345,9 @@ msgid "Search promotions..."
 msgstr "جستجوی تبلیغات..."
 
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Select all on this page"
-msgstr ""
+msgstr "انتخاب همه در این صفحه"
 
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
@@ -6272,6 +6359,7 @@ msgstr "چرخش کلید"
 #~ msgstr "ایجاد متغیرهای محصول ناموفق بود"
 
 #: src/lib/components/ui/password-input.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Hide password"
 msgstr "مخفی کردن رمز عبور"
 
@@ -6295,6 +6383,13 @@ msgstr "فروشنده جدید"
 #: src/lib/components/ui/state-views.tsx
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 #: src/lib/framework/dashboard-widget/widget-skeletons.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Loading…"
 msgstr "در حال بارگذاری…"
 
@@ -6788,6 +6883,7 @@ msgid "Enabled"
 msgstr "فعال"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Items per page"
 msgstr "موارد در هر صفحه"
 
@@ -7016,8 +7112,8 @@ msgid "All widgets are hidden. Use the \"Add widget\" button to add them back."
 msgstr "همه ابزارک‌ها پنهان هستند. برای بازگرداندن آن‌ها از دکمه «افزودن ابزارک» استفاده کنید."
 
 #: src/lib/components/shared/language-selector.tsx
-msgid "Search languages..."
-msgstr "جستجوی زبان‌ها..."
+#~ msgid "Search languages..."
+#~ msgstr "جستجوی زبان‌ها..."
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -7031,6 +7127,8 @@ msgstr "به‌روزرسانی متغیر ناموفق بود"
 
 #: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Go to previous page"
 msgstr "رفتن به صفحه قبلی"
 
@@ -7082,6 +7180,7 @@ msgstr "نام نوع"
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/lib/components/shared/configurable-operation-input.tsx
 #: src/lib/components/shared/configurable-operation-input.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Remove"
 msgstr "حذف"
 
@@ -7376,6 +7475,7 @@ msgstr "مدیر با موفقیت به‌روزرسانی شد"
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Clear filters"
 msgstr "پاک کردن فیلترها"
 
@@ -7493,8 +7593,9 @@ msgid "Forgot password?"
 msgstr "رمز عبور را فراموش کرده‌اید؟"
 
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Clear selection on this page"
-msgstr ""
+msgstr "پاک کردن انتخاب در این صفحه"
 
 #: src/app/routes/_authenticated/_orders/components/use-transition-order-to-state.tsx
 msgid "Transition to selected state"
@@ -7537,6 +7638,10 @@ msgstr ""
 msgid "Visible to customer"
 msgstr "برای مشتری قابل مشاهده"
 
+#: src/lib/providers/format-messages.ts
+msgid "Sidebar"
+msgstr "نوار کناری"
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Successfully created option group"
@@ -7564,6 +7669,10 @@ msgstr "مشتری یافت نشد"
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select {0}s"
 msgstr "انتخاب {0}"
+
+#: src/lib/providers/format-messages.ts
+msgid "{start}–{end} of {total}"
+msgstr "{start}–{end} از {total}"
 
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "New facet values to add:"
@@ -7744,6 +7853,10 @@ msgstr "اولین تبلیغ خود را ایجاد کنید"
 msgid "Defaults to the default language."
 msgstr ""
 
+#: src/lib/providers/format-messages.ts
+msgid "Loading date"
+msgstr "در حال بارگذاری تاریخ"
+
 #: src/lib/components/data-input/custom-field-list-input.tsx
 #: src/lib/components/data-input/custom-field-list-input.tsx
 msgid "Remove item"
@@ -7817,6 +7930,10 @@ msgstr "به‌روزرسانی ایمیل تایید شد"
 msgctxt "Vendure Platform plan name"
 msgid "Enterprise"
 msgstr ""
+
+#: src/lib/providers/format-messages.ts
+msgid "Toggle columns"
+msgstr "نمایش یا پنهان کردن ستون‌ها"
 
 #. placeholder {0}: field.value
 #. placeholder {0}: getItemName(item)
@@ -7946,6 +8063,7 @@ msgid "Successfully created zone"
 msgstr "منطقه با موفقیت ایجاد شد"
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Value"
 msgstr "مقدار"
 
@@ -8076,6 +8194,10 @@ msgstr "استفاده به عنوان آدرس ارسال پیش‌فرض"
 msgid "Edit slug manually"
 msgstr "ویرایش دستی نامک"
 
+#: src/lib/providers/format-messages.ts
+msgid "Loading amount"
+msgstr "در حال بارگذاری مبلغ"
+
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 msgid "Add filters to preview the collection contents."
 msgstr "فیلترها را برای پیش‌نمایش محتویات مجموعه اضافه کنید."
@@ -8131,6 +8253,7 @@ msgstr "جابجایی به سطح بالا"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 #: src/lib/components/shared/channel-selector.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Clear"
 msgstr "پاک کردن"
 
@@ -8218,6 +8341,7 @@ msgstr "حذف ویژگی از کانال ناموفق بود: {message}"
 #~ msgstr "تنظیم پیوند"
 
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Pagination"
 msgstr "صفحه‌بندی"
 
@@ -8232,6 +8356,10 @@ msgstr "جستجوی دسته‌های مالیاتی..."
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload failed — invalid server response"
 msgstr ""
+
+#: src/lib/providers/format-messages.ts
+msgid "0 of 0"
+msgstr "0 از 0"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Edit image"
@@ -8285,6 +8413,7 @@ msgstr "مشاهده نتیجه"
 
 #: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/framework/page/detail-page-skeleton.tsx
 msgid "Rows per page"
 msgstr "ردیف در هر صفحه"
 
@@ -8503,10 +8632,9 @@ msgstr "شرط‌های موجود"
 #~ msgid "Active filters"
 #~ msgstr "فیلترهای فعال"
 
-#: src/lib/components/data-table/data-table-active-filters-popover.tsx
-#: src/lib/components/data-table/data-table.tsx
-#~ msgid "Clear all"
-#~ msgstr "پاک کردن همه"
+#: src/lib/providers/format-messages.ts
+msgid "Clear all"
+msgstr "پاک کردن همه"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is greater than"
@@ -8519,6 +8647,8 @@ msgstr "زیرخط"
 
 #: src/lib/components/layout/command-palette.tsx
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Close"
 msgstr "بستن"
 

@@ -170,8 +170,6 @@ export function AssignToChannelDialog({
                             value={selectedChannelIds}
                             onChange={setSelectedChannelIds}
                             placeholder={t`Select one or more channels`}
-                            searchPlaceholder={t`Search channels...`}
-                            showSearch
                             className="w-full"
                         />
                     </Field>
