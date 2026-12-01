@@ -199,7 +199,7 @@ describe('RoutePending', () => {
         });
 
         // The editor at its least height, against the default editor. The assets field is the same.
-        expect(declared).toContain('h-29.25');
+        expect(declared).toContain('h-28.75');
         expect(declared).not.toContain('h-28');
         expect(generic).toContain('h-28');
         expect(declared).toContain('size-34');

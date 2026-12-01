@@ -173,7 +173,7 @@ function FormSkeleton({
                     {editor && index === 0 && (
                         <div className="mb-6">
                             {/* Empty, the editor is its toolbar (51px) and its least content height (64px). */}
-                            <FieldSkeleton className={empty ? 'h-29.25 w-full' : 'h-28 w-full'} />
+                            <FieldSkeleton className={empty ? 'h-28.75 w-full' : 'h-28 w-full'} />
                         </div>
                     )}
                 </React.Fragment>
