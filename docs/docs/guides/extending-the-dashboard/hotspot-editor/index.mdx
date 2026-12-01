@@ -77,6 +77,24 @@ The component renders the drawing in an `<img>` element. A browser never runs sc
 
 An SVG should have a `viewBox` so that it scales to the width of the editor.
 
+## Using the canvas on its own
+
+`HotspotEditor` is a selection list around a `HotspotCanvas`. The canvas draws the hotspots on top of a drawing and handles placing, dragging and the keyboard. Use it directly when you need another layout, for example when you select items somewhere else on the page.
+
+```tsx
+<HotspotCanvas
+    items={items}
+    positions={positions}
+    selectedId={selectedId}
+    onSelectedIdChange={setSelectedId}
+    onPositionChange={handlePositionChange}
+>
+    <img src={asset.preview} alt="" className="block w-full" />
+</HotspotCanvas>
+```
+
+The canvas takes the box of its children as the 0 to 100 range, so the box must have the size of the drawing. The Dashboard uses the canvas for the focal point of an asset too, which is a canvas with one item.
+
 ## API reference
 
-The full API is in the [HotspotEditor reference](/reference/dashboard/components/hotspot-editor).
+The full API is in the [HotspotEditor reference](/reference/dashboard/components/hotspot-editor) and the [HotspotCanvas reference](/reference/dashboard/components/hotspot-canvas).

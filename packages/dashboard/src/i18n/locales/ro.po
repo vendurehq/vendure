@@ -1193,6 +1193,7 @@ msgid "Shipping address set for order"
 msgstr "Adresa de livrare setată pentru comandă"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
+#: src/lib/components/shared/asset/asset-focal-point-editor.tsx
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Focal Point"
 msgstr "Punct focal"
@@ -7745,7 +7746,7 @@ msgid "Payment method is required"
 msgstr "Metoda de plată este obligatorie"
 
 #. placeholder {0}: item.label
-#: src/lib/components/shared/asset/hotspot-editor.tsx
+#: src/lib/components/shared/asset/hotspot-canvas.tsx
 msgid "Hotspot: {0}"
 msgstr ""
 

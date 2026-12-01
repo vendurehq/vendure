@@ -2,44 +2,8 @@ import { Button } from '@/vdb/components/ui/button.js';
 import { cn } from '@/vdb/lib/utils.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { Trash2 } from 'lucide-react';
-import { useId, useRef } from 'react';
-
-/**
- * @description
- * A position on the drawing, in percent (0 to 100) of the image width (`x`) and height (`y`),
- * measured from the top-left corner.
- *
- * @docsCategory components
- * @docsPage HotspotEditor
- * @since 4.0.0
- */
-export interface HotspotPosition {
-    x: number;
-    y: number;
-}
-
-/**
- * @description
- * An item that gets one hotspot on the drawing.
- *
- * @docsCategory components
- * @docsPage HotspotEditor
- * @since 4.0.0
- */
-export interface HotspotEditorItem {
-    id: string;
-    /**
-     * @description
-     * The text shown in the selection list.
-     */
-    label: string;
-    /**
-     * @description
-     * The text shown on the hotspot, for example a position number. Defaults to the
-     * 1-based index of the item in the `items` list.
-     */
-    marker?: string;
-}
+import { useId } from 'react';
+import { HotspotCanvas, HotspotEditorItem, HotspotPosition } from './hotspot-canvas.js';
 
 /**
  * @description
@@ -107,13 +71,6 @@ export interface HotspotEditorProps {
     className?: string;
 }
 
-const KEYBOARD_STEP = 1;
-const KEYBOARD_STEP_LARGE = 10;
-
-function clampPercent(value: number) {
-    return Math.round(Math.max(0, Math.min(100, value)) * 100) / 100;
-}
-
 /**
  * @description
  * Shows a drawing and lets the user place, move and remove one hotspot for each item of a list,
@@ -165,35 +122,8 @@ export function HotspotEditor({
 }: Readonly<HotspotEditorProps>) {
     const { t } = useLingui();
     const baseId = useId();
-    const drawingRef = useRef<HTMLDivElement>(null);
-    const draggingId = useRef<string | null>(null);
-
     const optionId = (id: string) => `${baseId}-${id}`;
     const selectedPosition = selectedId ? positions[selectedId] : undefined;
-
-    const positionFromPointer = (event: {
-        clientX: number;
-        clientY: number;
-    }): HotspotPosition | undefined => {
-        const rect = drawingRef.current?.getBoundingClientRect();
-        if (!rect || rect.width === 0 || rect.height === 0) {
-            return undefined;
-        }
-        return {
-            x: clampPercent(((event.clientX - rect.left) / rect.width) * 100),
-            y: clampPercent(((event.clientY - rect.top) / rect.height) * 100),
-        };
-    };
-
-    const handleDrawingClick = (event: React.MouseEvent) => {
-        if (!selectedId) {
-            return;
-        }
-        const position = positionFromPointer(event);
-        if (position) {
-            onPositionChange(selectedId, position);
-        }
-    };
 
     const handleListKeyDown = (event: React.KeyboardEvent) => {
         if (event.key === 'Delete' || event.key === 'Backspace') {
@@ -224,60 +154,6 @@ export function HotspotEditor({
         event.preventDefault();
         if (items[nextIndex]) {
             onSelectedIdChange(items[nextIndex].id);
-        }
-    };
-
-    const handleMarkerPointerDown = (event: React.PointerEvent<HTMLButtonElement>, id: string) => {
-        if (event.button !== 0) {
-            return;
-        }
-        event.stopPropagation();
-        event.currentTarget.setPointerCapture?.(event.pointerId);
-        draggingId.current = id;
-        onSelectedIdChange(id);
-    };
-
-    const handleMarkerPointerMove = (event: React.PointerEvent<HTMLButtonElement>, id: string) => {
-        if (draggingId.current !== id) {
-            return;
-        }
-        const position = positionFromPointer(event);
-        if (position) {
-            onPositionChange(id, position);
-        }
-    };
-
-    const handleMarkerPointerEnd = (event: React.PointerEvent<HTMLButtonElement>) => {
-        draggingId.current = null;
-        if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
-            event.currentTarget.releasePointerCapture(event.pointerId);
-        }
-    };
-
-    const handleMarkerKeyDown = (
-        event: React.KeyboardEvent<HTMLButtonElement>,
-        id: string,
-        position: HotspotPosition,
-    ) => {
-        const step = event.shiftKey ? KEYBOARD_STEP_LARGE : KEYBOARD_STEP;
-        const offsets: Record<string, [number, number]> = {
-            ArrowLeft: [-step, 0],
-            ArrowRight: [step, 0],
-            ArrowUp: [0, -step],
-            ArrowDown: [0, step],
-        };
-        if (event.key === 'Delete' || event.key === 'Backspace') {
-            event.preventDefault();
-            onPositionChange(id, null);
-            return;
-        }
-        const offset = offsets[event.key];
-        if (offset) {
-            event.preventDefault();
-            onPositionChange(id, {
-                x: clampPercent(position.x + offset[0]),
-                y: clampPercent(position.y + offset[1]),
-            });
         }
     };
 
@@ -335,15 +211,13 @@ export function HotspotEditor({
                 </Button>
             </div>
             <div className="min-w-0 flex-1">
-                {/* The click handler places a hotspot with the pointer. The list and the hotspots
-                    offer the same actions with the keyboard. */}
-                <div
-                    ref={drawingRef}
-                    onClick={handleDrawingClick}
-                    className={cn(
-                        'relative w-full overflow-hidden rounded-md border',
-                        selectedId && 'cursor-crosshair',
-                    )}
+                <HotspotCanvas
+                    items={items}
+                    positions={positions}
+                    selectedId={selectedId}
+                    onSelectedIdChange={onSelectedIdChange}
+                    onPositionChange={onPositionChange}
+                    className="w-full overflow-hidden rounded-md border"
                 >
                     <img
                         src={asset.source ?? asset.preview}
@@ -351,36 +225,7 @@ export function HotspotEditor({
                         draggable={false}
                         className="block h-auto w-full select-none"
                     />
-                    {items.map((item, index) => {
-                        const position = positions[item.id];
-                        if (!position) {
-                            return null;
-                        }
-                        const isSelected = item.id === selectedId;
-                        return (
-                            <button
-                                key={item.id}
-                                type="button"
-                                aria-label={t`Hotspot: ${item.label}`}
-                                aria-pressed={isSelected}
-                                data-hotspot-id={item.id}
-                                onClick={event => event.stopPropagation()}
-                                onPointerDown={event => handleMarkerPointerDown(event, item.id)}
-                                onPointerMove={event => handleMarkerPointerMove(event, item.id)}
-                                onPointerUp={handleMarkerPointerEnd}
-                                onPointerCancel={handleMarkerPointerEnd}
-                                onKeyDown={event => handleMarkerKeyDown(event, item.id, position)}
-                                style={{ left: `${position.x}%`, top: `${position.y}%` }}
-                                className={cn(
-                                    '-translate-x-1/2 -translate-y-1/2 absolute flex size-6 cursor-grab touch-none items-center justify-center rounded-full border-2 border-background bg-primary text-xs font-medium text-primary-foreground shadow-md active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-                                    isSelected && 'z-10 ring-2 ring-ring',
-                                )}
-                            >
-                                {item.marker ?? index + 1}
-                            </button>
-                        );
-                    })}
-                </div>
+                </HotspotCanvas>
             </div>
         </div>
     );

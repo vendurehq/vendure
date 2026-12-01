@@ -1193,6 +1193,7 @@ msgid "Shipping address set for order"
 msgstr "Buyurtma uchun yetkazib berish manzili o'rnatildi"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
+#: src/lib/components/shared/asset/asset-focal-point-editor.tsx
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Focal Point"
 msgstr "Fokus nuqtasi"
@@ -7745,7 +7746,7 @@ msgid "Payment method is required"
 msgstr "To'lov usuli talab qilinadi"
 
 #. placeholder {0}: item.label
-#: src/lib/components/shared/asset/hotspot-editor.tsx
+#: src/lib/components/shared/asset/hotspot-canvas.tsx
 msgid "Hotspot: {0}"
 msgstr ""
 

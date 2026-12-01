@@ -1221,6 +1221,7 @@ msgid "Shipping address set for order"
 msgstr "订单已设置配送地址"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
+#: src/lib/components/shared/asset/asset-focal-point-editor.tsx
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Focal Point"
 msgstr "焦点"
@@ -7953,7 +7954,7 @@ msgid "Payment method is required"
 msgstr "支付方式为必填项"
 
 #. placeholder {0}: item.label
-#: src/lib/components/shared/asset/hotspot-editor.tsx
+#: src/lib/components/shared/asset/hotspot-canvas.tsx
 msgid "Hotspot: {0}"
 msgstr ""
 
