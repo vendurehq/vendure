@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { connect } from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -6,6 +7,30 @@ import { VENDURE_PORT } from './constants.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const VITE_PORT = Number(process.env.VITE_TEST_PORT) || 5174;
+
+function isListening(host: string) {
+    return new Promise<boolean>(resolve => {
+        const socket = connect(VITE_PORT, host)
+            .on('connect', () => {
+                socket.end();
+                resolve(true);
+            })
+            .on('error', () => resolve(false));
+    });
+}
+
+// A local run reuses a server that already listens on the Dashboard port (see `webServer`). The check
+// runs here because Playwright starts the web server before global setup. Workers load this file too,
+// when the server is always up, so only the main process checks.
+if (
+    !process.env.CI &&
+    process.env.TEST_WORKER_INDEX === undefined &&
+    ((await isListening('127.0.0.1')) || (await isListening('::1')))
+) {
+    console.log(
+        `Reusing the server on http://localhost:${VITE_PORT}: the tests run against that server's build, not a build of this worktree.`,
+    );
+}
 
 export default defineConfig({
     build: {

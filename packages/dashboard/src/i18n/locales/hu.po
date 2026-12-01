@@ -1063,7 +1063,6 @@ msgid "Order draft is ready to be completed"
 msgstr "A megrendelés piszkozata készen áll a teljesítésre"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/components/shared/multi-select.tsx
 msgid "Show fewer"
 msgstr ""
 
@@ -1430,6 +1429,10 @@ msgstr ""
 msgid "Set up shipping"
 msgstr ""
 
+#: src/lib/components/shared/entity-assets.tsx
+msgid "No assets"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Billing address set for order"
 msgstr "Számlázási cím beállítva a megrendeléshez"
@@ -1584,6 +1587,10 @@ msgstr "A gyűjtemény sikeresen létrehozva"
 #: src/lib/components/layout/language-dialog.tsx
 msgid "Price"
 msgstr "Ár"
+
+#: src/lib/components/shared/assigned-facet-values.tsx
+msgid "Search facet values…"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
@@ -2718,6 +2725,10 @@ msgstr "Szerkesztés"
 #~ msgid "Variant updated successfully"
 #~ msgstr "Termékváltozat sikeresen frissítve"
 
+#: src/lib/components/shared/entity-assets.tsx
+msgid "No featured asset"
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Filter by collection name"
 msgstr "Szűrés gyűjtemény neve szerint"
@@ -2888,8 +2899,8 @@ msgstr "Szállítási mód tesztelése"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
-msgid "Facet Values"
-msgstr "Tulajdonságértékek"
+#~ msgid "Facet Values"
+#~ msgstr "Tulajdonságértékek"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Successfully updated asset"
@@ -3742,9 +3753,7 @@ msgstr "{totalItems, plural, one {# eszköz található} other {# eszköz talál
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 #: src/app/routes/_authenticated/_assets/assets.tsx
 #: src/app/routes/_authenticated/_assets/assets.tsx
-#: src/app/routes/_authenticated/_collections/collections_.$id.tsx
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_products/products_.$id.tsx
+#: src/app/routes/_authenticated/components/main-form-assets.tsx
 msgid "Assets"
 msgstr "Média"
 
@@ -3914,6 +3923,7 @@ msgstr "{0, plural, one {# gyűjtemény áthelyezése a legfelső szintre} other
 msgid "Refund only partially completed"
 msgstr ""
 
+#: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 #: src/lib/components/data-input/relation-selector.tsx
 msgid "Remove {name}"
 msgstr ""
@@ -4140,7 +4150,6 @@ msgstr ""
 #~ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/components/shared/multi-select.tsx
 msgid "+{hiddenCount} more"
 msgstr ""
 
@@ -4713,8 +4722,11 @@ msgid "Not found"
 msgstr "Nem található"
 
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products.tsx
+#: src/lib/components/shared/assigned-facet-values.tsx
 msgid "Facet values"
 msgstr "Tulajdonságértékek"
 
@@ -5309,6 +5321,7 @@ msgstr "Teljesítési állapot sikeresen frissítve"
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -8282,6 +8295,7 @@ msgid "Successfully updated facet value"
 msgstr "Tulajdonságérték sikeresen frissítve"
 
 #: src/lib/components/shared/entity-assets.tsx
+#: src/lib/components/shared/entity-assets.tsx
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Add asset"
 msgstr "Média hozzáadása"
@@ -8543,8 +8557,8 @@ msgid "The token is used to specify the channel when making API requests."
 msgstr "A token a csatorna megadására szolgál API kérések küldésekor."
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
-msgid "No addresses found"
-msgstr "Nem található cím"
+#~ msgid "No addresses found"
+#~ msgstr "Nem található cím"
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Fulfillment ID"

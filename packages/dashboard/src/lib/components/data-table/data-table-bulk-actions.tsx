@@ -1,8 +1,7 @@
 import { useAllBulkActions } from '@/vdb/components/data-table/use-all-bulk-actions.js';
 import { Button } from '@/vdb/components/ui/button.js';
+import { BulkActionMenu, BulkActionMenuContent } from '@/vdb/components/data-table/bulk-action-menu.js';
 import {
-    DropdownMenu,
-    DropdownMenuContent,
     DropdownMenuGroup,
     DropdownMenuItem,
     DropdownMenuLabel,
@@ -108,14 +107,14 @@ export function DataTableBulkActions<TData>({
             <span className="text-sm font-medium">
                 <Trans>{selectedCount} selected</Trans>
             </span>
-            <DropdownMenu>
+            <BulkActionMenu>
                 <DropdownMenuTrigger
                     render={<Button variant="outline" />}
                 >
                     <Trans>Actions</Trans>
                     <ChevronDown className="ml-1 h-4 w-4" />
                 </DropdownMenuTrigger>
-                <DropdownMenuContent className="min-w-56">
+                <BulkActionMenuContent className="min-w-56">
                     {hasActions ? (
                         allBulkActionGroups.map((group, groupIndex) => {
                             if (group.actions.length === 0) return null;
@@ -142,8 +141,8 @@ export function DataTableBulkActions<TData>({
                             <Trans>No actions available</Trans>
                         </DropdownMenuItem>
                     )}
-                </DropdownMenuContent>
-            </DropdownMenu>
+                </BulkActionMenuContent>
+            </BulkActionMenu>
             <Button variant="ghost" onClick={() => table.resetRowSelection()}>
                 <X className="h-4 w-4" />
                 <Trans>Reset selection</Trans>

@@ -52,14 +52,16 @@ test.describe('Product detail features', () => {
             0,
         );
 
-        // Facet Values block
+        // Facet values block
         await expect(
-            page.locator('[data-slot="card-title"]').getByText('Facet Values', { exact: true }),
+            page.locator('[data-slot="card-title"]').getByText('Facet values', { exact: true }),
         ).toBeVisible();
 
-        // Assets block
+        // OSS-1710 — the assets are in the main card, under the description
         await expect(
-            page.locator('[data-slot="card-title"]').getByText('Assets', { exact: true }),
+            page
+                .locator('[data-column="main"] [data-slot="field-legend"]')
+                .getByText('Assets', { exact: true }),
         ).toBeVisible();
     });
 
@@ -132,7 +134,12 @@ test.describe('Product detail features', () => {
         await page.goto('/products');
         await expect(page.locator('table')).toBeVisible();
 
-        await page.locator('table tbody tr').first().locator('[data-slot="data-table-row-link"]').first().click();
+        await page
+            .locator('table tbody tr')
+            .first()
+            .locator('[data-slot="data-table-row-link"]')
+            .first()
+            .click();
         await expect(page).toHaveURL(/\/products\/.+/);
 
         const manageButton = page.getByRole('link', { name: /Manage variants/i });
@@ -147,7 +154,12 @@ test.describe('Product detail features', () => {
         await page.goto('/products');
         await expect(page.locator('table')).toBeVisible();
 
-        await page.locator('table tbody tr').first().locator('[data-slot="data-table-row-link"]').first().click();
+        await page
+            .locator('table tbody tr')
+            .first()
+            .locator('[data-slot="data-table-row-link"]')
+            .first()
+            .click();
         await expect(page).toHaveURL(/\/products\/.+/);
 
         // The rich text editor renders a ProseMirror container with a toolbar
@@ -234,7 +246,12 @@ test.describe('Product detail features', () => {
         await page.goto('/products');
         await expect(page.locator('table')).toBeVisible();
 
-        await page.locator('table tbody tr').first().locator('[data-slot="data-table-row-link"]').first().click();
+        await page
+            .locator('table tbody tr')
+            .first()
+            .locator('[data-slot="data-table-row-link"]')
+            .first()
+            .click();
         await expect(page).toHaveURL(/\/products\/.+/);
 
         // Custom fields are configured in the test fixtures (SEO, Details, Struct tabs)

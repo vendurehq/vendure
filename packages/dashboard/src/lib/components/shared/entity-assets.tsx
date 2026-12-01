@@ -18,14 +18,15 @@ import {
 import {
     arrayMove,
     horizontalListSortingStrategy,
+    rectSortingStrategy,
     SortableContext,
     sortableKeyboardCoordinates,
     useSortable,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { EllipsisIcon, ImageIcon, PaperclipIcon } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { EllipsisIcon, ImageIcon, PaperclipIcon, PlusIcon } from 'lucide-react';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { AssetPickerDialog } from './asset/asset-picker-dialog.js';
 import { AssetPreviewDialog } from './asset/asset-preview-dialog.js';
 import { VendureImage } from './vendure-image.js';
@@ -83,7 +84,11 @@ function FeaturedAsset({
                     onClick={onSelectAssets}
                 >
                     <ImageIcon className={compact ? 'h-10 w-10' : 'h-16 w-16'} />
-                    {!compact && <div className="mt-2">No featured asset</div>}
+                    {!compact && (
+                        <div className="mt-2">
+                            <Trans>No featured asset</Trans>
+                        </div>
+                    )}
                 </div>
             )}
         </div>
@@ -133,13 +138,19 @@ function SortableAsset({
                 className={`
                     flex items-center justify-center
                     ${compact ? 'w-12 h-12' : 'w-16 h-16'}
-                    border rounded-md overflow-hidden cursor-grab
+                    border rounded-md overflow-hidden cursor-grab bg-muted
                     ${isFeatured ? 'border-primary ring-1 ring-primary/30' : 'border-border'}
                     ${updatePermissions ? 'hover:border-muted-foreground' : ''}
                     ${isDragging ? 'opacity-50 cursor-grabbing' : ''}
                 `}
             >
-                <VendureImage asset={asset} mode="crop" preset="tiny" />
+                {/* A fixed size: an image that fails to load would otherwise grow to fit its alt text. */}
+                <VendureImage
+                    asset={asset}
+                    mode="crop"
+                    preset="tiny"
+                    className={compact ? undefined : 'size-full object-cover'}
+                />
             </div>
 
             {/* Menu Trigger */}
@@ -292,17 +303,34 @@ export function EntityAssets({
     );
     // An element, not a component defined here: a new component on each render would remount the
     // button, and the asset picker could not return focus to it when it closes.
-    const addAssetButton = updatePermissions && (
-        <Button
-            variant="outline"
-            size={compact ? 'sm' : 'default'}
-            className={compact ? 'w-full' : ''}
-            onClick={handleSelectAssets}
-        >
-            <PaperclipIcon className="mr-2 h-4 w-4" />
-            <Trans>Add asset</Trans>
-        </Button>
-    );
+    const empty = assets.length === 0;
+    // An element, not a component defined here: a new component on each render would remount the
+    // button, and the asset picker could not return focus to it when it closes. For the same reason
+    // the empty tile and the small tile are one button that changes size.
+    const addAssetButton =
+        updatePermissions &&
+        (compact ? (
+            <Button variant="outline" size="sm" className="w-full" onClick={handleSelectAssets}>
+                <PaperclipIcon className="mr-2 h-4 w-4" />
+                <Trans>Add asset</Trans>
+            </Button>
+        ) : (
+            <Button
+                variant="outline"
+                // eslint-disable-next-line button-repaint/no-restricted-syntax -- OSS-1775: the Button sizes have no square tile size
+                className={empty ? 'size-34 flex-col gap-2' : 'size-16'}
+                onClick={handleSelectAssets}
+            >
+                <PlusIcon />
+                <span className={empty ? undefined : 'sr-only'}>
+                    <Trans>Add asset</Trans>
+                </span>
+            </Button>
+        ));
+
+    // From 6 assets the block takes the full width of the card, and the thumbnails wrap.
+    // Below that, they fill two rows of three beside the featured asset.
+    const many = assets.length >= 6;
 
     return (
         <>
@@ -328,27 +356,41 @@ export function EntityAssets({
                     {addAssetButton}
                 </div>
             ) : (
-                <div className="grid grid-cols-1 md:grid-cols-[256px_1fr] gap-4">
-                    <FeaturedAsset
-                        featuredAsset={featuredAsset}
+                <div data-asset-count={many ? 'many' : 'few'} className="flex items-start gap-2">
+                    {featuredAsset && (
+                        // Two thumbnail rows and the gap between them.
+                        <div
+                            data-testid="entity-assets-featured"
+                            className="size-34 shrink-0 overflow-hidden rounded-md border bg-muted"
+                        >
+                            <VendureImage
+                                asset={featuredAsset}
+                                mode="crop"
+                                preset="small"
+                                onClick={() => setPreviewAsset(featuredAsset)}
+                                className="size-full object-cover cursor-zoom-in"
+                            />
+                        </div>
+                    )}
+                    <AssetList
+                        assets={assets}
                         compact={compact}
-                        onSelectAssets={handleSelectAssets}
-                        onPreviewAsset={setPreviewAsset}
+                        wrap={many}
+                        sensors={sensors}
+                        updatePermissions={updatePermissions}
+                        isFeatured={isFeatured}
+                        onPreview={setPreviewAsset}
+                        onSetAsFeatured={handleSetAsFeatured}
+                        onRemove={handleRemoveAsset}
+                        onDragEnd={handleDragEnd}
+                        trailing={addAssetButton}
                     />
-                    <div className="flex flex-col gap-4">
-                        <AssetList
-                            assets={assets}
-                            compact={compact}
-                            sensors={sensors}
-                            updatePermissions={updatePermissions}
-                            isFeatured={isFeatured}
-                            onPreview={setPreviewAsset}
-                            onSetAsFeatured={handleSetAsFeatured}
-                            onRemove={handleRemoveAsset}
-                            onDragEnd={handleDragEnd}
-                        />
-                        {addAssetButton}
-                    </div>
+                    {empty && !updatePermissions && (
+                        // The height of the block with assets, so the page does not move when it loads.
+                        <p className="flex h-34 items-center text-muted-foreground text-sm">
+                            <Trans>No assets</Trans>
+                        </p>
+                    )}
                 </div>
             )}
 
@@ -397,6 +439,8 @@ export function EntityAssets({
 interface AssetListProps {
     assets: Asset[];
     compact: boolean;
+    wrap?: boolean;
+    trailing?: ReactNode;
     sensors: ReturnType<typeof useSensors>;
     updatePermissions: boolean;
     isFeatured: (asset: Asset) => boolean;
@@ -409,6 +453,8 @@ interface AssetListProps {
 function AssetList({
     assets,
     compact,
+    wrap,
+    trailing,
     sensors,
     updatePermissions,
     isFeatured,
@@ -417,29 +463,41 @@ function AssetList({
     onRemove,
     onDragEnd,
 }: AssetListProps) {
+    const items = assets.map(asset => (
+        <SortableAsset
+            key={asset.id}
+            asset={asset}
+            compact={compact}
+            isFeatured={isFeatured(asset)}
+            updatePermissions={updatePermissions}
+            onPreview={onPreview}
+            onSetAsFeatured={onSetAsFeatured}
+            onRemove={onRemove}
+        />
+    ));
     return (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-            <div className={`${compact ? 'max-h-32' : ''} overflow-auto p-1`}>
-                <SortableContext
-                    items={assets.map(asset => asset.id)}
-                    strategy={horizontalListSortingStrategy}
-                >
-                    <div className="flex flex-wrap gap-2">
-                        {assets.map(asset => (
-                            <SortableAsset
-                                key={asset.id}
-                                asset={asset}
-                                compact={compact}
-                                isFeatured={isFeatured(asset)}
-                                updatePermissions={updatePermissions}
-                                onPreview={onPreview}
-                                onSetAsFeatured={onSetAsFeatured}
-                                onRemove={onRemove}
-                            />
-                        ))}
+            <SortableContext
+                items={assets.map(asset => asset.id)}
+                strategy={compact ? horizontalListSortingStrategy : rectSortingStrategy}
+            >
+                {compact ? (
+                    <div className="max-h-32 overflow-auto p-1">
+                        <div className="flex flex-wrap gap-2">{items}</div>
                     </div>
-                </SortableContext>
-            </div>
+                ) : (
+                    <div
+                        className={
+                            wrap
+                                ? 'flex min-w-0 flex-1 flex-wrap gap-2'
+                                : 'grid grid-cols-[repeat(3,auto)] justify-start gap-2'
+                        }
+                    >
+                        {items}
+                        {trailing}
+                    </div>
+                )}
+            </SortableContext>
         </DndContext>
     );
 }

@@ -69,8 +69,10 @@ test.describe('Collection detail layout at 1440', () => {
     });
     test.describe.configure({ timeout: 300_000 });
 
-    // OSS-1716 (https://linear.app/vendure/issue/OSS-1716): the cards re-lay out when
-    // GetSettingsStoreValue arrives. Remove the fixme when it is fixed.
+    // OSS-1716: a saved filter's skeleton row must have the height of the loaded row.
+    // OSS-1716 (https://linear.app/vendure/issue/OSS-1716): on a slow machine the router draws the
+    // page skeleton, and its cards do not have the sizes of the page's cards (card 3: 656 → 325.5px).
+    // Remove the fixme when the collection page skeleton matches the page.
     test.fixme('cold reload', async ({ layout }) => {
         await forEachOrder(layout, {
             name: 'cold reload (collection)',

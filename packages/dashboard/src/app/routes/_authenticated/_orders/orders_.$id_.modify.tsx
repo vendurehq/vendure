@@ -1,8 +1,10 @@
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { Button } from '@/vdb/components/ui/button.js';
+import { EmptyState } from '@/vdb/components/ui/state-views.js';
 import { addCustomFields } from '@/vdb/framework/document-introspection/add-custom-fields.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
-import {    Page,
+import {
+    Page,
     PageActionBar,
     PageBlock,
     PageLayout,
@@ -80,7 +82,12 @@ function ModifyOrderPage() {
         },
     });
 
-    const { data: eligibleShippingMethods } = useQuery({
+    const {
+        data: eligibleShippingMethods,
+        isLoading: isLoadingShippingMethods,
+        error: shippingMethodsError,
+        refetch: refetchShippingMethods,
+    } = useQuery({
         queryKey: ['eligibleShippingMethods', entity?.id],
         queryFn: () => api.query(draftOrderEligibleShippingMethodsDocument, { orderId: entity?.id ?? '' }),
         enabled: !!entity?.shippingAddress?.streetLine1,
@@ -230,6 +237,9 @@ function ModifyOrderPage() {
                         eligibleShippingMethods={
                             eligibleShippingMethods?.eligibleShippingMethodsForDraftOrder ?? []
                         }
+                        isLoadingShippingMethods={isLoadingShippingMethods}
+                        shippingMethodsError={shippingMethodsError}
+                        onRetryShippingMethods={() => void refetchShippingMethods()}
                         onAddItem={addItem}
                         onAdjustLine={adjustLine}
                         onRemoveLine={removeLine}
@@ -287,9 +297,7 @@ function ModifyOrderPage() {
                             {entity?.customer?.firstName} {entity?.customer?.lastName}
                         </Button>
                     ) : (
-                        <div className="text-muted-foreground text-xs font-medium p-3 border rounded-md">
-                            <Trans>No customer</Trans>
-                        </div>
+                        <EmptyState size="sm" icon={<User />} title={<Trans>No customer</Trans>} />
                     )}
                 </PageBlock>
                 <PageBlock column="side" blockId="addresses" title={<Trans>Addresses</Trans>}>

@@ -1,5 +1,5 @@
 import { Card, CardFooter } from '@/vdb/components/ui/card.js';
-import { Field, FieldLabel } from '@/vdb/components/ui/field.js';
+import { Field, FieldLabel, FieldLegend, FieldSet } from '@/vdb/components/ui/field.js';
 import { Skeleton } from '@/vdb/components/ui/skeleton.js';
 import {
     DetailFormGrid,
@@ -32,11 +32,12 @@ export interface DetailPageSkeletonBlock {
      * - `form` (default): rows of two fields.
      * - `table`: a data table with its header, column row, rows and pagination.
      * - `list`: lines of text or chips.
+     * - `field`: one input, without a label, such as a chips field.
      * - `media`: an image or preview, with `rows` lines under it.
      * - `custom-fields`: the fields of `entityType`, as `CustomFieldsPageBlock`
      *   draws them. Nothing when the entity has no custom fields.
      */
-    content?: 'form' | 'table' | 'list' | 'media' | 'custom-fields';
+    content?: 'form' | 'table' | 'list' | 'field' | 'media' | 'custom-fields';
     /** The entity type of a `custom-fields` block. */
     entityType?: string;
     /** Rows of fields, table rows or lines. */
@@ -45,6 +46,11 @@ export interface DetailPageSkeletonBlock {
     title?: boolean;
     /** A form with a text editor after its first row. */
     editor?: boolean;
+    /**
+     * A form with an assets field after its rows: a label and the featured
+     * asset, as on the Product and Product Variant pages.
+     */
+    media?: boolean;
 }
 
 /**
@@ -62,7 +68,7 @@ export interface DetailPageSkeletonBlock {
  *             blocks: [
  *                 { column: 'main', blockId: 'main-form', editor: true },
  *                 { column: 'main', blockId: 'product-variants-table', content: 'table' },
- *                 { column: 'side', blockId: 'facet-values', content: 'list', title: true },
+ *                 { column: 'side', blockId: 'facet-values', content: 'field', title: true },
  *             ],
  *         },
  *     },
@@ -97,20 +103,40 @@ function FieldSkeleton({ className }: Readonly<{ className?: string }>) {
     );
 }
 
-function FormSkeleton({ rows, editor }: Readonly<{ rows: number; editor?: boolean }>) {
-    return Array.from({ length: rows }, (_, index) => (
-        <React.Fragment key={index}>
-            <DetailFormGrid>
-                <FieldSkeleton />
-                <FieldSkeleton />
-            </DetailFormGrid>
-            {editor && index === 0 && (
-                <div className="mb-6">
-                    <FieldSkeleton className="h-28 w-full" />
+function FormSkeleton({
+    rows,
+    editor,
+    media,
+}: Readonly<{ rows: number; editor?: boolean; media?: boolean }>) {
+    return (
+        <>
+            {Array.from({ length: rows }, (_, index) => (
+                <React.Fragment key={index}>
+                    <DetailFormGrid>
+                        <FieldSkeleton />
+                        <FieldSkeleton />
+                    </DetailFormGrid>
+                    {editor && index === 0 && (
+                        <div className="mb-6">
+                            <FieldSkeleton className="h-28 w-full" />
+                        </div>
+                    )}
+                </React.Fragment>
+            ))}
+            {media && (
+                // The full-size EntityAssets: the featured asset is two thumbnail rows tall, in the
+                // left column of the form grid.
+                <div className="grid @md:grid-cols-2 gap-6">
+                    <FieldSet>
+                        <FieldLegend variant="label">
+                            <Skeleton className="h-[1lh] w-16" />
+                        </FieldLegend>
+                        <Skeleton className="size-34" />
+                    </FieldSet>
                 </div>
             )}
-        </React.Fragment>
-    ));
+        </>
+    );
 }
 
 function ListSkeleton({ rows }: Readonly<{ rows: number }>) {
@@ -206,8 +232,11 @@ function BlockSkeleton(block: Readonly<DetailPageSkeletonBlock>) {
             blockId={blockId}
             title={title ? <Skeleton className="h-[1lh] w-28" /> : undefined}
         >
-            {content === 'form' && <FormSkeleton rows={block.rows ?? 1} editor={block.editor} />}
+            {content === 'form' && (
+                <FormSkeleton rows={block.rows ?? 1} editor={block.editor} media={block.media} />
+            )}
             {content === 'list' && <ListSkeleton rows={block.rows ?? 2} />}
+            {content === 'field' && <Skeleton className="h-8.5 w-full" />}
             {content === 'media' && (
                 <div className="space-y-4">
                     <Skeleton className={column === 'side' ? 'h-40 w-full' : 'h-75 w-full'} />

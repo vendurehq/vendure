@@ -1051,7 +1051,6 @@ msgid "Order draft is ready to be completed"
 msgstr "임시 저장 주문은 완료할 준비가 되었습니다"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/components/shared/multi-select.tsx
 msgid "Show fewer"
 msgstr ""
 
@@ -1422,6 +1421,10 @@ msgstr ""
 msgid "Set up shipping"
 msgstr ""
 
+#: src/lib/components/shared/entity-assets.tsx
+msgid "No assets"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Billing address set for order"
 msgstr "주문에 청구 주소가 설정되었습니다"
@@ -1576,6 +1579,10 @@ msgstr "컬렉션이 생성되었습니다"
 #: src/lib/components/layout/language-dialog.tsx
 msgid "Price"
 msgstr "가격"
+
+#: src/lib/components/shared/assigned-facet-values.tsx
+msgid "Search facet values…"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
@@ -2710,6 +2717,10 @@ msgstr "편집"
 #~ msgid "Variant updated successfully"
 #~ msgstr "변형이 업데이트되었습니다"
 
+#: src/lib/components/shared/entity-assets.tsx
+msgid "No featured asset"
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Filter by collection name"
 msgstr "컬렉션 이름으로 필터"
@@ -2880,8 +2891,8 @@ msgstr "배송 방법 테스트"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
-msgid "Facet Values"
-msgstr "속성 값"
+#~ msgid "Facet Values"
+#~ msgstr "속성 값"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Successfully updated asset"
@@ -3734,9 +3745,7 @@ msgstr "{totalItems, plural, other {에셋 # 개를 찾았습니다}}"
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 #: src/app/routes/_authenticated/_assets/assets.tsx
 #: src/app/routes/_authenticated/_assets/assets.tsx
-#: src/app/routes/_authenticated/_collections/collections_.$id.tsx
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_products/products_.$id.tsx
+#: src/app/routes/_authenticated/components/main-form-assets.tsx
 msgid "Assets"
 msgstr "에셋"
 
@@ -3906,6 +3915,7 @@ msgstr "{0, plural, other {컬렉션 # 개를 최상위 레벨로 이동 중}}"
 msgid "Refund only partially completed"
 msgstr ""
 
+#: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 #: src/lib/components/data-input/relation-selector.tsx
 msgid "Remove {name}"
 msgstr ""
@@ -4132,7 +4142,6 @@ msgstr ""
 #~ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/components/shared/multi-select.tsx
 msgid "+{hiddenCount} more"
 msgstr ""
 
@@ -4701,8 +4710,11 @@ msgid "Not found"
 msgstr ""
 
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products.tsx
+#: src/lib/components/shared/assigned-facet-values.tsx
 msgid "Facet values"
 msgstr "속성 값"
 
@@ -5293,6 +5305,7 @@ msgstr "이행 상태가 업데이트되었습니다"
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -8219,6 +8232,7 @@ msgid "Successfully updated facet value"
 msgstr "속성 값이 업데이트되었습니다"
 
 #: src/lib/components/shared/entity-assets.tsx
+#: src/lib/components/shared/entity-assets.tsx
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Add asset"
 msgstr "에셋 추가"
@@ -8484,8 +8498,8 @@ msgid "The token is used to specify the channel when making API requests."
 msgstr "토큰은 API 요청 시 채널을 지정하는 데 사용됩니다."
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
-msgid "No addresses found"
-msgstr "주소를 찾을 수 없습니다"
+#~ msgid "No addresses found"
+#~ msgstr "주소를 찾을 수 없습니다"
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Fulfillment ID"

@@ -4,12 +4,10 @@ import { usePriceFactor } from '@/vdb/components/shared/assign-to-channel-dialog
 import { AssignedChannels } from '@/vdb/components/shared/assigned-channels.js';
 import { AssignedFacetValues } from '@/vdb/components/shared/assigned-facet-values.js';
 import { ChannelAvailabilityFormField } from '@/vdb/components/shared/channel-availability.js';
-import { EntityAssets } from '@/vdb/components/shared/entity-assets.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
 import { TranslatableFormFieldWrapper } from '@/vdb/components/shared/translatable-form-field.js';
 import { Button } from '@/vdb/components/ui/button.js';
-import { Field } from '@/vdb/components/ui/field.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Label } from '@/vdb/components/ui/label.js';
 import { Switch } from '@/vdb/components/ui/switch.js';
@@ -45,6 +43,7 @@ import { Layers, Package, PlusIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Controller, type UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
+import { AssetsBlockAnchor, MainFormAssetsField } from '../components/main-form-assets.js';
 import { AddOptionGroupDialog } from './components/add-option-group-dialog.js';
 import { GenerateVariantsPanel } from './components/generate-variants-panel.js';
 import { ProductOptionGroupBadge } from './components/product-option-group-badge.js';
@@ -67,12 +66,12 @@ export const Route = createFileRoute('/_authenticated/_products/products_/$id')(
         pendingSkeleton: {
             pageId,
             blocks: [
-                { column: 'main', blockId: 'main-form', editor: true },
+                // The assets are in the main-form card, under the description.
+                { column: 'main', blockId: 'main-form', editor: true, media: true },
                 { column: 'main', blockId: 'custom-fields', content: 'custom-fields', entityType: 'Product' },
                 { column: 'main', blockId: 'product-variants-table', content: 'table' },
                 { column: 'side', blockId: 'option-groups', content: 'list', rows: 3, title: true },
-                { column: 'side', blockId: 'facet-values', content: 'list', rows: 4, title: true },
-                { column: 'side', blockId: 'assets', content: 'media', rows: 2, title: true },
+                { column: 'side', blockId: 'facet-values', content: 'field', title: true },
             ],
         },
     },
@@ -323,6 +322,12 @@ function ProductDetailPage() {
                         label={<Trans>Description</Trans>}
                         render={({ field }) => <RichTextInput {...field} />}
                     />
+                    <MainFormAssetsField
+                        assets={entity?.assets}
+                        featuredAsset={entity?.featuredAsset}
+                        form={form}
+                        className="mt-6"
+                    />
                 </PageBlock>
                 <CustomFieldsPageBlock column="main" entityType="Product" control={form.control} />
                 {entity && entity.variantList.totalItems > 0 && (
@@ -403,7 +408,7 @@ function ProductDetailPage() {
                         />
                     </PageBlock>
                 )}
-                <PageBlock column="side" blockId="facet-values" title={<Trans>Facet Values</Trans>}>
+                <PageBlock column="side" blockId="facet-values" title={<Trans>Facet values</Trans>}>
                     <FormFieldWrapper
                         control={form.control}
                         name="facetValueIds"
@@ -442,26 +447,7 @@ function ProductDetailPage() {
                     </PageBlock>
                 )}
 
-                <PageBlock column="side" blockId="assets" title={<Trans>Assets</Trans>}>
-                    <Field>
-                        <EntityAssets
-                            assets={entity?.assets}
-                            featuredAsset={entity?.featuredAsset}
-                            compact={true}
-                            value={form.getValues()}
-                            onChange={value => {
-                                form.setValue('featuredAssetId', value.featuredAssetId ?? undefined, {
-                                    shouldDirty: true,
-                                    shouldValidate: true,
-                                });
-                                form.setValue('assetIds', value.assetIds ?? [], {
-                                    shouldDirty: true,
-                                    shouldValidate: true,
-                                });
-                            }}
-                        />
-                    </Field>
-                </PageBlock>
+                <AssetsBlockAnchor column="side" blockId="assets" />
             </PageLayout>
         </Page>
     );

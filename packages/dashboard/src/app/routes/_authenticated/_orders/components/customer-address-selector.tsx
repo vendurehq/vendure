@@ -1,6 +1,7 @@
 import { AddressFormValues, CustomerAddressForm } from '@/vdb/components/shared/customer-address-form.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { Popover, PopoverContent, PopoverTrigger } from '@/vdb/components/ui/popover.js';
+import { LoadingState } from '@/vdb/components/ui/state-views.js';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/vdb/components/ui/tabs.js';
 import { api } from '@/vdb/graphql/api.js';
 import { type CreateAddressInput } from '@/vdb/graphql/common-operations.js';
@@ -151,14 +152,8 @@ export function CustomerAddressSelector({
                         <TabsContent value="existing">
                             <div className="space-y-2 mt-2">
                                 {isLoading ? (
-                                    <div className="text-sm text-muted-foreground">
-                                        <Trans>Loading addresses...</Trans>
-                                    </div>
-                                ) : addresses.length === 0 ? (
-                                    <div className="text-sm text-muted-foreground">
-                                        <Trans>No addresses found</Trans>
-                                    </div>
-                                ) : (
+                                    <LoadingState variant="spinner" label={<Trans>Loading addresses...</Trans>} />
+                                ) : addresses.length === 0 ? null : (
                                     <ChoiceCardGroup
                                         aria-label={t`Saved addresses`}
                                         value={selectedAddressId}

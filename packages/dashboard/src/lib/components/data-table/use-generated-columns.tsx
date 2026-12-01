@@ -42,14 +42,13 @@ import {
 import { Button } from '../ui/button.js';
 import { Checkbox } from '../ui/checkbox.js';
 import {
-    DropdownMenu,
-    DropdownMenuContent,
     DropdownMenuGroup,
     DropdownMenuItem,
     DropdownMenuLabel,
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '../ui/dropdown-menu.js';
+import { BulkActionMenu, BulkActionMenuContent } from './bulk-action-menu.js';
 import { DataTableBulkActionItem } from './data-table-bulk-action-item.js';
 import { DataTableColumnHeader } from './data-table-column-header.js';
 import { getRowLabel } from './row-label.js';
@@ -301,9 +300,9 @@ function getRowActions(
         enableHiding: false,
         cell: ({ row, table }) => {
             return (
-                <DropdownMenu>
+                <BulkActionMenu>
                     <RowActionsTrigger entity={row.original} />
-                    <DropdownMenuContent className="min-w-56">
+                    <BulkActionMenuContent className="min-w-56">
                         {hasRowActions && (
                             <DropdownMenuGroup>
                                 {rowActions.map((action, index) => (
@@ -346,8 +345,8 @@ function getRowActions(
                                 <DeleteMutationRowAction deleteMutation={deleteMutation} row={row} />
                             </DropdownMenuGroup>
                         )}
-                    </DropdownMenuContent>
-                </DropdownMenu>
+                    </BulkActionMenuContent>
+                </BulkActionMenu>
             );
         },
     };
@@ -457,7 +456,11 @@ function withDisplayComponentOverride(
 }
 
 function DefaultDisplayComponent({ value, fieldInfo }: { value: any; fieldInfo: FieldInfo }) {
-    // An empty cell stays blank.
+    // Before the empty check: without an image, the asset display draws its placeholder.
+    if (fieldInfo.type === 'Asset') {
+        return <DisplayComponent id="vendure:asset" value={value} />;
+    }
+    // Any other empty cell stays blank.
     if (value === null || value === undefined || value === '') {
         return null;
     }
@@ -476,9 +479,6 @@ function DefaultDisplayComponent({ value, fieldInfo }: { value: any; fieldInfo: 
     }
     if (fieldInfo.type === 'String' && !fieldInfo.list && IDENTIFIER_FIELD_NAMES.has(fieldInfo.name)) {
         return <IdentifierDisplay value={value} />;
-    }
-    if (fieldInfo.type === 'Asset') {
-        return <DisplayComponent id="vendure:asset" value={value} />;
     }
     if (value !== null && typeof value === 'object') {
         return <DisplayComponent id="vendure:json" value={value} />;
