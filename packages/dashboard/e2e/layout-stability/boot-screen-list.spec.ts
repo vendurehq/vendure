@@ -2,15 +2,16 @@ import { expect, type Page, type Route, test } from '@playwright/test';
 
 /**
  * A reload of a list draws three screens while the Admin API is slow: the boot screen of
- * index.html, the list page with its loading rows, and the loaded list. The rows, the column-name
- * row and the footer keep their place and size across the three. The test holds the requests, so
- * each screen shows however fast the machine is. See ../README.md#layout-stability.
+ * index.html, the list page with its loading rows, and the loaded list. The boot screen draws only
+ * the list card's frame and toolbar strip, which are the same on every list, so nothing it drew
+ * moves when the page takes over. The test holds the requests, so each screen shows however fast
+ * the machine is. See ../README.md#layout-stability.
  */
 
 const ADMIN_API = /\/admin-api(\?|$)/;
 
 type Box = { x: number; y: number; width: number; height: number };
-type Frame = { rows: Box[]; head: Box; footer: Box; columns: number; search: Box; actions: Box };
+type Frame = { card: Box; toolbarBottom: number };
 
 /**
  * Holds every Admin API request until `releaseAll`, then only those named `list` until
@@ -47,106 +48,82 @@ async function holdRequests(page: Page, list: string) {
     };
 }
 
-/** The first three rows, the column-name row and the footer of the boot screen's list. */
+/** The boot screen's list card and the bottom of its toolbar strip. */
 function bootFrame(page: Page): Promise<Frame> {
     return page.evaluate(() => {
-        const box = (element: Element | null) => {
-            const { x, y, width, height } = element!.getBoundingClientRect();
-            return { x, y, width, height };
-        };
-        const list = document.querySelector('#boot-splash .boot-list')!;
-        return {
-            rows: Array.from(list.querySelectorAll('.boot-row:not(.boot-row-head, .boot-footer)'))
-                .slice(0, 3)
-                .map(box),
-            head: box(list.querySelector('.boot-row-head')),
-            footer: box(list.querySelector('.boot-footer')),
-            // One block per column name.
-            columns: list.querySelectorAll('.boot-row-head > .boot-bone').length,
-            search: box(list.querySelector('.boot-toolbar > .boot-input')),
-            actions: box(list.querySelector('.boot-toolbar > .boot-button')),
-        };
+        const card = document.querySelector('#boot-splash .boot-list')!.getBoundingClientRect();
+        const toolbar = document.querySelector('#boot-splash .boot-toolbar')!.getBoundingClientRect();
+        return { card: card.toJSON(), toolbarBottom: toolbar.bottom };
     });
 }
 
-/** The same boxes of the page's list. */
+/** The page's list card and the bottom of its toolbar: the top of the column-name row. */
 function pageFrame(page: Page): Promise<Frame> {
     return page.evaluate(() => {
-        const box = (element: Element | null) => {
-            const { x, y, width, height } = element!.getBoundingClientRect();
-            return { x, y, width, height };
-        };
         const card = document.querySelector('[data-slot="app-shell-main"] [data-slot="data-table"]')!;
         return {
-            rows: Array.from(card.querySelectorAll('tbody > tr')).slice(0, 3).map(box),
-            head: box(card.querySelector('thead > tr')),
-            footer: box(card.querySelector('[data-slot="card-footer"]')),
-            columns: Array.from(card.querySelectorAll('thead th')).filter(th => th.textContent?.trim())
-                .length,
-            search: box(card.querySelector('[data-slot="card-header"] [data-slot="input"]')),
-            actions: box(card.querySelector('[data-slot="card-header"] [data-slot="button-group"]')),
+            card: card.getBoundingClientRect().toJSON(),
+            toolbarBottom: card.querySelector('thead > tr')!.getBoundingClientRect().top,
         };
     });
 }
 
-/** Two boxes are within `px` of each other on every side. */
-function expectNear(actual: Box, expected: Box, px: number, what: string) {
-    for (const key of ['x', 'y', 'width', 'height'] as const) {
-        expect(Math.abs(actual[key] - expected[key]), `${what} ${key}`).toBeLessThanOrEqual(px);
+/** The boot card keeps its place and width, and the toolbar strip ends where the page's toolbar ends. */
+function expectSameFrame(boot: Frame, page: Frame, what: string) {
+    // The boot card is 1px wider than the page's card.
+    for (const key of ['x', 'y', 'width'] as const) {
+        expect(Math.abs(boot.card[key] - page.card[key]), `${what} card ${key}`).toBeLessThanOrEqual(1.5);
     }
+    expect(Math.abs(boot.toolbarBottom - page.toolbarBottom), `${what} toolbar bottom`).toBeLessThanOrEqual(
+        0.5,
+    );
 }
 
-/** The vertical place and size of each box: the axis that moves when rows change height. */
-function vertical(frame: Frame) {
-    const v = (b: Box) => ({ y: Math.round(b.y), height: Math.round(b.height) });
-    return { rows: frame.rows.map(v), head: v(frame.head), footer: Math.round(frame.footer.y) };
-}
+const lists = [
+    { path: '/products', query: 'ProductList', rowHeight: 66 },
+    { path: '/product-variants', query: 'ProductVariantList', rowHeight: 66 },
+    { path: '/customers', query: 'GetCustomerList', rowHeight: 48 },
+];
 
 test.describe('Boot screen of a list at 1440', () => {
     test.use({ viewport: { width: 1440, height: 900 } });
 
-    // OSS-1777 — the boot screen drew 48px rows where the Product list draws 66px rows, so the rows
-    // and the footer moved when the app took over
-    test('a reload of the Product list keeps its rows and footer from the boot screen to the loaded list', async ({
-        page,
-    }) => {
-        // The visit before the reload: the page stores the shape of its list.
-        await page.goto('/products');
-        const card = page.locator('[data-slot="app-shell-main"] [data-slot="data-table"]');
-        await expect(card.locator('tbody > tr')).toHaveCount(10);
-        await expect(card.locator('[data-slot="data-table-skeleton-line"]')).toHaveCount(0);
+    for (const list of lists) {
+        // OSS-1777 — the boot screen drew 48px rows and a footer where the page draws 66px rows, so the
+        // rows and the footer moved when the app took over
+        test(`a reload of ${list.path} moves nothing the boot screen drew`, async ({ page }) => {
+            await page.goto(list.path);
+            const card = page.locator('[data-slot="app-shell-main"] [data-slot="data-table"]');
+            await expect(card.locator('[data-slot="data-table-skeleton-line"]')).toHaveCount(0);
+            await expect(card.locator('tbody > tr').first()).toBeVisible();
 
-        const held = await holdRequests(page, 'ProductList');
-        await page.reload({ waitUntil: 'commit' });
+            const held = await holdRequests(page, list.query);
+            await page.reload({ waitUntil: 'commit' });
 
-        // 1. The boot screen, while the app waits for its first requests.
-        // The rows fill in once the parser reaches the script after the list.
-        await expect(
-            page.locator('#boot-splash .boot-list .boot-row:not(.boot-row-head, .boot-footer)').first(),
-        ).toBeVisible();
-        const boot = await bootFrame(page);
-        expect(boot.rows).toHaveLength(3);
+            // 1. The boot screen, while the app waits for its first requests.
+            await expect(page.locator('#boot-splash .boot-list')).toBeVisible();
+            // No column names, rows or footer: their place depends on the list.
+            await expect(page.locator('#boot-splash .boot-list > *')).toHaveCount(1);
+            const boot = await bootFrame(page);
 
-        // 2. The list page with its loading rows, while the list query waits.
-        held.releaseAll();
-        await expect(page.locator('#boot-splash')).toHaveCount(0);
-        await expect(card.locator('[data-slot="data-table-skeleton-line"]').first()).toBeVisible();
-        const skeleton = await pageFrame(page);
+            // 2. The list page with its loading rows, while the list query waits.
+            held.releaseAll();
+            await expect(page.locator('#boot-splash')).toHaveCount(0);
+            await expect(card.locator('[data-slot="data-table-skeleton-line"]').first()).toBeVisible();
+            const skeleton = await pageFrame(page);
 
-        // 3. The loaded list.
-        held.releaseList();
-        await expect(card.locator('[data-slot="data-table-skeleton-line"]')).toHaveCount(0);
-        await expect(card.locator('tbody > tr')).toHaveCount(10);
-        const loaded = await pageFrame(page);
+            // 3. The loaded list.
+            held.releaseList();
+            await expect(card.locator('[data-slot="data-table-skeleton-line"]')).toHaveCount(0);
+            const loaded = await pageFrame(page);
+            const rowHeight = await card
+                .locator('tbody > tr')
+                .first()
+                .evaluate(row => Math.round(row.getBoundingClientRect().height));
 
-        expect(vertical(boot)).toEqual(vertical(skeleton));
-        expect(vertical(skeleton)).toEqual(vertical(loaded));
-        expect(boot.columns).toBe(skeleton.columns);
-        // The boot card is 1px wider than the page's card, so the end-aligned toolbar moves by 1px.
-        expectNear(boot.search, skeleton.search, 1.5, 'search field');
-        expectNear(boot.actions, skeleton.actions, 1.5, 'filter buttons');
-        for (const frame of [boot, skeleton, loaded]) {
-            expect(frame.rows.map(row => Math.round(row.height))).toEqual([66, 66, 66]);
-        }
-    });
+            expectSameFrame(boot, skeleton, 'skeleton');
+            expectSameFrame(boot, loaded, 'loaded');
+            expect(rowHeight).toBe(list.rowHeight);
+        });
+    }
 });
