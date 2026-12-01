@@ -801,7 +801,6 @@ msgstr "प्रशासकहरू"
 msgid "Start free trial"
 msgstr ""
 
-#: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/providers/format-messages.ts
 #: src/lib/providers/format-messages.ts
@@ -1356,8 +1355,8 @@ msgid "Failed to create collection"
 msgstr "संग्रह सिर्जना गर्न असफल"
 
 #: src/lib/components/data-table/data-table-pagination.tsx
-msgid "Go to first page"
-msgstr "पहिलो पृष्ठमा जानुहोस्"
+#~ msgid "Go to first page"
+#~ msgstr "पहिलो पृष्ठमा जानुहोस्"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "Copy API key"
@@ -2437,8 +2436,8 @@ msgid "A variant with these options already exists: {0} ({1})"
 msgstr ""
 
 #: src/lib/components/data-table/data-table-pagination.tsx
-msgid "Go to last page"
-msgstr "अन्तिम पृष्ठमा जानुहोस्"
+#~ msgid "Go to last page"
+#~ msgstr "अन्तिम पृष्ठमा जानुहोस्"
 
 #: src/lib/components/shared/rich-text-editor/table-grid-picker.tsx
 msgid "Insert {row} by {col} table"
@@ -7139,7 +7138,6 @@ msgstr "स्टक स्थानहरू"
 msgid "Failed to update variant"
 msgstr "भेरियन्ट अद्यावधिक गर्न असफल भयो"
 
-#: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/providers/format-messages.ts
 #: src/lib/providers/format-messages.ts
