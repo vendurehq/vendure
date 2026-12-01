@@ -5,6 +5,7 @@ import { api } from '@/vdb/graphql/api.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
 import { useGroupedPermissions } from '@/vdb/hooks/use-grouped-permissions.js';
 import { cn } from '@/vdb/lib/utils.js';
+import { isSuperAdminRole } from '@/vdb/utils/is-super-admin-role.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import { Check, Minus } from 'lucide-react';
@@ -57,8 +58,13 @@ export function RolePermissionsDisplay({ value = [] }: Readonly<RolePermissionsD
 
     const roles = data?.roles.items ?? [];
 
-    const grantingRoles = (permissionName: string) =>
-        roles.filter(role => role.permissions.includes(permissionName as any));
+    // The SuperAdmin Role does not list its permissions: the server grants it every assignable one.
+    const grantingRoles = (permission: { name: string; assignable: boolean }) =>
+        roles.filter(
+            role =>
+                (permission.assignable && isSuperAdminRole(role)) ||
+                role.permissions.includes(permission.name as any),
+        );
 
     if (!roles.length) return null;
 
@@ -87,13 +93,16 @@ export function RolePermissionsDisplay({ value = [] }: Readonly<RolePermissionsD
         .map(group => ({
             label: group.label,
             permissions: sortCrud(group.permissions)
-                .map(permission => ({ ...permission, granted: grantingRoles(permission.name).length > 0 }))
+                .map(permission => ({ ...permission, granted: grantingRoles(permission).length > 0 }))
                 .filter(permission => showAll || permission.granted),
         }))
         .filter(row => row.permissions.length > 0);
     const hasGranted = rows.some(row => row.permissions.some(permission => permission.granted));
 
-    const permissionTooltip = (permission: { name: string; description: string }, granted: boolean) => (
+    const permissionTooltip = (
+        permission: { name: string; description: string; assignable: boolean },
+        granted: boolean,
+    ) => (
         <TooltipContent side="top" className="max-w-[250px]">
             <div className="text-xs">
                 <div className="font-medium">{i18n.t(permission.name)}</div>
@@ -102,7 +111,7 @@ export function RolePermissionsDisplay({ value = [] }: Readonly<RolePermissionsD
                     <div className="text-accent-foreground/70 mt-1">
                         <Trans>
                             Granted by{' '}
-                            {grantingRoles(permission.name)
+                            {grantingRoles(permission)
                                 .map(role => role.description || role.code)
                                 .join(', ')}
                         </Trans>
