@@ -617,10 +617,10 @@ export function PaginatedListDataTable<
     const effectiveColumnVisibility = { ...columnVisibility, ...liveColumnVisibility };
     // Column widths come from the column definitions, not from the rows, so the columns
     // keep their place when the rows replace the skeleton and on every page.
+    // By value: the visibility object is new on every render.
     const visibilityKey = JSON.stringify(effectiveColumnVisibility);
     const columns = React.useMemo(
-        () => sizeListColumns(generatedColumns, effectiveColumnVisibility),
-        // eslint-disable-next-line react-hooks/exhaustive-deps -- the visibility by value
+        () => sizeListColumns(generatedColumns, JSON.parse(visibilityKey) as VisibilityState),
         [generatedColumns, visibilityKey],
     );
     const listSkeletons = React.useMemo(
