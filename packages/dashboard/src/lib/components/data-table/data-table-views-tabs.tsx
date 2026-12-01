@@ -5,7 +5,6 @@ import { ChevronDown, MoreHorizontal } from 'lucide-react';
 import React, { useState } from 'react';
 import { useSavedViews } from '../../hooks/use-saved-views.js';
 import { SavedView } from '../../types/saved-views.js';
-import { ColumnConfig } from './data-table-context.js';
 import { findMatchingSavedView } from '../../utils/saved-views-utils.js';
 import { Button } from '../ui/button.js';
 import { Chip } from '../ui/chip.js';
@@ -16,6 +15,7 @@ import {
     DropdownMenuTrigger,
 } from '../ui/dropdown-menu.js';
 import { Tabs, TabsList, TabsTrigger } from '../ui/tabs.js';
+import { ColumnConfig } from './data-table-context.js';
 import { GlobalViewsSheet } from './global-views-sheet.js';
 import { SaveViewDialog } from './save-view-dialog.js';
 import { UserViewsSheet } from './user-views-sheet.js';
@@ -132,13 +132,7 @@ export const DataTableViewsTabs: React.FC = () => {
             )}
             <DropdownMenu>
                 <DropdownMenuTrigger
-                    render={
-                        <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={t`View options`}
-                        />
-                    }
+                    render={<Button variant="ghost" size="icon-sm" aria-label={t`View options`} />}
                 >
                     <MoreHorizontal />
                 </DropdownMenuTrigger>
@@ -160,7 +154,9 @@ export const DataTableViewsTabs: React.FC = () => {
                 searchTerm={searchTerm}
             />
             <UserViewsSheet open={userSheetOpen} onOpenChange={setUserSheetOpen} />
-            {canManageGlobalViews && <GlobalViewsSheet open={globalSheetOpen} onOpenChange={setGlobalSheetOpen} />}
+            {canManageGlobalViews && (
+                <GlobalViewsSheet open={globalSheetOpen} onOpenChange={setGlobalSheetOpen} />
+            )}
         </div>
     );
 };
