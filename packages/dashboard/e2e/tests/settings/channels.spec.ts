@@ -33,6 +33,8 @@ test.describe('Channels CRUD', () => {
         await lp.goto();
         await lp.expectLoaded();
         await lp.search('e2e-test-channel');
+        // search() returns on any API response: wait until the list shows the search result.
+        await expect(lp.getRows()).toHaveCount(1);
         return lp;
     };
 
@@ -440,16 +442,6 @@ test.describe('Channel required-field validation', () => {
             pathPrefix: '/channels/',
             newTitle: 'New channel',
         });
-
-    // Specs that run alongside this one add channels (administrators.spec.ts adds 14), which push
-    // the test channel off the first page of the list. Search for it instead.
-    const openListAtTestChannel = async (page: Page) => {
-        const lp = listPage(page);
-        await lp.goto();
-        await lp.expectLoaded();
-        await lp.search('e2e-test-channel');
-        return lp;
-    };
 
     // Select popups are portalled to the document, and several of them are mounted at once on
     // this form, so scope option queries to the one that is actually open.
