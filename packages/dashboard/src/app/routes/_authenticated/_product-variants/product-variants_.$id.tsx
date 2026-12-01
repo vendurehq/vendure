@@ -910,7 +910,7 @@ function ProductVariantDetailPage() {
                                             <TableHead className="w-24 text-end">
                                                 <Trans>Saleable</Trans>
                                             </TableHead>
-                                            <TableHead className="w-60">
+                                            <TableHead>
                                                 <Trans>Tracking</Trans>
                                             </TableHead>
                                         </TableRow>
@@ -993,36 +993,41 @@ function ProductVariantDetailPage() {
                                                             name={`stockLevels.${index}.trackInventory`}
                                                             renderFormControl={false}
                                                             render={({ field }) => (
-                                                                <Select
-                                                                    items={{
-                                                                        INHERIT: inheritStockLevelLabel,
-                                                                        TRUE: t`Track`,
-                                                                        FALSE: t`Do not track`,
-                                                                    }}
-                                                                    onValueChange={val => {
-                                                                        if (val) {
-                                                                            field.onChange(val);
-                                                                        }
-                                                                    }}
-                                                                    value={field.value ?? 'INHERIT'}
-                                                                >
-                                                                    <SelectTrigger
-                                                                        aria-label={t`Tracking at ${stockLocationName}`}
+                                                                // A fixed width, so the columns do not move when the inherited value
+                                                                // loads. The wrapper keeps the Field from stretching the select.
+                                                                <div>
+                                                                    <Select
+                                                                        items={{
+                                                                            INHERIT: inheritStockLevelLabel,
+                                                                            TRUE: t`Track`,
+                                                                            FALSE: t`Do not track`,
+                                                                        }}
+                                                                        onValueChange={val => {
+                                                                            if (val) {
+                                                                                field.onChange(val);
+                                                                            }
+                                                                        }}
+                                                                        value={field.value ?? 'INHERIT'}
                                                                     >
-                                                                        <SelectValue />
-                                                                    </SelectTrigger>
-                                                                    <SelectContent>
-                                                                        <SelectItem value="INHERIT">
-                                                                            {inheritStockLevelLabel}
-                                                                        </SelectItem>
-                                                                        <SelectItem value="TRUE">
-                                                                            <Trans>Track</Trans>
-                                                                        </SelectItem>
-                                                                        <SelectItem value="FALSE">
-                                                                            <Trans>Do not track</Trans>
-                                                                        </SelectItem>
-                                                                    </SelectContent>
-                                                                </Select>
+                                                                        <SelectTrigger
+                                                                            className="w-56"
+                                                                            aria-label={t`Tracking at ${stockLocationName}`}
+                                                                        >
+                                                                            <SelectValue />
+                                                                        </SelectTrigger>
+                                                                        <SelectContent>
+                                                                            <SelectItem value="INHERIT">
+                                                                                {inheritStockLevelLabel}
+                                                                            </SelectItem>
+                                                                            <SelectItem value="TRUE">
+                                                                                <Trans>Track</Trans>
+                                                                            </SelectItem>
+                                                                            <SelectItem value="FALSE">
+                                                                                <Trans>Do not track</Trans>
+                                                                            </SelectItem>
+                                                                        </SelectContent>
+                                                                    </Select>
+                                                                </div>
                                                             )}
                                                         />
                                                     </TableCell>
