@@ -693,6 +693,10 @@ msgstr "मिति र समय खाली गर्नुहोस्"
 msgid "Successfully removed {successCount} option groups from channel"
 msgstr "च्यानलबाट {successCount} विकल्प समूहहरू सफलतापूर्वक हटाइयो"
 
+#: src/lib/providers/format-messages.ts
+msgid "breadcrumb"
+msgstr "ब्रेडक्रम्ब"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "Shipping method is not eligible for this order"
 msgstr "यो ढुवानी विधि यो अर्डरको लागि योग्य छैन"
@@ -874,6 +878,10 @@ msgstr "भुक्तानी विधिहरू खोज्नुहो�
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Rebuild index"
 msgstr ""
+
+#: src/lib/providers/format-messages.ts
+msgid "{count} more"
+msgstr "{count} थप"
 
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
 msgid "Edit option group {name}"
@@ -4218,7 +4226,6 @@ msgstr ""
 #~ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/providers/format-messages.ts
 msgid "+{hiddenCount} more"
 msgstr "+{hiddenCount} थप"
 
@@ -4313,10 +4320,6 @@ msgstr "क्रमबद्ध सूची"
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 msgid "Add customer"
 msgstr "ग्राहक थप्नुहोस्"
-
-#: src/lib/providers/format-messages.ts
-msgid "Breadcrumb"
-msgstr "ब्रेडक्रम्ब"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
@@ -5962,6 +5965,10 @@ msgstr "भुक्तानी सम्पन्न"
 #: src/i18n/common-strings.ts
 msgid "orderState.Shipped"
 msgstr "पठाइएको"
+
+#: src/lib/providers/format-messages.ts
+msgid "pagination"
+msgstr "पृष्ठाङ्कन"
 
 #: src/lib/components/shared/form-error-summary.tsx
 msgid "This cannot be saved until the following are fixed:"
@@ -8334,7 +8341,6 @@ msgstr "च्यानलबाट विशेषता हटाउन अस
 #~ msgstr "लिङ्क सेट गर्नुहोस्"
 
 #: src/lib/components/data-table/data-table.tsx
-#: src/lib/providers/format-messages.ts
 #: src/lib/providers/format-messages.ts
 msgid "Pagination"
 msgstr "पृष्ठाङ्कन"

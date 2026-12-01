@@ -693,6 +693,10 @@ msgstr "נקה תאריך ושעה"
 msgid "Successfully removed {successCount} option groups from channel"
 msgstr "{successCount} קבוצות אפשרויות הוסרו בהצלחה מהערוץ"
 
+#: src/lib/providers/format-messages.ts
+msgid "breadcrumb"
+msgstr "פירורי לחם"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "Shipping method is not eligible for this order"
 msgstr "שיטת המשלוח אינה זכאית להזמנה זו"
@@ -874,6 +878,10 @@ msgstr "חפש אמצעי תשלום..."
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Rebuild index"
 msgstr ""
+
+#: src/lib/providers/format-messages.ts
+msgid "{count} more"
+msgstr "{count} נוספים"
 
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
 msgid "Edit option group {name}"
@@ -4218,7 +4226,6 @@ msgstr ""
 #~ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/providers/format-messages.ts
 msgid "+{hiddenCount} more"
 msgstr "+{hiddenCount} נוספים"
 
@@ -4313,10 +4320,6 @@ msgstr "רשימה ממוספרת"
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 msgid "Add customer"
 msgstr "הוסף לקוח"
-
-#: src/lib/providers/format-messages.ts
-msgid "Breadcrumb"
-msgstr "פירורי לחם"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
@@ -5962,6 +5965,10 @@ msgstr "התשלום סולק"
 #: src/i18n/common-strings.ts
 msgid "orderState.Shipped"
 msgstr "נשלח"
+
+#: src/lib/providers/format-messages.ts
+msgid "pagination"
+msgstr "עימוד"
 
 #: src/lib/components/shared/form-error-summary.tsx
 msgid "This cannot be saved until the following are fixed:"
@@ -8334,7 +8341,6 @@ msgstr "הסרת המאפיין מהערוץ נכשלה: {message}"
 #~ msgstr "הגדר קישור"
 
 #: src/lib/components/data-table/data-table.tsx
-#: src/lib/providers/format-messages.ts
 #: src/lib/providers/format-messages.ts
 msgid "Pagination"
 msgstr "עימוד"

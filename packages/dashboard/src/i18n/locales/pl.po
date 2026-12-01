@@ -693,6 +693,10 @@ msgstr "Wyczyść datę i godzinę"
 msgid "Successfully removed {successCount} option groups from channel"
 msgstr "Pomyślnie usunięto {successCount} grup opcji z kanału"
 
+#: src/lib/providers/format-messages.ts
+msgid "breadcrumb"
+msgstr "Ścieżka nawigacji"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "Shipping method is not eligible for this order"
 msgstr "Metoda wysyłki nie kwalifikuje się do tego zamówienia"
@@ -874,6 +878,10 @@ msgstr "Szukaj metod płatności..."
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Rebuild index"
 msgstr ""
+
+#: src/lib/providers/format-messages.ts
+msgid "{count} more"
+msgstr "{count} więcej"
 
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
 msgid "Edit option group {name}"
@@ -4218,7 +4226,6 @@ msgstr ""
 #~ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/providers/format-messages.ts
 msgid "+{hiddenCount} more"
 msgstr "+{hiddenCount} więcej"
 
@@ -4313,10 +4320,6 @@ msgstr "Lista numerowana"
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 msgid "Add customer"
 msgstr "Dodaj klienta"
-
-#: src/lib/providers/format-messages.ts
-msgid "Breadcrumb"
-msgstr "Ścieżka nawigacji"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
@@ -5962,6 +5965,10 @@ msgstr "Płatność rozliczona"
 #: src/i18n/common-strings.ts
 msgid "orderState.Shipped"
 msgstr "Wysłane"
+
+#: src/lib/providers/format-messages.ts
+msgid "pagination"
+msgstr "Paginacja"
 
 #: src/lib/components/shared/form-error-summary.tsx
 msgid "This cannot be saved until the following are fixed:"
@@ -8334,7 +8341,6 @@ msgstr "Nie udało się usunąć aspektu z kanału: {message}"
 #~ msgstr "Ustaw link"
 
 #: src/lib/components/data-table/data-table.tsx
-#: src/lib/providers/format-messages.ts
 #: src/lib/providers/format-messages.ts
 msgid "Pagination"
 msgstr "Paginacja"

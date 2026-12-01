@@ -693,6 +693,10 @@ msgstr "Datum und Uhrzeit leeren"
 msgid "Successfully removed {successCount} option groups from channel"
 msgstr "{successCount} Optionsgruppen erfolgreich aus dem Kanal entfernt"
 
+#: src/lib/providers/format-messages.ts
+msgid "breadcrumb"
+msgstr "Brotkrumen-Navigation"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "Shipping method is not eligible for this order"
 msgstr "Versandmethode ist für diese Bestellung nicht berechtigt"
@@ -874,6 +878,10 @@ msgstr "Zahlungsmethoden suchen..."
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Rebuild index"
 msgstr ""
+
+#: src/lib/providers/format-messages.ts
+msgid "{count} more"
+msgstr "{count} weitere"
 
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
 msgid "Edit option group {name}"
@@ -4218,7 +4226,6 @@ msgstr ""
 #~ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/providers/format-messages.ts
 msgid "+{hiddenCount} more"
 msgstr "+{hiddenCount} weitere"
 
@@ -4313,10 +4320,6 @@ msgstr "Nummerierte Liste"
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 msgid "Add customer"
 msgstr "Kunde hinzufügen"
-
-#: src/lib/providers/format-messages.ts
-msgid "Breadcrumb"
-msgstr "Brotkrumen-Navigation"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
@@ -5962,6 +5965,10 @@ msgstr "Zahlung abgewickelt"
 #: src/i18n/common-strings.ts
 msgid "orderState.Shipped"
 msgstr "Versandt"
+
+#: src/lib/providers/format-messages.ts
+msgid "pagination"
+msgstr "Seitennummerierung"
 
 #: src/lib/components/shared/form-error-summary.tsx
 msgid "This cannot be saved until the following are fixed:"
@@ -8334,7 +8341,6 @@ msgstr "Fehler beim Entfernen der Facette aus dem Kanal: {message}"
 #~ msgstr "Link setzen"
 
 #: src/lib/components/data-table/data-table.tsx
-#: src/lib/providers/format-messages.ts
 #: src/lib/providers/format-messages.ts
 msgid "Pagination"
 msgstr "Seitennummerierung"

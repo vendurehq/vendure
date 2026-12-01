@@ -693,6 +693,10 @@ msgstr "日時をクリア"
 msgid "Successfully removed {successCount} option groups from channel"
 msgstr "チャネルから {successCount} 件のオプショングループを削除しました"
 
+#: src/lib/providers/format-messages.ts
+msgid "breadcrumb"
+msgstr "パンくずリスト"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "Shipping method is not eligible for this order"
 msgstr "この配送方法はこの注文に適格ではありません"
@@ -874,6 +878,10 @@ msgstr "支払い方法を検索..."
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Rebuild index"
 msgstr ""
+
+#: src/lib/providers/format-messages.ts
+msgid "{count} more"
+msgstr "他 {count} 件"
 
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
 msgid "Edit option group {name}"
@@ -4218,7 +4226,6 @@ msgstr ""
 #~ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/providers/format-messages.ts
 msgid "+{hiddenCount} more"
 msgstr "他 {hiddenCount} 件"
 
@@ -4313,10 +4320,6 @@ msgstr "番号付きリスト"
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 msgid "Add customer"
 msgstr "顧客を追加"
-
-#: src/lib/providers/format-messages.ts
-msgid "Breadcrumb"
-msgstr "パンくずリスト"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
@@ -5962,6 +5965,10 @@ msgstr "支払い完了"
 #: src/i18n/common-strings.ts
 msgid "orderState.Shipped"
 msgstr "発送済み"
+
+#: src/lib/providers/format-messages.ts
+msgid "pagination"
+msgstr "ページネーション"
 
 #: src/lib/components/shared/form-error-summary.tsx
 msgid "This cannot be saved until the following are fixed:"
@@ -8334,7 +8341,6 @@ msgstr "チャネルからのファセットの削除に失敗しました：{me
 #~ msgstr "リンクを設定"
 
 #: src/lib/components/data-table/data-table.tsx
-#: src/lib/providers/format-messages.ts
 #: src/lib/providers/format-messages.ts
 msgid "Pagination"
 msgstr "ページネーション"

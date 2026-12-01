@@ -693,6 +693,10 @@ msgstr "Clear date and time"
 msgid "Successfully removed {successCount} option groups from channel"
 msgstr "Successfully removed {successCount} option groups from channel"
 
+#: src/lib/providers/format-messages.ts
+msgid "breadcrumb"
+msgstr "breadcrumb"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "Shipping method is not eligible for this order"
 msgstr "Shipping method is not eligible for this order"
@@ -874,6 +878,10 @@ msgstr "Search payment methods..."
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Rebuild index"
 msgstr "Rebuild index"
+
+#: src/lib/providers/format-messages.ts
+msgid "{count} more"
+msgstr "{count} more"
 
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
 msgid "Edit option group {name}"
@@ -4218,7 +4226,6 @@ msgstr "Edit channel"
 #~ msgstr "Notifications"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/providers/format-messages.ts
 msgid "+{hiddenCount} more"
 msgstr "+{hiddenCount} more"
 
@@ -4313,10 +4320,6 @@ msgstr "Ordered list"
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 msgid "Add customer"
 msgstr "Add customer"
-
-#: src/lib/providers/format-messages.ts
-msgid "Breadcrumb"
-msgstr "Breadcrumb"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
@@ -5962,6 +5965,10 @@ msgstr "Payment settled"
 #: src/i18n/common-strings.ts
 msgid "orderState.Shipped"
 msgstr "Shipped"
+
+#: src/lib/providers/format-messages.ts
+msgid "pagination"
+msgstr "pagination"
 
 #: src/lib/components/shared/form-error-summary.tsx
 msgid "This cannot be saved until the following are fixed:"
@@ -8334,7 +8341,6 @@ msgstr "Failed to remove facet from channel: {message}"
 #~ msgstr "Set link"
 
 #: src/lib/components/data-table/data-table.tsx
-#: src/lib/providers/format-messages.ts
 #: src/lib/providers/format-messages.ts
 msgid "Pagination"
 msgstr "Pagination"

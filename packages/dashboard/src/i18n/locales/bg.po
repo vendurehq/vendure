@@ -699,6 +699,10 @@ msgstr "Изчистване на датата и часа"
 msgid "Successfully removed {successCount} option groups from channel"
 msgstr "Успешно премахнати {successCount} групи опции от канала"
 
+#: src/lib/providers/format-messages.ts
+msgid "breadcrumb"
+msgstr "Навигационна пътека"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "Shipping method is not eligible for this order"
 msgstr "Методът на доставка не отговаря на условията за тази поръчка"
@@ -880,6 +884,10 @@ msgstr "Търсете начини на плащане..."
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Rebuild index"
 msgstr ""
+
+#: src/lib/providers/format-messages.ts
+msgid "{count} more"
+msgstr "Още {count}"
 
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
 msgid "Edit option group {name}"
@@ -4238,7 +4246,6 @@ msgstr ""
 #~ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/providers/format-messages.ts
 msgid "+{hiddenCount} more"
 msgstr "Още {hiddenCount}"
 
@@ -4333,10 +4340,6 @@ msgstr "Номериран списък"
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 msgid "Add customer"
 msgstr "Добавете клиент"
-
-#: src/lib/providers/format-messages.ts
-msgid "Breadcrumb"
-msgstr "Навигационна пътека"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
@@ -5982,6 +5985,10 @@ msgstr "Плащането е приключено"
 #: src/i18n/common-strings.ts
 msgid "orderState.Shipped"
 msgstr "Изпратена"
+
+#: src/lib/providers/format-messages.ts
+msgid "pagination"
+msgstr "Странициране"
 
 #: src/lib/components/shared/form-error-summary.tsx
 msgid "This cannot be saved until the following are fixed:"
@@ -8366,7 +8373,6 @@ msgstr "Неуспешно премахване на атрибут от кан�
 #~ msgstr "Задайте връзка"
 
 #: src/lib/components/data-table/data-table.tsx
-#: src/lib/providers/format-messages.ts
 #: src/lib/providers/format-messages.ts
 msgid "Pagination"
 msgstr "Странициране"

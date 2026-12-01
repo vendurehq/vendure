@@ -693,6 +693,10 @@ msgstr "مسح التاريخ والوقت"
 msgid "Successfully removed {successCount} option groups from channel"
 msgstr "تمت إزالة {successCount} مجموعة خيارات من القناة بنجاح"
 
+#: src/lib/providers/format-messages.ts
+msgid "breadcrumb"
+msgstr "مسار التنقل"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "Shipping method is not eligible for this order"
 msgstr "طريقة الشحن غير مؤهلة لهذا الطلب"
@@ -874,6 +878,10 @@ msgstr "بحث في طرق الدفع..."
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Rebuild index"
 msgstr ""
+
+#: src/lib/providers/format-messages.ts
+msgid "{count} more"
+msgstr "{count} أخرى"
 
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
 msgid "Edit option group {name}"
@@ -4218,7 +4226,6 @@ msgstr ""
 #~ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/providers/format-messages.ts
 msgid "+{hiddenCount} more"
 msgstr "+{hiddenCount} أخرى"
 
@@ -4313,10 +4320,6 @@ msgstr "قائمة مرتبة"
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 msgid "Add customer"
 msgstr "إضافة عميل"
-
-#: src/lib/providers/format-messages.ts
-msgid "Breadcrumb"
-msgstr "مسار التنقل"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
@@ -5962,6 +5965,10 @@ msgstr "تم تسوية الدفع"
 #: src/i18n/common-strings.ts
 msgid "orderState.Shipped"
 msgstr "تم الشحن"
+
+#: src/lib/providers/format-messages.ts
+msgid "pagination"
+msgstr "ترقيم الصفحات"
 
 #: src/lib/components/shared/form-error-summary.tsx
 msgid "This cannot be saved until the following are fixed:"
@@ -8334,7 +8341,6 @@ msgstr "فشل إزالة الخاصية من القناة: {message}"
 #~ msgstr "تعيين الرابط"
 
 #: src/lib/components/data-table/data-table.tsx
-#: src/lib/providers/format-messages.ts
 #: src/lib/providers/format-messages.ts
 msgid "Pagination"
 msgstr "ترقيم الصفحات"

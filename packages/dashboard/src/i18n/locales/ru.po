@@ -693,6 +693,10 @@ msgstr "Очистить дату и время"
 msgid "Successfully removed {successCount} option groups from channel"
 msgstr "Успешно удалено {successCount} групп опций из канала"
 
+#: src/lib/providers/format-messages.ts
+msgid "breadcrumb"
+msgstr "Навигационная цепочка"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "Shipping method is not eligible for this order"
 msgstr "Способ доставки не подходит для этого заказа"
@@ -874,6 +878,10 @@ msgstr "Поиск способов оплаты..."
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Rebuild index"
 msgstr ""
+
+#: src/lib/providers/format-messages.ts
+msgid "{count} more"
+msgstr "Ещё {count}"
 
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
 msgid "Edit option group {name}"
@@ -4218,7 +4226,6 @@ msgstr ""
 #~ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/providers/format-messages.ts
 msgid "+{hiddenCount} more"
 msgstr "Ещё {hiddenCount}"
 
@@ -4313,10 +4320,6 @@ msgstr "Нумерованный список"
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 msgid "Add customer"
 msgstr "Добавить клиента"
-
-#: src/lib/providers/format-messages.ts
-msgid "Breadcrumb"
-msgstr "Навигационная цепочка"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
@@ -5962,6 +5965,10 @@ msgstr "Оплата проведена"
 #: src/i18n/common-strings.ts
 msgid "orderState.Shipped"
 msgstr "Отправлен"
+
+#: src/lib/providers/format-messages.ts
+msgid "pagination"
+msgstr "Пагинация"
 
 #: src/lib/components/shared/form-error-summary.tsx
 msgid "This cannot be saved until the following are fixed:"
@@ -8334,7 +8341,6 @@ msgstr "Не удалось удалить фасет из канала: {messag
 #~ msgstr "Установить ссылку"
 
 #: src/lib/components/data-table/data-table.tsx
-#: src/lib/providers/format-messages.ts
 #: src/lib/providers/format-messages.ts
 msgid "Pagination"
 msgstr "Пагинация"

@@ -693,6 +693,10 @@ msgstr "Obriši datum i vrijeme"
 msgid "Successfully removed {successCount} option groups from channel"
 msgstr "Uspješno uklonjeno {successCount} grupa opcija iz kanala"
 
+#: src/lib/providers/format-messages.ts
+msgid "breadcrumb"
+msgstr "Navigacijski put"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "Shipping method is not eligible for this order"
 msgstr "Način dostave nije prihvatljiv za ovu narudžbu"
@@ -874,6 +878,10 @@ msgstr "Pretraži načine plaćanja..."
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Rebuild index"
 msgstr ""
+
+#: src/lib/providers/format-messages.ts
+msgid "{count} more"
+msgstr "{count} više"
 
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
 msgid "Edit option group {name}"
@@ -4218,7 +4226,6 @@ msgstr ""
 #~ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/providers/format-messages.ts
 msgid "+{hiddenCount} more"
 msgstr "+{hiddenCount} više"
 
@@ -4313,10 +4320,6 @@ msgstr "Numerirani popis"
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 msgid "Add customer"
 msgstr "Dodaj kupca"
-
-#: src/lib/providers/format-messages.ts
-msgid "Breadcrumb"
-msgstr "Navigacijski put"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
@@ -5962,6 +5965,10 @@ msgstr "Plaćanje izvršeno"
 #: src/i18n/common-strings.ts
 msgid "orderState.Shipped"
 msgstr "Poslano"
+
+#: src/lib/providers/format-messages.ts
+msgid "pagination"
+msgstr "Straničenje"
 
 #: src/lib/components/shared/form-error-summary.tsx
 msgid "This cannot be saved until the following are fixed:"
@@ -8334,7 +8341,6 @@ msgstr "Uklanjanje svojstva iz kanala nije uspjelo: {message}"
 #~ msgstr "Postavi poveznicu"
 
 #: src/lib/components/data-table/data-table.tsx
-#: src/lib/providers/format-messages.ts
 #: src/lib/providers/format-messages.ts
 msgid "Pagination"
 msgstr "Straničenje"

@@ -685,6 +685,10 @@ msgstr "날짜 및 시간 지우기"
 msgid "Successfully removed {successCount} option groups from channel"
 msgstr "채널에서 {successCount}개 옵션 그룹이 제거되었습니다"
 
+#: src/lib/providers/format-messages.ts
+msgid "breadcrumb"
+msgstr "이동 경로"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "Shipping method is not eligible for this order"
 msgstr "이 배송 방법은 이 주문에 적합하지 않습니다"
@@ -862,6 +866,10 @@ msgstr "결제 방법 검색..."
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Rebuild index"
 msgstr ""
+
+#: src/lib/providers/format-messages.ts
+msgid "{count} more"
+msgstr "{count}개 더"
 
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
 msgid "Edit option group {name}"
@@ -4200,7 +4208,6 @@ msgstr ""
 #~ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/providers/format-messages.ts
 msgid "+{hiddenCount} more"
 msgstr "+{hiddenCount}개 더"
 
@@ -4295,10 +4302,6 @@ msgstr ""
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 msgid "Add customer"
 msgstr "고객 추가"
-
-#: src/lib/providers/format-messages.ts
-msgid "Breadcrumb"
-msgstr "이동 경로"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
@@ -5925,6 +5928,10 @@ msgstr "결제 완료"
 #: src/i18n/common-strings.ts
 msgid "orderState.Shipped"
 msgstr "배송됨"
+
+#: src/lib/providers/format-messages.ts
+msgid "pagination"
+msgstr "페이지 매김"
 
 #: src/lib/components/shared/form-error-summary.tsx
 msgid "This cannot be saved until the following are fixed:"
@@ -8258,7 +8265,6 @@ msgstr "채널에서 속성 제거 실패: {message}"
 #~ msgstr "링크 설정"
 
 #: src/lib/components/data-table/data-table.tsx
-#: src/lib/providers/format-messages.ts
 #: src/lib/providers/format-messages.ts
 msgid "Pagination"
 msgstr "페이지 매김"

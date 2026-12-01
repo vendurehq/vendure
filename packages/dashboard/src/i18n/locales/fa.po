@@ -693,6 +693,10 @@ msgstr "پاک کردن تاریخ و زمان"
 msgid "Successfully removed {successCount} option groups from channel"
 msgstr "{successCount} گروه گزینه با موفقیت از کانال حذف شد"
 
+#: src/lib/providers/format-messages.ts
+msgid "breadcrumb"
+msgstr "مسیر راهبری"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "Shipping method is not eligible for this order"
 msgstr "روش ارسال برای این سفارش واجد شرایط نیست"
@@ -874,6 +878,10 @@ msgstr "جستجوی روش‌های پرداخت..."
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Rebuild index"
 msgstr ""
+
+#: src/lib/providers/format-messages.ts
+msgid "{count} more"
+msgstr "{count} مورد دیگر"
 
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
 msgid "Edit option group {name}"
@@ -4218,7 +4226,6 @@ msgstr ""
 #~ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/providers/format-messages.ts
 msgid "+{hiddenCount} more"
 msgstr "+{hiddenCount} مورد دیگر"
 
@@ -4313,10 +4320,6 @@ msgstr "فهرست شماره‌دار"
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 msgid "Add customer"
 msgstr "افزودن مشتری"
-
-#: src/lib/providers/format-messages.ts
-msgid "Breadcrumb"
-msgstr "مسیر راهبری"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
@@ -5962,6 +5965,10 @@ msgstr "پرداخت تسویه شده"
 #: src/i18n/common-strings.ts
 msgid "orderState.Shipped"
 msgstr "ارسال شده"
+
+#: src/lib/providers/format-messages.ts
+msgid "pagination"
+msgstr "صفحه‌بندی"
 
 #: src/lib/components/shared/form-error-summary.tsx
 msgid "This cannot be saved until the following are fixed:"
@@ -8334,7 +8341,6 @@ msgstr "حذف ویژگی از کانال ناموفق بود: {message}"
 #~ msgstr "تنظیم پیوند"
 
 #: src/lib/components/data-table/data-table.tsx
-#: src/lib/providers/format-messages.ts
 #: src/lib/providers/format-messages.ts
 msgid "Pagination"
 msgstr "صفحه‌بندی"

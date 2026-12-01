@@ -693,6 +693,10 @@ msgstr "Datum en tijd wissen"
 msgid "Successfully removed {successCount} option groups from channel"
 msgstr "{successCount} optiegroepen succesvol verwijderd uit kanaal"
 
+#: src/lib/providers/format-messages.ts
+msgid "breadcrumb"
+msgstr "Kruimelpad"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "Shipping method is not eligible for this order"
 msgstr "Verzendmethode is niet geschikt voor deze bestelling"
@@ -874,6 +878,10 @@ msgstr "Betaalmethoden zoeken..."
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Rebuild index"
 msgstr ""
+
+#: src/lib/providers/format-messages.ts
+msgid "{count} more"
+msgstr "{count} meer"
 
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
 msgid "Edit option group {name}"
@@ -4212,7 +4220,6 @@ msgstr ""
 #~ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/providers/format-messages.ts
 msgid "+{hiddenCount} more"
 msgstr "+{hiddenCount} meer"
 
@@ -4307,10 +4314,6 @@ msgstr "Genummerde lijst"
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 msgid "Add customer"
 msgstr "Klant toevoegen"
-
-#: src/lib/providers/format-messages.ts
-msgid "Breadcrumb"
-msgstr "Kruimelpad"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
@@ -5953,6 +5956,10 @@ msgstr "Betaling afgehandeld"
 #: src/i18n/common-strings.ts
 msgid "orderState.Shipped"
 msgstr "Verzonden"
+
+#: src/lib/providers/format-messages.ts
+msgid "pagination"
+msgstr "Paginering"
 
 #: src/lib/components/shared/form-error-summary.tsx
 msgid "This cannot be saved until the following are fixed:"
@@ -8329,7 +8336,6 @@ msgstr "Facet uit kanaal verwijderen mislukt: {message}"
 #~ msgstr "Link instellen"
 
 #: src/lib/components/data-table/data-table.tsx
-#: src/lib/providers/format-messages.ts
 #: src/lib/providers/format-messages.ts
 msgid "Pagination"
 msgstr "Paginering"

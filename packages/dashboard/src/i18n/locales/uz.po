@@ -665,6 +665,10 @@ msgstr "Sana va vaqtni tozalash"
 msgid "Successfully removed {successCount} option groups from channel"
 msgstr "{successCount} ta optsiya guruhi kanaldan olib tashlandi"
 
+#: src/lib/providers/format-messages.ts
+msgid "breadcrumb"
+msgstr "Navigatsiya yo'li"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "Shipping method is not eligible for this order"
 msgstr "Yetkazib berish usuli ushbu buyurtma uchun mos emas"
@@ -846,6 +850,10 @@ msgstr "To'lov usullarini qidirish..."
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Rebuild index"
 msgstr ""
+
+#: src/lib/providers/format-messages.ts
+msgid "{count} more"
+msgstr "{count} ta yana"
 
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
 msgid "Edit option group {name}"
@@ -4130,7 +4138,6 @@ msgstr ""
 #~ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/providers/format-messages.ts
 msgid "+{hiddenCount} more"
 msgstr "+{hiddenCount} ta yana"
 
@@ -4221,10 +4228,6 @@ msgstr "Raqamlangan ro'yxat"
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 msgid "Add customer"
 msgstr "Mijoz qoʻshish"
-
-#: src/lib/providers/format-messages.ts
-msgid "Breadcrumb"
-msgstr "Navigatsiya yo'li"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
@@ -5838,6 +5841,10 @@ msgstr "To'lov yakunlangan"
 #: src/i18n/common-strings.ts
 msgid "orderState.Shipped"
 msgstr "Jo'natilgan"
+
+#: src/lib/providers/format-messages.ts
+msgid "pagination"
+msgstr "Sahifalash"
 
 #: src/lib/components/shared/form-error-summary.tsx
 msgid "This cannot be saved until the following are fixed:"
@@ -8138,7 +8145,6 @@ msgstr "Fasetni kanaldan olib tashlash amalga oshmadi: {message}"
 #~ msgstr "Havolani o'rnatish"
 
 #: src/lib/components/data-table/data-table.tsx
-#: src/lib/providers/format-messages.ts
 #: src/lib/providers/format-messages.ts
 msgid "Pagination"
 msgstr "Sahifalash"

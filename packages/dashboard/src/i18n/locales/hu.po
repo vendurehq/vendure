@@ -693,6 +693,10 @@ msgstr "Dátum és időpont törlése"
 msgid "Successfully removed {successCount} option groups from channel"
 msgstr "{successCount} opciócsoport sikeresen eltávolítva a csatornából"
 
+#: src/lib/providers/format-messages.ts
+msgid "breadcrumb"
+msgstr "Navigációs útvonal"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "Shipping method is not eligible for this order"
 msgstr "A szállítási mód nem alkalmazható erre a megrendelésre"
@@ -874,6 +878,10 @@ msgstr "Fizetési módok keresése..."
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Rebuild index"
 msgstr ""
+
+#: src/lib/providers/format-messages.ts
+msgid "{count} more"
+msgstr "{count} további"
 
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
 msgid "Edit option group {name}"
@@ -4208,7 +4216,6 @@ msgstr ""
 #~ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/providers/format-messages.ts
 msgid "+{hiddenCount} more"
 msgstr "+{hiddenCount} további"
 
@@ -4303,10 +4310,6 @@ msgstr "Számozott lista"
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 msgid "Add customer"
 msgstr "Vásárló hozzáadása"
-
-#: src/lib/providers/format-messages.ts
-msgid "Breadcrumb"
-msgstr "Navigációs útvonal"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
@@ -5949,6 +5952,10 @@ msgstr "Fizetés teljesítve"
 #: src/i18n/common-strings.ts
 msgid "orderState.Shipped"
 msgstr "Kiszállítva"
+
+#: src/lib/providers/format-messages.ts
+msgid "pagination"
+msgstr "Lapozás"
 
 #: src/lib/components/shared/form-error-summary.tsx
 msgid "This cannot be saved until the following are fixed:"
@@ -8321,7 +8328,6 @@ msgstr "Tulajdonság eltávolítása a csatornából sikertelen: {message}"
 #~ msgstr "Hivatkozás beállítása"
 
 #: src/lib/components/data-table/data-table.tsx
-#: src/lib/providers/format-messages.ts
 #: src/lib/providers/format-messages.ts
 msgid "Pagination"
 msgstr "Lapozás"
