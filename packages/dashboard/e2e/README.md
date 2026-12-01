@@ -14,6 +14,7 @@ CI=true VITE_TEST_PORT=5176 npx playwright test --config e2e/playwright.config.t
 
 To run the tests in a second worktree at the same time, give that run its own Vendure port (`E2E_VENDURE_PORT`, default 3050) and Dashboard port (`VITE_TEST_PORT`, default 5174): `E2E_VENDURE_PORT=3060 VITE_TEST_PORT=5184 bun run e2e:pw`.
 Set both: without `CI`, Playwright reuses whatever already listens on the Dashboard port, which can be the other worktree's build.
+The run then prints `Reusing the server on http://localhost:<port>` before the tests start.
 
 ## How it works
 
