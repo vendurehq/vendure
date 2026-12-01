@@ -1,3 +1,4 @@
+import { AssetFragment } from '@/vdb/graphql/fragments.js';
 import { setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { act } from 'react';
@@ -12,11 +13,11 @@ const container = document.createElement('div');
 document.body.appendChild(container);
 const root = createRoot(container);
 
-function renderAssets(onChange: () => void) {
+function renderAssets(onChange: () => void, assets: AssetFragment[] = []) {
     act(() =>
         root.render(
             <I18nProvider i18n={i18n}>
-                <EntityAssets assets={[]} onChange={onChange} />
+                <EntityAssets assets={assets} featuredAsset={assets[0]} onChange={onChange} />
             </I18nProvider>,
         ),
     );
@@ -24,6 +25,16 @@ function renderAssets(onChange: () => void) {
 
 const addAssetButton = () =>
     Array.from(container.querySelectorAll('button')).find(button => button.textContent === 'Add asset');
+
+const asset = {
+    id: '1',
+    name: 'chair.jpg',
+    preview: 'http://localhost/assets/preview/chair.jpg',
+    source: 'http://localhost/assets/source/chair.jpg',
+    width: 800,
+    height: 600,
+    focalPoint: null,
+} as AssetFragment;
 
 afterEach(() => act(() => root.render(null)));
 
@@ -38,5 +49,18 @@ describe('EntityAssets', () => {
         renderAssets(() => undefined);
 
         expect(addAssetButton()).toBe(before);
+    });
+
+    // OSS-1612 — with no assets the add tile fills the featured slot. When the first asset is
+    // added, the same button becomes the small tile after the thumbnails, so focus can return to it.
+    it('keeps the Add asset button when the first asset is added', () => {
+        renderAssets(() => undefined);
+        const empty = addAssetButton();
+        expect(empty?.className).toContain('size-34');
+
+        renderAssets(() => undefined, [asset]);
+
+        expect(addAssetButton()).toBe(empty);
+        expect(empty?.className).toContain('size-16');
     });
 });
