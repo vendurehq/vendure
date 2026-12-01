@@ -792,6 +792,16 @@ test.describe('Issue #5393: Collections Move dialog filter input', () => {
         const client = new VendureAdminClient(page);
         await client.login();
 
+        // A failed run can skip afterAll and leave these collections behind; a retry would then
+        // list them twice.
+        const { collections } = await client.gql(
+            `query ($names: [String!]!) { collections(options: { filter: { name: { in: $names } } }) { items { id } } }`,
+            { names: [COLLECTION_A_NAME, COLLECTION_B_NAME] },
+        );
+        for (const { id } of collections.items as Array<{ id: string }>) {
+            await client.gql(`mutation ($id: ID!) { deleteCollection(id: $id) { result } }`, { id });
+        }
+
         const { createCollection: a } = await client.gql(
             `mutation ($input: CreateCollectionInput!) { createCollection(input: $input) { id } }`,
             {
