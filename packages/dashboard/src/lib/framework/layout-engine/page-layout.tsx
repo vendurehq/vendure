@@ -491,20 +491,20 @@ export function PageLayout({ children, className }: Readonly<PageLayoutProps>) {
                 <div className="space-y-4">{finalChildArray}</div>
             ) : sideBlocks.length === 0 ? (
                 // No side column: the main blocks form one centred column as wide as the
-                // main column of the 14:5 grid below. Full-width blocks keep the full width.
+                // main column of the 5:2 grid below. Full-width blocks keep the full width.
                 <div className="grid grid-cols-1 gap-4">
                     {fullWidthBlocks.length > 0 && <div className="space-y-4">{fullWidthBlocks}</div>}
                     <div
-                        className="mx-auto w-full min-w-0 space-y-4 @3xl/layout:max-w-[calc((100%-var(--spacing)*4)*14/19)]"
+                        className="mx-auto w-full min-w-0 space-y-4 @3xl/layout:max-w-[calc((100%-var(--spacing)*4)*5/7)]"
                         data-column="main"
                     >
                         {mainBlocks}
                     </div>
                 </div>
             ) : (
-                // Main and side column at 14:5. At 1440px the side column is about 305px
-                // and the main column keeps the width it had at 3:1 with the wider gutter.
-                <div className="grid grid-cols-1 gap-4 @3xl/layout:grid-cols-[minmax(0,14fr)_minmax(0,5fr)]">
+                // Main and side column at 5:2. At 1440px the side column is about 325px
+                // and the main column about 810px.
+                <div className="grid grid-cols-1 gap-4 @3xl/layout:grid-cols-[minmax(0,5fr)_minmax(0,2fr)]">
                     {fullWidthBlocks.length > 0 && (
                         <div className="col-span-full space-y-4">{fullWidthBlocks}</div>
                     )}
