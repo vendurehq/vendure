@@ -15,6 +15,8 @@ import { GeneratedBreadcrumbs } from './generated-breadcrumbs.js';
 const routerState = vi.hoisted(() => ({
     pathname: '/',
     matches: [] as Array<{ pathname: string; status: string; loaderData?: { breadcrumb?: unknown } }>,
+    /** The `staticData` of the route that matches a path, as `getMatchedRoutes` finds it. */
+    staticData: {} as Record<string, { pendingBreadcrumb?: unknown }>,
 }));
 
 const hasPermissions = vi.hoisted(() => vi.fn((_permissions: string[]) => true));
@@ -56,6 +58,13 @@ vi.mock('@tanstack/react-router', () => ({
             matches: routerState.matches,
             location: { pathname: routerState.pathname },
         }),
+    useRouter: () => ({
+        getMatchedRoutes: (pathname: string) => {
+            const id = pathname.split('/').at(-1);
+            const staticData = routerState.staticData[pathname.replace(/\/[^/]+$/, '/$id')];
+            return { foundRoute: staticData ? { options: { staticData } } : undefined, routeParams: { id } };
+        },
+    }),
     Link: ({ to, ...props }: React.ComponentProps<'a'> & { to: string }) => <a href={to} {...props} />,
 }));
 
@@ -93,6 +102,7 @@ function crumbTexts(markup: string): string[] {
 describe('GeneratedBreadcrumbs', () => {
     beforeEach(() => {
         localStorage.clear();
+        routerState.staticData = {};
         hasPermissions.mockReset();
         hasPermissions.mockReturnValue(true);
         setNavMenuConfig({
@@ -340,6 +350,39 @@ describe('GeneratedBreadcrumbs', () => {
                 container.querySelector('[data-slot="breadcrumb-menu"]')?.getAttribute('aria-expanded'),
             ).toBe('false');
         });
+        const menu = () => container.querySelector('[data-slot="breadcrumb-menu"]');
+
+        // The label of the menu eases to each new width. A pick keeps the menu, so its label swaps.
+        it('keeps the menu mounted when a pick opens another page of the section', () => {
+            show('success', '/items', [{ path: '/items', label: 'Items' }]);
+            const before = menu();
+
+            show('success', '/facets', [{ path: '/facets', label: 'Facets' }]);
+
+            expect(menu()).toBe(before);
+        });
+
+        // OSS-1730 — going back from a product, the menu's label grew to the larger text and its chevron slid
+        it('mounts the menu again when it becomes the current page', () => {
+            show('success', '/items/1', [{ path: '/items', label: 'Items' }, 'Lamp']);
+            const asParent = menu();
+
+            show('success', '/items', [{ path: '/items', label: 'Items' }]);
+
+            expect(menu()).not.toBe(asParent);
+        });
+
+        // OSS-1730 — a pick keeps the menu, so it closes and gives the focus back to its button
+        it('keeps the menu mounted when a pick on a detail page opens a list', async () => {
+            show('success', '/items/1', [{ path: '/items', label: 'Items' }, 'Lamp']);
+            const before = menu();
+            expect(await openMenu()).not.toHaveLength(0);
+
+            show('success', '/facets', [{ path: '/facets', label: 'Facets' }]);
+
+            expect(menu()).toBe(before);
+        });
+
         const showsLoadingCrumb = () => container.querySelector('[data-slot="skeleton"]') !== null;
 
         // OSS-1486 — while the next page loads, the breadcrumb showed the previous page
@@ -381,6 +424,66 @@ describe('GeneratedBreadcrumbs', () => {
             expect(crumbs).toEqual(['Customers v']);
             expect(crumbs).not.toContain('Products');
             expect(showsLoadingCrumb()).toBe(true);
+        });
+
+        describe('with a pending trail from the route', () => {
+            const countSkeletons = () => container.querySelectorAll('[data-slot="skeleton"]').length;
+            const pendingTrail = (entityCrumbs: number) => {
+                routerState.staticData['/item-variants/$id'] = {
+                    pendingBreadcrumb: { leading: [{ path: '/items', label: 'Items' }], entityCrumbs },
+                };
+            };
+
+            // OSS-1725 — the variant trail runs through its product, but the row while it loaded did not
+            it('draws the trail of the route, with a placeholder for each entity crumb', () => {
+                pendingTrail(2);
+
+                expect(show('pending', '/item-variants/1')).toEqual(['Items v']);
+                expect(countSkeletons()).toBe(2);
+                // The separators between the crumbs, not the one after the ellipsis below md
+                const separators = Array.from(
+                    container.querySelectorAll('[data-slot="breadcrumb-separator"]'),
+                ).filter(separator => !separator.classList.contains('md:hidden'));
+                expect(separators).toHaveLength(2);
+
+                expect(
+                    show('success', '/item-variants/1', [
+                        { path: '/items', label: 'Items' },
+                        { path: '/items/7', label: 'Lamp' },
+                        'Lamp small',
+                    ]),
+                ).toEqual(['Items v', 'Lamp', 'Lamp small']);
+                expect(countSkeletons()).toBe(0);
+            });
+
+            it('draws one placeholder for a route with one entity crumb', () => {
+                pendingTrail(1);
+
+                expect(show('pending', '/item-variants/1')).toEqual(['Items v']);
+                expect(countSkeletons()).toBe(1);
+            });
+
+            it('does not link a placeholder crumb', () => {
+                pendingTrail(2);
+                show('pending', '/item-variants/1');
+
+                const placeholders = Array.from(container.querySelectorAll('[data-slot="skeleton"]')).map(
+                    skeleton => skeleton.closest('a'),
+                );
+                expect(placeholders).toEqual([null, null]);
+            });
+
+            it('keeps the row of the menu item for a new entity, which loads nothing', () => {
+                pendingTrail(2);
+
+                expect(show('pending', '/item-variants/new')).toEqual(['Items', 'Item Variants v']);
+                expect(countSkeletons()).toBe(1);
+            });
+
+            it('keeps the row of the menu item for a route without a pending trail', () => {
+                expect(show('pending', '/item-variants/1')).toEqual(['Items', 'Item Variants v']);
+                expect(countSkeletons()).toBe(1);
+            });
         });
 
         it('shows the crumbs of the page when the next page fails to load', () => {
