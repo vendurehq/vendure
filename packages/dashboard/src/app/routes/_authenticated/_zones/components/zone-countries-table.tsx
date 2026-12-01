@@ -10,6 +10,11 @@ import { ReactNode, useMemo, useState } from 'react';
 import { addCountryToZoneMutation, zoneMembersQuery } from '../zones.graphql.js';
 import { removeCountryFromZoneBulkAction } from './zone-bulk-actions.js';
 
+/** The key under which the table remembers a zone's country count. */
+export function zoneCountriesRowCountKey(zoneId: string) {
+    return `zone-countries:${zoneId}`;
+}
+
 interface ZoneCountriesTableProps {
     zoneId: string;
     canAddCountries?: boolean;
@@ -92,7 +97,7 @@ export function ZoneCountriesTable({
             }}
             totalItems={data?.zone?.members?.length ?? null}
             // The skeleton shows as many rows as this zone had last time.
-            rowCountKey={`zone-countries:${zoneId}`}
+            rowCountKey={zoneCountriesRowCountKey(zoneId)}
             bulkActions={bulkActions}
             title={title}
             // Without a title (the zone sheet), column settings would be the only tool,
