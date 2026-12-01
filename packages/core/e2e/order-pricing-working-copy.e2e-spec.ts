@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { omit } from '@vendure/common/lib/omit';
 import {
+    createPricingWorkingCopy,
+    isPricingWorkingCopy,
     mergeConfig,
     Order,
     OrderLine,
@@ -11,10 +13,8 @@ import {
     Surcharge,
     TransactionalConnection,
 } from '@vendure/core';
-// Internal until OSS-1817 exports it.
+// The relation lists are internal.
 import {
-    createPricingWorkingCopy,
-    isPricingWorkingCopy,
     LINE_RELATIONS_DROPPED,
     LINE_RELATIONS_KEPT_BY_REFERENCE,
     ORDER_RELATIONS_SKIPPED,

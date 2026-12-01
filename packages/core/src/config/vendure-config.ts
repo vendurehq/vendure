@@ -51,6 +51,7 @@ import { OrderItemPriceCalculationStrategy } from './order/order-item-price-calc
 import { OrderLineDiscountDistributionStrategy } from './order/order-line-discount-distribution-strategy';
 import { OrderMergeStrategy } from './order/order-merge-strategy';
 import { OrderPlacedStrategy } from './order/order-placed-strategy';
+import { OrderPricingStrategy } from './order/order-pricing-strategy';
 import { OrderProcess } from './order/order-process';
 import { OrderRecalculationStrategy } from './order/order-recalculation-strategy';
 import { OrderSellerStrategy } from './order/order-seller-strategy';
@@ -705,6 +706,16 @@ export interface OrderOptions {
      * @default DefaultPriceCalculationStrategy
      */
     orderItemPriceCalculationStrategy?: OrderItemPriceCalculationStrategy;
+    /**
+     * @description
+     * Prices an order: returns the parts of its price (the lines, shipping lines and surcharges,
+     * with their discounts and tax) that Vendure adds up and stores. The default runs the pricing
+     * steps of `OrderCalculator` over a working copy of the Order.
+     *
+     * @default DefaultOrderPricingStrategy
+     * @since 4.0.0
+     */
+    orderPricingStrategy?: OrderPricingStrategy;
     /**
      * @description
      * Allows the definition of custom states and transition logic for the order process state machine.

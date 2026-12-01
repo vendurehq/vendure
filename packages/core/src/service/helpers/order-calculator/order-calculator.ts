@@ -11,6 +11,7 @@ import { roundMoney } from '../../../common/round-money';
 import { hasTaxAmounts, StoredTaxLine, taxAmountsApply, withoutTaxAmounts } from '../../../common/tax-utils';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
+import { OrderPricingOptions } from '../../../config/order/order-pricing-strategy';
 import { OrderLine, TaxRate } from '../../../entity';
 import { Order } from '../../../entity/order/order.entity';
 import { Promotion } from '../../../entity/promotion/promotion.entity';
@@ -39,42 +40,12 @@ import { resolveTaxCountryCode } from '../utils/resolve-tax-country-code';
  * @docsPage OrderRecalculationStrategy
  * @since 3.8.0
  */
-export interface ApplyPriceAdjustmentsOptions {
-    /**
-     * @description
-     * Whether the shipping method & rate should be re-evaluated — which may swap the Order's
-     * shipping method to a different eligible one. Defaults to `true`.
-     */
-    recalculateShipping?: boolean;
-    /**
-     * @description
-     * When `recalculateShipping` is `false` (the chosen shipping method & rate are left
-     * untouched), this controls whether shipping *promotions* are still re-tested and their
-     * adjustments cleared/re-applied. Defaults to the value of `recalculateShipping`, so
-     * callers that freeze shipping entirely (e.g. order modification) are unaffected, while
-     * read-time recalculation can drop a now-inactive shipping promotion's discount without
-     * re-selecting the method.
-     */
-    recalculateShippingPromotions?: boolean;
-    /**
-     * @description
-     * When `true`, the Promotions already applied to the Order are frozen: their conditions are
-     * not re-tested, the existing Adjustments on the OrderLines and ShippingLines are left in
-     * place, and `Order.promotions` is not re-built. Only taxes, prices and (unless
-     * `recalculateShipping` is `false`) the shipping rate are re-calculated.
-     *
-     * This is what `modifyOrder` uses to keep the discounts an Order was paid with, see
-     * {@link PromotionFreezeStrategy}. The caller is responsible for the Order's `promotions`
-     * relation being loaded, since it is kept rather than re-built.
-     *
-     * The OrderLines keep their discount amounts, so units added to an existing OrderLine get no
-     * discount. The shipping discounts are capped at the new shipping price, so a cheaper rate
-     * cannot make shipping negative.
-     *
-     * @default false
-     * @since 4.0.0
-     */
-    freezePromotions?: boolean;
+/**
+ * @description
+ * The options of `OrderCalculator.applyPriceAdjustments()`: the {@link OrderPricingOptions} and
+ * `recalculateTax`.
+ */
+export interface ApplyPriceAdjustmentsOptions extends OrderPricingOptions {
     /**
      * @description
      * Asks the TaxLineCalculationStrategy again for the tax of every OrderLine, ShippingLine and
@@ -249,8 +220,10 @@ export class OrderCalculator {
      * Whether the tax Zone or the tax country differs from the one the Order was last calculated
      * with. An Order whose `taxCountryCode` is still `null` was calculated before the field existed,
      * so only its Zone is compared.
+     *
+     * @internal
      */
-    private taxTargetChanged(order: Order, zone: Zone, countryCode: string | undefined): boolean {
+    taxTargetChanged(order: Order, zone: Zone, countryCode: string | undefined): boolean {
         if (!order.taxZoneId || !idsAreEqual(order.taxZoneId, zone.id)) {
             return true;
         }
@@ -488,8 +461,10 @@ export class OrderCalculator {
      * @description
      * Returns a memoized function for performing an efficient
      * lookup of the correct TaxRate for a given TaxCategory.
+     *
+     * @internal
      */
-    private createTaxRateGetter(
+    createTaxRateGetter(
         ctx: RequestContext,
         activeZone: Zone,
         countryCode?: string,

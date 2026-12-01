@@ -26,6 +26,7 @@ import { LocaleStringHydrator } from './helpers/locale-string-hydrator/locale-st
 import { OrderCalculator } from './helpers/order-calculator/order-calculator';
 import { OrderMerger } from './helpers/order-merger/order-merger';
 import { OrderModifier } from './helpers/order-modifier/order-modifier';
+import { OrderPricingRunner } from './helpers/order-pricing/order-pricing-runner';
 import { OrderSplitter } from './helpers/order-splitter/order-splitter';
 import { OrderStateMachine } from './helpers/order-state-machine/order-state-machine';
 import { PasswordCipher } from './helpers/password-cipher/password-cipher';
@@ -48,6 +49,7 @@ import { AdministratorService } from './services/administrator.service';
 import { ApiKeyService } from './services/api-key.service';
 import { AssetService } from './services/asset.service';
 import { AuthService } from './services/auth.service';
+import { BuyerIdentityService } from './services/buyer-identity.service';
 import { ChannelService } from './services/channel.service';
 import { CollectionService } from './services/collection.service';
 import { CountryService } from './services/country.service';
@@ -74,11 +76,10 @@ import { SearchService } from './services/search.service';
 import { SellerService } from './services/seller.service';
 import { SessionService } from './services/session.service';
 import { ShippingMethodService } from './services/shipping-method.service';
-import { BuyerIdentityService } from './services/buyer-identity.service';
 import { StockLevelService } from './services/stock-level.service';
 import { StockLocationService } from './services/stock-location.service';
-import { StoreReadinessService } from './services/store-readiness.service';
 import { StockMovementService } from './services/stock-movement.service';
+import { StoreReadinessService } from './services/store-readiness.service';
 import { TagService } from './services/tag.service';
 import { TaxCategoryService } from './services/tax-category.service';
 import { TaxRateService } from './services/tax-rate.service';
@@ -134,6 +135,7 @@ const helpers = [
     TranslatableSaver,
     PasswordCipher,
     OrderCalculator,
+    OrderPricingRunner,
     OrderStateMachine,
     FulfillmentStateMachine,
     OrderMerger,

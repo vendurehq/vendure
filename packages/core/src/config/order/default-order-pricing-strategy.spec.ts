@@ -1,0 +1,383 @@
+import { Test } from '@nestjs/testing';
+import { AdjustmentType, LanguageCode } from '@vendure/common/lib/generated-types';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { RequestContext } from '../../api/common/request-context';
+import { RequestContextCacheService } from '../../cache/request-context-cache.service';
+import { Injector } from '../../common/injector';
+import { Order } from '../../entity/order/order.entity';
+import { Promotion } from '../../entity/promotion/promotion.entity';
+import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
+import { EventBus } from '../../event-bus/event-bus';
+import { ListQueryBuilder } from '../../service/helpers/list-query-builder/list-query-builder';
+import { OrderCalculator } from '../../service/helpers/order-calculator/order-calculator';
+import { OrderPricingRunner } from '../../service/helpers/order-pricing/order-pricing-runner';
+import { ShippingCalculator } from '../../service/helpers/shipping-calculator/shipping-calculator';
+import { ProductVariantService } from '../../service/services/product-variant.service';
+import { ShippingMethodService } from '../../service/services/shipping-method.service';
+import { TaxRateService } from '../../service/services/tax-rate.service';
+import { ZoneService } from '../../service/services/zone.service';
+import {
+    createOrder,
+    createRequestContext,
+    MockTaxRateService,
+    taxCategoryReduced,
+    taxCategoryStandard,
+} from '../../testing/order-test-utils';
+import { ensureConfigLoaded } from '../config-helpers';
+import { ConfigService } from '../config.service';
+import { MockConfigService } from '../config.service.mock';
+import { PromotionItemAction, PromotionOrderAction } from '../promotion/promotion-action';
+import { PromotionCondition } from '../promotion/promotion-condition';
+import { DefaultOrderTaxCalculationStrategy } from '../tax/default-order-tax-calculation-strategy';
+import { DefaultTaxLineCalculationStrategy } from '../tax/default-tax-line-calculation-strategy';
+import { DefaultTaxZoneStrategy } from '../tax/default-tax-zone-strategy';
+import { OrderLevelTaxCalculationStrategy } from '../tax/order-level-tax-calculation-strategy';
+import { OrderTaxLinesResult } from '../tax/tax-line-calculation-strategy';
+
+import { DefaultOrderPricingStrategy } from './default-order-pricing-strategy';
+import { OrderPricingOptions } from './order-pricing-strategy';
+
+describe('DefaultOrderPricingStrategy', () => {
+    let orderCalculator: OrderCalculator;
+    let runner: OrderPricingRunner;
+    let config: MockConfigService;
+
+    beforeAll(async () => {
+        await ensureConfigLoaded();
+        const module = await Test.createTestingModule({
+            providers: [
+                OrderCalculator,
+                OrderPricingRunner,
+                RequestContextCacheService,
+                { provide: TaxRateService, useClass: MockTaxRateService },
+                { provide: ShippingCalculator, useValue: { getEligibleShippingMethods: () => [] } },
+                {
+                    provide: ShippingMethodService,
+                    useValue: {
+                        findOne: (ctx: RequestContext) => ({
+                            id: 'T_1',
+                            test: () => true,
+                            applyQuotes: () => [
+                                { price: 500, priceIncludesTax: ctx.channel.pricesIncludeTax, taxRate: 20 },
+                            ],
+                        }),
+                    },
+                },
+                { provide: ProductVariantService, useValue: {} },
+                { provide: ListQueryBuilder, useValue: {} },
+                { provide: ConfigService, useClass: MockConfigService },
+                { provide: EventBus, useValue: { publish: () => ({}) } },
+                { provide: ZoneService, useValue: { getAllWithMembers: () => [] } },
+            ],
+        }).compile();
+        orderCalculator = module.get(OrderCalculator);
+        runner = module.get(OrderPricingRunner);
+        config = module.get<ConfigService, MockConfigService>(ConfigService);
+        const strategy = new DefaultOrderPricingStrategy();
+        await strategy.init(new Injector(module));
+        (config.orderOptions as any).orderPricingStrategy = strategy;
+    });
+
+    beforeEach(() => {
+        setTax();
+    });
+
+    function setTax(
+        orderTax = new DefaultOrderTaxCalculationStrategy(),
+        lineTax: DefaultTaxLineCalculationStrategy = new DefaultTaxLineCalculationStrategy(),
+    ) {
+        config.taxOptions = {
+            taxZoneStrategy: new DefaultTaxZoneStrategy(),
+            taxLineCalculationStrategy: lineTax,
+            orderTaxCalculationStrategy: orderTax,
+        };
+    }
+
+    /** A TaxLineCalculationStrategy whose calculateOrderTaxLines returns the given tax per part. */
+    function strategyTax(tax: (order: Order) => OrderTaxLinesResult): DefaultTaxLineCalculationStrategy {
+        const strategy = new DefaultTaxLineCalculationStrategy();
+        (strategy as any).calculateOrderTaxLines = (ctx: RequestContext, order: Order) =>
+            Promise.resolve(tax(order));
+        return strategy;
+    }
+
+    const vat = (amount: number) => [{ description: 'VAT', taxRate: 20, amount }];
+
+    const always = new PromotionCondition({
+        args: {},
+        code: 'always',
+        description: [{ languageCode: LanguageCode.en, value: '' }],
+        check: () => true,
+    });
+
+    function itemPromotion(percent: number) {
+        const action = new PromotionItemAction({
+            code: 'item_percent',
+            description: [{ languageCode: LanguageCode.en, value: '' }],
+            args: {},
+            execute: (ctx, line) => (-line.unitPrice * percent) / 100,
+        });
+        return new Promotion({
+            id: 1,
+            name: `${percent}% items`,
+            conditions: [{ code: always.code, args: [] }],
+            promotionConditions: [always],
+            actions: [{ code: action.code, args: [] }],
+            promotionActions: [action],
+        });
+    }
+
+    function orderPromotion(percent: number, condition = always) {
+        const action = new PromotionOrderAction({
+            code: 'order_percent',
+            description: [{ languageCode: LanguageCode.en, value: '' }],
+            args: {},
+            execute: (ctx, o) => (-o.subTotal * percent) / 100,
+        });
+        return new Promotion({
+            id: 2,
+            name: `${percent}% order`,
+            conditions: [{ code: condition.code, args: [] }],
+            promotionConditions: [condition],
+            actions: [{ code: action.code, args: [] }],
+            promotionActions: [action],
+        });
+    }
+
+    function testOrder(
+        ctx: RequestContext,
+        lines: Array<{ listPrice: number; quantity?: number; includesTax?: boolean; reduced?: boolean }>,
+        withShipping = true,
+    ): Order {
+        const order = createOrder({
+            ctx,
+            lines: lines.map(l => ({
+                listPrice: l.listPrice,
+                taxCategory: l.reduced ? taxCategoryReduced : taxCategoryStandard,
+                quantity: l.quantity ?? 1,
+            })),
+        });
+        order.id = 1;
+        order.lines.forEach((line, i) => {
+            line.id = i + 1;
+            if (lines[i].includesTax != null) {
+                line.listPriceIncludesTax = lines[i].includesTax;
+            }
+            line.shippingLineId = withShipping ? 1 : undefined;
+        });
+        order.shippingLines = withShipping
+            ? [
+                  new ShippingLine({
+                      id: 1,
+                      shippingMethodId: 'T_1',
+                      listPrice: 500,
+                      listPriceIncludesTax: ctx.channel.pricesIncludeTax,
+                      adjustments: [],
+                      taxLines: [],
+                  }),
+              ]
+            : [];
+        return order;
+    }
+
+    const run = (promotions: Promotion[], options: OrderPricingOptions = {}) => ({
+        changedLineIds: [],
+        reason: 'cart' as const,
+        options,
+        promotions,
+    });
+
+    async function v3(ctx: RequestContext, order: Order, promotions: Promotion[]) {
+        return orderCalculator.applyPriceAdjustments(ctx, order, promotions);
+    }
+
+    it('gives the totals of v3 for the default config, net and gross channels', async () => {
+        for (const pricesIncludeTax of [false, true]) {
+            const ctx = createRequestContext({ pricesIncludeTax });
+            const promotions = [itemPromotion(10), orderPromotion(5)];
+            const lines = [
+                { listPrice: 1999, quantity: 2 },
+                { listPrice: 499, quantity: 3, reduced: true },
+            ];
+            const { snapshot } = await runner.priceOrder(ctx, testOrder(ctx, lines), run(promotions));
+            const legacy = await v3(ctx, testOrder(ctx, lines), promotions);
+            expect(snapshot.subTotal).toBe(legacy.subTotal);
+            expect(snapshot.subTotalWithTax).toBe(legacy.subTotalWithTax);
+            expect(snapshot.shippingWithTax).toBe(legacy.shippingWithTax);
+            expect(snapshot.totalWithTax).toBe(legacy.totalWithTax);
+        }
+    });
+
+    // Review of #6139, finding 1
+    it('prices an order-level promotion on lines whose prices come back net in a gross channel', async () => {
+        const ctx = createRequestContext({ pricesIncludeTax: true });
+        let seed = 7;
+        const next = (max: number) => {
+            seed = (seed * 48271) % 2147483647;
+            return seed % max;
+        };
+        for (let i = 0; i < 100; i++) {
+            const lines = Array.from({ length: 1 + next(4) }, () => ({
+                listPrice: 100 + next(5000),
+                quantity: 1 + next(3),
+                includesTax: false,
+                reduced: next(2) === 1,
+            }));
+            const order = testOrder(ctx, lines);
+            const { snapshot } = await runner.priceOrder(ctx, order, run([orderPromotion(7)]));
+            const shares = snapshot.lines.flatMap(l =>
+                l.adjustments.filter(a => a.type === AdjustmentType.DISTRIBUTED_ORDER_PROMOTION),
+            );
+            expect(shares.length).toBeGreaterThan(0);
+        }
+    });
+
+    // Review of #6139, finding 2
+    describe('tax from calculateOrderTaxLines on a discounted line', () => {
+        it('spreads the tax over the line price and the adjustment, keeping the net', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            setTax(
+                undefined,
+                strategyTax(o => ({
+                    lines: o.lines.map(l => ({ orderLineId: l.id, taxLines: vat(150) })),
+                    shippingLines: o.shippingLines.map(s => ({ shippingLineId: s.id, taxLines: vat(100) })),
+                    surcharges: [],
+                })),
+            );
+            const order = testOrder(ctx, [{ listPrice: 1000 }]);
+            const { result } = await runner.priceOrder(ctx, order, run([itemPromotion(10)]));
+            const [line] = result.lines;
+            // Net 1000 and 900; the tax of 150 on 900 is 167 on 1000.
+            expect(line.linePrice).toBe(1000);
+            expect(line.linePriceWithTax).toBe(1167);
+            expect(line.adjustments[0].amount).toBe(-100);
+            expect(line.adjustments[0].amountWithTax).toBe(-117);
+        });
+
+        it('keeps every adjustment non-positive for a gross line with no tax (tax-exempt customer)', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: true });
+            setTax(
+                undefined,
+                strategyTax(o => ({
+                    lines: o.lines.map(l => ({ orderLineId: l.id, taxLines: vat(0) })),
+                    shippingLines: o.shippingLines.map(s => ({ shippingLineId: s.id, taxLines: vat(0) })),
+                    surcharges: [],
+                })),
+            );
+            const order = testOrder(ctx, [{ listPrice: 1200 }]);
+            const { result } = await runner.priceOrder(ctx, order, run([itemPromotion(10)]));
+            const [line] = result.lines;
+            expect(line.linePriceWithTax).toBe(1200);
+            expect(line.linePrice).toBe(1200);
+            for (const adjustment of line.adjustments) {
+                expect(adjustment.amount).toBeLessThanOrEqual(0);
+                expect(adjustment.amountWithTax).toBeLessThanOrEqual(0);
+            }
+        });
+
+        it('keeps the rate tax on the line price of a line discounted to zero', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            setTax(
+                undefined,
+                strategyTax(o => ({
+                    lines: o.lines.map(l => ({ orderLineId: l.id, taxLines: vat(0) })),
+                    shippingLines: o.shippingLines.map(s => ({ shippingLineId: s.id, taxLines: vat(100) })),
+                    surcharges: [],
+                })),
+            );
+            const order = testOrder(ctx, [{ listPrice: 1000 }]);
+            const { result } = await runner.priceOrder(ctx, order, run([itemPromotion(100)]));
+            const [line] = result.lines;
+            expect(line.linePrice).toBe(1000);
+            expect(line.linePriceWithTax).toBe(1200);
+            expect(line.adjustments[0].amount).toBe(-1000);
+            expect(line.adjustments[0].amountWithTax).toBe(-1200);
+        });
+
+        // Review of #6139, finding 10
+        it('throws when calculateOrderTaxLines leaves out a part or returns an unknown one', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            setTax(
+                undefined,
+                strategyTax(order => ({
+                    lines: [{ orderLineId: 99, taxLines: vat(1) }],
+                    shippingLines: order.shippingLines.map(s => ({
+                        shippingLineId: s.id,
+                        taxLines: vat(100),
+                    })),
+                    surcharges: [],
+                })),
+            );
+            await expect(
+                runner.priceOrder(ctx, testOrder(ctx, [{ listPrice: 1000 }]), run([])),
+            ).rejects.toThrow(/OrderLine 99 is not on the Order.*OrderLine 1 has no tax lines/);
+        });
+    });
+
+    // Review of #6139, finding 4
+    it('shows promotions the totals it stores, under OrderLevelTaxCalculationStrategy', async () => {
+        setTax(new OrderLevelTaxCalculationStrategy());
+        const ctx = createRequestContext({ pricesIncludeTax: true });
+        const seen: number[] = [];
+        const recording = new PromotionCondition({
+            args: {},
+            code: 'recording',
+            description: [{ languageCode: LanguageCode.en, value: '' }],
+            check: (c, o) => {
+                seen.push(o.subTotalWithTax);
+                return false;
+            },
+        });
+        const lines = [{ listPrice: 100 }, { listPrice: 100 }, { listPrice: 100 }];
+        const { snapshot } = await runner.priceOrder(
+            ctx,
+            testOrder(ctx, lines, false),
+            run([orderPromotion(5, recording)]),
+        );
+        // A gross-priced line keeps its gross: 3 x 100.
+        expect(snapshot.subTotalWithTax).toBe(300);
+        expect(seen.length).toBeGreaterThan(0);
+        expect(seen.every(value => value === 300)).toBe(true);
+    });
+
+    // Review of #6139, finding 8
+    it('drops the promotions of an Order without lines, as v3 does', async () => {
+        const ctx = createRequestContext({ pricesIncludeTax: false });
+        const order = testOrder(ctx, [], false);
+        const promotion = orderPromotion(5);
+        Object.defineProperty(promotion, 'hasSideEffects', { get: () => true });
+        order.promotions = [promotion];
+        const { result } = await runner.priceOrder(ctx, order, run([]));
+        expect(result.promotions).toEqual([]);
+    });
+
+    it('keeps the discounts with freezePromotions', async () => {
+        const ctx = createRequestContext({ pricesIncludeTax: false });
+        const order = testOrder(ctx, [{ listPrice: 1000, quantity: 2 }]);
+        await v3(ctx, order, [itemPromotion(10)]);
+        const frozen = await runner.priceOrder(
+            ctx,
+            order,
+            run([itemPromotion(50)], { freezePromotions: true }),
+        );
+        expect(frozen.result.lines[0].adjustments.map(a => a.amount)).toEqual([-200]);
+        expect(frozen.snapshot.subTotal).toBe(1800);
+    });
+
+    it('prices the chosen shipping option without switching methods', async () => {
+        const ctx = createRequestContext({ pricesIncludeTax: false });
+        const order = testOrder(ctx, [{ listPrice: 1000 }]);
+        order.shippingLines[0].shippingMethod = {
+            id: 'T_2',
+            test: () => Promise.resolve(true),
+            applyQuotes: () => Promise.resolve([{ price: 700, priceIncludesTax: false, taxRate: 20 }]),
+        } as any;
+        const { snapshot } = await runner.priceOrder(ctx, order, {
+            ...run([], { recalculateShipping: false }),
+            shippingSelectionChanged: true,
+        });
+        expect(snapshot.shipping).toBe(700);
+        expect(snapshot.shippingWithTax).toBe(840);
+    });
+});
