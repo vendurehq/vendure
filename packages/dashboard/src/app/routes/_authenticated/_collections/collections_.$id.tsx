@@ -56,8 +56,8 @@ export const Route = createFileRoute('/_authenticated/_collections/collections_/
                     content: 'fields',
                     fields: [{ control: 'switch', descriptionLines: 2 }],
                 },
-                // Drawn for a Collection without a description and without assets: their
-                // sizes are not known before the Collection loads.
+                // Drawn for a Collection without a description: the editor's height is not
+                // known before the Collection loads.
                 { column: 'main', blockId: 'main-form', editor: true, media: true, empty: true },
                 {
                     column: 'main',

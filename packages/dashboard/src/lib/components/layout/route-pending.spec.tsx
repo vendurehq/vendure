@@ -198,11 +198,11 @@ describe('RoutePending', () => {
             pendingSkeleton: layout(false),
         });
 
-        // The editor at its least height and the add-asset tile, against the default editor and featured asset.
+        // The editor at its least height, against the default editor. The assets field is the same.
         expect(declared).toContain('h-29.25');
-        expect(declared).toContain('size-16');
-        expect(declared).not.toContain('size-34');
+        expect(declared).not.toContain('h-28');
         expect(generic).toContain('h-28');
+        expect(declared).toContain('size-34');
         expect(generic).toContain('size-34');
         // A switch with two description lines, and three operation rows with two separators.
         expect(declared.match(/rounded-full/g)).toHaveLength(1);

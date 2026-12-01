@@ -59,9 +59,8 @@ export interface DetailPageSkeletonBlock {
      */
     media?: boolean;
     /**
-     * The editor and the assets field of a form as they draw for an entity
-     * without a description and without assets: the editor at its least
-     * height, and the add-asset tile in place of the featured asset.
+     * The editor of a form as it draws for an entity without a description:
+     * at its least height.
      */
     empty?: boolean;
     /** The fields of a `fields` block, in order. */
@@ -187,8 +186,7 @@ function FormSkeleton({
                         <FieldLegend variant="label">
                             <Skeleton className="h-[1lh] w-16" />
                         </FieldLegend>
-                        {/* Without assets, the add-asset tile; with them, the featured asset. */}
-                        <Skeleton className={empty ? 'size-16' : 'size-34'} />
+                        <Skeleton className="size-34" />
                     </FieldSet>
                 </div>
             )}
