@@ -61,6 +61,8 @@ describe('V4_ORDER_PRICING_SNAPSHOT_COLUMNS', () => {
             'Order.taxCountryCode',
             'OrderLine.initialListPrice',
             'OrderLine.quotedLinePrice',
+            // New in spike B, but not a price: it stays null on existing lines (OSS-1606).
+            'OrderLine.pricingKey',
             'ShippingLine.shippingOptionCode',
             'ShippingLine.shippingOptionName',
         ];
