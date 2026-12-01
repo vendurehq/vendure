@@ -1,5 +1,5 @@
 import { Button } from '@/vdb/components/ui/button.js';
-import { Input } from '@/vdb/components/ui/input.js';
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/vdb/components/ui/input-group.js';
 import { Spinner } from '@/vdb/components/ui/spinner.js';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/vdb/components/ui/tooltip.js';
 import { DashboardFormComponentProps } from '@/vdb/framework/form-engine/form-engine-types.js';
@@ -294,11 +294,12 @@ export function SlugInput({
 
     return (
         <div className="relative flex items-center gap-2">
-            <div className="flex-1 relative">
-                <Input
+            <InputGroup className="flex-1">
+                <InputGroupInput
                     value={displayValue}
                     onChange={e => handleChange(e.target.value)}
-                    disabled={isReadonly}
+                    disabled={isFormReadonly}
+                    readOnly={isReadonly}
                     placeholder={
                         isReadonly
                             ? value
@@ -306,20 +307,15 @@ export function SlugInput({
                                 : externalPlaceholder || t`Slug will be generated automatically...`
                             : t`Enter slug manually`
                     }
-                    className={cn(
-                        'pr-8',
-                        isReadonly && 'bg-muted text-muted-foreground',
-                        showLoading && 'text-muted-foreground',
-                        className,
-                    )}
+                    className={cn((isReadonly || showLoading) && 'text-muted-foreground', className)}
                     {...props}
                 />
                 {showLoading && (
-                    <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                    <InputGroupAddon align="inline-end">
                         <Spinner className="text-muted-foreground" />
-                    </div>
+                    </InputGroupAddon>
                 )}
-            </div>
+            </InputGroup>
 
             {!isFormReadonly && (
                 <>
