@@ -136,6 +136,7 @@ export function OrderDetailShared({
             .map((state: string) => ({
                 label: t`Transition to ${getTranslatedOrderState(state)}`,
                 tone: orderStateDictionary.toneFor(state),
+                icon: orderStateDictionary.iconFor(state),
                 destructive: isDestructiveTransition(state),
                 onClick: async () => {
                     const transitionError = await transitionToState(state);

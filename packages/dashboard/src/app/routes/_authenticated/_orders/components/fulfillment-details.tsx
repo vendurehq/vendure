@@ -111,6 +111,7 @@ export function FulfillmentDetails({ order, fulfillment, onSuccess }: Readonly<F
             actions.push({
                 label: t`Transition to ${getTranslatedFulfillmentState(state)}`,
                 tone: orderStateDictionary.toneFor(state),
+                icon: orderStateDictionary.iconFor(state),
                 destructive: isDestructiveTransition(state),
                 onClick: () => handleStateTransition(state),
                 disabled: transitionFulfillmentMutation.isPending,
