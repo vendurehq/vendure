@@ -66,6 +66,12 @@ const pageId = 'product-variant-detail';
 export const Route = createFileRoute('/_authenticated/_product-variants/product-variants_/$id')({
     component: ProductVariantDetailPage,
     staticData: {
+        // OSS-1725: the trail while the variant loads. The breadcrumb of the loader fills in
+        // the product and the variant.
+        pendingBreadcrumb: {
+            leading: [{ path: '/products', label: <Trans>Products</Trans> }],
+            entityCrumbs: 2,
+        },
         pendingSkeleton: {
             pageId,
             blocks: [

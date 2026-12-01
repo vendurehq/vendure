@@ -263,7 +263,7 @@ test.describe('Administrator role assignments at scale', () => {
         const selectAll = page.getByRole('button', { name: /^Select all \(\d+\)$/ });
         await selectAll.click();
         // Selecting every channel collapses the chips in the picker
-        await expect(page.getByRole('button', { name: /^\+\d+ more$/ }).last()).toBeVisible();
+        await expect(page.getByRole('button', { name: /^\d+ more$/ }).last()).toBeVisible();
         await expect(selectAll).toHaveCount(0);
         await page.getByRole('button', { name: 'Clear', exact: true }).click();
         await expect(page.getByRole('combobox', { name: 'Select a channel' })).toBeVisible();

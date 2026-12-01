@@ -1,8 +1,8 @@
 import { EntityAssets } from '@/vdb/components/shared/entity-assets.js';
 import { FieldLegend, FieldSet } from '@/vdb/components/ui/field.js';
-import { AssetFragment } from '@/vdb/graphql/fragments.js';
 import { getDashboardPageBlocks } from '@/vdb/framework/layout-engine/layout-extensions.js';
 import { type PageBlockProps } from '@/vdb/framework/layout-engine/page-layout.js';
+import { AssetFragment } from '@/vdb/graphql/fragments.js';
 import { usePage } from '@/vdb/hooks/use-page.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { Trans } from '@lingui/react/macro';
@@ -41,8 +41,8 @@ export function MainFormAssets({ children }: Readonly<{ children: React.ReactNod
 }
 
 /**
- * The Assets field of the `main-form` card: the featured asset with the thumbnails and
- * the Add asset button beside it. Writes `assetIds` and `featuredAssetId` to the form.
+ * The assets field of the `main-form` card. With fewer than 6 assets it takes the left column
+ * of the form grid, and with 6 or more the full width of the card.
  */
 export function MainFormAssetsField({
     assets,
@@ -57,12 +57,11 @@ export function MainFormAssetsField({
 }>) {
     return (
         <MainFormAssets>
-            <FieldSet className={className}>
-                <FieldLegend variant="label">
-                    <Trans>Assets</Trans>
-                </FieldLegend>
-                {/* The thumbnails and the Add asset button stay in one column beside the featured asset. */}
-                <div className="max-w-xl">
+            <div className={`grid @md:grid-cols-2 gap-6 ${className ?? ''}`}>
+                <FieldSet className="@md:has-[[data-asset-count=many]]:col-span-2">
+                    <FieldLegend variant="label">
+                        <Trans>Assets</Trans>
+                    </FieldLegend>
                     <EntityAssets
                         assets={assets}
                         featuredAsset={featuredAsset}
@@ -78,8 +77,8 @@ export function MainFormAssetsField({
                             });
                         }}
                     />
-                </div>
-            </FieldSet>
+                </FieldSet>
+            </div>
         </MainFormAssets>
     );
 }
