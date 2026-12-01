@@ -59,11 +59,17 @@ export function RolePermissionsDisplay({ value = [] }: Readonly<RolePermissionsD
     const roles = data?.roles.items ?? [];
 
     // The SuperAdmin Role does not list its permissions: the server grants it every assignable one.
-    const grantingRoles = (permission: { name: string; assignable: boolean }) =>
+    const assignableNames = new Set(
+        groupedPermissions
+            .flatMap(group => group.permissions)
+            .filter(permission => permission.assignable)
+            .map(permission => permission.name),
+    );
+    const grantingRoles = (permissionName: string) =>
         roles.filter(
             role =>
-                (permission.assignable && isSuperAdminRole(role)) ||
-                role.permissions.includes(permission.name as any),
+                role.permissions.includes(permissionName as any) ||
+                (isSuperAdminRole(role) && assignableNames.has(permissionName)),
         );
 
     if (!roles.length) return null;
@@ -93,16 +99,13 @@ export function RolePermissionsDisplay({ value = [] }: Readonly<RolePermissionsD
         .map(group => ({
             label: group.label,
             permissions: sortCrud(group.permissions)
-                .map(permission => ({ ...permission, granted: grantingRoles(permission).length > 0 }))
+                .map(permission => ({ ...permission, granted: grantingRoles(permission.name).length > 0 }))
                 .filter(permission => showAll || permission.granted),
         }))
         .filter(row => row.permissions.length > 0);
     const hasGranted = rows.some(row => row.permissions.some(permission => permission.granted));
 
-    const permissionTooltip = (
-        permission: { name: string; description: string; assignable: boolean },
-        granted: boolean,
-    ) => (
+    const permissionTooltip = (permission: { name: string; description: string }, granted: boolean) => (
         <TooltipContent side="top" className="max-w-[250px]">
             <div className="text-xs">
                 <div className="font-medium">{i18n.t(permission.name)}</div>
@@ -111,7 +114,7 @@ export function RolePermissionsDisplay({ value = [] }: Readonly<RolePermissionsD
                     <div className="text-accent-foreground/70 mt-1">
                         <Trans>
                             Granted by{' '}
-                            {grantingRoles(permission)
+                            {grantingRoles(permission.name)
                                 .map(role => role.description || role.code)
                                 .join(', ')}
                         </Trans>
