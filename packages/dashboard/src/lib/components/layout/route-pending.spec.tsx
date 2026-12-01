@@ -11,6 +11,7 @@ import { RoutePending } from './route-pending.js';
 
 const pendingMatch = vi.hoisted(() => ({
     routeId: '',
+    params: {} as Record<string, string>,
     staticData: {} as { pendingSkeleton?: 'list' | 'detail' | DetailPageSkeletonLayout },
 }));
 
@@ -46,11 +47,13 @@ vi.mock('@/vdb/hooks/use-user-settings.js', () => ({
 
 vi.mock('@tanstack/react-router', () => ({
     useMatch: () => pendingMatch,
+    useParams: () => pendingMatch.params,
 }));
 
-// The Trans macro compiles to the runtime Trans of @lingui/react
+// The Trans macro compiles to the runtime Trans of @lingui/react; `_` serves the compiled `t`
 vi.mock('@lingui/react', () => ({
     Trans: ({ message, id }: { message?: string; id: string }) => <>{message ?? id}</>,
+    useLingui: () => ({ _: (d: { message?: string; id: string }) => d.message ?? d.id }),
 }));
 
 function render(routeId: string, staticData: typeof pendingMatch.staticData = {}): string {
@@ -129,6 +132,41 @@ describe('RoutePending', () => {
             withMedia.indexOf('data-slot="field-set"'),
         );
         expect(withoutMedia).not.toContain('data-slot="field-set"');
+    });
+
+    // OSS-1717 — the zone page skeleton drew a 10-row, 5-column table, then the zone's table
+    it('draws a table block with the columns, selection column and row count key it declares', () => {
+        const rowCountKey = vi.fn((params: Record<string, string>) => `zone-countries:${params.id}`);
+        pendingMatch.params = { id: '7' };
+        const table = (withTable: boolean): DetailPageSkeletonLayout => ({
+            pageId: 'skeleton-spec-table-page',
+            blocks: [
+                {
+                    column: 'main',
+                    blockId: 'countries',
+                    content: 'table',
+                    table: withTable
+                        ? {
+                              columns: [{}, { width: '8rem' }, { width: '8rem' }],
+                              selectable: true,
+                              rowCountKey,
+                          }
+                        : undefined,
+                },
+            ],
+        });
+        const own = render('/_authenticated/_zones/zones_/$id', { pendingSkeleton: table(true) });
+        const generic = render('/_authenticated/_zones/zones_/$id', { pendingSkeleton: table(false) });
+
+        // The selection column and three columns, against five generic ones.
+        expect(own.match(/<th[\s>]/g)).toHaveLength(4);
+        expect(own).toContain('data-slot="checkbox"');
+        expect(own).toContain('Rows per page');
+        expect(rowCountKey).toHaveBeenCalledWith({ id: '7' });
+        // Nothing is remembered in a server render: one page of rows, as the table draws.
+        expect(own.match(/<tbody[\s\S]*<\/tbody>/)?.[0].match(/<tr/g)).toHaveLength(10);
+        expect(generic.match(/<th[\s>]/g)).toHaveLength(5);
+        expect(generic).not.toContain('data-slot="checkbox"');
     });
 
     it('draws the extension blocks registered for the page as skeleton cards', () => {
