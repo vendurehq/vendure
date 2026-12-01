@@ -1,6 +1,7 @@
 import { Money } from '@/vdb/components/data-display/money.js';
 import { Field, FieldLabel } from '@/vdb/components/ui/field.js';
 import { RadioGroup, RadioGroupItem } from '@/vdb/components/ui/radio-group.js';
+import { EmptyState } from '@/vdb/components/ui/state-views.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
 import { cn } from '@/vdb/lib/utils.js';
 import { Trans, useLingui } from '@lingui/react/macro';
@@ -10,6 +11,7 @@ import {
     ChoiceCardTitle,
 } from '@vendure-io/ui/components/molecules/choice-card';
 import { interactiveCardVariants } from '@vendure-io/ui/components/molecules/interactive-card';
+import { Truck } from 'lucide-react';
 
 import { draftOrderEligibleShippingMethodsDocument } from '../orders.graphql.js';
 import type { ShippingMethodSelection } from '../utils/order-utils.js';
@@ -35,11 +37,7 @@ export function ShippingMethodSelector({
 }: Readonly<ShippingMethodSelectorProps>) {
     const { t } = useLingui();
     if (!eligibleShippingMethods?.length) {
-        return (
-            <div className="text-center text-muted-foreground">
-                <Trans>No shipping methods available</Trans>
-            </div>
-        );
+        return <EmptyState size="sm" icon={<Truck />} title={<Trans>No shipping methods available</Trans>} />;
     }
     return (
         <RadioGroup
