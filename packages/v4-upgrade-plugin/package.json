@@ -1,0 +1,34 @@
+{
+    "name": "@vendure/v4-upgrade-plugin",
+    "version": "3.8.2",
+    "license": "GPL-3.0-or-later",
+    "main": "lib/index.js",
+    "types": "lib/index.d.ts",
+    "files": [
+        "lib/**/*"
+    ],
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/vendurehq/vendure.git",
+        "directory": "packages/v4-upgrade-plugin"
+    },
+    "scripts": {
+        "watch": "tsc -p ./tsconfig.build.json --watch",
+        "build": "rimraf lib && tsc -p ./tsconfig.build.json",
+        "lint": "eslint --fix .",
+        "test": "vitest --config vitest.config.mts --run",
+        "e2e": "cross-env PACKAGE=v4-upgrade-plugin vitest --config ../../e2e-common/vitest.config.mts --run"
+    },
+    "homepage": "https://www.vendure.io/",
+    "funding": "https://github.com/sponsors/michaelbromley",
+    "publishConfig": {
+        "access": "public"
+    },
+    "peerDependencies": {
+        "@vendure/core": ">=3.7.0 <4.0.0-0"
+    },
+    "devDependencies": {
+        "@vendure/common": "3.8.2",
+        "@vendure/core": "3.8.2"
+    }
+}
