@@ -303,6 +303,10 @@ msgstr "Magazine"
 msgid "Draft order completed"
 msgstr "Comandă ciornă finalizată"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Tracking at {stockLocationName}"
+msgstr ""
+
 #. placeholder {0}: currentInterval?.label
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Auto refresh: {0}"
@@ -579,6 +583,10 @@ msgstr "Clientul a fost creat cu succes"
 
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 msgid "{cancellableCount, plural, one {Cancel {cancellableCount} job?} other {Cancel {cancellableCount} jobs?}}"
+msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Track inventory"
 msgstr ""
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
@@ -1417,6 +1425,8 @@ msgstr "Reîmprospătează datele"
 msgid "Add widget"
 msgstr "Adaugă widget"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "Custom"
 msgstr ""
@@ -1457,6 +1467,10 @@ msgstr "Venituri"
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 msgid "Failed to update zone"
 msgstr "Nu s-a putut actualiza zona"
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Saleable"
+msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -1590,6 +1604,7 @@ msgstr "Colecția a fost creată cu succes"
 
 #: src/app/routes/_authenticated/_orders/components/add-surcharge-form.tsx
 #: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
@@ -2288,6 +2303,14 @@ msgstr "Formatare exemplu"
 msgid "New option"
 msgstr "Opțiune nouă"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "excl. tax"
+msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "incl. tax"
+msgstr ""
+
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Usage limit"
 msgstr "Limită de utilizare"
@@ -2344,8 +2367,8 @@ msgid "Failed to unset billing address for order: {0}"
 msgstr "Nu s-a putut elimina adresa de facturare a comenzii: {0}"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "When enabled, this variant uses the out-of-stock threshold set on the channel instead of its own value."
-msgstr ""
+#~ msgid "When enabled, this variant uses the out-of-stock threshold set on the channel instead of its own value."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Customer details updated"
@@ -2595,6 +2618,10 @@ msgstr "Rambursare necesară"
 #: src/lib/providers/format-messages.ts
 msgid "{label} marked. Press Backspace again to remove it."
 msgstr "{label} marcat. Apăsați din nou Backspace pentru a-l elimina."
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "On hand"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
@@ -3707,8 +3734,8 @@ msgid "More views"
 msgstr "Mai multe vizualizări"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
-msgid "(incl. {taxRate}% tax)"
-msgstr ""
+#~ msgid "(incl. {taxRate}% tax)"
+#~ msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Edit the selected image properties"
@@ -4633,6 +4660,7 @@ msgstr "Sunt afișate doar rolurile pe care le dețineți."
 msgid "We couldn't load assets"
 msgstr ""
 
+#: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 #: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
@@ -5044,8 +5072,8 @@ msgid "The address appears here once the customer or an admin adds it to the ord
 msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Use the channel's out-of-stock threshold"
-msgstr ""
+#~ msgid "Use the channel's out-of-stock threshold"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
@@ -5488,7 +5516,6 @@ msgstr "Notă actualizată cu succes"
 msgid "Failed to settle refund"
 msgstr "Nu s-a putut soluționa rambursarea"
 
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 msgid "Stock level"
 msgstr "Nivel stoc"
@@ -5560,6 +5587,7 @@ msgstr ""
 msgid "Countries"
 msgstr "Țări"
 
+#: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 #: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
 #: src/lib/components/login/forgot-password-form.tsx
 #: src/lib/components/login/reset-password-form.tsx
@@ -6019,8 +6047,8 @@ msgid "Failed to create zone"
 msgstr "Nu s-a putut crea zona"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Stock levels"
-msgstr "Niveluri stoc"
+#~ msgid "Stock levels"
+#~ msgstr "Niveluri stoc"
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Failed to update API key"
@@ -6246,6 +6274,7 @@ msgid "New seller"
 msgstr "Vânzător nou"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/lib/components/data-input/relation-selector.tsx
 #: src/lib/components/layout/generated-breadcrumbs.tsx
@@ -6475,6 +6504,10 @@ msgstr "Condițiile verificării eligibilității acestei metode de livrare nu s
 msgid "Add coupon code"
 msgstr "Adaugă cod cupon"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "On hand at {stockLocationName}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Coupon code set for order"
 msgstr "Cod cupon setat pentru comandă"
@@ -6554,8 +6587,8 @@ msgid "Summary of modifications"
 msgstr "Rezumat modificări"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Track inventory at this location"
-msgstr ""
+#~ msgid "Track inventory at this location"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -6600,6 +6633,10 @@ msgstr "La fiecare 60 de secunde"
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Failed to update customer group"
 msgstr "Nu s-a putut actualiza grupul de clienți"
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Not tracked"
+msgstr ""
 
 #: src/app/routes/_authenticated/index.tsx
 msgid "Remove widget"
@@ -6659,6 +6696,10 @@ msgstr "Nu s-a putut actualiza comanda"
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Choose a new password for your account"
 msgstr "Alege o parolă nouă pentru contul tău"
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Channel default ({channelOutOfStockThreshold})"
+msgstr ""
 
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Failed to create stock location"
@@ -6978,6 +7019,10 @@ msgstr "Locații de stoc"
 msgid "Failed to update variant"
 msgstr "Actualizarea variantei a eșuat"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Channel default"
+msgstr ""
+
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/providers/format-messages.ts
 #: src/lib/providers/format-messages.ts
@@ -7172,6 +7217,10 @@ msgstr "Te rugăm să aștepți"
 #~ msgid "Failed to assign {entityIdsLength} {entityType} to channel"
 #~ msgstr "Nu s-a putut atribui {entityIdsLength} {entityType} canalului"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Stock by location"
+msgstr ""
+
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Default Language"
 msgstr "Limbă implicită"
@@ -7292,13 +7341,17 @@ msgstr "Adaugă opțiune"
 msgid "Save option group"
 msgstr "Salvează grup opțiuni"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Tracking"
+msgstr ""
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "Click \"Run Test\" to test this shipping method."
 msgstr "Apasă \"Rulează test\" pentru a testa această metodă de livrare."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
-msgid "Gross price"
-msgstr ""
+#~ msgid "Gross price"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "Successfully updated administrator"
@@ -7876,6 +7929,10 @@ msgstr "Tăiat"
 #~ msgid "Uploaded {0} assets"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Location"
+msgstr ""
+
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
@@ -8075,6 +8132,10 @@ msgstr "Vizualizează datele job-ului"
 msgid "Move to the top level"
 msgstr "Mută la nivel superior"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Negative values allow backorders."
+msgstr ""
+
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 #: src/lib/components/shared/channel-selector.tsx
 #: src/lib/providers/format-messages.ts
@@ -8117,8 +8178,8 @@ msgid "Error message"
 msgstr "Mesaj eroare"
 
 #: src/app/routes/_authenticated/_product-variants/components/add-stock-location-dropdown.tsx
-msgid "Add stock level for another location"
-msgstr "Adaugă nivel de stoc pentru altă locație"
+#~ msgid "Add stock level for another location"
+#~ msgstr "Adaugă nivel de stoc pentru altă locație"
 
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 msgid "Delete Address"
@@ -8210,8 +8271,8 @@ msgid "greater than or equal"
 msgstr "mai mare sau egal"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Sets the stock level at which this variant is considered to be out of stock. Using a negative value enables backorder support."
-msgstr "Setează nivelul stocului la care această variantă este considerată a fi în afara stocului. Folosirea unei valori negative activează suportul pentru comenzi în așteptare."
+#~ msgid "Sets the stock level at which this variant is considered to be out of stock. Using a negative value enables backorder support."
+#~ msgstr "Setează nivelul stocului la care această variantă este considerată a fi în afara stocului. Folosirea unei valori negative activează suportul pentru comenzi în așteptare."
 
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Keep original discounts"
@@ -8225,6 +8286,10 @@ msgstr ""
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Saving..."
 msgstr "Se salvează..."
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
+msgid "<0/> including {taxRate}% tax"
+msgstr ""
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
@@ -8514,6 +8579,10 @@ msgstr ""
 msgid "Show {title} pages"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Custom out-of-stock threshold"
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 msgid "Create variants for the option combinations that don't exist yet. Combinations that already exist are shown for context and can't be edited."
 msgstr "Creați variante pentru combinațiile de opțiuni care nu există încă. Combinațiile care există deja sunt afișate pentru context și nu pot fi editate."
@@ -8545,6 +8614,10 @@ msgstr "Nu s-au putut șterge {failed} {entityName}"
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Out-of-stock threshold"
 msgstr "Prag stoc epuizat"
+
+#: src/app/routes/_authenticated/_product-variants/components/add-stock-location-dropdown.tsx
+msgid "Add location"
+msgstr ""
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "Failed to update value"
