@@ -46,6 +46,7 @@ function CustomerListPage() {
             customizeColumns={{
                 user: {
                     header: () => <Trans>Status</Trans>,
+                    meta: { contentInset: 'status-badge' },
                     cell: ({ row }) => {
                         const value = row.original.user;
                         return <CustomerStatusBadge user={value} reveal="row" />;
