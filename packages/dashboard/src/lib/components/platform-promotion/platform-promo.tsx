@@ -207,9 +207,13 @@ export function PlatformPromoList({
     return (
         <div role="list">
             {entries.map(entry => (
-                <ListRow key={entry.label} role="listitem">
+                // The label wraps instead of truncating, so a narrow side card still shows the whole name.
+                // A wrapped row takes the padding of a two-line ListRow (60px); a one-line row stays 48px.
+                <ListRow key={entry.label} role="listitem" className="py-2.5">
                     <ListRowContent>
-                        <ListRowLink onClick={() => onSelect(entry)}>{entry.label}</ListRowLink>
+                        <ListRowLink className="whitespace-normal" onClick={() => onSelect(entry)}>
+                            {entry.label}
+                        </ListRowLink>
                     </ListRowContent>
                     <ListRowTrailing>
                         <LockedTierLabel promotion={entry.promotion} />
