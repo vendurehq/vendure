@@ -61,7 +61,7 @@ test.describe('Channel switcher with a scrolling channel list', () => {
         await expect(addChannel).not.toBeInViewport();
 
         await menu.getByRole('menuitem', { name: channelCodes[2] }).hover();
-        await page.mouse.wheel(0, 2000);
+        await page.mouse.wheel(0, 100_000);
 
         await expect(addChannel).toBeInViewport({ ratio: 1 });
         expect(await top(label)).toBe(labelTop);
@@ -85,12 +85,14 @@ test.describe('Channel switcher with a scrolling channel list', () => {
         await expect(addChannel).toBeInViewport({ ratio: 1 });
         await expect(first).not.toBeInViewport({ ratio: 1 });
 
-        for (let i = 0; i < 40; i++) {
+        const itemCount = await menu.getByRole('menuitem').count();
+        for (let i = 0; i < itemCount; i++) {
             if (await first.evaluate(el => el === document.activeElement)) break;
             await page.keyboard.press('ArrowUp');
         }
         await expect(first).toBeFocused();
         await expect(first).toBeInViewport({ ratio: 1 });
+        await expect(filter).toBeInViewport({ ratio: 1 });
         expect(await top(first)).toBeGreaterThanOrEqual(await bottom(filter));
     });
 });
