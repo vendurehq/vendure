@@ -600,3 +600,32 @@ export class V3Surcharge {
         return summate(this.taxLines, 'taxRate');
     }
 }
+
+/**
+ * The v3 `DefaultOrderTaxCalculationStrategy.calculateOrderTotals()`, over the getters of the parts.
+ */
+export function v3CalculateOrderTotals(order: {
+    lines?: V3OrderLine[];
+    shippingLines?: V3ShippingLine[];
+    surcharges?: V3Surcharge[];
+}) {
+    let subTotal = 0;
+    let subTotalWithTax = 0;
+    for (const line of order.lines ?? []) {
+        subTotal += line.proratedLinePrice;
+        subTotalWithTax += line.proratedLinePriceWithTax;
+    }
+    for (const surcharge of order.surcharges ?? []) {
+        subTotal += surcharge.price;
+        subTotalWithTax += surcharge.priceWithTax;
+    }
+
+    let shipping = 0;
+    let shippingWithTax = 0;
+    for (const shippingLine of order.shippingLines ?? []) {
+        shipping += shippingLine.discountedPrice;
+        shippingWithTax += shippingLine.discountedPriceWithTax;
+    }
+
+    return { subTotal, subTotalWithTax, shipping, shippingWithTax };
+}

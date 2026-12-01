@@ -5,10 +5,12 @@ import { Column, Entity, Index, ManyToOne, OneToMany } from 'typeorm';
 
 import { Calculated } from '../../common/calculated-decorator';
 import {
-    lineWithTaxBasis,
+    isQuotedLine,
     orderLineDiscounts,
     orderLinePrice,
-    quantityBasisFor,
+    orderLineTaxableTotal,
+    orderLineUnitPriceChangeSinceAdded,
+    orderLineUnitPriceForPromotion,
 } from '../../common/order-pricing/price-arithmetic';
 import { roundMoney } from '../../common/round-money';
 import {
@@ -209,11 +211,7 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
      */
     @Calculated()
     get unitPriceChangeSinceAdded(): number {
-        const { initialListPrice, listPriceIncludesTax } = this;
-        const initialPrice = listPriceIncludesTax
-            ? netPriceOf(initialListPrice, this.taxRate)
-            : initialListPrice;
-        return roundMoney(this.withTaxBasis(this.listPrice, false) - initialPrice);
+        return orderLineUnitPriceChangeSinceAdded(this, false);
     }
 
     /**
@@ -222,11 +220,7 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
      */
     @Calculated()
     get unitPriceWithTaxChangeSinceAdded(): number {
-        const { initialListPrice, listPriceIncludesTax } = this;
-        const initialPriceWithTax = listPriceIncludesTax
-            ? initialListPrice
-            : grossPriceOf(initialListPrice, this.taxRate);
-        return roundMoney(this.withTaxBasis(this.listPrice, true) - initialPriceWithTax);
+        return orderLineUnitPriceChangeSinceAdded(this, true);
     }
 
     /**
@@ -422,7 +416,7 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
      * @internal
      */
     getTaxableLineTotal(): number {
-        return this.getPrice(!!this.listPriceIncludesTax, this.quantity, 'all');
+        return orderLineTaxableTotal(this);
     }
 
     addAdjustment(adjustment: Adjustment) {
@@ -516,7 +510,7 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
      * @internal
      */
     isQuoted(): boolean {
-        return this.getQuote() != null;
+        return isQuotedLine(this);
     }
 
     /**
@@ -535,11 +529,7 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
      * @since 3.9.0
      */
     getUnitPriceForPromotion(withTax: boolean): number {
-        const quote = this.getQuote();
-        if (quote) {
-            return this.withTaxBasis(quote.price / quote.quantity, withTax);
-        }
-        return withTax ? this.unitPriceWithTax : this.unitPrice;
+        return orderLineUnitPriceForPromotion(this, withTax);
     }
 
     private getPrice(
@@ -548,25 +538,5 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
         adjustments?: AdjustmentType.PROMOTION | 'all',
     ): number {
         return orderLinePrice(this, withTax, quantity, adjustments);
-    }
-
-    private getQuote(): { price: number; quantity: number } | undefined {
-        const { quotedLinePrice, quotedQuantity } = this;
-        return quotedLinePrice != null && quotedQuantity != null && quotedQuantity > 0
-            ? { price: quotedLinePrice, quantity: quotedQuantity }
-            : undefined;
-    }
-
-    private withTaxBasis(amount: number, withTax: boolean): number {
-        return lineWithTaxBasis(this, amount, withTax);
-    }
-
-    /**
-     * @description
-     * The quantity that `adjustment.amount` (a line total) should be divided by to get a correct
-     * per-unit share. See `quantityBasisFor()` in `common/order-pricing/price-arithmetic.ts` and #5127.
-     */
-    private quantityBasisFor(adjustment: Adjustment): number {
-        return quantityBasisFor(this, adjustment);
     }
 }

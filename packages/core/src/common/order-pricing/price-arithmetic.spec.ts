@@ -21,7 +21,12 @@ import {
     surchargePriceValues,
     v3OrderTotals,
 } from './price-arithmetic';
-import { V3OrderLine, V3ShippingLine, V3Surcharge } from './price-arithmetic.v3-reference';
+import {
+    v3CalculateOrderTotals,
+    V3OrderLine,
+    V3ShippingLine,
+    V3Surcharge,
+} from './price-arithmetic.v3-reference';
 
 const adj = (type: AdjustmentType, amount: number, source = `PROMOTION:${type}`): Adjustment => ({
     adjustmentSource: source,
@@ -207,15 +212,13 @@ describe('price-arithmetic', () => {
                     new Surcharge({ listPrice: -333, listPriceIncludesTax: false, taxLines: rateLines(10) }),
                 ],
             });
-            // The strategy reads the parts' getters, so it runs over the v3 copies.
-            const v3Order = new Order({
+            const v3Totals = v3CalculateOrderTotals({
                 lines: order.lines.map(l => new V3OrderLine(l)),
                 shippingLines: order.shippingLines.map(l => new V3ShippingLine(l)),
                 surcharges: order.surcharges.map(l => new V3Surcharge(l)),
             });
-            expect(v3OrderTotals(order)).toEqual(
-                new DefaultOrderTaxCalculationStrategy().calculateOrderTotals(v3Order),
-            );
+            expect(v3OrderTotals(order)).toEqual(v3Totals);
+            expect(new DefaultOrderTaxCalculationStrategy().calculateOrderTotals(order)).toEqual(v3Totals);
         }
     });
 });
