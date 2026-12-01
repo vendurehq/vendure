@@ -49,6 +49,11 @@ export interface FakeSapConfig {
     rejectedMaterials?: string[];
     /** The ERP is down: every call throws. */
     down?: boolean;
+    /**
+     * SAP-5: the FI document's header differs from the sum of the SD items, and the difference is
+     * booked with its own tax (G1). Net and tax in minor units.
+     */
+    fiHeaderDifference?: { net: number; tax: number; taxCode: string };
 }
 
 export interface SapRequestItem {
@@ -95,6 +100,8 @@ export interface SapPricingResult {
         /** DIFF: the final amount rounded to the rounding unit, minus the unrounded amount. */
         diff: number;
         finalAmount: number;
+        /** SAP-5: the FI header's difference from the items, with its own tax. */
+        fiDifference?: { net: number; tax: number; taxRate: number };
     };
     /** Exclusive free goods SAP determined: the TANN items the document should have. */
     freeGoods: Array<{ mainItemId: string; material: string; quantity: number }>;
@@ -183,7 +190,21 @@ export class FakeSapErp {
                 : unrounded;
         return {
             items: priced,
-            header: { netValue, taxValue, diff: finalAmount - unrounded, finalAmount },
+            header: {
+                netValue,
+                taxValue,
+                diff: finalAmount - unrounded,
+                finalAmount,
+                ...(c.fiHeaderDifference
+                    ? {
+                          fiDifference: {
+                              net: c.fiHeaderDifference.net,
+                              tax: c.fiHeaderDifference.tax,
+                              taxRate: c.taxRates[c.fiHeaderDifference.taxCode],
+                          },
+                      }
+                    : {}),
+            },
             freeGoods: this.determineFreeGoods(items),
         };
     }
@@ -209,13 +230,13 @@ export class FakeSapErp {
         };
         for (const condition of item.conditions) {
             if (condition.type === 'PR00') {
-                const value = sapRound((quantity * condition.rate!) / (condition.per! * 10));
+                const value = sapRound((quantity * (condition.rate ?? 0)) / ((condition.per ?? 1) * 10));
                 result.grossValue = value;
                 addCondition(result, { ...condition, value });
             } else if (condition.type === 'ZGRP' || condition.type === 'R100') {
                 addCondition(result, {
                     ...condition,
-                    value: sapRound((result.grossValue * condition.rate!) / 100),
+                    value: sapRound((result.grossValue * (condition.rate ?? 0)) / 100),
                 });
             } else if (condition.type === 'DEPO') {
                 const value = sapRound((condition.value * quantity) / item.quantity);

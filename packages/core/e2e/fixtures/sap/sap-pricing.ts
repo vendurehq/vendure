@@ -369,6 +369,25 @@ export class SapDocumentLayer extends StrategyLayer.passThrough<OrderPricingStra
                           },
                       ]
                     : []),
+                // SAP-5 (D4): a rounding part may carry its own tax line.
+                ...(header.fiDifference
+                    ? [
+                          {
+                              type: 'rounding',
+                              description: 'FI header difference',
+                              sku: 'SAP-FI',
+                              price: header.fiDifference.net,
+                              priceWithTax: header.fiDifference.net + header.fiDifference.tax,
+                              taxLines: [
+                                  {
+                                      description: 'MWST',
+                                      taxRate: header.fiDifference.taxRate,
+                                      amount: header.fiDifference.tax,
+                                  },
+                              ],
+                          },
+                      ]
+                    : []),
             ],
             status: problems.length ? 'estimate' : result.status,
             ...(problems.length ? { problems } : {}),

@@ -516,6 +516,34 @@ describe('SAP-style ERP pricing (spike B)', () => {
         }
     });
 
+    it('SAP-5: an FI header difference is a rounding part with its own tax line (D4)', async () => {
+        sap.erp.configure({ fiHeaderDifference: { net: 2, tax: 1, taxCode: 'A19' } });
+        limits.rounding = 5;
+        const order = await add(SCREW, 20);
+        expect(order.surcharges).toEqual([
+            {
+                sku: 'SAP-DIFF',
+                type: 'rounding',
+                description: 'Rounding difference (DIFF)',
+                price: 1,
+                priceWithTax: 1,
+                taxLines: [],
+            },
+            {
+                sku: 'SAP-FI',
+                type: 'rounding',
+                description: 'FI header difference',
+                price: 2,
+                priceWithTax: 3,
+                taxLines: [{ amount: 1 }],
+            },
+        ]);
+        expect(order.surchargeTotal).toBe(3);
+        expect(order.surchargeTotalWithTax).toBe(4);
+        expect(order.totalWithTax).toBe(2470 + 469 + 4);
+        expect(order.pricingStatus).toBe('final');
+    });
+
     describe('pricing problems and the rounding limit (6.9)', () => {
         it('SAP-8: a rejected item is a pricing problem, and checkout is refused until it is removed', async () => {
             await add(SCREW, 20);
