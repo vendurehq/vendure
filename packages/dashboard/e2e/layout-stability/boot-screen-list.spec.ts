@@ -105,7 +105,10 @@ test.describe('Boot screen of a list at 1440', () => {
         await page.reload({ waitUntil: 'commit' });
 
         // 1. The boot screen, while the app waits for its first requests.
-        await expect(page.locator('#boot-splash .boot-list')).toBeVisible();
+        // The rows fill in once the parser reaches the script after the list.
+        await expect(
+            page.locator('#boot-splash .boot-list .boot-row:not(.boot-row-head, .boot-footer)').first(),
+        ).toBeVisible();
         const boot = await bootFrame(page);
         expect(boot.rows).toHaveLength(3);
 
