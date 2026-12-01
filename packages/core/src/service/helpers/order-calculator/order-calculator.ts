@@ -534,7 +534,12 @@ export class OrderCalculator {
 
     /**
      * @description
-     * Caps the frozen PROMOTION adjustments of each ShippingLine at its list price.
+     * Scales down the Promotion Adjustments of each ShippingLine whose discount exceeds its price,
+     * so that the discount is at most the price. For use when the Promotions are frozen but the
+     * shipping price was recalculated: an Adjustment stored against a higher price would otherwise
+     * make shipping negative. Does not recalculate the Order's totals.
+     *
+     * @since 4.0.0
      */
     capShippingDiscounts(order: Order) {
         capShippingDiscounts(order);

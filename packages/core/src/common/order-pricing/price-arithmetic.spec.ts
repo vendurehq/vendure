@@ -120,9 +120,9 @@ describe('price-arithmetic', () => {
         await ensureConfigLoaded();
     });
 
-    it("stores the unit price of a tax-inclusive line with today's formula (RFC 6.1, 10.49 case)", () => {
-        // 13 / 1.24 = 10.48..., so 10 units are 104.8, which rounds to 105. 105 / 10 rounds to 11,
-        // but the unit price is 10.
+    it('prices a tax-inclusive unit and line separately, so the unit price is not the line price / quantity', () => {
+        // 13 / 1.24 = 10.48..., so the unit price rounds to 10, while 10 units are 104.8, which
+        // rounds to 105.
         const line = new OrderLine({
             listPrice: 13,
             listPriceIncludesTax: true,

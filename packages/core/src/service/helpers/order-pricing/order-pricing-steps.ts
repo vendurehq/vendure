@@ -16,11 +16,9 @@ import {
 } from '../shipping-calculator/shipping-calculator';
 
 /**
- * @description
- * The promotions and shipping steps of order pricing. `OrderCalculator` (v3) and
- * `DefaultOrderPricingStrategy` (v4, RFC OSS-1571 6.2 steps 3 and 4) both run them, so the
- * arithmetic is the same. `recalculateTotals` is called wherever v3 recalculated the order totals
- * between adjustments.
+ * The services that the promotion and shipping steps of order pricing use. `recalculateTotals`
+ * recalculates the order totals; the steps call it between adjustments, so each promotion sees
+ * the totals that the earlier adjustments left.
  */
 export interface OrderPricingStepDeps {
     configService: ConfigService;
@@ -235,8 +233,6 @@ export async function applyShipping(deps: OrderPricingStepDeps, ctx: RequestCont
  * so that the discount is at most the price. For use when the Promotions are frozen but the
  * shipping price was recalculated: an Adjustment stored against a higher price would otherwise
  * make shipping negative. Does not recalculate the Order's totals.
- *
- * @since 4.0.0
  */
 export function capShippingDiscounts(order: Order) {
     for (const shippingLine of order.shippingLines ?? []) {
