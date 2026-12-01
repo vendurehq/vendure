@@ -286,6 +286,20 @@ describe('index.html', () => {
             });
         });
 
+        it('draws the empty body of a list that was empty before its loading shape was known', () => {
+            expect(
+                bootList(
+                    '/dashboard/orders',
+                    undefined,
+                    JSON.stringify({ orders: { v: 1, rows: 0, body: 299 } }),
+                ),
+            ).toMatchObject({
+                head: 0,
+                rows: 0,
+                height: '299px',
+            });
+        });
+
         it('ignores a hint it cannot read or of another shape', () => {
             expect(bootList('/dashboard/products', undefined, '{not json').rows).toBe(0);
             expect(bootList('/dashboard/products', { ...productsHint, v: 2 }).rows).toBe(0);

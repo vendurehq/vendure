@@ -274,19 +274,20 @@ export function rememberBootLists(router: Pick<AnyRouter, 'basepath' | 'subscrib
             frame = requestAnimationFrame(() => rememberSkeleton(framesLeft - 1));
         }
     };
-    const rememberRows = (pathname: string) => {
-        const path = pathOf(pathname);
+    // `path` is below the base path, or null when the page is not a list.
+    const rememberRows = (path: string | null) => {
         const card = path ? findListCard() : null;
         const rows = card ? measureListRows(card) : null;
         if (path && rows) {
             writeBootList(path, rows);
         }
     };
-    const onPageHide = () => rememberRows(location.pathname);
+    const onPageHide = () => rememberRows(pathOf(location.pathname));
     const unsubscribeResolved = router.subscribe('onResolved', () => rememberSkeleton());
     const unsubscribeNavigate = router.subscribe('onBeforeNavigate', event => {
+        // The router's locations are below the base path: it rewrites the base away.
         if (event.fromLocation && event.pathChanged) {
-            rememberRows(event.fromLocation.pathname);
+            rememberRows(bootListPath(event.fromLocation.pathname, ''));
         }
     });
     window.addEventListener('pagehide', onPageHide);

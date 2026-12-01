@@ -259,7 +259,7 @@ describe('the boot list hint', () => {
         expect(lists().products).toMatchObject({ v: 1, width: 1000, row: 66 });
 
         document.body.innerHTML = loadedCard('<tr><td>A</td></tr>');
-        emit('onBeforeNavigate', { fromLocation: { pathname: '/dashboard/products' }, pathChanged: true });
+        emit('onBeforeNavigate', { fromLocation: { pathname: '/products' }, pathChanged: true });
         expect(lists().products).toMatchObject({ v: 1, row: 66, rows: 1, body: 659.5 });
     });
 
@@ -314,7 +314,7 @@ describe('the boot list hint', () => {
         window.history.replaceState(null, '', '/dashboard/products/1');
         document.body.innerHTML = skeletonCard;
         emit('onResolved');
-        emit('onBeforeNavigate', { fromLocation: { pathname: '/dashboard/products/1' }, pathChanged: true });
+        emit('onBeforeNavigate', { fromLocation: { pathname: '/products/1' }, pathChanged: true });
         expect(lists()).toBeNull();
     });
 

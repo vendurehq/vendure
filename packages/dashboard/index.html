@@ -56,17 +56,17 @@
                     html.setAttribute('data-boot-filters', String(filters));
                 }
                 // The list's row count and body height at its last visit, set before the first paint,
-                // so the footer is in place before the script after the list draws the rows.
+                // so the footer is in place before the script after the list draws the rows. An empty
+                // list needs only its body height; rows need their loading shape.
                 var list = JSON.parse(localStorage.getItem('vendure-boot-lists') || '{}')[path];
                 var rows = list && Math.floor(Number(list.rows));
+                var shaped = list && list.row > 0 && Array.isArray(list.cells) && Array.isArray(list.head);
                 if (
                     html.getAttribute('data-boot-shell') !== 'list' ||
                     !list ||
                     list.v !== 1 ||
-                    !(list.row > 0) ||
-                    !Array.isArray(list.cells) ||
-                    !Array.isArray(list.head) ||
-                    !(rows >= 0)
+                    !(rows >= 0) ||
+                    !(rows === 0 ? Number(list.body) > 0 : shaped)
                 ) {
                     return;
                 }
@@ -632,9 +632,12 @@
                                     block.style.setProperty('border-radius', (Number(b.r) || 0) + 'px');
                                     parent.appendChild(block);
                                 };
-                                hint.head.forEach(function (b) {
+                                (Array.isArray(hint.head) ? hint.head : []).forEach(function (b) {
                                     bone(head, b);
                                 });
+                                if (rows === 0) {
+                                    return;
+                                }
                                 // Rows below the screen are not drawn.
                                 var drawn = Math.min(rows, Math.ceil(window.innerHeight / hint.row));
                                 for (var i = 0; i < drawn; i++) {
