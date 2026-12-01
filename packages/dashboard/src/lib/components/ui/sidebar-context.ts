@@ -15,6 +15,6 @@ export type SidebarContext = {
 // https://github.com/vitejs/vite/issues/3301#issuecomment-1080030773
 /**
  * @deprecated No Dashboard part reads this context. The sidebar state lives in the
- * design-system `SidebarProvider`; read it with `useSidebar()` from `components/ui/sidebar`.
+ * design-system `SidebarProvider`; read it with `useSidebar()` from `@vendure/dashboard`.
  */
 export const SidebarContext = React.createContext<SidebarContext | null>(null);
