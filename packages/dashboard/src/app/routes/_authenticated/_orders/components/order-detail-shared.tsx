@@ -22,7 +22,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { ResultOf } from 'gql.tada';
-import { Ban, Pencil, RotateCcw, Truck, User } from 'lucide-react';
+import { Ban, CreditCard, Pencil, RotateCcw, Truck, User } from 'lucide-react';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -312,7 +312,7 @@ export function OrderDetailShared({
                             ))}
                         </div>
                     ) : (
-                        <EmptyState size="sm" title={<Trans>No payments</Trans>} />
+                        <EmptyState size="sm" icon={<CreditCard />} title={<Trans>No payments</Trans>} />
                     )}
                 </PageBlock>
                 <PageBlock
@@ -354,7 +354,7 @@ export function OrderDetailShared({
                             {entity.customer.firstName} {entity.customer.lastName}
                         </Button>
                     ) : (
-                        <EmptyState size="sm" title={<Trans>No customer</Trans>} />
+                        <EmptyState size="sm" icon={<User />} title={<Trans>No customer</Trans>} />
                     )}
                     <div className="mt-4 divide-y">
                         {entity?.shippingAddress && (
