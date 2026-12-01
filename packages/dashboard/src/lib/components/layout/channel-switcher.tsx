@@ -28,6 +28,7 @@ import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useServerConfig } from '@/vdb/hooks/use-server-config.js';
 import { useSortedLanguages } from '@/vdb/hooks/use-sorted-languages.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
+import { cn } from '@/vdb/lib/utils.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import { SidebarIdentityButton, SidebarIdentityText } from '@vendure-io/ui/components/atoms/sidebar';
@@ -116,15 +117,17 @@ export function ChannelSwitcher() {
                             />
                         </DropdownMenuTrigger>
                         <DropdownMenuContent
-                            className="w-(--anchor-width) min-w-72"
+                            className="flex w-(--anchor-width) min-w-72 flex-col"
                             // Set by hand: the trigger sits at the top of the sidebar, so the
                             // menu starts at the trigger and grows downward.
                             align="start"
                             side={isMobile ? 'bottom' : 'right'}
                             sideOffset={4}
                         >
-                            <ScrollArea className="max-h-[calc(100vh_-_24px)] overflow-y-auto">
-                                <div className="sticky top-0 bg-popover z-10">
+                            <div className="flex max-h-[calc(100vh_-_24px)] min-h-0 flex-col">
+                                {/* Outside the scroll area, so only the list below it scrolls.
+                                    overflow-hidden keeps the separators inside the popup padding. */}
+                                <div className="shrink-0 overflow-hidden">
                                     <DropdownMenuGroup>
                                         <DropdownMenuLabel className="text-muted-foreground text-xs">
                                             <Trans>Channels</Trans>
@@ -215,39 +218,57 @@ export function ChannelSwitcher() {
                                         </div>
                                     )}
                                 </div>
-                                {orderedChannels.map(renderChannel)}
-                                {filterTerm && orderedChannels.length === 0 && (
-                                    <div className="p-2 text-sm text-muted-foreground">
-                                        <Trans>No matches</Trans>
-                                    </div>
-                                )}
-                                {isAvailable && canEdit ? (
-                                    <>
-                                        <DropdownMenuSeparator />
+                                <ScrollArea
+                                    // The viewport is as tall as the root, which a flex column
+                                    // limits and a max height alone does not.
+                                    className={cn(
+                                        'flex min-h-0 flex-col',
+                                        // A 4px gap under the filter, only once the list is scrolled,
+                                        // so that a cut row does not touch it. The scroll padding keeps
+                                        // a focused row out from under the gap.
+                                        'before:absolute before:inset-x-0 before:top-0 before:z-10 before:h-1 before:bg-popover',
+                                        'before:hidden data-overflow-y-start:before:block',
+                                        '*:data-[slot=scroll-area-viewport]:scroll-pt-1',
+                                        // In a very short window the popup scrolls instead of
+                                        // shrinking the list away.
+                                        orderedChannels.length > 1 && 'min-h-24',
+                                    )}
+                                >
+                                    {orderedChannels.map(renderChannel)}
+                                    {filterTerm && orderedChannels.length === 0 && (
+                                        <div className="p-2 text-sm text-muted-foreground">
+                                            <Trans>No matches</Trans>
+                                        </div>
+                                    )}
+                                    {/* mx-0: the default negative margin lets the list scroll sideways. */}
+                                    {isAvailable && canEdit ? (
+                                        <>
+                                            <DropdownMenuSeparator className="mx-0" />
+                                            <DropdownMenuItem
+                                                className="gap-2 p-2"
+                                                onClick={() => setShowChannelColorsDialog(true)}
+                                            >
+                                                <Palette className="size-4" />
+                                                <Trans>Customize channel colors</Trans>
+                                            </DropdownMenuItem>
+                                        </>
+                                    ) : null}
+                                    <PermissionGuard requires={['CreateChannel']}>
+                                        <DropdownMenuSeparator className="mx-0" />
                                         <DropdownMenuItem
-                                            className="gap-2 p-2"
-                                            onClick={() => setShowChannelColorsDialog(true)}
+                                            className="gap-2 p-2 cursor-pointer"
+                                            render={<Link to={'/channels/new'} />}
                                         >
-                                            <Palette className="size-4" />
-                                            <Trans>Customize channel colors</Trans>
+                                            <div className="bg-background flex size-6 items-center justify-center rounded-md border">
+                                                <Plus className="size-4" />
+                                            </div>
+                                            <div className="text-muted-foreground font-medium">
+                                                <Trans>Add channel</Trans>
+                                            </div>
                                         </DropdownMenuItem>
-                                    </>
-                                ) : null}
-                                <PermissionGuard requires={['CreateChannel']}>
-                                    <DropdownMenuSeparator />
-                                    <DropdownMenuItem
-                                        className="gap-2 p-2 cursor-pointer"
-                                        render={<Link to={'/channels/new'} />}
-                                    >
-                                        <div className="bg-background flex size-6 items-center justify-center rounded-md border">
-                                            <Plus className="size-4" />
-                                        </div>
-                                        <div className="text-muted-foreground font-medium">
-                                            <Trans>Add channel</Trans>
-                                        </div>
-                                    </DropdownMenuItem>
-                                </PermissionGuard>
-                            </ScrollArea>
+                                    </PermissionGuard>
+                                </ScrollArea>
+                            </div>
                         </DropdownMenuContent>
                     </DropdownMenu>
                 </SidebarMenuItem>
