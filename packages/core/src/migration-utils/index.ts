@@ -37,3 +37,10 @@ export {
     revertTimestamptzMigration,
 } from './v4_0_timestamptz';
 export { TrackInventoryMigrationResult, migrateTrackInventoryToChannels } from './v4_0_track_inventory';
+export {
+    OrderPricingSnapshotColumn,
+    OrderPricingSnapshotColumnKind,
+    OrderPricingSnapshotIndex,
+    V4_ORDER_PRICING_SNAPSHOT_COLUMNS,
+    V4_ORDER_PRICING_SNAPSHOT_INDICES,
+} from './v4_0_order_pricing_snapshot_columns';
