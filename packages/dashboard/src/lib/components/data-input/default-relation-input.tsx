@@ -44,13 +44,15 @@ interface EntityStatusBadgeProps {
     condition: boolean;
     text: React.ReactNode;
     tone?: Tone;
+    /** Replaces the icon of `tone`. */
+    icon?: React.ReactNode;
 }
 
-function EntityStatusBadge({ condition, text, tone = 'neutral' }: Readonly<EntityStatusBadgeProps>) {
+function EntityStatusBadge({ condition, text, tone = 'neutral', icon }: Readonly<EntityStatusBadgeProps>) {
     if (!condition) return null;
 
     return (
-        <StatusBadge tone={tone} className="ml-2 align-middle">
+        <StatusBadge tone={tone} icon={icon} className="ml-2 align-middle">
             {text}
         </StatusBadge>
     );
@@ -387,6 +389,7 @@ const createEntityConfigs = (i18n: any, getTranslatedOrderState: (state: string)
                             condition={true}
                             text={getTranslatedOrderState(item.state)}
                             tone={orderStateDictionary.toneFor(item.state)}
+                            icon={orderStateDictionary.iconFor(item.state)}
                         />
                     }
                     tooltipText={`${item.code} - ${item.customer?.firstName} ${item.customer?.lastName} (${item.totalWithTax / 100} ${item.currencyCode})`}
