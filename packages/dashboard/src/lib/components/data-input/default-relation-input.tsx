@@ -52,7 +52,7 @@ function EntityStatusBadge({ condition, text, tone = 'neutral', icon }: Readonly
     if (!condition) return null;
 
     return (
-        <StatusBadge tone={tone} icon={icon} className="ml-2 align-middle">
+        <StatusBadge tone={tone} icon={icon}>
             {text}
         </StatusBadge>
     );
@@ -84,8 +84,9 @@ function EntityLabel({
                 )}
             </div>
             <div className="flex-1 min-w-0">
-                <div className="font-medium truncate">
-                    {title}
+                {/* Only the title truncates, so a long one cannot hide the badge. */}
+                <div className="flex items-baseline-last gap-2 font-medium">
+                    <span className="min-w-0 truncate">{title}</span>
                     {statusIndicator}
                 </div>
                 <div className="text-sm text-muted-foreground truncate">{subtitle}</div>
