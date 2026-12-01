@@ -1,6 +1,6 @@
 import { Languages, Palette, Plus } from 'lucide-react';
 
-import { ChannelCodeLabel } from '@/vdb/components/shared/channel-code-label.js';
+import { ChannelCodeLabel, useChannelCodeLabel } from '@/vdb/components/shared/channel-code-label.js';
 import { ChannelColorsDialog } from '@/vdb/components/shared/channel-colors-dialog.js';
 import { ChannelIdentity } from '@/vdb/components/shared/channel-identity.js';
 import { PermissionGuard } from '@/vdb/components/shared/permission-guard.js';
@@ -22,7 +22,6 @@ import {
 import { Input } from '@/vdb/components/ui/input.js';
 import { ScrollArea } from '@/vdb/components/ui/scroll-area.js';
 import { SidebarMenu, SidebarMenuItem, useSidebar } from '@/vdb/components/ui/sidebar.js';
-import { DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
 import { useChannelColors } from '@/vdb/hooks/use-channel-colors.js';
 import { useChannel } from '@/vdb/hooks/use-channel.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
@@ -42,6 +41,7 @@ const CHANNEL_FILTER_THRESHOLD = 10;
 
 export function ChannelSwitcher() {
     const { t } = useLingui();
+    const channelCodeLabel = useChannelCodeLabel();
     const { isMobile } = useSidebar();
     const [channelFilter, setChannelFilter] = useState('');
     const { channels, activeChannel, setActiveChannel } = useChannel();
@@ -65,11 +65,7 @@ export function ChannelSwitcher() {
     const showChannelFilter = channels.length > CHANNEL_FILTER_THRESHOLD;
     const filterTerm = channelFilter.trim().toLowerCase();
     const orderedChannels = filterTerm
-        ? otherChannels.filter(ch =>
-              (ch.code === DEFAULT_CHANNEL_CODE ? t`Default channel` : ch.code)
-                  .toLowerCase()
-                  .includes(filterTerm),
-          )
+        ? otherChannels.filter(ch => channelCodeLabel(ch.code).toLowerCase().includes(filterTerm))
         : otherChannels;
 
     // Sort language codes by their formatted names and map to code and label
