@@ -15,11 +15,11 @@ import {
     orderLineTaxableTotal,
     orderLineUnitPriceChangeSinceAdded,
     orderLineUnitPriceForPromotion,
+    rateBasedOrderTotals,
     shippingLineDiscounts,
     shippingLinePriceValues,
     shippingLineTaxableTotal,
     surchargePriceValues,
-    v3OrderTotals,
 } from './price-arithmetic';
 import {
     v3CalculateOrderTotals,
@@ -142,7 +142,8 @@ describe('price-arithmetic', () => {
         const fixtures = lineFixtures();
         expect(fixtures.length).toBeGreaterThan(1000);
         for (const { name, input } of fixtures) {
-            const line = new OrderLine(input);
+            // v3 stored the order-level shares of a line for its placed quantity
+            const line = Object.assign(new OrderLine(input), { v3PlacedQuantityBasis: true });
             const v3 = new V3OrderLine(input);
             const values = orderLinePriceValues(line);
             const fromGetters = Object.fromEntries(Object.keys(values).map(key => [key, v3[key]]));
@@ -216,7 +217,9 @@ describe('price-arithmetic', () => {
         const fixtures = lineFixtures();
         for (let i = 0; i + 3 < fixtures.length; i += 97) {
             const order = new Order({
-                lines: fixtures.slice(i, i + 3).map(f => new OrderLine(f.input)),
+                lines: fixtures
+                    .slice(i, i + 3)
+                    .map(f => Object.assign(new OrderLine(f.input), { v3PlacedQuantityBasis: true })),
                 shippingLines: [
                     new ShippingLine({
                         listPrice: 1154,
@@ -232,9 +235,10 @@ describe('price-arithmetic', () => {
             const v3Totals = v3CalculateOrderTotals({
                 lines: order.lines.map(l => new V3OrderLine(l)),
                 shippingLines: order.shippingLines.map(l => new V3ShippingLine(l)),
-                surcharges: order.surcharges.map(l => new V3Surcharge(l)),
+                // The subTotal is the lines only. Surcharges are in Order.surchargeTotal.
+                surcharges: [],
             });
-            expect(v3OrderTotals(order)).toEqual(v3Totals);
+            expect(rateBasedOrderTotals(order)).toEqual(v3Totals);
             expect(new DefaultOrderTaxCalculationStrategy().calculateOrderTotals(order)).toEqual(v3Totals);
         }
     });

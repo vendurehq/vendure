@@ -1869,10 +1869,11 @@ describe('Order modification', () => {
             });
             orderWithModificationsGuard.assertSuccess(modifyOrder);
 
-            expect(modifyOrder.totalWithTax).toBe(
-                originalTotalWithTax - order.lines[0].proratedUnitPriceWithTax,
-            );
-            expect(modifyOrder.payments![0].refunds[0].total).toBe(order.lines[0].proratedUnitPriceWithTax);
+            // The $5 off is applied again to the modified Order, and the remaining unit gets all of
+            // it: a stored discount is a total for the line's current quantity. So the refund is the
+            // removed unit's undiscounted price.
+            expect(modifyOrder.totalWithTax).toBe(originalTotalWithTax - order.lines[0].unitPriceWithTax);
+            expect(modifyOrder.payments![0].refunds[0].total).toBe(order.lines[0].unitPriceWithTax);
             expect(modifyOrder.totalWithTax).toBe(getOrderPaymentsTotalWithRefunds(modifyOrder));
         });
 

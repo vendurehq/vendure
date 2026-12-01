@@ -1,25 +1,17 @@
 import { Adjustment, AdjustmentType, Discount, TaxLine } from '@vendure/common/lib/generated-types';
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { summate } from '@vendure/common/lib/shared-utils';
-import { Column, Entity, Index, ManyToOne, OneToMany } from 'typeorm';
+import { BeforeInsert, Column, Entity, Index, ManyToOne, OneToMany } from 'typeorm';
 
 import { Calculated } from '../../common/calculated-decorator';
+import { PricedAdjustment, PricedCharge } from '../../common/order-pricing/order-price-snapshot-types';
 import {
     isQuotedLine,
-    orderLineDiscounts,
-    orderLinePrice,
     orderLineTaxableTotal,
-    orderLineUnitPriceChangeSinceAdded,
     orderLineUnitPriceForPromotion,
 } from '../../common/order-pricing/price-arithmetic';
 import { roundMoney } from '../../common/round-money';
-import {
-    grossPriceOf,
-    hasTaxAmounts,
-    netPriceOf,
-    StoredTaxLine,
-    sumTaxAmounts,
-} from '../../common/tax-utils';
+import { grossPriceOf, netPriceOf } from '../../common/tax-utils';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { Asset } from '../asset/asset.entity';
 import { VendureEntity } from '../base/base.entity';
@@ -45,6 +37,7 @@ import { TaxCategory } from '../tax-category/tax-category.entity';
  * @docsCategory entities
  */
 @Entity()
+@Index(['order', 'pricingKey'], { unique: true })
 export class OrderLine extends VendureEntity implements HasCustomFields {
     constructor(input?: DeepPartial<OrderLine>) {
         super(input);
@@ -189,39 +182,53 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
 
     /**
      * @description
+     * Positive amounts on the line that are not part of its price, such as a deposit. They are
+     * included in `proratedLinePrice`.
+     *
+     * @since 4.0.0
+     */
+    @Column('simple-json')
+    charges: PricedCharge[];
+
+    /**
+     * @description
+     * Identifies a line that the {@link OrderPricingStrategy} owns, such as a free gift. It is
+     * unique within the Order. `null` for a line that the customer added.
+     *
+     * @since 4.0.0
+     */
+    @Column({ type: 'varchar', nullable: true })
+    pricingKey: string | null;
+
+    // The stored prices. The OrderPricingStrategy sets them and nothing derives them on read.
+
+    /**
+     * @description
      * The price of a single unit, excluding tax and discounts.
      */
-    @Calculated()
-    get unitPrice(): number {
-        return this.getPrice(false, 1);
-    }
+    @Money({ default: 0 })
+    unitPrice: number;
 
     /**
      * @description
      * The price of a single unit, including tax but excluding discounts.
      */
-    @Calculated()
-    get unitPriceWithTax(): number {
-        return this.getPrice(true, 1);
-    }
+    @Money({ default: 0 })
+    unitPriceWithTax: number;
 
     /**
      * @description
      * Non-zero if the `unitPrice` has changed since it was initially added to Order.
      */
-    @Calculated()
-    get unitPriceChangeSinceAdded(): number {
-        return orderLineUnitPriceChangeSinceAdded(this, false);
-    }
+    @Money({ default: 0 })
+    unitPriceChangeSinceAdded: number;
 
     /**
      * @description
      * Non-zero if the `unitPriceWithTax` has changed since it was initially added to Order.
      */
-    @Calculated()
-    get unitPriceWithTaxChangeSinceAdded(): number {
-        return orderLineUnitPriceChangeSinceAdded(this, true);
-    }
+    @Money({ default: 0 })
+    unitPriceWithTaxChangeSinceAdded: number;
 
     /**
      * @description
@@ -232,19 +239,15 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
      * correct price to display to customers to avoid confusion
      * about the internal handling of distributed Order-level discounts.
      */
-    @Calculated()
-    get discountedUnitPrice(): number {
-        return this.getPrice(false, 1, AdjustmentType.PROMOTION);
-    }
+    @Money({ default: 0 })
+    discountedUnitPrice: number;
 
     /**
      * @description
-     * The price of a single unit including discounts and tax
+     * The price of a single unit including discounts and tax.
      */
-    @Calculated()
-    get discountedUnitPriceWithTax(): number {
-        return this.getPrice(true, 1, AdjustmentType.PROMOTION);
-    }
+    @Money({ default: 0 })
+    discountedUnitPriceWithTax: number;
 
     /**
      * @description
@@ -252,19 +255,60 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
      * Order-level discounts. This value is the true economic value of a single unit in this OrderLine, and is used in tax
      * and refund calculations.
      */
-    @Calculated()
-    get proratedUnitPrice(): number {
-        return this.getPrice(false, 1, 'all');
-    }
+    @Money({ default: 0 })
+    proratedUnitPrice: number;
 
     /**
      * @description
      * The `proratedUnitPrice` including tax.
      */
-    @Calculated()
-    get proratedUnitPriceWithTax(): number {
-        return this.getPrice(true, 1, 'all');
-    }
+    @Money({ default: 0 })
+    proratedUnitPriceWithTax: number;
+
+    /**
+     * @description
+     * The total price of the line excluding tax and discounts.
+     */
+    @Money({ default: 0 })
+    linePrice: number;
+
+    /**
+     * @description
+     * The total price of the line including tax but excluding discounts.
+     */
+    @Money({ default: 0 })
+    linePriceWithTax: number;
+
+    /**
+     * @description
+     * The price of the line including item discounts, excluding tax: `linePrice` plus the
+     * `PROMOTION` adjustments.
+     */
+    @Money({ default: 0 })
+    discountedLinePrice: number;
+
+    /**
+     * @description
+     * The price of the line including item discounts and tax.
+     */
+    @Money({ default: 0 })
+    discountedLinePriceWithTax: number;
+
+    /**
+     * @description
+     * The actual line price, taking into account item discounts, the line's share of Order-level
+     * discounts and its charges. This value is the true economic value of the OrderLine, and is
+     * used in tax and refund calculations.
+     */
+    @Money({ default: 0 })
+    proratedLinePrice: number;
+
+    /**
+     * @description
+     * The `proratedLinePrice` including tax.
+     */
+    @Money({ default: 0 })
+    proratedLinePriceWithTax: number;
 
     @Calculated()
     get unitTax(): number {
@@ -278,93 +322,41 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
 
     @Calculated()
     get taxRate(): number {
-        return summate(this.taxLines, 'taxRate');
+        return summate(this.taxLines ?? [], 'taxRate');
     }
 
     /**
      * @description
-     * The total price of the line excluding tax and discounts.
-     */
-    @Calculated()
-    get linePrice(): number {
-        return this.getPrice(false, this.quantity);
-    }
-
-    /**
-     * @description
-     * The total price of the line including tax but excluding discounts.
-     */
-    @Calculated()
-    get linePriceWithTax(): number {
-        return this.getPrice(true, this.quantity);
-    }
-
-    /**
-     * @description
-     * The price of the line including discounts, excluding tax.
-     */
-    @Calculated()
-    get discountedLinePrice(): number {
-        return this.getPrice(false, this.quantity, AdjustmentType.PROMOTION);
-    }
-
-    /**
-     * @description
-     * The price of the line including discounts and tax.
-     */
-    @Calculated()
-    get discountedLinePriceWithTax(): number {
-        return this.getPrice(true, this.quantity, AdjustmentType.PROMOTION);
-    }
-
-    @Calculated()
-    get discounts(): Discount[] {
-        return orderLineDiscounts(this);
-    }
-
-    /**
-     * @description
-     * The total tax on this line.
+     * The total tax on this line, before Order-level discounts.
      */
     @Calculated()
     get lineTax(): number {
         return this.linePriceWithTax - this.linePrice;
     }
 
-    /**
-     * @description
-     * The actual line price, taking into account both item discounts _and_ prorated (proportionally-distributed)
-     * Order-level discounts. This value is the true economic value of the OrderLine, and is used in tax
-     * and refund calculations.
-     */
     @Calculated()
-    get proratedLinePrice(): number {
-        return this.getPrice(false, this.quantity, 'all');
+    get proratedLineTax(): number {
+        return this.proratedLinePriceWithTax - this.proratedLinePrice;
     }
 
     /**
      * @description
-     * The `proratedLinePrice` including tax.
+     * The adjustments of the line grouped by their source, adding up the stored amounts.
      */
     @Calculated()
-    get proratedLinePriceWithTax(): number {
-        return this.getPrice(true, this.quantity, 'all');
+    get discounts(): Discount[] {
+        return groupDiscounts(this.adjustments);
     }
 
     /**
      * @description
      * The tax-inclusive value of this line in refund order: each earlier cancellation at the value it
-     * was recorded with, followed by the remaining units at their current price. Refunds of these
-     * parts add up to exactly what was paid. Returns an empty array for lines that have neither a
-     * quote from `calculateLinePrices` nor absolute tax amounts, whose refunds use
-     * `proratedUnitPriceWithTax`. Requires the `cancellationLines` relation.
+     * was recorded with, followed by the remaining units at their stored price. Refunds of these
+     * parts add up to exactly what was paid. Requires the `cancellationLines` relation.
      *
      * @internal
      */
     getRefundPriceParts(): Array<{ priceWithTax: number; quantity: number }> {
-        if (!this.isQuoted() && !hasTaxAmounts(this.taxLines)) {
-            return [];
-        }
         const parts = (this.cancellationLines ?? [])
             .slice()
             .sort(
@@ -378,9 +370,9 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
         return parts;
     }
 
-    @Calculated()
-    get proratedLineTax(): number {
-        return this.proratedLinePriceWithTax - this.proratedLinePrice;
+    @BeforeInsert()
+    protected setEmptyCharges() {
+        this.charges = this.charges ?? [];
     }
 
     /**
@@ -435,59 +427,26 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
 
     /**
      * @description
-     * Sets this line's quantity to `newQuantity`, rescaling its `PROMOTION`-type adjustments to
-     * match. Used where a quantity reduction bypasses `OrderCalculator` recalculation (see
-     * `OrderModifier.cancelOrderByOrderLines()`), to preserve the invariant that `PROMOTION`
-     * amounts are stored scaled to the current quantity. Absolute tax amounts from a
-     * TaxLineCalculationStrategy are rescaled to the new quantity in the same way.
+     * Sets this line's quantity to `newQuantity`, rescaling its adjustments (the net `amount` and
+     * the gross `amountWithTax`) to match: each stored adjustment is a total for the current
+     * quantity. Used where units are cancelled (see `OrderModifier.cancelOrderByOrderLines()`),
+     * before the Order is priced again with its promotions frozen.
      *
-     * A `newQuantity` of 0 sets the quantity but leaves the adjustments untouched: the getters
-     * short-circuit on an empty line either way, so scaling them to zero would only erase the
-     * record of the discount that had applied, which plugins and accounting exports read back.
+     * A `newQuantity` of 0 sets the quantity but leaves the adjustments untouched, so that the
+     * record of the discount that had applied is kept for plugins and accounting exports.
      */
     setQuantityRescalingAdjustments(newQuantity: number) {
-        if (0 < newQuantity) {
+        if (0 < newQuantity && 0 < this.quantity) {
             const scaleFactor = newQuantity / this.quantity;
-            this.adjustments = (this.adjustments ?? []).map(adjustment =>
-                adjustment.type === AdjustmentType.PROMOTION
-                    ? { ...adjustment, amount: roundMoney(adjustment.amount * scaleFactor) }
-                    : adjustment,
-            );
+            this.adjustments = (this.adjustments ?? []).map((adjustment: StoredAdjustment) => ({
+                ...adjustment,
+                amount: roundMoney(adjustment.amount * scaleFactor),
+                ...(adjustment.amountWithTax != null
+                    ? { amountWithTax: roundMoney(adjustment.amountWithTax * scaleFactor) }
+                    : {}),
+            }));
         }
         this.quantity = newQuantity;
-        this.rescaleTaxAmounts();
-    }
-
-    /**
-     * Absolute tax amounts apply to the taxable total they were calculated for. When that total
-     * changes without the TaxLineCalculationStrategy being called again, as in a partial
-     * cancellation, this gives each TaxLine its share of the new total, so that the stored amounts
-     * remain the tax of the line as it now is.
-     */
-    private rescaleTaxAmounts() {
-        const taxLines = this.taxLines as StoredTaxLine[] | undefined;
-        if (!taxLines || !hasTaxAmounts(taxLines)) {
-            return;
-        }
-        const oldBase = taxLines[0].taxBase ?? 0;
-        const newBase = this.getTaxableLineTotal();
-        if (newBase === oldBase) {
-            return;
-        }
-        const oldTotal = sumTaxAmounts(taxLines);
-        // The same total that the price getters derive from the old amounts.
-        const newTotal = oldBase ? roundMoney((newBase * oldTotal) / oldBase) : 0;
-        let allocated = 0;
-        this.taxLines = taxLines.map((taxLine, i) => {
-            const amount =
-                i === taxLines.length - 1
-                    ? newTotal - allocated
-                    : oldTotal
-                      ? roundMoney((newTotal * (taxLine.amount ?? 0)) / oldTotal)
-                      : 0;
-            allocated += amount;
-            return { ...taxLine, amount, taxBase: newBase };
-        });
     }
 
     /**
@@ -531,12 +490,38 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
     getUnitPriceForPromotion(withTax: boolean): number {
         return orderLineUnitPriceForPromotion(this, withTax);
     }
+}
 
-    private getPrice(
-        withTax: boolean,
-        quantity: number,
-        adjustments?: AdjustmentType.PROMOTION | 'all',
-    ): number {
-        return orderLinePrice(this, withTax, quantity, adjustments);
+/**
+ * An adjustment as stored on a line or shipping line: `amount` is net and `amountWithTax` gross.
+ * In a pricing working copy `amountWithTax` is absent and `amount` is in the basis of `listPrice`.
+ */
+type StoredAdjustment = Adjustment & Partial<Pick<PricedAdjustment, 'amountWithTax'>>;
+
+/**
+ * @description
+ * Groups adjustments by their source, adding up their amounts. An adjustment without
+ * `amountWithTax` counts its `amount` for both.
+ *
+ * @internal
+ */
+export function groupDiscounts(adjustments: StoredAdjustment[] | undefined): Discount[] {
+    const grouped = new Map<string, Discount>();
+    for (const adjustment of adjustments ?? []) {
+        const amountWithTax = adjustment.amountWithTax ?? adjustment.amount;
+        const group = grouped.get(adjustment.adjustmentSource);
+        if (group) {
+            group.amount += adjustment.amount;
+            group.amountWithTax += amountWithTax;
+        } else {
+            grouped.set(adjustment.adjustmentSource, {
+                adjustmentSource: adjustment.adjustmentSource,
+                type: adjustment.type,
+                description: adjustment.description,
+                amount: adjustment.amount,
+                amountWithTax,
+            });
+        }
     }
+    return [...grouped.values()];
 }

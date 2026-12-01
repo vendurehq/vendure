@@ -7,14 +7,15 @@ import {
 } from '@vendure/common/lib/generated-types';
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { summate } from '@vendure/common/lib/shared-utils';
-import { Column, Entity, Index, JoinTable, ManyToMany, ManyToOne, OneToMany } from 'typeorm';
+import { BeforeInsert, Column, Entity, Index, JoinTable, ManyToMany, ManyToOne, OneToMany } from 'typeorm';
 
 import type { RequestContext } from '../../api/common/request-context';
 import { Calculated } from '../../common/calculated-decorator';
 import { InternalServerError } from '../../common/error/errors';
+import { OrderPricingStatus, PricedCharge } from '../../common/order-pricing/order-price-snapshot-types';
 import { ChannelAware } from '../../common/types/common-types';
-import { getConfig } from '../../config/config-helpers';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
+import type { OrderPricingProblem } from '../../config/order/order-pricing-strategy';
 import { OrderState } from '../../service/helpers/order-state-machine/order-state';
 import { VendureEntity } from '../base/base.entity';
 import {
@@ -228,7 +229,8 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
      * The subTotal is the total of all OrderLines in the Order. This figure also includes any Order-level
      * discounts which have been prorated (proportionally distributed) amongst the OrderItems.
      * To get a total of all OrderLines which does not account for prorated discounts, use the
-     * sum of {@link OrderLine}'s `discountedLinePrice` values.
+     * sum of {@link OrderLine}'s `discountedLinePrice` values. Surcharges are not included: they
+     * are in `surchargeTotal`.
      */
     @Money()
     subTotal: number;
@@ -288,51 +290,86 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
 
     /**
      * @description
-     * Equal to `subTotal` plus `shipping`
+     * The charges of the lines and shipping lines.
+     *
+     * @since 4.0.0
      */
-    @Calculated({
-        query: qb =>
-            qb
-                .leftJoin(
-                    qb1 => {
-                        return qb1
-                            .from(Order, 'order')
-                            .select('order.shipping + order.subTotal', 'total')
-                            .addSelect('order.id', 'oid');
-                    },
-                    't1',
-                    't1.oid = order.id',
-                )
-                .addSelect('t1.total', 'total'),
-        expression: 'total',
-    })
-    get total(): number {
-        return this.subTotal + (this.shipping || 0);
+    @Calculated({ relations: ['lines', 'shippingLines'] })
+    get charges(): PricedCharge[] {
+        this.throwIfLinesNotJoined('charges');
+        return [
+            ...(this.lines ?? []).flatMap(line => line.charges ?? []),
+            ...(this.shippingLines ?? []).flatMap(shippingLine => shippingLine.charges ?? []),
+        ];
     }
 
     /**
      * @description
-     * The final payable amount. Equal to `subTotalWithTax` plus `shippingWithTax`.
+     * The total of all the `surcharges`, excluding tax.
+     *
+     * @since 4.0.0
      */
-    @Calculated({
-        query: qb =>
-            qb
-                .leftJoin(
-                    qb1 => {
-                        return qb1
-                            .from(Order, 'order')
-                            .select('order.shippingWithTax + order.subTotalWithTax', 'twt')
-                            .addSelect('order.id', 'oid');
-                    },
-                    't1',
-                    't1.oid = order.id',
-                )
-                .addSelect('t1.twt', 'twt'),
-        expression: 'twt',
-    })
-    get totalWithTax(): number {
-        return this.subTotalWithTax + (this.shippingWithTax || 0);
-    }
+    @Money({ default: 0 })
+    surchargeTotal: number;
+
+    /**
+     * @description
+     * The total of all the `surcharges`, including tax.
+     *
+     * @since 4.0.0
+     */
+    @Money({ default: 0 })
+    surchargeTotalWithTax: number;
+
+    /**
+     * @description
+     * Equal to `subTotal` plus `surchargeTotal` plus `shipping`.
+     */
+    @Money({ default: 0 })
+    total: number;
+
+    /**
+     * @description
+     * The final payable amount. Equal to `subTotalWithTax` plus `surchargeTotalWithTax` plus
+     * `shippingWithTax`.
+     */
+    @Money({ default: 0 })
+    totalWithTax: number;
+
+    /**
+     * @description
+     * `final` when the prices are settled, `estimate` when the {@link OrderPricingStrategy} could
+     * only estimate them, for example while an external price service is unavailable.
+     *
+     * @since 4.0.0
+     */
+    @Column({ type: 'varchar', default: 'final' })
+    pricingStatus: OrderPricingStatus;
+
+    /**
+     * @description
+     * Data that the {@link OrderPricingStrategy} stores with the prices. Vendure does not read it.
+     *
+     * @since 4.0.0
+     */
+    @Column('simple-json', { nullable: true })
+    pricingMeta: Record<string, any> | null;
+
+    /**
+     * @description
+     * The problems that the {@link OrderPricingStrategy} reported in the last pricing run, if any.
+     *
+     * @since 4.0.0
+     */
+    @Column('simple-json', { nullable: true })
+    pricingProblems: OrderPricingProblem[] | null;
+
+    /**
+     * @description
+     * A summary of the taxes of this Order, stored with its prices.
+     */
+    @Column('simple-json')
+    taxSummary: OrderTaxSummary[];
 
     @Calculated({
         relations: ['lines'],
@@ -357,16 +394,9 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
         return summate(this.lines, 'quantity');
     }
 
-    /**
-     * @description
-     * A summary of the taxes being applied to this Order.
-     */
-    @Calculated({ relations: ['lines', 'surcharges', 'shippingLines'] })
-    get taxSummary(): OrderTaxSummary[] {
-        this.throwIfLinesNotJoined('taxSummary');
-        this.throwIfSurchargesNotJoined('taxSummary');
-        const { orderTaxCalculationStrategy } = getConfig().taxOptions;
-        return orderTaxCalculationStrategy.calculateTaxSummary(this);
+    @BeforeInsert()
+    protected setEmptyTaxSummary() {
+        this.taxSummary = this.taxSummary ?? [];
     }
 
     private throwIfLinesNotJoined(propertyName: keyof Order) {
@@ -374,16 +404,6 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
             const errorMessage = [
                 `The property "${propertyName}" on the Order entity requires the Order.lines relation to be joined.`,
                 "This can be done with the EntityHydratorService: `await entityHydratorService.hydrate(ctx, order, { relations: ['lines'] })`",
-            ];
-
-            throw new InternalServerError(errorMessage.join('\n'));
-        }
-    }
-    private throwIfSurchargesNotJoined(propertyName: keyof Order) {
-        if (this.surcharges == null) {
-            const errorMessage = [
-                `The property "${propertyName}" on the Order entity requires the Order.surcharges relation to be joined.`,
-                "This can be done with the EntityHydratorService: `await entityHydratorService.hydrate(ctx, order, { relations: ['surcharges'] })`",
             ];
 
             throw new InternalServerError(errorMessage.join('\n'));

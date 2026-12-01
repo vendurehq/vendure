@@ -237,7 +237,7 @@ describe('EmailPlugin', () => {
                 .setFrom('"test from" <noreply@test.com>')
                 .setRecipient(() => 'test@test.com')
                 .setSubject('Hello')
-                .setTemplateVars(event => ({ order: new Order({ subTotal: 123 }) }));
+                .setTemplateVars(event => ({ order: new Order({ subTotal: 123, total: 123 }) }));
 
             await initPluginWithHandlers([handler]);
 

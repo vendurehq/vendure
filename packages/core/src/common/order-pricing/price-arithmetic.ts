@@ -14,6 +14,11 @@ export interface OrderLinePricingInput {
     listPriceIncludesTax: boolean;
     quantity: number;
     orderPlacedQuantity?: number;
+    /**
+     * Reads the adjustments of a v3 row, whose order-level shares are stored for the placed
+     * quantity. See `quantityBasisFor()`.
+     */
+    v3PlacedQuantityBasis?: boolean;
     adjustments: Adjustment[];
     taxLines: TaxLine[];
     quotedLinePrice?: number | null;
@@ -102,19 +107,20 @@ export function lineWithTaxBasis(line: OrderLinePricingInput, amount: number, wi
 
 /**
  * The quantity that `adjustment.amount` (a line total) should be divided by to get a correct
- * per-unit share. `PROMOTION` adjustments are recomputed against the current `quantity` on every
- * recalculation, so that is their basis. The exception is a modification which freezes the
- * Promotions (see `PromotionFreezeStrategy`): the line keeps its amount, so units added by the
- * modification share the discount of the units that were paid for, and the line is discounted by
- * the same total as before. Other types (`DISTRIBUTED_ORDER_PROMOTION`, `OTHER`) are a per-line
- * share of an order-level amount that is redistributed by weight on every recalculation, so their
- * basis is pinned to `orderPlacedQuantity` - otherwise a partially cancelled/refunded line's
- * surviving units could absorb a bigger share than they're due. See #5127 for the full reasoning.
+ * per-unit share. A stored adjustment is a total for the line's current quantity, and a
+ * cancellation rescales it (see `OrderLine.setQuantityRescalingAdjustments()`), so the basis is
+ * the current `quantity`.
  *
- * A line without `orderPlacedQuantity` uses its `quantity`.
+ * v3 stored the `DISTRIBUTED_ORDER_PROMOTION` and `OTHER` adjustments of a line for its placed
+ * quantity and divided them on read (#5127). `v3PlacedQuantityBasis` reads such rows: item
+ * promotions follow the current quantity, the other types the larger of the placed and the
+ * current quantity.
  */
 export function quantityBasisFor(line: OrderLinePricingInput, adjustment: Adjustment): number {
     const basis = (() => {
+        if (!line.v3PlacedQuantityBasis) {
+            return line.quantity;
+        }
         switch (adjustment.type) {
             case AdjustmentType.PROMOTION:
                 return line.quantity;
@@ -335,7 +341,7 @@ export interface OrderTotalsInput {
     surcharges?: SurchargePricingInput[];
 }
 
-export interface V3OrderTotals {
+export interface RateBasedOrderTotals {
     subTotal: number;
     subTotalWithTax: number;
     shipping: number;
@@ -344,20 +350,15 @@ export interface V3OrderTotals {
 
 /**
  * The order totals of `DefaultOrderTaxCalculationStrategy.calculateOrderTotals()`: the prorated
- * line prices and the surcharges make up `subTotal`, and the discounted shipping prices make up
- * `shipping`.
+ * line prices make up `subTotal`, and the discounted shipping prices make up `shipping`.
+ * Surcharges are not part of either.
  */
-export function v3OrderTotals(order: OrderTotalsInput): V3OrderTotals {
+export function rateBasedOrderTotals(order: OrderTotalsInput): RateBasedOrderTotals {
     let subTotal = 0;
     let subTotalWithTax = 0;
     for (const line of order.lines ?? []) {
         subTotal += orderLinePrice(line, false, line.quantity, 'all');
         subTotalWithTax += orderLinePrice(line, true, line.quantity, 'all');
-    }
-    for (const surcharge of order.surcharges ?? []) {
-        const values = surchargePriceValues(surcharge);
-        subTotal += values.price;
-        subTotalWithTax += values.priceWithTax;
     }
     let shipping = 0;
     let shippingWithTax = 0;
@@ -367,4 +368,51 @@ export function v3OrderTotals(order: OrderTotalsInput): V3OrderTotals {
         shippingWithTax += values.discountedPriceWithTax;
     }
     return { subTotal, subTotalWithTax, shipping, shippingWithTax };
+}
+
+/**
+ * @description
+ * Writes rate-based prices into the stored price fields of an in-memory Order that was built from
+ * inputs and never priced: the line, shipping line and surcharge prices, and the order totals. It
+ * is for mock and test orders, such as email previews. A real Order is priced by the
+ * {@link OrderPricingStrategy}. The adjustments are read in the basis of `listPrice`, and the tax
+ * lines and the tax summary are left as they are.
+ *
+ * @example
+ * ```ts
+ * const order = applyRateBasedPrices(new Order({ lines: [...], shippingLines: [...] }));
+ * ```
+ *
+ * @docsCategory orders
+ * @since 4.0.0
+ */
+export function applyRateBasedPrices<
+    T extends {
+        lines?: OrderLinePricingInput[];
+        shippingLines?: ShippingLinePricingInput[];
+        surcharges?: SurchargePricingInput[];
+    },
+>(order: T): T {
+    for (const line of order.lines ?? []) {
+        Object.assign(line, orderLinePriceValues(line));
+    }
+    for (const shippingLine of order.shippingLines ?? []) {
+        Object.assign(shippingLine, shippingLinePriceValues(shippingLine));
+    }
+    let surchargeTotal = 0;
+    let surchargeTotalWithTax = 0;
+    for (const surcharge of order.surcharges ?? []) {
+        const values = surchargePriceValues(surcharge);
+        Object.assign(surcharge, values);
+        surchargeTotal += values.price;
+        surchargeTotalWithTax += values.priceWithTax;
+    }
+    const totals = rateBasedOrderTotals(order);
+    Object.assign(order, totals, {
+        surchargeTotal,
+        surchargeTotalWithTax,
+        total: totals.subTotal + surchargeTotal + totals.shipping,
+        totalWithTax: totals.subTotalWithTax + surchargeTotalWithTax + totals.shippingWithTax,
+    });
+    return order;
 }

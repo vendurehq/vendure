@@ -63,6 +63,16 @@ export interface OrderPricingOptions {
      * @since 4.0.0
      */
     freezePromotions?: boolean;
+    /**
+     * @description
+     * Asks the TaxLineCalculationStrategy again for the tax rates of every OrderLine of a placed
+     * Order, including the lines that did not change. Use it when the tax may differ for an
+     * unchanged line, for example after a change of address. Defaults to `false`, so a placed
+     * Order keeps the tax rates it was paid with. A cart always takes the current rates.
+     *
+     * @since 3.9.0
+     */
+    recalculateTax?: boolean;
 }
 
 /**
@@ -81,6 +91,11 @@ export interface OrderPricingInput {
      * `options.recalculateShipping` is false (an order modification that keeps shipping).
      */
     shippingSelectionChanged?: boolean;
+    /**
+     * `false` when the caller has already set the list prices of the lines, as an order
+     * modification does. The strategy then keeps them. Defaults to `true`.
+     */
+    priceLines?: boolean;
     reason: OrderPricingReason;
     options: OrderPricingOptions;
     /**
@@ -156,6 +171,10 @@ export interface OrderLevelDiscount {
 
 export interface OrderPricingProblem {
     orderLineId?: ID;
+    /**
+     * Set when a chosen shipping option could not be priced.
+     */
+    shippingLineId?: ID;
     message: string;
 }
 

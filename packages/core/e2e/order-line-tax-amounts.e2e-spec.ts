@@ -1,8 +1,10 @@
+import { TaxLine } from '@vendure/common/lib/generated-types';
 import {
-    CalculateShippingLineTaxLinesArgs,
-    CalculateSurchargeTaxLinesArgs,
-    CalculateTaxLinesArgs,
+    DefaultTaxLineCalculationStrategy,
     mergeConfig,
+    Order,
+    OrderTaxLinesResult,
+    RequestContext,
     TaxLineCalculationStrategy,
 } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
@@ -26,32 +28,46 @@ import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order
 /**
  * Stands in for an ERP that calculates the tax itself and rounds it its own way. It adds one minor
  * unit to the tax that the rate gives, so the tests can tell its amount from Vendure's own result.
+ *
+ * It answers for the whole Order in one call, and `calculate()` gives the rates.
  */
 class ErpTaxLineCalculationStrategy implements TaxLineCalculationStrategy {
-    calculate({ orderLine, applicableTaxRate }: CalculateTaxLinesArgs) {
-        const lineTotal = orderLine.listPriceIncludesTax
-            ? orderLine.proratedLinePriceWithTax
-            : orderLine.proratedLinePrice;
-        return [
-            {
-                description: applicableTaxRate.name,
-                taxRate: applicableTaxRate.value,
-                amount: Math.round((lineTotal * applicableTaxRate.value) / 100) + 1,
-            },
-        ];
+    private rates = new DefaultTaxLineCalculationStrategy();
+
+    calculate(...args: Parameters<TaxLineCalculationStrategy['calculate']>) {
+        return this.rates.calculate(...args);
     }
 
-    calculateSurchargeTaxLines({ surcharge, taxLines }: CalculateSurchargeTaxLinesArgs) {
-        const [rateTaxLine] = taxLines;
-        return [{ ...rateTaxLine, amount: Math.round((surcharge.price * rateTaxLine.taxRate) / 100) + 1 }];
-    }
-
-    calculateShippingLineTaxLines({ shippingLine, taxLines }: CalculateShippingLineTaxLinesArgs) {
-        const [rateTaxLine] = taxLines;
-        const price = shippingLine.listPriceIncludesTax
-            ? shippingLine.discountedPriceWithTax
-            : shippingLine.discountedPrice;
-        return [{ ...rateTaxLine, amount: Math.round((price * rateTaxLine.taxRate) / 100) + 1 }];
+    async calculateOrderTaxLines(ctx: RequestContext, order: Order): Promise<OrderTaxLinesResult> {
+        const plusOne = (
+            base: number,
+            taxLines: TaxLine[],
+        ): OrderTaxLinesResult['lines'][number]['taxLines'] =>
+            taxLines.map(t => ({
+                description: t.description,
+                taxRate: t.taxRate,
+                amount: Math.round((base * t.taxRate) / 100) + 1,
+            }));
+        return {
+            lines: order.lines.map(line => ({
+                orderLineId: line.id,
+                taxLines: plusOne(
+                    line.listPriceIncludesTax ? line.proratedLinePriceWithTax : line.proratedLinePrice,
+                    line.taxLines,
+                ),
+            })),
+            shippingLines: order.shippingLines.map(s => ({
+                shippingLineId: s.id,
+                taxLines: plusOne(
+                    s.listPriceIncludesTax ? s.discountedPriceWithTax : s.discountedPrice,
+                    s.taxLines,
+                ),
+            })),
+            surcharges: order.surcharges.map(s => ({
+                surchargeId: s.id,
+                taxLines: plusOne(s.price, s.taxLines),
+            })),
+        };
     }
 }
 
@@ -112,6 +128,8 @@ const orderTaxesDocument = adminGraphql(`
             id
             subTotal
             subTotalWithTax
+            surchargeTotal
+            surchargeTotalWithTax
             surcharges {
                 price
                 priceWithTax
@@ -282,8 +300,10 @@ describe('OrderLine tax amounts from a TaxLineCalculationStrategy', () => {
         // The rate would give 200.
         expect(surcharge.taxLines[0].amount).toBe(201);
         expect(surcharge.priceWithTax).toBe(1201);
+        // The subTotal is the lines only, and the surcharge's tax is in surchargeTotal.
         expect(order.subTotalWithTax - order.subTotal).toBe(
-            line.proratedLinePriceWithTax - line.proratedLinePrice + 201,
+            line.proratedLinePriceWithTax - line.proratedLinePrice,
         );
+        expect(order.surchargeTotalWithTax - order.surchargeTotal).toBe(201);
     });
 });

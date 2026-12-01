@@ -1,6 +1,15 @@
+import { Adjustment } from '@vendure/common/lib/generated-types';
 import { EntitySubscriberInterface, EventSubscriber, InsertEvent, RemoveEvent, UpdateEvent } from 'typeorm';
 
 import { InternalServerError } from '../../../common/error/errors';
+import { priceReadState } from '../../../common/order-pricing/frozen-price-reads';
+import {
+    orderLineDiscounts,
+    orderLinePriceValues,
+    shippingLineDiscounts,
+    shippingLinePriceValues,
+    surchargePriceValues,
+} from '../../../common/order-pricing/price-arithmetic';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { ShippingLine } from '../../../entity/shipping-line/shipping-line.entity';
@@ -141,6 +150,11 @@ function mark<T extends object>(entity: T): T {
  *
  * Lines keep their variant, tax category and featured asset by reference: pricing reads them and
  * never writes them. Promotions, the customer and the tax zone are shared too.
+ *
+ * The adjustments of the copy are in the basis of `listPrice`, and the price fields of its parts
+ * and its totals are live: they are computed from the list prices, adjustments and tax lines on
+ * every read, so that promotions, shipping eligibility checkers and calculators always see current
+ * values while the steps change them.
  */
 export function createPricingWorkingCopy(order: Order): Order {
     const copy = new Order();
@@ -183,7 +197,118 @@ export function createPricingWorkingCopy(order: Order): Order {
         copyData(surcharge, sCopy, key => SURCHARGE_RELATIONS_SKIPPED.has(key));
         return mark(sCopy);
     });
+    for (const part of [...copy.lines, ...copy.shippingLines]) {
+        part.adjustments = toListPriceBasis(part.adjustments, part.listPriceIncludesTax);
+    }
+    defineLivePrices(copy);
     return mark(copy);
+}
+
+/**
+ * Stored adjustments hold a net `amount` and a gross `amountWithTax`. The pricing steps work in
+ * the basis of `listPrice`, as promotion actions return their amounts, so the working copy holds
+ * that one.
+ */
+export function toListPriceBasis(
+    adjustments: Adjustment[] | undefined,
+    listPriceIncludesTax: boolean,
+): Adjustment[] {
+    return (adjustments ?? []).map(adjustment => {
+        const { amountWithTax, ...rest } = adjustment as Adjustment & { amountWithTax?: number };
+        return listPriceIncludesTax && amountWithTax != null ? { ...rest, amount: amountWithTax } : rest;
+    });
+}
+
+/**
+ * Makes the price fields of the copy's parts getters over the rate-based price arithmetic, and the
+ * copy's `surchargeTotal`, `total` and `totalWithTax` follow from them. `subTotal` and `shipping`
+ * are set by the steps.
+ *
+ * The values of a part are computed once per state of its inputs. The key holds every input the
+ * price functions read, so a changed price, quantity, adjustment amount or tax line (also one
+ * changed in place) computes them again. Without the cache every read of one field would compute
+ * all of them, and the steps read every line after each change. While
+ * `readWithFrozenPriceInputs()` runs, each part checks its key once. `discounts` copies whole
+ * adjustments, so it is computed on each read.
+ */
+export function defineLivePrices(copy: Order) {
+    const readState = priceReadState(copy);
+    const live = <T extends object>(
+        part: T,
+        compute: (part: T) => object,
+        discounts?: (part: T) => unknown,
+    ) => {
+        let cachedKey: string | undefined;
+        let cached: any;
+        let checkedInEpoch: number | undefined;
+        const prices = () => {
+            const epoch = readState.epoch;
+            if (epoch !== undefined && epoch === checkedInEpoch) {
+                return cached;
+            }
+            const key = pricingInputsKey(part);
+            if (key !== cachedKey) {
+                cached = compute(part);
+                cachedKey = key;
+            }
+            checkedInEpoch = epoch;
+            return cached;
+        };
+        for (const key of Object.keys(compute(part))) {
+            Object.defineProperty(part, key, {
+                get: () => prices()[key],
+                enumerable: false,
+                configurable: true,
+            });
+        }
+        if (discounts) {
+            Object.defineProperty(part, 'discounts', {
+                get: () => discounts(part),
+                enumerable: false,
+                configurable: true,
+            });
+        }
+    };
+    for (const line of copy.lines ?? []) {
+        live(line, orderLinePriceValues, orderLineDiscounts);
+    }
+    for (const shippingLine of copy.shippingLines ?? []) {
+        live(shippingLine, shippingLinePriceValues, shippingLineDiscounts);
+    }
+    for (const surcharge of copy.surcharges ?? []) {
+        live(surcharge, surchargePriceValues);
+    }
+    const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+    const totals: Record<string, (order: Order) => number> = {
+        surchargeTotal: order => sum((order.surcharges ?? []).map(s => s.price)),
+        surchargeTotalWithTax: order => sum((order.surcharges ?? []).map(s => s.priceWithTax)),
+        total: order => order.subTotal + order.surchargeTotal + order.shipping,
+        totalWithTax: order => order.subTotalWithTax + order.surchargeTotalWithTax + order.shippingWithTax,
+    };
+    for (const [key, compute] of Object.entries(totals)) {
+        Object.defineProperty(copy, key, {
+            get: () => compute(copy),
+            enumerable: false,
+            configurable: true,
+        });
+    }
+}
+
+/**
+ * Every input that `orderLinePriceValues`, `shippingLinePriceValues` and `surchargePriceValues`
+ * read, as one string.
+ */
+function pricingInputsKey(part: any): string {
+    let key =
+        `${String(part.listPrice)}|${String(part.listPriceIncludesTax)}|${String(part.quantity)}|` +
+        `${String(part.orderPlacedQuantity)}|${String(part.quotedLinePrice)}|${String(part.quotedQuantity)}`;
+    for (const a of part.adjustments ?? []) {
+        key += `|a${String(a.type)}:${String(a.amount)}`;
+    }
+    for (const t of part.taxLines ?? []) {
+        key += `|t${String(t.taxRate)}:${String(t.amount)}:${String(t.taxBase)}`;
+    }
+    return key;
 }
 
 function reject(entity: unknown, operation: string) {

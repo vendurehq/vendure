@@ -2549,10 +2549,11 @@ describe('Orders resolver', () => {
 
             const updatedOrder = await orderService.applyPriceAdjustments(ctx, staleOrder);
 
-            const expectedSubTotal =
-                staleOrder.lines.reduce((sum, l) => sum + l.proratedLinePrice, 0) + 200 - 500;
+            // The subTotal is the lines only. Surcharges are in Order.surchargeTotal.
+            const expectedSubTotal = staleOrder.lines.reduce((sum, l) => sum + l.proratedLinePrice, 0);
             expect(updatedOrder.surcharges.length).toBe(2);
             expect(updatedOrder.subTotal).toBe(expectedSubTotal);
+            expect(updatedOrder.surchargeTotal).toBe(200 - 500);
 
             // The row is deleted before the Order is repriced, so the reload does not bring the
             // removed Surcharge back into the totals.
@@ -2563,7 +2564,8 @@ describe('Orders resolver', () => {
                 loyaltyDiscount.id,
             );
             expect(afterRemoval.surcharges.map(s => s.description)).toEqual(['Gift wrap']);
-            expect(afterRemoval.subTotal).toBe(expectedSubTotal + 500);
+            expect(afterRemoval.subTotal).toBe(expectedSubTotal);
+            expect(afterRemoval.surchargeTotal).toBe(200);
         });
 
         // https://github.com/vendurehq/vendure/issues/5332
@@ -2612,8 +2614,10 @@ describe('Orders resolver', () => {
             const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
             const persisted = await server.app.get(OrderService).findOne(ctx, internalOrderId);
             expect(persisted!.surcharges.map(s => s.listPrice)).toEqual([-500]);
-            const expectedSubTotal = persisted!.lines.reduce((sum, l) => sum + l.proratedLinePrice, 0) - 500;
+            // The subTotal is the lines only. Surcharges are in Order.surchargeTotal.
+            const expectedSubTotal = persisted!.lines.reduce((sum, l) => sum + l.proratedLinePrice, 0);
             expect(persisted!.subTotal).toBe(expectedSubTotal);
+            expect(persisted!.surchargeTotal).toBe(-500);
             expect(adjustOrderLine.subTotal).toBe(expectedSubTotal);
         });
     });
