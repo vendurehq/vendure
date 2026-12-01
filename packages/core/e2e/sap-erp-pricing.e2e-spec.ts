@@ -525,6 +525,41 @@ describe('SAP-style ERP pricing (spike B)', () => {
             expect(afterRefund.totalWithTax).toBe(afterCancel.totalWithTax);
             expect(line(afterRefund, 'BOTTLE').quantity).toBe(4);
         });
+
+        it('SAP-12: a cancellation is priced as a credit memo, and the last one takes what is left', async () => {
+            await add(SCREW, 20);
+            const placed = await placeOrder();
+            const screw = line(placed, 'SCREW');
+            const paid = { net: screw.proratedLinePrice, tax: screw.taxLines[0].amount };
+            expect(paid).toEqual({ net: 2470, tax: 469 });
+            SapDocumentLayer.cancellationCalls = 0;
+            sap.erp.calls = [];
+
+            await adminClient.query(CANCEL, {
+                input: { orderId: placed.id, lines: [{ orderLineId: screw.id, quantity: 9 }] },
+            });
+            // One pricing of the cancellation per request, and one credit memo from SAP.
+            expect(SapDocumentLayer.cancellationCalls).toBe(1);
+            expect(sap.erp.calls).toEqual([{ kind: 'credit-memo', items: 1 }]);
+            const first = line((await adminClient.query(ADMIN_ORDER, { id: placed.id })).order, 'SCREW');
+            // SAP prices 9 × 1.235 = 11.115 as 11.12 net and 2.11 MWST. Vendure's per-unit split
+            // of 24.70 would credit 11.11.
+            expect(first.proratedLinePrice).toBe(2470 - 1112);
+            expect(first.taxLines[0].amount).toBe(469 - 211);
+            expect(first.proratedLinePrice + first.taxLines[0].amount).toBe(first.proratedLinePriceWithTax);
+
+            await adminClient.query(CANCEL, {
+                input: { orderId: placed.id, lines: [{ orderLineId: screw.id, quantity: 11 }] },
+            });
+            const after = (await adminClient.query(ADMIN_ORDER, { id: placed.id })).order;
+            const last = line(after, 'SCREW');
+            // SAP's memo for 11 would be 13.59 net, 2.58 tax: the same as what's left, so the
+            // credits add up to what was paid. The cap matters when they differ (SAP-11).
+            expect([last.proratedLinePrice, last.taxLines[0].amount]).toEqual([0, 0]);
+            // Everything is cancelled, so DIFF goes too.
+            expect(after.subTotalWithTax).toBe(0);
+            expect(after.surcharges.map((x: any) => [x.sku, x.priceWithTax])).toEqual([['SAP-DIFF', 0]]);
+        });
     });
 
     describe('free goods (SAP-8, 6.2 afterPricing)', () => {

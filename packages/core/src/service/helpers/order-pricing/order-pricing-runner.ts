@@ -73,13 +73,42 @@ export class OrderPricingRunner {
         return createPricingWorkingCopy(order);
     }
 
+    /**
+     * Prices a cancellation. The result is kept for the request, so the `Cancelled` transition's
+     * pre-check and the cancellation it mirrors call the strategy's `priceCancellation` once (spike
+     * A's known gap, 6.4). Keyed on the order, its stored snapshot and the cancellation.
+     */
     priceCancellation(
         ctx: RequestContext,
         order: Order,
         run: OrderCancellationRun,
         strategy: OrderPricingStrategy = this.configService.orderOptions.orderPricingStrategy,
     ): Promise<OrderCancellationPricing> {
-        return priceOrderCancellation(ctx, order, run, strategy);
+        const req = ctx.req as object | undefined;
+        if (!req || order.id == null) {
+            return priceOrderCancellation(ctx, order, run, strategy);
+        }
+        let cache = cancellationCaches.get(req);
+        if (!cache) {
+            cache = new Map();
+            cancellationCaches.set(req, cache);
+        }
+        const key = JSON.stringify({
+            order: String(order.id),
+            pricingUpdatedAt: order.pricingUpdatedAt,
+            snapshot: readStoredPriceResult(order),
+            cancelled: [...run.cancelled]
+                .map(c => [String(c.orderLineId), c.quantity])
+                .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+            cancelShipping: run.cancelShipping,
+        });
+        let pricing = cache.get(key);
+        if (!pricing) {
+            pricing = priceOrderCancellation(ctx, order, run, strategy);
+            cache.set(key, pricing);
+            pricing.catch(() => cache?.delete(key));
+        }
+        return pricing;
     }
 
     async priceOrder(
@@ -219,6 +248,7 @@ interface CachedPricing {
 }
 
 const requestCaches = new WeakMap<object, Map<string, CachedPricing>>();
+const cancellationCaches = new WeakMap<object, Map<string, Promise<OrderCancellationPricing>>>();
 
 /**
  * @description

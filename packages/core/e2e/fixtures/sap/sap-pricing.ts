@@ -6,6 +6,7 @@ import {
     LinePriceResult,
     Order,
     OrderLine,
+    OrderLinePriceResult,
     OrderPriceResult,
     OrderPricingInput,
     OrderPricingIntentChanges,
@@ -13,6 +14,7 @@ import {
     OrderTaxLinesResult,
     PriceCalculationResult,
     ProductVariant,
+    reconcileGrossAmounts,
     RequestContext,
     StrategyLayer,
     TaxLineCalculationStrategy,
@@ -254,6 +256,57 @@ export class SapDocumentLayer extends StrategyLayer.passThrough<OrderPricingStra
         this.connection = injector.get(TransactionalConnection);
     }
 
+    /** How often Vendure asked this layer to price a cancellation. */
+    static cancellationCalls = 0;
+
+    /**
+     * SAP's credit memo, pricing type D (SAP-12): the order's condition rates applied to the
+     * cancelled quantity, so 9 × 1.235 is 11.12 where Vendure's cumulative rounding gives 11.11.
+     * The remaining line is the paid line minus the memo. The last cancellation of a line takes
+     * what's left, so the cancellations add up to exactly what was paid, and SAP's own last memo
+     * can differ by a cent (within SAP-11's tolerance).
+     */
+    async priceCancellation(
+        ctx: RequestContext,
+        order: Order,
+        cancelledLines: Array<{ orderLineId: string | number; quantity: number }>,
+        previous: OrderPriceResult,
+    ): Promise<OrderPriceResult> {
+        SapDocumentLayer.cancellationCalls++;
+        const items = (order.pricingMeta?.sap?.items ?? []) as SapItem[];
+        const remaining = new Map(order.lines.map(l => [String(l.id), l.quantity]));
+        for (const c of cancelledLines) {
+            remaining.set(String(c.orderLineId), (remaining.get(String(c.orderLineId)) ?? 0) - c.quantity);
+        }
+        const lines = previous.lines.map(line => {
+            const cancelled = cancelledLines
+                .filter(c => String(c.orderLineId) === String(line.orderLineId))
+                .reduce((n, c) => n + c.quantity, 0);
+            if (!cancelled) {
+                return line;
+            }
+            const left = remaining.get(String(line.orderLineId)) ?? 0;
+            if (left === 0) {
+                return zeroLine(line);
+            }
+            const item = items.find(i => i.itemId === String(line.orderLineId));
+            if (!item) {
+                throw new Error(`No SAP item for order line ${String(line.orderLineId)}`);
+            }
+            return subtractCreditMemo(line, sap.erp.creditMemo(item, cancelled), left);
+        });
+        const allCancelled = [...remaining.values()].every(q => q === 0);
+        return {
+            ...previous,
+            lines,
+            surcharges: previous.surcharges.map(s =>
+                allCancelled && s.source === 'pricing'
+                    ? { ...s, price: 0, priceWithTax: 0, taxLines: [] }
+                    : s,
+            ),
+        };
+    }
+
     /**
      * Exclusive free goods (TANN, SAP-8): SAP says which free items the document should have.
      * Vendure adds them as lines the strategy owns, keyed on the main item, and removes the ones
@@ -321,9 +374,72 @@ export class SapDocumentLayer extends StrategyLayer.passThrough<OrderPricingStra
             ...(problems.length ? { problems } : {}),
             meta: {
                 ...(result.meta ?? {}),
-                sap: { finalAmount: header.finalAmount, diff: header.diff, freeGoods },
+                // The items keep SAP's condition records, which a credit memo copies (SAP-12).
+                sap: { finalAmount: header.finalAmount, diff: header.diff, freeGoods, items },
                 freeGoods: freeGoodsState(input.order, freeGoods),
             },
         };
     }
+}
+
+function zeroLine(line: OrderLinePriceResult): OrderLinePriceResult {
+    return {
+        ...line,
+        linePrice: 0,
+        linePriceWithTax: 0,
+        adjustments: line.adjustments.map(a => ({ ...a, amount: 0, amountWithTax: 0 })),
+        charges: line.charges.map(c => ({
+            ...c,
+            amount: 0,
+            amountWithTax: 0,
+            taxLines: (c.taxLines ?? []).map(t => ({ ...t, amount: 0 })),
+        })),
+        taxLines: line.taxLines.map(t => ({ ...t, amount: 0 })),
+    };
+}
+
+/** The paid line minus SAP's credit memo for the cancelled units. */
+function subtractCreditMemo(line: OrderLinePriceResult, memo: SapItem, left: number): OrderLinePriceResult {
+    const value = (type: string) => memo.conditions.find(c => c.type === type)?.value ?? 0;
+    const charges = line.charges.map(c => {
+        const type = c.adjustmentSource.replace('erp:', '');
+        const amount = c.amount - value(type);
+        if (!c.taxLines?.length) {
+            return { ...c, amount };
+        }
+        const taxLines = c.taxLines.map(t => ({ ...t, amount: t.amount - memo.depositTax }));
+        return { ...c, amount, taxLines, amountWithTax: amount + taxLines.reduce((n, t) => n + t.amount, 0) };
+    });
+    const remaining: OrderLinePriceResult = {
+        ...line,
+        linePrice: line.linePrice - value('PR00'),
+        adjustments: subtractFromAdjustments(line.adjustments, value),
+        charges,
+        taxLines: line.taxLines.map((t, i) => (i === 0 ? { ...t, amount: t.amount - memo.taxValue } : t)),
+    };
+    return reconcileGrossAmounts(remaining, left, 'net');
+}
+
+/**
+ * The ERP's own discounts take their condition from the memo. The Vendure promotions were sent as
+ * ZVEN, so they share the memo's ZVEN by amount, with the rest on the last one.
+ */
+function subtractFromAdjustments(
+    adjustments: OrderLinePriceResult['adjustments'],
+    value: (type: string) => number,
+): OrderLinePriceResult['adjustments'] {
+    const promotions = adjustments.filter(a => !a.adjustmentSource.startsWith('erp:'));
+    const promotionTotal = promotions.reduce((n, a) => n + a.amount, 0);
+    let zvenLeft = value('ZVEN');
+    return adjustments.map(a => {
+        if (a.adjustmentSource.startsWith('erp:')) {
+            return { ...a, amount: a.amount - value(a.adjustmentSource.slice(4)) };
+        }
+        const share =
+            a === promotions[promotions.length - 1]
+                ? zvenLeft
+                : Math.round((value('ZVEN') * a.amount) / (promotionTotal || 1));
+        zvenLeft -= share;
+        return { ...a, amount: a.amount - share };
+    });
 }
