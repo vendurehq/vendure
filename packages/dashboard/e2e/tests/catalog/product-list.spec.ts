@@ -282,6 +282,9 @@ test.describe('Product List', () => {
             const lp = listPage(page);
             await lp.goto();
             await lp.expectLoaded();
+            // The table picks the first direction from the value in the first row, and with no
+            // row yet it starts descending. Click once the products are listed.
+            await expect(lp.dataTable.locator('[data-slot="data-table-row-link"]').first()).toBeVisible();
 
             // First click → ascending
             await lp.clickColumnSort('Name');
