@@ -43,14 +43,17 @@ type DevModeOutlineOffset = keyof typeof devModeOutlineOffsets;
 
 /**
  * Distance from the wrapper's top-end corner to the centre of the dev-mode button, in
- * `--spacing` units: the outline offset, plus half the 2px outline, plus half the button.
+ * `--spacing` units: the outline offset, plus half the 2px outline, plus half the 24px
+ * (`icon-xs`) button.
  */
 const devModeButtonPlacements = {
-    'item-sm': { size: 5, inset: 3.25, fallbackClassName: 'h-5 w-5 -top-3.25 -end-3.25' },
-    'item-md': { size: 6, inset: 3.75, fallbackClassName: '-top-3.75 -end-3.75' },
-    'block-md': { size: 6, inset: 4.25, fallbackClassName: '-top-4.25 -end-4.25' },
-    'page-md': { size: 6, inset: 5.25, fallbackClassName: '-top-5.25 -end-5.25' },
+    item: { inset: 3.75, fallbackClassName: '-top-3.75 -end-3.75' },
+    block: { inset: 4.25, fallbackClassName: '-top-4.25 -end-4.25' },
+    page: { inset: 5.25, fallbackClassName: '-top-5.25 -end-5.25' },
 } as const;
+
+/** The width of the `icon-xs` dev-mode button, in `--spacing` units. */
+const devModeButtonSize = 6;
 
 const supportsAnchorPositioning =
     typeof CSS !== 'undefined' &&
@@ -86,28 +89,27 @@ function showInTopLayer(button: HTMLElement | null) {
  *
  * @internal
  */
-export function useDevModeButtonPlacement(offset: DevModeOutlineOffset, size: 'sm' | 'md' = 'md') {
+export function useDevModeButtonPlacement(offset: DevModeOutlineOffset) {
     const anchorName = `--dev-mode-${useId().replace(/[^\w-]/g, '')}`;
-    const placement = devModeButtonPlacements[`${offset}-${size}` as keyof typeof devModeButtonPlacements];
-    const sizeClassName = size === 'sm' ? 'h-5 w-5' : undefined;
+    const placement = devModeButtonPlacements[offset];
     if (!supportsAnchorPositioning) {
         return {
             anchorStyle: undefined,
-            buttonProps: { className: cn(sizeClassName, placement.fallbackClassName) },
+            buttonProps: { className: placement.fallbackClassName },
         };
     }
-    const insetInlineStart = `calc(anchor(end) + var(--spacing) * ${placement.inset - placement.size})`;
+    const insetInlineStart = `calc(anchor(end) + var(--spacing) * ${placement.inset - devModeButtonSize})`;
     return {
         anchorStyle: { anchorName } as React.CSSProperties,
         buttonProps: {
             // Undo the browser's popover styles, which centre the popover in the window.
-            className: cn(sizeClassName, 'fixed inset-auto m-0 overflow-visible'),
+            className: 'fixed inset-auto m-0 overflow-visible',
             style: {
                 positionAnchor: anchorName,
                 top: `max(0px, calc(anchor(top) - var(--spacing) * ${placement.inset}))`,
                 insetInlineStart:
                     offset === 'page'
-                        ? `min(${insetInlineStart}, calc(100% - var(--spacing) * ${placement.size}))`
+                        ? `min(${insetInlineStart}, calc(100% - var(--spacing) * ${devModeButtonSize}))`
                         : insetInlineStart,
             } as React.CSSProperties,
             popover: 'manual' as const,

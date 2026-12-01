@@ -37,7 +37,7 @@ export function NavItemWrapper({
 }: Readonly<NavItemWrapperProps>) {
     const { settings } = useUserSettings();
     const [isPopoverOpen, setIsPopoverOpen] = useState(false);
-    const { anchorStyle, buttonProps } = useDevModeButtonPlacement('item', 'sm');
+    const { anchorStyle, buttonProps } = useDevModeButtonPlacement('item');
     const [hoveredId, setHoveredId] = useState<string | null>(globalHoveredNavId);
 
     const isHovered = hoveredId === locationId;

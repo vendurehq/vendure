@@ -30,7 +30,7 @@ function DevModeActionBarWrapper({
 }>) {
     const page = usePage();
     const [isPopoverOpen, setIsPopoverOpen] = useState(false);
-    const { anchorStyle, buttonProps } = useDevModeButtonPlacement('item', 'sm');
+    const { anchorStyle, buttonProps } = useDevModeButtonPlacement('item');
     const [hoveredId, setHoveredId] = useState<string | null>(globalHoveredActionBarItemId);
 
     // Generate a unique tracking ID that includes the page context

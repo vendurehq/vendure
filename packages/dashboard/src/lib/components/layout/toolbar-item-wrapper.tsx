@@ -32,7 +32,7 @@ export function DevModeToolbarItemWrapper({
     itemId: string;
 }>) {
     const [isPopoverOpen, setIsPopoverOpen] = useState(false);
-    const { anchorStyle, buttonProps } = useDevModeButtonPlacement('item', 'sm');
+    const { anchorStyle, buttonProps } = useDevModeButtonPlacement('item');
     const [hoveredId, setHoveredId] = useState<string | null>(globalHoveredToolbarItemId);
 
     const trackingId = `toolbar-${itemId}`;
