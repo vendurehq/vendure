@@ -24,16 +24,16 @@ The E2E test infrastructure has two independent servers:
    Runs on the port defined in `constants.ts`. Seeded with test data (products,
    customers, etc.) and configured with custom fields and test plugins.
 
-2. **Vite dev server** — started by Playwright's `webServer` option (see
-   `playwright.config.ts`). Serves the dashboard frontend. This is the server
-   that Playwright navigates to in tests.
+2. **Vite preview server** — started by Playwright's `webServer` option (see
+   `playwright.config.ts`). Builds the dashboard and serves the built bundle with
+   `vite preview`. This is the server that Playwright navigates to in tests.
 
 These two servers use separate configurations:
 
 | Server | Config | Purpose |
 |--------|--------|---------|
 | Vendure backend | `global-setup.ts` (imports `e2e-shared-config.ts`) | Starts the Vendure server with test DB, CORS, custom fields, and server-only plugins |
-| Vite dev server | `fixtures/e2e-vendure-config.ts` (via `VENDURE_CONFIG_PATH`) | Tells the Vite plugin which dashboard extensions to load |
+| Vite preview server | `fixtures/e2e-vendure-config.ts` (via `VENDURE_CONFIG_PATH`) | Tells the Vite plugin which dashboard extensions to load |
 
 **Important:** Custom fields belong only in `global-setup.ts` (via
 `e2e-shared-config.ts`), NOT in `e2e-vendure-config.ts`. The Vite plugin
