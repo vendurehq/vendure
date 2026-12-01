@@ -117,7 +117,6 @@ export function MetricsWidget() {
             ) : isError ? (
                 <div className="flex h-full w-full items-center justify-center">
                     <ErrorState
-                        className="border-0"
                         title={<Trans>We couldn't load these metrics</Trans>}
                         onRetry={() => refetch()}
                         retryLabel={t`Try again`}
@@ -138,7 +137,6 @@ export function MetricsWidget() {
             ) : (
                 <div className="flex h-full w-full items-center justify-center">
                     <EmptyState
-                        className="border-0"
                         illustration={null}
                         icon={<ChartColumn />}
                         title={<Trans>No metrics for this period</Trans>}

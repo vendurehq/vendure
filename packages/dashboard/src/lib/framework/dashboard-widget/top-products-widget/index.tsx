@@ -123,7 +123,6 @@ export function TopProductsWidget() {
             ) : isError ? (
                 <div className="flex h-full w-full items-center justify-center">
                     <ErrorState
-                        className="border-0"
                         title={<Trans>We couldn't load the top products</Trans>}
                         onRetry={() => refetch()}
                         retryLabel={t`Try again`}
@@ -157,7 +156,6 @@ export function TopProductsWidget() {
             ) : (
                 <div className="flex h-full w-full items-center justify-center">
                     <EmptyState
-                        className="border-0"
                         illustration={null}
                         icon={<Package />}
                         title={<Trans>No sales for this period</Trans>}

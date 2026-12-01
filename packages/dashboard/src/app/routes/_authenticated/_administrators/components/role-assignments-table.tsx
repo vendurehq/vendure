@@ -256,7 +256,6 @@ export function RoleAssignmentsTable({
                                                     <Chip
                                                         key={channel.channelId}
                                                         variant="default"
-                                                        className="text-xs"
                                                         {...removeProps}
                                                         disabled={removing || !canEdit}
                                                     >
