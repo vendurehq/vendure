@@ -118,7 +118,7 @@ function readBootLists(): Record<string, Partial<BootListHint>> {
 function writeBootList(path: string, patch: Partial<BootListHint>) {
     try {
         const lists = readBootLists();
-        const entry = { ...lists[path], ...patch, v: 1 };
+        const entry = { ...lists[path], ...patch, v: 1 as const };
         delete lists[path];
         lists[path] = entry;
         const paths = Object.keys(lists);
