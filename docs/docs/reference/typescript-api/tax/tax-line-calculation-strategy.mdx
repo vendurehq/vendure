@@ -4,7 +4,7 @@ generated: true
 ---
 ## TaxLineCalculationStrategy
 
-<GenerationInfo sourceFile="packages/core/src/config/tax/tax-line-calculation-strategy.ts" sourceLine="67" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/tax/tax-line-calculation-strategy.ts" sourceLine="69" packageName="@vendure/core" />
 
 This strategy defines how the TaxLines on OrderItems are calculated. By default,
 the [DefaultTaxLineCalculationStrategy](/reference/typescript-api/tax/default-tax-line-calculation-strategy#defaulttaxlinecalculationstrategy) is used, which directly applies
@@ -62,6 +62,7 @@ interface TaxLineCalculationStrategy extends InjectableStrategy {
     calculate(args: CalculateTaxLinesArgs): TaxLine[] | Promise<TaxLine[]>;
     calculateShippingLineTaxLines?(args: CalculateShippingLineTaxLinesArgs): TaxLine[] | Promise<TaxLine[]>;
     calculateSurchargeTaxLines?(args: CalculateSurchargeTaxLinesArgs): TaxLine[] | Promise<TaxLine[]>;
+    calculateOrderTaxLines?(ctx: RequestContext, order: Order): Promise<OrderTaxLinesResult>;
 }
 ```
 * Extends: [`InjectableStrategy`](/reference/typescript-api/common/injectable-strategy#injectablestrategy)
@@ -101,12 +102,20 @@ ERP. The amount is the tax of the Surcharge's price, in the tax basis of that pr
 Vendure calls this when it recalculates the Order, and only when the Surcharge's price changed
 since the last call. `args.taxLines` holds the TaxLines that the Surcharge was created with.
 Return them unchanged to keep the rate.
+### calculateOrderTaxLines
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => Promise<OrderTaxLinesResult>`}  since="4.0.0"  />
+
+Returns the tax lines, with amounts, for every part of the order in one call: each order
+line, shipping line and surcharge exactly once. A result with a part missing, repeated or
+not on the Order throws. It gets the pricing working copy, after promotions and shipping.
+When it isn't implemented, the amounts are computed from the rates.
 
 
 </div>
 ## CalculateTaxLinesArgs
 
-<GenerationInfo sourceFile="packages/core/src/config/tax/tax-line-calculation-strategy.ts" sourceLine="113" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/tax/tax-line-calculation-strategy.ts" sourceLine="138" packageName="@vendure/core" />
 
 
 
@@ -146,7 +155,7 @@ interface CalculateTaxLinesArgs {
 </div>
 ## CalculateShippingLineTaxLinesArgs
 
-<GenerationInfo sourceFile="packages/core/src/config/tax/tax-line-calculation-strategy.ts" sourceLine="130" packageName="@vendure/core" since="3.9.0" />
+<GenerationInfo sourceFile="packages/core/src/config/tax/tax-line-calculation-strategy.ts" sourceLine="155" packageName="@vendure/core" since="3.9.0" />
 
 The arguments passed to `TaxLineCalculationStrategy.calculateShippingLineTaxLines()`: the
 ShippingLine, with its final price after shipping promotions, and the TaxLines that Vendure
@@ -188,7 +197,7 @@ interface CalculateShippingLineTaxLinesArgs {
 </div>
 ## CalculateSurchargeTaxLinesArgs
 
-<GenerationInfo sourceFile="packages/core/src/config/tax/tax-line-calculation-strategy.ts" sourceLine="146" packageName="@vendure/core" since="3.9.0" />
+<GenerationInfo sourceFile="packages/core/src/config/tax/tax-line-calculation-strategy.ts" sourceLine="171" packageName="@vendure/core" since="3.9.0" />
 
 The arguments passed to `TaxLineCalculationStrategy.calculateSurchargeTaxLines()`: the Surcharge,
 and the TaxLines that it was created with.
