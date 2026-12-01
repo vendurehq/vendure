@@ -3,7 +3,7 @@ import { CellContext, ColumnDef, flexRender, VisibilityState } from '@tanstack/r
 import type { DataTableColumnMeta } from '@vendure-io/ui/components/molecules/data-table/data-table';
 import React from 'react';
 
-import { FieldInfo } from '../../framework/document-introspection/get-document-structure.js';
+import { FieldInfo } from '@/vdb/framework/document-introspection/get-document-structure.js';
 import { IDENTIFIER_FIELD_NAMES } from './use-generated-columns.js';
 
 /** The columns whose cells keep their own size: the checkbox, the row menu and the drag handle. */
@@ -47,11 +47,32 @@ const renderValue = (context: CellContext<any, any>) => context.renderValue()?.t
  * The cell content box. It adds nothing to the column's width, so text wider
  * than the column ends in an ellipsis instead of widening it. It reaches into
  * the cell's start padding, so a badge or a button that pulls back to line up
- * with the header (`--content-inset`) is not cut off.
+ * with the header (`--content-inset`) is not cut off. A row of chips stays on
+ * one line, like the text of a cell.
  */
 const FIT_TO_COLUMN_CLASS =
     '[--fit-gutter:calc(var(--spacing)*2+var(--column-indent,0px))] -ms-(--fit-gutter) ps-(--fit-gutter) ' +
-    'min-w-[calc(100%+var(--fit-gutter))] max-w-0 truncate';
+    'min-w-[calc(100%+var(--fit-gutter))] max-w-0 truncate *:flex-nowrap';
+
+type CellRenderer = NonNullable<ColumnDef<any, any>['cell']>;
+
+// One wrapper per inner cell. flexRender() makes the cell function the cell's component
+// type, so a new wrapper on every render would remount every cell.
+const fittedCells = new WeakMap<object, CellRenderer>();
+const fittedStringCells = new Map<string, CellRenderer>();
+
+function fitToColumn(cell: CellRenderer): CellRenderer {
+    const cached = typeof cell === 'string' ? fittedStringCells.get(cell) : fittedCells.get(cell);
+    if (cached) return cached;
+    const fitted: CellRenderer = (context: CellContext<any, any>) => (
+        <div data-slot="fit-to-column" className={FIT_TO_COLUMN_CLASS}>
+            {flexRender(cell, context)}
+        </div>
+    );
+    if (typeof cell === 'string') fittedStringCells.set(cell, fitted);
+    else fittedCells.set(cell, fitted);
+    return fitted;
+}
 
 /**
  * Sizes the columns of a list from their definitions alone, never from the
@@ -75,15 +96,10 @@ export function sizeListColumns<TData>(
         if (column.id && OWN_SIZE_COLUMNS.has(column.id)) return column;
         const meta = (column.meta ?? {}) as ColumnMeta;
         const width = meta.width ?? (meta.minWidth == null ? widthForField(meta.fieldInfo) : undefined);
-        const cell = column.cell ?? renderValue;
         return {
             ...column,
             meta: width == null ? meta : { ...meta, width },
-            cell: (context: CellContext<TData, any>) => (
-                <div data-slot="fit-to-column" className={FIT_TO_COLUMN_CLASS}>
-                    {flexRender(cell, context)}
-                </div>
-            ),
+            cell: fitToColumn(column.cell ?? renderValue),
         };
     });
     const flexible = (column: ColumnDef<TData, any>) => {
