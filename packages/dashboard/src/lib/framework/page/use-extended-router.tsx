@@ -9,6 +9,7 @@ import {
 } from '@tanstack/react-router';
 import { ReactNode, useEffect, useMemo, useState } from 'react';
 import { ErrorPage } from '../../components/shared/error-page.js';
+import { ErrorState } from '../../components/ui/state-views.js';
 import { AUTHENTICATED_ROUTE_PREFIX } from '../../constants.js';
 import { useDashboardExtensions } from '../extension-api/use-dashboard-extensions.js';
 import { extensionRoutes } from './page-api.js';
@@ -170,9 +171,7 @@ function RouterLoadGuard({ children }: Readonly<{ children: ReactNode }>) {
         <>
             {children}
             {hasNoMatches && mountedRouter === router ? (
-                <div className="text-destructive p-6">
-                    The Dashboard router did not load a route. Reload the page.
-                </div>
+                <ErrorState title="The Dashboard router did not load a route. Reload the page." />
             ) : null}
         </>
     );

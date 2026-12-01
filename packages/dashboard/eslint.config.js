@@ -206,7 +206,6 @@ export default [{
     'src/lib/components/shared/asset/asset-gallery.tsx',
     'src/lib/components/shared/configurable-operation-sentence.tsx',
     'src/lib/components/data-input/string-list-input.tsx',
-    'src/lib/components/platform-promotion/platform-promo.tsx',
     'src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx',
   ],
   plugins: {

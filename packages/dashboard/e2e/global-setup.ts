@@ -13,7 +13,8 @@ import {
     registerInitializer,
     SqljsInitializer,
 } from '@vendure/testing';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import type { Server } from 'node:http';
 import path from 'node:path';
 import { Readable, Stream, Writable } from 'node:stream';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -28,9 +29,11 @@ import {
 } from './fixtures/e2e-shared-config.js';
 import { initialData } from './fixtures/initial-data.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const dataDir = path.join(__dirname, '__data__');
 
-registerInitializer('sqljs', new SqljsInitializer(path.join(__dirname, '__data__')));
+registerInitializer('sqljs', new SqljsInitializer(dataDir));
 
 /**
  * Storage strategy for the dashboard e2e suite. Emits a parseable absolute URL
@@ -136,11 +139,24 @@ export default async function globalSetup() {
     });
 
     const { server } = createTestEnvironment(config);
-    await server.init({
-        initialData,
-        productsCsvPath: path.join(__dirname, '../../core/e2e/fixtures/e2e-products-full.csv'),
-        customerCount: 5,
-    });
+    try {
+        await server.init({
+            initialData,
+            productsCsvPath: path.join(__dirname, '../../core/e2e/fixtures/e2e-products-full.csv'),
+            customerCount: 5,
+        });
+    } catch (e) {
+        // The database cache is written while the data is populated, so a failed start can leave
+        // part of it. The next run would load that file and skip the populate step.
+        rmSync(path.join(dataDir, `${path.basename(__filename)}.sqlite`), { force: true });
+        throw e;
+    }
+
+    // The test client (`page.request`) keeps idle sockets open with no time limit, and ignores the
+    // server's `Keep-Alive: timeout=5` header. Node closes an idle socket after 6 s, so a call sent
+    // in that moment fails with `read ECONNRESET`. Leave idle sockets open: teardown closes them.
+    const httpServer: Server = server.app.getHttpServer();
+    httpServer.keepAliveTimeout = 0;
 
     // Seed the readonly relation custom fields of #4902 on the "laptop" product. Readonly custom
     // fields are not in the GraphQL input types, so they cannot be set via the Admin API.

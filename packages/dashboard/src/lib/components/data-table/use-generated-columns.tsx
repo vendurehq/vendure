@@ -457,7 +457,11 @@ function withDisplayComponentOverride(
 }
 
 function DefaultDisplayComponent({ value, fieldInfo }: { value: any; fieldInfo: FieldInfo }) {
-    // An empty cell stays blank.
+    // Before the empty check: without an image, the asset display draws its placeholder.
+    if (fieldInfo.type === 'Asset') {
+        return <DisplayComponent id="vendure:asset" value={value} />;
+    }
+    // Any other empty cell stays blank.
     if (value === null || value === undefined || value === '') {
         return null;
     }
@@ -476,9 +480,6 @@ function DefaultDisplayComponent({ value, fieldInfo }: { value: any; fieldInfo: 
     }
     if (fieldInfo.type === 'String' && !fieldInfo.list && IDENTIFIER_FIELD_NAMES.has(fieldInfo.name)) {
         return <IdentifierDisplay value={value} />;
-    }
-    if (fieldInfo.type === 'Asset') {
-        return <DisplayComponent id="vendure:asset" value={value} />;
     }
     if (value !== null && typeof value === 'object') {
         return <DisplayComponent id="vendure:json" value={value} />;
