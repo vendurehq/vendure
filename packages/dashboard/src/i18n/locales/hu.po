@@ -4583,10 +4583,6 @@ msgstr "Eszköz böngészése és kiválasztása"
 msgid "Select a tax category"
 msgstr "Adókategória kiválasztása"
 
-#: src/lib/components/layout/nav-user.tsx
-msgid "Plans"
-msgstr ""
-
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Not Running"
 msgstr "Nem fut"

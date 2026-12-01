@@ -4571,10 +4571,6 @@ msgstr "에셋을 찾아 선택"
 msgid "Select a tax category"
 msgstr "세금 카테고리 선택"
 
-#: src/lib/components/layout/nav-user.tsx
-msgid "Plans"
-msgstr ""
-
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Not Running"
 msgstr "실행 중 아님"

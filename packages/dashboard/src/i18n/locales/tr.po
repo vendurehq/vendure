@@ -4593,10 +4593,6 @@ msgstr "Bir varlığa göz atın ve seçin"
 msgid "Select a tax category"
 msgstr "Bir vergi kategorisi seçin"
 
-#: src/lib/components/layout/nav-user.tsx
-msgid "Plans"
-msgstr ""
-
 #~ msgid "fulfillmentState.Created"
 #~ msgstr "Oluşturuldu"
 

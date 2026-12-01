@@ -70,14 +70,15 @@ vi.mock('@/vdb/hooks/use-user-settings.js', () => ({
 const i18n = setupI18n({ locale: 'en', messages: { en: {} } });
 
 describe('NavUser', () => {
-    it('shows the "Plans" entry', () => {
+    // OSS-1841: the user menu links to no Vendure plans or pricing page.
+    it('has no "Plans" entry', () => {
         const markup = renderToStaticMarkup(
             <I18nProvider i18n={i18n}>
                 <NavUser />
             </I18nProvider>,
         );
-        expect(markup).toContain('aria-label="Plans"');
-        expect(markup).toContain('href="https://vendure.io/pricing?utm_source=vendure-dashboard"');
+        expect(markup).not.toContain('Plans');
+        expect(markup).not.toContain('vendure.io/pricing');
     });
 
     it.each([

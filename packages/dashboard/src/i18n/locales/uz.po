@@ -4493,10 +4493,6 @@ msgstr "Resursni ko'rib chiqing va tanlang"
 msgid "Select a tax category"
 msgstr "Soliq toifasini tanlang"
 
-#: src/lib/components/layout/nav-user.tsx
-msgid "Plans"
-msgstr ""
-
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Not Running"
 msgstr "Ishlamayapti"

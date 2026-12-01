@@ -4593,10 +4593,6 @@ msgstr "تصفح واختر ملفًا"
 msgid "Select a tax category"
 msgstr "حدد فئة ضريبية"
 
-#: src/lib/components/layout/nav-user.tsx
-msgid "Plans"
-msgstr ""
-
 #~ msgid "fulfillmentState.Created"
 #~ msgstr "تم الإنشاء"
 

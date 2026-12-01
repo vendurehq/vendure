@@ -4613,10 +4613,6 @@ msgstr "Разгледайте и изберете ресурс"
 msgid "Select a tax category"
 msgstr "Изберете данъчна категория"
 
-#: src/lib/components/layout/nav-user.tsx
-msgid "Plans"
-msgstr ""
-
 #~ msgid "fulfillmentState.Created"
 #~ msgstr "Създадено"
 

@@ -4593,10 +4593,6 @@ msgstr "Bläddra och välj en tillgång"
 msgid "Select a tax category"
 msgstr "Välj en skattekategori"
 
-#: src/lib/components/layout/nav-user.tsx
-msgid "Plans"
-msgstr ""
-
 #~ msgid "fulfillmentState.Created"
 #~ msgstr "Skapad"
 

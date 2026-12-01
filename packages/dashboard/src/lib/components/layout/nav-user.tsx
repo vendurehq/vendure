@@ -1,7 +1,7 @@
 import { MenuBranding } from '@/vdb/components/shared/powered-by-vendure.js';
 import { useAuth } from '@/vdb/hooks/use-auth.js';
 import { Link, useNavigate, useRouter } from '@tanstack/react-router';
-import { ChevronsUpDown, ListChecks, LogOut, Monitor, Moon, Sparkles, Sun } from 'lucide-react';
+import { ChevronsUpDown, ListChecks, LogOut, Monitor, Moon, Sun } from 'lucide-react';
 
 import {
     DropdownMenu,
@@ -78,22 +78,6 @@ export function NavUser() {
                                         <NavUserIdentity user={user} />
                                     </div>
                                 </DropdownMenuLabel>
-                            </DropdownMenuGroup>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuGroup>
-                                <DropdownMenuItem
-                                    render={
-                                        <a
-                                            href="https://vendure.io/pricing?utm_source=vendure-dashboard"
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            aria-label="Plans"
-                                        />
-                                    }
-                                >
-                                    <Sparkles />
-                                    <Trans>Plans</Trans>
-                                </DropdownMenuItem>
                             </DropdownMenuGroup>
                             <DropdownMenuSeparator />
                             <DropdownMenuGroup>

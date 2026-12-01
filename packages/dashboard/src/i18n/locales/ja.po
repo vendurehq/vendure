@@ -4593,10 +4593,6 @@ msgstr "アセットを参照して選択"
 msgid "Select a tax category"
 msgstr "税カテゴリを選択"
 
-#: src/lib/components/layout/nav-user.tsx
-msgid "Plans"
-msgstr ""
-
 #~ msgid "fulfillmentState.Created"
 #~ msgstr "作成済み"
 

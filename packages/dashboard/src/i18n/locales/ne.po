@@ -4593,10 +4593,6 @@ msgstr "सम्पत्ति ब्राउज गरी चयन गर�
 msgid "Select a tax category"
 msgstr "कर वर्ग चयन गर्नुहोस्"
 
-#: src/lib/components/layout/nav-user.tsx
-msgid "Plans"
-msgstr ""
-
 #~ msgid "fulfillmentState.Created"
 #~ msgstr "सिर्जना गरिएको"
 

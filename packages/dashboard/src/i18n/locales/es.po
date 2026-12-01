@@ -4593,10 +4593,6 @@ msgstr "Explorar y seleccionar un recurso"
 msgid "Select a tax category"
 msgstr "Seleccionar una categoría de impuesto"
 
-#: src/lib/components/layout/nav-user.tsx
-msgid "Plans"
-msgstr ""
-
 #~ msgid "fulfillmentState.Created"
 #~ msgstr "Creado"
 

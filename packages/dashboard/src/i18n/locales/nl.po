@@ -4587,10 +4587,6 @@ msgstr "Blader en selecteer een bestand"
 msgid "Select a tax category"
 msgstr "Selecteer een belastingcategorie"
 
-#: src/lib/components/layout/nav-user.tsx
-msgid "Plans"
-msgstr ""
-
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Not Running"
 msgstr "Niet actief"

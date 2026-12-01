@@ -4493,10 +4493,6 @@ msgstr "Răsfoiește și selectează o resursă"
 msgid "Select a tax category"
 msgstr "Selectează o categorie de taxă"
 
-#: src/lib/components/layout/nav-user.tsx
-msgid "Plans"
-msgstr ""
-
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Not Running"
 msgstr "Nu rulează"
