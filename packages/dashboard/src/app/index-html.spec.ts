@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { LS_KEY_BOOT_SHELL, LS_KEY_USER_SETTINGS } from '../lib/storage-keys.js';
+import { LS_KEY_BOOT_LISTS, LS_KEY_BOOT_SHELL, LS_KEY_USER_SETTINGS } from '../lib/storage-keys.js';
 
 const indexHtml = fs.readFileSync(path.join(import.meta.dirname, '../../index.html'), 'utf8');
 const initial = new DOMParser().parseFromString(indexHtml, 'text/html');
@@ -176,6 +176,126 @@ describe('index.html', () => {
 
         it('has no inline style attributes, so a strict style policy keeps the shell', () => {
             expect(initial.querySelectorAll('#boot-splash [style]')).toHaveLength(0);
+        });
+    });
+
+    // OSS-1777 — a reload of a list draws its rows and footer where the page draws them
+    describe('boot list', () => {
+        const listScript = () => {
+            const scripts = Array.from(initial.body.querySelectorAll('script:not([src])'));
+            expect(scripts).toHaveLength(1);
+            return scripts[0].textContent ?? '';
+        };
+
+        const productsHint = {
+            v: 1,
+            width: 1173,
+            head: [{ x: 40, y: 14.3, w: 84.9, h: 10, r: 4 }],
+            row: 66,
+            cells: [
+                { x: 40, y: 8, w: 50, h: 50, r: 2 },
+                { x: 140.9, y: 25, w: 560.8, h: 16, r: 4 },
+            ],
+            rows: 10,
+            body: 659.5,
+        };
+
+        function bootList(href: string, hint: unknown, raw?: string) {
+            document.body.innerHTML = initial.body.innerHTML;
+            root.setAttribute('data-boot-shell', 'list');
+            localStorage.setItem(
+                LS_KEY_BOOT_SHELL,
+                JSON.stringify({ base: '/dashboard', dir: 'ltr', filters: 0 }),
+            );
+            localStorage.setItem(LS_KEY_BOOT_LISTS, raw ?? JSON.stringify({ products: hint }));
+            window.history.replaceState(null, '', href);
+            expect(() => new Function(listScript())()).not.toThrow();
+            const list = document.querySelector('#boot-splash .boot-list')!;
+            const body = list.querySelector<HTMLElement>('.boot-body')!;
+            return {
+                head: list.querySelectorAll('.boot-row-head > .boot-bone').length,
+                rows: body.querySelectorAll('.boot-row').length,
+                height: body.style.getPropertyValue('height'),
+                rowHeight: body.querySelector<HTMLElement>('.boot-row')?.style.getPropertyValue('height'),
+                cells: body.querySelector('.boot-row')?.querySelectorAll('.boot-bone').length ?? 0,
+            };
+        }
+
+        afterEach(() => {
+            localStorage.removeItem(LS_KEY_BOOT_SHELL);
+            localStorage.removeItem(LS_KEY_BOOT_LISTS);
+            root.removeAttribute('data-boot-shell');
+            document.body.innerHTML = '';
+            window.history.replaceState(null, '', '/');
+        });
+
+        it('reads the key that the app keeps', () => {
+            expect(listScript()).toContain(`localStorage.getItem('${LS_KEY_BOOT_LISTS}')`);
+        });
+
+        it('draws no column names and no rows without a hint, in a body of the default height', () => {
+            const list = initial.querySelector('#boot-splash .boot-list');
+            expect(list?.querySelectorAll('.boot-row-head > *')).toHaveLength(0);
+            expect(list?.querySelectorAll('.boot-body > *')).toHaveLength(0);
+            expect(bootList('/dashboard/products', undefined)).toEqual({
+                head: 0,
+                rows: 0,
+                height: '',
+                rowHeight: undefined,
+                cells: 0,
+            });
+        });
+
+        it('draws the column names and the rows of the last visit of the list', () => {
+            expect(bootList('/dashboard/products?page=1&perPage=10', productsHint)).toEqual({
+                head: 1,
+                rows: 10,
+                height: '659.5px',
+                rowHeight: '66px',
+                cells: 2,
+            });
+        });
+
+        it('draws only the hint of the list at the address', () => {
+            expect(bootList('/dashboard/customers', productsHint).rows).toBe(0);
+        });
+
+        it('draws no more rows than the page size in the address', () => {
+            expect(bootList('/dashboard/products?perPage=5', productsHint)).toMatchObject({
+                rows: 5,
+                height: '330px',
+            });
+        });
+
+        it('draws the empty body of an empty list', () => {
+            expect(bootList('/dashboard/products', { ...productsHint, rows: 0, body: 299 })).toMatchObject({
+                head: 1,
+                rows: 0,
+                height: '299px',
+            });
+        });
+
+        it('ignores a hint it cannot read or of another shape', () => {
+            expect(bootList('/dashboard/products', undefined, '{not json').rows).toBe(0);
+            expect(bootList('/dashboard/products', { ...productsHint, v: 2 }).rows).toBe(0);
+            expect(bootList('/dashboard/products', { rows: 10, body: 480 }).rows).toBe(0);
+            expect(bootList('/dashboard/products', { ...productsHint, cells: 'x' }).rows).toBe(0);
+            expect(bootList('/dashboard/products', 'products').rows).toBe(0);
+        });
+
+        it('draws the column names when the row count is not known yet', () => {
+            const { rows, ...hint } = productsHint;
+            expect(bootList('/dashboard/products', hint)).toMatchObject({ head: 1, rows: 0, height: '' });
+        });
+
+        it('draws nothing on a page that is not a list', () => {
+            document.body.innerHTML = initial.body.innerHTML;
+            root.setAttribute('data-boot-shell', 'detail');
+            localStorage.setItem(LS_KEY_BOOT_SHELL, JSON.stringify({ base: '/dashboard', dir: 'ltr' }));
+            localStorage.setItem(LS_KEY_BOOT_LISTS, JSON.stringify({ products: productsHint }));
+            window.history.replaceState(null, '', '/dashboard/products');
+            new Function(listScript())();
+            expect(document.querySelectorAll('.boot-body > *')).toHaveLength(0);
         });
     });
 });

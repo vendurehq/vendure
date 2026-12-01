@@ -328,63 +328,113 @@
         [data-boot-shell='detail'] .boot-detail {
             display: grid;
         }
+        /*
+            The list card of the list pages: the toolbar, the column names, the rows and the footer,
+            in the sizes of DataTable of @vendure-io/ui. Each block sits where the page draws its
+            control, measured at 1440px from the padding box of the card. The column names and the
+            rows come from the hint of the last visit of the list (the script after the boot screen).
+            Without it the body is empty and as tall as ten rows of 48px, the first load of a list
+            without thumbnails.
+        */
         .boot-list {
             flex-direction: column;
         }
-        .boot-toolbar {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            height: 70px;
-            flex-shrink: 0;
-            padding: 0 16px;
+        .boot-at {
+            position: absolute;
         }
-        .boot-tabs {
-            width: 40px;
+        .boot-toolbar,
+        .boot-row-head,
+        .boot-body,
+        .boot-row,
+        .boot-footer {
+            position: relative;
+            flex-shrink: 0;
+        }
+        .boot-toolbar,
+        .boot-row-head,
+        .boot-row {
+            border-bottom: 1px solid var(--border);
+        }
+        .boot-row:last-child {
+            border-bottom: none;
+        }
+        .boot-toolbar {
+            height: 69px;
+        }
+        .boot-toolbar > .boot-bone,
+        .boot-footer > .boot-bone {
+            position: absolute;
+        }
+        .boot-tab {
+            inset-inline-start: 30px;
+            top: 26.5px;
+            width: 17px;
             height: 14px;
-            margin-inline-end: auto;
+            border-radius: 4px;
+        }
+        .boot-tab-menu {
+            inset-inline-start: 69px;
+            top: 26px;
+            width: 16px;
+            height: 16px;
+            border-radius: 4px;
         }
         .boot-input {
+            inset-inline-end: 142.8px;
+            top: 17px;
             width: 256px;
             height: 34px;
+            border-radius: 8px;
         }
         .boot-button {
-            width: 80px;
+            inset-inline-end: 16px;
+            top: 17px;
+            width: 118.8px;
             height: 34px;
-        }
-        .boot-row {
-            display: flex;
-            align-items: center;
-            gap: 32px;
-            height: 48px;
-            flex-shrink: 0;
-            padding: 0 16px;
-            border-top: 1px solid var(--border);
-        }
-        .boot-cell {
-            flex: 1;
-            height: 12px;
-        }
-        .boot-cell:last-child {
-            flex: 0 0 80px;
+            border-radius: 8px;
         }
         .boot-row-head {
             height: 40px;
         }
-        .boot-row-head > .boot-cell {
-            height: 10px;
+        .boot-body {
+            height: 480px;
         }
         .boot-footer {
-            justify-content: space-between;
             height: 67px;
+            border-top: 1px solid var(--border);
         }
         .boot-count {
-            width: 48px;
-            height: 12px;
+            inset-inline-start: 18px;
+            top: 25px;
+            width: 96px;
+            height: 16px;
+            border-radius: 4px;
+        }
+        .boot-per-page-label {
+            inset-inline-end: 168.5px;
+            top: 25.5px;
+            width: 99px;
+            height: 14px;
+            border-radius: 4px;
+        }
+        .boot-per-page,
+        .boot-pager {
+            top: 16px;
+            height: 34px;
+            border-radius: 8px;
+        }
+        .boot-per-page {
+            inset-inline-end: 104px;
+            width: 56.5px;
         }
         .boot-pager {
-            width: 200px;
-            height: 34px;
+            width: 34px;
+        }
+        .boot-pager-previous {
+            inset-inline-end: 54px;
+        }
+        .boot-pager-next {
+            inset-inline-end: 16px;
         }
         .boot-detail {
             grid-template-columns: 14fr 5fr;
@@ -518,19 +568,10 @@
             <div class="boot-main">
                 <div class="boot-page">
                     <div class="boot-list boot-card">
-                        <div class="boot-toolbar"><span class="boot-bone boot-tabs"></span><span class="boot-bone boot-input boot-hide-narrow"></span><span class="boot-bone boot-button"></span></div>
-                        <div class="boot-row boot-row-head"><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell boot-hide-narrow"></span><span class="boot-bone boot-cell"></span></div>
-                        <div class="boot-row"><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell boot-hide-narrow"></span><span class="boot-bone boot-cell"></span></div>
-                        <div class="boot-row"><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell boot-hide-narrow"></span><span class="boot-bone boot-cell"></span></div>
-                        <div class="boot-row"><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell boot-hide-narrow"></span><span class="boot-bone boot-cell"></span></div>
-                        <div class="boot-row"><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell boot-hide-narrow"></span><span class="boot-bone boot-cell"></span></div>
-                        <div class="boot-row"><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell boot-hide-narrow"></span><span class="boot-bone boot-cell"></span></div>
-                        <div class="boot-row"><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell boot-hide-narrow"></span><span class="boot-bone boot-cell"></span></div>
-                        <div class="boot-row"><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell boot-hide-narrow"></span><span class="boot-bone boot-cell"></span></div>
-                        <div class="boot-row"><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell boot-hide-narrow"></span><span class="boot-bone boot-cell"></span></div>
-                        <div class="boot-row"><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell boot-hide-narrow"></span><span class="boot-bone boot-cell"></span></div>
-                        <div class="boot-row"><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell"></span><span class="boot-bone boot-cell boot-hide-narrow"></span><span class="boot-bone boot-cell"></span></div>
-                        <div class="boot-row boot-footer"><span class="boot-bone boot-count"></span><span class="boot-bone boot-pager"></span></div>
+                        <div class="boot-toolbar"><span class="boot-bone boot-tab"></span><span class="boot-bone boot-tab-menu"></span><span class="boot-bone boot-input boot-hide-narrow"></span><span class="boot-bone boot-button"></span></div>
+                        <div class="boot-row-head"></div>
+                        <div class="boot-body"></div>
+                        <div class="boot-footer"><span class="boot-bone boot-count"></span><span class="boot-bone boot-per-page-label boot-hide-narrow"></span><span class="boot-bone boot-per-page"></span><span class="boot-bone boot-pager boot-pager-previous"></span><span class="boot-bone boot-pager boot-pager-next"></span></div>
                     </div>
                     <div class="boot-detail">
                         <div class="boot-card">
@@ -555,6 +596,75 @@
         </div>
     </div>
 </div>
+<!--
+    The column names and the rows of the boot screen's list, in the shape the list page had at its
+    last visit: src/app/boot-splash.ts keeps it under this key, per path below the base path. It
+    runs before the first paint. Without a hint of this shape the list keeps its empty body.
+-->
+<script>
+    (function () {
+        try {
+            if (document.documentElement.getAttribute('data-boot-shell') !== 'list') {
+                return;
+            }
+            var base = JSON.parse(localStorage.getItem('vendure-boot-shell')).base;
+            var path = location.pathname.slice(base.length).replace(/^\/+|\/+$/g, '');
+            var hint = JSON.parse(localStorage.getItem('vendure-boot-lists') || '{}')[path];
+            if (
+                !hint ||
+                hint.v !== 1 ||
+                !(hint.row > 0) ||
+                !Array.isArray(hint.cells) ||
+                !Array.isArray(hint.head)
+            ) {
+                return;
+            }
+            var list = document.querySelector('#boot-splash .boot-list');
+            var head = list.querySelector('.boot-row-head');
+            var body = list.querySelector('.boot-body');
+            var scale = hint.width > 0 && head.clientWidth > 0 ? head.clientWidth / hint.width : 1;
+            var bone = function (parent, b) {
+                if (!b || !(b.w > 0) || !(b.h > 0)) {
+                    return;
+                }
+                // A square block (a thumbnail) keeps its size; the others follow the column widths.
+                var block = document.createElement('span');
+                block.className = 'boot-bone boot-at';
+                block.style.setProperty('inset-inline-start', b.x * scale + 'px');
+                block.style.setProperty('top', b.y + 'px');
+                block.style.setProperty('width', (b.w === b.h ? b.w : b.w * scale) + 'px');
+                block.style.setProperty('height', b.h + 'px');
+                block.style.setProperty('border-radius', (Number(b.r) || 0) + 'px');
+                parent.appendChild(block);
+            };
+            hint.head.forEach(function (b) {
+                bone(head, b);
+            });
+            var rows = Math.floor(Number(hint.rows));
+            if (!(rows >= 0)) {
+                return;
+            }
+            var perPage = Number(new URLSearchParams(location.search).get('perPage'));
+            var height = Number(hint.body) > 0 ? Number(hint.body) : rows * hint.row;
+            if (perPage > 0 && perPage < rows) {
+                rows = perPage;
+                height = rows * hint.row;
+            }
+            body.style.setProperty('height', height + 'px');
+            // Rows below the screen are not drawn.
+            var drawn = Math.min(rows, Math.ceil(window.innerHeight / hint.row));
+            for (var i = 0; i < drawn; i++) {
+                var row = document.createElement('div');
+                row.className = 'boot-row';
+                row.style.setProperty('height', hint.row + 'px');
+                hint.cells.forEach(function (b) {
+                    bone(row, b);
+                });
+                body.appendChild(row);
+            }
+        } catch (e) {}
+    })();
+</script>
 <script type="module" src="/src/app/main.tsx"></script>
 </body>
 </html>
