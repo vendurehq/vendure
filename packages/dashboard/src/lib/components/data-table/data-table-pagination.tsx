@@ -19,7 +19,11 @@ export function DataTablePagination<TData>({ table }: DataTablePaginationProps<T
     const { t } = useLingui();
     const { pageIndex, pageSize } = table.getState().pagination;
     const totalKnown = table.options.rowCount != null || !table.options.manualPagination;
-    const totalItems = totalKnown ? table.getRowCount() : Math.max(table.getPageCount(), 1) * pageSize;
+    const pageCount = table.getPageCount();
+    // A page count of -1 means unknown: allow one more page, as TanStack's `getCanNextPage()` does.
+    const totalItems = totalKnown
+        ? table.getRowCount()
+        : (pageCount < 0 ? pageIndex + 2 : Math.max(pageCount, 1)) * pageSize;
 
     return (
         <TablePagination

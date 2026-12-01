@@ -89,4 +89,16 @@ describe('DataTablePagination', () => {
         act(() => button('next').click());
         expect(range()).toBe('Page 2 of 6');
     });
+
+    it('keeps the next page reachable when the page count is unknown', () => {
+        act(() =>
+            root.render(
+                <Harness options={{ data: rows.slice(0, 10), manualPagination: true, pageCount: -1 }} />,
+            ),
+        );
+        expect(button('next').disabled).toBe(false);
+        act(() => button('next').click());
+        expect(button('previous').disabled).toBe(false);
+        expect(button('next').disabled).toBe(false);
+    });
 });
