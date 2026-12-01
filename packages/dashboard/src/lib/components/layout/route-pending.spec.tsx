@@ -169,6 +169,50 @@ describe('RoutePending', () => {
         expect(generic).not.toContain('data-slot="checkbox"');
     });
 
+    // OSS-1716 — the collection page skeleton drew lists where the page has switch fields and filters
+    it('draws the switch fields, saved operations and empty form a block declares', () => {
+        const layout = (declared: boolean): DetailPageSkeletonLayout => ({
+            pageId: 'skeleton-spec-fields-page',
+            blocks: declared
+                ? [
+                      { column: 'main', blockId: 'main-form', editor: true, media: true, empty: true },
+                      {
+                          column: 'main',
+                          blockId: 'filters',
+                          content: 'fields',
+                          fields: [
+                              { control: 'switch', descriptionLines: 2 },
+                              { control: 'operations', rows: 3 },
+                          ],
+                      },
+                  ]
+                : [
+                      { column: 'main', blockId: 'main-form', editor: true, media: true },
+                      { column: 'main', blockId: 'filters', content: 'list', rows: 3 },
+                  ],
+        });
+        const declared = render('/_authenticated/_collections/collections_/$id', {
+            pendingSkeleton: layout(true),
+        });
+        const generic = render('/_authenticated/_collections/collections_/$id', {
+            pendingSkeleton: layout(false),
+        });
+
+        // The editor at its least height, against the default editor. The assets field is the same.
+        expect(declared).toContain('h-28.75');
+        expect(declared).not.toContain('h-28 ');
+        expect(generic).toContain('h-28 ');
+        expect(declared).toContain('size-34');
+        expect(generic).toContain('size-34');
+        // A switch with two description lines, and three operation rows with two separators.
+        expect(declared.match(/rounded-full/g)).toHaveLength(1);
+        expect(declared.match(/data-slot="field-description"/g)).toHaveLength(1);
+        expect(declared.match(/flex h-lh items-center/g)).toHaveLength(2);
+        expect(declared.match(/flex h-8\.5 items-center justify-between/g)).toHaveLength(3);
+        expect(declared.match(/my-1\.5 border-t/g)).toHaveLength(2);
+        expect(generic).not.toContain('data-slot="field-description"');
+    });
+
     it('draws the extension blocks registered for the page as skeleton cards', () => {
         registerDashboardPageBlock({
             id: 'skeleton-spec-extension',
