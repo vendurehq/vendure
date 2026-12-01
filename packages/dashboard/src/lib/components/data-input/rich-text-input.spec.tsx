@@ -19,11 +19,16 @@ const queryClient = new QueryClient();
 let container: HTMLDivElement;
 let root: Root;
 
+let resizeObserved: Element[];
+
 beforeEach(() => {
+    resizeObserved = [];
     vi.stubGlobal(
         'ResizeObserver',
         class {
-            observe() {}
+            observe(element: Element) {
+                resizeObserved.push(element);
+            }
             unobserve() {}
             disconnect() {}
         },
@@ -111,5 +116,13 @@ describe('RichTextInput invalid state', () => {
 
         await render({});
         expect(element.hasAttribute('aria-invalid')).toBe(false);
+    });
+
+    it('lets the table controls follow the size of the editor', async () => {
+        await render({ fieldInvalid: true });
+
+        const wrapper = container.querySelector('[data-testid="rich-text-editor"]');
+        // One observer for the row and column icons, one for the delete button
+        expect(resizeObserved.filter(element => element === wrapper)).toHaveLength(2);
     });
 });

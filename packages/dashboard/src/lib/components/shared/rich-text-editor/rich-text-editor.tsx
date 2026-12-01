@@ -261,9 +261,11 @@ export function RichTextEditor({
             <OutsideFieldState>
                 <SelectionBubbleMenu editor={editor} onRequestLinkEdit={requestLinkEdit} />
                 <LinkBubbleMenu editor={editor} editRequestToken={linkEditToken} />
-                <TableEditIcons editor={editor} disabled={disabled} />
-                <TableDeleteMenu editor={editor} disabled={disabled} />
             </OutsideFieldState>
+            {/* Direct children: they track the size of their parent, and `contents` has none.
+                Their buttons set their own colour and do not read the Field state. */}
+            <TableEditIcons editor={editor} disabled={disabled} />
+            <TableDeleteMenu editor={editor} disabled={disabled} />
             <style>{`
                 .rich-text-editor h1 {
                     font-size: 2em;
