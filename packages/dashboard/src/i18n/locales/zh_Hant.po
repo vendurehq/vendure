@@ -2727,6 +2727,10 @@ msgstr "編輯"
 #~ msgid "Variant updated successfully"
 #~ msgstr "變體已成功更新"
 
+#: src/lib/components/shared/entity-assets.tsx
+msgid "No featured asset"
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Filter by collection name"
 msgstr "按集合名稱篩選"
@@ -3388,6 +3392,7 @@ msgid "Cancel Job"
 msgstr "取消工作"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
+#: src/lib/components/shared/entity-assets.tsx
 msgid "No assets yet"
 msgstr ""
 
@@ -3756,8 +3761,7 @@ msgstr "{totalItems, plural, other {找到 # 個資源}}"
 #: src/app/routes/_authenticated/_assets/assets.tsx
 #: src/app/routes/_authenticated/_assets/assets.tsx
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_products/products_.$id.tsx
+#: src/app/routes/_authenticated/_products/components/main-form-assets.tsx
 msgid "Assets"
 msgstr "資源"
 
@@ -5326,6 +5330,7 @@ msgstr "履行狀態已成功更新"
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -8298,6 +8303,7 @@ msgstr "正在載入集合..."
 msgid "Successfully updated facet value"
 msgstr "已成功更新屬性值"
 
+#: src/lib/components/shared/entity-assets.tsx
 #: src/lib/components/shared/entity-assets.tsx
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Add asset"

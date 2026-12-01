@@ -2713,6 +2713,10 @@ msgstr "편집"
 #~ msgid "Variant updated successfully"
 #~ msgstr "변형이 업데이트되었습니다"
 
+#: src/lib/components/shared/entity-assets.tsx
+msgid "No featured asset"
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Filter by collection name"
 msgstr "컬렉션 이름으로 필터"
@@ -3374,6 +3378,7 @@ msgid "Cancel Job"
 msgstr "작업 취소"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
+#: src/lib/components/shared/entity-assets.tsx
 msgid "No assets yet"
 msgstr ""
 
@@ -3738,8 +3743,7 @@ msgstr "{totalItems, plural, other {에셋 # 개를 찾았습니다}}"
 #: src/app/routes/_authenticated/_assets/assets.tsx
 #: src/app/routes/_authenticated/_assets/assets.tsx
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_products/products_.$id.tsx
+#: src/app/routes/_authenticated/_products/components/main-form-assets.tsx
 msgid "Assets"
 msgstr "에셋"
 
@@ -5297,6 +5301,7 @@ msgstr "이행 상태가 업데이트되었습니다"
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -8222,6 +8227,7 @@ msgstr "컬렉션 로딩 중..."
 msgid "Successfully updated facet value"
 msgstr "속성 값이 업데이트되었습니다"
 
+#: src/lib/components/shared/entity-assets.tsx
 #: src/lib/components/shared/entity-assets.tsx
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Add asset"

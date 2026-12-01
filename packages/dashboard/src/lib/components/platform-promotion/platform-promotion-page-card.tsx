@@ -102,7 +102,8 @@ export function PlatformPromotionPageCard({
                             aria-hidden="true"
                         />
                     </CollapsibleTrigger>
-                    <CollapsibleContent>
+                    {/* The rows run to the edges of the card, like the list rows of a dashboard widget. */}
+                    <CollapsibleContent className="-ms-(--card-ps) -me-(--card-px)">
                         <div className="pt-3">
                             <PlatformPromoList
                                 entries={entries}

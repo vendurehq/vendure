@@ -1,7 +1,8 @@
 import { Badge } from '@/vdb/components/ui/badge.js';
+import { EmptyState } from '@/vdb/components/ui/state-views.js';
 import { useChannel } from '@/vdb/hooks/use-channel.js';
 import { Plural, Trans } from '@lingui/react/macro';
-import { Check } from 'lucide-react';
+import { Check, Truck } from 'lucide-react';
 import { MetadataBadges } from './metadata-badges.js';
 import { PriceDisplay } from './price-display.js';
 import { ShippingMethodTestResultWrapper } from './shipping-method-test-result-wrapper.js';
@@ -49,11 +50,7 @@ export function TestShippingMethodsResult({
             loading={loading}
             showEmptyState={showEmptyState}
             emptyState={
-                <div className="text-center py-8">
-                    <p className="text-muted-foreground">
-                        <Trans>No eligible shipping methods found for this order.</Trans>
-                    </p>
-                </div>
+                <EmptyState size="sm" icon={<Truck />} title={<Trans>No eligible shipping methods found for this order.</Trans>} />
             }
             loadingLabel={<Trans>Testing shipping methods...</Trans>}
         >

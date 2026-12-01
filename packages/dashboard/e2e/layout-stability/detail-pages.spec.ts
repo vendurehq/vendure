@@ -47,6 +47,8 @@ const PAGES: Array<{ name: string; list: string; allow?: AllowRule[] }> = [
         // The asset of a relation custom field, when its asset query returns.
         allow: [{ node: /> img(:nth-child\(\d+\))?$/, label: /^released: GetAssetsForRelationSelector$/ }],
     },
+    // OSS-1710 — the assets are in the main card, and its skeleton keeps their place.
+    { name: 'Product Variant', list: '/product-variants' },
     { name: 'Facet', list: '/facets', allow: [tableRowsArrive('FacetValueList')] },
     { name: 'Customer', list: '/customers' },
     { name: 'Administrator', list: '/administrators' },

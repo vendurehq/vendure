@@ -13,6 +13,7 @@ import {
     DialogTitle,
 } from '@/vdb/components/ui/dialog.js';
 import { Form } from '@/vdb/components/ui/form.js';
+import { LoadingState } from '@/vdb/components/ui/state-views.js';
 import { Textarea } from '@/vdb/components/ui/textarea.js';
 import { addCustomFields } from '@/vdb/framework/document-introspection/add-custom-fields.js';
 import { api } from '@/vdb/graphql/api.js';
@@ -209,11 +210,13 @@ export function OrderModificationPreviewDialog({
                 </DialogHeader>
                 <div className="space-y-4 flex-1 overflow-y-auto">
                     {loading && (
-                        <div className="text-center py-8">
-                            <Trans>Loading preview…</Trans>
-                        </div>
+                        <LoadingState variant="spinner" label={<Trans>Loading preview…</Trans>} />
                     )}
-                    {error && <div className="text-destructive py-2">{error}</div>}
+                    {error && (
+                        <Alert tone="critical">
+                            <AlertDescription>{error}</AlertDescription>
+                        </Alert>
+                    )}
                     {needsPromotionChoice && !loading && !error && kept.order && reapplied.order && (
                         <PromotionFreezeChoice
                             rows={discountComparison}

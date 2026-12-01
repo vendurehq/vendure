@@ -10,6 +10,7 @@ import {
     BreadcrumbSeparator,
 } from '@/vdb/components/ui/breadcrumb.js';
 import { Skeleton } from '@/vdb/components/ui/skeleton.js';
+import { NEW_ENTITY_PATH } from '@/vdb/constants.js';
 import type { NavMenuItem, NavMenuSection } from '@/vdb/framework/nav-menu/nav-menu-extensions.js';
 import { getNavMenuConfig } from '@/vdb/framework/nav-menu/nav-menu-extensions.js';
 import { getLockedCapability } from '@/vdb/framework/platform-promotion/locked-capabilities.js';
@@ -18,7 +19,7 @@ import { usePlatformPromotion } from '@/vdb/hooks/use-platform-promotion.js';
 import { cn } from '@/vdb/lib/utils.js';
 import { useLingui } from '@lingui/react';
 import { Trans } from '@lingui/react/macro';
-import { Link, useRouterState } from '@tanstack/react-router';
+import { Link, useRouter, useRouterState } from '@tanstack/react-router';
 import * as React from 'react';
 import { Fragment } from 'react';
 import { useResolvedNavMenu } from './use-resolved-nav-menu.js';
@@ -32,8 +33,33 @@ export type BreadcrumbShorthand = string | React.ReactElement;
 
 export type PageBreadcrumb = BreadcrumbPair | BreadcrumbShorthand;
 
+/**
+ * @description
+ * The trail of a detail page before its entity has loaded: the crumbs that do not
+ * need the entity, and how many crumbs after them name the entity (drawn as
+ * placeholders). With it, the trail has its final shape at once.
+ *
+ * @internal
+ */
+export interface PendingBreadcrumb {
+    leading: BreadcrumbPair[];
+    entityCrumbs: number;
+}
+
+declare module '@tanstack/react-router' {
+    interface StaticDataRouteOption {
+        /**
+         * @internal
+         * Only file routes can set it. It becomes public, and is passed through for
+         * extension routes, with OSS-1733.
+         */
+        pendingBreadcrumb?: PendingBreadcrumb;
+    }
+}
+
 // A section title that names no page of its own never becomes the menu crumb.
-type Crumb = BreadcrumbPair & { isSectionTitle?: boolean };
+// A pending crumb names an entity that has not loaded yet.
+type Crumb = BreadcrumbPair & { isSectionTitle?: boolean; pending?: boolean };
 
 type SectionCrumb = Crumb & {
     sectionId?: string;
@@ -85,6 +111,16 @@ export function GeneratedBreadcrumbs() {
             );
         },
     });
+    // The trail the route of the location names for itself while it loads. On a
+    // navigation, the matches are still those of the previous page until it loads.
+    const router = useRouter();
+    const pendingBreadcrumb = React.useMemo(() => {
+        const { foundRoute, routeParams } = router.getMatchedRoutes(currentPath);
+        // A new entity has nothing to load: its trail comes from the loader at once.
+        return routeParams.id === NEW_ENTITY_PATH
+            ? undefined
+            : foundRoute?.options.staticData?.pendingBreadcrumb;
+    }, [router, currentPath]);
     const { i18n } = useLingui();
     const navMenuConfig = getNavMenuConfig();
     const resolvedMenu = useResolvedNavMenu(navMenuConfig.sections);
@@ -192,7 +228,28 @@ export function GeneratedBreadcrumbs() {
     };
 
     const sectionCrumb = React.useMemo(() => findSectionCrumb(currentPath), [currentPath, navMenuConfig]);
+    // The page may sit below another page of its section: a variant's trail goes
+    // through its product, so "Products" is already there.
+    const withSectionCrumb = (crumbs: Crumb[]): Crumb[] => {
+        const repeatsPageCrumb = crumbs.some(crumb => crumb.path === sectionCrumb?.mainPagePath);
+        const arr = sectionCrumb && !repeatsPageCrumb ? [sectionCrumb, ...crumbs] : crumbs;
+        return arr.filter(
+            (c, i, self) => self.findIndex(x => x.path === c.path && x.label === c.label) === i,
+        );
+    };
     const breadcrumbs: Crumb[] = React.useMemo(() => {
+        if (!pageLoaded && pendingBreadcrumb) {
+            // OSS-1725: the route names its trail, so the row has its final shape
+            // while the entity loads.
+            return withSectionCrumb([
+                ...pendingBreadcrumb.leading,
+                ...Array.from({ length: pendingBreadcrumb.entityCrumbs }, (_, i) => ({
+                    label: <LoadingCrumb />,
+                    path: `${currentPath}#pending-${i}`,
+                    pending: true,
+                })),
+            ]);
+        }
         if (!pageLoaded) {
             // The crumbs of the nav menu item at once, and a placeholder for the
             // crumb that the loader of a page below that item adds.
@@ -212,14 +269,8 @@ export function GeneratedBreadcrumbs() {
             }
             return crumbs;
         }
-        // The page may sit below another page of its section: a variant's trail goes
-        // through its product, so "Products" is already there.
-        const repeatsPageCrumb = pageCrumbs.some(crumb => crumb.path === sectionCrumb?.mainPagePath);
-        const arr = sectionCrumb && !repeatsPageCrumb ? [sectionCrumb, ...pageCrumbs] : pageCrumbs;
-        return arr.filter(
-            (c, i, self) => self.findIndex(x => x.path === c.path && x.label === c.label) === i,
-        );
-    }, [pageLoaded, sectionCrumb, pageCrumbs, currentPath]);
+        return withSectionCrumb(pageCrumbs);
+    }, [pageLoaded, pendingBreadcrumb, sectionCrumb, pageCrumbs, currentPath]);
     // The first crumb that is a page of the section switches between its pages.
     const menuSection = resolvedMenu.find(section => section.id === sectionCrumb?.sectionId);
     const menuPages = menuSection && 'items' in menuSection ? (menuSection.items ?? []) : [];
@@ -230,6 +281,19 @@ export function GeneratedBreadcrumbs() {
     const menuIndex = menuPages.length > 1 ? breadcrumbs.findIndex(crumb => pageOfCrumb(crumb)) : -1;
     const menuPage = menuIndex === -1 ? undefined : pageOfCrumb(breadcrumbs[menuIndex]);
     const last = breadcrumbs.length - 1;
+    // OSS-1730: the menu is set larger as the current page. Its label takes a new width one frame
+    // late, or eases to it, so the crumbs after it would slide. A navigation that changes the size
+    // mounts the menu again, so it measures before the first paint. A pick from the menu keeps
+    // it: the menu closes and gives the focus back to its button. Remove this when OSS-1732 is
+    // fixed in the design system.
+    const menuIsLast = menuIndex !== -1 && menuIndex === last;
+    const [menuMount, setMenuMount] = React.useState({ isLast: menuIsLast, count: 0 });
+    if (menuMount.isLast !== menuIsLast) {
+        setMenuMount({
+            isLast: menuIsLast,
+            count: menuOpenPath === undefined ? menuMount.count + 1 : menuMount.count,
+        });
+    }
     // Below 768px only the parent and the current page fit next to the sidebar
     // toggle. The crumbs before them collapse into the ellipsis.
     const collapsesBelowMd = (index: number) => index < last - 1;
@@ -247,11 +311,11 @@ export function GeneratedBreadcrumbs() {
                         <BreadcrumbSeparator className="md:hidden" />
                     </>
                 )}
-                {breadcrumbs.map(({ label, path }, index) => {
+                {breadcrumbs.map(({ label, path, pending }, index) => {
                     const isMenu = index === menuIndex;
                     return (
-                        // The menu keeps its key, so it stays mounted from page to page.
-                        <Fragment key={isMenu ? 'menu' : `${path}-${index}`}>
+                        // The menu stays mounted from page to page, so a pick swaps its label.
+                        <Fragment key={isMenu ? `menu-${menuMount.count}` : `${path}-${index}`}>
                             <BreadcrumbItem
                                 // OSS-1706: here because `BreadcrumbMenu` does not forward it.
                                 aria-current={isMenu && index === last ? 'page' : undefined}
@@ -288,6 +352,11 @@ export function GeneratedBreadcrumbs() {
                                     <BreadcrumbPage className="truncate text-base font-semibold">
                                         {label}
                                     </BreadcrumbPage>
+                                ) : pending ? (
+                                    // Not a link until the entity, and so its path, is known.
+                                    <BreadcrumbLink className="max-md:truncate" render={<span />}>
+                                        {label}
+                                    </BreadcrumbLink>
                                 ) : (
                                     <BreadcrumbLink className="max-md:truncate" render={<Link to={path} />}>
                                         {label}

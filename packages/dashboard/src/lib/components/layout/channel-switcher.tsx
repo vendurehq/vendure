@@ -10,7 +10,10 @@ import {
     DropdownMenuGroup,
     DropdownMenuItem,
     DropdownMenuLabel,
+    DropdownMenuRadioGroup,
+    DropdownMenuRadioItem,
     DropdownMenuSeparator,
+    DropdownMenuShortcut,
     DropdownMenuSub,
     DropdownMenuSubContent,
     DropdownMenuSubTrigger,
@@ -88,9 +91,9 @@ export function ChannelSwitcher() {
                 <ChannelIdentity color={getColor(channel.id)} />
                 <ChannelCodeLabel code={channel.code} />
                 {channel.id === displayChannel?.id && (
-                    <span className="ms-auto text-xs text-muted-foreground">
+                    <DropdownMenuShortcut>
                         <Trans context="current channel">Current</Trans>
-                    </span>
+                    </DropdownMenuShortcut>
                 )}
             </DropdownMenuItem>
         </div>
@@ -117,15 +120,15 @@ export function ChannelSwitcher() {
                             />
                         </DropdownMenuTrigger>
                         <DropdownMenuContent
-                            className="w-(--anchor-width) min-w-72 rounded-lg pt-0 pr-0"
+                            className="w-(--anchor-width) min-w-72"
                             // Set by hand: the trigger sits at the top of the sidebar, so the
                             // menu starts at the trigger and grows downward.
                             align="start"
                             side={isMobile ? 'bottom' : 'right'}
                             sideOffset={4}
                         >
-                            <ScrollArea className="max-h-[calc(100vh_-_24px)] overflow-y-auto pr-1">
-                                <div className="sticky top-0 pt-1 bg-popover z-10">
+                            <ScrollArea className="max-h-[calc(100vh_-_24px)] overflow-y-auto">
+                                <div className="sticky top-0 bg-popover z-10">
                                     <DropdownMenuGroup>
                                         <DropdownMenuLabel className="text-muted-foreground text-xs">
                                             <Trans>Channels</Trans>
@@ -148,27 +151,39 @@ export function ChannelSwitcher() {
                                                     </div>
                                                 </DropdownMenuSubTrigger>
                                                 <DropdownMenuSubContent>
-                                                    {sortedLanguages?.map(({ code: languageCode, label }) => (
-                                                        <DropdownMenuItem
-                                                            key={`${displayChannel.code}-${languageCode}`}
-                                                            onClick={() => setContentLanguage(languageCode)}
-                                                            className={`gap-2 p-2 ${contentLanguage === languageCode ? 'bg-accent' : ''}`}
-                                                        >
-                                                            <div className="flex w-fit min-w-9 px-1.5 h-5 items-center justify-center rounded border shrink-0">
-                                                                <span className="font-medium text-xs">
-                                                                    {languageCode.toUpperCase()}
-                                                                </span>
-                                                            </div>
-                                                            <span className="truncate flex-1">{label}</span>
-                                                            {contentLanguage === languageCode && (
-                                                                <span className="ms-auto text-xs text-muted-foreground shrink-0">
-                                                                    <Trans context="active language">
-                                                                        Active
-                                                                    </Trans>
-                                                                </span>
-                                                            )}
-                                                        </DropdownMenuItem>
-                                                    ))}
+                                                    <DropdownMenuRadioGroup value={contentLanguage}>
+                                                        {sortedLanguages?.map(
+                                                            ({ code: languageCode, label }) => (
+                                                                <DropdownMenuRadioItem
+                                                                    key={`${displayChannel.code}-${languageCode}`}
+                                                                    value={languageCode}
+                                                                    // A radio item keeps the menu open by default; this menu closes on select.
+                                                                    closeOnClick
+                                                                    onClick={() =>
+                                                                        setContentLanguage(languageCode)
+                                                                    }
+                                                                    // py-2, not p-2: p-2 would drop the end padding the check sits in.
+                                                                    className="gap-2 py-2"
+                                                                >
+                                                                    <div className="flex w-fit min-w-9 px-1.5 h-5 items-center justify-center rounded border shrink-0">
+                                                                        <span className="font-medium text-xs">
+                                                                            {languageCode.toUpperCase()}
+                                                                        </span>
+                                                                    </div>
+                                                                    <span className="truncate flex-1">
+                                                                        {label}
+                                                                    </span>
+                                                                    {contentLanguage === languageCode && (
+                                                                        <DropdownMenuShortcut className="shrink-0">
+                                                                            <Trans context="active language">
+                                                                                Active
+                                                                            </Trans>
+                                                                        </DropdownMenuShortcut>
+                                                                    )}
+                                                                </DropdownMenuRadioItem>
+                                                            ),
+                                                        )}
+                                                    </DropdownMenuRadioGroup>
                                                     <DropdownMenuSeparator />
                                                     <DropdownMenuItem
                                                         onClick={() => setShowManageLanguagesDialog(true)}

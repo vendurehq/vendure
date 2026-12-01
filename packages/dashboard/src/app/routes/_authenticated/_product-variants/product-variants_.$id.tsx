@@ -3,7 +3,6 @@ import { NumberInput } from '@/vdb/components/data-input/number-input.js';
 import { AssignedFacetValues } from '@/vdb/components/shared/assigned-facet-values.js';
 import { ChannelAvailabilityFormField } from '@/vdb/components/shared/channel-availability.js';
 import { CustomFieldsForm } from '@/vdb/components/shared/custom-fields-form.js';
-import { EntityAssets } from '@/vdb/components/shared/entity-assets.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
 import { TaxCategorySelector } from '@/vdb/components/shared/tax-category-selector.js';
@@ -44,6 +43,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, type UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
+import { AssetsBlockAnchor, MainFormAssetsField } from '../_products/components/main-form-assets.js';
 import { AddCurrencyDropdown } from './components/add-currency-dropdown.js';
 import { AddStockLocationDropdown } from './components/add-stock-location-dropdown.js';
 import { VariantOptionSelect } from './components/variant-option-select.js';
@@ -66,11 +66,18 @@ const pageId = 'product-variant-detail';
 export const Route = createFileRoute('/_authenticated/_product-variants/product-variants_/$id')({
     component: ProductVariantDetailPage,
     staticData: {
+        // OSS-1725: the trail while the variant loads. The breadcrumb of the loader fills in
+        // the product and the variant.
+        pendingBreadcrumb: {
+            leading: [{ path: '/products', label: <Trans>Products</Trans> }],
+            entityCrumbs: 2,
+        },
         pendingSkeleton: {
             pageId,
             blocks: [
                 { column: 'side', blockId: 'options', content: 'list', rows: 4, title: true },
-                { column: 'main', blockId: 'main-form' },
+                // The assets are in the main-form card, under the name and SKU.
+                { column: 'main', blockId: 'main-form', media: true },
                 {
                     column: 'main',
                     blockId: 'custom-fields',
@@ -80,7 +87,6 @@ export const Route = createFileRoute('/_authenticated/_product-variants/product-
                 { column: 'main', blockId: 'price-and-tax', rows: 2, title: true },
                 { column: 'main', blockId: 'stock', rows: 4, title: true },
                 { column: 'side', blockId: 'facet-values', content: 'list', rows: 1, title: true },
-                { column: 'side', blockId: 'assets', content: 'media', rows: 2, title: true },
             ],
         },
     },
@@ -652,6 +658,11 @@ function ProductVariantDetailPage() {
                             render={({ field }) => <Input {...field} />}
                         />
                     </DetailFormGrid>
+                    <MainFormAssetsField
+                        assets={entity?.assets}
+                        featuredAsset={entity?.featuredAsset}
+                        form={form}
+                    />
                 </PageBlock>
                 <CustomFieldsPageBlock column="main" entityType="ProductVariant" control={form.control} />
 
@@ -896,26 +907,7 @@ function ProductVariantDetailPage() {
                     />
                 </PageBlock>
 
-                <PageBlock column="side" blockId="assets" title={<Trans>Assets</Trans>}>
-                    <Field>
-                        <EntityAssets
-                            assets={entity?.assets}
-                            featuredAsset={entity?.featuredAsset}
-                            compact={true}
-                            value={form.getValues()}
-                            onChange={value => {
-                                form.setValue('featuredAssetId', value.featuredAssetId ?? undefined, {
-                                    shouldDirty: true,
-                                    shouldValidate: true,
-                                });
-                                form.setValue('assetIds', value.assetIds ?? undefined, {
-                                    shouldDirty: true,
-                                    shouldValidate: true,
-                                });
-                            }}
-                        />
-                    </Field>
-                </PageBlock>
+                <AssetsBlockAnchor column="side" blockId="assets" />
             </PageLayout>
         </Page>
     );
