@@ -2,6 +2,7 @@ import { StatusBadge, orderStateDictionary, type Tone } from '@/vdb/components/u
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/vdb/components/ui/tooltip.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
 import { useDynamicTranslations } from '@/vdb/hooks/use-dynamic-translations.js';
+import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMemo } from 'react';
 import { MultiRelationInput, SingleRelationInput } from './relation-input.js';
@@ -115,7 +116,11 @@ function createBaseEntityConfig(
 }
 
 // Entity type mappings from the dev-config.ts - using functions to generate configs
-const createEntityConfigs = (i18n: any, getTranslatedOrderState: (state: string) => string) => ({
+const createEntityConfigs = (
+    i18n: any,
+    getTranslatedOrderState: (state: string) => string,
+    formatCurrency: (value: number, currency: string) => string,
+) => ({
     Product: createRelationSelectorConfig({
         ...createBaseEntityConfig('Product', i18n),
         listQuery: graphql(`
@@ -385,10 +390,16 @@ const createEntityConfigs = (i18n: any, getTranslatedOrderState: (state: string)
             }
         `),
         label: (item: any) => {
+            // An order can have no customer, so the name and its separators are optional.
+            const customerName = [item.customer?.firstName, item.customer?.lastName]
+                .filter(Boolean)
+                .join(' ');
+            const total = formatCurrency(item.totalWithTax, item.currencyCode);
+
             return (
                 <EntityLabel
                     title={item.code}
-                    subtitle={`${item.customer?.firstName} ${item.customer?.lastName} • ${item.totalWithTax / 100} ${item.currencyCode}`}
+                    subtitle={[customerName, total].filter(Boolean).join(' • ')}
                     placeholderLetter="O"
                     rounded
                     statusIndicator={
@@ -399,7 +410,7 @@ const createEntityConfigs = (i18n: any, getTranslatedOrderState: (state: string)
                             icon={orderStateDictionary.iconFor(item.state)}
                         />
                     }
-                    tooltipText={`${item.code} - ${item.customer?.firstName} ${item.customer?.lastName} (${item.totalWithTax / 100} ${item.currencyCode})`}
+                    tooltipText={`${[item.code, customerName].filter(Boolean).join(' - ')} (${total})`}
                 />
             );
         },
@@ -638,9 +649,10 @@ export function DefaultRelationInput({
 }: Readonly<DefaultRelationInputProps>) {
     const { t } = useLingui();
     const { getTranslatedOrderState } = useDynamicTranslations();
+    const { formatCurrency } = useLocalFormat();
     const ENTITY_CONFIGS = useMemo(
-        () => createEntityConfigs(t, getTranslatedOrderState),
-        [t, getTranslatedOrderState],
+        () => createEntityConfigs(t, getTranslatedOrderState, formatCurrency),
+        [t, getTranslatedOrderState, formatCurrency],
     );
     if (!fieldDef || (!isRelationCustomFieldConfig(fieldDef) && !entityType)) {
         return null;
