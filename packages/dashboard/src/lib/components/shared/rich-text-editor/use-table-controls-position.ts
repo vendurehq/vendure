@@ -47,8 +47,10 @@ export function useTableControlsPosition(editor: Editor | null) {
         // of a dialog and of the editor itself.
         document.addEventListener('scroll', updatePosition, true);
         window.addEventListener('resize', updatePosition);
+        // The editor's wrapper, not `editor.view.dom`: that one throws before the view is mounted.
+        const wrapper = originRef.current?.parentElement;
         const resizeObserver = new ResizeObserver(updatePosition);
-        resizeObserver.observe(editor.view.dom);
+        if (wrapper) resizeObserver.observe(wrapper);
 
         updatePosition();
 
