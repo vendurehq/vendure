@@ -95,3 +95,34 @@ test.describe('Detail page layout at 1440', () => {
         });
     }
 });
+
+// OSS-1612 — with no assets, the Assets field has the height of its skeleton, so the main card
+// keeps its height when the page loads. The e2e variants have no assets.
+test.describe('Product Variant main card height at 1440', () => {
+    test.use({
+        viewport: { width: 1440, height: 900 },
+        anchors: async ({}, use) =>
+            use([
+                {
+                    key: 'main-card',
+                    display: 'main card',
+                    selector: `${MAIN} [data-column="main"] > ${BLOCK_CARD}:first-child`,
+                    props: ['x', 'y', 'width', 'height'],
+                },
+            ]),
+    });
+    test.describe.configure({ timeout: 300_000 });
+
+    test('no assets, cold reload', async ({ layout }) => {
+        await forEachOrder(layout, {
+            name: 'cold reload (Product Variant, no assets)',
+            prepare: async ctx => {
+                const { pathname } = new URL(ctx.page.url());
+                if (!pathname.startsWith('/product-variants/'))
+                    await openFirstDetail(ctx, '/product-variants');
+            },
+            trigger: ({ page }) => page.reload({ waitUntil: 'commit' }),
+            allow: BREADCRUMB_FONT_SWAP,
+        });
+    });
+});
