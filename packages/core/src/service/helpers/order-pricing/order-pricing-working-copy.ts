@@ -18,10 +18,16 @@ export function isPricingWorkingCopy(entity: unknown): boolean {
 }
 
 /**
- * The relations of an Order that pricing reads (RFC OSS-1571, 6.2). Everything else is left off
- * the working copy.
+ * The relations of each part that `copyData()` skips. Of the Order's relations, the copy then sets
+ * `promotions` and `customer` (shared), copies `lines`, `shippingLines` and `surcharges`, and
+ * keeps those in `ORDER_RELATIONS_KEPT_BY_REFERENCE`; the rest are left off. A line keeps the
+ * relations in `LINE_RELATIONS_KEPT_BY_REFERENCE`.
+ *
+ * A relation that isn't in these sets would be copied by `copyData()`: an entity by reference and
+ * an array of entities as a new array of the same entities. The e2e spec checks that every
+ * relation in the TypeORM metadata of these entities is in a set, so a new relation fails it.
  */
-const ORDER_RELATIONS = new Set([
+export const ORDER_RELATIONS_SKIPPED = new Set([
     'lines',
     'shippingLines',
     'surcharges',
@@ -33,14 +39,16 @@ const ORDER_RELATIONS = new Set([
     'modifications',
     'payments',
     'fulfillments',
+    'taxZone',
 ]);
-const LINE_RELATIONS_KEPT_BY_REFERENCE = new Set([
+export const ORDER_RELATIONS_KEPT_BY_REFERENCE = new Set(['taxZone']);
+export const LINE_RELATIONS_KEPT_BY_REFERENCE = new Set([
     'productVariant',
     'taxCategory',
     'featuredAsset',
     'sellerChannel',
 ]);
-const LINE_RELATIONS_DROPPED = new Set([
+export const LINE_RELATIONS_DROPPED = new Set([
     'order',
     'linesReferences',
     'sales',
@@ -49,6 +57,8 @@ const LINE_RELATIONS_DROPPED = new Set([
     'cancellationLines',
     'shippingLine',
 ]);
+export const SHIPPING_LINE_RELATIONS_SKIPPED = new Set(['order', 'orderLines', 'shippingMethod']);
+export const SURCHARGE_RELATIONS_SKIPPED = new Set(['order', 'orderModification']);
 
 /**
  * Deep copies arrays, plain objects and Dates. Class instances, such as an entity in a relation
@@ -76,9 +86,26 @@ function cloneValue<T>(value: T): T {
 }
 
 /**
+ * Copies the `customFields` embedded entity. TypeORM hydrates it as a class instance (such as
+ * `CustomOrderFields`), which `cloneValue()` would keep by reference, so it is copied here with
+ * the same prototype. Entities in relation custom fields are still kept by reference.
+ */
+function cloneCustomFields<T>(value: T): T {
+    if (value == null || typeof value !== 'object' || Array.isArray(value)) {
+        return cloneValue(value);
+    }
+    const result = Object.create(Object.getPrototypeOf(value));
+    for (const [k, v] of Object.entries(value)) {
+        result[k] = cloneValue(v);
+    }
+    return result as T;
+}
+
+/**
  * Copies the own data properties. Getters that `CalculatedPropertySubscriber` defined on a loaded
- * entity are skipped. Plain objects and arrays (JSON columns, addresses, custom fields) are deep
- * copied, so that a step can't change the persisted entity through them.
+ * entity are skipped. Plain objects, arrays and Dates (JSON columns, addresses) are deep copied,
+ * and so is `customFields`, so that a step can't change the persisted entity through them. Other
+ * class instances are kept by reference.
  */
 function copyData<T extends object>(source: T, target: T, skip: (key: string) => boolean) {
     for (const key of Object.keys(source)) {
@@ -89,7 +116,8 @@ function copyData<T extends object>(source: T, target: T, skip: (key: string) =>
         if (!descriptor || descriptor.get || descriptor.set) {
             continue;
         }
-        (target as any)[key] = cloneValue(descriptor.value);
+        (target as any)[key] =
+            key === 'customFields' ? cloneCustomFields(descriptor.value) : cloneValue(descriptor.value);
     }
 }
 
@@ -107,27 +135,28 @@ function mark<T extends object>(entity: T): T {
 
 /**
  * @description
- * Creates the working copy of an Order that the default pricing pipeline runs over: a detached
- * `Order` with its lines, shipping lines, surcharges, promotions and customer. The copy and its
+ * Creates the working copy of an Order for pricing to run over: a detached
+ * `Order` with its lines, shipping lines, surcharges, promotions, customer and tax zone. The copy and its
  * parts are marked, and {@link PricingWorkingCopySubscriber} rejects any attempt to save them.
  *
  * Lines keep their variant, tax category and featured asset by reference: pricing reads them and
- * never writes them. Promotions and the customer are shared too.
+ * never writes them. Promotions, the customer and the tax zone are shared too.
  */
 export function createPricingWorkingCopy(order: Order): Order {
     const copy = new Order();
-    copyData(order, copy, key => ORDER_RELATIONS.has(key));
+    copyData(order, copy, key => ORDER_RELATIONS_SKIPPED.has(key));
     copy.promotions = order.promotions ? [...order.promotions] : order.promotions;
     copy.customer = order.customer;
+    for (const key of ORDER_RELATIONS_KEPT_BY_REFERENCE) {
+        if ((order as any)[key] !== undefined) {
+            (copy as any)[key] = (order as any)[key];
+        }
+    }
 
     const shippingLineCopies = new Map<ShippingLine, ShippingLine>();
     copy.shippingLines = (order.shippingLines ?? []).map(shippingLine => {
         const slCopy = new ShippingLine();
-        copyData(
-            shippingLine,
-            slCopy,
-            key => key === 'order' || key === 'orderLines' || key === 'shippingMethod',
-        );
+        copyData(shippingLine, slCopy, key => SHIPPING_LINE_RELATIONS_SKIPPED.has(key));
         slCopy.shippingMethod = shippingLine.shippingMethod;
         shippingLineCopies.set(shippingLine, mark(slCopy));
         return slCopy;
@@ -151,7 +180,7 @@ export function createPricingWorkingCopy(order: Order): Order {
     });
     copy.surcharges = (order.surcharges ?? []).map(surcharge => {
         const sCopy = new Surcharge();
-        copyData(surcharge, sCopy, key => key === 'order' || key === 'orderModification');
+        copyData(surcharge, sCopy, key => SURCHARGE_RELATIONS_SKIPPED.has(key));
         return mark(sCopy);
     });
     return mark(copy);
@@ -170,7 +199,10 @@ function reject(entity: unknown, operation: string) {
 /**
  * @description
  * Rejects every TypeORM save, insert, update and remove of a pricing working copy or one of its
- * parts (RFC OSS-1571, 6.2: "the save paths reject the working copy").
+ * parts.
+ *
+ * TypeORM calls `beforeUpdate` only for an entity with changed columns, so saving a working copy
+ * that is unchanged from the persisted rows writes nothing and doesn't throw.
  */
 @EventSubscriber()
 export class PricingWorkingCopySubscriber implements EntitySubscriberInterface {
