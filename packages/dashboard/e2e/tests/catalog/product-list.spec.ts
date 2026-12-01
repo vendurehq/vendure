@@ -282,6 +282,9 @@ test.describe('Product List', () => {
             const lp = listPage(page);
             await lp.goto();
             await lp.expectLoaded();
+            // The table picks the first direction from the value in the first row, and with no
+            // row yet it starts descending. Click once the products are listed.
+            await expect(lp.dataTable.locator('[data-slot="data-table-row-link"]').first()).toBeVisible();
 
             // First click → ascending
             await lp.clickColumnSort('Name');
@@ -540,23 +543,23 @@ test.describe('per-channel enabled in the product list', () => {
         await lp.expectLoaded();
         await lp.openAddFilterMenu();
         await page.getByRole('menuitem', { name: 'Status', exact: true }).click();
-        const filteredRequest = page.waitForRequest(req => {
-            const body = (req.postData() ?? '').replace(/\s/g, '');
+        const filteredResponse = page.waitForResponse(resp => {
+            const body = (resp.request().postData() ?? '').replace(/\s/g, '');
             return (
-                req.url().includes('/admin-api') &&
+                resp.url().includes('/admin-api') &&
                 body.includes('{"enabled":{"eq":true}},{"enabledInChannel":{"eq":false}}')
             );
         });
         await page.getByRole('option', { name: 'Hidden in this channel' }).click();
-        await filteredRequest;
+        await filteredResponse;
         await page.keyboard.press('Escape');
         try {
             // Other suites running in parallel may hide further products in this channel, so
-            // check that the keyboard is listed and that every listed product is hidden here
+            // check that every listed product is hidden here and that the keyboard is listed.
+            // The list shows the unfiltered rows until the filtered result renders, so wait for
+            // the rows rather than reading them once.
+            await expect(lp.getRows().filter({ hasNotText: 'Hidden' })).toHaveCount(0);
             await expect(lp.getRows().filter({ hasText: 'Clacky Keyboard' })).toHaveCount(1);
-            for (const row of await lp.getRows().all()) {
-                await expect(row).toContainText('Hidden');
-            }
             await expect(page.getByText(/An error occurred:/i)).toHaveCount(0);
         } finally {
             // Column filters are saved in the user settings, which other tests share
