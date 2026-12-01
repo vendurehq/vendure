@@ -8574,8 +8574,8 @@ msgid "The token is used to specify the channel when making API requests."
 msgstr "Токен використовується для вказівки каналу при виконанні API-запитів."
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
-msgid "No addresses found"
-msgstr "Адреси не знайдено"
+#~ msgid "No addresses found"
+#~ msgstr "Адреси не знайдено"
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Fulfillment ID"

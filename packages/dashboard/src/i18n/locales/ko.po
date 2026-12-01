@@ -8498,8 +8498,8 @@ msgid "The token is used to specify the channel when making API requests."
 msgstr "토큰은 API 요청 시 채널을 지정하는 데 사용됩니다."
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
-msgid "No addresses found"
-msgstr "주소를 찾을 수 없습니다"
+#~ msgid "No addresses found"
+#~ msgstr "주소를 찾을 수 없습니다"
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Fulfillment ID"
