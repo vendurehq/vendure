@@ -90,64 +90,65 @@ export function RichTextEditor({
     const requestLinkEdit = useCallback(() => setLinkEditToken(token => token + 1), []);
 
     const editorExtensions = useMemo(() => {
-        return placeholder
-            ? [...extensions, Placeholder.configure({ placeholder })]
-            : extensions;
+        return placeholder ? [...extensions, Placeholder.configure({ placeholder })] : extensions;
     }, [placeholder]);
 
     const uploadImagesRef = useRef<(files: File[], pos?: number) => void>(() => undefined);
 
-    const editor = useEditor({
-        parseOptions: {
-            preserveWhitespace: 'full',
-        },
-        extensions: editorExtensions,
-        content: value,
-        editable: !disabled,
-        onUpdate: ({ editor }) => {
-            if (!disabled && !editor.isDestroyed) {
-                isInternalUpdate.current = true;
-                const newValue = editor.getHTML();
-                if (value !== newValue) {
-                    onChange(newValue);
-                }
-            }
-        },
-        editorProps: {
-            attributes: {
-                // `input-group-control` gives the InputGroup around the editor its
-                // field focus ring and invalid hairline, as for an Input inside it
-                'data-slot': 'input-group-control',
-                class: `rich-text-editor field-sizing-content min-h-16 w-full bg-transparent px-2.5 py-2 text-base outline-none md:text-sm max-h-[500px] overflow-y-auto ${disabled ? 'cursor-not-allowed opacity-50' : ''}`,
+    const editor = useEditor(
+        {
+            parseOptions: {
+                preserveWhitespace: 'full',
             },
-            handlePaste: (_view, event) => {
-                const files = Array.from(event.clipboardData?.files ?? []).filter(file =>
-                    file.type.startsWith('image/'),
-                );
-                if (files.length === 0) {
-                    return false;
+            extensions: editorExtensions,
+            content: value,
+            editable: !disabled,
+            onUpdate: ({ editor }) => {
+                if (!disabled && !editor.isDestroyed) {
+                    isInternalUpdate.current = true;
+                    const newValue = editor.getHTML();
+                    if (value !== newValue) {
+                        onChange(newValue);
+                    }
                 }
-                event.preventDefault();
-                uploadImagesRef.current(files);
-                return true;
             },
-            handleDrop: (view, event, _slice, moved) => {
-                if (moved) {
-                    return false;
-                }
-                const files = Array.from(event.dataTransfer?.files ?? []).filter(file =>
-                    file.type.startsWith('image/'),
-                );
-                if (files.length === 0) {
-                    return false;
-                }
-                event.preventDefault();
-                const coords = view.posAtCoords({ left: event.clientX, top: event.clientY });
-                uploadImagesRef.current(files, coords?.pos);
-                return true;
+            editorProps: {
+                attributes: {
+                    // `input-group-control` gives the InputGroup around the editor its
+                    // field focus ring and invalid hairline, as for an Input inside it
+                    'data-slot': 'input-group-control',
+                    class: `rich-text-editor field-sizing-content min-h-16 w-full bg-transparent px-2.5 py-2 text-base outline-none md:text-sm max-h-[500px] overflow-y-auto ${disabled ? 'cursor-not-allowed opacity-50' : ''}`,
+                },
+                handlePaste: (_view, event) => {
+                    const files = Array.from(event.clipboardData?.files ?? []).filter(file =>
+                        file.type.startsWith('image/'),
+                    );
+                    if (files.length === 0) {
+                        return false;
+                    }
+                    event.preventDefault();
+                    uploadImagesRef.current(files);
+                    return true;
+                },
+                handleDrop: (view, event, _slice, moved) => {
+                    if (moved) {
+                        return false;
+                    }
+                    const files = Array.from(event.dataTransfer?.files ?? []).filter(file =>
+                        file.type.startsWith('image/'),
+                    );
+                    if (files.length === 0) {
+                        return false;
+                    }
+                    event.preventDefault();
+                    const coords = view.posAtCoords({ left: event.clientX, top: event.clientY });
+                    uploadImagesRef.current(files, coords?.pos);
+                    return true;
+                },
             },
         },
-    }, [editorExtensions]);
+        [editorExtensions],
+    );
 
     const { mutateAsync: createAssets } = useMutation({
         mutationFn: api.mutate(createAssetsDocument),
