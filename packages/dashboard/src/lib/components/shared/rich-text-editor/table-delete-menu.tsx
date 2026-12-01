@@ -87,7 +87,6 @@ export function TableDeleteMenu({ editor, disabled }: Readonly<TableDeleteMenuPr
                 position: 'fixed',
                 top: iconTop,
                 left: iconLeft,
-                zIndex: 1000,
             }}
         >
             <Button

@@ -1,7 +1,8 @@
 import { Money } from '@/vdb/components/data-display/money.js';
 import { Field, FieldLabel } from '@/vdb/components/ui/field.js';
 import { RadioGroup, RadioGroupItem } from '@/vdb/components/ui/radio-group.js';
-import { EmptyState } from '@/vdb/components/ui/state-views.js';
+import { Skeleton } from '@/vdb/components/ui/skeleton.js';
+import { EmptyState, ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
 import { cn } from '@/vdb/lib/utils.js';
 import { Trans, useLingui } from '@lingui/react/macro';
@@ -11,6 +12,7 @@ import {
     ChoiceCardTitle,
 } from '@vendure-io/ui/components/molecules/choice-card';
 import { interactiveCardVariants } from '@vendure-io/ui/components/molecules/interactive-card';
+import { SkeletonLine } from '@vendure-io/ui/components/molecules/state-views/skeleton-parts';
 import { Truck } from 'lucide-react';
 
 import { draftOrderEligibleShippingMethodsDocument } from '../orders.graphql.js';
@@ -20,8 +22,17 @@ type ShippingMethodQuote = ResultOf<
     typeof draftOrderEligibleShippingMethodsDocument
 >['eligibleShippingMethodsForDraftOrder'][number];
 
+// The layout of a method card, shared with its skeleton so the skeleton keeps the card's shape
+const methodCardLayout = 'flex items-start gap-2.5 p-3 text-start';
+const methodGridLayout = 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4';
+
 interface ShippingMethodSelectorProps {
     eligibleShippingMethods: ShippingMethodQuote[];
+    /** The request for the eligible methods is running and has no answer yet */
+    isLoading?: boolean;
+    /** The request for the eligible methods failed */
+    error?: Error | null;
+    onRetry?: () => void;
     selectedShippingMethodId?: string;
     selectedShippingOptionCode?: string | null;
     currencyCode: string;
@@ -34,9 +45,26 @@ export function ShippingMethodSelector({
     selectedShippingOptionCode,
     currencyCode,
     onSelect,
+    isLoading = false,
+    error,
+    onRetry,
 }: Readonly<ShippingMethodSelectorProps>) {
     const { t } = useLingui();
+    // Methods already on screen stay while they refetch, so a change to the order does not blank them
     if (!eligibleShippingMethods?.length) {
+        if (error) {
+            return (
+                <ErrorState
+                    size="sm"
+                    title={t`Something went wrong`}
+                    onRetry={onRetry}
+                    retryLabel={t`Try again`}
+                />
+            );
+        }
+        if (isLoading) {
+            return <ShippingMethodSkeleton />;
+        }
         return <EmptyState size="sm" icon={<Truck />} title={<Trans>No shipping methods available</Trans>} />;
     }
     return (
@@ -45,7 +73,7 @@ export function ShippingMethodSelector({
             value={selectedShippingMethodId ?? null}
             // A new method starts on its cheapest option
             onValueChange={id => onSelect({ shippingMethodId: id as string })}
-            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"
+            className={methodGridLayout}
         >
             {eligibleShippingMethods.map(method => {
                 const isSelected = selectedShippingMethodId === method.id;
@@ -61,7 +89,7 @@ export function ShippingMethodSelector({
                         data-slot="shipping-method-card"
                         className={cn(
                             interactiveCardVariants(),
-                            'flex items-start gap-2.5 p-3 text-start',
+                            methodCardLayout,
                             // The card shows the focus of its method radio, as a choice card does
                             'has-[>[role=radio]:focus-visible]:outline-solid has-[>[role=radio]:focus-visible]:outline-2 has-[>[role=radio]:focus-visible]:outline-offset-2 has-[>[role=radio]:focus-visible]:outline-ring',
                             // The 2px primary edge of a selected choice card: the border and one inset pixel
@@ -124,6 +152,35 @@ export function ShippingMethodSelector({
                 );
             })}
         </RadioGroup>
+    );
+}
+
+// Two method cards with a single price, the most common shape, so the area keeps its height
+// when the methods arrive
+function ShippingMethodSkeleton() {
+    return (
+        <LoadingState>
+            <div className={methodGridLayout}>
+                {Array.from({ length: 2 }).map((_, i) => (
+                    // The `link` target draws the card surface without the hover and press of a control
+                    <div
+                        key={i}
+                        data-skeleton="shipping-method-card"
+                        aria-hidden="true"
+                        className={cn(interactiveCardVariants({ target: 'link' }), methodCardLayout)}
+                    >
+                        <Skeleton className="mt-0.5 size-4 shrink-0 rounded-full" />
+                        <div className="flex min-w-0 flex-1 flex-col gap-2 text-sm">
+                            <SkeletonLine className="w-28" />
+                            <div className="flex items-center justify-between">
+                                <SkeletonLine className="w-10" />
+                                <SkeletonLine className="w-12" />
+                            </div>
+                        </div>
+                    </div>
+                ))}
+            </div>
+        </LoadingState>
     );
 }
 

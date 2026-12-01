@@ -112,6 +112,11 @@ type ShippingMethodQuote = ResultOf<
 export interface OrderTableProps {
     order: OrderFragment;
     eligibleShippingMethods: ShippingMethodQuote[];
+    /** The request for the eligible shipping methods is running and has no answer yet */
+    isLoadingShippingMethods?: boolean;
+    /** The request for the eligible shipping methods failed */
+    shippingMethodsError?: Error | null;
+    onRetryShippingMethods?: () => void;
     onAddItem: (variant: {
         productVariantId: string;
         productVariantName: string;
@@ -135,6 +140,9 @@ export interface OrderTableProps {
 export function EditOrderTable({
     order,
     eligibleShippingMethods,
+    isLoadingShippingMethods,
+    shippingMethodsError,
+    onRetryShippingMethods,
     onAddItem,
     onAdjustLine,
     onRemoveLine,
@@ -180,7 +188,11 @@ export function EditOrderTable({
                     const netValue = row.original.unitPrice;
                     return (
                         <div className="text-end">
-                            <MoneyGrossNet priceWithTax={value} price={netValue} currencyCode={currencyCode} />
+                            <MoneyGrossNet
+                                priceWithTax={value}
+                                price={netValue}
+                                currencyCode={currencyCode}
+                            />
                         </div>
                     );
                 },
@@ -204,7 +216,11 @@ export function EditOrderTable({
                     const netValue = row.original.linePrice;
                     return (
                         <div className="text-end">
-                            <MoneyGrossNet priceWithTax={value} price={netValue} currencyCode={currencyCode} />
+                            <MoneyGrossNet
+                                priceWithTax={value}
+                                price={netValue}
+                                currencyCode={currencyCode}
+                            />
                         </div>
                     );
                 },
@@ -273,6 +289,9 @@ export function EditOrderTable({
                             <TableCell colSpan={columns.length}>
                                 <ShippingMethodSelector
                                     eligibleShippingMethods={eligibleShippingMethods}
+                                    isLoading={isLoadingShippingMethods}
+                                    error={shippingMethodsError}
+                                    onRetry={onRetryShippingMethods}
                                     selectedShippingMethodId={order.shippingLines?.[0]?.shippingMethod?.id}
                                     selectedShippingOptionCode={order.shippingLines?.[0]?.shippingOptionCode}
                                     currencyCode={currencyCode}
