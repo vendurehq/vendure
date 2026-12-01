@@ -77,7 +77,7 @@ export function LanguageDialog() {
                         )}
                         value={settings.displayLanguage}
                         onValueChange={value => {
-                            if (value != null) handleLanguageChange(value);
+                            if (value != null) void handleLanguageChange(value);
                         }}
                     >
                         <SelectTrigger className="w-full">
