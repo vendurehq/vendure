@@ -9,6 +9,7 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-conf
 
 import { defaultFakeSapConfig, FakeSapConfig, FakeSapErp } from './fixtures/sap/fake-sap-erp';
 import { sap, SapDocumentLayer, SapLinePriceStrategy, SapTaxLineStrategy } from './fixtures/sap/sap-pricing';
+import { singleStageRefundablePaymentMethod } from './fixtures/test-payment-methods';
 
 /**
  * Spike B (OSS-1606): an SAP-style ERP strategy against a deterministic fake SAP, using the v4
@@ -23,11 +24,13 @@ const materials: FakeSapConfig['materials'] = {
     JAN: { rate: 3989750, taxCode: 'A5' },
     SCREW: { rate: 1235, taxCode: 'A19', group: 'G1' },
     NUT: { rate: 1010, taxCode: 'A19', group: 'G1' },
-    BOTTLE: { rate: 1000, taxCode: 'A19', deposit: 25, depositTaxCode: 'A0', cost: 40 },
+    BOTTLE: { rate: 10000, taxCode: 'A19', deposit: 25, depositTaxCode: 'A0', cost: 40 },
     GIFT: { rate: 5000, taxCode: 'A19' },
     REJECTED: { rate: 500, taxCode: 'A19' },
 };
-const baseConfig = () => defaultFakeSapConfig({ materials });
+const baseConfig = () => defaultFakeSapConfig({ materials, rejectedMaterials: ['REJECTED'] });
+/** The `roundingPartLimit` a test sets; the default otherwise. */
+const limits: { rounding?: number } = {};
 
 export const ORDER_FIELDS = `
     id
@@ -40,6 +43,7 @@ export const ORDER_FIELDS = `
     total
     totalWithTax
     pricingStatus
+    pricingProblems { orderLineId code message }
     surcharges { sku type description price priceWithTax taxLines { amount } }
     taxSummary { description taxRate taxBase taxTotal }
     lines {
@@ -69,6 +73,127 @@ const ADD_ITEM = gql`
         }
     }
 `;
+const REMOVE_LINE = gql`
+    mutation SapRemoveLine($orderLineId: ID!) {
+        removeOrderLine(orderLineId: $orderLineId) {
+            ... on Order { ${ORDER_FIELDS} }
+            ... on ErrorResult { errorCode message }
+        }
+    }
+`;
+const SET_CUSTOMER = gql`
+    mutation SapSetCustomer($input: CreateCustomerInput!) {
+        setCustomerForOrder(input: $input) {
+            ... on Order {
+                id
+            }
+            ... on ErrorResult {
+                errorCode
+                message
+            }
+        }
+    }
+`;
+const SET_ADDRESS = gql`
+    mutation SapSetAddress($input: CreateAddressInput!) {
+        setOrderShippingAddress(input: $input) {
+            ... on Order {
+                id
+            }
+        }
+    }
+`;
+const SHIPPING_METHODS = gql`
+    query SapShippingMethods {
+        eligibleShippingMethods {
+            id
+        }
+    }
+`;
+const SET_SHIPPING = gql`
+    mutation SapSetShipping($id: [ID!]!) {
+        setOrderShippingMethod(shippingMethodId: $id) {
+            ... on Order {
+                id
+            }
+            ... on ErrorResult {
+                errorCode
+                message
+            }
+        }
+    }
+`;
+const TRANSITION = gql`
+    mutation SapTransition($state: String!) {
+        transitionOrderToState(state: $state) {
+            ... on Order {
+                id
+                state
+                pricingStatus
+                totalWithTax
+            }
+            ... on OrderStateTransitionError {
+                errorCode
+                transitionError
+            }
+        }
+    }
+`;
+const ADD_PAYMENT = gql`
+    mutation SapAddPayment($input: PaymentInput!) {
+        addPaymentToOrder(input: $input) {
+            ... on Order {
+                id
+                state
+                payments {
+                    id
+                    amount
+                }
+            }
+            ... on ErrorResult {
+                errorCode
+                message
+            }
+        }
+    }
+`;
+const ADMIN_ORDER = gql`
+    query SapAdminOrder($id: ID!) { order(id: $id) { ${ORDER_FIELDS} payments { id amount refunds { total reason } } } }
+`;
+const CANCEL = gql`
+    mutation SapCancel($input: CancelOrderInput!) {
+        cancelOrder(input: $input) {
+            ... on Order {
+                id
+                state
+            }
+            ... on ErrorResult {
+                errorCode
+                message
+            }
+        }
+    }
+`;
+const REFUND = gql`
+    mutation SapRefund($input: RefundOrderInput!) {
+        refundOrder(input: $input) {
+            ... on Refund {
+                id
+                total
+                state
+                reason
+                lines {
+                    orderLineId
+                    quantity
+                }
+            }
+            ... on ErrorResult {
+                errorCode
+                message
+            }
+        }
+    }
+`;
 const ADJUST_LINE = gql`
     mutation SapAdjustLine($orderLineId: ID!, $quantity: Int!) {
         adjustOrderLine(orderLineId: $orderLineId, quantity: $quantity) {
@@ -82,9 +207,11 @@ describe('SAP-style ERP pricing (spike B)', () => {
     sap.erp = new FakeSapErp(baseConfig());
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
+            paymentOptions: { paymentMethodHandlers: [singleStageRefundablePaymentMethod] },
             orderOptions: {
                 orderItemPriceCalculationStrategy: new SapLinePriceStrategy() as any,
                 orderPricingStrategy: composeStrategy(SapDocumentLayer, new DefaultOrderPricingStrategy()),
+                roundingPartLimit: (order, defaultLimit) => limits.rounding ?? defaultLimit,
             },
             taxOptions: { taxLineCalculationStrategy: new SapTaxLineStrategy() },
         }),
@@ -98,6 +225,12 @@ describe('SAP-style ERP pricing (spike B)', () => {
                     { name: 'Standard Tax', percentage: 19 },
                     { name: 'Reduced Tax', percentage: 5 },
                     { name: 'Zero Tax', percentage: 0 },
+                ],
+                paymentMethods: [
+                    {
+                        name: singleStageRefundablePaymentMethod.code,
+                        handler: { code: singleStageRefundablePaymentMethod.code, arguments: [] },
+                    },
                 ],
             },
             productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-sap.csv'),
@@ -113,6 +246,7 @@ describe('SAP-style ERP pricing (spike B)', () => {
     beforeEach(async () => {
         sap.erp.config = baseConfig();
         sap.erp.calls = [];
+        limits.rounding = undefined;
         await shopClient.asAnonymousUser();
     });
 
@@ -129,6 +263,29 @@ describe('SAP-style ERP pricing (spike B)', () => {
             throw new Error(adjustOrderLine.message);
         }
         return adjustOrderLine;
+    }
+    async function remove(orderLineId: string) {
+        const { removeOrderLine } = await shopClient.query(REMOVE_LINE, { orderLineId });
+        return removeOrderLine;
+    }
+    /** Sets a customer, an address and a shipping method, then moves to ArrangingPayment. */
+    async function checkout() {
+        await shopClient.query(SET_CUSTOMER, {
+            input: { emailAddress: `sap-${Math.random()}@example.com`, firstName: 'S', lastName: 'AP' },
+        });
+        await shopClient.query(SET_ADDRESS, {
+            input: {
+                fullName: 'S AP',
+                streetLine1: '1 Ring',
+                city: 'Wien',
+                postalCode: '1010',
+                countryCode: 'AT',
+            },
+        });
+        const { eligibleShippingMethods } = await shopClient.query(SHIPPING_METHODS);
+        await shopClient.query(SET_SHIPPING, { id: [eligibleShippingMethods[0].id] });
+        const { transitionOrderToState } = await shopClient.query(TRANSITION, { state: 'ArrangingPayment' });
+        return transitionOrderToState;
     }
     const line = (order: any, sku: string) => order.lines.find((l: any) => l.productVariant.sku === sku);
 
@@ -223,6 +380,149 @@ describe('SAP-style ERP pricing (spike B)', () => {
             expect(line(order, 'JAN').taxLines[0].amount).toBe(19950);
             expect(order.surcharges).toEqual([]);
             expect(order.totalWithTax).toBe(418925);
+        });
+    });
+
+    describe('pricing problems and the rounding limit (6.9)', () => {
+        it('SAP-8: a rejected item is a pricing problem, and checkout is refused until it is removed', async () => {
+            await add(SCREW, 20);
+            let order = await add('T_6', 1);
+            expect(order.pricingStatus).toBe('estimate');
+            expect(order.pricingProblems).toEqual([
+                {
+                    orderLineId: line(order, 'REJECTED').id,
+                    code: 'ERP_ITEM_REJECTED',
+                    message: 'SAP rejected material REJECTED',
+                },
+            ]);
+            // The rejected line keeps Vendure's own price, as an estimate.
+            expect(line(order, 'REJECTED').linePrice).toBe(500);
+
+            const refused = await checkout();
+            expect(refused.transitionError).toBe(
+                'Cannot transition Order to the "ArrangingPayment" state while its prices are an estimate',
+            );
+
+            order = await remove(line(order, 'REJECTED').id);
+            expect(order.pricingStatus).toBe('final');
+            expect(order.pricingProblems).toBeNull();
+            const moved = await checkout();
+            expect(moved.state).toBe('ArrangingPayment');
+        });
+
+        it('G12: a DIFF over the limit is a ROUNDING_LIMIT_EXCEEDED problem', async () => {
+            // A rounding unit of 0.10: 4,189.24 becomes 4,189.20, a DIFF of -0.04 on one tax line.
+            sap.erp.configure({ roundingUnit: 10 });
+            const order = await add(JAN, 1);
+            expect(order.surcharges.map((s: any) => s.price)).toEqual([-4]);
+            expect(order.pricingStatus).toBe('estimate');
+            expect(order.pricingProblems).toEqual([
+                {
+                    orderLineId: null,
+                    code: 'ROUNDING_LIMIT_EXCEEDED',
+                    message: 'The rounding parts total 4, over the limit of 1',
+                },
+            ]);
+            const refused = await checkout();
+            expect(refused.errorCode).toBe('ORDER_STATE_TRANSITION_ERROR');
+        });
+
+        it('G12: a store with a rounding unit of 0.10 configures a larger limit', async () => {
+            sap.erp.configure({ roundingUnit: 10 });
+            limits.rounding = 5;
+            const order = await add(JAN, 1);
+            expect(order.pricingStatus).toBe('final');
+            expect(order.pricingProblems).toBeNull();
+            expect(order.totalWithTax).toBe(418920);
+        });
+    });
+
+    describe('line charges (6.1)', () => {
+        /** Checks out and pays, and returns the placed order from the Admin API. */
+        async function placeOrder() {
+            const moved = await checkout();
+            expect(moved.state).toBe('ArrangingPayment');
+            const { addPaymentToOrder } = await shopClient.query(ADD_PAYMENT, {
+                input: { method: singleStageRefundablePaymentMethod.code, metadata: {} },
+            });
+            expect(addPaymentToOrder.state).toBe('PaymentSettled');
+            return (await adminClient.query(ADMIN_ORDER, { id: addPaymentToOrder.id })).order;
+        }
+
+        it("HM00 is spread over the items as a charge taxed like its line, and the total is SAP's", async () => {
+            sap.erp.configure({ headerSurcharge: 500 });
+            await add(NUT, 10);
+            const order = await add(SCREW, 20);
+            const nut = line(order, 'NUT');
+            expect(nut.charges).toEqual([
+                {
+                    adjustmentSource: 'erp:HM00',
+                    description: 'Order value surcharge',
+                    amount: 145,
+                    amountWithTax: 172,
+                    taxLines: [],
+                },
+            ]);
+            expect(line(order, 'SCREW').charges.map((c: any) => c.amount)).toEqual([355]);
+            // The charge isn't part of the line price, but is part of the line's value.
+            expect(nut.linePrice).toBe(1010);
+            expect(nut.proratedLinePrice).toBe(1155);
+            // MWST on 11.55 and 28.25 is 2.19 and 5.37. 39.80 + 7.56 = 47.36, and DIFF rounds it
+            // to 47.35, the final amount SAP has.
+            expect(nut.taxLines[0].amount).toBe(219);
+            expect(order.totalWithTax).toBe(4735);
+        });
+
+        it("a deposit is a charge with its own tax line, and the ERP's tax for it is stored", async () => {
+            const order = await add('T_4', 6);
+            const bottle = line(order, 'BOTTLE');
+            expect(bottle.charges).toEqual([
+                {
+                    adjustmentSource: 'erp:DEPO',
+                    description: 'Deposit',
+                    amount: 150,
+                    amountWithTax: 150,
+                    taxLines: [{ taxRate: 0, amount: 0 }],
+                },
+            ]);
+            expect(bottle.taxLines).toEqual([{ description: 'MWST A19', taxRate: 19, amount: 1140 }]);
+            expect(order.totalWithTax).toBe(6000 + 1140 + 150);
+            // VPRS (cost) is statistical and never counts.
+            expect(bottle.discounts).toEqual([]);
+        });
+
+        it('a charge follows its line on a cancellation, and empties are refunded without one', async () => {
+            await add('T_4', 6);
+            const placed = await placeOrder();
+            const bottle = line(placed, 'BOTTLE');
+            const { cancelOrder } = await adminClient.query(CANCEL, {
+                input: { orderId: placed.id, lines: [{ orderLineId: bottle.id, quantity: 2 }] },
+            });
+            expect(cancelOrder.errorCode).toBeUndefined();
+            const afterCancel = (await adminClient.query(ADMIN_ORDER, { id: placed.id })).order;
+            const remaining = line(afterCancel, 'BOTTLE');
+            // 4 of 6 units: the paid per-unit values, the deposit included (LC-17).
+            expect(remaining.linePrice).toBe(4000);
+            expect(remaining.charges.map((c: any) => [c.amount, c.amountWithTax])).toEqual([[100, 100]]);
+            expect(remaining.taxLines[0].amount).toBe(760);
+            expect(afterCancel.subTotalWithTax).toBe(4000 + 760 + 100);
+
+            // The 4 remaining bottles come back empty: the deposit is refunded with a refund that
+            // names the line, without cancelling it (9b, "a refund trigger for charges").
+            const { refundOrder } = await adminClient.query(REFUND, {
+                input: {
+                    paymentId: placed.payments[0].id,
+                    amount: 100,
+                    lines: [{ orderLineId: remaining.id, quantity: 4 }],
+                    reason: 'Empties returned',
+                },
+            });
+            expect(refundOrder).toMatchObject({ total: 100, state: 'Settled', reason: 'Empties returned' });
+            expect(refundOrder.lines).toEqual([{ orderLineId: remaining.id, quantity: 4 }]);
+            const afterRefund = (await adminClient.query(ADMIN_ORDER, { id: placed.id })).order;
+            // The goods stay sold: the snapshot doesn't change.
+            expect(afterRefund.totalWithTax).toBe(afterCancel.totalWithTax);
+            expect(line(afterRefund, 'BOTTLE').quantity).toBe(4);
         });
     });
 });

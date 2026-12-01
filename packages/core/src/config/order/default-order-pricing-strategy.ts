@@ -632,8 +632,11 @@ function priceChargesFromRates(line: OrderLine): PricedCharge[] {
                 amountWithTax: charge.amount + taxLines.reduce((a, t) => a + t.amount, 0),
             };
         }
-        const { taxLines: _none, ...rest } = charge;
-        return { ...rest, amountWithTax: charge.amount + roundMoney((charge.amount * lineRate) / 100) };
+        return {
+            ...charge,
+            taxLines: [],
+            amountWithTax: charge.amount + roundMoney((charge.amount * lineRate) / 100),
+        };
     });
 }
 
