@@ -4,8 +4,8 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { RequestContext } from '../../api/common/request-context';
 import { SnapshotTaxLine } from '../../common/order-pricing/order-price-snapshot-types';
 import { InjectableStrategy } from '../../common/types/injectable-strategy';
-import { Order } from '../../entity/order/order.entity';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
+import { Order } from '../../entity/order/order.entity';
 import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
 import { Surcharge } from '../../entity/surcharge/surcharge.entity';
 import { TaxRate } from '../../entity/tax-rate/tax-rate.entity';
@@ -107,10 +107,10 @@ export interface TaxLineCalculationStrategy extends InjectableStrategy {
 
     /**
      * @description
-     * Returns the tax lines, with amounts, for every part of the order in one call. In v4 this is
-     * the only source of tax amounts (RFC OSS-1571, 6.2 step 5). It gets the pricing working
-     * copy, after promotions and shipping. When it isn't implemented, the amounts are computed
-     * from the rates.
+     * Returns the tax lines, with amounts, for every part of the order in one call: each order
+     * line, shipping line and surcharge exactly once. A result with a part missing, repeated or
+     * not on the Order throws. It gets the pricing working copy, after promotions and shipping.
+     * When it isn't implemented, the amounts are computed from the rates.
      *
      * @since 4.0.0
      */

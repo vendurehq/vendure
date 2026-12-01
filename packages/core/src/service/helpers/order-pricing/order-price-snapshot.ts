@@ -8,7 +8,6 @@ import {
     SnapshotTaxLine,
     SnapshotTaxSummaryEntry,
 } from '../../../common/order-pricing/order-price-snapshot-types';
-import { idsAreEqual } from '../../../common/utils';
 import {
     OrderLevelDiscount,
     OrderLinePriceResult,
@@ -16,7 +15,6 @@ import {
     ShippingLinePriceResult,
     SurchargePriceResult,
 } from '../../../config/order/order-pricing-strategy';
-import { Order } from '../../../entity/order/order.entity';
 import { Promotion } from '../../../entity/promotion/promotion.entity';
 
 export interface OrderLineSnapshot extends OrderLinePriceResult {
@@ -33,7 +31,7 @@ export interface ShippingLineSnapshot extends ShippingLinePriceResult {
 
 /**
  * @description
- * The stored prices of an order (RFC OSS-1571, 6.1). Vendure derives it from an
+ * The stored prices of an order. Vendure derives it from an
  * {@link OrderPriceResult}: the strategy returns the parts, Vendure adds them up.
  */
 export interface OrderPriceSnapshot {
@@ -61,6 +59,10 @@ export interface OrderPriceSnapshot {
      * Lines with fewer units than were placed. I6 skips the discounts they share.
      */
     reducedLineIds?: ID[];
+    /**
+     * Lines whose list price includes tax. I6 counts each share in its line's price basis.
+     */
+    grossPricedLineIds?: ID[];
 }
 
 export interface OrderPricingViolation {
@@ -71,7 +73,7 @@ export interface OrderPricingViolation {
 
 /**
  * @description
- * Thrown when a snapshot breaks an invariant (RFC OSS-1571, 6.9, case 1). Nothing is stored.
+ * Thrown when a snapshot breaks an invariant. Nothing is stored.
  */
 export class OrderPricingValidationError extends InternalServerError {
     constructor(public readonly violations: OrderPricingViolation[]) {
@@ -90,7 +92,7 @@ const sumTax = (taxLines: SnapshotTaxLine[] | undefined) => sum((taxLines ?? [])
 
 export function assembleOrderPriceSnapshot(
     result: OrderPriceResult,
-    order?: { reducedLineIds?: ID[] },
+    order?: { reducedLineIds?: ID[]; grossPricedLineIds?: ID[] },
 ): OrderPriceSnapshot {
     const lines: OrderLineSnapshot[] = result.lines.map(line => {
         const promotion = line.adjustments.filter(a => a.type === AdjustmentType.PROMOTION);
@@ -139,6 +141,7 @@ export function assembleOrderPriceSnapshot(
         promotions: result.promotions,
         orderLevelDiscounts: result.orderLevelDiscounts,
         reducedLineIds: order?.reducedLineIds,
+        grossPricedLineIds: order?.grossPricedLineIds,
     };
     snapshot.taxSummary = result.taxSummary ?? groupTaxSummary(snapshot);
     return snapshot;
@@ -187,7 +190,7 @@ export function groupTaxSummary(
 
 /**
  * @description
- * Checks the invariants I1 to I7 (RFC OSS-1571, 6.1). Returns the violations; an empty list means
+ * Checks the invariants I1 to I7. Returns the violations; an empty list means
  * the snapshot can be stored.
  */
 export function validateOrderPriceSnapshot(snapshot: OrderPriceSnapshot): OrderPricingViolation[] {
@@ -301,7 +304,7 @@ export function validateOrderPriceSnapshot(snapshot: OrderPriceSnapshot): OrderP
     }
     // I6. A line with fewer units than were placed holds only its remaining units' share: since
     // #5127 the share of the cancelled units sits with them. v4 stores that on the CancellationLine
-    // (RFC 6.4, spike A step 7). Until then, a discount shared with such a line isn't checked.
+    // (OSS-1820). Until then, a discount shared with such a line isn't checked.
     const reducedLines = new Set((snapshot.reducedLineIds ?? []).map(id => String(id)));
     for (const discount of snapshot.orderLevelDiscounts ?? []) {
         const holders = snapshot.lines.filter(l =>
@@ -310,17 +313,26 @@ export function validateOrderPriceSnapshot(snapshot: OrderPriceSnapshot): OrderP
         if (holders.some(l => reducedLines.has(String(l.orderLineId)))) {
             continue;
         }
+        const grossLines = new Set((snapshot.grossPricedLineIds ?? []).map(id => String(id)));
         const shares = snapshot.lines.flatMap(l =>
-            l.adjustments.filter(
-                a =>
-                    a.adjustmentSource === discount.adjustmentSource &&
-                    a.type === AdjustmentType.DISTRIBUTED_ORDER_PROMOTION,
-            ),
+            l.adjustments
+                .filter(
+                    a =>
+                        a.adjustmentSource === discount.adjustmentSource &&
+                        a.type === AdjustmentType.DISTRIBUTED_ORDER_PROMOTION,
+                )
+                .map(a => ({ ...a, grossPriced: grossLines.has(String(l.orderLineId)) })),
         );
         const net = sum(shares.map(a => a.amount));
         const gross = sum(shares.map(a => a.amountWithTax));
-        if (net !== discount.amount && gross !== discount.amount) {
-            fail('I6', discount.adjustmentSource, `shares ${net}/${gross} != discount ${discount.amount}`);
+        // A share converted to its line's price basis counts in that basis.
+        const inLineBasis = sum(shares.map(a => (a.grossPriced ? a.amountWithTax : a.amount)));
+        if (net !== discount.amount && gross !== discount.amount && inLineBasis !== discount.amount) {
+            fail(
+                'I6',
+                discount.adjustmentSource,
+                `shares ${net}/${gross}/${inLineBasis} != discount ${discount.amount}`,
+            );
         }
     }
     if (snapshot.totalWithTax < 0) {

@@ -6,8 +6,8 @@ import { ensureConfigLoaded } from '../../../config/config-helpers';
 import { ConfigService } from '../../../config/config.service';
 import { OrderPriceResult, OrderPricingStrategy } from '../../../config/order/order-pricing-strategy';
 import { Channel } from '../../../entity/channel/channel.entity';
-import { Order } from '../../../entity/order/order.entity';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
+import { Order } from '../../../entity/order/order.entity';
 import { Promotion } from '../../../entity/promotion/promotion.entity';
 import { ShippingLine } from '../../../entity/shipping-line/shipping-line.entity';
 import { Surcharge } from '../../../entity/surcharge/surcharge.entity';
@@ -75,8 +75,47 @@ describe('OrderPricingRunner', () => {
             const first = await runner.priceOrder(ctx, createOrder(), run);
             const second = await runner.priceOrder(ctx.copy(), createOrder(), run);
             expect(calls).toBe(1);
-            expect(second).toBe(first);
+            expect(second.snapshot).toEqual(first.snapshot);
             expect(first.snapshot.totalWithTax).toBe(0);
+        });
+
+        // Review of #6139, finding 6
+        it('hands out copies: changing one result does not change the next hit', async () => {
+            reset();
+            const ctx = createContext({});
+            nextResult = {
+                surcharges: [
+                    {
+                        surchargeId: 1,
+                        type: 'surcharge',
+                        description: 'fee',
+                        sku: 'FEE',
+                        price: 100,
+                        priceWithTax: 120,
+                        taxLines: [{ description: 'VAT', taxRate: 20, amount: 20 }],
+                    },
+                ],
+            };
+            const first = await runner.priceOrder(ctx, createOrder(), run);
+            first.result.surcharges[0].price = 1;
+            first.snapshot.surcharges[0].price = 1;
+            const second = await runner.priceOrder(ctx, createOrder(), run);
+            expect(calls).toBe(1);
+            expect(second.result.surcharges[0].price).toBe(100);
+            expect(second.snapshot.surcharges[0].price).toBe(100);
+            expect(second.workingCopy).not.toBe(first.workingCopy);
+        });
+
+        // Review of #6139, finding 6
+        it('does not cache a run that brings its own working copy', async () => {
+            reset();
+            const ctx = createContext({});
+            const order = createOrder();
+            await runner.priceOrder(ctx, order, run);
+            const ownCopy = createOrder();
+            const priced = await runner.priceOrder(ctx, order, { ...run, workingCopy: ownCopy });
+            expect(calls).toBe(2);
+            expect(priced.workingCopy).toBe(ownCopy);
         });
 
         it('misses when the intent changes', async () => {
@@ -194,6 +233,8 @@ describe('OrderPricingRunner', () => {
                     ]),
             ],
             ['line custom fields', o => (o.lines[0].customFields = { engraving: 'y' })],
+            // Review of #6139, finding 7
+            ['line shipping line', o => (o.lines[0].shippingLineId = 31)],
             ['shipping method', o => (o.shippingLines[0].shippingMethodId = 2)],
             ['shipping option', o => (o.shippingLines[0].shippingOptionCode = 'express')],
             ['shipping price', o => (o.shippingLines[0].listPrice = 600)],

@@ -2,7 +2,7 @@ import { AdjustmentType } from '@vendure/common/lib/generated-types';
 
 /**
  * @description
- * A tax line as stored in the v4 price snapshot (RFC OSS-1571, 6.1). `amount` is required and
+ * A tax line as stored in the price snapshot of an Order. `amount` is required and
  * authoritative. `taxRate` is the nominal rate, for display.
  */
 export interface SnapshotTaxLine {

@@ -1,4 +1,3 @@
-import type { TransactionIsolationLevel } from '../api/decorators/transaction.decorator';
 import { ApolloServerPlugin, CSRFPreventionOptions } from '@apollo/server';
 import { DynamicModule, Type } from '@nestjs/common';
 import { CorsOptions } from '@nestjs/common/interfaces/external/cors-options.interface';
@@ -6,6 +5,7 @@ import { LanguageCode } from '@vendure/common/lib/generated-types';
 import { ValidationContext } from 'graphql';
 import { DataSourceOptions } from 'typeorm';
 
+import type { TransactionIsolationLevel } from '../api/decorators/transaction.decorator';
 import { Middleware } from '../common';
 import { PermissionDefinition } from '../common/permission-definition';
 import { JobBufferStorageStrategy } from '../job-queue/job-buffer/job-buffer-storage-strategy';
@@ -32,11 +32,11 @@ import { ProductVariantPriceUpdateStrategy } from './catalog/product-variant-pri
 import { StockDisplayStrategy } from './catalog/stock-display-strategy';
 import { StockLocationStrategy } from './catalog/stock-location-strategy';
 import { CustomFields } from './custom-field/custom-field-types';
+import { EntityMetadataModifier } from './entity-metadata/entity-metadata-modifier';
 import { EntityDuplicator } from './entity/entity-duplicator';
 import { EntityIdStrategy } from './entity/entity-id-strategy';
 import { MoneyStrategy } from './entity/money-strategy';
 import { SlugStrategy } from './entity/slug-strategy';
-import { EntityMetadataModifier } from './entity-metadata/entity-metadata-modifier';
 import { FulfillmentHandler } from './fulfillment/fulfillment-handler';
 import { FulfillmentProcess } from './fulfillment/fulfillment-process';
 import { JobQueueStrategy } from './job-queue/job-queue-strategy';
@@ -708,8 +708,9 @@ export interface OrderOptions {
     orderItemPriceCalculationStrategy?: OrderItemPriceCalculationStrategy;
     /**
      * @description
-     * Prices an order: returns the parts of the price snapshot that Vendure stores
-     * (RFC OSS-1571, 6.2). The default runs the v3 pricing steps over a working copy of the Order.
+     * Prices an order: returns the parts of its price (the lines, shipping lines and surcharges,
+     * with their discounts and tax) that Vendure adds up and stores. The default runs the pricing
+     * steps of `OrderCalculator` over a working copy of the Order.
      *
      * @default DefaultOrderPricingStrategy
      * @since 4.0.0

@@ -50,14 +50,15 @@ export interface OrderPricingRunResult {
 /**
  * @description
  * Runs the configured {@link OrderPricingStrategy} on a working copy of an Order, derives the
- * snapshot from its result and checks the invariants (RFC OSS-1571, 6.2 and 6.9). A snapshot that
+ * snapshot from its result and checks the invariants. A snapshot that
  * breaks an invariant throws {@link OrderPricingValidationError}.
  *
- * Within one request, an Order is priced once per fingerprint: a second run with the same intent
- * returns the first result (6.2, "Caching ERP calls").
+ * Within one request, an Order is priced once per fingerprint: a second run with the same inputs
+ * returns a copy of the first result. A run with its own working copy is never cached.
  *
- * Nothing calls the runner yet, and it doesn't store the snapshot: OSS-1819 switches the callers.
+ * It doesn't store the snapshot.
  */
+// Nothing calls the runner yet: OSS-1819 switches the callers and stores the snapshot.
 @Injectable()
 export class OrderPricingRunner {
     constructor(private configService: ConfigService) {}
@@ -69,14 +70,17 @@ export class OrderPricingRunner {
         strategy: OrderPricingStrategy = this.configService.orderOptions.orderPricingStrategy,
     ): Promise<OrderPricingRunResult> {
         const fingerprint = orderPricingFingerprint(ctx, run.workingCopy ?? order, run);
+        // A caller that brings its own working copy needs that copy priced, so it isn't cached.
         const cache =
-            strategy === this.configService.orderOptions.orderPricingStrategy && order.id != null
+            strategy === this.configService.orderOptions.orderPricingStrategy &&
+            order.id != null &&
+            !run.workingCopy
                 ? requestPricingCache(ctx)
                 : undefined;
         const cacheKey = `${String(order.id)}:${fingerprint}`;
         const cached = cache?.get(cacheKey);
         if (cached) {
-            return cached;
+            return copyRunResult(cached);
         }
         const workingCopy = run.workingCopy ?? createPricingWorkingCopy(order);
         const result = await strategy.priceOrder(ctx, {
@@ -88,19 +92,37 @@ export class OrderPricingRunner {
             promotions: run.promotions,
             fingerprint,
         });
+        const lines = workingCopy.lines ?? [];
         const snapshot = assembleOrderPriceSnapshot(result, {
-            reducedLineIds: (workingCopy.lines ?? [])
+            reducedLineIds: lines
                 .filter(line => (line.orderPlacedQuantity ?? 0) > line.quantity)
                 .map(line => line.id),
+            grossPricedLineIds: lines.filter(line => line.listPriceIncludesTax).map(line => line.id),
         });
         const violations = validateOrderPriceSnapshot(snapshot);
         if (violations.length) {
             throw new OrderPricingValidationError(violations);
         }
         const runResult: OrderPricingRunResult = { result, snapshot, workingCopy };
-        cache?.set(cacheKey, runResult);
+        if (cache) {
+            cache.set(cacheKey, copyRunResult(runResult));
+        }
         return runResult;
     }
+}
+
+/**
+ * A copy of a run result that shares nothing mutable with it: the priced parts are cloned, the
+ * working copy is copied again, and only the Promotion entities are shared.
+ */
+function copyRunResult({ result, snapshot, workingCopy }: OrderPricingRunResult): OrderPricingRunResult {
+    const { promotions: resultPromotions, ...resultParts } = result;
+    const { promotions: snapshotPromotions, ...snapshotParts } = snapshot;
+    return {
+        result: { ...structuredClone(resultParts), promotions: [...resultPromotions] },
+        snapshot: { ...structuredClone(snapshotParts), promotions: [...snapshotPromotions] },
+        workingCopy: createPricingWorkingCopy(workingCopy),
+    };
 }
 
 const requestCaches = new WeakMap<object, Map<string, OrderPricingRunResult>>();
@@ -109,7 +131,7 @@ const requestCaches = new WeakMap<object, Map<string, OrderPricingRunResult>>();
  * @description
  * The pricing results of the current request, keyed on the order ID and the fingerprint. It's held
  * on the underlying request, not on the RequestContext, because `withTransaction` and the seller
- * contexts copy the context, and a cache keyed on the context would miss (RFC OSS-1571, 9b). A
+ * contexts copy the context, and a cache keyed on the context would miss. A
  * context without a request (a job, a script) isn't cached.
  */
 function requestPricingCache(ctx: RequestContext): Map<string, OrderPricingRunResult> | undefined {
@@ -127,7 +149,7 @@ function requestPricingCache(ctx: RequestContext): Map<string, OrderPricingRunRe
 
 /**
  * @description
- * A stable hash of everything a pricing run reads (RFC OSS-1571, 6.2): the lines with their
+ * A stable hash of everything a pricing run reads: the lines with their
  * prices, quotes, adjustments, tax lines and custom fields; the shipping lines and surcharges with
  * theirs; coupon codes, addresses, customer, tax target and the Order's custom fields; the
  * channel, currency and price basis of the request; and the run's reason, options, changed lines,
@@ -151,6 +173,7 @@ export function orderPricingFingerprint(
             id(l.id),
             id(l.productVariantId),
             id(l.taxCategoryId),
+            id(l.shippingLineId),
             l.quantity,
             l.orderPlacedQuantity,
             l.listPrice,
