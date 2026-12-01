@@ -55,7 +55,15 @@ function buildBaseRouteTree() {
         getParentRoute: () => rootRoute,
         component: () => <div>Login page</div>,
     });
-    const routeTree = rootRoute.addChildren([authenticatedRoute.addChildren([indexRoute]), loginRoute]);
+    const catchAllRoute = createRoute({
+        path: '$',
+        getParentRoute: () => authenticatedRoute,
+        component: () => <div>Not found page</div>,
+    });
+    const routeTree = rootRoute.addChildren([
+        authenticatedRoute.addChildren([indexRoute, catchAllRoute]),
+        loginRoute,
+    ]);
     createRouter({ routeTree });
     return routeTree;
 }
@@ -127,6 +135,11 @@ describe('useExtendedRouter rendering', () => {
                     path: '/my-page',
                     component: () => <div>Extension page</div>,
                 } as any);
+                extensionRoutes.set('/my-public-page', {
+                    path: '/my-public-page',
+                    authenticated: false,
+                    component: () => <div>Public extension page</div>,
+                } as any);
                 setExtensionsRegistered(true);
             }
         }, [extensionsLoaded]);
@@ -153,6 +166,17 @@ describe('useExtendedRouter rendering', () => {
         expect(warn).not.toHaveBeenCalled();
     });
 
+    // OSS-1736 — the catch-all for unknown paths must not take the path of an extension route
+    it('renders a public extension route, not the catch-all', async () => {
+        const routeTree = buildBaseRouteTree();
+
+        await act(async () => {
+            root.render(<App routeTree={routeTree} routerOptions={buildRouterOptions('/my-public-page')} />);
+        });
+
+        await vi.waitFor(() => expect(container.textContent).toContain('Public extension page'));
+    });
+
     // @tanstack/react-router 1.170.x does not load a new router instance that a mounted
     // RouterProvider receives (dev builds only). Older versions load it.
     it('does not render a blank page when a mounted RouterProvider receives a second router', async () => {
@@ -173,8 +197,12 @@ describe('useExtendedRouter rendering', () => {
         );
     });
 
-    it('shows an error message when the router does not load a route', async () => {
+    // OSS-1736 — the boot screen of index.html covered the message on a cold load
+    it('shows an error message, without the boot screen, when the router does not load a route', async () => {
         const routeTree = buildBaseRouteTree();
+        const bootSplash = document.createElement('div');
+        bootSplash.id = 'boot-splash';
+        document.body.appendChild(bootSplash);
 
         await act(async () => {
             root.render(
@@ -191,5 +219,6 @@ describe('useExtendedRouter rendering', () => {
 
         await vi.waitFor(() => expect(container.textContent).toContain(ROUTER_NOT_LOADED_MESSAGE));
         expect(container.textContent).not.toContain('Login page');
+        expect(bootSplash.isConnected).toBe(false);
     });
 });
