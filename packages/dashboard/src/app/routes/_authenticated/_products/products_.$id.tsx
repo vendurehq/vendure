@@ -408,7 +408,7 @@ function ProductDetailPage() {
                         />
                     </PageBlock>
                 )}
-                <PageBlock column="side" blockId="facet-values" title={<Trans>Facet Values</Trans>}>
+                <PageBlock column="side" blockId="facet-values" title={<Trans>Facet values</Trans>}>
                     <FormFieldWrapper
                         control={form.control}
                         name="facetValueIds"
