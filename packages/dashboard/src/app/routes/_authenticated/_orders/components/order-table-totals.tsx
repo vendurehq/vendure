@@ -18,22 +18,6 @@ export function OrderTableTotals({ order, columnCount }: Readonly<OrderTableTota
     const currencyCode = order.currencyCode;
     return (
         <>
-            {order.surcharges?.length > 0
-                ? order.surcharges.map((surcharge, index) => (
-                      <TableRow key={`${surcharge.description}-${index}`} className="hover:bg-transparent">
-                          <TableCell colSpan={columnCount - 1} className="h-12">
-                              <Trans>Surcharge</Trans>: {surcharge.description}
-                          </TableCell>
-                          <TableCell colSpan={1} className="h-12">
-                              <MoneyGrossNet
-                                  priceWithTax={surcharge.priceWithTax}
-                                  price={surcharge.price}
-                                  currencyCode={currencyCode}
-                              />
-                          </TableCell>
-                      </TableRow>
-                  ))
-                : null}
             {order.discounts?.length > 0
                 ? order.discounts.map((discount, index) => (
                       <TableRow key={`${discount.description}-${index}`} className="hover:bg-transparent">
@@ -62,6 +46,23 @@ export function OrderTableTotals({ order, columnCount }: Readonly<OrderTableTota
                     />
                 </TableCell>
             </TableRow>
+            {/* The sub total is the lines only, so the surcharges follow it */}
+            {order.surcharges?.length > 0
+                ? order.surcharges.map((surcharge, index) => (
+                      <TableRow key={`${surcharge.description}-${index}`} className="hover:bg-transparent">
+                          <TableCell colSpan={columnCount - 1} className="h-12">
+                              <Trans>Surcharge</Trans>: {surcharge.description}
+                          </TableCell>
+                          <TableCell colSpan={1} className="h-12">
+                              <MoneyGrossNet
+                                  priceWithTax={surcharge.priceWithTax}
+                                  price={surcharge.price}
+                                  currencyCode={currencyCode}
+                              />
+                          </TableCell>
+                      </TableRow>
+                  ))
+                : null}
             <TableRow className="hover:bg-transparent">
                 <TableCell colSpan={columnCount - 1} className="h-12">
                     <div className="flex flex-wrap gap-1">
