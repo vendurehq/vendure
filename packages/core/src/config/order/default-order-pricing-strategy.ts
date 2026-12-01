@@ -396,11 +396,18 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         providedTaxLines?: SnapshotTaxLine[],
     ): ShippingLinePriceResult {
         const v = shippingLinePriceValues(shippingLine);
-        const discountedNet = v.discountedPrice;
+        let discountedNet = v.discountedPrice;
         let discountedGross = v.discountedPriceWithTax;
         let taxLines: SnapshotTaxLine[];
         if (providedTaxLines) {
-            discountedGross = discountedNet + providedTaxLines.reduce((total, t) => total + t.amount, 0);
+            const tax = providedTaxLines.reduce((total, t) => total + t.amount, 0);
+            // A gross-priced shipping line keeps its gross and its net moves, as a line does
+            // (decision c).
+            if (shippingLine.listPriceIncludesTax) {
+                discountedNet = discountedGross - tax;
+            } else {
+                discountedGross = discountedNet + tax;
+            }
             taxLines = providedTaxLines;
         } else {
             taxLines = splitTax(shippingLine.taxLines, discountedGross - discountedNet);
@@ -448,10 +455,17 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
 
     priceSurcharge(surcharge: Surcharge, providedTaxLines?: SnapshotTaxLine[]): SurchargePriceResult {
         const v = surchargePriceValues(surcharge);
+        let price = v.price;
         let priceWithTax = v.priceWithTax;
         let taxLines: SnapshotTaxLine[];
         if (providedTaxLines) {
-            priceWithTax = v.price + providedTaxLines.reduce((total, t) => total + t.amount, 0);
+            const tax = providedTaxLines.reduce((total, t) => total + t.amount, 0);
+            // A gross-priced surcharge keeps its gross (decision c).
+            if (surcharge.listPriceIncludesTax) {
+                price = priceWithTax - tax;
+            } else {
+                priceWithTax = price + tax;
+            }
             taxLines = providedTaxLines;
         } else {
             taxLines = splitTax(surcharge.taxLines, v.priceWithTax - v.price);
@@ -462,7 +476,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
             type: 'surcharge',
             description: surcharge.description,
             sku: surcharge.sku,
-            price: v.price,
+            price,
             priceWithTax,
             taxLines,
         };
