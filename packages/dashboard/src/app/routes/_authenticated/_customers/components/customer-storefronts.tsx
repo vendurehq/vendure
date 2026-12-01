@@ -1,3 +1,4 @@
+import { ChannelCodeLabel } from '@/vdb/components/shared/channel-code-label.js';
 import { Badge } from '@/vdb/components/ui/badge.js';
 import { Trans } from '@lingui/react/macro';
 
@@ -12,7 +13,7 @@ export function CustomerStorefronts({ channels }: Readonly<{ channels?: Storefro
         <div className="flex flex-wrap gap-1">
             {channels?.map(channel => (
                 <Badge variant="outline" key={channel.id}>
-                    {channel.code}
+                    <ChannelCodeLabel code={channel.code} />
                 </Badge>
             ))}
         </div>
