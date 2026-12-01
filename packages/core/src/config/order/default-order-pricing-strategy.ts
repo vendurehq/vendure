@@ -300,186 +300,24 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         };
     }
 
-    /**
-     * Prices an order line. The line totals use today's formulas. Each adjustment's amounts are
-     * the step in the cumulative line total that it causes, so the discounted and prorated values
-     * that Vendure derives from the parts equal today's line totals (cumulative rounding).
-     *
-     * `taxLines` with amounts (from `calculateOrderTaxLines` or the group rounding of
-     * `OrderLevelTaxCalculationStrategy`) set the tax of the prorated value. The net value is kept
-     * and the gross is net plus tax, except for a gross-priced line whose tax came from
-     * `calculateOrderTaxLines`, which keeps its gross.
-     */
+    /** See {@link priceLineFromRates}. */
     priceLine(
         line: OrderLine,
         providedTaxLines?: SnapshotTaxLine[],
         keepGross = false,
     ): OrderLinePriceResult {
-        const v = orderLinePriceValues(line);
-        const input: OrderLinePricingInput = {
-            listPrice: line.listPrice,
-            listPriceIncludesTax: line.listPriceIncludesTax,
-            quantity: line.quantity,
-            orderPlacedQuantity: line.orderPlacedQuantity,
-            adjustments: [],
-            taxLines: line.taxLines,
-            quotedLinePrice: line.quotedLinePrice,
-            quotedQuantity: line.quotedQuantity,
-        };
-        let proratedNet = v.proratedLinePrice;
-        let proratedGross = v.proratedLinePriceWithTax;
-        let taxLines: SnapshotTaxLine[];
-        if (providedTaxLines) {
-            const tax = providedTaxLines.reduce((total, t) => total + t.amount, 0);
-            if (keepGross && line.listPriceIncludesTax) {
-                proratedNet = proratedGross - tax;
-            } else {
-                proratedGross = proratedNet + tax;
-            }
-            taxLines = providedTaxLines;
-        } else {
-            taxLines = splitTax(line.taxLines, proratedGross - proratedNet);
-        }
-        const ordered = [
-            ...(line.adjustments ?? []).filter(a => a.type === AdjustmentType.PROMOTION),
-            ...(line.adjustments ?? []).filter(a => a.type !== AdjustmentType.PROMOTION),
-        ];
-        let linePrice = v.linePrice;
-        let linePriceWithTax = v.linePriceWithTax;
-        if (!ordered.length) {
-            linePrice = proratedNet;
-            linePriceWithTax = proratedGross;
-        }
-        let previousNet = linePrice;
-        let previousGross = linePriceWithTax;
-        const adjustments: PricedAdjustment[] = ordered.map((adjustment, i) => {
-            let net: number;
-            let gross: number;
-            if (i === ordered.length - 1) {
-                net = proratedNet;
-                gross = proratedGross;
-            } else {
-                const partial = { ...input, adjustments: ordered.slice(0, i + 1) };
-                net = orderLinePrice(partial, false, line.quantity, 'all');
-                gross = orderLinePrice(partial, true, line.quantity, 'all');
-            }
-            const priced: PricedAdjustment = {
-                adjustmentSource: adjustment.adjustmentSource,
-                type: adjustment.type,
-                description: adjustment.description,
-                amount: net - previousNet,
-                amountWithTax: gross - previousGross,
-                ...(adjustment.data != null ? { data: adjustment.data } : {}),
-            };
-            previousNet = net;
-            previousGross = gross;
-            return priced;
-        });
-        return {
-            orderLineId: line.id,
-            linePrice,
-            linePriceWithTax,
-            adjustments,
-            charges: [],
-            taxLines,
-            unitPrice: v.unitPrice,
-            unitPriceWithTax: v.unitPriceWithTax,
-            discountedUnitPrice: v.discountedUnitPrice,
-            discountedUnitPriceWithTax: v.discountedUnitPriceWithTax,
-            proratedUnitPrice: v.proratedUnitPrice,
-            proratedUnitPriceWithTax: v.proratedUnitPriceWithTax,
-        };
+        return priceLineFromRates(line, providedTaxLines, keepGross);
     }
 
     priceShippingLine(
         shippingLine: ShippingLine,
         providedTaxLines?: SnapshotTaxLine[],
     ): ShippingLinePriceResult {
-        const v = shippingLinePriceValues(shippingLine);
-        let discountedNet = v.discountedPrice;
-        let discountedGross = v.discountedPriceWithTax;
-        let taxLines: SnapshotTaxLine[];
-        if (providedTaxLines) {
-            const tax = providedTaxLines.reduce((total, t) => total + t.amount, 0);
-            // A gross-priced shipping line keeps its gross and its net moves, as a line does
-            // (decision c).
-            if (shippingLine.listPriceIncludesTax) {
-                discountedNet = discountedGross - tax;
-            } else {
-                discountedGross = discountedNet + tax;
-            }
-            taxLines = providedTaxLines;
-        } else {
-            taxLines = splitTax(shippingLine.taxLines, discountedGross - discountedNet);
-        }
-        const adjustments = shippingLine.adjustments ?? [];
-        // v3's `price` is unrounded for a gross list price; it is rounded once here (I1).
-        let price = roundMoney(v.price);
-        let priceWithTax = v.priceWithTax;
-        if (!adjustments.length) {
-            price = discountedNet;
-            priceWithTax = discountedGross;
-        }
-        let previousNet = price;
-        let previousGross = priceWithTax;
-        const discounts: PricedAdjustment[] = adjustments.map((adjustment, i) => {
-            let net: number;
-            let gross: number;
-            if (i === adjustments.length - 1) {
-                net = discountedNet;
-                gross = discountedGross;
-            } else {
-                const partial = shippingLinePriceValues({
-                    listPrice: shippingLine.listPrice,
-                    listPriceIncludesTax: shippingLine.listPriceIncludesTax,
-                    taxLines: shippingLine.taxLines,
-                    adjustments: adjustments.slice(0, i + 1),
-                });
-                net = partial.discountedPrice;
-                gross = partial.discountedPriceWithTax;
-            }
-            const priced: PricedAdjustment = {
-                adjustmentSource: adjustment.adjustmentSource,
-                type: adjustment.type,
-                description: adjustment.description,
-                amount: net - previousNet,
-                amountWithTax: gross - previousGross,
-                ...(adjustment.data != null ? { data: adjustment.data } : {}),
-            };
-            previousNet = net;
-            previousGross = gross;
-            return priced;
-        });
-        return { shippingLineId: shippingLine.id, price, priceWithTax, discounts, taxLines };
+        return priceShippingLineFromRates(shippingLine, providedTaxLines);
     }
 
     priceSurcharge(surcharge: Surcharge, providedTaxLines?: SnapshotTaxLine[]): SurchargePriceResult {
-        const v = surchargePriceValues(surcharge);
-        let price = v.price;
-        let priceWithTax = v.priceWithTax;
-        let taxLines: SnapshotTaxLine[];
-        if (providedTaxLines) {
-            const tax = providedTaxLines.reduce((total, t) => total + t.amount, 0);
-            // A gross-priced surcharge keeps its gross (decision c).
-            if (surcharge.listPriceIncludesTax) {
-                price = priceWithTax - tax;
-            } else {
-                priceWithTax = price + tax;
-            }
-            taxLines = providedTaxLines;
-        } else {
-            taxLines = splitTax(surcharge.taxLines, v.priceWithTax - v.price);
-        }
-        return {
-            surchargeId: surcharge.id,
-            // P3 (OSS-1819) adds Surcharge.type; until then every surcharge is a plain surcharge.
-            type: 'surcharge',
-            description: surcharge.description,
-            sku: surcharge.sku,
-            price,
-            priceWithTax,
-            taxLines,
-        };
+        return priceSurchargeFromRates(surcharge, providedTaxLines);
     }
 
     /**
@@ -566,4 +404,202 @@ export function largestRemainder(exact: number[], target: number): number[] {
         k++;
     }
     return result;
+}
+
+function adjustmentsKey(line: OrderLine): string {
+    return JSON.stringify((line.adjustments ?? []).map(a => [a.adjustmentSource, a.type, a.amount]));
+}
+
+function sameTaxAmounts(a: SnapshotTaxLine[], b: SnapshotTaxLine[]): boolean {
+    return (
+        JSON.stringify(a.map(t => [t.taxRate, t.amount])) ===
+        JSON.stringify(b.map(t => [t.taxRate, t.amount]))
+    );
+}
+
+/**
+ * Prices an order line. The line totals use today's formulas. Each adjustment's amounts are
+ * the step in the cumulative line total that it causes, so the discounted and prorated values
+ * that Vendure derives from the parts equal today's line totals (cumulative rounding).
+ *
+ * `taxLines` with amounts (from `calculateOrderTaxLines` or the group rounding of
+ * `OrderLevelTaxCalculationStrategy`) set the tax of the prorated value. The net value is kept
+ * and the gross is net plus tax, except for a gross-priced line whose tax came from
+ * `calculateOrderTaxLines`, which keeps its gross.
+ *
+ * Pure: it reads only the line, so the backfill of v3 orders (OSS-1833) can run it on stored rows.
+ */
+export function priceLineFromRates(
+    line: OrderLine,
+    providedTaxLines?: SnapshotTaxLine[],
+    keepGross = false,
+): OrderLinePriceResult {
+    const v = orderLinePriceValues(line);
+    const input: OrderLinePricingInput = {
+        listPrice: line.listPrice,
+        listPriceIncludesTax: line.listPriceIncludesTax,
+        quantity: line.quantity,
+        orderPlacedQuantity: line.orderPlacedQuantity,
+        adjustments: [],
+        taxLines: line.taxLines,
+        quotedLinePrice: line.quotedLinePrice,
+        quotedQuantity: line.quotedQuantity,
+    };
+    let proratedNet = v.proratedLinePrice;
+    let proratedGross = v.proratedLinePriceWithTax;
+    let taxLines: SnapshotTaxLine[];
+    if (providedTaxLines) {
+        const tax = providedTaxLines.reduce((total, t) => total + t.amount, 0);
+        if (keepGross && line.listPriceIncludesTax) {
+            proratedNet = proratedGross - tax;
+        } else {
+            proratedGross = proratedNet + tax;
+        }
+        taxLines = providedTaxLines;
+    } else {
+        taxLines = splitTax(line.taxLines, proratedGross - proratedNet);
+    }
+    const ordered = [
+        ...(line.adjustments ?? []).filter(a => a.type === AdjustmentType.PROMOTION),
+        ...(line.adjustments ?? []).filter(a => a.type !== AdjustmentType.PROMOTION),
+    ];
+    let linePrice = v.linePrice;
+    let linePriceWithTax = v.linePriceWithTax;
+    if (!ordered.length) {
+        linePrice = proratedNet;
+        linePriceWithTax = proratedGross;
+    }
+    let previousNet = linePrice;
+    let previousGross = linePriceWithTax;
+    const adjustments: PricedAdjustment[] = ordered.map((adjustment, i) => {
+        let net: number;
+        let gross: number;
+        if (i === ordered.length - 1) {
+            net = proratedNet;
+            gross = proratedGross;
+        } else {
+            const partial = { ...input, adjustments: ordered.slice(0, i + 1) };
+            net = orderLinePrice(partial, false, line.quantity, 'all');
+            gross = orderLinePrice(partial, true, line.quantity, 'all');
+        }
+        const priced: PricedAdjustment = {
+            adjustmentSource: adjustment.adjustmentSource,
+            type: adjustment.type,
+            description: adjustment.description,
+            amount: net - previousNet,
+            amountWithTax: gross - previousGross,
+            ...(adjustment.data != null ? { data: adjustment.data } : {}),
+        };
+        previousNet = net;
+        previousGross = gross;
+        return priced;
+    });
+    return {
+        orderLineId: line.id,
+        linePrice,
+        linePriceWithTax,
+        adjustments,
+        charges: [],
+        taxLines,
+        unitPrice: v.unitPrice,
+        unitPriceWithTax: v.unitPriceWithTax,
+        discountedUnitPrice: v.discountedUnitPrice,
+        discountedUnitPriceWithTax: v.discountedUnitPriceWithTax,
+        proratedUnitPrice: v.proratedUnitPrice,
+        proratedUnitPriceWithTax: v.proratedUnitPriceWithTax,
+    };
+}
+
+export function priceShippingLineFromRates(
+    shippingLine: ShippingLine,
+    providedTaxLines?: SnapshotTaxLine[],
+): ShippingLinePriceResult {
+    const v = shippingLinePriceValues(shippingLine);
+    let discountedNet = v.discountedPrice;
+    let discountedGross = v.discountedPriceWithTax;
+    let taxLines: SnapshotTaxLine[];
+    if (providedTaxLines) {
+        const tax = providedTaxLines.reduce((total, t) => total + t.amount, 0);
+        // A gross-priced shipping line keeps its gross and its net moves, as a line does
+        // (decision c).
+        if (shippingLine.listPriceIncludesTax) {
+            discountedNet = discountedGross - tax;
+        } else {
+            discountedGross = discountedNet + tax;
+        }
+        taxLines = providedTaxLines;
+    } else {
+        taxLines = splitTax(shippingLine.taxLines, discountedGross - discountedNet);
+    }
+    const adjustments = shippingLine.adjustments ?? [];
+    // v3's `price` is unrounded for a gross list price; it is rounded once here (I1).
+    let price = roundMoney(v.price);
+    let priceWithTax = v.priceWithTax;
+    if (!adjustments.length) {
+        price = discountedNet;
+        priceWithTax = discountedGross;
+    }
+    let previousNet = price;
+    let previousGross = priceWithTax;
+    const discounts: PricedAdjustment[] = adjustments.map((adjustment, i) => {
+        let net: number;
+        let gross: number;
+        if (i === adjustments.length - 1) {
+            net = discountedNet;
+            gross = discountedGross;
+        } else {
+            const partial = shippingLinePriceValues({
+                listPrice: shippingLine.listPrice,
+                listPriceIncludesTax: shippingLine.listPriceIncludesTax,
+                taxLines: shippingLine.taxLines,
+                adjustments: adjustments.slice(0, i + 1),
+            });
+            net = partial.discountedPrice;
+            gross = partial.discountedPriceWithTax;
+        }
+        const priced: PricedAdjustment = {
+            adjustmentSource: adjustment.adjustmentSource,
+            type: adjustment.type,
+            description: adjustment.description,
+            amount: net - previousNet,
+            amountWithTax: gross - previousGross,
+            ...(adjustment.data != null ? { data: adjustment.data } : {}),
+        };
+        previousNet = net;
+        previousGross = gross;
+        return priced;
+    });
+    return { shippingLineId: shippingLine.id, price, priceWithTax, discounts, taxLines };
+}
+
+export function priceSurchargeFromRates(
+    surcharge: Surcharge,
+    providedTaxLines?: SnapshotTaxLine[],
+): SurchargePriceResult {
+    const v = surchargePriceValues(surcharge);
+    let price = v.price;
+    let priceWithTax = v.priceWithTax;
+    let taxLines: SnapshotTaxLine[];
+    if (providedTaxLines) {
+        const tax = providedTaxLines.reduce((total, t) => total + t.amount, 0);
+        // A gross-priced surcharge keeps its gross (decision c).
+        if (surcharge.listPriceIncludesTax) {
+            price = priceWithTax - tax;
+        } else {
+            priceWithTax = price + tax;
+        }
+        taxLines = providedTaxLines;
+    } else {
+        taxLines = splitTax(surcharge.taxLines, v.priceWithTax - v.price);
+    }
+    return {
+        surchargeId: surcharge.id,
+        // P3 (OSS-1819) adds Surcharge.type; until then every surcharge is a plain surcharge.
+        type: 'surcharge',
+        description: surcharge.description,
+        sku: surcharge.sku,
+        price,
+        priceWithTax,
+        taxLines,
+    };
 }
