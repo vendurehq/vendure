@@ -1,8 +1,8 @@
 import { useLingui } from '@lingui/react/macro';
 import { Editor } from '@tiptap/react';
 import { Trash2Icon } from 'lucide-react';
-import { useEffect, useState } from 'react';
 import { Button } from '../../ui/button.js';
+import { useTableControlsPosition } from './use-table-controls-position.js';
 
 export interface TableDeleteMenuProps {
     editor: Editor | null;
@@ -11,94 +11,41 @@ export interface TableDeleteMenuProps {
 
 export function TableDeleteMenu({ editor, disabled }: Readonly<TableDeleteMenuProps>) {
     const { t } = useLingui();
-    const [tableRect, setTableRect] = useState<DOMRect | null>(null);
+    const { originRef, position } = useTableControlsPosition(editor);
 
-    useEffect(() => {
-        if (!editor) return;
+    const renderControl = () => {
+        if (!position || disabled || !editor) return null;
 
-        const updateTablePosition = () => {
-            if (!editor.isActive('table')) {
-                setTableRect(null);
-                return;
-            }
+        // Position at bottom right of table
+        const iconTop = position.tableRect.bottom - 30;
+        const iconLeft = position.tableRect.right - 30;
 
-            try {
-                const { selection } = editor.state;
-                const { $from } = selection;
-
-                // Find the table cell node
-                let cellPos = null;
-
-                for (let depth = $from.depth; depth >= 0; depth--) {
-                    const node = $from.node(depth);
-                    if (node.type.name === 'tableCell' || node.type.name === 'tableHeader') {
-                        cellPos = $from.before(depth);
-                        break;
-                    }
-                }
-
-                if (cellPos === null) {
-                    setTableRect(null);
-                    return;
-                }
-
-                // Get DOM elements
-                const cellDOMNode = editor.view.nodeDOM(cellPos) as HTMLElement;
-                const tableDOMNode = cellDOMNode?.closest('table');
-
-                if (!tableDOMNode) {
-                    setTableRect(null);
-                    return;
-                }
-
-                setTableRect(tableDOMNode.getBoundingClientRect());
-            } catch (error) {
-                console.warn('Error calculating table position:', error);
-                setTableRect(null);
-            }
-        };
-
-        // Update on selection change
-        const handleSelectionUpdate = () => {
-            updateTablePosition();
-        };
-
-        editor.on('selectionUpdate', handleSelectionUpdate);
-        editor.on('transaction', handleSelectionUpdate);
-
-        // Initial update
-        updateTablePosition();
-
-        return () => {
-            editor.off('selectionUpdate', handleSelectionUpdate);
-            editor.off('transaction', handleSelectionUpdate);
-        };
-    }, [editor]);
-
-    if (!tableRect || disabled || !editor) return null;
-
-    // Position at bottom right of table
-    const iconTop = tableRect.bottom - 30;
-    const iconLeft = tableRect.right - 30;
+        return (
+            <div
+                style={{
+                    position: 'fixed',
+                    top: iconTop,
+                    left: iconLeft,
+                }}
+            >
+                <Button
+                    type="button"
+                    variant="destructive-outline"
+                    size="icon-xs"
+                    onClick={() => editor.chain().focus().deleteTable().run()}
+                    disabled={disabled || !editor.can().deleteTable()}
+                    aria-label={t`Delete table`}
+                >
+                    <Trash2Icon />
+                </Button>
+            </div>
+        );
+    };
 
     return (
-        <div
-            style={{
-                position: 'fixed',
-                top: iconTop,
-                left: iconLeft,
-            }}
-        >
-            <Button
-                type="button"
-                variant="destructive-outline"
-                size="icon-xs"
-                onClick={() => editor.chain().focus().deleteTable().run()}
-                disabled={disabled || !editor.can().deleteTable()}
-                aria-label={t`Delete table`}
-            >
-                <Trash2Icon />
-            </Button>
-        </div>
+        <>
+            <div ref={originRef} aria-hidden="true" className="fixed top-0 left-0" />
+            {renderControl()}
+        </>
     );
 }
