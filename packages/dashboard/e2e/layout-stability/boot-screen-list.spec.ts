@@ -10,7 +10,7 @@ import { expect, type Page, type Route, test } from '@playwright/test';
 const ADMIN_API = /\/admin-api(\?|$)/;
 
 type Box = { x: number; y: number; width: number; height: number };
-type Frame = { rows: Box[]; head: Box; footer: Box };
+type Frame = { rows: Box[]; head: Box; footer: Box; columns: number; search: Box; actions: Box };
 
 /**
  * Holds every Admin API request until `releaseAll`, then only those named `list` until
@@ -61,6 +61,10 @@ function bootFrame(page: Page): Promise<Frame> {
                 .map(box),
             head: box(list.querySelector('.boot-row-head')),
             footer: box(list.querySelector('.boot-footer')),
+            // One block per column name.
+            columns: list.querySelectorAll('.boot-row-head > .boot-bone').length,
+            search: box(list.querySelector('.boot-toolbar > .boot-input')),
+            actions: box(list.querySelector('.boot-toolbar > .boot-button')),
         };
     });
 }
@@ -77,8 +81,19 @@ function pageFrame(page: Page): Promise<Frame> {
             rows: Array.from(card.querySelectorAll('tbody > tr')).slice(0, 3).map(box),
             head: box(card.querySelector('thead > tr')),
             footer: box(card.querySelector('[data-slot="card-footer"]')),
+            columns: Array.from(card.querySelectorAll('thead th')).filter(th => th.textContent?.trim())
+                .length,
+            search: box(card.querySelector('[data-slot="card-header"] [data-slot="input"]')),
+            actions: box(card.querySelector('[data-slot="card-header"] [data-slot="button-group"]')),
         };
     });
+}
+
+/** Two boxes are within `px` of each other on every side. */
+function expectNear(actual: Box, expected: Box, px: number, what: string) {
+    for (const key of ['x', 'y', 'width', 'height'] as const) {
+        expect(Math.abs(actual[key] - expected[key]), `${what} ${key}`).toBeLessThanOrEqual(px);
+    }
 }
 
 /** The vertical place and size of each box: the axis that moves when rows change height. */
@@ -126,6 +141,10 @@ test.describe('Boot screen of a list at 1440', () => {
 
         expect(vertical(boot)).toEqual(vertical(skeleton));
         expect(vertical(skeleton)).toEqual(vertical(loaded));
+        expect(boot.columns).toBe(skeleton.columns);
+        // The boot card is 1px wider than the page's card, so the end-aligned toolbar moves by 1px.
+        expectNear(boot.search, skeleton.search, 1.5, 'search field');
+        expectNear(boot.actions, skeleton.actions, 1.5, 'filter buttons');
         for (const frame of [boot, skeleton, loaded]) {
             expect(frame.rows.map(row => Math.round(row.height))).toEqual([66, 66, 66]);
         }
