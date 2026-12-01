@@ -1,10 +1,10 @@
+import { toast } from '@/vdb/components/ui/sonner.js';
 import { useMutation } from '@tanstack/react-query';
 import { ReactNode, useEffect, useId, useState } from 'react';
-import { toast } from '@/vdb/components/ui/sonner.js';
 
-import { ChannelCodeLabel } from '@/vdb/components/shared/channel-code-label.js';
-import { MultiSelect } from '@/vdb/components/shared/multi-select.js';
 import { assignToChannels } from '@/vdb/components/shared/assign-to-channels.js';
+import { ChannelCodeLabel, useChannelCodeLabel } from '@/vdb/components/shared/channel-code-label.js';
+import { MultiSelect } from '@/vdb/components/shared/multi-select.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import {
     Dialog,
@@ -60,6 +60,7 @@ export function AssignToChannelDialog({
     const { t } = useLingui();
     const [selectedChannelIds, setSelectedChannelIds] = useState<string[]>([]);
     const { channels, activeChannel } = useChannel();
+    const channelCodeLabel = useChannelCodeLabel();
     const entityIdsLength = entityIds.length;
 
     useEffect(() => {
@@ -71,7 +72,7 @@ export function AssignToChannelDialog({
 
     const selectItems = availableChannels.map(ch => ({
         value: ch.id,
-        label: ch.code,
+        label: channelCodeLabel(ch.code),
         display: <ChannelCodeLabel code={ch.code} />,
     }));
 
