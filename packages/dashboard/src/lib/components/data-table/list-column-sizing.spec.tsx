@@ -29,7 +29,7 @@ describe('sizeListColumns', () => {
         );
         expect(meta(columns, 'featuredAsset').width).toBe('5.5rem');
         expect(meta(columns, 'id').width).toBe('6rem');
-        expect(meta(columns, 'enabled').width).toBe('8rem');
+        expect(meta(columns, 'enabled').width).toBe('7rem');
         expect(meta(columns, 'price').width).toBe('7rem');
         expect(meta(columns, 'createdAt').width).toBe('11rem');
         expect(meta(columns, 'sku').width).toBe('12rem');
@@ -61,7 +61,7 @@ describe('sizeListColumns', () => {
             ],
             { description: false },
         );
-        expect(meta(columns, 'name').minWidth).toBe('10rem');
+        expect(meta(columns, 'name').minWidth).toBe('9rem');
         expect(meta(columns, 'description').minWidth).toBeUndefined();
         expect(meta(columns, 'email').minWidth).toBeUndefined();
         expect(meta(columns, 'email').width).toBeUndefined();
