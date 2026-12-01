@@ -23,6 +23,7 @@ msgid "Full Name"
 msgstr "Nombre Completo"
 
 #: src/lib/components/data-input/relation-selector.tsx
+#: src/lib/components/shared/multi-select.tsx
 msgid "Select items"
 msgstr "Seleccionar elementos"
 
@@ -1744,6 +1745,7 @@ msgstr "Buscar facetas..."
 #: src/lib/components/data-input/relation-selector.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/shared/facet-value-selector.tsx
+#: src/lib/components/shared/multi-select.tsx
 msgid "No results found"
 msgstr "No se encontraron resultados"
 
