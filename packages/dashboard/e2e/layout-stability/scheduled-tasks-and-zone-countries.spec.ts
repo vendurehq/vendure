@@ -77,14 +77,33 @@ test.describe('Scheduled Tasks and Zone countries layout at 1440', () => {
 
     test.describe('Zone countries', () => {
         // The countries table only: the frame of the detail page around it
-        // (content height) is the detail page skeleton's to keep still.
+        // (content height) is the detail page skeleton's to keep still. The card and the
+        // header cells by position, because the page skeleton's header cells have no text
+        // and the `header` anchor names a cell by its text.
         // A function: Playwright reads an array here as a [value, options] pair.
         test.use({
-            anchors: async ({}, use) => use(LIST_PAGE_ANCHORS.filter(a => a.key !== 'content')),
+            anchors: async ({}, use) =>
+                use([
+                    ...LIST_PAGE_ANCHORS.filter(a => a.key !== 'content'),
+                    {
+                        key: 'card',
+                        display: 'countries card',
+                        selector: TABLE,
+                        props: ['x', 'y', 'width', 'height'],
+                    },
+                    {
+                        key: 'column',
+                        display: 'header cell',
+                        selector: `${TABLE} thead th`,
+                        props: ['x', 'y', 'width', 'height'],
+                        each: 'index',
+                    },
+                ]),
         });
 
-        // OSS-1717 (https://linear.app/vendure/issue/OSS-1717): the page skeleton drew a 10-row
-        // table, then the zone's table drew its one row (432px shorter).
+        // OSS-1717 (https://linear.app/vendure/issue/OSS-1717): the page skeleton drew a 10-row,
+        // 5-column table, then the zone's table drew its one row (432px shorter). The page
+        // skeleton now draws the zone's table as it will be.
         test('Zone countries, cold reload', async ({ layout }) => {
             const runs = await forEachOrder(layout, {
                 name: 'cold reload (zone countries)',
