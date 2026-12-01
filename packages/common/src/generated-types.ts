@@ -600,6 +600,20 @@ export type ChannelSortParameter = {
   updatedAt?: InputMaybe<SortOrder>;
 };
 
+/**
+ * A positive amount on an OrderLine or ShippingLine that is not part of its price, such as a
+ * deposit or an eco fee. It counts towards the prorated price of the line.
+ */
+export type Charge = PriceAdjustment & {
+  __typename?: 'Charge';
+  adjustmentSource: Scalars['String']['output'];
+  amount: Scalars['Money']['output'];
+  amountWithTax: Scalars['Money']['output'];
+  description: Scalars['String']['output'];
+  /** The tax of the charge, when it is taxed apart from its line */
+  taxLines?: Maybe<Array<TaxLine>>;
+};
+
 export type Collection = Node & {
   __typename?: 'Collection';
   assets: Array<Asset>;
@@ -1813,7 +1827,7 @@ export enum DeletionResult {
   NOT_DELETED = 'NOT_DELETED'
 }
 
-export type Discount = {
+export type Discount = PriceAdjustment & {
   __typename?: 'Discount';
   adjustmentSource: Scalars['String']['output'];
   amount: Scalars['Money']['output'];
@@ -4407,6 +4421,8 @@ export type Order = Node & {
   aggregateOrderId?: Maybe<Scalars['ID']['output']>;
   billingAddress?: Maybe<OrderAddress>;
   channels: Array<Channel>;
+  /** The charges on the OrderLines and ShippingLines, such as deposits or eco fees */
+  charges: Array<Charge>;
   /** A unique code for the Order */
   code: Scalars['String']['output'];
   /** An array of all coupon codes applied to the Order */
@@ -4428,6 +4444,11 @@ export type Order = Node & {
    */
   orderPlacedAt?: Maybe<Scalars['DateTime']['output']>;
   payments?: Maybe<Array<Payment>>;
+  /**
+   * `estimate` while the prices may still change, for example while an external price service is
+   * unavailable, and `final` once they are settled.
+   */
+  pricingStatus: OrderPricingStatus;
   /** Promotions applied to the order. Only gets populated after the payment process has completed. */
   promotions: Array<Promotion>;
   sellerOrders?: Maybe<Array<Order>>;
@@ -4441,10 +4462,16 @@ export type Order = Node & {
    * discounts which have been prorated (proportionally distributed) amongst the items of each OrderLine.
    * To get a total of all OrderLines which does not account for prorated discounts, use the
    * sum of `OrderLine.discountedLinePrice` values.
+   *
+   * It does not include the Surcharges: see `surchargeTotal`.
    */
   subTotal: Scalars['Money']['output'];
   /** Same as subTotal, but inclusive of tax */
   subTotalWithTax: Scalars['Money']['output'];
+  /** The total of the Surcharges */
+  surchargeTotal: Scalars['Money']['output'];
+  /** Same as surchargeTotal, but inclusive of tax */
+  surchargeTotalWithTax: Scalars['Money']['output'];
   /**
    * Surcharges are arbitrary modifications to the Order total which are neither
    * ProductVariants nor discounts resulting from applied Promotions. For example,
@@ -4454,10 +4481,10 @@ export type Order = Node & {
   surcharges: Array<Surcharge>;
   /** A summary of the taxes being applied to this Order */
   taxSummary: Array<OrderTaxSummary>;
-  /** Equal to subTotal plus shipping */
+  /** Equal to subTotal plus surchargeTotal plus shipping */
   total: Scalars['Money']['output'];
   totalQuantity: Scalars['Int']['output'];
-  /** The final payable amount. Equal to subTotalWithTax plus shippingWithTax */
+  /** The final payable amount. Equal to subTotalWithTax plus surchargeTotalWithTax plus shippingWithTax */
   totalWithTax: Scalars['Money']['output'];
   type: OrderType;
   updatedAt: Scalars['DateTime']['output'];
@@ -4500,6 +4527,11 @@ export type OrderFilterParameter = {
    * completed the checkout and the Order is no longer "active"
    */
   orderPlacedAt?: InputMaybe<DateOperators>;
+  /**
+   * `estimate` while the prices may still change, for example while an external price service is
+   * unavailable, and `final` once they are settled.
+   */
+  pricingStatus?: InputMaybe<StringOperators>;
   shipping?: InputMaybe<NumberOperators>;
   shippingWithTax?: InputMaybe<NumberOperators>;
   state?: InputMaybe<StringOperators>;
@@ -4508,14 +4540,20 @@ export type OrderFilterParameter = {
    * discounts which have been prorated (proportionally distributed) amongst the items of each OrderLine.
    * To get a total of all OrderLines which does not account for prorated discounts, use the
    * sum of `OrderLine.discountedLinePrice` values.
+   *
+   * It does not include the Surcharges: see `surchargeTotal`.
    */
   subTotal?: InputMaybe<NumberOperators>;
   /** Same as subTotal, but inclusive of tax */
   subTotalWithTax?: InputMaybe<NumberOperators>;
-  /** Equal to subTotal plus shipping */
+  /** The total of the Surcharges */
+  surchargeTotal?: InputMaybe<NumberOperators>;
+  /** Same as surchargeTotal, but inclusive of tax */
+  surchargeTotalWithTax?: InputMaybe<NumberOperators>;
+  /** Equal to subTotal plus surchargeTotal plus shipping */
   total?: InputMaybe<NumberOperators>;
   totalQuantity?: InputMaybe<NumberOperators>;
-  /** The final payable amount. Equal to subTotalWithTax plus shippingWithTax */
+  /** The final payable amount. Equal to subTotalWithTax plus surchargeTotalWithTax plus shippingWithTax */
   totalWithTax?: InputMaybe<NumberOperators>;
   transactionId?: InputMaybe<StringOperators>;
   type?: InputMaybe<StringOperators>;
@@ -4540,6 +4578,7 @@ export type OrderLimitError = ErrorResult & {
 
 export type OrderLine = Node & {
   __typename?: 'OrderLine';
+  charges: Array<Charge>;
   createdAt: Scalars['DateTime']['output'];
   customFields?: Maybe<Scalars['JSON']['output']>;
   /** The price of the line including discounts, excluding tax */
@@ -4663,6 +4702,11 @@ export type OrderModificationStateError = ErrorResult & {
   message: Scalars['String']['output'];
 };
 
+export enum OrderPricingStatus {
+  estimate = 'estimate',
+  final = 'final'
+}
+
 export type OrderProcessState = {
   __typename?: 'OrderProcessState';
   name: Scalars['String']['output'];
@@ -4689,14 +4733,20 @@ export type OrderSortParameter = {
    * discounts which have been prorated (proportionally distributed) amongst the items of each OrderLine.
    * To get a total of all OrderLines which does not account for prorated discounts, use the
    * sum of `OrderLine.discountedLinePrice` values.
+   *
+   * It does not include the Surcharges: see `surchargeTotal`.
    */
   subTotal?: InputMaybe<SortOrder>;
   /** Same as subTotal, but inclusive of tax */
   subTotalWithTax?: InputMaybe<SortOrder>;
-  /** Equal to subTotal plus shipping */
+  /** The total of the Surcharges */
+  surchargeTotal?: InputMaybe<SortOrder>;
+  /** Same as surchargeTotal, but inclusive of tax */
+  surchargeTotalWithTax?: InputMaybe<SortOrder>;
+  /** Equal to subTotal plus surchargeTotal plus shipping */
   total?: InputMaybe<SortOrder>;
   totalQuantity?: InputMaybe<SortOrder>;
-  /** The final payable amount. Equal to subTotalWithTax plus shippingWithTax */
+  /** The final payable amount. Equal to subTotalWithTax plus surchargeTotalWithTax plus shippingWithTax */
   totalWithTax?: InputMaybe<SortOrder>;
   transactionId?: InputMaybe<SortOrder>;
   updatedAt?: InputMaybe<SortOrder>;
@@ -4718,6 +4768,8 @@ export type OrderStateTransitionError = ErrorResult & {
  */
 export type OrderTaxSummary = {
   __typename?: 'OrderTaxSummary';
+  /** The tax code of an ERP or tax engine, if it sets one */
+  code?: Maybe<Scalars['String']['output']>;
   /** A description of this tax */
   description: Scalars['String']['output'];
   /** The total net price of OrderLines to which this taxRate applies */
@@ -5151,6 +5203,14 @@ export type PreviewCollectionVariantsInput = {
   filters: Array<ConfigurableOperationInput>;
   inheritFilters: Scalars['Boolean']['input'];
   parentId?: InputMaybe<Scalars['ID']['input']>;
+};
+
+/** Money added to or taken off a part of the Order. Discount and Charge implement it. */
+export type PriceAdjustment = {
+  adjustmentSource: Scalars['String']['output'];
+  amount: Scalars['Money']['output'];
+  amountWithTax: Scalars['Money']['output'];
+  description: Scalars['String']['output'];
 };
 
 /** The price range where the result has more than one price */
@@ -6859,6 +6919,7 @@ export type SettleRefundResult = Refund | RefundStateTransitionError;
 
 export type ShippingLine = {
   __typename?: 'ShippingLine';
+  charges: Array<Charge>;
   customFields?: Maybe<Scalars['JSON']['output']>;
   discountedPrice: Scalars['Money']['output'];
   discountedPriceWithTax: Scalars['Money']['output'];
@@ -7276,6 +7337,8 @@ export type Surcharge = Node & {
   sku?: Maybe<Scalars['String']['output']>;
   taxLines: Array<TaxLine>;
   taxRate: Scalars['Float']['output'];
+  /** `surcharge` by default, or a type that an OrderPricingStrategy sets, such as `rounding` or `fee` */
+  type: Scalars['String']['output'];
   updatedAt: Scalars['DateTime']['output'];
 };
 
@@ -7380,12 +7443,13 @@ export type TaxCategorySortParameter = {
 export type TaxLine = {
   __typename?: 'TaxLine';
   /**
-   * The absolute tax of the whole item (OrderLine, ShippingLine or Surcharge) for this TaxLine, when
-   * the TaxLineCalculationStrategy provides it, for example from an ERP. The item's tax then equals
-   * this amount rather than being derived from the rate. After a partial cancellation it is the tax
-   * of the remaining units. Null when the tax is derived from the rate.
+   * The tax of the whole item (OrderLine, ShippingLine or Surcharge) for this TaxLine. The amounts
+   * of an item's tax lines add up to its price with tax minus its price without tax. `taxRate` is
+   * the nominal rate, for display. Null only on a tax line that was never priced.
    */
   amount?: Maybe<Scalars['Money']['output']>;
+  /** The tax code of an ERP or tax engine, if it sets one. The tax summary groups by it. */
+  code?: Maybe<Scalars['String']['output']>;
   description: Scalars['String']['output'];
   taxRate: Scalars['Float']['output'];
 };

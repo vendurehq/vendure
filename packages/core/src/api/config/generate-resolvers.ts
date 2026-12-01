@@ -153,6 +153,12 @@ export async function generateResolvers(
             },
         },
         Region: regionResolveType,
+        PriceAdjustment: {
+            __resolveType(value: any) {
+                // A Discount has an AdjustmentType, a Charge doesn't
+                return value.type != null ? 'Discount' : 'Charge';
+            },
+        },
     };
 
     const customFieldResolvers = generateCustomFieldResolvers(
