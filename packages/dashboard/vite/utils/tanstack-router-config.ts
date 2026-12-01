@@ -12,7 +12,7 @@ import path from 'path';
 export function buildTanstackRouterPluginConfig(packageRoot: string): Partial<Config> {
     return {
         autoCodeSplitting: true,
-        routeFileIgnorePattern: '.graphql.ts|components|hooks|utils|\\.spec\\.tsx?$',
+        routeFileIgnorePattern: String.raw`.graphql.ts|components|hooks|utils|\.spec\.tsx?$`,
         routesDirectory: path.join(packageRoot, 'src/app/routes'),
         generatedRouteTree: path.join(packageRoot, 'src/app/routeTree.gen.ts'),
     };
