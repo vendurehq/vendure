@@ -30,7 +30,7 @@ export function ColumnHeaderWrapper({ children, columnId }: Readonly<ColumnHeade
     const page = usePage();
     const pageBlock = usePageBlock({ optional: true });
     const [isPopoverOpen, setIsPopoverOpen] = useState(false);
-    const { anchorStyle, buttonProps } = useDevModeButtonPlacement('item', 'sm');
+    const { anchorStyle, buttonProps } = useDevModeButtonPlacement('item');
     const [hoveredId, setHoveredId] = useState<string | null>(globalHoveredColumnId);
     const blockId = pageBlock?.blockId ?? null;
     const pageId = page.pageId;
@@ -62,8 +62,12 @@ export function ColumnHeaderWrapper({ children, columnId }: Readonly<ColumnHeade
     if (settings.devMode) {
         return (
             <div
+                // A block, not a flex box, so the header's `text-align` still places the label
+                // and the sort button keeps its own width: the label sits where it does with
+                // dev mode off. The height of a sort button gives a plain-text header the same
+                // outline, with its line centred as the table cell centres it.
                 className={cn(
-                    'min-h-8 flex flex-col justify-center rounded-lg',
+                    'min-h-8 content-center rounded-lg',
                     devModeOutlineClassName(isHovered || isPopoverOpen, 'item'),
                 )}
                 style={anchorStyle}
