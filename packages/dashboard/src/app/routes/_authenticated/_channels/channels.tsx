@@ -50,7 +50,6 @@ function ChannelListPage() {
                     },
                 },
                 seller: {
-                    meta: { width: '10rem' },
                     cell: ({ row }) => {
                         return row.original.seller?.name;
                     },

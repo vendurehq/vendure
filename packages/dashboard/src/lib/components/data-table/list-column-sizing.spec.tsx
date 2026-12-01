@@ -18,22 +18,24 @@ describe('sizeListColumns', () => {
         const columns = sizeListColumns(
             [
                 field('featuredAsset', 'Asset'),
+                field('name', 'String'),
                 field('id', 'ID'),
                 field('enabled', 'Boolean'),
                 field('price', 'Money'),
                 field('createdAt', 'DateTime'),
                 field('sku', 'String'),
-                field('name', 'String'),
+                field('slug', 'String'),
             ],
             {},
         );
+        expect(meta(columns, 'slug').width).toBe('12rem');
+        expect(meta(columns, 'name').width).toBe('100%');
         expect(meta(columns, 'featuredAsset').width).toBe('5.5rem');
         expect(meta(columns, 'id').width).toBe('6rem');
-        expect(meta(columns, 'enabled').width).toBe('7rem');
-        expect(meta(columns, 'price').width).toBe('7rem');
+        expect(meta(columns, 'enabled').width).toBe('6rem');
+        expect(meta(columns, 'price').width).toBe('6.5rem');
         expect(meta(columns, 'createdAt').width).toBe('11rem');
-        expect(meta(columns, 'sku').width).toBe('12rem');
-        expect(meta(columns, 'name').width).toBeUndefined();
+        expect(meta(columns, 'sku').width).toBe('9rem');
     });
 
     it('keeps the width and minimum width a column sets', () => {
@@ -47,11 +49,10 @@ describe('sizeListColumns', () => {
         );
         expect(meta(columns, 'featuredAsset').width).toBe('7rem');
         expect(meta(columns, 'slug').width).toBe('14rem');
-        expect(meta(columns, 'name')).toMatchObject({ minWidth: '10rem' });
-        expect(meta(columns, 'name').width).toBeUndefined();
+        expect(meta(columns, 'name')).toMatchObject({ width: '100%', minWidth: '10rem' });
     });
 
-    it('makes the first visible column without a width the main column', () => {
+    it('makes the first visible text column without a width the main column, and gives the others a text width', () => {
         const columns = sizeListColumns(
             [
                 field('id', 'ID'),
@@ -61,10 +62,10 @@ describe('sizeListColumns', () => {
             ],
             { description: false },
         );
-        expect(meta(columns, 'name').minWidth).toBe('9rem');
-        expect(meta(columns, 'description').minWidth).toBeUndefined();
+        expect(meta(columns, 'name')).toMatchObject({ width: '100%', minWidth: '9.25rem' });
+        expect(meta(columns, 'description').width).toBe('7rem');
+        expect(meta(columns, 'email').width).toBe('7rem');
         expect(meta(columns, 'email').minWidth).toBeUndefined();
-        expect(meta(columns, 'email').width).toBeUndefined();
     });
 
     it('prefers a column that sets its own minimum width as the main column', () => {
@@ -76,8 +77,8 @@ describe('sizeListColumns', () => {
             ],
             {},
         );
-        expect(meta(columns, 'title').minWidth).toBeUndefined();
-        expect(meta(columns, 'name').minWidth).toBe('10rem');
+        expect(meta(columns, 'title').width).toBe('7rem');
+        expect(meta(columns, 'name')).toMatchObject({ width: '100%', minWidth: '10rem' });
     });
 
     it('leaves the selection, actions and drag handle columns as they are', () => {
@@ -86,9 +87,18 @@ describe('sizeListColumns', () => {
         columns.forEach((column, i) => expect(column).toBe(own[i]));
     });
 
-    it('leaves a column without meta and without a new width without meta', () => {
+    it('makes a code the main column when no name comes before it', () => {
+        const columns = sizeListColumns(
+            [field('id', 'ID'), field('code', 'String'), field('token', 'String')],
+            {},
+        );
+        expect(meta(columns, 'code').width).toBe('100%');
+        expect(meta(columns, 'token').width).toBe('9rem');
+    });
+
+    it('gives a column without field info a text width, and no other meta', () => {
         const columns = sizeListColumns([field('name', 'String'), { id: 'extra', cell: () => null }], {});
-        expect(columns[1].meta).toBeUndefined();
+        expect(columns[1].meta).toEqual({ width: '7rem' });
     });
 
     it('wraps each cell once, so a cell keeps its component type across renders', () => {

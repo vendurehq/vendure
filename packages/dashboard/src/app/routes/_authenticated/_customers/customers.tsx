@@ -49,7 +49,7 @@ function CustomerListPage() {
                 },
                 user: {
                     header: () => <Trans>Status</Trans>,
-                    meta: { width: '9rem', contentInset: 'status-badge' },
+                    meta: { width: '7rem', contentInset: 'status-badge' },
                     cell: ({ row }) => {
                         const value = row.original.user;
                         return <CustomerStatusBadge user={value} reveal="row" />;

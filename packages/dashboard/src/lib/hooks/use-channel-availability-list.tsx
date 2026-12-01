@@ -36,7 +36,7 @@ function transformChannelAvailabilityFilter<V>(variables: V): V {
     return { ...variables, options: { ...options, filter: { ...options.filter, _and } } };
 }
 
-const STATUS_COLUMN_WIDTH = '9rem';
+const STATUS_COLUMN_WIDTH = '6rem';
 
 /**
  * @description

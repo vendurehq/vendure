@@ -9,16 +9,27 @@ import { IDENTIFIER_FIELD_NAMES } from './use-generated-columns.js';
 /** The columns whose cells keep their own size: the checkbox, the row menu and the drag handle. */
 const OWN_SIZE_COLUMNS = new Set(['selection', 'actions', '__drag_handle__']);
 
-/** A code, a slug, a SKU or a token. */
+/** A code or a slug. */
 const IDENTIFIER_WIDTH = '12rem';
+/** A SKU or a token: shows its start, which tells one from another. */
+const SHORT_IDENTIFIER_WIDTH = '9rem';
+const SHORT_IDENTIFIER_FIELD_NAMES = new Set(['sku', 'token']);
+/** A text column next to the main column: a name part, a phone number, a list of chips. */
+const TEXT_WIDTH = '7rem';
+/** The narrowest the main column gets. */
+const MAIN_MIN_WIDTH = '9.25rem';
 /**
- * The narrowest the main column gets. It also gives the main column the larger
- * share of the spare width: the table shares it out by the columns' widths
- * without content, which are their headers' and this.
+ * The main column's width. In a table with automatic layout a column at 100%
+ * takes all the width the other columns leave, and the other columns keep
+ * their own widths.
  */
-const MAIN_MIN_WIDTH = '9rem';
+const MAIN_WIDTH = '100%';
 
-/** The width of a column whose content has a known width, by its field type. */
+/**
+ * The width of a column whose content has a known width, by its field type.
+ * A header wider than this widens the column: a header cell does not shrink
+ * below its text.
+ */
 function widthForField(fieldInfo: FieldInfo | undefined): string | undefined {
     if (!fieldInfo || fieldInfo.list) return undefined;
     switch (fieldInfo.type) {
@@ -27,16 +38,24 @@ function widthForField(fieldInfo: FieldInfo | undefined): string | undefined {
         case 'ID':
             return '6rem';
         case 'Boolean':
-            return '7rem';
+            return '6rem';
         case 'Int':
         case 'Float':
         case 'Money':
-            return '7rem';
+            return '6.5rem';
         case 'DateTime':
             return '11rem';
     }
+    if (fieldInfo.type === 'String' && SHORT_IDENTIFIER_FIELD_NAMES.has(fieldInfo.name)) {
+        return SHORT_IDENTIFIER_WIDTH;
+    }
     if (fieldInfo.type === 'String' && IDENTIFIER_FIELD_NAMES.has(fieldInfo.name)) return IDENTIFIER_WIDTH;
     return undefined;
+}
+
+/** A column that can be the main column: a text column, which includes a code. */
+function isTextField(fieldInfo: FieldInfo | undefined): boolean {
+    return !fieldInfo || (fieldInfo.type === 'String' && !fieldInfo.list);
 }
 
 type ColumnMeta = DataTableColumnMeta & { fieldInfo?: FieldInfo };
@@ -48,11 +67,14 @@ const renderValue = (context: CellContext<any, any>) => context.renderValue()?.t
  * than the column ends in an ellipsis instead of widening it. It reaches into
  * the cell's start padding, so a badge or a button that pulls back to line up
  * with the header (`--content-inset`) is not cut off. A row of chips stays on
- * one line, like the text of a cell.
+ * one line, like the text of a cell. A chip, such as a code's copy chip, is
+ * no wider than the column (with the start padding it pulls back into), so
+ * its own text ends in an ellipsis.
+ * `CutCellTooltip` shows the full text of a cut cell.
  */
 const FIT_TO_COLUMN_CLASS =
     '[--fit-gutter:calc(var(--spacing)*2+var(--column-indent,0px))] -ms-(--fit-gutter) ps-(--fit-gutter) ' +
-    'min-w-[calc(100%+var(--fit-gutter))] max-w-0 truncate *:flex-nowrap';
+    'min-w-[calc(100%+var(--fit-gutter))] max-w-0 truncate *:max-w-[calc(100%+var(--content-inset,0px))] *:flex-nowrap';
 
 type CellRenderer = NonNullable<ColumnDef<any, any>['cell']>;
 
@@ -79,42 +101,44 @@ function fitToColumn(cell: CellRenderer): CellRenderer {
  * rows, so the columns are in the same place while the skeleton rows show,
  * once the rows arrive and on every page:
  *
+ * - the main column is the first visible text column without a set width,
+ *   or the first such column that sets a minimum width. It is the column that
+ *   names the row (a name or a code) and takes the width the others leave;
  * - a column with a known content width (an image, an id, a status, a
  *   number, a date, a code) gets that width, unless it sets its own;
- * - the first visible column without a width is the main column: it gets a
- *   minimum width, and with it the larger share of the rest of the row;
- * - every cell's content fits its column (see `FIT_TO_COLUMN_CLASS`), so the
- *   columns without a width share the row by their headers alone.
+ * - every other column gets a text column's width;
+ * - every cell's content fits its column (see `FIT_TO_COLUMN_CLASS`).
  *
- * A column that sets `meta.width` or `meta.minWidth` keeps it.
+ * A column that sets `meta.width` keeps it. One that sets only `meta.minWidth`
+ * keeps that and no width.
  */
 export function sizeListColumns<TData>(
     columns: Array<ColumnDef<TData, any>>,
     visibility: VisibilityState,
 ): Array<ColumnDef<TData, any>> {
-    const sized = columns.map(column => {
-        if (column.id && OWN_SIZE_COLUMNS.has(column.id)) return column;
-        const meta = (column.meta ?? {}) as ColumnMeta;
-        const width = meta.width ?? (meta.minWidth == null ? widthForField(meta.fieldInfo) : undefined);
-        return {
-            ...column,
-            meta: width == null ? column.meta : { ...meta, width },
-            cell: fitToColumn(column.cell ?? renderValue),
-        };
-    });
-    const flexible = (column: ColumnDef<TData, any>) => {
-        const meta = (column.meta ?? {}) as ColumnMeta;
-        return !OWN_SIZE_COLUMNS.has(column.id ?? '') && meta.width == null;
-    };
-    const visible = (column: ColumnDef<TData, any>) => visibility[column.id ?? ''] !== false;
+    const metaOf = (column: ColumnDef<TData, any>) => (column.meta ?? {}) as ColumnMeta;
+    const candidate = (column: ColumnDef<TData, any>) =>
+        !OWN_SIZE_COLUMNS.has(column.id ?? '') &&
+        visibility[column.id ?? ''] !== false &&
+        metaOf(column).width == null &&
+        isTextField(metaOf(column).fieldInfo);
     const main =
-        sized.find(
-            column => flexible(column) && visible(column) && (column.meta as ColumnMeta)?.minWidth != null,
-        ) ?? sized.find(column => flexible(column) && visible(column));
-    return sized.map(column => {
-        if (column !== main) return column;
-        const meta = (column.meta ?? {}) as ColumnMeta;
-        return { ...column, meta: { ...meta, minWidth: meta.minWidth ?? MAIN_MIN_WIDTH } };
+        columns.find(column => candidate(column) && metaOf(column).minWidth != null) ??
+        columns.find(candidate);
+    return columns.map(column => {
+        if (column.id && OWN_SIZE_COLUMNS.has(column.id)) return column;
+        const meta = metaOf(column);
+        const cell = fitToColumn(column.cell ?? renderValue);
+        if (column === main) {
+            return {
+                ...column,
+                cell,
+                meta: { ...meta, width: MAIN_WIDTH, minWidth: meta.minWidth ?? MAIN_MIN_WIDTH },
+            };
+        }
+        const width =
+            meta.width ?? (meta.minWidth == null ? (widthForField(meta.fieldInfo) ?? TEXT_WIDTH) : undefined);
+        return { ...column, cell, meta: width === meta.width ? column.meta : { ...meta, width } };
     });
 }
 
