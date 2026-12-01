@@ -1063,7 +1063,6 @@ msgid "Order draft is ready to be completed"
 msgstr "Order draft is ready to be completed"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/components/shared/multi-select.tsx
 msgid "Show fewer"
 msgstr "Show fewer"
 
@@ -3389,6 +3388,7 @@ msgid "Cancel Job"
 msgstr "Cancel Job"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
+#: src/lib/components/shared/entity-assets.tsx
 msgid "No assets yet"
 msgstr "No assets yet"
 
@@ -3757,8 +3757,7 @@ msgstr "{totalItems, plural, one {# asset found} other {# assets found}}"
 #: src/app/routes/_authenticated/_assets/assets.tsx
 #: src/app/routes/_authenticated/_assets/assets.tsx
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_products/products_.$id.tsx
+#: src/app/routes/_authenticated/_products/components/main-form-assets.tsx
 msgid "Assets"
 msgstr "Assets"
 
@@ -4155,7 +4154,6 @@ msgstr "Edit channel"
 #~ msgstr "Notifications"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/components/shared/multi-select.tsx
 msgid "+{hiddenCount} more"
 msgstr "+{hiddenCount} more"
 
@@ -5327,6 +5325,7 @@ msgstr "Fulfillment state updated successfully"
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -8299,6 +8298,7 @@ msgstr "Loading collections..."
 msgid "Successfully updated facet value"
 msgstr "Successfully updated facet value"
 
+#: src/lib/components/shared/entity-assets.tsx
 #: src/lib/components/shared/entity-assets.tsx
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Add asset"
