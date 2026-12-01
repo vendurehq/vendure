@@ -14,6 +14,8 @@ import { forEachOrder, type LayoutContext, settle } from './harness/scenario.js'
 
 const MAIN = 'main[data-slot="app-shell-main"]';
 const BLOCK_CARD = ':is([data-slot="card"], [data-slot="data-table"])';
+/** The first card of the main column, in the page and in its skeleton. */
+const MAIN_CARD = `[data-column="main"] > ${BLOCK_CARD}:first-child`;
 
 const DETAIL_ANCHORS: AnchorSpec[] = [
     {
@@ -99,7 +101,8 @@ test.describe('Detail page layout at 1440', () => {
 // OSS-1612 — with no assets, the Assets field has the height of its skeleton, so the main card
 // keeps its height when the page loads. Variant T_1 has no assets in the e2e data. It opens from
 // the variant list, which has no main column, so the first main card measured is the skeleton.
-// The router draws the skeleton after 200 ms, so the variant query is held for longer than that.
+// The router draws the skeleton only when the variant query takes over 200 ms, so the query is
+// held until the skeleton main card is on the page.
 test.describe('Product Variant main card height at 1440', () => {
     test.use({
         viewport: { width: 1440, height: 900 },
@@ -108,7 +111,7 @@ test.describe('Product Variant main card height at 1440', () => {
                 {
                     key: 'main-card',
                     display: 'main card',
-                    selector: `${MAIN} [data-column="main"] > ${BLOCK_CARD}:first-child`,
+                    selector: `${MAIN} ${MAIN_CARD}`,
                     props: ['x', 'y', 'width', 'height'],
                 },
             ]),
@@ -132,12 +135,19 @@ test.describe('Product Variant main card height at 1440', () => {
             },
             trigger: async ({ page }) => {
                 await page.locator(VARIANT_LINK).first().click();
-                await page.waitForTimeout(700);
+                await page.locator(`[data-skeleton="detail"] ${MAIN_CARD}`).waitFor();
+                // The router keeps the skeleton up for a minimum time (`defaultPendingMinMs` in
+                // src/app/main.tsx). A release within it draws the page by a timer the harness
+                // does not wait for, and the run would end on the skeleton.
+                await page.waitForTimeout(1_000);
             },
             allow: BREADCRUMB_FONT_SWAP,
         });
-        // The skeleton was measured: the main card is there while the variant is held.
-        for (const { timeline } of results) {
+        // The skeleton was measured: the main card is there while the variant is held. The page
+        // was drawn: its form requests the tax categories. Without these, a run that never drew
+        // the skeleton, or one that ended on it, would pass.
+        for (const { timeline, released } of results) {
+            expect(released).toContain('TaxCategories');
             const loaded = timeline.frames.findIndex(f => f.label === 'released: ProductVariantDetail');
             const skeleton = timeline.frames.slice(0, loaded).some(f => f.a['main-card']);
             expect(skeleton, 'main card in the skeleton').toBe(true);
