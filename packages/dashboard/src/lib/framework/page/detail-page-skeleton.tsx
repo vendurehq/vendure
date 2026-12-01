@@ -1,4 +1,4 @@
-import { Card, CardFooter } from '@/vdb/components/ui/card.js';
+import { Card, CardFooter, CardTitle } from '@/vdb/components/ui/card.js';
 import { Field, FieldLabel, FieldLegend, FieldSet } from '@/vdb/components/ui/field.js';
 import { Skeleton } from '@/vdb/components/ui/skeleton.js';
 import {
@@ -11,8 +11,14 @@ import { PageContext } from '@/vdb/framework/layout-engine/page-provider.js';
 import { PageSkeletonContext } from '@/vdb/framework/layout-engine/page-skeleton-context.js';
 import { useCustomFieldConfig } from '@/vdb/hooks/use-custom-field-config.js';
 import { useIsServerConfigLoaded } from '@/vdb/hooks/use-server-config.js';
+import { useLingui } from '@lingui/react/macro';
+import { useParams } from '@tanstack/react-router';
 import { ColumnDef } from '@tanstack/react-table';
-import { DataTable as UiDataTable } from '@vendure-io/ui/components/molecules/data-table/data-table';
+import {
+    type DataTableColumnMeta,
+    DataTable as UiDataTable,
+    useRememberedListTotal,
+} from '@vendure-io/ui/components/molecules/data-table/data-table';
 import React from 'react';
 
 /**
@@ -51,6 +57,31 @@ export interface DetailPageSkeletonBlock {
      * asset, as on the Product and Product Variant pages.
      */
     media?: boolean;
+    /**
+     * A `table` block in the shape of the page's own table on its first load:
+     * its columns, its selection column, its pagination row and as many rows
+     * as it will draw. Without it, a table of five columns and `rows` rows.
+     */
+    table?: DetailPageSkeletonTable;
+}
+
+/**
+ * The table of a `table` block, as the page's `DataTable` draws it.
+ */
+export interface DetailPageSkeletonTable {
+    /**
+     * One entry per column, in order, with the column's `meta.width` and
+     * `meta.contentInset`, so the column row has the table's widths.
+     */
+    columns: Array<Pick<DataTableColumnMeta, 'width' | 'contentInset'>>;
+    /** The table has a selection column (it has bulk actions). */
+    selectable?: boolean;
+    /**
+     * The `rowCountKey` of the table, from the route params. The skeleton draws
+     * as many rows as the table remembers under it, at most one page. Without
+     * it, or when nothing is remembered, one page of 10 rows.
+     */
+    rowCountKey?: (params: Record<string, string>) => string;
 }
 
 /**
@@ -185,6 +216,55 @@ function TableSkeleton({ rows }: Readonly<{ rows: number }>) {
     );
 }
 
+const PAGE_SIZE = 10;
+const noop = () => undefined;
+
+/**
+ * The first load of a page's `DataTable` with a title: the card, the title row
+ * with its tools, the column row, the rows and the pagination row.
+ */
+function PageTableSkeleton({ table }: Readonly<{ table: DetailPageSkeletonTable }>) {
+    const { t } = useLingui();
+    const params = useParams({ strict: false }) as Record<string, string>;
+    // Read as the table reads it, so both draw the same number of rows.
+    const expectedTotal = useRememberedListTotal(table.rowCountKey?.(params), null);
+    const columns = React.useMemo<ColumnDef<unknown>[]>(
+        () =>
+            table.columns.map((meta, index) => ({
+                id: `column-${index}`,
+                header: () => <Skeleton className="h-[0.8lh] w-16" />,
+                meta,
+            })),
+        [table.columns],
+    );
+    return (
+        <UiDataTable
+            rows={undefined}
+            columns={columns}
+            isLoading
+            expectedTotal={expectedTotal}
+            pagination={{
+                page: 1,
+                pageSize: PAGE_SIZE,
+                totalItems: null,
+                onPageChange: noop,
+                onPageSizeChange: noop,
+            }}
+            rowSelection={table.selectable ? { value: {}, onValueChange: noop } : undefined}
+            // The table's label: its width places the page size select.
+            labels={{ pagination: { pageSizeLabel: t`Rows per page` } }}
+            header={
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <CardTitle>
+                        <Skeleton className="h-[1lh] w-24" />
+                    </CardTitle>
+                    <Skeleton className="h-8.5 w-40" />
+                </div>
+            }
+        />
+    );
+}
+
 /**
  * The custom fields card of `CustomFieldsPageBlock`: one field per custom
  * field of the entity, in the same two-column grid.
@@ -222,7 +302,11 @@ function BlockSkeleton(block: Readonly<DetailPageSkeletonBlock>) {
     if (content === 'table') {
         return (
             <PageBlock column={column} blockId={blockId} layout="bare">
-                <TableSkeleton rows={block.rows ?? TABLE_ROWS} />
+                {block.table ? (
+                    <PageTableSkeleton table={block.table} />
+                ) : (
+                    <TableSkeleton rows={block.rows ?? TABLE_ROWS} />
+                )}
             </PageBlock>
         );
     }
