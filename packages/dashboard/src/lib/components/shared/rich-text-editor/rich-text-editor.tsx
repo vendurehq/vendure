@@ -6,6 +6,7 @@ import { TableKit } from '@tiptap/extension-table';
 import { TextStyle } from '@tiptap/extension-text-style';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
+import { useFieldControlProps } from '@vendure-io/ui/components/atoms/field';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -68,7 +69,10 @@ export interface RichTextEditorProps {
     value: string;
     onChange: (value: string) => void;
     disabled?: boolean;
-    /** Marks the editor as `aria-invalid`, which gives it the field error look. */
+    /**
+     * Marks the editor as `aria-invalid`, which gives it the field error look.
+     * Defaults to the state of the enclosing `Field`.
+     */
     invalid?: boolean;
     placeholder?: string;
 }
@@ -77,7 +81,7 @@ export function RichTextEditor({
     value,
     onChange,
     disabled = false,
-    invalid = false,
+    invalid,
     placeholder,
 }: Readonly<RichTextEditorProps>) {
     const { t } = useLingui();
@@ -196,14 +200,17 @@ export function RichTextEditor({
         }
     }, [disabled, editor]);
 
+    // As `Input` does it: an explicit value wins, else the state of the enclosing Field
+    const ariaInvalid = !!useFieldControlProps({ 'aria-invalid': invalid })['aria-invalid'];
+
     // Set on the DOM node: `editorProps.attributes` is only read when the editor is created
     useLayoutEffect(() => {
-        if (invalid) {
+        if (ariaInvalid) {
             editor?.view.dom.setAttribute('aria-invalid', 'true');
         } else {
             editor?.view.dom.removeAttribute('aria-invalid');
         }
-    }, [invalid, editor]);
+    }, [ariaInvalid, editor]);
 
     if (!editor) {
         return null;

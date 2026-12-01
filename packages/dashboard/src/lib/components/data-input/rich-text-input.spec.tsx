@@ -1,10 +1,11 @@
 import { setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, AriaAttributes } from 'react';
+import { act, AriaAttributes, ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { RichTextEditor } from '../shared/rich-text-editor/rich-text-editor.js';
 import { Field } from '../ui/field.js';
 import { RichTextInput } from './rich-text-input.js';
 
@@ -38,7 +39,19 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
-async function render({
+async function renderInField(control: ReactNode, fieldInvalid?: boolean) {
+    await act(async () => {
+        root.render(
+            <I18nProvider i18n={i18n}>
+                <QueryClientProvider client={queryClient}>
+                    <Field data-invalid={fieldInvalid || undefined}>{control}</Field>
+                </QueryClientProvider>
+            </I18nProvider>,
+        );
+    });
+}
+
+function render({
     fieldInvalid,
     ariaInvalid,
 }: {
@@ -46,17 +59,7 @@ async function render({
     ariaInvalid?: AriaAttributes['aria-invalid'];
 }) {
     const props = { value: '<p>Text</p>', onChange: vi.fn(), 'aria-invalid': ariaInvalid } as any;
-    await act(async () => {
-        root.render(
-            <I18nProvider i18n={i18n}>
-                <QueryClientProvider client={queryClient}>
-                    <Field data-invalid={fieldInvalid || undefined}>
-                        <RichTextInput {...props} />
-                    </Field>
-                </QueryClientProvider>
-            </I18nProvider>,
-        );
-    });
+    return renderInField(<RichTextInput {...props} />, fieldInvalid);
 }
 
 const editor = () => container.querySelector('.rich-text-editor') as HTMLElement;
@@ -72,6 +75,12 @@ describe('RichTextInput invalid state', () => {
 
     it('marks the editor from the aria-invalid prop of the form field wrappers', async () => {
         await render({ ariaInvalid: true });
+
+        expect(editor().getAttribute('aria-invalid')).toBe('true');
+    });
+
+    it('marks a RichTextEditor used on its own inside an invalid Field', async () => {
+        await renderInField(<RichTextEditor value="<p>Text</p>" onChange={vi.fn()} />, true);
 
         expect(editor().getAttribute('aria-invalid')).toBe('true');
     });
