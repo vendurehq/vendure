@@ -1,5 +1,7 @@
+import { useChannelCodeLabel } from '@/vdb/components/shared/channel-code-label.js';
 import { Chip, type ChipRemoveProps } from '@/vdb/components/ui/chip.js';
 import type { SimpleChannel } from '@/vdb/providers/channel-provider.js';
+import { useLingui } from '@lingui/react/macro';
 
 interface ChannelChipProps {
     channel: SimpleChannel;
@@ -15,12 +17,16 @@ interface ChannelChipProps {
  * @since 3.5.2
  */
 export function ChannelChip({ channel, removable = true, onRemove }: Readonly<ChannelChipProps>) {
+    const { t } = useLingui();
+    const channelCodeLabel = useChannelCodeLabel();
+    const channelName = channelCodeLabel(channel.code);
+    const channelToken = channel.token;
     const removeProps: ChipRemoveProps =
         removable && onRemove
             ? {
                   onRemove: () => onRemove(channel.id),
-                  removeLabel: `Remove ${channel.code} from ${channel.token}`,
+                  removeLabel: t`Remove ${channelName} from ${channelToken}`,
               }
             : {};
-    return <Chip {...removeProps}>{channel.code}</Chip>;
+    return <Chip {...removeProps}>{channelName}</Chip>;
 }
