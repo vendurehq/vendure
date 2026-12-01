@@ -24,7 +24,8 @@ export function useFormatMessages(): FormatMessages {
                 retry: t`Try again`,
                 empty: t`No results found`,
                 more: t`More`,
-                nav: t`Breadcrumb`,
+                // Lower case, like the library's default: tests and extensions find the landmark by it.
+                nav: t`breadcrumb`,
             },
             combobox: {
                 loading: t`Loading…`,
@@ -32,7 +33,7 @@ export function useFormatMessages(): FormatMessages {
                 clear: t`Clear`,
                 remove: t`Remove`,
                 clearAll: t`Clear all`,
-                more: t`+${ph({ hiddenCount: '{count}' })} more`,
+                more: t`${ph({ count: '{count}' })} more`,
             },
             comboboxFreeText: {
                 loading: t`Loading…`,
@@ -110,7 +111,7 @@ export function useFormatMessages(): FormatMessages {
                 copied: t`Copied`,
             },
             pagination: {
-                nav: t`Pagination`,
+                nav: t`pagination`,
                 previous: t`Go to previous page`,
                 previousText: t`Previous`,
                 next: t`Go to next page`,

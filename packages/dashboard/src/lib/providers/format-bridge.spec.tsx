@@ -193,6 +193,15 @@ describe('FormatBridge texts', () => {
         expect(english.tablePagination.range).toBe('{start}–{end} of {total}');
     });
 
+    // Tests and extensions find these by the library's English name, so English must not change.
+    it('keeps the library English for landmark and chip names', async () => {
+        const english = await readMessages('en');
+
+        expect(english.breadcrumb.nav).toBe('breadcrumb');
+        expect(english.pagination.nav).toBe('pagination');
+        expect(english.combobox.more).toBe('{count} more');
+    });
+
     // The design system fills `{label}`, `{count}` and the like. A translation that lost or
     // renamed one would show the raw placeholder or drop the value.
     it.each(['de', 'ar'] as const)('keeps the design-system placeholders in every %s text', async locale => {
