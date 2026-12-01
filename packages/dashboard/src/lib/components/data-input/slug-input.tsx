@@ -307,7 +307,7 @@ export function SlugInput({
                                 : externalPlaceholder || t`Slug will be generated automatically...`
                             : t`Enter slug manually`
                     }
-                    className={cn(showLoading && 'text-muted-foreground', className)}
+                    className={cn((isReadonly || showLoading) && 'text-muted-foreground', className)}
                     {...props}
                 />
                 {showLoading && (
