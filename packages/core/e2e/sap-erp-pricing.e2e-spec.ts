@@ -1,4 +1,9 @@
-import { composeStrategy, DefaultOrderPricingStrategy, mergeConfig } from '@vendure/core';
+import {
+    composeStrategy,
+    DefaultOrderPricingStrategy,
+    EstimateOnErrorLayer,
+    mergeConfig,
+} from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
@@ -175,6 +180,34 @@ const CANCEL = gql`
         }
     }
 `;
+const ADMIN_TRANSITION = gql`
+    mutation SapAdminTransition($id: ID!, $state: String!) {
+        transitionOrderToState(id: $id, state: $state) {
+            ... on Order {
+                id
+                state
+            }
+            ... on OrderStateTransitionError {
+                errorCode
+                transitionError
+            }
+        }
+    }
+`;
+const MODIFY = gql`
+    mutation SapModify($input: ModifyOrderInput!) {
+        modifyOrder(input: $input) {
+            ... on Order {
+                id
+                totalWithTax
+            }
+            ... on ErrorResult {
+                errorCode
+                message
+            }
+        }
+    }
+`;
 const REFUND = gql`
     mutation SapRefund($input: RefundOrderInput!) {
         refundOrder(input: $input) {
@@ -211,7 +244,11 @@ describe('SAP-style ERP pricing (spike B)', () => {
             paymentOptions: { paymentMethodHandlers: [singleStageRefundablePaymentMethod] },
             orderOptions: {
                 orderItemPriceCalculationStrategy: new SapLinePriceStrategy() as any,
-                orderPricingStrategy: composeStrategy(SapDocumentLayer, new DefaultOrderPricingStrategy()),
+                orderPricingStrategy: composeStrategy(
+                    EstimateOnErrorLayer,
+                    SapDocumentLayer,
+                    new DefaultOrderPricingStrategy(),
+                ),
                 roundingPartLimit: (order, defaultLimit) => limits.rounding ?? defaultLimit,
             },
             taxOptions: { taxLineCalculationStrategy: new SapTaxLineStrategy() },
@@ -287,6 +324,15 @@ describe('SAP-style ERP pricing (spike B)', () => {
         await shopClient.query(SET_SHIPPING, { id: [eligibleShippingMethods[0].id] });
         const { transitionOrderToState } = await shopClient.query(TRANSITION, { state: 'ArrangingPayment' });
         return transitionOrderToState;
+    }
+    async function placeOrder() {
+        const moved = await checkout();
+        expect(moved.state).toBe('ArrangingPayment');
+        const { addPaymentToOrder } = await shopClient.query(ADD_PAYMENT, {
+            input: { method: singleStageRefundablePaymentMethod.code, metadata: {} },
+        });
+        expect(addPaymentToOrder.state).toBe('PaymentSettled');
+        return (await adminClient.query(ADMIN_ORDER, { id: addPaymentToOrder.id })).order;
     }
     const line = (order: any, sku: string) => order.lines.find((l: any) => l.productVariant.sku === sku);
 
@@ -440,16 +486,6 @@ describe('SAP-style ERP pricing (spike B)', () => {
 
     describe('line charges (6.1)', () => {
         /** Checks out and pays, and returns the placed order from the Admin API. */
-        async function placeOrder() {
-            const moved = await checkout();
-            expect(moved.state).toBe('ArrangingPayment');
-            const { addPaymentToOrder } = await shopClient.query(ADD_PAYMENT, {
-                input: { method: singleStageRefundablePaymentMethod.code, metadata: {} },
-            });
-            expect(addPaymentToOrder.state).toBe('PaymentSettled');
-            return (await adminClient.query(ADMIN_ORDER, { id: addPaymentToOrder.id })).order;
-        }
-
         it("HM00 is spread over the items as a charge taxed like its line, and the total is SAP's", async () => {
             sap.erp.configure({ headerSurcharge: 500 });
             await add(NUT, 10);
@@ -559,6 +595,54 @@ describe('SAP-style ERP pricing (spike B)', () => {
             // Everything is cancelled, so DIFF goes too.
             expect(after.subTotalWithTax).toBe(0);
             expect(after.surcharges.map((x: any) => [x.sku, x.priceWithTax])).toEqual([['SAP-DIFF', 0]]);
+        });
+    });
+
+    describe('the ERP is down (SAP-17, 6.3 EstimateOnErrorLayer)', () => {
+        it("a cart gets an estimate from Vendure's own prices, and checkout is refused", async () => {
+            sap.erp.configure({ down: true });
+            const order = await add(SCREW, 20);
+            const screw = line(order, 'SCREW');
+            // The variant's list price 1.24 and the 19% rate, not SAP's 24.70 and DIFF.
+            expect(screw.linePrice).toBe(2480);
+            expect(screw.taxLines[0].amount).toBe(471);
+            expect(order.surcharges).toEqual([]);
+            expect(order.pricingStatus).toBe('estimate');
+            expect(order.pricingProblems).toEqual([
+                { orderLineId: null, code: 'PRICING_UNAVAILABLE', message: 'SAP is not available' },
+            ]);
+            const refused = await checkout();
+            expect(refused.errorCode).toBe('ORDER_STATE_TRANSITION_ERROR');
+            expect(refused.transitionError).toMatch(/estimate/i);
+
+            // SAP is back: the next change prices the cart with SAP again.
+            sap.erp.configure({ down: false });
+            const repriced = await adjust(screw.id, 20);
+            expect(line(repriced, 'SCREW').linePrice).toBe(2470);
+            expect(repriced.pricingStatus).toBe('final');
+            expect(repriced.pricingProblems ?? []).toEqual([]);
+            expect((await checkout()).state).toBe('ArrangingPayment');
+        });
+
+        it('a placed order is never estimated: a modification fails and the paid prices stay', async () => {
+            await add(SCREW, 20);
+            const placed = await placeOrder();
+            const screw = line(placed, 'SCREW');
+            await adminClient.query(ADMIN_TRANSITION, { id: placed.id, state: 'Modifying' });
+            sap.erp.configure({ down: true });
+            await expect(
+                adminClient.query(MODIFY, {
+                    input: {
+                        dryRun: false,
+                        orderId: placed.id,
+                        adjustOrderLines: [{ orderLineId: screw.id, quantity: 25 }],
+                    },
+                }),
+            ).rejects.toThrow('SAP is not available');
+            const after = (await adminClient.query(ADMIN_ORDER, { id: placed.id })).order;
+            expect(after.totalWithTax).toBe(placed.totalWithTax);
+            expect(line(after, 'SCREW').quantity).toBe(20);
+            expect(after.pricingStatus).toBe('final');
         });
     });
 

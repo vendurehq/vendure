@@ -32,6 +32,9 @@ import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
 import { Surcharge } from '../../entity/surcharge/surcharge.entity';
 import { TaxRate } from '../../entity/tax-rate/tax-rate.entity';
 import { OrderLevelTaxCalculationStrategy } from '../tax/order-level-tax-calculation-strategy';
+import type { TaxLineCalculationStrategy } from '../tax/tax-line-calculation-strategy';
+
+import type { OrderItemPriceCalculationStrategy } from './order-item-price-calculation-strategy';
 
 import {
     OrderLinePriceResult,
@@ -42,6 +45,20 @@ import {
     ShippingLinePriceResult,
     SurchargePriceResult,
 } from './order-pricing-strategy';
+
+/**
+ * @description
+ * Options of {@link DefaultOrderPricingStrategy}.
+ *
+ * @since 4.0.0
+ * @docsCategory orders
+ */
+export interface DefaultOrderPricingStrategyOptions {
+    stepStrategies?: {
+        orderItemPriceCalculationStrategy?: OrderItemPriceCalculationStrategy;
+        taxLineCalculationStrategy?: TaxLineCalculationStrategy;
+    };
+}
 
 type StepsModule = typeof import('../../service/helpers/order-pricing/order-pricing-steps');
 
@@ -63,6 +80,12 @@ type StepsModule = typeof import('../../service/helpers/order-pricing/order-pric
  * @since 4.0.0
  */
 export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
+    /**
+     * @param options.stepStrategies Strategies for steps 1, 2 and 5 that replace the configured ones,
+     * such as the built-in ones for {@link EstimateOnErrorLayer}. This instance initializes them.
+     */
+    constructor(private readonly options: DefaultOrderPricingStrategyOptions = {}) {}
+
     private configService: ConfigService;
     private orderCalculator: OrderCalculator;
     private productVariantService: ProductVariantService;
@@ -83,6 +106,8 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
             await import('../../service/helpers/shipping-calculator/shipping-calculator.js');
         this.steps = await import('../../service/helpers/order-pricing/order-pricing-steps.js');
         this.configService = injector.get(ConfigServiceType);
+        await this.options.stepStrategies?.orderItemPriceCalculationStrategy?.init?.(injector);
+        await this.options.stepStrategies?.taxLineCalculationStrategy?.init?.(injector);
         this.orderCalculator = injector.get(OrderCalculatorType);
         this.productVariantService = injector.get(ProductVariantServiceType);
         this.taxRateService = injector.get(TaxRateServiceType);
@@ -134,7 +159,9 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
 
         // Step 2: tax for promotions, from the rates
         const getTaxRate = this.createTaxRateGetter(ctx, zone, countryCode);
-        const { taxLineCalculationStrategy } = this.configService.taxOptions;
+        const taxLineCalculationStrategy =
+            this.options.stepStrategies?.taxLineCalculationStrategy ??
+            this.configService.taxOptions.taxLineCalculationStrategy;
         // A placed order keeps the rates it was paid with (RFC 6.3): only the lines that changed,
         // and lines without a rate, are rated again, unless `recalculateTax` is set or the tax
         // target changed. A cart picks up the current rates on every line.
@@ -288,8 +315,10 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
      */
     private async priceLines(ctx: RequestContext, order: Order, changedLineIds: ID[]) {
         const { setOrderLinePrices } = await import('../../service/helpers/utils/set-order-line-price.js');
-        const { orderItemPriceCalculationStrategy, changedPriceHandlingStrategy } =
-            this.configService.orderOptions;
+        const { changedPriceHandlingStrategy } = this.configService.orderOptions;
+        const orderItemPriceCalculationStrategy =
+            this.options.stepStrategies?.orderItemPriceCalculationStrategy ??
+            this.configService.orderOptions.orderItemPriceCalculationStrategy;
         const currencyChanged = ctx.currencyCode !== order.currencyCode;
         if (currencyChanged) {
             order.currencyCode = ctx.currencyCode;
