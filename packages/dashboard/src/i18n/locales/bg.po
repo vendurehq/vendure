@@ -23,6 +23,8 @@ msgid "Full Name"
 msgstr "Пълно име"
 
 #: src/lib/components/data-input/relation-selector.tsx
+#: src/lib/components/shared/multi-select.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Select items"
 msgstr "Изберете елементи"
 
@@ -49,6 +51,7 @@ msgstr "Проследяващ код"
 
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Select all rows"
 msgstr "Избери всички редове"
 
@@ -107,7 +110,7 @@ msgstr "Редакция на връзката"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Set up payments"
-msgstr ""
+msgstr "Настройване на плащанията"
 
 #: src/app/routes/_authenticated/_orders/components/draft-order-status.tsx
 msgid "Add at least one item to the order"
@@ -168,6 +171,10 @@ msgstr ""
 #: src/app/common/delete-bulk-action.tsx
 #~ msgid "Are you sure you want to delete {0} {entityName}?"
 #~ msgstr "Сигурни ли сте, че искате да изтриете {0} {entityName}?"
+
+#: src/lib/providers/format-messages.ts
+msgid "Displays the mobile sidebar."
+msgstr "Показва мобилната странична лента."
 
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 #~ msgid "Global out of stock threshold"
@@ -244,7 +251,7 @@ msgstr "Добави още ({0} избрани)"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Missing prices"
-msgstr ""
+msgstr "Липсващи цени"
 
 #: src/lib/components/layout/command-palette.tsx
 msgid "Search (command palette)"
@@ -285,11 +292,11 @@ msgstr "Когато това е разрешено, цените, въведе�
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "No payment method"
-msgstr ""
+msgstr "Няма начин на плащане"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Zone without countries"
-msgstr ""
+msgstr "Зона без държави"
 
 #: src/app/routes/_authenticated/_products/components/create-product-variants-dialog.tsx
 #~ msgid "Create variants for your product"
@@ -481,6 +488,10 @@ msgstr "Не"
 msgid "Successfully updated product variant"
 msgstr "Успешно актуализиран вариант на продукта"
 
+#: src/lib/providers/format-messages.ts
+msgid "Open row actions"
+msgstr "Отваряне на действията за реда"
+
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Upload images, videos, or files to start building your asset library."
 msgstr ""
@@ -491,7 +502,7 @@ msgstr "Неуспешно изтриване на {failed} {entityName}: {allEr
 
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Filter by {columnName}"
-msgstr ""
+msgstr "Филтриране по {columnName}"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Successfully updated product"
@@ -601,6 +612,7 @@ msgid "{cancellableCount, plural, one {Cancel {cancellableCount} job?} other {Ca
 msgstr ""
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
+#: src/lib/providers/format-messages.ts
 msgid "More"
 msgstr "Още"
 
@@ -615,7 +627,7 @@ msgstr "Последните 7 дни"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Fix it"
-msgstr ""
+msgstr "Поправи"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
@@ -659,8 +671,9 @@ msgid "Create \"{0}\""
 msgstr "Създаване на „{0}“"
 
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
 msgid "{count} filters"
-msgstr ""
+msgstr "Филтри: {count}"
 
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Could not load orders"
@@ -678,9 +691,17 @@ msgstr "Изберете предпочитания език за показва
 #~ msgid "← Back"
 #~ msgstr ""
 
+#: src/lib/providers/format-messages.ts
+msgid "Clear date and time"
+msgstr "Изчистване на датата и часа"
+
 #: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
 msgid "Successfully removed {successCount} option groups from channel"
 msgstr "Успешно премахнати {successCount} групи опции от канала"
+
+#: src/lib/providers/format-messages.ts
+msgid "breadcrumb"
+msgstr "Навигационна пътека"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "Shipping method is not eligible for this order"
@@ -753,7 +774,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Set tax zone"
-msgstr ""
+msgstr "Задаване на данъчна зона"
 
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "We couldn't load the stock levels"
@@ -788,13 +809,15 @@ msgstr ""
 
 #: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Go to next page"
 msgstr "Към следващата страница"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Add role"
-msgstr ""
+msgstr "Добавяне на роля"
 
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
 msgid "Remove link"
@@ -839,7 +862,7 @@ msgstr "Успешно актуализирана поръчка"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Add stock location"
-msgstr ""
+msgstr "Добавяне на складово местоположение"
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Inherit filters"
@@ -860,7 +883,11 @@ msgstr "Търсете начини на плащане..."
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Rebuild index"
-msgstr ""
+msgstr "Повторно изграждане на индекса"
+
+#: src/lib/providers/format-messages.ts
+msgid "{count} more"
+msgstr "Още {count}"
 
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
 msgid "Edit option group {name}"
@@ -1146,6 +1173,8 @@ msgstr "Данните, които са предадени на заданиет
 #: src/lib/components/data-display/identifier.tsx
 #: src/lib/components/shared/copyable-text.tsx
 #: src/lib/framework/layout-engine/page-layout.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Copied"
 msgstr "Копирано"
 
@@ -1189,6 +1218,10 @@ msgstr ""
 msgid "Name"
 msgstr "Име"
 
+#: src/lib/providers/format-messages.ts
+msgid "Select row {row}"
+msgstr "Избери ред {row}"
+
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
@@ -1222,7 +1255,7 @@ msgstr "Сигурни ли сте, че искате да изтриете та
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Store setup"
-msgstr ""
+msgstr "Настройка на магазина"
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Fulfillment created"
@@ -1242,6 +1275,7 @@ msgid "Dimensions"
 msgstr "Размери"
 
 #: src/lib/components/ui/password-input.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Show password"
 msgstr "Покажи парола"
 
@@ -1310,6 +1344,7 @@ msgstr "Ключ"
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/lib/components/data-table/data-table-bulk-action-item.tsx
 #: src/lib/components/shared/navigation-confirmation.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Confirm"
 msgstr "Потвърдете"
 
@@ -1317,6 +1352,10 @@ msgstr "Потвърдете"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to complete draft order: {0}"
 msgstr "Неуспешно завършване на черновата на поръчка: {0}"
+
+#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+msgid "{entityIdsLength, plural, one {Add or remove facet values for # variant} other {Add or remove facet values for # variants}}"
+msgstr "{entityIdsLength, plural, one {Добавяне или премахване на атрибутни стойности за # вариант} other {Добавяне или премахване на атрибутни стойности за # варианта}}"
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Failed to create collection"
@@ -1334,6 +1373,10 @@ msgstr ""
 msgid "Failed to create product"
 msgstr "Неуспешно създаване на продукт"
 
+#: src/lib/components/layout/nav-main.tsx
+msgid "Administration"
+msgstr "Администрация"
+
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -1342,7 +1385,7 @@ msgstr "Клиент"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Unknown tax-inclusive rate"
-msgstr ""
+msgstr "Неизвестна ставка с включен данък"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Metadata returned by the payment handler."
@@ -1413,10 +1456,9 @@ msgstr "Добави уиджет"
 msgid "Custom"
 msgstr ""
 
-#. placeholder {0}: entityIds.length
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
-msgid "Add or remove facet values for {0} {entityType}"
-msgstr "Добавяне или премахване на стойности на аспект за {0} {entityType}"
+#~ msgid "Add or remove facet values for {0} {entityType}"
+#~ msgstr "Добавяне или премахване на стойности на аспект за {0} {entityType}"
 
 #: src/app/routes/_authenticated/_facets/components/facet-values-sheet.tsx
 msgid "These are the facet values for the <0>{facetName}</0> facet."
@@ -1433,7 +1475,7 @@ msgstr ""
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Set up shipping"
-msgstr ""
+msgstr "Настройване на доставката"
 
 #: src/lib/components/shared/entity-assets.tsx
 msgid "No assets"
@@ -1496,6 +1538,7 @@ msgid "Shipping address changed"
 msgstr "Адресът за доставка е променен"
 
 #: src/lib/components/data-table/data-table-column-header.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Sort by {display}"
 msgstr "Сортирай по {display}"
 
@@ -1561,7 +1604,7 @@ msgstr "Изберете какво да се направи с останала
 #: src/lib/components/layout/command-palette.tsx
 #: src/lib/components/layout/nav-main.tsx
 msgid "Search"
-msgstr ""
+msgstr "Търсене"
 
 #: src/lib/components/data-table/data-table-settings-menu.tsx
 #: src/lib/components/data-table/data-table-settings-menu.tsx
@@ -1570,7 +1613,7 @@ msgstr "Настройки на таблицата"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Unknown tax country"
-msgstr ""
+msgstr "Неизвестна данъчна държава"
 
 #: src/lib/components/layout/nav-user.tsx
 #~ msgid "Explore Platform & Cloud"
@@ -1658,8 +1701,9 @@ msgid "When enabled, a promotion is available in the shop"
 msgstr "Когато е активирано, в магазина е налична промоция"
 
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Remove {label} filter"
-msgstr ""
+msgstr "Премахване на филтъра {label}"
 
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 msgid "Go to the pages of all selected jobs first"
@@ -1704,6 +1748,10 @@ msgstr "Търсене на {name}..."
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Edit asset"
 msgstr "Редакция на актив"
+
+#: src/lib/providers/format-messages.ts
+msgid "Open options"
+msgstr "Отваряне на опциите"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Cancel payment"
@@ -1750,6 +1798,9 @@ msgstr "Търсене на атрибути..."
 #: src/lib/components/data-input/relation-selector.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/shared/facet-value-selector.tsx
+#: src/lib/components/shared/multi-select.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "No results found"
 msgstr "Няма намерени резултати"
 
@@ -1832,7 +1883,7 @@ msgstr "Общо възстановяване:"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Missing tax rate"
-msgstr ""
+msgstr "Липсваща данъчна ставка"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
@@ -1867,6 +1918,10 @@ msgstr ""
 #: src/lib/components/shared/country-selector.tsx
 msgid "No countries found"
 msgstr "Няма намерени държави"
+
+#: src/lib/providers/format-messages.ts
+msgid "Toggle sidebar"
+msgstr "Показване/скриване на страничната лента"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -2016,7 +2071,7 @@ msgstr "Езици на канала"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "{count, plural, one {# error} other {# errors}}"
-msgstr ""
+msgstr "{count, plural, one {# грешка} other {# грешки}}"
 
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
@@ -2115,7 +2170,7 @@ msgstr "Отписване на останалата наличност"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Store setup issue"
-msgstr ""
+msgstr "Проблем с настройката на магазина"
 
 #: src/lib/components/data-input/datetime-input.tsx
 #~ msgid "Now"
@@ -2238,7 +2293,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "No shipping for a zone"
-msgstr ""
+msgstr "Няма доставка за дадена зона"
 
 #: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
 msgid "Read"
@@ -2383,6 +2438,10 @@ msgstr ""
 msgid "New product option"
 msgstr "Опция за нов продукт"
 
+#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+msgid "{entityIdsLength, plural, one {Add or remove facet values for # product} other {Add or remove facet values for # products}}"
+msgstr "{entityIdsLength, plural, one {Добавяне или премахване на атрибутни стойности за # продукт} other {Добавяне или премахване на атрибутни стойности за # продукта}}"
+
 #. placeholder {0}: conflict.name
 #. placeholder {1}: conflict.sku
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -2430,6 +2489,7 @@ msgstr "Вмъкни таблица {row} на {col}"
 #: src/lib/components/shared/navigation-confirmation.tsx
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Cancel"
 msgstr "Отказ"
 
@@ -2437,6 +2497,10 @@ msgstr "Отказ"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to update order custom fields: {0}"
 msgstr "Неуспешно обновяване на персонализираните полета на поръчката: {0}"
+
+#: src/lib/providers/format-messages.ts
+msgid "Previous"
+msgstr "Предишна"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
@@ -2602,6 +2666,10 @@ msgstr "Търсене на клиентски групи..."
 msgid "Refund required"
 msgstr "Изисква се възстановяване"
 
+#: src/lib/providers/format-messages.ts
+msgid "{label} marked. Press Backspace again to remove it."
+msgstr "{label}: маркирано. Натиснете Backspace отново, за да го премахнете."
+
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
@@ -2636,7 +2704,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "A check could not run"
-msgstr ""
+msgstr "Една проверка не можа да се изпълни"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "A reason for the refund is required"
@@ -2754,6 +2822,10 @@ msgstr ""
 msgid "Filter by collection name"
 msgstr "Филтриране по име на колекция"
 
+#: src/lib/components/shared/channel-chip.tsx
+msgid "Remove {channelName} from {channelToken}"
+msgstr "Премахване на {channelName} от {channelToken}"
+
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Note added"
@@ -2780,6 +2852,7 @@ msgstr "Дубликат"
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/shared/customer-group-selector.tsx
+#: src/lib/providers/format-messages.ts
 msgid "No results"
 msgstr "Няма резултати"
 
@@ -3519,7 +3592,7 @@ msgstr "Избрани елементи"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Set shipping zone"
-msgstr ""
+msgstr "Задаване на зона за доставка"
 
 #: src/app/routes/_authenticated/_facets/facets.tsx
 msgid "Values"
@@ -3599,7 +3672,7 @@ msgstr ""
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Role"
-msgstr ""
+msgstr "Роля"
 
 #: src/lib/components/data-table/filters/data-table-enum-filter.tsx
 #: src/lib/components/data-table/human-readable-operator.tsx
@@ -3608,7 +3681,7 @@ msgstr "е нула"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "{count, plural, one {# warning} other {# warnings}}"
-msgstr ""
+msgstr "{count, plural, one {# предупреждение} other {# предупреждения}}"
 
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-sheet.tsx
 msgid "These are the customers in the <0>{customerGroupName}</0> customer group."
@@ -3620,10 +3693,7 @@ msgstr "Това са клиентите в групата клиенти <0>{cu
 msgid "Manage global views"
 msgstr "Управлявайте глобалните изгледи"
 
-#: src/app/routes/_authenticated/_administrators/components/effective-permissions-panel.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/components/layout/channel-switcher.tsx
-#: src/lib/components/shared/channel-availability.tsx
 #: src/lib/components/shared/channel-code-label.tsx
 msgid "Default channel"
 msgstr "Канал по подразбиране"
@@ -3695,7 +3765,7 @@ msgstr "Успешно създаден канал"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Change password"
-msgstr ""
+msgstr "Смяна на паролата"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Successfully updated customer"
@@ -3715,7 +3785,7 @@ msgstr "Изтриване на изглед"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Tax country outside the default zone"
-msgstr ""
+msgstr "Данъчната държава е извън зоната по подразбиране"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "Failed to assign {entityIdsLength} {entityType} to the selected channels"
@@ -3848,10 +3918,9 @@ msgstr "Топ продукти"
 msgid "All types"
 msgstr "Всички типове"
 
-#. placeholder {0}: entityIds.length
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "Select channels to assign {0} {entityType} to"
-msgstr ""
+#~ msgid "Select channels to assign {0} {entityType} to"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Collapse"
@@ -3889,6 +3958,8 @@ msgstr "Канал"
 
 #: src/lib/components/data-display/identifier.tsx
 #: src/lib/components/shared/copyable-text.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Copy"
 msgstr "Копирай"
 
@@ -3952,8 +4023,9 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 #: src/lib/components/data-input/relation-selector.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Remove {name}"
-msgstr ""
+msgstr "Премахване на {name}"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -4005,6 +4077,10 @@ msgstr ""
 msgid "Delete table"
 msgstr ""
 
+#: src/lib/providers/format-messages.ts
+msgid "Loading time"
+msgstr "Зареждане на часа"
+
 #: src/lib/components/layout/nav-user.tsx
 msgctxt "theme"
 msgid "System"
@@ -4045,6 +4121,10 @@ msgstr "Копиране в лични"
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund total exceeds maximum refundable amount of {0}"
 msgstr "Общата сума за възстановяване надвишава максималната възстановима сума от {0}"
+
+#: src/lib/providers/format-messages.ts
+msgid "Next"
+msgstr "Следваща"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Delete Global View"
@@ -4173,7 +4253,7 @@ msgstr "Презапиши"
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Edit channel"
-msgstr ""
+msgstr "Редактиране на канала"
 
 #: src/lib/components/shared/alerts.tsx
 #~ msgid "Notifications"
@@ -4181,7 +4261,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "+{hiddenCount} more"
-msgstr ""
+msgstr "Още {hiddenCount}"
 
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #~ msgid "Transaction ID is required"
@@ -4256,7 +4336,7 @@ msgstr ""
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Add tax rate"
-msgstr ""
+msgstr "Добавяне на данъчна ставка"
 
 #: src/lib/components/layout/nav-user.tsx
 msgctxt "theme"
@@ -4306,12 +4386,11 @@ msgid "Select value"
 msgstr "Избери стойност"
 
 #. placeholder {0}: action.label
-#. placeholder {0}: entityType === 'products' ? 'Product' : 'Variant'
 #. placeholder {0}: entry.type.replace(/_/g, ' ').toLowerCase()
+#. placeholder {0}: mode === 'product' ? 'Search and select products from the catalog' : 'Search and select product variants from the catalog'
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 #: src/app/routes/_authenticated/_orders/components/state-transition-control.tsx
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "{0}"
@@ -4411,12 +4490,13 @@ msgid "Request a new link"
 msgstr "Заяви нова връзка"
 
 #: src/lib/components/data-table/data-table-settings-menu.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Columns"
 msgstr "Колони"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "No default shipping zone"
-msgstr ""
+msgstr "Няма зона за доставка по подразбиране"
 
 #: src/lib/components/shared/rich-text-editor/rich-text-editor.tsx
 msgid "Failed to upload image"
@@ -4570,8 +4650,8 @@ msgid "in"
 msgstr "в"
 
 #: src/lib/components/shared/role-selector.tsx
-msgid "Search roles..."
-msgstr "Търсене на роли..."
+#~ msgid "Search roles..."
+#~ msgstr "Търсене на роли..."
 
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 #~ msgid "Successfully cancelled {fulfilled} jobs"
@@ -4579,7 +4659,7 @@ msgstr "Търсене на роли..."
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Checking the store setup…"
-msgstr ""
+msgstr "Проверка на настройката на магазина…"
 
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "None of the {CANDIDATE_POOL_SIZE} sampled variants are at or below {threshold}. Others may still be low."
@@ -4604,6 +4684,7 @@ msgstr "Обработка..."
 #~ msgstr "Намерени {totalItems} {0}"
 
 #: src/lib/components/date-range-picker.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Select date range"
 msgstr "Изберете период от време"
 
@@ -4611,6 +4692,7 @@ msgstr "Изберете период от време"
 #: src/app/routes/_authenticated/_orders/components/order-table.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "Product"
 msgstr "Продукт"
 
@@ -4642,7 +4724,7 @@ msgstr "Присвояване"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "This server cannot check the store setup."
-msgstr ""
+msgstr "Този сървър не може да провери настройката на магазина."
 
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 msgid "Successfully created seller"
@@ -4658,17 +4740,20 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
 msgid "Only roles you hold are shown."
-msgstr ""
+msgstr "Показват се само роли, които имате."
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "We couldn't load assets"
 msgstr ""
 
+#: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Try again"
 msgstr "Опитай отново"
 
@@ -4805,7 +4890,7 @@ msgstr "Грешка при преминаване към състояние"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Search index out of date"
-msgstr ""
+msgstr "Индексът за търсене не е актуален"
 
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Successfully created customer group"
@@ -4838,7 +4923,7 @@ msgstr "Неуспешно актуализиране на метода на д�
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Review tax rates"
-msgstr ""
+msgstr "Преглед на данъчните ставки"
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "{deleted, plural, one {Deleted {deleted} stock location} other {Deleted {deleted} stock locations}}"
@@ -4946,6 +5031,10 @@ msgstr ""
 #~ msgid "e.g. Size"
 #~ msgstr "напр. Размер"
 
+#: src/lib/providers/format-messages.ts
+msgid "More pages"
+msgstr "Още страници"
+
 #: src/app/routes/_authenticated/_payment-methods/components/payment-eligibility-checker-selector.tsx
 msgid "No checkers found"
 msgstr "Няма намерени проверки"
@@ -4989,6 +5078,10 @@ msgstr "Ново складово местоположение"
 #: src/lib/components/data-input/relation-selector.tsx
 msgid "Select item"
 msgstr "Изберете елемент"
+
+#: src/lib/providers/format-messages.ts
+msgid "Time"
+msgstr "Час"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "{shownCount} of {totalCount} channels"
@@ -5051,6 +5144,7 @@ msgid "Passwords do not match"
 msgstr "Паролите не съвпадат"
 
 #: src/lib/components/data-input/datetime-input.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Pick a date and time"
 msgstr "Изберете дата и час"
 
@@ -5188,8 +5282,8 @@ msgid "Retrying"
 msgstr ""
 
 #: src/lib/components/shared/currency-selector.tsx
-msgid "Search currencies..."
-msgstr "Търсене на валути..."
+#~ msgid "Search currencies..."
+#~ msgstr "Търсене на валути..."
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
@@ -5374,7 +5468,7 @@ msgstr "Адресът е създаден"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "This channel can take orders. These items are worth a look."
-msgstr ""
+msgstr "Този канал може да приема поръчки. Тези неща заслужават внимание."
 
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
 msgid "API key rotated successfully"
@@ -5412,7 +5506,7 @@ msgstr "Неуспешно анулиране на плащането"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "No setup gaps found."
-msgstr ""
+msgstr "Не са открити пропуски в настройката."
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Payment cancelled successfully"
@@ -5545,7 +5639,7 @@ msgstr "API key е създаден успешно"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Overlapping tax rates"
-msgstr ""
+msgstr "Припокриващи се данъчни ставки"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -5559,6 +5653,10 @@ msgstr "Зареждане на прегледа..."
 #: src/lib/components/shared/facet-value-selector.tsx
 msgid "Back to search"
 msgstr "Назад към търсенето"
+
+#: src/lib/providers/format-messages.ts
+msgid "Clear date range"
+msgstr "Изчистване на периода"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View duplicated successfully"
@@ -5594,8 +5692,10 @@ msgstr ""
 msgid "Countries"
 msgstr "Държави"
 
+#: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
 #: src/lib/components/login/forgot-password-form.tsx
 #: src/lib/components/login/reset-password-form.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Something went wrong"
 msgstr "Нещо се обърка"
 
@@ -5651,7 +5751,7 @@ msgstr "Имейл"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Add prices"
-msgstr ""
+msgstr "Добавяне на цени"
 
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 #: src/lib/components/data-table/add-filter-menu.tsx
@@ -5900,13 +6000,17 @@ msgstr "Плащането е приключено"
 msgid "orderState.Shipped"
 msgstr "Изпратена"
 
+#: src/lib/providers/format-messages.ts
+msgid "pagination"
+msgstr "Странициране"
+
 #: src/lib/components/shared/form-error-summary.tsx
 msgid "This cannot be saved until the following are fixed:"
 msgstr ""
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Fix these before this channel can take orders."
-msgstr ""
+msgstr "Поправете тези неща, преди този канал да може да приема поръчки."
 
 #: src/app/routes/_authenticated/_system/healthchecks.tsx
 #~ msgid "Monitored Resources"
@@ -6118,7 +6222,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "This channel is ready to take orders."
-msgstr ""
+msgstr "Този канал е готов да приема поръчки."
 
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 #: src/app/routes/_authenticated/_orders/components/order-table.tsx
@@ -6163,8 +6267,6 @@ msgid "This customer will belong to the default channel's customer base. To crea
 msgstr "Този клиент ще принадлежи към клиентската база на канала по подразбиране. За да създадете клиент за друг онлайн магазин, първо превключете към този канал."
 
 #: src/app/routes/_authenticated/_channels/channels.tsx
-#: src/lib/components/shared/assign-to-channel-dialog.tsx
-#: src/lib/components/shared/channel-selector.tsx
 msgid "Search channels..."
 msgstr "Търсене на канали..."
 
@@ -6223,7 +6325,7 @@ msgstr "Избери оператор"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "No stock location"
-msgstr ""
+msgstr "Няма складово местоположение"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -6280,8 +6382,9 @@ msgid "Search promotions..."
 msgstr "Търсене на промоции..."
 
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Select all on this page"
-msgstr ""
+msgstr "Избери всички на тази страница"
 
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
@@ -6296,6 +6399,7 @@ msgstr "Ротация на ключ"
 #~ msgstr "Тъмно"
 
 #: src/lib/components/ui/password-input.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Hide password"
 msgstr "Скриване на паролата"
 
@@ -6319,6 +6423,13 @@ msgstr "Нов продавач"
 #: src/lib/components/ui/state-views.tsx
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 #: src/lib/framework/dashboard-widget/widget-skeletons.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Loading…"
 msgstr "Зареждане…"
 
@@ -6393,7 +6504,7 @@ msgstr "Все още не са създадени глобални изглед
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Edit zone"
-msgstr ""
+msgstr "Редактиране на зоната"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "Failed to update role"
@@ -6464,7 +6575,7 @@ msgstr "Неуспешно актуализиране на стойността 
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Nothing to sell"
-msgstr ""
+msgstr "Няма нищо за продаване"
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Order fulfilled"
@@ -6642,7 +6753,7 @@ msgstr "Възстановявания на средства ({0})"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "No shipping method"
-msgstr ""
+msgstr "Няма метод за доставка"
 
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Last Executed"
@@ -6815,6 +6926,7 @@ msgid "Enabled"
 msgstr "Активирано"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Items per page"
 msgstr "Елементи на страница"
 
@@ -7031,7 +7143,7 @@ msgstr "{0, plural, one {Качен # ресурс} other {Качени # рес
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Default superadmin password"
-msgstr ""
+msgstr "Парола по подразбиране на суперадминистратора"
 
 #. placeholder {0}: selectedIds.length
 #: src/lib/components/data-input/product-multi-selector-input.tsx
@@ -7043,8 +7155,8 @@ msgid "All widgets are hidden. Use the \"Add widget\" button to add them back."
 msgstr "Всички уиджети са скрити. Използвайте бутона „Добави уиджет“, за да ги върнете."
 
 #: src/lib/components/shared/language-selector.tsx
-msgid "Search languages..."
-msgstr "Търсене на езици..."
+#~ msgid "Search languages..."
+#~ msgstr "Търсене на езици..."
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -7058,6 +7170,8 @@ msgstr "Неуспешно актуализиране на варианта"
 
 #: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Go to previous page"
 msgstr "Към предишната страница"
 
@@ -7109,6 +7223,7 @@ msgstr "Име на варианта"
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/lib/components/shared/configurable-operation-input.tsx
 #: src/lib/components/shared/configurable-operation-input.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Remove"
 msgstr "Премахнете"
 
@@ -7281,6 +7396,10 @@ msgstr "Токен"
 msgid "Fulfilling..."
 msgstr "Изпълнение..."
 
+#: src/lib/components/layout/language-dialog.tsx
+msgid "Select a locale"
+msgstr "Изберете регионални настройки"
+
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Search collections..."
 msgstr "Търсене на колекции..."
@@ -7403,6 +7522,7 @@ msgstr "Успешно актуализиран администратор"
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Clear filters"
 msgstr "Изчистване на филтрите"
 
@@ -7520,8 +7640,9 @@ msgid "Forgot password?"
 msgstr "Забравена парола?"
 
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Clear selection on this page"
-msgstr ""
+msgstr "Изчистване на избора на тази страница"
 
 #: src/app/routes/_authenticated/_orders/components/use-transition-order-to-state.tsx
 msgid "Transition to selected state"
@@ -7567,6 +7688,10 @@ msgstr ""
 msgid "Visible to customer"
 msgstr "Видимо за клиента"
 
+#: src/lib/providers/format-messages.ts
+msgid "Sidebar"
+msgstr "Странична лента"
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Successfully created option group"
@@ -7577,6 +7702,10 @@ msgstr "Успешно създадена група опции"
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
 msgid "Tax Rates"
 msgstr "Данъчни ставки"
+
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "{entityIdsLength, plural, one {Select channels to assign # item to} other {Select channels to assign # {entityType} to}}"
+msgstr "{entityIdsLength, plural, one {Изберете канали, към които да добавите # елемент} other {Изберете канали, към които да добавите: # ({entityType})}}"
 
 #: src/lib/components/data-input/slug-input.tsx
 msgid "Slug will be generated automatically..."
@@ -7594,6 +7723,10 @@ msgstr "Клиентът не е намерен"
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select {0}s"
 msgstr "Изберете {0}s"
+
+#: src/lib/providers/format-messages.ts
+msgid "{start}–{end} of {total}"
+msgstr "{start}–{end} от {total}"
 
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "New facet values to add:"
@@ -7774,6 +7907,10 @@ msgstr "Създайте първата си промоция"
 msgid "Defaults to the default language."
 msgstr ""
 
+#: src/lib/providers/format-messages.ts
+msgid "Loading date"
+msgstr "Зареждане на датата"
+
 #: src/lib/components/data-input/custom-field-list-input.tsx
 #: src/lib/components/data-input/custom-field-list-input.tsx
 msgid "Remove item"
@@ -7847,6 +7984,10 @@ msgstr "Имейл актуализацията е потвърдена"
 msgctxt "Vendure Platform plan name"
 msgid "Enterprise"
 msgstr ""
+
+#: src/lib/providers/format-messages.ts
+msgid "Toggle columns"
+msgstr "Показване/скриване на колони"
 
 #. placeholder {0}: field.value
 #. placeholder {0}: getItemName(item)
@@ -7969,13 +8110,14 @@ msgstr "Опитайте да изберете друг период от вре
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "{count, plural, one {# info} other {# info}}"
-msgstr ""
+msgstr "{count, plural, one {# бележка} other {# бележки}}"
 
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 msgid "Successfully created zone"
 msgstr "Успешно създадена зона"
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Value"
 msgstr "Стойност"
 
@@ -8106,6 +8248,10 @@ msgstr "Използвайте като адрес за доставка по п
 msgid "Edit slug manually"
 msgstr "Редактирайте slug ръчно"
 
+#: src/lib/providers/format-messages.ts
+msgid "Loading amount"
+msgstr "Зареждане на сумата"
+
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 msgid "Add filters to preview the collection contents."
 msgstr "Добавете филтри, за да прегледате съдържанието на колекцията."
@@ -8161,6 +8307,7 @@ msgstr "Преминете към най-горното ниво"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 #: src/lib/components/shared/channel-selector.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Clear"
 msgstr "Изчисти"
 
@@ -8248,6 +8395,7 @@ msgstr "Неуспешно премахване на атрибут от кан�
 #~ msgstr "Задайте връзка"
 
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Pagination"
 msgstr "Странициране"
 
@@ -8262,6 +8410,10 @@ msgstr "Търсене на данъчни категории..."
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload failed — invalid server response"
 msgstr ""
+
+#: src/lib/providers/format-messages.ts
+msgid "0 of 0"
+msgstr "0 от 0"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Edit image"
@@ -8315,6 +8467,7 @@ msgstr "Виж резултата"
 
 #: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/framework/page/detail-page-skeleton.tsx
 msgid "Rows per page"
 msgstr "Редове на страница"
 
@@ -8528,7 +8681,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Add products"
-msgstr ""
+msgstr "Добавяне на продукти"
 
 #: src/app/routes/_authenticated/_promotions/components/promotion-conditions-selector.tsx
 msgid "Available Conditions"
@@ -8538,10 +8691,9 @@ msgstr "Налични условия"
 #~ msgid "Active filters"
 #~ msgstr "Активни филтри"
 
-#: src/lib/components/data-table/data-table-active-filters-popover.tsx
-#: src/lib/components/data-table/data-table.tsx
-#~ msgid "Clear all"
-#~ msgstr "Изчисти всички"
+#: src/lib/providers/format-messages.ts
+msgid "Clear all"
+msgstr "Изчисти всички"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is greater than"
@@ -8553,7 +8705,10 @@ msgid "Underline"
 msgstr "Подчертан"
 
 #: src/lib/components/layout/command-palette.tsx
+#: src/lib/components/layout/language-dialog.tsx
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Close"
 msgstr "Затваряне"
 
@@ -8721,7 +8876,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "No default tax zone"
-msgstr ""
+msgstr "Няма данъчна зона по подразбиране"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/lib/components/shared/customer-selector.tsx
@@ -8740,6 +8895,7 @@ msgstr ""
 msgid "Private"
 msgstr "Частно"
 
+#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "Variant"

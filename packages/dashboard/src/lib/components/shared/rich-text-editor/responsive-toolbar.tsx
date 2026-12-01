@@ -30,6 +30,7 @@ import {
     DropdownMenuTrigger,
 } from '../../ui/dropdown-menu.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select.js';
+import { Separator } from '../../ui/separator.js';
 import { ImageDialog } from './image-dialog.js';
 import { TableGridPicker } from './table-grid-picker.js';
 import { ToolbarAction, ToolbarButton, formatShortcut } from './toolbar-button.js';
@@ -356,7 +357,7 @@ export function ResponsiveToolbar({ editor, disabled, onRequestLinkEdit }: Reado
                 const isGroupBoundary = index > 0 && item.group !== visibleItems[index - 1].group;
                 return (
                     <Fragment key={item.id}>
-                        {isGroupBoundary && <div className="mx-0.5 h-5 w-px shrink-0 bg-border" />}
+                        {isGroupBoundary && <Separator orientation="vertical" className="mx-0.5" />}
                         {item.renderVisible ? (
                             item.renderVisible()
                         ) : (

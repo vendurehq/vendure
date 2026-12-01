@@ -2,11 +2,10 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { useId } from 'react';
 import { Control, Controller, FieldValues, Path, useWatch } from 'react-hook-form';
 
-import { ChannelCodeLabel } from '@/vdb/components/shared/channel-code-label.js';
+import { ChannelCodeLabel, useChannelCodeLabel } from '@/vdb/components/shared/channel-code-label.js';
 import { Field, FieldDescription, FieldLabel } from '@/vdb/components/ui/field.js';
 import { defineStateEntries, StatusBadge } from '@/vdb/components/ui/status-badge.js';
 import { Switch } from '@/vdb/components/ui/switch.js';
-import { DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
 import { useChannel } from '@/vdb/hooks/use-channel.js';
 
 /**
@@ -44,8 +43,8 @@ export function ChannelAvailabilityBadge({
 }: Readonly<{ enabled: boolean; enabledInChannel: boolean }>) {
     const { t } = useLingui();
     const { activeChannel } = useChannel();
-    const channelName =
-        activeChannel?.code === DEFAULT_CHANNEL_CODE ? t`Default channel` : (activeChannel?.code ?? '');
+    const channelCodeLabel = useChannelCodeLabel();
+    const channelName = channelCodeLabel(activeChannel?.code) ?? '';
     const availability = getChannelAvailability(enabled, enabledInChannel);
     const label: Record<ChannelAvailability, string> = {
         enabled: t`Enabled`,

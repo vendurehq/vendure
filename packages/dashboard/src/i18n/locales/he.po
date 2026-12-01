@@ -23,6 +23,8 @@ msgid "Full Name"
 msgstr "שם מלא"
 
 #: src/lib/components/data-input/relation-selector.tsx
+#: src/lib/components/shared/multi-select.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Select items"
 msgstr "בחר פריטים"
 
@@ -49,6 +51,7 @@ msgstr "קוד מעקב"
 
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Select all rows"
 msgstr "בחר את כל השורות"
 
@@ -107,7 +110,7 @@ msgstr "ערוך קישור"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Set up payments"
-msgstr ""
+msgstr "הגדרת תשלומים"
 
 #: src/app/routes/_authenticated/_orders/components/draft-order-status.tsx
 msgid "Add at least one item to the order"
@@ -168,6 +171,10 @@ msgstr ""
 #: src/app/common/delete-bulk-action.tsx
 #~ msgid "Are you sure you want to delete {0} {entityName}?"
 #~ msgstr "האם אתה בטוח שברצונך למחוק {0} {entityName}?"
+
+#: src/lib/providers/format-messages.ts
+msgid "Displays the mobile sidebar."
+msgstr "מציג את הסרגל הצדדי בנייד."
 
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 #~ msgid "Global out of stock threshold"
@@ -244,7 +251,7 @@ msgstr "הוסף עוד ({0} נבחרו)"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Missing prices"
-msgstr ""
+msgstr "מחירים חסרים"
 
 #: src/lib/components/layout/command-palette.tsx
 msgid "Search (command palette)"
@@ -285,11 +292,11 @@ msgstr "כאשר זה מופעל, המחירים שהוזנו בקטלוג המ�
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "No payment method"
-msgstr ""
+msgstr "אין אמצעי תשלום"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Zone without countries"
-msgstr ""
+msgstr "אזור ללא מדינות"
 
 #: src/app/routes/_authenticated/_products/components/create-product-variants-dialog.tsx
 #~ msgid "Create variants for your product"
@@ -478,6 +485,10 @@ msgstr "לא"
 msgid "Successfully updated product variant"
 msgstr "גרסת המוצר עודכנה בהצלחה"
 
+#: src/lib/providers/format-messages.ts
+msgid "Open row actions"
+msgstr "פתח פעולות שורה"
+
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Upload images, videos, or files to start building your asset library."
 msgstr ""
@@ -488,7 +499,7 @@ msgstr "מחיקת {failed} {entityName} נכשלה: {allErrors}"
 
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Filter by {columnName}"
-msgstr ""
+msgstr "סינון לפי {columnName}"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Successfully updated product"
@@ -595,6 +606,7 @@ msgid "{cancellableCount, plural, one {Cancel {cancellableCount} job?} other {Ca
 msgstr ""
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
+#: src/lib/providers/format-messages.ts
 msgid "More"
 msgstr "עוד"
 
@@ -609,7 +621,7 @@ msgstr "7 הימים האחרונים"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Fix it"
-msgstr ""
+msgstr "תקן"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
@@ -653,8 +665,9 @@ msgid "Create \"{0}\""
 msgstr "צור \"{0}\""
 
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
 msgid "{count} filters"
-msgstr ""
+msgstr "{count} מסננים"
 
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Could not load orders"
@@ -672,9 +685,17 @@ msgstr "בחר את שפת התצוגה המועדפת ואת הגדרות הא�
 #~ msgid "← Back"
 #~ msgstr ""
 
+#: src/lib/providers/format-messages.ts
+msgid "Clear date and time"
+msgstr "נקה תאריך ושעה"
+
 #: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
 msgid "Successfully removed {successCount} option groups from channel"
 msgstr "{successCount} קבוצות אפשרויות הוסרו בהצלחה מהערוץ"
+
+#: src/lib/providers/format-messages.ts
+msgid "breadcrumb"
+msgstr "פירורי לחם"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "Shipping method is not eligible for this order"
@@ -747,7 +768,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Set tax zone"
-msgstr ""
+msgstr "הגדרת אזור מס"
 
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "We couldn't load the stock levels"
@@ -782,13 +803,15 @@ msgstr ""
 
 #: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Go to next page"
 msgstr "עבור לעמוד הבא"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Add role"
-msgstr ""
+msgstr "הוסף תפקיד"
 
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
 msgid "Remove link"
@@ -833,7 +856,7 @@ msgstr "ההזמנה עודכנה בהצלחה"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Add stock location"
-msgstr ""
+msgstr "הוספת מיקום מלאי"
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Inherit filters"
@@ -854,7 +877,11 @@ msgstr "חפש אמצעי תשלום..."
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Rebuild index"
-msgstr ""
+msgstr "בניית האינדקס מחדש"
+
+#: src/lib/providers/format-messages.ts
+msgid "{count} more"
+msgstr "{count} נוספים"
 
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
 msgid "Edit option group {name}"
@@ -1140,6 +1167,8 @@ msgstr "הנתונים שהועברו למשימה"
 #: src/lib/components/data-display/identifier.tsx
 #: src/lib/components/shared/copyable-text.tsx
 #: src/lib/framework/layout-engine/page-layout.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Copied"
 msgstr "הועתק"
 
@@ -1183,6 +1212,10 @@ msgstr ""
 msgid "Name"
 msgstr "שם"
 
+#: src/lib/providers/format-messages.ts
+msgid "Select row {row}"
+msgstr "בחר שורה {row}"
+
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
@@ -1216,7 +1249,7 @@ msgstr "האם אתה בטוח שברצונך למחוק הזמנת טיוטה �
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Store setup"
-msgstr ""
+msgstr "הגדרת החנות"
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Fulfillment created"
@@ -1236,6 +1269,7 @@ msgid "Dimensions"
 msgstr "ממדים"
 
 #: src/lib/components/ui/password-input.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Show password"
 msgstr "הצג סיסמה"
 
@@ -1304,6 +1338,7 @@ msgstr "מפתח"
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/lib/components/data-table/data-table-bulk-action-item.tsx
 #: src/lib/components/shared/navigation-confirmation.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Confirm"
 msgstr "אשר"
 
@@ -1311,6 +1346,10 @@ msgstr "אשר"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to complete draft order: {0}"
 msgstr "השלמת הזמנת הטיוטה נכשלה: {0}"
+
+#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+msgid "{entityIdsLength, plural, one {Add or remove facet values for # variant} other {Add or remove facet values for # variants}}"
+msgstr "{entityIdsLength, plural, one {הוספה או הסרה של ערכי מאפיינים לגרסה אחת} two {הוספה או הסרה של ערכי מאפיינים ל-# גרסאות} other {הוספה או הסרה של ערכי מאפיינים ל-# גרסאות}}"
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Failed to create collection"
@@ -1328,6 +1367,10 @@ msgstr ""
 msgid "Failed to create product"
 msgstr "יצירת המוצר נכשלה"
 
+#: src/lib/components/layout/nav-main.tsx
+msgid "Administration"
+msgstr "ניהול"
+
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -1336,7 +1379,7 @@ msgstr "לקוח"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Unknown tax-inclusive rate"
-msgstr ""
+msgstr "שיעור כולל מס לא ידוע"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Metadata returned by the payment handler."
@@ -1407,10 +1450,9 @@ msgstr "הוסף ווידג'ט"
 msgid "Custom"
 msgstr ""
 
-#. placeholder {0}: entityIds.length
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
-msgid "Add or remove facet values for {0} {entityType}"
-msgstr "הוסף או הסר ערכי מאפיינים עבור {0} {entityType}"
+#~ msgid "Add or remove facet values for {0} {entityType}"
+#~ msgstr "הוסף או הסר ערכי מאפיינים עבור {0} {entityType}"
 
 #: src/app/routes/_authenticated/_facets/components/facet-values-sheet.tsx
 msgid "These are the facet values for the <0>{facetName}</0> facet."
@@ -1427,7 +1469,7 @@ msgstr ""
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Set up shipping"
-msgstr ""
+msgstr "הגדרת משלוחים"
 
 #: src/lib/components/shared/entity-assets.tsx
 msgid "No assets"
@@ -1490,6 +1532,7 @@ msgid "Shipping address changed"
 msgstr "כתובת המשלוח השתנתה"
 
 #: src/lib/components/data-table/data-table-column-header.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Sort by {display}"
 msgstr "מיין לפי {display}"
 
@@ -1555,7 +1598,7 @@ msgstr "בחר מה לעשות במלאי שנותר"
 #: src/lib/components/layout/command-palette.tsx
 #: src/lib/components/layout/nav-main.tsx
 msgid "Search"
-msgstr ""
+msgstr "חיפוש"
 
 #: src/lib/components/data-table/data-table-settings-menu.tsx
 #: src/lib/components/data-table/data-table-settings-menu.tsx
@@ -1564,7 +1607,7 @@ msgstr "הגדרות טבלה"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Unknown tax country"
-msgstr ""
+msgstr "מדינת מס לא ידועה"
 
 #: src/lib/components/layout/nav-user.tsx
 #~ msgid "Explore Platform & Cloud"
@@ -1652,8 +1695,9 @@ msgid "When enabled, a promotion is available in the shop"
 msgstr "כאשר מופעל, המבצע זמין בחנות"
 
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Remove {label} filter"
-msgstr ""
+msgstr "הסר מסנן {label}"
 
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 msgid "Go to the pages of all selected jobs first"
@@ -1698,6 +1742,10 @@ msgstr "חפש {name}..."
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Edit asset"
 msgstr "ערוך קובץ"
+
+#: src/lib/providers/format-messages.ts
+msgid "Open options"
+msgstr "פתח אפשרויות"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Cancel payment"
@@ -1744,6 +1792,9 @@ msgstr "חיפוש מאפיינים..."
 #: src/lib/components/data-input/relation-selector.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/shared/facet-value-selector.tsx
+#: src/lib/components/shared/multi-select.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "No results found"
 msgstr "לא נמצאו תוצאות"
 
@@ -1826,7 +1877,7 @@ msgstr "סה\"כ החזר:"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Missing tax rate"
-msgstr ""
+msgstr "שיעור מס חסר"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
@@ -1861,6 +1912,10 @@ msgstr ""
 #: src/lib/components/shared/country-selector.tsx
 msgid "No countries found"
 msgstr "לא נמצאו מדינות"
+
+#: src/lib/providers/format-messages.ts
+msgid "Toggle sidebar"
+msgstr "הצג או הסתר סרגל צדדי"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -2010,7 +2065,7 @@ msgstr "שפות ערוץ"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "{count, plural, one {# error} other {# errors}}"
-msgstr ""
+msgstr "{count, plural, one {שגיאה אחת} two {שתי שגיאות} other {# שגיאות}}"
 
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
@@ -2109,7 +2164,7 @@ msgstr "מחיקת המלאי שנותר"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Store setup issue"
-msgstr ""
+msgstr "בעיה בהגדרת החנות"
 
 #: src/lib/components/data-input/datetime-input.tsx
 #~ msgid "Now"
@@ -2232,7 +2287,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "No shipping for a zone"
-msgstr ""
+msgstr "אין משלוח לאחד האזורים"
 
 #: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
 msgid "Read"
@@ -2371,6 +2426,10 @@ msgstr ""
 msgid "New product option"
 msgstr "אפשרות מוצר חדשה"
 
+#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+msgid "{entityIdsLength, plural, one {Add or remove facet values for # product} other {Add or remove facet values for # products}}"
+msgstr "{entityIdsLength, plural, one {הוספה או הסרה של ערכי מאפיינים למוצר אחד} two {הוספה או הסרה של ערכי מאפיינים ל-# מוצרים} other {הוספה או הסרה של ערכי מאפיינים ל-# מוצרים}}"
+
 #. placeholder {0}: conflict.name
 #. placeholder {1}: conflict.sku
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -2418,6 +2477,7 @@ msgstr "הוסף טבלה של {row} על {col}"
 #: src/lib/components/shared/navigation-confirmation.tsx
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Cancel"
 msgstr "ביטול"
 
@@ -2425,6 +2485,10 @@ msgstr "ביטול"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to update order custom fields: {0}"
 msgstr "עדכון השדות המותאמים אישית של ההזמנה נכשל: {0}"
+
+#: src/lib/providers/format-messages.ts
+msgid "Previous"
+msgstr "הקודם"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
@@ -2590,6 +2654,10 @@ msgstr "חיפוש קבוצות לקוחות..."
 msgid "Refund required"
 msgstr "נדרש החזר"
 
+#: src/lib/providers/format-messages.ts
+msgid "{label} marked. Press Backspace again to remove it."
+msgstr "{label} סומן. הקש שוב על Backspace כדי להסיר אותו."
+
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
@@ -2621,7 +2689,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "A check could not run"
-msgstr ""
+msgstr "לא ניתן היה להריץ בדיקה"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "A reason for the refund is required"
@@ -2739,6 +2807,10 @@ msgstr ""
 msgid "Filter by collection name"
 msgstr "סנן לפי שם אוסף"
 
+#: src/lib/components/shared/channel-chip.tsx
+msgid "Remove {channelName} from {channelToken}"
+msgstr "הסר את {channelName} מ-{channelToken}"
+
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Note added"
@@ -2765,6 +2837,7 @@ msgstr "שכפל"
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/shared/customer-group-selector.tsx
+#: src/lib/providers/format-messages.ts
 msgid "No results"
 msgstr "אין תוצאות"
 
@@ -3501,7 +3574,7 @@ msgstr "פריטים שנבחרו"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Set shipping zone"
-msgstr ""
+msgstr "הגדרת אזור משלוח"
 
 #: src/app/routes/_authenticated/_facets/facets.tsx
 msgid "Values"
@@ -3581,7 +3654,7 @@ msgstr ""
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Role"
-msgstr ""
+msgstr "תפקיד"
 
 #: src/lib/components/data-table/filters/data-table-enum-filter.tsx
 #: src/lib/components/data-table/human-readable-operator.tsx
@@ -3590,7 +3663,7 @@ msgstr "ריק"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "{count, plural, one {# warning} other {# warnings}}"
-msgstr ""
+msgstr "{count, plural, one {אזהרה אחת} two {שתי אזהרות} other {# אזהרות}}"
 
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-sheet.tsx
 msgid "These are the customers in the <0>{customerGroupName}</0> customer group."
@@ -3602,10 +3675,7 @@ msgstr "אלה הלקוחות בקבוצת הלקוחות <0>{customerGroupName}
 msgid "Manage global views"
 msgstr "נהל תצוגות גלובליות"
 
-#: src/app/routes/_authenticated/_administrators/components/effective-permissions-panel.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/components/layout/channel-switcher.tsx
-#: src/lib/components/shared/channel-availability.tsx
 #: src/lib/components/shared/channel-code-label.tsx
 msgid "Default channel"
 msgstr "ערוץ ברירת מחדל"
@@ -3678,7 +3748,7 @@ msgstr "הערוץ נוצר בהצלחה"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Change password"
-msgstr ""
+msgstr "שינוי סיסמה"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Successfully updated customer"
@@ -3698,7 +3768,7 @@ msgstr "מחק תצוגה"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Tax country outside the default zone"
-msgstr ""
+msgstr "מדינת המס מחוץ לאזור ברירת המחדל"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "Failed to assign {entityIdsLength} {entityType} to the selected channels"
@@ -3831,10 +3901,9 @@ msgstr "מוצרים מובילים"
 msgid "All types"
 msgstr "כל הסוגים"
 
-#. placeholder {0}: entityIds.length
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "Select channels to assign {0} {entityType} to"
-msgstr ""
+#~ msgid "Select channels to assign {0} {entityType} to"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Collapse"
@@ -3872,6 +3941,8 @@ msgstr "ערוץ"
 
 #: src/lib/components/data-display/identifier.tsx
 #: src/lib/components/shared/copyable-text.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Copy"
 msgstr "העתק"
 
@@ -3935,8 +4006,9 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 #: src/lib/components/data-input/relation-selector.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Remove {name}"
-msgstr ""
+msgstr "הסר את {name}"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -3985,6 +4057,10 @@ msgstr ""
 msgid "Delete table"
 msgstr ""
 
+#: src/lib/providers/format-messages.ts
+msgid "Loading time"
+msgstr "טוען שעה"
+
 #: src/lib/components/layout/nav-user.tsx
 msgctxt "theme"
 msgid "System"
@@ -4025,6 +4101,10 @@ msgstr "העתק לאישי"
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund total exceeds maximum refundable amount of {0}"
 msgstr "סך ההחזר עולה על הסכום המקסימלי להחזר של {0}"
+
+#: src/lib/providers/format-messages.ts
+msgid "Next"
+msgstr "הבא"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Delete Global View"
@@ -4153,7 +4233,7 @@ msgstr "דריסה"
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Edit channel"
-msgstr ""
+msgstr "עריכת ערוץ"
 
 #: src/lib/components/shared/alerts.tsx
 #~ msgid "Notifications"
@@ -4161,7 +4241,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "+{hiddenCount} more"
-msgstr ""
+msgstr "+{hiddenCount} נוספים"
 
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #~ msgid "Transaction ID is required"
@@ -4236,7 +4316,7 @@ msgstr ""
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Add tax rate"
-msgstr ""
+msgstr "הוספת שיעור מס"
 
 #: src/lib/components/layout/nav-user.tsx
 msgctxt "theme"
@@ -4286,12 +4366,11 @@ msgid "Select value"
 msgstr "בחר ערך"
 
 #. placeholder {0}: action.label
-#. placeholder {0}: entityType === 'products' ? 'Product' : 'Variant'
 #. placeholder {0}: entry.type.replace(/_/g, ' ').toLowerCase()
+#. placeholder {0}: mode === 'product' ? 'Search and select products from the catalog' : 'Search and select product variants from the catalog'
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 #: src/app/routes/_authenticated/_orders/components/state-transition-control.tsx
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "{0}"
@@ -4391,12 +4470,13 @@ msgid "Request a new link"
 msgstr "בקש קישור חדש"
 
 #: src/lib/components/data-table/data-table-settings-menu.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Columns"
 msgstr "עמודות"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "No default shipping zone"
-msgstr ""
+msgstr "אין אזור משלוח כברירת מחדל"
 
 #: src/lib/components/shared/rich-text-editor/rich-text-editor.tsx
 msgid "Failed to upload image"
@@ -4550,8 +4630,8 @@ msgid "in"
 msgstr "ב"
 
 #: src/lib/components/shared/role-selector.tsx
-msgid "Search roles..."
-msgstr "חפש תפקידים..."
+#~ msgid "Search roles..."
+#~ msgstr "חפש תפקידים..."
 
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 #~ msgid "Successfully cancelled {fulfilled} jobs"
@@ -4559,7 +4639,7 @@ msgstr "חפש תפקידים..."
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Checking the store setup…"
-msgstr ""
+msgstr "בודק את הגדרת החנות…"
 
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "None of the {CANDIDATE_POOL_SIZE} sampled variants are at or below {threshold}. Others may still be low."
@@ -4584,6 +4664,7 @@ msgstr "מעבד..."
 #~ msgstr "נמצאו {totalItems} {0}"
 
 #: src/lib/components/date-range-picker.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Select date range"
 msgstr "בחר טווח תאריכים"
 
@@ -4591,6 +4672,7 @@ msgstr "בחר טווח תאריכים"
 #: src/app/routes/_authenticated/_orders/components/order-table.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "Product"
 msgstr "מוצר"
 
@@ -4622,7 +4704,7 @@ msgstr "הקצה"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "This server cannot check the store setup."
-msgstr ""
+msgstr "שרת זה אינו יכול לבדוק את הגדרת החנות."
 
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 msgid "Successfully created seller"
@@ -4638,17 +4720,20 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
 msgid "Only roles you hold are shown."
-msgstr ""
+msgstr "מוצגים רק תפקידים שיש לך."
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "We couldn't load assets"
 msgstr ""
 
+#: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Try again"
 msgstr "נסה שוב"
 
@@ -4785,7 +4870,7 @@ msgstr "שגיאה במעבר למצב"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Search index out of date"
-msgstr ""
+msgstr "אינדקס החיפוש אינו מעודכן"
 
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Successfully created customer group"
@@ -4818,7 +4903,7 @@ msgstr "עדכון שיטת משלוח נכשל"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Review tax rates"
-msgstr ""
+msgstr "סקירת שיעורי המס"
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "{deleted, plural, one {Deleted {deleted} stock location} other {Deleted {deleted} stock locations}}"
@@ -4926,6 +5011,10 @@ msgstr ""
 #~ msgid "e.g. Size"
 #~ msgstr "לדוגמה גודל"
 
+#: src/lib/providers/format-messages.ts
+msgid "More pages"
+msgstr "עמודים נוספים"
+
 #: src/app/routes/_authenticated/_payment-methods/components/payment-eligibility-checker-selector.tsx
 msgid "No checkers found"
 msgstr "לא נמצאו בודקים"
@@ -4969,6 +5058,10 @@ msgstr "מיקום מלאי חדש"
 #: src/lib/components/data-input/relation-selector.tsx
 msgid "Select item"
 msgstr "בחר פריט"
+
+#: src/lib/providers/format-messages.ts
+msgid "Time"
+msgstr "שעה"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "{shownCount} of {totalCount} channels"
@@ -5031,6 +5124,7 @@ msgid "Passwords do not match"
 msgstr "הסיסמאות אינן תואמות"
 
 #: src/lib/components/data-input/datetime-input.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Pick a date and time"
 msgstr "בחר תאריך ושעה"
 
@@ -5168,8 +5262,8 @@ msgid "Retrying"
 msgstr ""
 
 #: src/lib/components/shared/currency-selector.tsx
-msgid "Search currencies..."
-msgstr "חפש מטבעות..."
+#~ msgid "Search currencies..."
+#~ msgstr "חפש מטבעות..."
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
@@ -5354,7 +5448,7 @@ msgstr "הכתובת נוצרה"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "This channel can take orders. These items are worth a look."
-msgstr ""
+msgstr "ערוץ זה יכול לקבל הזמנות. כדאי לבדוק את הפריטים האלה."
 
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
 msgid "API key rotated successfully"
@@ -5392,7 +5486,7 @@ msgstr "ביטול התשלום נכשל"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "No setup gaps found."
-msgstr ""
+msgstr "לא נמצאו פערים בהגדרה."
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Payment cancelled successfully"
@@ -5525,7 +5619,7 @@ msgstr "מפתח ה-API נוצר בהצלחה"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Overlapping tax rates"
-msgstr ""
+msgstr "שיעורי מס חופפים"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -5539,6 +5633,10 @@ msgstr "טוען תצוגה מקדימה..."
 #: src/lib/components/shared/facet-value-selector.tsx
 msgid "Back to search"
 msgstr "חזרה לחיפוש"
+
+#: src/lib/providers/format-messages.ts
+msgid "Clear date range"
+msgstr "נקה טווח תאריכים"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View duplicated successfully"
@@ -5574,8 +5672,10 @@ msgstr ""
 msgid "Countries"
 msgstr "מדינות"
 
+#: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
 #: src/lib/components/login/forgot-password-form.tsx
 #: src/lib/components/login/reset-password-form.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Something went wrong"
 msgstr "משהו השתבש"
 
@@ -5631,7 +5731,7 @@ msgstr "דוא״ל"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Add prices"
-msgstr ""
+msgstr "הוספת מחירים"
 
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 #: src/lib/components/data-table/add-filter-menu.tsx
@@ -5880,13 +5980,17 @@ msgstr "התשלום סולק"
 msgid "orderState.Shipped"
 msgstr "נשלח"
 
+#: src/lib/providers/format-messages.ts
+msgid "pagination"
+msgstr "עימוד"
+
 #: src/lib/components/shared/form-error-summary.tsx
 msgid "This cannot be saved until the following are fixed:"
 msgstr ""
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Fix these before this channel can take orders."
-msgstr ""
+msgstr "תקן את הפריטים האלה כדי שערוץ זה יוכל לקבל הזמנות."
 
 #: src/app/routes/_authenticated/_system/healthchecks.tsx
 #~ msgid "Monitored Resources"
@@ -6095,7 +6199,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "This channel is ready to take orders."
-msgstr ""
+msgstr "ערוץ זה מוכן לקבל הזמנות."
 
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 #: src/app/routes/_authenticated/_orders/components/order-table.tsx
@@ -6140,8 +6244,6 @@ msgid "This customer will belong to the default channel's customer base. To crea
 msgstr "לקוח זה ישתייך למאגר הלקוחות של ערוץ ברירת המחדל. כדי ליצור לקוח עבור חנות אחרת, עברו תחילה לערוץ זה."
 
 #: src/app/routes/_authenticated/_channels/channels.tsx
-#: src/lib/components/shared/assign-to-channel-dialog.tsx
-#: src/lib/components/shared/channel-selector.tsx
 msgid "Search channels..."
 msgstr "חפש ערוצים..."
 
@@ -6200,7 +6302,7 @@ msgstr "בחר אופרטור"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "No stock location"
-msgstr ""
+msgstr "אין מיקום מלאי"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -6257,8 +6359,9 @@ msgid "Search promotions..."
 msgstr "חיפוש מבצעים..."
 
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Select all on this page"
-msgstr ""
+msgstr "בחר הכל בעמוד זה"
 
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
@@ -6270,6 +6373,7 @@ msgstr "סיבוב מפתח"
 #~ msgstr "יצירת גרסאות המוצר נכשלה"
 
 #: src/lib/components/ui/password-input.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Hide password"
 msgstr "הסתר סיסמה"
 
@@ -6293,6 +6397,13 @@ msgstr "מוכר חדש"
 #: src/lib/components/ui/state-views.tsx
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 #: src/lib/framework/dashboard-widget/widget-skeletons.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Loading…"
 msgstr "טוען…"
 
@@ -6367,7 +6478,7 @@ msgstr "עדיין לא נוצרו תצוגות גלובליות."
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Edit zone"
-msgstr ""
+msgstr "עריכת אזור"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "Failed to update role"
@@ -6438,7 +6549,7 @@ msgstr "עדכון ערך המאפיין נכשל"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Nothing to sell"
-msgstr ""
+msgstr "אין מה למכור"
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Order fulfilled"
@@ -6616,7 +6727,7 @@ msgstr "החזרים ({0})"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "No shipping method"
-msgstr ""
+msgstr "אין שיטת משלוח"
 
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Last Executed"
@@ -6786,6 +6897,7 @@ msgid "Enabled"
 msgstr "מופעל"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Items per page"
 msgstr "פריטים בעמוד"
 
@@ -7002,7 +7114,7 @@ msgstr "{0, plural, one {קובץ אחד הועלה} other {# קבצים הוע�
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Default superadmin password"
-msgstr ""
+msgstr "סיסמת ברירת המחדל של מנהל-העל"
 
 #. placeholder {0}: selectedIds.length
 #: src/lib/components/data-input/product-multi-selector-input.tsx
@@ -7014,8 +7126,8 @@ msgid "All widgets are hidden. Use the \"Add widget\" button to add them back."
 msgstr "כל הווידג'טים מוסתרים. השתמש בכפתור \"הוסף ווידג'ט\" כדי להחזיר אותם."
 
 #: src/lib/components/shared/language-selector.tsx
-msgid "Search languages..."
-msgstr "חפש שפות..."
+#~ msgid "Search languages..."
+#~ msgstr "חפש שפות..."
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -7029,6 +7141,8 @@ msgstr "עדכון הווריאנט נכשל"
 
 #: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Go to previous page"
 msgstr "עבור לעמוד הקודם"
 
@@ -7080,6 +7194,7 @@ msgstr "שם הגרסה"
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/lib/components/shared/configurable-operation-input.tsx
 #: src/lib/components/shared/configurable-operation-input.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Remove"
 msgstr "הסר"
 
@@ -7252,6 +7367,10 @@ msgstr "טוקן"
 msgid "Fulfilling..."
 msgstr "ממלא..."
 
+#: src/lib/components/layout/language-dialog.tsx
+msgid "Select a locale"
+msgstr "בחר הגדרות אזוריות"
+
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Search collections..."
 msgstr "חיפוש אוספים..."
@@ -7374,6 +7493,7 @@ msgstr "מנהל עודכן בהצלחה"
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Clear filters"
 msgstr "נקה מסננים"
 
@@ -7491,8 +7611,9 @@ msgid "Forgot password?"
 msgstr "שכחת סיסמה?"
 
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Clear selection on this page"
-msgstr ""
+msgstr "נקה את הבחירה בעמוד זה"
 
 #: src/app/routes/_authenticated/_orders/components/use-transition-order-to-state.tsx
 msgid "Transition to selected state"
@@ -7535,6 +7656,10 @@ msgstr ""
 msgid "Visible to customer"
 msgstr "גלוי ללקוח"
 
+#: src/lib/providers/format-messages.ts
+msgid "Sidebar"
+msgstr "סרגל צדדי"
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Successfully created option group"
@@ -7545,6 +7670,10 @@ msgstr "קבוצת האפשרויות נוצרה בהצלחה"
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
 msgid "Tax Rates"
 msgstr "שיעורי מס"
+
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "{entityIdsLength, plural, one {Select channels to assign # item to} other {Select channels to assign # {entityType} to}}"
+msgstr "{entityIdsLength, plural, one {בחר ערוצים לשיוך פריט אחד} two {בחר ערוצים לשיוך # {entityType}} other {בחר ערוצים לשיוך # {entityType}}}"
 
 #: src/lib/components/data-input/slug-input.tsx
 msgid "Slug will be generated automatically..."
@@ -7562,6 +7691,10 @@ msgstr "הלקוח לא נמצא"
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select {0}s"
 msgstr "בחר {0}"
+
+#: src/lib/providers/format-messages.ts
+msgid "{start}–{end} of {total}"
+msgstr "{start}–{end} מתוך {total}"
 
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "New facet values to add:"
@@ -7742,6 +7875,10 @@ msgstr "צור את המבצע הראשון שלך"
 msgid "Defaults to the default language."
 msgstr ""
 
+#: src/lib/providers/format-messages.ts
+msgid "Loading date"
+msgstr "טוען תאריך"
+
 #: src/lib/components/data-input/custom-field-list-input.tsx
 #: src/lib/components/data-input/custom-field-list-input.tsx
 msgid "Remove item"
@@ -7815,6 +7952,10 @@ msgstr "עדכון הדוא\"ל אומת"
 msgctxt "Vendure Platform plan name"
 msgid "Enterprise"
 msgstr ""
+
+#: src/lib/providers/format-messages.ts
+msgid "Toggle columns"
+msgstr "הצג או הסתר עמודות"
 
 #. placeholder {0}: field.value
 #. placeholder {0}: getItemName(item)
@@ -7937,13 +8078,14 @@ msgstr "נסה לבחור טווח תאריכים אחר."
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "{count, plural, one {# info} other {# info}}"
-msgstr ""
+msgstr "{count, plural, one {הודעה אחת} two {שתי הודעות} other {# הודעות}}"
 
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 msgid "Successfully created zone"
 msgstr "האזור נוצר בהצלחה"
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Value"
 msgstr "ערך"
 
@@ -8074,6 +8216,10 @@ msgstr "השתמש ככתובת משלוח ברירת מחדל"
 msgid "Edit slug manually"
 msgstr "ערוך slug באופן ידני"
 
+#: src/lib/providers/format-messages.ts
+msgid "Loading amount"
+msgstr "טוען סכום"
+
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 msgid "Add filters to preview the collection contents."
 msgstr "הוסף מסננים לתצוגה מקדימה של תכני האוסף."
@@ -8129,6 +8275,7 @@ msgstr "העבר לרמה העליונה"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 #: src/lib/components/shared/channel-selector.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Clear"
 msgstr "נקה"
 
@@ -8216,6 +8363,7 @@ msgstr "הסרת המאפיין מהערוץ נכשלה: {message}"
 #~ msgstr "הגדר קישור"
 
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Pagination"
 msgstr "עימוד"
 
@@ -8230,6 +8378,10 @@ msgstr "חיפוש קטגוריות מס..."
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload failed — invalid server response"
 msgstr ""
+
+#: src/lib/providers/format-messages.ts
+msgid "0 of 0"
+msgstr "0 מתוך 0"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Edit image"
@@ -8283,6 +8435,7 @@ msgstr "צפה בתוצאה"
 
 #: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/framework/page/detail-page-skeleton.tsx
 msgid "Rows per page"
 msgstr "שורות בעמוד"
 
@@ -8491,7 +8644,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Add products"
-msgstr ""
+msgstr "הוספת מוצרים"
 
 #: src/app/routes/_authenticated/_promotions/components/promotion-conditions-selector.tsx
 msgid "Available Conditions"
@@ -8501,10 +8654,9 @@ msgstr "תנאים זמינים"
 #~ msgid "Active filters"
 #~ msgstr "מסננים פעילים"
 
-#: src/lib/components/data-table/data-table-active-filters-popover.tsx
-#: src/lib/components/data-table/data-table.tsx
-#~ msgid "Clear all"
-#~ msgstr "נקה הכל"
+#: src/lib/providers/format-messages.ts
+msgid "Clear all"
+msgstr "נקה הכל"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is greater than"
@@ -8516,7 +8668,10 @@ msgid "Underline"
 msgstr "קו תחתון"
 
 #: src/lib/components/layout/command-palette.tsx
+#: src/lib/components/layout/language-dialog.tsx
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Close"
 msgstr "סגירה"
 
@@ -8684,7 +8839,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "No default tax zone"
-msgstr ""
+msgstr "אין אזור מס כברירת מחדל"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/lib/components/shared/customer-selector.tsx
@@ -8703,6 +8858,7 @@ msgstr ""
 msgid "Private"
 msgstr "פרטי"
 
+#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "Variant"

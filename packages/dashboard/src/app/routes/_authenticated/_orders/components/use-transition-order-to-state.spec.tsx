@@ -1,0 +1,148 @@
+import { setupI18n } from '@lingui/core';
+import { I18nProvider } from '@lingui/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act } from 'react';
+import { createRoot, Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { ManuallySelectNextState, useTransitionOrderToState } from './use-transition-order-to-state.js';
+
+const mocks = vi.hoisted(() => ({ transition: vi.fn() }));
+
+vi.mock('@/vdb/graphql/api.js', () => ({
+    api: {
+        query: () => Promise.resolve({ order: { history: { items: [] } } }),
+        mutate: () => mocks.transition,
+    },
+}));
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const i18n = setupI18n({ locale: 'en', messages: { en: {} } });
+const queryClient = new QueryClient();
+
+// jsdom has no `CSS.escape`, which the Select calls to place its popup.
+vi.stubGlobal('CSS', { escape: (value: string) => value });
+
+// Renders the dialog the way the order modify page does. `revision` stands for any change
+// that renders the page again, such as a refetch of the order.
+function OrderPage({ revision }: { revision: number }) {
+    const { selectNextState, nextStateDialogProps } = useTransitionOrderToState('1');
+    return (
+        <>
+            <button type="button" data-testid="open" onClick={() => selectNextState({})}>
+                {revision}
+            </button>
+            <ManuallySelectNextState
+                {...nextStateDialogProps}
+                availableStates={['PaymentSettled', 'Shipped']}
+            />
+        </>
+    );
+}
+
+let container: HTMLDivElement;
+let root: Root;
+
+beforeEach(() => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+});
+
+afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+    queryClient.clear();
+    vi.restoreAllMocks();
+});
+
+async function renderPage(revision = 0) {
+    await act(async () => {
+        root.render(
+            <I18nProvider i18n={i18n}>
+                <QueryClientProvider client={queryClient}>
+                    <OrderPage revision={revision} />
+                </QueryClientProvider>
+            </I18nProvider>,
+        );
+    });
+}
+
+async function click(selector: string, text?: string) {
+    const element = Array.from(document.querySelectorAll<HTMLElement>(selector)).find(
+        candidate => !text || candidate.textContent === text,
+    );
+    expect(element, `${selector} ${text ?? ''}`).toBeDefined();
+    await act(async () => {
+        // A Select option only takes a click that started with a pointer down on it.
+        element!.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+        element!.click();
+        await new Promise(resolve => setTimeout(resolve, 0));
+    });
+}
+
+async function pickState(state: string) {
+    await click('[role="combobox"]');
+    await click('[role="option"]', state);
+}
+
+const selectTrigger = () => document.querySelector('[role="combobox"]');
+const dialog = () => document.querySelector('[role="dialog"]');
+
+describe('ManuallySelectNextState', () => {
+    beforeEach(async () => {
+        await renderPage();
+        await click('[data-testid="open"]');
+    });
+
+    // OSS-1768 — the Select must be controlled from its first render.
+    it('logs no console error when a state is picked', async () => {
+        const consoleError = vi.spyOn(console, 'error');
+
+        await pickState('Shipped');
+
+        expect(consoleError).not.toHaveBeenCalled();
+        expect(selectTrigger()?.textContent).toContain('Shipped');
+    });
+
+    // OSS-1806 — the dialog was a new component on each render of the page.
+    it('keeps the picked state when the page renders again', async () => {
+        await pickState('Shipped');
+        const openDialog = dialog();
+
+        await renderPage(1);
+
+        expect(dialog()).toBe(openDialog);
+        expect(selectTrigger()?.textContent).toContain('Shipped');
+    });
+
+    it('shows the error of a transition that answers after the page renders again', async () => {
+        let answer!: (result: unknown) => void;
+        mocks.transition.mockReturnValue(new Promise(resolve => (answer = resolve)));
+        await pickState('Shipped');
+        await click('button', 'Transition to selected state');
+
+        await renderPage(1);
+        await act(async () => {
+            answer({
+                transitionOrderToState: {
+                    __typename: 'OrderStateTransitionError',
+                    transitionError: 'Not allowed',
+                },
+            });
+            await new Promise(resolve => setTimeout(resolve, 0));
+        });
+
+        expect(dialog()?.textContent).toContain('Not allowed');
+    });
+
+    it('has no state picked when it opens again', async () => {
+        await pickState('Shipped');
+
+        await click('[data-slot="dialog-close"]');
+        await click('[data-testid="open"]');
+
+        expect(selectTrigger()?.textContent).toContain('Select a state');
+    });
+});

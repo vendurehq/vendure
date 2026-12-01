@@ -1,10 +1,10 @@
+import { toast } from '@/vdb/components/ui/sonner.js';
 import { useMutation } from '@tanstack/react-query';
 import { ReactNode, useEffect, useId, useState } from 'react';
-import { toast } from '@/vdb/components/ui/sonner.js';
 
-import { ChannelCodeLabel } from '@/vdb/components/shared/channel-code-label.js';
-import { MultiSelect } from '@/vdb/components/shared/multi-select.js';
 import { assignToChannels } from '@/vdb/components/shared/assign-to-channels.js';
+import { ChannelCodeLabel, useChannelCodeLabel } from '@/vdb/components/shared/channel-code-label.js';
+import { MultiSelect } from '@/vdb/components/shared/multi-select.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import {
     Dialog,
@@ -18,7 +18,7 @@ import { Field, FieldLabel } from '@/vdb/components/ui/field.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
 import { plural } from '@lingui/core/macro';
-import { Trans, useLingui } from '@lingui/react/macro';
+import { Plural, Trans, useLingui } from '@lingui/react/macro';
 
 import { useChannel } from '@/vdb/hooks/use-channel.js';
 
@@ -60,6 +60,7 @@ export function AssignToChannelDialog({
     const { t } = useLingui();
     const [selectedChannelIds, setSelectedChannelIds] = useState<string[]>([]);
     const { channels, activeChannel } = useChannel();
+    const channelCodeLabel = useChannelCodeLabel();
     const entityIdsLength = entityIds.length;
 
     useEffect(() => {
@@ -71,7 +72,7 @@ export function AssignToChannelDialog({
 
     const selectItems = availableChannels.map(ch => ({
         value: ch.id,
-        label: ch.code,
+        label: channelCodeLabel(ch.code),
         display: <ChannelCodeLabel code={ch.code} />,
     }));
 
@@ -88,7 +89,7 @@ export function AssignToChannelDialog({
             }
 
             const failedCodes = failed
-                .map(f => channels.find(c => c.id === f.channelId)?.code ?? f.channelId)
+                .map(f => channelCodeLabel(channels.find(c => c.id === f.channelId)?.code) ?? f.channelId)
                 .join(', ');
 
             if (failed.length === 0) {
@@ -153,9 +154,12 @@ export function AssignToChannelDialog({
                         <Trans>Assign {entityType} to channels</Trans>
                     </DialogTitle>
                     <DialogDescription>
-                        <Trans>
-                            Select channels to assign {entityIds.length} {entityType} to
-                        </Trans>
+                        {/* The caller's noun is plural in bulk actions, so one item gets its own word. */}
+                        <Plural
+                            value={entityIdsLength}
+                            one="Select channels to assign # item to"
+                            other={`Select channels to assign # ${entityType} to`}
+                        />
                     </DialogDescription>
                 </DialogHeader>
                 <div className="grid gap-4 py-4">
@@ -169,8 +173,6 @@ export function AssignToChannelDialog({
                             value={selectedChannelIds}
                             onChange={setSelectedChannelIds}
                             placeholder={t`Select one or more channels`}
-                            searchPlaceholder={t`Search channels...`}
-                            showSearch
                             className="w-full"
                         />
                     </Field>

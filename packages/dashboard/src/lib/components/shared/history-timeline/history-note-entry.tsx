@@ -29,7 +29,7 @@ export function HistoryNoteEntry(props: HistoryNoteEntryProps) {
                 </div>
                 {onEditNote && onDeleteNote && (
                     <div className="flex items-center gap-2">
-                        <Badge variant={entry.isPublic ? 'outline' : 'default'} className="text-xs">
+                        <Badge variant={entry.isPublic ? 'outline' : 'default'}>
                             {entry.isPublic ? <Trans>Public</Trans> : <Trans>Private</Trans>}
                         </Badge>
                         <DropdownMenu>

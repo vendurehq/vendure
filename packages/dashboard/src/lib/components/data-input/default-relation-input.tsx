@@ -2,6 +2,7 @@ import { StatusBadge, orderStateDictionary, type Tone } from '@/vdb/components/u
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/vdb/components/ui/tooltip.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
 import { useDynamicTranslations } from '@/vdb/hooks/use-dynamic-translations.js';
+import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMemo } from 'react';
 import { MultiRelationInput, SingleRelationInput } from './relation-input.js';
@@ -44,13 +45,15 @@ interface EntityStatusBadgeProps {
     condition: boolean;
     text: React.ReactNode;
     tone?: Tone;
+    /** Replaces the icon of `tone`. */
+    icon?: React.ReactNode;
 }
 
-function EntityStatusBadge({ condition, text, tone = 'neutral' }: Readonly<EntityStatusBadgeProps>) {
+function EntityStatusBadge({ condition, text, tone = 'neutral', icon }: Readonly<EntityStatusBadgeProps>) {
     if (!condition) return null;
 
     return (
-        <StatusBadge tone={tone} className="ml-2 align-middle">
+        <StatusBadge tone={tone} icon={icon}>
             {text}
         </StatusBadge>
     );
@@ -68,26 +71,27 @@ function EntityLabel({
     return (
         <Tooltip>
             <TooltipTrigger render={<div className="flex items-center gap-3 w-full" />}>
-            <div
-                className={`w-8 h-8 ${rounded ? 'rounded-full' : 'rounded overflow-hidden'} bg-muted flex-shrink-0`}
-            >
-                {imageUrl ? (
-                    <img
-                        src={imageUrl + '?preset=thumb'}
-                        alt={title}
-                        className="w-full h-full object-cover"
-                    />
-                ) : (
-                    <PlaceholderIcon letter={placeholderLetter} rounded={rounded} />
-                )}
-            </div>
-            <div className="flex-1 min-w-0">
-                <div className="font-medium truncate">
-                    {title}
-                    {statusIndicator}
+                <div
+                    className={`w-8 h-8 ${rounded ? 'rounded-full' : 'rounded overflow-hidden'} bg-muted flex-shrink-0`}
+                >
+                    {imageUrl ? (
+                        <img
+                            src={imageUrl + '?preset=thumb'}
+                            alt={title}
+                            className="w-full h-full object-cover"
+                        />
+                    ) : (
+                        <PlaceholderIcon letter={placeholderLetter} rounded={rounded} />
+                    )}
                 </div>
-                <div className="text-sm text-muted-foreground truncate">{subtitle}</div>
-            </div>
+                <div className="flex-1 min-w-0">
+                    {/* Only the title truncates, so a long one cannot hide the badge. */}
+                    <div className="flex items-baseline-last gap-2 font-medium">
+                        <span className="min-w-0 truncate">{title}</span>
+                        {statusIndicator}
+                    </div>
+                    <div className="text-sm text-muted-foreground truncate">{subtitle}</div>
+                </div>
             </TooltipTrigger>
             <TooltipContent>{tooltipText || `${title} (${subtitle})`}</TooltipContent>
         </Tooltip>
@@ -112,7 +116,11 @@ function createBaseEntityConfig(
 }
 
 // Entity type mappings from the dev-config.ts - using functions to generate configs
-const createEntityConfigs = (i18n: any, getTranslatedOrderState: (state: string) => string) => ({
+const createEntityConfigs = (
+    i18n: any,
+    getTranslatedOrderState: (state: string) => string,
+    formatCurrency: (value: number, currency: string) => string,
+) => ({
     Product: createRelationSelectorConfig({
         ...createBaseEntityConfig('Product', i18n),
         listQuery: graphql(`
@@ -218,7 +226,9 @@ const createEntityConfigs = (i18n: any, getTranslatedOrderState: (state: string)
                 subtitle={`SKU: ${item.sku} • Stock: ${item.stockOnHand ?? 0}`}
                 imageUrl={item.featuredAsset?.preview || item.product.featuredAsset?.preview}
                 placeholderLetter="V"
-                statusIndicator={<EntityStatusBadge condition={!item.enabled} text={<Trans>Disabled</Trans>} />}
+                statusIndicator={
+                    <EntityStatusBadge condition={!item.enabled} text={<Trans>Disabled</Trans>} />
+                }
                 tooltipText={`${item.product.name} - ${item.name} (SKU: ${item.sku})`}
             />
         ),
@@ -251,7 +261,9 @@ const createEntityConfigs = (i18n: any, getTranslatedOrderState: (state: string)
                 subtitle={`${item.slug} • ${item.productVariantCount || 0} products`}
                 imageUrl={item.featuredAsset?.preview}
                 placeholderLetter="C"
-                statusIndicator={<EntityStatusBadge condition={item.isPrivate} text={<Trans>Private</Trans>} />}
+                statusIndicator={
+                    <EntityStatusBadge condition={item.isPrivate} text={<Trans>Private</Trans>} />
+                }
                 tooltipText={`${item.name} (${item.slug})`}
             />
         ),
@@ -281,7 +293,9 @@ const createEntityConfigs = (i18n: any, getTranslatedOrderState: (state: string)
                 subtitle={`${item.code} • ${item.valueList?.totalItems || 0} values`}
                 placeholderLetter="F"
                 rounded
-                statusIndicator={<EntityStatusBadge condition={item.isPrivate} text={<Trans>Private</Trans>} />}
+                statusIndicator={
+                    <EntityStatusBadge condition={item.isPrivate} text={<Trans>Private</Trans>} />
+                }
                 tooltipText={`${item.name} (${item.code})`}
             />
         ),
@@ -376,10 +390,16 @@ const createEntityConfigs = (i18n: any, getTranslatedOrderState: (state: string)
             }
         `),
         label: (item: any) => {
+            // An order can have no customer, so the name and its separators are optional.
+            const customerName = [item.customer?.firstName, item.customer?.lastName]
+                .filter(Boolean)
+                .join(' ');
+            const total = formatCurrency(item.totalWithTax, item.currencyCode);
+
             return (
                 <EntityLabel
                     title={item.code}
-                    subtitle={`${item.customer?.firstName} ${item.customer?.lastName} • ${item.totalWithTax / 100} ${item.currencyCode}`}
+                    subtitle={[customerName, total].filter(Boolean).join(' • ')}
                     placeholderLetter="O"
                     rounded
                     statusIndicator={
@@ -387,9 +407,10 @@ const createEntityConfigs = (i18n: any, getTranslatedOrderState: (state: string)
                             condition={true}
                             text={getTranslatedOrderState(item.state)}
                             tone={orderStateDictionary.toneFor(item.state)}
+                            icon={orderStateDictionary.iconFor(item.state)}
                         />
                     }
-                    tooltipText={`${item.code} - ${item.customer?.firstName} ${item.customer?.lastName} (${item.totalWithTax / 100} ${item.currencyCode})`}
+                    tooltipText={`${[item.code, customerName].filter(Boolean).join(' - ')} (${total})`}
                 />
             );
         },
@@ -449,7 +470,9 @@ const createEntityConfigs = (i18n: any, getTranslatedOrderState: (state: string)
                 subtitle={`${item.code} • ${item.handler?.code}`}
                 placeholderLetter="P"
                 rounded
-                statusIndicator={<EntityStatusBadge condition={!item.enabled} text={<Trans>Disabled</Trans>} />}
+                statusIndicator={
+                    <EntityStatusBadge condition={!item.enabled} text={<Trans>Disabled</Trans>} />
+                }
                 tooltipText={`${item.name} (${item.code})`}
             />
         ),
@@ -540,7 +563,9 @@ const createEntityConfigs = (i18n: any, getTranslatedOrderState: (state: string)
                     subtitle={parts.join(' • ')}
                     placeholderLetter="PR"
                     rounded
-                    statusIndicator={<EntityStatusBadge condition={!item.enabled} text={<Trans>Disabled</Trans>} />}
+                    statusIndicator={
+                        <EntityStatusBadge condition={!item.enabled} text={<Trans>Disabled</Trans>} />
+                    }
                     tooltipText={item.couponCode ? `${item.name} (${item.couponCode})` : item.name}
                 />
             );
@@ -624,9 +649,10 @@ export function DefaultRelationInput({
 }: Readonly<DefaultRelationInputProps>) {
     const { t } = useLingui();
     const { getTranslatedOrderState } = useDynamicTranslations();
+    const { formatCurrency } = useLocalFormat();
     const ENTITY_CONFIGS = useMemo(
-        () => createEntityConfigs(t, getTranslatedOrderState),
-        [t, getTranslatedOrderState],
+        () => createEntityConfigs(t, getTranslatedOrderState, formatCurrency),
+        [t, getTranslatedOrderState, formatCurrency],
     );
     if (!fieldDef || (!isRelationCustomFieldConfig(fieldDef) && !entityType)) {
         return null;

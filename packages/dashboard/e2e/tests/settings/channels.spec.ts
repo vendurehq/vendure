@@ -26,6 +26,18 @@ test.describe('Channels CRUD', () => {
             newTitle: 'New channel',
         });
 
+    // Specs that run alongside this one add channels (administrators.spec.ts adds 14), which push
+    // the test channel off the first page of the list. Search for it instead.
+    const openListAtTestChannel = async (page: Page) => {
+        const lp = listPage(page);
+        await lp.goto();
+        await lp.expectLoaded();
+        await lp.search('e2e-test-channel');
+        // search() returns on any API response: wait until the list shows the search result.
+        await expect(lp.getRows()).toHaveCount(1);
+        return lp;
+    };
+
     test('should display the channels list page', async ({ page }) => {
         const lp = listPage(page);
         await lp.goto();
@@ -92,24 +104,18 @@ test.describe('Channels CRUD', () => {
     });
 
     test('should find the created channel in the list', async ({ page }) => {
-        const lp = listPage(page);
-        await lp.goto();
-        await lp.expectLoaded();
+        const lp = await openListAtTestChannel(page);
         await expect(lp.getRows().filter({ hasText: 'e2e-test-channel' }).first()).toBeVisible();
     });
 
     test('should navigate to created channel detail page', async ({ page }) => {
-        const lp = listPage(page);
-        await lp.goto();
-        await lp.expectLoaded();
+        const lp = await openListAtTestChannel(page);
         await lp.clickEntity('e2e-test-channel');
         await expect(page).toHaveURL(/\/channels\/[^/]+$/);
     });
 
     test('should update the channel', async ({ page }) => {
-        const lp = listPage(page);
-        await lp.goto();
-        await lp.expectLoaded();
+        const lp = await openListAtTestChannel(page);
         await lp.clickEntity('e2e-test-channel');
         await expect(page).toHaveURL(/\/channels\/[^/]+$/);
 
@@ -121,9 +127,7 @@ test.describe('Channels CRUD', () => {
 
     // #2908 — the inventory tracking default is set per Channel
     test('should toggle track inventory for the channel and persist', async ({ page }) => {
-        const lp = listPage(page);
-        await lp.goto();
-        await lp.expectLoaded();
+        const lp = await openListAtTestChannel(page);
         await lp.clickEntity('e2e-test-channel');
         await expect(page).toHaveURL(/\/channels\/[^/]+$/);
         await page.waitForLoadState('networkidle');
@@ -160,9 +164,7 @@ test.describe('Channels CRUD', () => {
 
     // OSS-1299 — the out-of-stock threshold is set per Channel, no longer in Global Settings
     test('should update the out of stock threshold for the channel and persist', async ({ page }) => {
-        const lp = listPage(page);
-        await lp.goto();
-        await lp.expectLoaded();
+        const lp = await openListAtTestChannel(page);
         await lp.clickEntity('e2e-test-channel');
         await expect(page).toHaveURL(/\/channels\/[^/]+$/);
         await page.waitForLoadState('networkidle');
@@ -202,9 +204,7 @@ test.describe('Channels CRUD', () => {
 
     // The tax country chooses the rate that a Channel's tax-inclusive prices include
     test('should set and clear the tax country of the channel', async ({ page }) => {
-        const lp = listPage(page);
-        await lp.goto();
-        await lp.expectLoaded();
+        const lp = await openListAtTestChannel(page);
         await lp.clickEntity('e2e-test-channel');
         await expect(page).toHaveURL(/\/channels\/[^/]+$/);
         await page.waitForLoadState('networkidle');
@@ -293,16 +293,12 @@ test.describe('Channels CRUD', () => {
     });
 
     test('should show updated channel in the list', async ({ page }) => {
-        const lp = listPage(page);
-        await lp.goto();
-        await lp.expectLoaded();
+        const lp = await openListAtTestChannel(page);
         await expect(lp.getRows().filter({ hasText: 'e2e-test-channel' }).first()).toBeVisible();
     });
 
     test('should bulk-delete the test channel', async ({ page }) => {
-        const lp = listPage(page);
-        await lp.goto();
-        await lp.expectLoaded();
+        const lp = await openListAtTestChannel(page);
 
         const testChannelRow = lp.getRows().filter({ hasText: 'e2e-test-channel' });
         await testChannelRow.getByRole('checkbox').click();

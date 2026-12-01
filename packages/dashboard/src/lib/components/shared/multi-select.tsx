@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { MultiSelect as UiMultiSelect } from '@vendure-io/ui/components/molecules/multi-select';
 import {
     Combobox,
@@ -27,6 +28,9 @@ export interface MultiSelectProps<T extends boolean> {
     multiple?: T;
     items: MultiSelectItem[];
     placeholder?: string;
+    /**
+     * @deprecated No effect. The input is the search field and shows `placeholder`.
+     */
     searchPlaceholder?: string;
     showSearch?: boolean;
     className?: string;
@@ -38,16 +42,9 @@ export interface MultiSelectProps<T extends boolean> {
 }
 
 export function MultiSelect<T extends boolean>(props: MultiSelectProps<T>) {
-    const {
-        value,
-        onChange,
-        multiple,
-        items,
-        placeholder = 'Select items',
-        searchPlaceholder = 'Search...',
-        showSearch,
-        className,
-    } = props;
+    const { t } = useLingui();
+    const { value, onChange, multiple, items, placeholder = t`Select items`, showSearch, className } = props;
+    const emptyText = t`No results found`;
 
     if (multiple) {
         // The design-system MultiSelect is a searchable one-line chips field: it filters the
@@ -61,6 +58,7 @@ export function MultiSelect<T extends boolean>(props: MultiSelectProps<T>) {
                 itemToLabel={item => item.display ?? item.label}
                 itemToString={item => item.label}
                 placeholder={placeholder}
+                emptyLabel={emptyText}
                 className={className}
             />
         );
@@ -87,7 +85,7 @@ export function MultiSelect<T extends boolean>(props: MultiSelectProps<T>) {
             >
                 <ComboboxInput placeholder={placeholder} className={className} />
                 <ComboboxContent>
-                    <ComboboxEmpty>{searchPlaceholder}</ComboboxEmpty>
+                    <ComboboxEmpty>{emptyText}</ComboboxEmpty>
                     <ComboboxList>
                         {(item: MultiSelectItem) => (
                             <ComboboxItem key={item.value} value={item}>

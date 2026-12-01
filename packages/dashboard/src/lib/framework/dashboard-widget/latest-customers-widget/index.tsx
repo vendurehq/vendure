@@ -58,7 +58,6 @@ export function LatestCustomersWidget() {
             ) : isError ? (
                 <div className="flex h-full w-full items-center justify-center">
                     <ErrorState
-                        className="border-0"
                         title={<Trans>We couldn't load the latest customers</Trans>}
                         onRetry={() => refetch()}
                         retryLabel={t`Try again`}
@@ -87,7 +86,6 @@ export function LatestCustomersWidget() {
             ) : (
                 <div className="flex h-full w-full items-center justify-center">
                     <EmptyState
-                        className="border-0"
                         illustration={null}
                         icon={<Users />}
                         title={<Trans>No new customers for this period</Trans>}

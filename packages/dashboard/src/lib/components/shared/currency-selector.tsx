@@ -27,7 +27,6 @@ export function CurrencySelector<T extends boolean>(props: CurrencySelectorProps
             multiple={multiple}
             items={items}
             placeholder={t`Select a currency`}
-            searchPlaceholder={t`Search currencies...`}
         />
     );
 }

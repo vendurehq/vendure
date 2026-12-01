@@ -81,7 +81,6 @@ export function LowStockWidget() {
             ) : isError ? (
                 <div className="flex h-full w-full items-center justify-center">
                     <ErrorState
-                        className="border-0"
                         title={<Trans>We couldn't load the stock levels</Trans>}
                         onRetry={() => refetch()}
                         retryLabel={t`Try again`}
@@ -111,7 +110,6 @@ export function LowStockWidget() {
             ) : (
                 <div className="flex h-full w-full items-center justify-center">
                     <EmptyState
-                        className="border-0"
                         illustration={null}
                         icon={<PackageCheck />}
                         title={<Trans>No low stock in this sample</Trans>}

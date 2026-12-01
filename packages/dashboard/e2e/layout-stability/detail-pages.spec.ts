@@ -119,6 +119,7 @@ test.describe('Product Variant main card height at 1440', () => {
     test.describe.configure({ timeout: 300_000 });
 
     const VARIANT_LINK = `${TABLE} a[href$="/product-variants/T_1"]`;
+    const VARIANT_SEARCH = 'Laptop 13 inch 8GB';
 
     test('no assets, open from the list', async ({ layout }) => {
         const results = await forEachOrder(layout, {
@@ -126,10 +127,20 @@ test.describe('Product Variant main card height at 1440', () => {
             prepare: async ctx => {
                 await ctx.page.goto('/product-variants');
                 await waitForList(ctx.page);
+                // T_1 is on the first page before the search applies, so the link alone does not
+                // show that the search ran. The search waits 500 ms after the last key, and `settle`
+                // can end before that: the list query would then start during the trigger, be held,
+                // and its release would keep the skeleton up after the variant is released.
+                const searched = ctx.page.waitForResponse(
+                    response =>
+                        response.url().includes('/admin-api') &&
+                        (response.request().postData() ?? '').includes(`"contains":"${VARIANT_SEARCH}"`),
+                );
                 await ctx.page
                     .getByRole('textbox', { name: /^Search/ })
                     .first()
-                    .fill('Laptop 13 inch 8GB');
+                    .fill(VARIANT_SEARCH);
+                await searched;
                 await ctx.page.locator(VARIANT_LINK).first().waitFor();
                 await settle(ctx);
             },
@@ -147,6 +158,9 @@ test.describe('Product Variant main card height at 1440', () => {
         // was drawn: its form requests the tax categories. Without these, a run that never drew
         // the skeleton, or one that ended on it, would pass.
         for (const { timeline, released } of results) {
+            // Only the click's own requests are held: the variant, then what its page asks for.
+            expect(released[0]).toBe('ProductVariantDetail');
+            expect(released).not.toContain('ProductVariantList');
             expect(released).toContain('TaxCategories');
             const loaded = timeline.frames.findIndex(f => f.label === 'released: ProductVariantDetail');
             const skeleton = timeline.frames.slice(0, loaded).some(f => f.a['main-card']);

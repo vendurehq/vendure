@@ -4,7 +4,7 @@ import { graphql } from '@/vdb/graphql/graphql.js';
 import { useChannel } from '@/vdb/hooks/use-channel.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
-import { ChannelCodeLabel } from './channel-code-label.js';
+import { useChannelCodeLabel } from './channel-code-label.js';
 import { MultiSelect } from './multi-select.js';
 
 const channelsDocument = graphql(`
@@ -46,6 +46,7 @@ export function ChannelSelector<T extends boolean>(props: ChannelSelectorProps<T
     const { value, onChange, multiple, includeIds, ownChannelsOnly, showSelectAll } = props;
     const { t } = useLingui();
     const { channels: userChannels } = useChannel();
+    const channelCodeLabel = useChannelCodeLabel();
 
     const { data: channelsData } = useQuery({
         queryKey: ['channels'],
@@ -60,11 +61,7 @@ export function ChannelSelector<T extends boolean>(props: ChannelSelectorProps<T
 
     const items = channels
         .filter(channel => !includeIds || includeIds.includes(channel.id))
-        .map(channel => ({
-            value: channel.id,
-            label: channel.code,
-            display: <ChannelCodeLabel code={channel.code} />,
-        }));
+        .map(channel => ({ value: channel.id, label: channelCodeLabel(channel.code) }));
 
     const picker = (
         <MultiSelect
@@ -73,7 +70,6 @@ export function ChannelSelector<T extends boolean>(props: ChannelSelectorProps<T
             multiple={multiple}
             items={items}
             placeholder={t`Select a channel`}
-            searchPlaceholder={t`Search channels...`}
         />
     );
     if (!multiple || !showSelectAll || items.length < 2) {
