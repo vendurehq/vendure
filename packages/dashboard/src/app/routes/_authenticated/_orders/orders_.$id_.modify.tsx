@@ -56,6 +56,13 @@ export const Route = createFileRoute('/_authenticated/_orders/orders_/$id_/modif
 
 function ModifyOrderPage() {
     const params = Route.useParams();
+    // The router reuses the page when only the order ID changes. The key makes the pending
+    // modifications, and all other state on the page, belong to one order.
+    return <ModifyOrder key={params.id} />;
+}
+
+function ModifyOrder() {
+    const params = Route.useParams();
     const navigate = useNavigate({ from: '/orders/$id/modify' });
     const { t } = useLingui();
     const queryClient = useQueryClient();
