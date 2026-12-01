@@ -22,7 +22,7 @@ import { getLockedCapability } from '@/vdb/framework/platform-promotion/locked-c
 import { getLockedNavItemCapability } from '@/vdb/framework/platform-promotion/register-locked-navigation.js';
 import { useOpenCommandPalette } from '@/vdb/hooks/use-open-command-palette.js';
 import { usePlatformPromotion } from '@/vdb/hooks/use-platform-promotion.js';
-import { Trans, useLingui } from '@lingui/react/macro';
+import { useLingui } from '@lingui/react/macro';
 import { Link, useRouter, useRouterState } from '@tanstack/react-router';
 import { ChevronRight, SearchIcon } from 'lucide-react';
 import * as React from 'react';
@@ -540,9 +540,7 @@ export function NavMain({ items: allItems }: Readonly<{ items: Array<NavMenuSect
             {/* Bottom sections - will be pushed to the bottom by CSS */}
             {bottomSections.length ? (
                 <SidebarGroup className="mt-auto">
-                    <SidebarGroupLabel>
-                        <Trans>Administration</Trans>
-                    </SidebarGroupLabel>
+                    <SidebarGroupLabel>{t`Administration`}</SidebarGroupLabel>
                     <SidebarMenu>
                         {bottomSections.map(item =>
                             renderSection(item, openBottomSectionId === item.id, handleBottomSectionToggle),
