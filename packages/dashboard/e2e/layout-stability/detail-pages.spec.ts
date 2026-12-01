@@ -1,6 +1,6 @@
 import { type AllowRule, BREADCRUMB_FONT_SWAP } from './harness/analyze.js';
 import { TABLE, waitForList } from './harness/anchors.js';
-import { test } from './harness/fixtures.js';
+import { expect, test } from './harness/fixtures.js';
 import type { AnchorSpec } from './harness/recorder.js';
 import { forEachOrder, type LayoutContext, settle } from './harness/scenario.js';
 
@@ -97,7 +97,9 @@ test.describe('Detail page layout at 1440', () => {
 });
 
 // OSS-1612 — with no assets, the Assets field has the height of its skeleton, so the main card
-// keeps its height when the page loads. The e2e variants have no assets.
+// keeps its height when the page loads. Variant T_1 has no assets in the e2e data. It opens from
+// the variant list, which has no main column, so the first main card measured is the skeleton.
+// The router draws the skeleton after 200 ms, so the variant query is held for longer than that.
 test.describe('Product Variant main card height at 1440', () => {
     test.use({
         viewport: { width: 1440, height: 900 },
@@ -113,16 +115,32 @@ test.describe('Product Variant main card height at 1440', () => {
     });
     test.describe.configure({ timeout: 300_000 });
 
-    test('no assets, cold reload', async ({ layout }) => {
-        await forEachOrder(layout, {
-            name: 'cold reload (Product Variant, no assets)',
+    const VARIANT_LINK = `${TABLE} a[href$="/product-variants/T_1"]`;
+
+    test('no assets, open from the list', async ({ layout }) => {
+        const results = await forEachOrder(layout, {
+            name: 'open (Product Variant, no assets)',
             prepare: async ctx => {
-                const { pathname } = new URL(ctx.page.url());
-                if (!pathname.startsWith('/product-variants/'))
-                    await openFirstDetail(ctx, '/product-variants');
+                await ctx.page.goto('/product-variants');
+                await waitForList(ctx.page);
+                await ctx.page
+                    .getByRole('textbox', { name: /^Search/ })
+                    .first()
+                    .fill('Laptop 13 inch 8GB');
+                await ctx.page.locator(VARIANT_LINK).first().waitFor();
+                await settle(ctx);
             },
-            trigger: ({ page }) => page.reload({ waitUntil: 'commit' }),
+            trigger: async ({ page }) => {
+                await page.locator(VARIANT_LINK).first().click();
+                await page.waitForTimeout(700);
+            },
             allow: BREADCRUMB_FONT_SWAP,
         });
+        // The skeleton was measured: the main card is there while the variant is held.
+        for (const { timeline } of results) {
+            const loaded = timeline.frames.findIndex(f => f.label === 'released: ProductVariantDetail');
+            const skeleton = timeline.frames.slice(0, loaded).some(f => f.a['main-card']);
+            expect(skeleton, 'main card in the skeleton').toBe(true);
+        }
     });
 });
