@@ -1,3 +1,4 @@
+import type { AllowRule } from './analyze.js';
 import type { LayoutContext } from './scenario.js';
 import { settle } from './scenario.js';
 
@@ -29,3 +30,21 @@ export async function holdUntilPageSkeleton(ctx: LayoutContext, operationName: s
     }
     throw new Error(`No page skeleton while ${operationName} is held. Held: ${ctx.network.describeHeld()}`);
 }
+
+/**
+ * The web font swaps at document start (OSS-1720, https://linear.app/vendure/issue/OSS-1720),
+ * while the page skeleton shows. The "Rows per page" label of the table footer changes
+ * width, and the page size select and the pager beside it move sideways with it. CI
+ * measured 7.4px. Only that group, only at document start, only sideways by at most 12px.
+ */
+export const PAGINATION_FONT_SWAP: AllowRule[] = [
+    {
+        node: /\[data-slot="table-pagination"\] > div/,
+        label: /document start/,
+        move: ([x, y, width, height], [x2, y2, width2, height2]) =>
+            Math.round(y) === Math.round(y2) &&
+            Math.round(height) === Math.round(height2) &&
+            Math.abs(x2 - x) <= 12 &&
+            Math.abs(width2 - width) <= 12,
+    },
+];

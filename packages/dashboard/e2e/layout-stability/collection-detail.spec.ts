@@ -1,7 +1,7 @@
 import { BREADCRUMB_FONT_SWAP } from './harness/analyze.js';
 import { TABLE, waitForList } from './harness/anchors.js';
 import { expect, test } from './harness/fixtures.js';
-import { holdUntilPageSkeleton } from './harness/page-skeleton.js';
+import { holdUntilPageSkeleton, PAGINATION_FONT_SWAP } from './harness/page-skeleton.js';
 import type { AnchorSpec } from './harness/recorder.js';
 import { forEachOrder, type LayoutContext, settle } from './harness/scenario.js';
 
@@ -77,9 +77,9 @@ test.describe('Collection detail layout at 1440', () => {
                 await ctx.page.reload({ waitUntil: 'commit' });
                 await holdUntilPageSkeleton(ctx, 'CollectionDetail');
             },
-            // The web font swaps at document start and moves the breadcrumb sideways (OSS-1720).
-            // The cards and the header cells have no allowance.
-            allow: BREADCRUMB_FONT_SWAP,
+            // The web font swaps at document start and moves the breadcrumb and the pagination
+            // label sideways (OSS-1720). The cards and the header cells have no allowance.
+            allow: [...BREADCRUMB_FONT_SWAP, ...PAGINATION_FONT_SWAP],
         });
         // The Contents table requests its variants once the page is drawn. Without this, a
         // run that ended on the page skeleton would pass.

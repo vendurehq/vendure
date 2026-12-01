@@ -1,7 +1,7 @@
-import { type AllowRule, BREADCRUMB_FONT_SWAP } from './harness/analyze.js';
+import { BREADCRUMB_FONT_SWAP } from './harness/analyze.js';
 import { LIST_PAGE_ANCHORS, TABLE, waitForList } from './harness/anchors.js';
 import { expect, test } from './harness/fixtures.js';
-import { holdUntilPageSkeleton } from './harness/page-skeleton.js';
+import { holdUntilPageSkeleton, PAGINATION_FONT_SWAP } from './harness/page-skeleton.js';
 import { forEachOrder, type LayoutContext, settle } from './harness/scenario.js';
 
 /**
@@ -9,24 +9,6 @@ import { forEachOrder, type LayoutContext, settle } from './harness/scenario.js'
  * while they load: skeleton rows first, then the rows in the same place. See
  * ../README.md#layout-stability.
  */
-
-/**
- * The web font swaps at document start (OSS-1720, https://linear.app/vendure/issue/OSS-1720),
- * while the page skeleton shows. The "Rows per page" label of the table footer changes
- * width, and the page size select and the pager beside it move sideways with it. CI
- * measured 7.4px. Only that group, only at document start, only sideways by at most 12px.
- */
-const PAGINATION_FONT_SWAP: AllowRule[] = [
-    {
-        node: /\[data-slot="table-pagination"\] > div/,
-        label: /document start/,
-        move: ([x, y, width, height], [x2, y2, width2, height2]) =>
-            Math.round(y) === Math.round(y2) &&
-            Math.round(height) === Math.round(height2) &&
-            Math.abs(x2 - x) <= 12 &&
-            Math.abs(width2 - width) <= 12,
-    },
-];
 
 async function openScheduledTasks(ctx: LayoutContext) {
     await ctx.page.goto('/scheduled-tasks');
