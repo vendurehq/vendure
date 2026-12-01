@@ -115,7 +115,9 @@ export function Page({ children, pageId, entity, form, submitHandler, ...props }
     const pageHeader = (
         <PageHeader className="items-center">
             <PageHeaderContent>{pageTitle ?? <div />}</PageHeaderContent>
-            {pageActionBar && <PageHeaderActions>{pageActionBar}</PageHeaderActions>}
+            {pageActionBar && (
+                <PageHeaderActions className="min-w-0 max-w-full shrink">{pageActionBar}</PageHeaderActions>
+            )}
         </PageHeader>
     );
 
@@ -388,8 +390,9 @@ export type InlineDropdownItem = Omit<DashboardActionBarItem, 'type' | 'pageId'>
  * For backwards compatibility, {@link PageActionBarLeft} and {@link PageActionBarRight} are also supported.
  *
  * **Mobile behavior:** On mobile viewports, only the last inline {@link ActionBarItem} is
- * shown (the primary action). Extension items and plain children are hidden to prevent
- * overflow. The dropdown menu and entity info remain visible on all viewports.
+ * shown (the primary action), alongside all extension buttons. Actions wrap when space
+ * is limited. Plain children are hidden. The dropdown menu and entity info remain visible
+ * on all viewports.
  *
  * @example
  * ```tsx
@@ -487,8 +490,8 @@ export function PageActionBar({
         actionBarDropdownItems.length > 0 ||
         page.entity;
 
-    // On mobile, show only the primary inline action (e.g. Update/Save/Create)
-    // and hide extensions + plain children to prevent overflow
+    // On mobile, keep the primary inline action (e.g. Update/Save/Create) and all
+    // extension buttons. Secondary inline actions and plain children remain hidden.
     let primaryItemIndex = -1;
     for (let i = mergedItems.length - 1; i >= 0; i--) {
         if (mergedItems[i].type === 'inline') {
@@ -496,11 +499,14 @@ export function PageActionBar({
             break;
         }
     }
-    let visibleMergedItems = mergedItems;
-    if (isMobile && mergedItems.length >= 2) {
-        visibleMergedItems =
-            primaryItemIndex >= 0 ? [mergedItems[primaryItemIndex]] : [mergedItems[mergedItems.length - 1]];
-    }
+    // Keep each item's index in mergedItems so that the fallback itemId and React key
+    // of an extension are the same on mobile and desktop.
+    const visibleMergedItems = mergedItems
+        .map((mergedItem, index) => ({ mergedItem, index }))
+        .filter(
+            ({ mergedItem, index }) =>
+                !isMobile || mergedItem.type === 'extension' || index === primaryItemIndex,
+        );
 
     // When the page provides its own actions, the primary slot is taken (e.g. Update/Save),
     // so extension buttons are demoted and may not render as primary. Checks mergedItems
@@ -530,17 +536,19 @@ export function PageActionBar({
     };
 
     return (
-        <div className={cn('flex gap-2', leftContent.length > 0 ? 'justify-between' : 'justify-end')}>
+        <div
+            className={cn('flex flex-wrap gap-2', leftContent.length > 0 ? 'justify-between' : 'justify-end')}
+        >
             {leftContent.length > 0 && <div className="flex justify-start gap-2">{leftContent}</div>}
             {hasRightContent && (
-                <div className="flex justify-end gap-2">
+                <div className="flex min-w-0 flex-wrap justify-end gap-2">
                     {/* Plain children only on desktop */}
                     {!isMobile &&
                         plainChildren.map((child, index) => (
                             <React.Fragment key={`plain-${index}`}>{child}</React.Fragment>
                         ))}
                     {/* Merged ActionBarItem children (filtered on mobile) */}
-                    {visibleMergedItems.map((mergedItem, index) => renderMergedItem(mergedItem, index))}
+                    {visibleMergedItems.map(({ mergedItem, index }) => renderMergedItem(mergedItem, index))}
                     {actionBarDropdownItems.length > 0 && (
                         <PageActionBarDropdown items={actionBarDropdownItems} page={page} />
                     )}
