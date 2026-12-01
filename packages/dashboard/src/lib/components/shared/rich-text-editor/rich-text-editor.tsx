@@ -7,10 +7,11 @@ import { TextStyle } from '@tiptap/extension-text-style';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { useFieldControlProps } from '@vendure-io/ui/components/atoms/field';
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import { api } from '../../../graphql/api.js';
+import { Field } from '../../ui/field.js';
 import { InputGroup } from '../../ui/input-group.js';
 import { createAssetsDocument } from '../asset/asset-documents.js';
 import { LinkBubbleMenu } from './link-bubble-menu.js';
@@ -64,6 +65,25 @@ const extensions = [
         shouldShow: null, // Let individual floating menus control when they show
     }),
 ];
+
+/**
+ * Keeps the state of the enclosing `Field` away from everything that is not the editor's value:
+ * the toolbar, its dialogs and the menus. Controls read the nearest `Field`, so a `Field` which
+ * is not invalid gives them their normal look. `contents` leaves the layout as it was.
+ */
+function OutsideFieldState({ children }: Readonly<{ children: ReactNode }>) {
+    return (
+        // Its own slot and no role: it is not a form field
+        <Field
+            orientation="horizontal"
+            className="contents text-foreground"
+            data-slot="rich-text-controls"
+            role="presentation"
+        >
+            {children}
+        </Field>
+    );
+}
 
 export interface RichTextEditorProps {
     value: string;
@@ -234,12 +254,16 @@ export function RichTextEditor({
                 }
             }}
         >
-            <ResponsiveToolbar editor={editor} disabled={disabled} onRequestLinkEdit={requestLinkEdit} />
+            <OutsideFieldState>
+                <ResponsiveToolbar editor={editor} disabled={disabled} onRequestLinkEdit={requestLinkEdit} />
+            </OutsideFieldState>
             <EditorContent editor={editor} />
-            <SelectionBubbleMenu editor={editor} onRequestLinkEdit={requestLinkEdit} />
-            <LinkBubbleMenu editor={editor} editRequestToken={linkEditToken} />
-            <TableEditIcons editor={editor} disabled={disabled} />
-            <TableDeleteMenu editor={editor} disabled={disabled} />
+            <OutsideFieldState>
+                <SelectionBubbleMenu editor={editor} onRequestLinkEdit={requestLinkEdit} />
+                <LinkBubbleMenu editor={editor} editRequestToken={linkEditToken} />
+                <TableEditIcons editor={editor} disabled={disabled} />
+                <TableDeleteMenu editor={editor} disabled={disabled} />
+            </OutsideFieldState>
             <style>{`
                 .rich-text-editor h1 {
                     font-size: 2em;

@@ -37,6 +37,7 @@ afterEach(() => {
     act(() => root.unmount());
     container.remove();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
 });
 
 async function renderInField(control: ReactNode, fieldInvalid?: boolean) {
@@ -66,11 +67,25 @@ const editor = () => container.querySelector('.rich-text-editor') as HTMLElement
 
 // OSS-1741
 describe('RichTextInput invalid state', () => {
-    it('marks the editor, and not the text style select, inside an invalid Field', async () => {
+    it('marks the editor, and none of its controls, inside an invalid Field', async () => {
         await render({ fieldInvalid: true });
 
         expect(editor().getAttribute('aria-invalid')).toBe('true');
-        expect(container.querySelector('[role="combobox"]')?.getAttribute('aria-invalid')).toBe('false');
+        expect(container.querySelectorAll('[aria-invalid="true"]')).toHaveLength(1);
+    });
+
+    it('does not mark the inputs of the image dialog', async () => {
+        // jsdom has no layout: a width keeps the toolbar buttons out of the overflow menu
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1000);
+        await render({ fieldInvalid: true });
+
+        await act(async () => {
+            container.querySelector<HTMLButtonElement>('button[aria-label="Image"]')?.click();
+        });
+
+        const inputs = [...document.querySelectorAll('[role="dialog"] input')];
+        expect(inputs).toHaveLength(5);
+        expect(inputs.filter(input => input.getAttribute('aria-invalid') === 'true')).toEqual([]);
     });
 
     it('marks the editor from the aria-invalid prop of the form field wrappers', async () => {

@@ -333,23 +333,14 @@ export function ResponsiveToolbar({ editor, disabled, onRequestLinkEdit }: Reado
     const overflowItems = toolbarItems.slice(visibleCount);
 
     return (
-        // `text-foreground`: the controls keep their colour in an invalid Field,
-        // which turns the text around them red. The typed content follows the Field.
-        <div ref={toolbarRef} className="flex items-center gap-1 border-b bg-muted/30 p-2 text-foreground">
+        <div ref={toolbarRef} className="flex items-center gap-1 border-b bg-muted/30 p-2">
             <Select
                 items={headingItems}
                 value={getCurrentHeading()}
                 onValueChange={value => value != null && handleHeadingChange(value)}
                 disabled={disabled}
             >
-                {/* The editor carries the field's invalid state, not this Select. Without
-                    the explicit `false` it takes it from the Field around the editor. */}
-                <SelectTrigger
-                    size="sm"
-                    className="w-[130px] py-1"
-                    aria-label={t`Text style`}
-                    aria-invalid={false}
-                >
+                <SelectTrigger size="sm" className="w-[130px] py-1" aria-label={t`Text style`}>
                     <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
