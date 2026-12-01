@@ -8,6 +8,7 @@ import {
     useRouterState,
 } from '@tanstack/react-router';
 import { ReactNode, useEffect, useMemo, useState } from 'react';
+import { removeBootSplash } from '../../../app/boot-splash.js';
 import { ErrorPage } from '../../components/shared/error-page.js';
 import { ErrorState } from '../../components/ui/state-views.js';
 import { AUTHENTICATED_ROUTE_PREFIX } from '../../constants.js';
@@ -166,11 +167,18 @@ function RouterLoadGuard({ children }: Readonly<{ children: ReactNode }>) {
     // so a router that still has no matches at that time did not start to load.
     const [mountedRouter, setMountedRouter] = useState<AnyRouter>();
     useEffect(() => setMountedRouter(router), [router]);
+    const showsMessage = hasNoMatches && mountedRouter === router;
+    // A router that loaded no route never resolves, so the boot screen would cover the message.
+    useEffect(() => {
+        if (showsMessage) {
+            removeBootSplash();
+        }
+    }, [showsMessage]);
 
     return (
         <>
             {children}
-            {hasNoMatches && mountedRouter === router ? (
+            {showsMessage ? (
                 <ErrorState title="The Dashboard router did not load a route. Reload the page." />
             ) : null}
         </>

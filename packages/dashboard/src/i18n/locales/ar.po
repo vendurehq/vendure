@@ -801,7 +801,6 @@ msgstr "المسؤولون"
 msgid "Start free trial"
 msgstr ""
 
-#: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/providers/format-messages.ts
 #: src/lib/providers/format-messages.ts
@@ -1356,8 +1355,8 @@ msgid "Failed to create collection"
 msgstr "فشل إنشاء المجموعة"
 
 #: src/lib/components/data-table/data-table-pagination.tsx
-msgid "Go to first page"
-msgstr "الانتقال إلى الصفحة الأولى"
+#~ msgid "Go to first page"
+#~ msgstr "الانتقال إلى الصفحة الأولى"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "Copy API key"
@@ -2437,8 +2436,8 @@ msgid "A variant with these options already exists: {0} ({1})"
 msgstr ""
 
 #: src/lib/components/data-table/data-table-pagination.tsx
-msgid "Go to last page"
-msgstr "الانتقال إلى الصفحة الأخيرة"
+#~ msgid "Go to last page"
+#~ msgstr "الانتقال إلى الصفحة الأخيرة"
 
 #: src/lib/components/shared/rich-text-editor/table-grid-picker.tsx
 msgid "Insert {row} by {col} table"
@@ -7139,7 +7138,6 @@ msgstr "مواقع المخزون"
 msgid "Failed to update variant"
 msgstr "فشل تحديث المتغير"
 
-#: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/providers/format-messages.ts
 #: src/lib/providers/format-messages.ts
