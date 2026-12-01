@@ -18,13 +18,16 @@ import {
     minimumOrderAmount,
     Order,
     OrderItemPriceCalculationStrategy,
+    OrderLine,
     orderPercentageDiscount,
     PriceCalculationResult,
     productsPercentageDiscount,
     ProductVariant,
     RequestContext,
     ShippingCalculator,
+    ShippingLine,
     StockLevelService,
+    TransactionalConnection,
 } from '@vendure/core';
 import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
 import path from 'path';
@@ -2021,6 +2024,70 @@ describe('Order modification', () => {
             orderGuard.assertSuccess(transitionOrderToState);
 
             expect(transitionOrderToState.state).toBe('PaymentSettled');
+        });
+    });
+
+    // OSS-1819: the shipping of an order imported from another platform has no ShippingMethod
+    describe('a shipping line without a shipping method', () => {
+        const orderShippingDocument = adminGraphql(`
+            query OrderShippingWithoutMethod($id: ID!) {
+                order(id: $id) {
+                    id
+                    shipping
+                    shippingWithTax
+                    totalWithTax
+                    shippingLines {
+                        id
+                        priceWithTax
+                        shippingMethod {
+                            id
+                        }
+                    }
+                }
+            }
+        `);
+        let importedOrderId: string;
+        let before: ResultOf<typeof orderShippingDocument>['order'];
+
+        beforeAll(async () => {
+            const placed = await createOrderAndCheckout([{ productVariantId: 'T_1', quantity: 1 }]);
+            importedOrderId = placed.id;
+            const connection = server.app.get(TransactionalConnection).rawConnection;
+            const order = await connection.getRepository(Order).findOneOrFail({
+                where: { id: placed.id.replace('T_', '') },
+                relations: { lines: true, shippingLines: true },
+            });
+            await connection.getRepository(OrderLine).update(
+                order.lines.map(l => l.id),
+                { shippingLine: null as any },
+            );
+            await connection.getRepository(ShippingLine).update(
+                order.shippingLines.map(sl => sl.id),
+                { shippingMethodId: null },
+            );
+            ({ order: before } = await adminClient.query(orderShippingDocument, { id: importedOrderId }));
+        });
+
+        it('reads as a null shippingMethod', () => {
+            expect(before!.shippingLines.map(sl => sl.shippingMethod)).toEqual([null]);
+            expect(before!.shippingWithTax).toBe(SHIPPING_OTHER);
+        });
+
+        it('keeps its stored price when the order is modified', async () => {
+            await adminTransitionOrderToState(importedOrderId, 'Modifying');
+            const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                input: {
+                    dryRun: false,
+                    orderId: importedOrderId,
+                    updateShippingAddress: { countryCode: 'GB' },
+                    options: { recalculateShipping: true },
+                },
+            });
+            orderWithModificationsGuard.assertSuccess(modifyOrder);
+            expect(modifyOrder.totalWithTax).toBe(before!.totalWithTax);
+
+            const { order: after } = await adminClient.query(orderShippingDocument, { id: importedOrderId });
+            expect(after).toEqual(before);
         });
     });
 

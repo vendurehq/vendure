@@ -629,7 +629,7 @@ describe('ShippingMethod resolver', () => {
                 // Verify shipping line is present and totals include shipping
                 const { activeOrder: orderBefore } = await shopClient.query(getActiveOrderDocument);
                 expect(orderBefore!.shippingLines).toHaveLength(1);
-                expect(orderBefore!.shippingLines[0].shippingMethod.id).toBe(shippingMethodId);
+                expect(orderBefore!.shippingLines[0].shippingMethod?.id).toBe(shippingMethodId);
                 expect(orderBefore!.shipping).toBe(500);
                 expect(orderBefore!.total).toBe(Number(orderBefore!.subTotal) + 500);
 
@@ -723,8 +723,8 @@ describe('ShippingMethod resolver', () => {
                     id: (completedOrder as { id: string }).id,
                 });
                 expect(order!.shippingLines).toHaveLength(1);
-                expect(order!.shippingLines[0].shippingMethod.id).toBe(shippingMethodId);
-                expect(order!.shippingLines[0].shippingMethod.name).toBe('Channel Test Method');
+                expect(order!.shippingLines[0].shippingMethod?.id).toBe(shippingMethodId);
+                expect(order!.shippingLines[0].shippingMethod?.name).toBe('Channel Test Method');
             } finally {
                 shopClient.setChannelToken('e2e-default-channel');
                 adminClient.setChannelToken('e2e-default-channel');
@@ -1038,7 +1038,7 @@ describe('ShippingMethod resolver', () => {
                 shopClient.setChannelToken(SECOND_CHANNEL_TOKEN);
                 const { activeOrder } = await shopClient.query(getActiveOrderDocument);
                 expect(activeOrder!.shippingLines).toHaveLength(1);
-                expect(activeOrder!.shippingLines[0].shippingMethod.id).toBe(rollbackMethodId);
+                expect(activeOrder!.shippingLines[0].shippingMethod?.id).toBe(rollbackMethodId);
                 expect(activeOrder!.shipping).toBe(500);
             } finally {
                 shopClient.setChannelToken('e2e-default-channel');
