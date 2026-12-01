@@ -30,7 +30,7 @@ export function ColumnHeaderWrapper({ children, columnId }: Readonly<ColumnHeade
     const page = usePage();
     const pageBlock = usePageBlock({ optional: true });
     const [isPopoverOpen, setIsPopoverOpen] = useState(false);
-    const { anchorStyle, buttonProps } = useDevModeButtonPlacement('item');
+    const { anchorStyle, buttonProps } = useDevModeButtonPlacement('item', 'sm');
     const [hoveredId, setHoveredId] = useState<string | null>(globalHoveredColumnId);
     const blockId = pageBlock?.blockId ?? null;
     const pageId = page.pageId;
