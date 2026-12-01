@@ -255,8 +255,9 @@ export function ConfigurableOperationMultiSelector({
                                     ) : (
                                         <div className="border-t my-1.5" />
                                     ))}
+                                {/* h-8.5: the size-8.5 `icon` button sets the height of a loaded sentence row. */}
                                 <div
-                                    className="flex h-8 items-center justify-between gap-2"
+                                    className="flex h-8.5 items-center justify-between gap-2"
                                     aria-hidden="true"
                                 >
                                     <Skeleton className="h-[0.8lh] w-64 max-w-full" />
