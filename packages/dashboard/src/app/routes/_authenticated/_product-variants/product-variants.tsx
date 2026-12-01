@@ -2,7 +2,6 @@ import { Money } from '@/vdb/components/data-display/money.js';
 import { FacetValueFacetedFilter } from '@/vdb/components/data-table/data-table-facet-value-faceted-filter.js';
 import { DetailPageButton } from '@/vdb/components/shared/detail-page-button.js';
 import { StockLevelLabel } from '@/vdb/components/shared/stock-level-label.js';
-import { Skeleton } from '@/vdb/components/ui/skeleton.js';
 import { ListPage } from '@/vdb/framework/page/list-page.js';
 import { useChannelAvailabilityList } from '@/vdb/hooks/use-channel-availability-list.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
@@ -15,10 +14,6 @@ import {
     RemoveProductVariantsFromChannelBulkAction,
 } from './components/product-variant-bulk-actions.js';
 import { productVariantListDocument } from './product-variants.graphql.js';
-
-// The loading block of the featured asset has the size of its thumbnail, so a
-// loading row is as tall as a loaded row.
-const thumbnail = <Skeleton className="size-[50px] rounded-sm" />;
 
 export const Route = createFileRoute('/_authenticated/_product-variants/product-variants')({
     component: ProductListPage,
@@ -43,7 +38,6 @@ function ProductListPage() {
                 enabled: true,
                 stockLevels: true,
             }}
-            skeletonCells={{ featuredAsset: thumbnail }}
             bulkActions={[
                 [
                     { component: AssignProductVariantsToChannelBulkAction, order: 100 },

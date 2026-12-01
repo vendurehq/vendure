@@ -20,12 +20,6 @@ export const LS_KEY_SHIPPING_TEST_ADDRESS = 'vendure-shipping-test-address';
  */
 export const LS_KEY_BOOT_SHELL = 'vendure-boot-shell';
 /**
- * The loading shape of each list page at its last visit, keyed by its path below the base path, as
- * JSON. The boot screen of `index.html` reads it, so a reload of a list draws the rows, the columns
- * and the footer where the page draws them.
- */
-export const LS_KEY_BOOT_LISTS = 'vendure-boot-lists';
-/**
  * The prefix of the keys under which an operation summary stores the width of
  * the entity names it showed, so the skeleton of its next load has that width.
  */

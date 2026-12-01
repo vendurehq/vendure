@@ -26,12 +26,7 @@ import { useUiLanguageLoader } from '@/vdb/hooks/use-ui-language-loader.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { AppProviders, queryClient } from './app-providers.js';
-import {
-    rememberBootLists,
-    rememberBootShell,
-    removeBootSplash,
-    removeBootSplashWhenResolved,
-} from './boot-splash.js';
+import { rememberBootShell, removeBootSplash, removeBootSplashWhenResolved } from './boot-splash.js';
 import { setDocumentDirection } from './common/set-document-direction.js';
 import { deriveBaseUrl } from './derive-base-url.js';
 import { routeTree } from './routeTree.gen.js';
@@ -116,8 +111,6 @@ function InnerApp() {
             getDashboardWidgetFilters().length,
         );
     }, [auth.status, router, isRTL]);
-
-    useEffect(() => rememberBootLists(router), [router]);
 
     const isReady = hasSetCustomFieldsMap || auth.status === 'unauthenticated';
 
