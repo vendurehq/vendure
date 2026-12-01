@@ -15,7 +15,14 @@ import type {
 import { usePlatformPromotion } from '@/vdb/hooks/use-platform-promotion.js';
 import { cn } from '@/vdb/lib/utils.js';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { ArrowLeft, Check, ChevronRight, Lock } from 'lucide-react';
+import {
+    ListRow,
+    ListRowChevron,
+    ListRowContent,
+    ListRowLink,
+    ListRowTrailing,
+} from '@vendure-io/ui/components/molecules/list-row';
+import { ArrowLeft, Check, Lock } from 'lucide-react';
 import { useState } from 'react';
 
 export const VENDURE_ADD_COMMAND = 'npx vendure add';
@@ -192,28 +199,24 @@ export function PlatformPromoDialog({
     );
 }
 
+/** The locked entries as list rows. Each row opens its promo; the tier sits at the end of the row. */
 export function PlatformPromoList({
     entries,
     onSelect,
 }: Readonly<{ entries: PlatformPromoEntry[]; onSelect: (entry: PlatformPromoEntry) => void }>) {
     return (
-        <ul className="divide-y rounded-md border">
+        <div role="list">
             {entries.map(entry => (
-                <li key={entry.label}>
-                    <button
-                        type="button"
-                        className="flex w-full items-center gap-2 px-3 py-2 text-start text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        onClick={() => onSelect(entry)}
-                    >
-                        <span className="flex-1">{entry.label}</span>
+                <ListRow key={entry.label} role="listitem">
+                    <ListRowContent>
+                        <ListRowLink onClick={() => onSelect(entry)}>{entry.label}</ListRowLink>
+                    </ListRowContent>
+                    <ListRowTrailing>
                         <LockedTierLabel promotion={entry.promotion} />
-                        <ChevronRight
-                            className="size-4 text-muted-foreground rtl:rotate-180"
-                            aria-hidden="true"
-                        />
-                    </button>
-                </li>
+                    </ListRowTrailing>
+                    <ListRowChevron />
+                </ListRow>
             ))}
-        </ul>
+        </div>
     );
 }
