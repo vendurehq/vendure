@@ -412,7 +412,7 @@ export function RichTextEditor({
                     top: 0;
                     bottom: 0;
                     width: 4px;
-                    background-color: var(--primary);
+                    background-color: var(--ring);
                     pointer-events: none;
                 }
                 .rich-text-editor table p {
@@ -428,7 +428,7 @@ export function RichTextEditor({
                 .rich-text-editor code {
                     background-color: var(--muted);
                     border-radius: 3px;
-                    font-family: 'Courier New', Courier, monospace;
+                    font-family: var(--font-mono);
                     padding: 0.2em 0.4em;
                     font-size: 0.9em;
                 }
