@@ -49,6 +49,7 @@ export const ORDER_FIELDS = `
     totalWithTax
     pricingStatus
     pricingProblems { orderLineId code message }
+    discounts { adjustmentSource amount amountWithTax }
     surcharges { sku type description price priceWithTax taxLines { amount } }
     taxSummary { description taxRate taxBase taxTotal }
     lines {
@@ -200,6 +201,29 @@ const MODIFY = gql`
             ... on Order {
                 id
                 totalWithTax
+            }
+            ... on ErrorResult {
+                errorCode
+                message
+            }
+        }
+    }
+`;
+const CREATE_PROMOTION = gql`
+    mutation SapCreatePromotion($input: CreatePromotionInput!) {
+        createPromotion(input: $input) {
+            ... on Promotion {
+                id
+            }
+        }
+    }
+`;
+const APPLY_COUPON = gql`
+    mutation SapApplyCoupon($couponCode: String!) {
+        applyCouponCode(couponCode: $couponCode) {
+            ... on Order {
+                id
+                couponCodes
             }
             ... on ErrorResult {
                 errorCode
@@ -428,6 +452,68 @@ describe('SAP-style ERP pricing (spike B)', () => {
             expect(order.surcharges).toEqual([]);
             expect(order.totalWithTax).toBe(418925);
         });
+    });
+
+    describe('stability: six runs on an unchanged cart (SAP-16, Done when 3)', () => {
+        // Gabriel's 40.75 off the order (6.6), with a gross threshold. Vendure's rate tax on
+        // 3,989.75 is 199.49 (4,189.24 gross); SAP's MWST is 199.49 or 199.50, depending on the mode.
+        // 4,189.25 sits inside that gap: in 3.9 the promotion could flip between runs.
+        const coupons = { below: 'SAP_STABLE_BELOW', inGap: 'SAP_STABLE_GAP' };
+        beforeAll(async () => {
+            for (const [couponCode, amount] of [
+                [coupons.below, 418924],
+                [coupons.inGap, 418925],
+            ] as const) {
+                await adminClient.query(CREATE_PROMOTION, {
+                    input: {
+                        enabled: true,
+                        couponCode,
+                        conditions: [
+                            {
+                                code: 'minimum_order_amount',
+                                arguments: [
+                                    { name: 'amount', value: String(amount) },
+                                    { name: 'taxInclusive', value: 'true' },
+                                ],
+                            },
+                        ],
+                        actions: [
+                            {
+                                code: 'order_fixed_discount',
+                                arguments: [{ name: 'discount', value: '4075' }],
+                            },
+                        ],
+                        translations: [{ languageCode: 'en', name: `40.75 off (${couponCode})` }],
+                    },
+                });
+            }
+        });
+
+        for (const taxMode of ['mwst-plus-diff', 'mwst-rounded'] as const) {
+            for (const [threshold, couponCode, applies] of [
+                ['below the gap', coupons.below, true],
+                ['inside the gap', coupons.inGap, false],
+            ] as const) {
+                it(`${taxMode}, threshold ${threshold}: the same snapshot six times`, async () => {
+                    sap.erp.configure({ taxMode });
+                    const first = await add(JAN, 1);
+                    const { applyCouponCode } = await shopClient.query(APPLY_COUPON, { couponCode });
+                    expect(applyCouponCode.couponCodes).toEqual([couponCode]);
+                    const janId = line(first, 'JAN').id;
+                    sap.erp.calls = [];
+                    const runs = [];
+                    for (let i = 0; i < 6; i++) {
+                        runs.push(await adjust(janId, 1));
+                    }
+                    // Each run asked SAP again: two calls with the promotion (ZVEN), one without.
+                    expect(sap.erp.calls.length).toBe(6 * (applies ? 2 : 1));
+                    for (const run of runs.slice(1)) {
+                        expect(run).toEqual(runs[0]);
+                    }
+                    expect(runs[0].discounts.map((d: any) => d.amount)).toEqual(applies ? [-4075] : []);
+                });
+            }
+        }
     });
 
     describe('pricing problems and the rounding limit (6.9)', () => {
