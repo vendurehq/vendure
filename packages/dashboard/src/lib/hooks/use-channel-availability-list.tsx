@@ -85,7 +85,11 @@ export function useChannelAvailabilityList(): {
     const statusColumn: ColumnDefWithMetaDependencies<any> = multiChannel
         ? {
               header: () => <Trans>Status</Trans>,
-              meta: { dependencies: ['enabledInChannel'], width: STATUS_COLUMN_WIDTH },
+              meta: {
+                  dependencies: ['enabledInChannel'],
+                  width: STATUS_COLUMN_WIDTH,
+                  contentInset: 'status-badge',
+              },
               // The Status filter covers `enabled`, so a second filter of the same name is left out.
               enableColumnFilter: false,
               cell: ({ row }) => (
@@ -95,7 +99,7 @@ export function useChannelAvailabilityList(): {
                   />
               ),
           }
-        : { meta: { width: STATUS_COLUMN_WIDTH } };
+        : { meta: { width: STATUS_COLUMN_WIDTH, contentInset: 'status-badge' } };
     // Hidden by default: the Status column already covers it. Table settings saved before the field
     // existed show it, so it can be hidden. It follows the Status rule: "Yes" is the normal state and
     // shows only on row hover, "No" always shows.
