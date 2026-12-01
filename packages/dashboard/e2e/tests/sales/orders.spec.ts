@@ -5,6 +5,19 @@ import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { closePopup, expectPopupClosed } from '../../utils/base-ui-popups.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
+/**
+ * Resolves with the response of the named mutation. Start it before the action: a wait that starts
+ * after the click misses a response that came back first, and then waits for the test's timeout.
+ */
+function mutationResponse(page: Page, name: string) {
+    return page.waitForResponse(
+        resp =>
+            resp.url().includes('/admin-api') &&
+            resp.status() === 200 &&
+            (resp.request().postData() ?? '').includes(`mutation ${name}(`),
+    );
+}
+
 // Orders use a multi-step draft flow rather than a single CRUD form.
 // Each action (set customer, add line, set address, set shipping) is an
 // individual mutation — there's no "Create" button. The "Complete draft"
@@ -145,9 +158,9 @@ test.describe('Orders', () => {
         // The list shows recent customers until the search results arrive, so pick by name.
         const haydenOption = page.getByRole('option').filter({ hasText: /hayden/i });
         await expect(haydenOption.first()).toBeVisible({ timeout: 5_000 });
+        const setCustomer = mutationResponse(page, 'SetCustomerForDraftOrder');
         await haydenOption.first().click();
-        // Wait for the set-customer mutation to complete and re-render
-        await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+        await setCustomer;
 
         // Step 3: Add a product variant — ProductVariantSelector uses Command/Popover
         // The button has role="combobox" but no aria-label, so we match by role + text content
@@ -156,9 +169,9 @@ test.describe('Orders', () => {
         await addItemButton.click();
         await page.getByPlaceholder('Add item to order...').fill('laptop');
         await expect(page.getByRole('option').first()).toBeVisible({ timeout: 5_000 });
+        const addItem = mutationResponse(page, 'AddItemToDraftOrder');
         await page.getByRole('option').first().click();
-        // Wait for add-line mutation — the combobox should close
-        await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+        await addItem;
 
         // Step 4: Set shipping address — CustomerAddressSelector lists saved addresses as radio choice cards in a Popover
         // There are two "Select address" buttons (shipping + billing); target the first one
@@ -167,9 +180,9 @@ test.describe('Orders', () => {
             .first()
             .click();
         // Click the first saved address
+        const setAddress = mutationResponse(page, 'SetDraftOrderShippingAddress');
         await page.locator('[data-slot="popover-content"]').getByRole('radio').first().click();
-        // Wait for set-address mutation
-        await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+        await setAddress;
 
         // Step 5: Select a shipping method — inline cards (not a popover)
         // Shipping methods appear after address is set; wait for them
@@ -177,9 +190,9 @@ test.describe('Orders', () => {
         const shippingLabel = page.getByText('Standard Shipping', { exact: true });
         await shippingLabel.scrollIntoViewIfNeeded();
         await expect(shippingLabel).toBeVisible({ timeout: 5_000 });
+        const setShippingMethod = mutationResponse(page, 'SetDraftOrderShippingMethod');
         await shippingLabel.click();
-        // Wait for set-shipping-method mutation
-        await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+        await setShippingMethod;
 
         // Step 6: Complete the draft order
         const completeDraftButton = page.getByRole('button', { name: /Complete draft/i });
