@@ -18,7 +18,7 @@ import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { toast } from 'sonner';
-import { ZoneCountriesTable } from './components/zone-countries-table.js';
+import { ZoneCountriesTable, zoneCountriesRowCountKey } from './components/zone-countries-table.js';
 import { createZoneDocument, updateZoneDocument, zoneDetailDocument } from './zones.graphql.js';
 
 const pageId = 'zone-detail';
@@ -26,14 +26,23 @@ const pageId = 'zone-detail';
 export const Route = createFileRoute('/_authenticated/_zones/zones_/$id')({
     component: ZoneDetailPage,
     staticData: {
-        // No countries table: a skeleton table has a fixed number of rows and columns,
-        // and a zone often has one country. The table draws once the zone is known,
-        // with as many skeleton rows as the zone had at the last visit.
         pendingSkeleton: {
             pageId,
             blocks: [
                 { column: 'main', blockId: 'main-form' },
                 { column: 'main', blockId: 'custom-fields', content: 'custom-fields', entityType: 'Zone' },
+                {
+                    column: 'main',
+                    blockId: 'countries',
+                    content: 'table',
+                    // The columns and the row count of ZoneCountriesTable, so the card
+                    // does not change when the zone arrives.
+                    table: {
+                        columns: [{}, { width: '8rem' }, { width: '8rem', contentInset: 'status-badge' }],
+                        selectable: true,
+                        rowCountKey: params => zoneCountriesRowCountKey(params.id),
+                    },
+                },
             ],
         },
     },
