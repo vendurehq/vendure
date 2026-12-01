@@ -70,7 +70,6 @@ export function ChannelSelector<T extends boolean>(props: ChannelSelectorProps<T
             multiple={multiple}
             items={items}
             placeholder={t`Select a channel`}
-            searchPlaceholder={t`Search channels...`}
         />
     );
     if (!multiple || !showSelectAll || items.length < 2) {
