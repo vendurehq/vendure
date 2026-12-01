@@ -259,6 +259,38 @@ describe('the boot list hint', () => {
         expect(lists().products).toMatchObject({ v: 1, row: 66, rows: 1, body: 659.5 });
     });
 
+    it('watches the frames after the page resolves until the loading rows show', () => {
+        const frames: FrameRequestCallback[] = [];
+        vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback));
+        vi.stubGlobal('cancelAnimationFrame', () => undefined);
+        const { router, emit } = fakeListRouter();
+        remember(router);
+        emit('onResolved');
+        expect(lists()).toBeNull();
+
+        // The table mounts two frames later.
+        frames.shift()!(0);
+        document.body.innerHTML = skeletonCard;
+        frames.splice(0).forEach(callback => callback(0));
+        expect(lists().products).toMatchObject({ v: 1, row: 66 });
+        expect(frames).toHaveLength(0);
+        vi.unstubAllGlobals();
+    });
+
+    it('stops watching once the rows have loaded', () => {
+        const frames: FrameRequestCallback[] = [];
+        vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback));
+        vi.stubGlobal('cancelAnimationFrame', () => undefined);
+        const { router, emit } = fakeListRouter();
+        remember(router);
+        document.body.innerHTML = loadedCard('<tr><td>A</td></tr>');
+        frames.splice(0);
+        emit('onResolved');
+        expect(frames).toHaveLength(0);
+        expect(lists()).toBeNull();
+        vi.unstubAllGlobals();
+    });
+
     it('stores the rows when the page is left by a reload or a closed tab', () => {
         const { router } = fakeListRouter();
         const cleanup = remember(router);

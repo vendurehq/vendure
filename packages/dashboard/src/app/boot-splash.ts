@@ -104,6 +104,8 @@ export interface BootListHint {
 const BOOT_LISTS_MAX = 40;
 /** The height of a name block in the column-name row, as in the boot screen without a hint. */
 const BOOT_HEAD_BONE_HEIGHT = 10;
+/** The frames to watch for the loading rows after a page resolves, about two seconds. */
+const BOOT_LIST_WATCH_FRAMES = 120;
 
 function readBootLists(): Record<string, Partial<BootListHint>> {
     try {
@@ -252,12 +254,22 @@ export function measureListRows(card: HTMLElement): Pick<BootListHint, 'rows' | 
  */
 export function rememberBootLists(router: Pick<AnyRouter, 'basepath' | 'subscribe'>): () => void {
     const pathOf = (pathname: string) => bootListPath(pathname, router.basepath);
-    const rememberSkeleton = () => {
+    let frame = 0;
+    // The table can mount a few frames after the route resolves (a lazy page, a Suspense
+    // boundary). Its loading rows show until the list query answers, so watch the frames until
+    // they show or the rows have loaded.
+    const rememberSkeleton = (framesLeft = BOOT_LIST_WATCH_FRAMES) => {
+        cancelAnimationFrame(frame);
         const path = pathOf(location.pathname);
-        const card = path ? findListCard() : null;
+        if (!path) {
+            return;
+        }
+        const card = findListCard();
         const shape = card ? measureListSkeleton(card) : null;
-        if (path && shape) {
+        if (shape) {
             writeBootList(path, shape);
+        } else if (framesLeft > 0 && !(card && measureListRows(card))) {
+            frame = requestAnimationFrame(() => rememberSkeleton(framesLeft - 1));
         }
     };
     const rememberRows = (pathname: string) => {
@@ -269,7 +281,7 @@ export function rememberBootLists(router: Pick<AnyRouter, 'basepath' | 'subscrib
         }
     };
     const onPageHide = () => rememberRows(location.pathname);
-    const unsubscribeResolved = router.subscribe('onResolved', rememberSkeleton);
+    const unsubscribeResolved = router.subscribe('onResolved', () => rememberSkeleton());
     const unsubscribeNavigate = router.subscribe('onBeforeNavigate', event => {
         if (event.fromLocation && event.pathChanged) {
             rememberRows(event.fromLocation.pathname);
@@ -279,6 +291,7 @@ export function rememberBootLists(router: Pick<AnyRouter, 'basepath' | 'subscrib
     // The first page may be on screen already.
     rememberSkeleton();
     return () => {
+        cancelAnimationFrame(frame);
         unsubscribeResolved();
         unsubscribeNavigate();
         window.removeEventListener('pagehide', onPageHide);
