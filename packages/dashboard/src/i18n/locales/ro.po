@@ -1401,6 +1401,10 @@ msgstr ""
 msgid "Set up shipping"
 msgstr ""
 
+#: src/lib/components/shared/entity-assets.tsx
+msgid "No assets"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Billing address set for order"
 msgstr "Adresă de facturare setată pentru comandă"
@@ -2834,8 +2838,8 @@ msgstr "Testare metodă de livrare"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
-msgid "Facet Values"
-msgstr "Valori atribute"
+#~ msgid "Facet Values"
+#~ msgstr "Valori atribute"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Successfully updated asset"
@@ -3325,7 +3329,6 @@ msgid "Cancel Job"
 msgstr "Anulează job"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
-#: src/lib/components/shared/entity-assets.tsx
 msgid "No assets yet"
 msgstr ""
 
@@ -4637,7 +4640,9 @@ msgid "Not found"
 msgstr "Nu a fost găsit"
 
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products.tsx
 #: src/lib/components/shared/assigned-facet-values.tsx
 msgid "Facet values"
@@ -8365,8 +8370,8 @@ msgid "The token is used to specify the channel when making API requests."
 msgstr "Token-ul este folosit pentru a specifica canalul la efectuarea cererilor API."
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
-msgid "No addresses found"
-msgstr "Nu s-au găsit adrese"
+#~ msgid "No addresses found"
+#~ msgstr "Nu s-au găsit adrese"
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Fulfillment ID"

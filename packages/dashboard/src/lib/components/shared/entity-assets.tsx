@@ -303,6 +303,10 @@ export function EntityAssets({
     );
     // An element, not a component defined here: a new component on each render would remount the
     // button, and the asset picker could not return focus to it when it closes.
+    const empty = assets.length === 0;
+    // An element, not a component defined here: a new component on each render would remount the
+    // button, and the asset picker could not return focus to it when it closes. For the same reason
+    // the empty tile and the small tile are one button that changes size.
     const addAssetButton =
         updatePermissions &&
         (compact ? (
@@ -313,12 +317,12 @@ export function EntityAssets({
         ) : (
             <Button
                 variant="outline"
-                // eslint-disable-next-line button-repaint/no-restricted-syntax -- a tile the size of a thumbnail, last in the list; the Button sizes have no tile size
-                className="size-16"
+                // eslint-disable-next-line button-repaint/no-restricted-syntax -- OSS-1775: the Button sizes have no square tile size
+                className={empty ? 'size-34 flex-col gap-2' : 'size-16'}
                 onClick={handleSelectAssets}
             >
                 <PlusIcon />
-                <span className="sr-only">
+                <span className={empty ? undefined : 'sr-only'}>
                     <Trans>Add asset</Trans>
                 </span>
             </Button>
@@ -381,9 +385,10 @@ export function EntityAssets({
                         onDragEnd={handleDragEnd}
                         trailing={addAssetButton}
                     />
-                    {assets.length === 0 && (
-                        <p className="self-center text-muted-foreground text-sm">
-                            <Trans>No assets yet</Trans>
+                    {empty && !updatePermissions && (
+                        // The height of the block with assets, so the page does not move when it loads.
+                        <p className="flex h-34 items-center text-muted-foreground text-sm">
+                            <Trans>No assets</Trans>
                         </p>
                     )}
                 </div>
