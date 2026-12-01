@@ -1,7 +1,7 @@
 import { AddressFormValues, CustomerAddressForm } from '@/vdb/components/shared/customer-address-form.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { Popover, PopoverContent, PopoverTrigger } from '@/vdb/components/ui/popover.js';
-import { LoadingState } from '@/vdb/components/ui/state-views.js';
+import { ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/vdb/components/ui/tabs.js';
 import { api } from '@/vdb/graphql/api.js';
 import { type CreateAddressInput } from '@/vdb/graphql/common-operations.js';
@@ -82,7 +82,7 @@ export function CustomerAddressSelector({
     // The card the arrow keys moved to. Only a click, Space or Enter applies it.
     const [highlighted, setHighlighted] = useState<string | null>(null);
 
-    const { data, isLoading } = useQuery<CustomerAddressesQuery>({
+    const { data, isPending, isError, fetchStatus, refetch } = useQuery<CustomerAddressesQuery>({
         queryKey: ['customerAddresses', customerId],
         queryFn: () => api.query(getCustomerAddressesDocument, { customerId: customerId ?? '' }),
         enabled: !!customerId,
@@ -93,10 +93,16 @@ export function CustomerAddressSelector({
     // Existing addresses are only selectable when a customer with saved addresses is present.
     // Otherwise, the admin can only enter a new ad-hoc address (matching the Angular admin-ui).
     const canSelectExisting = !!customerId && addresses.length > 0;
+    // The request has no answer yet: the first try, its automatic retries (paused while the
+    // browser tab is hidden) or a "Try again" after a failure
+    const isLoadingAddresses = !!customerId && !data && (isPending || fetchStatus !== 'idle');
+    // Addresses already loaded stay on screen when a later refetch fails
+    const failed = !!customerId && !data && isError && fetchStatus === 'idle';
     // Only force the "new" tab once we know the customer has no selectable addresses. While the
-    // query is still loading we honour the explicitly chosen tab so the selection doesn't jump
-    // when the addresses transition from loading to loaded.
-    const effectiveTab = canSelectExisting || (!!customerId && isLoading) ? activeTab : 'new';
+    // query is loading or has failed we honour the chosen tab, so the selection doesn't jump and
+    // a failure shows its error in place of looking like a customer without addresses.
+    const existingTabAvailable = canSelectExisting || isLoadingAddresses || failed;
+    const effectiveTab = existingTabAvailable ? activeTab : 'new';
 
     // Match saved addresses against the current order address (Angular used streetLine1 + postalCode)
     const isMatchingAddress = (address: ResultOf<typeof addressFragment>) =>
@@ -138,7 +144,7 @@ export function CustomerAddressSelector({
                 <div className="p-4">
                     <Tabs value={effectiveTab} onValueChange={setActiveTab}>
                         <TabsList className="grid w-full grid-cols-2">
-                            <TabsTrigger value="existing" disabled={!canSelectExisting}>
+                            <TabsTrigger value="existing" disabled={!existingTabAvailable}>
                                 <MapPin className="mr-2 h-4 w-4" />
                                 <Trans>Existing address</Trans>
                             </TabsTrigger>
@@ -149,7 +155,14 @@ export function CustomerAddressSelector({
                         </TabsList>
                         <TabsContent value="existing">
                             <div className="space-y-2 mt-2">
-                                {isLoading ? (
+                                {failed ? (
+                                    <ErrorState
+                                        size="sm"
+                                        title={t`Something went wrong`}
+                                        onRetry={() => refetch()}
+                                        retryLabel={t`Try again`}
+                                    />
+                                ) : isLoadingAddresses ? (
                                     <LoadingState variant="spinner" label={<Trans>Loading addresses...</Trans>} />
                                 ) : addresses.length === 0 ? null : (
                                     <ChoiceCardGroup
