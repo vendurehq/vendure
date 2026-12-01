@@ -26,6 +26,18 @@ export const collectionContentsDocument = graphql(`
     }
 `);
 
+/** The key under which the table remembers the row count of a Collection. */
+export function collectionContentsRowCountKey(collectionId: string) {
+    return `collection-contents:${collectionId}`;
+}
+
+/** The skeleton of a name cell: as tall as the name's button, so a row keeps its height. */
+export const collectionContentsNameSkeleton = (
+    <div className="flex h-8.5 items-center">
+        <Skeleton className="h-4 w-48" />
+    </div>
+);
+
 export interface CollectionContentsTableProps {
     collectionId?: string;
     title?: ReactNode;
@@ -43,7 +55,7 @@ export function CollectionContentsTable({ collectionId, title }: Readonly<Collec
             title={title}
             listQuery={addCustomFields(collectionContentsDocument)}
             // Draws as many skeleton rows as this Collection had at its last load.
-            rowCountKey={collectionId ? `collection-contents:${collectionId}` : undefined}
+            rowCountKey={collectionId ? collectionContentsRowCountKey(collectionId) : undefined}
             transformVariables={variables => {
                 return {
                     ...variables,
@@ -51,15 +63,8 @@ export function CollectionContentsTable({ collectionId, title }: Readonly<Collec
                 };
             }}
             // SKU has a width and the name takes the rest of the row, so the columns
-            // stand where the rows will put them while the list loads. The name
-            // skeleton is as tall as the name's button, so a row keeps its height.
-            skeletonCells={{
-                name: (
-                    <div className="flex h-8.5 items-center">
-                        <Skeleton className="h-4 w-48" />
-                    </div>
-                ),
-            }}
+            // stand where the rows will put them while the list loads.
+            skeletonCells={{ name: collectionContentsNameSkeleton }}
             customizeColumns={{
                 sku: {
                     meta: { width: '12rem' },

@@ -28,14 +28,18 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
+import { AssetsBlockAnchor, MainFormAssetsField } from '../components/main-form-assets.js';
 import {
     collectionDetailDocument,
     createCollectionDocument,
     updateCollectionDocument,
 } from './collections.graphql.js';
-import { AssetsBlockAnchor, MainFormAssetsField } from '../components/main-form-assets.js';
 import { CollectionContentsPreviewTable } from './components/collection-contents-preview-table.js';
-import { CollectionContentsTable } from './components/collection-contents-table.js';
+import {
+    collectionContentsNameSkeleton,
+    collectionContentsRowCountKey,
+    CollectionContentsTable,
+} from './components/collection-contents-table.js';
 import { CollectionFiltersSelector } from './components/collection-filters-selector.js';
 
 const pageId = 'collection-detail';
@@ -46,16 +50,49 @@ export const Route = createFileRoute('/_authenticated/_collections/collections_/
         pendingSkeleton: {
             pageId,
             blocks: [
-                { column: 'side', blockId: 'privacy', content: 'list', rows: 3 },
-                { column: 'main', blockId: 'main-form', editor: true, media: true },
+                {
+                    column: 'side',
+                    blockId: 'privacy',
+                    content: 'fields',
+                    fields: [{ control: 'switch', descriptionLines: 2 }],
+                },
+                // Drawn for a Collection without a description and without assets: their
+                // sizes are not known before the Collection loads.
+                { column: 'main', blockId: 'main-form', editor: true, media: true, empty: true },
                 {
                     column: 'main',
                     blockId: 'custom-fields',
                     content: 'custom-fields',
                     entityType: 'Collection',
                 },
-                { column: 'main', blockId: 'filters', content: 'list', rows: 4, title: true },
-                { column: 'main', blockId: 'contents', content: 'table' },
+                {
+                    column: 'main',
+                    blockId: 'filters',
+                    title: true,
+                    content: 'fields',
+                    // One saved filter: the number of filters is not known before the Collection loads.
+                    fields: [
+                        { control: 'switch', descriptionLines: 1 },
+                        { control: 'operations', rows: 1 },
+                    ],
+                },
+                {
+                    column: 'main',
+                    blockId: 'contents',
+                    content: 'table',
+                    // The columns, row height and row count of CollectionContentsTable.
+                    table: {
+                        columns: [
+                            {
+                                contentInset: 'calc(var(--spacing) * 3.25 + 1px)',
+                                skeleton: collectionContentsNameSkeleton,
+                            },
+                            { width: '12rem' },
+                        ],
+                        selectable: true,
+                        rowCountKey: params => collectionContentsRowCountKey(params.id),
+                    },
+                },
             ],
         },
     },
