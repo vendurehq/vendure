@@ -35,16 +35,16 @@ export function NavProjects({
                 {projects.map(item => (
                     <SidebarMenuItem key={item.name}>
                         <SidebarMenuButton render={<a href={item.url} aria-label={item.name} />}>
-                                <item.icon />
-                                <span>{item.name}</span>
+                            <item.icon />
+                            <span>{item.name}</span>
                         </SidebarMenuButton>
                         <DropdownMenu>
                             <DropdownMenuTrigger render={<SidebarMenuAction showOnHover />}>
-                                    <MoreHorizontal />
-                                    <span className="sr-only">More</span>
+                                <MoreHorizontal />
+                                <span className="sr-only">More</span>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent
-                                className="w-48 rounded-lg"
+                                className="w-48"
                                 side={isMobile ? 'bottom' : 'right'}
                                 align={isMobile ? 'end' : 'start'}
                             >

@@ -1,4 +1,3 @@
-import { CopyableText } from '@/vdb/components/shared/copyable-text.js';
 import { PermissionGuard } from '@/vdb/components/shared/permission-guard.js';
 import { Popover, PopoverContent, PopoverTrigger } from '@/vdb/components/ui/popover.js';
 import { usePage } from '@/vdb/hooks/use-page.js';
@@ -7,6 +6,7 @@ import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { cn } from '@/vdb/lib/utils.js';
 import React, { useEffect, useState } from 'react';
 import { DevModeButton } from './dev-mode-button.js';
+import { DevModeDetail, devModeOutlineClassName, useDevModeButtonPlacement } from './location-wrapper.js';
 
 // Singleton state for hover tracking across all action bar items
 let globalHoveredActionBarItemId: string | null = null;
@@ -30,6 +30,7 @@ function DevModeActionBarWrapper({
 }>) {
     const page = usePage();
     const [isPopoverOpen, setIsPopoverOpen] = useState(false);
+    const { anchorStyle, buttonProps } = useDevModeButtonPlacement('item', 'sm');
     const [hoveredId, setHoveredId] = useState<string | null>(globalHoveredActionBarItemId);
 
     // Generate a unique tracking ID that includes the page context
@@ -57,33 +58,24 @@ function DevModeActionBarWrapper({
 
     return (
         <div
-            className={cn(
-                'ring-1 ring-transparent rounded transition-[box-shadow] duration-fast ease-default relative',
-                isHovered || isPopoverOpen ? 'ring-dev-mode ring-offset-1 ring-offset-background' : '',
-            )}
+            // Matches the radius of a default-size Button.
+            className={cn('rounded-xl', devModeOutlineClassName(isHovered || isPopoverOpen, 'item'))}
+            style={anchorStyle}
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
         >
             <div
                 className={cn(
-                    'absolute -top-1 -right-1 transition-[visibility] duration-fast ease-default z-10',
+                    'absolute top-0 end-0 transition-[visibility] duration-fast ease-default z-10',
                     isHovered || isPopoverOpen ? 'visible' : 'invisible',
                 )}
             >
                 <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
-                    <PopoverTrigger render={<DevModeButton className="h-5 w-5 top-0 -start-4" />} />
+                    <PopoverTrigger render={<DevModeButton {...buttonProps} />} />
                     <PopoverContent className="w-40 p-2">
                         <div className="space-y-1.5">
-                            {page.pageId && (
-                                <div className="text-xs">
-                                    <div className="text-muted-foreground mb-0.5">pageId</div>
-                                    <CopyableText value={page.pageId} />
-                                </div>
-                            )}
-                            <div className="text-xs">
-                                <div className="text-muted-foreground mb-0.5">itemId</div>
-                                <CopyableText value={itemId} />
-                            </div>
+                            {page.pageId && <DevModeDetail label="pageId" value={page.pageId} />}
+                            <DevModeDetail label="itemId" value={itemId} />
                         </div>
                     </PopoverContent>
                 </Popover>

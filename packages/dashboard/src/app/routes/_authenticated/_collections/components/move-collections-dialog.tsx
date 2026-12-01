@@ -387,12 +387,12 @@ export function MoveCollectionsDialog({
             <DialogContent
                 size="xl"
                 className="h-[90vh] flex flex-col [--dialog-padding:0px] gap-0"
-                // The "Move" menu item keeps its DropdownMenu open (closeOnClick={false}) so
-                // this dialog can open on top of it. React bubbles synthetic keyboard events
-                // through the component tree, not the DOM tree. Without stopping propagation
-                // here, the still-open menu's own keydown handling (typeahead and roving
-                // focus) intercepts every keystroke typed into this dialog, including the
-                // filter input below (#5393). Escape-to-close is unaffected: Base UI merges
+                // The "Move" menu item renders this dialog, so it sits inside the bulk-action
+                // menu popup in the React tree (the menu closes but stays mounted). React
+                // bubbles synthetic keyboard events through the component tree, not the DOM
+                // tree. Without stopping propagation here, the menu's own keydown handling
+                // (typeahead and roving focus) could intercept keystrokes typed into this
+                // dialog, including the filter input below (#5393). Escape-to-close is unaffected: Base UI merges
                 // its own dismiss handler onto this same element, and that handler still runs.
                 onKeyDown={e => e.stopPropagation()}
             >

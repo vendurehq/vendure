@@ -23,7 +23,6 @@ export function ZoneCountriesSheet({ zoneId, zoneName, children }: Readonly<Zone
                         View and manage countries assigned to the {zoneName} zone
                     </SheetDescription>
                 </SheetHeader>
-                <div className="flex items-center gap-2"></div>
                 <ScrollArea className="px-6 max-h-[600px]">
                     <FullWidthPageBlock blockId="zone-countries">
                         <ZoneCountriesTable zoneId={zoneId} />
