@@ -502,8 +502,8 @@ export function PageLayout({ children, className }: Readonly<PageLayoutProps>) {
                     </div>
                 </div>
             ) : (
-                // Main and side column at 5:2. At 1440px the side column is about 325px
-                // and the main column about 810px.
+                // Main and side column at 5:2. At 1440px the side column is about 330px
+                // and the main column about 830px.
                 <div className="grid grid-cols-1 gap-4 @3xl/layout:grid-cols-[minmax(0,5fr)_minmax(0,2fr)]">
                     {fullWidthBlocks.length > 0 && (
                         <div className="col-span-full space-y-4">{fullWidthBlocks}</div>
