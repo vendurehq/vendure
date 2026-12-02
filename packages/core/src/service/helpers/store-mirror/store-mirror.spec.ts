@@ -185,15 +185,23 @@ describe('store mirror', () => {
         await writeStoreMirror(dataSource.manager);
         await dataSource.getRepository(Channel).delete(a.id);
         const b = await saveChannel('a');
+        const warn = vi.fn();
 
-        expect(await writeStoreMirror(dataSource.manager, [b.id])).toEqual({
+        expect(await writeStoreMirror(dataSource.manager, [b.id], { warn })).toEqual({
             created: 3,
             updated: 0,
             deletedOrphans: [
-                { entity: 'SalesChannel', id: a.id },
-                { entity: 'Store', id: a.id },
+                { entity: 'SalesChannel', id: a.id, field: 'token', value: 'a-token', channelId: b.id },
+                { entity: 'Store', id: a.id, field: 'code', value: 'a', channelId: b.id },
             ],
         });
+        expect(warn).toHaveBeenCalledTimes(1);
+        expect(warn.mock.calls[0][0]).toContain(
+            `- SalesChannel ${String(a.id)} held the token "a-token" of Channel ${String(b.id)}`,
+        );
+        expect(warn.mock.calls[0][0]).toContain(
+            `- Store ${String(a.id)} held the code "a" of Channel ${String(b.id)}`,
+        );
         // The orphaned Market goes with its Store.
         expect(await findStoreMirrorDrift(dataSource.manager)).toEqual([]);
     });
@@ -205,7 +213,13 @@ describe('store mirror', () => {
         await dataSource.getRepository(Channel).update(a.id, { code: 'a2', token: 'a2-token' });
         const b = await saveChannel('a');
 
-        expect(await writeStoreMirror(dataSource.manager, [b.id])).toMatchObject({ created: 3 });
+        // B's three rows are created. A's Store, Market and SalesChannel are corrected (the
+        // SalesChannel's code and token in one update).
+        expect(await writeStoreMirror(dataSource.manager, [b.id])).toEqual({
+            created: 3,
+            updated: 3,
+            deletedOrphans: [],
+        });
         expect(await findStoreMirrorDrift(dataSource.manager)).toEqual([]);
         expect(await dataSource.getRepository(Store).findOneByOrFail({ id: a.id })).toMatchObject({
             code: 'a2',

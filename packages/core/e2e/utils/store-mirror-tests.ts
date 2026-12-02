@@ -283,7 +283,7 @@ export function storeMirrorTests(env: { server: TestServer; adminClient: SimpleG
         try {
             const result = await migrateChannelsToStores(queryRunner);
             // Store, Market and SalesChannel of each Channel
-            expect(result).toEqual({ created: 0, updated: 6, orphaned: [] });
+            expect(result).toEqual({ created: 0, updated: 6, deletedOrphans: [], orphaned: [] });
         } finally {
             await queryRunner.release();
         }
@@ -349,7 +349,7 @@ export function storeMirrorTests(env: { server: TestServer; adminClient: SimpleG
         const queryRunner = dataSource().createQueryRunner();
         try {
             const result = await migrateChannelsToStores(queryRunner);
-            expect(result).toEqual({ created: 1, updated: 1, orphaned: [] });
+            expect(result).toEqual({ created: 1, updated: 1, deletedOrphans: [], orphaned: [] });
         } finally {
             await queryRunner.release();
         }
@@ -416,7 +416,7 @@ export function storeMirrorTests(env: { server: TestServer; adminClient: SimpleG
         const queryRunner = dataSource().createQueryRunner();
         try {
             const result = await migrateChannelsToStores(queryRunner);
-            expect(result).toEqual({ created: 0, updated: 0, orphaned: [] });
+            expect(result).toEqual({ created: 0, updated: 0, deletedOrphans: [], orphaned: [] });
         } finally {
             await queryRunner.release();
         }

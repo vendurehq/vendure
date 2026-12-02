@@ -2,14 +2,16 @@
 import { QueryRunner } from 'typeorm';
 
 import {
+    DeletedStoreMirrorOrphan,
     findStoreMirrorDrift,
+    formatDeletedOrphans,
     formatStoreMirrorDrift,
     isStoreMirrorEmpty,
     StoreMirrorDrift,
     writeStoreMirror,
 } from '../service/helpers/store-mirror/store-mirror';
 
-export { StoreMirrorDrift };
+export { DeletedStoreMirrorOrphan, StoreMirrorDrift };
 
 /**
  * @description
@@ -23,7 +25,12 @@ export interface ChannelsToStoresMigrationResult {
     created: number;
     /** The number of existing Store, Market and SalesChannel rows whose mirrored columns were set. */
     updated: number;
-    /** Mirror rows whose Channel no longer exists. They are left in place. */
+    /**
+     * Rows without a Channel which held the code or token of a Channel, and were deleted so that
+     * the Channel's own rows could be written. They are also logged.
+     */
+    deletedOrphans: DeletedStoreMirrorOrphan[];
+    /** The other rows whose Channel no longer exists. They are left in place. */
     orphaned: StoreMirrorDrift[];
 }
 
@@ -37,6 +44,8 @@ export interface ChannelsToStoresMigrationResult {
  * SalesChannel per Channel, each with the Channel's primary key, and every Store on one default
  * CustomerPool. This helper writes those rows for the Channels of an existing database. It
  * inserts the missing ones and sets the mirrored columns of the existing ones from their Channel.
+ * Rows without a Channel which hold the code or token of a Channel are deleted and logged. Other
+ * rows without a Channel are logged and left in place.
  *
  * Call it from your v4 migration, after the generated statements, which create the tables, and
  * after the other data-migration helpers, which set Channel values that it copies (such as
@@ -66,7 +75,9 @@ export interface ChannelsToStoresMigrationResult {
 export async function migrateChannelsToStores(
     queryRunner: QueryRunner,
 ): Promise<ChannelsToStoresMigrationResult> {
-    const { created, updated } = await writeStoreMirror(queryRunner.manager);
+    const { created, updated, deletedOrphans } = await writeStoreMirror(queryRunner.manager, undefined, {
+        warn: message => console.log(`[v4 stores] ${message}`),
+    });
     const orphaned = (await findStoreMirrorDrift(queryRunner.manager)).filter(d => d.kind === 'orphaned');
     console.log(`[v4 stores] Wrote ${created} and updated ${updated} Store, Market and SalesChannel row(s).`);
     if (orphaned.length) {
@@ -74,7 +85,7 @@ export async function migrateChannelsToStores(
             `[v4 stores] These rows have no Channel and were left in place:\n${formatStoreMirrorDrift(orphaned)}`,
         );
     }
-    return { created, updated, orphaned };
+    return { created, updated, deletedOrphans, orphaned };
 }
 
 /**
@@ -87,7 +98,8 @@ export async function migrateChannelsToStores(
  * - Missing or different rows of individual Channels are written, and logged as a warning which
  *   lists the Channels. They are expected during a rolling deployment, where v3 servers still
  *   write Channels, and when code writes a Channel without the ChannelService.
- * - Rows without a Channel are only logged.
+ * - Rows without a Channel are logged. Those which hold the code or token of a Channel being
+ *   written are deleted, and listed in a second warning once the transaction has committed.
  *
  * The rows are written in one transaction. The server and the worker may start at the same time
  * and both write the same rows: the one which loses gets a unique violation or a write conflict,
@@ -119,8 +131,15 @@ export async function ensureStoreMirrorInSync(
         );
     }
     const channelIds = unique(outOfSync.map(d => String(d.id)));
-    const write = () =>
-        queryRunner.connection.transaction(transactionManager => writeStoreMirror(transactionManager));
+    // The warning about deleted orphans is held back until the transaction has committed, so that
+    // a rolled-back attempt reports nothing.
+    let deletedOrphans: DeletedStoreMirrorOrphan[] = [];
+    const write = async () => {
+        const result = await queryRunner.connection.transaction(transactionManager =>
+            writeStoreMirror(transactionManager, undefined, { warn: () => undefined }),
+        );
+        deletedOrphans = result.deletedOrphans;
+    };
     try {
         await write();
     } catch (e) {
@@ -145,6 +164,9 @@ export async function ensureStoreMirrorInSync(
                 );
             }
         }
+    }
+    if (deletedOrphans.length) {
+        options.warn(formatDeletedOrphans(deletedOrphans));
     }
     options.warn(
         `Wrote the Store, Market or SalesChannel of Channel(s) ${channelIds.join(', ')}, which were ` +

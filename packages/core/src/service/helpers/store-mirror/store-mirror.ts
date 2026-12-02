@@ -2,6 +2,7 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { EntityManager, EntityMetadata, In } from 'typeorm';
 
 import { InternalServerError } from '../../../common/error/errors';
+import { Logger } from '../../../config/logger/vendure-logger';
 import { Channel } from '../../../entity/channel/channel.entity';
 import { CustomerPool } from '../../../entity/customer-pool/customer-pool.entity';
 import { Market } from '../../../entity/market/market.entity';
@@ -78,12 +79,38 @@ export interface StoreMirrorDrift {
     found?: unknown;
 }
 
+/**
+ * @description
+ * A mirror row without a Channel which held the code or token of a Channel being written, and
+ * was deleted. An orphaned Store is deleted with its Markets and SalesChannels.
+ *
+ * @since 4.0.0
+ * @docsCategory migration
+ */
+export interface DeletedStoreMirrorOrphan {
+    entity: 'Store' | 'SalesChannel';
+    id: ID;
+    /** The Store's code or the SalesChannel's token, which the Channel took. */
+    field: 'code' | 'token';
+    value: string;
+    /** The Channel which took the value. */
+    channelId: ID;
+}
+
 /** @internal */
 export interface StoreMirrorWriteResult {
     created: number;
     updated: number;
-    /** Rows without a Channel which held the code or token of a written Channel, and were deleted. */
-    deletedOrphans: Array<{ entity: 'Store' | 'SalesChannel'; id: ID }>;
+    deletedOrphans: DeletedStoreMirrorOrphan[];
+}
+
+/** @internal */
+export interface StoreMirrorWriteOptions {
+    /**
+     * Receives the warning which lists the deleted orphans, if any. By default it goes to the
+     * Vendure Logger.
+     */
+    warn?: (message: string) => void;
 }
 
 /**
@@ -93,6 +120,9 @@ export interface StoreMirrorWriteResult {
  * not written. A new Store goes on the default CustomerPool, which is created if needed. An
  * existing Store keeps its pool.
  *
+ * Rows without a Channel which hold the code or token of a Channel being written are deleted,
+ * and listed in a warning.
+ *
  * Only the mirrored columns are read and written, so a schema with columns which the entities
  * don't know yet, or lack, does not matter.
  *
@@ -101,6 +131,7 @@ export interface StoreMirrorWriteResult {
 export async function writeStoreMirror(
     manager: EntityManager,
     channelIds?: ID[],
+    options: StoreMirrorWriteOptions = {},
 ): Promise<StoreMirrorWriteResult> {
     if (channelIds?.some(id => id == null)) {
         // An entity saved with `reload: false` has no id, and would silently mirror nothing.
@@ -165,6 +196,10 @@ export async function writeStoreMirror(
             result.created += toInsert.length;
         }
     }
+    if (result.deletedOrphans.length) {
+        const warn = options.warn ?? ((message: string) => Logger.warn(message));
+        warn(formatDeletedOrphans(result.deletedOrphans));
+    }
     return result;
 }
 
@@ -212,11 +247,29 @@ async function addChannelsHoldingTheirValues(
 }
 
 /**
+ * Lists deleted orphans, one per line, with the Channel which took each one's code or token.
+ *
+ * @internal
+ */
+export function formatDeletedOrphans(orphans: DeletedStoreMirrorOrphan[]): string {
+    return (
+        'Deleted these Store or SalesChannel rows, which had no Channel and held the code or token ' +
+        'of a Channel being written:\n' +
+        orphans
+            .map(
+                o =>
+                    `- ${o.entity} ${String(o.id)} held the ${o.field} "${o.value}" of Channel ${String(o.channelId)}`,
+            )
+            .join('\n')
+    );
+}
+
+/**
  * Deletes the mirror rows without a Channel which hold the code or token of a Channel about to be
  * written, as left behind when a Channel is deleted without the ChannelService (by a v3 server
  * during a rolling deployment, or through the repository). Otherwise the Channel's own rows
  * could not be written. An orphaned Store is deleted with its Markets and SalesChannels, and with
- * the values of their custom fields. Returns the deleted rows, for the caller to log.
+ * the values of their custom fields. Returns the deleted rows, which writeStoreMirror() logs.
  *
  * Nothing references the mirror rows yet, so only the orphans' own values, such as custom field
  * values, are lost.
@@ -229,24 +282,46 @@ async function deleteCollidingOrphans(
     const channelIds = new Set(
         (await manager.getRepository(Channel).find({ select: { id: true } })).map(c => String(c.id)),
     );
-    const codes = channels.map(c => c.code);
-    const tokens = channels.map(c => c.token);
-    const collisions: Array<['SalesChannel' | 'Store', typeof SalesChannel | typeof Store, object]> = [
-        ['SalesChannel', SalesChannel, { token: In(tokens) }],
-        ['Store', Store, { code: In(codes) }],
-    ];
-    for (const [entityName, entity, where] of collisions) {
-        const rows = await manager.getRepository(entity).find({ where, select: { id: true } });
-        const orphanIds = rows.map(row => row.id).filter(id => !channelIds.has(String(id)));
-        if (!orphanIds.length) {
-            continue;
+    const salesChannelOrphans = (
+        await manager.getRepository(SalesChannel).find({
+            where: { token: In(channels.map(c => c.token)) },
+            select: { id: true, token: true },
+        })
+    ).filter(row => !channelIds.has(String(row.id)));
+    if (salesChannelOrphans.length) {
+        await manager.getRepository(SalesChannel).delete({ id: In(salesChannelOrphans.map(row => row.id)) });
+        for (const row of salesChannelOrphans) {
+            const channel = channels.find(c => c.token === row.token);
+            deleted.push({
+                entity: 'SalesChannel',
+                id: row.id,
+                field: 'token',
+                value: row.token,
+                channelId: channel?.id as ID,
+            });
         }
-        if (entity === Store) {
-            await manager.getRepository(SalesChannel).delete({ storeId: In(orphanIds) });
-            await manager.getRepository(Market).delete({ storeId: In(orphanIds) });
+    }
+    const storeOrphans = (
+        await manager.getRepository(Store).find({
+            where: { code: In(channels.map(c => c.code)) },
+            select: { id: true, code: true },
+        })
+    ).filter(row => !channelIds.has(String(row.id)));
+    if (storeOrphans.length) {
+        const orphanIds = storeOrphans.map(row => row.id);
+        await manager.getRepository(SalesChannel).delete({ storeId: In(orphanIds) });
+        await manager.getRepository(Market).delete({ storeId: In(orphanIds) });
+        await manager.getRepository(Store).delete({ id: In(orphanIds) });
+        for (const row of storeOrphans) {
+            const channel = channels.find(c => c.code === row.code);
+            deleted.push({
+                entity: 'Store',
+                id: row.id,
+                field: 'code',
+                value: row.code,
+                channelId: channel?.id as ID,
+            });
         }
-        await manager.getRepository(entity).delete({ id: In(orphanIds) });
-        deleted.push(...orphanIds.map(id => ({ entity: entityName, id })));
     }
     return deleted;
 }

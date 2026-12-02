@@ -30,7 +30,6 @@ import { Instrument } from '../../common/instrument-decorator';
 import { ChannelAware, ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
-import { Logger } from '../../config/logger/vendure-logger';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { VendureEntity } from '../../entity/base/base.entity';
 import { Channel } from '../../entity/channel/channel.entity';
@@ -458,7 +457,7 @@ export class ChannelService {
             await this.connection.getRepository(ctx, Channel).save(newChannel);
         }
         await this.customFieldRelationService.updateRelations(ctx, Channel, input, newChannel);
-        await this.writeStoreMirror(this.connection.getRepository(ctx, Channel).manager, newChannel.id);
+        await writeStoreMirror(this.connection.getRepository(ctx, Channel).manager, [newChannel.id]);
         // No SuperAdmin assignment rows are written for the new Channel: SuperAdmin access is
         // resolved at check time from the single default-channel row (see RoleAssignment).
         this.clearCache(ctx);
@@ -540,7 +539,7 @@ export class ChannelService {
         }
         await this.connection.getRepository(ctx, Channel).save(updatedChannel, { reload: false });
         await this.customFieldRelationService.updateRelations(ctx, Channel, input, updatedChannel);
-        await this.writeStoreMirror(this.connection.getRepository(ctx, Channel).manager, updatedChannel.id);
+        await writeStoreMirror(this.connection.getRepository(ctx, Channel).manager, [updatedChannel.id]);
         this.clearCache(ctx);
         await this.eventBus.publish(new ChannelEvent(ctx, channel, 'updated', input));
         const changedStockSettings: ChannelStockSetting[] = [];
@@ -909,21 +908,7 @@ export class ChannelService {
             const { id } = await this.connection.rawConnection
                 .getRepository(Channel)
                 .findOneOrFail({ where: { code: DEFAULT_CHANNEL_CODE }, select: { id: true } });
-            await this.writeStoreMirror(this.connection.rawConnection.manager, id);
-        }
-    }
-
-    /**
-     * Writes the Store, Market and SalesChannel of a Channel. Rows without a Channel which held
-     * the Channel's code or token are deleted on the way, and logged here.
-     */
-    private async writeStoreMirror(manager: EntityManager, channelId: ID) {
-        const { deletedOrphans } = await writeStoreMirror(manager, [channelId]);
-        if (deletedOrphans.length) {
-            Logger.warn(
-                `Deleted these rows, which had no Channel and held the code or token of Channel ${channelId}: ` +
-                    deletedOrphans.map(o => `${o.entity} ${o.id}`).join(', '),
-            );
+            await writeStoreMirror(this.connection.rawConnection.manager, [id]);
         }
     }
 
