@@ -2094,7 +2094,7 @@
                   "title": "ShippingLine",
                   "slug": "shipping-line",
                   "file": "docs/reference/typescript-api/entities/shipping-line.mdx",
-                  "lastModified": "2026-12-01T17:21:17Z"
+                  "lastModified": "2026-12-02T09:28:15Z"
                 },
                 {
                   "title": "ShippingMethod",
@@ -3600,7 +3600,7 @@
                   "title": "OrderTestingService",
                   "slug": "order-testing-service",
                   "file": "docs/reference/typescript-api/services/order-testing-service.mdx",
-                  "lastModified": "2026-11-26T21:23:02Z"
+                  "lastModified": "2026-12-02T09:28:15Z"
                 },
                 {
                   "title": "PaymentMethodService",
@@ -4820,7 +4820,7 @@
                   "title": "Types",
                   "slug": "object-types",
                   "file": "docs/reference/graphql-api/admin/object-types.mdx",
-                  "lastModified": "2026-11-26T21:23:02Z"
+                  "lastModified": "2026-12-02T09:28:15Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
@@ -4858,7 +4858,7 @@
                   "title": "Types",
                   "slug": "object-types",
                   "file": "docs/reference/graphql-api/shop/object-types.mdx",
-                  "lastModified": "2026-11-26T21:23:02Z"
+                  "lastModified": "2026-12-02T09:28:15Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
