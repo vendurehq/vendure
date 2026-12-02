@@ -1,4 +1,6 @@
-import { Node, PropertyAccessExpression, SyntaxKind, Type } from 'ts-morph';
+import { CallExpression, Node, PropertyAccessExpression, SyntaxKind, Type } from 'ts-morph';
+
+import { isCoreSymbol, isDeclaredInCore } from '../shared/core-symbols.js';
 
 /**
  * What a read of `ctx.channel` or `ctx.channelId` needs in the v4 model, where a Channel is split
@@ -56,11 +58,29 @@ const POOL_ENTITIES = new Set(['Customer', 'CustomerGroup', 'Address']);
 const PRICE_ENTITIES = new Set(['ProductVariantPrice']);
 const PERMISSION_ENTITIES = new Set(['Role', 'RoleAssignment', 'ApiKey', 'Administrator', 'McpOauthGrant']);
 
-/** Calls that take the channel's id as an argument together with the entity they query. */
-const ENTITY_CALL =
-    /(findOneInChannel|findByIdsInChannel|findInChannel|getEntityOrThrow|findOneOrFail|build)$/;
-const TAX_STRATEGY_CALL = /determineTaxZone|resolveTaxCountryCode|findIncludedTaxRate/;
-const IDENTITY_SCOPE_CALL = /isCustomerInChannelScope|getScopeForChannel/;
+/** Methods that take the channel's id as an argument together with the entity they query. */
+const CHANNEL_QUERY_METHODS = new Set([
+    'findOneInChannel',
+    'findByIdsInChannel',
+    'findInChannel',
+    'getEntityOrThrow',
+    'findOneOrFail',
+]);
+/** Repository methods whose options object is `{ where: ... }`; the `*By` methods take the where object itself. */
+const FIND_OPTIONS_METHODS = new Set(['find', 'findOne', 'findAndCount', 'count', 'exists', 'findOneOrFail']);
+const FIND_WHERE_METHODS = new Set([
+    'findBy',
+    'findOneBy',
+    'findAndCountBy',
+    'countBy',
+    'existsBy',
+    'findOneByOrFail',
+]);
+const QUERY_BUILDER_WHERE = new Set(['where', 'andWhere', 'orWhere']);
+const QUERY_BUILDER_JOIN = /^(left|inner)Join(AndSelect)?$/;
+const TAX_ZONE_CACHE_KEY = /^CacheKey\.ActiveTaxZone(_PPA)?$/;
+const TAX_STRATEGY_METHODS = new Set(['determineTaxZone', 'resolveTaxCountryCode', 'findIncludedTaxRate']);
+const IDENTITY_SCOPE_METHODS = new Set(['isCustomerInChannelScope', 'getScopeForChannel']);
 const ROLE_SCOPE =
     /roleAssignment|replaceRolesOnChannel|userHasPermissionOnChannel|userHasAllPermissions|assignRole|createRoleEntity|createAssignments/i;
 const CONFIG_LANGUAGE_DEFAULT = /configService\.defaultLanguageCode|DEFAULT_LANGUAGE_CODE/;
@@ -76,8 +96,6 @@ export const Hints = {
     isGlobal: 'ctx.isGlobal',
 } as const;
 
-const VENDURE_CORE_PATH = /[\\/](@vendure[\\/]core|packages[\\/]core[\\/]src)[\\/]/;
-
 /**
  * True if the type is `RequestContext` from `@vendure/core`, a subclass of it, or a union that
  * contains one. A project's own class called `RequestContext` is not matched.
@@ -91,24 +109,10 @@ export function isRequestContextType(type: Type, depth = 0): boolean {
     }
 
     const symbol = type.getSymbol();
-    if (
-        symbol?.getName() === 'RequestContext' &&
-        symbol.getDeclarations().some(d => VENDURE_CORE_PATH.test(d.getSourceFile().getFilePath()))
-    ) {
+    if (symbol?.getName() === 'RequestContext' && isDeclaredInCore(symbol)) {
         return true;
     }
     return type.getBaseTypes().some(base => isRequestContextType(base, depth + 1));
-}
-
-/**
- * True if the identifier names a symbol declared in `@vendure/core`, such as the `Product` class.
- */
-export function isCoreSymbol(node: Node): boolean {
-    let symbol = node.getSymbol();
-    if (symbol?.isAlias()) {
-        symbol = symbol.getAliasedSymbol() ?? symbol;
-    }
-    return !!symbol?.getDeclarations().some(d => VENDURE_CORE_PATH.test(d.getSourceFile().getFilePath()));
 }
 
 function flag(intent: ChannelReadIntent, reason: string, hint?: string): ChannelReadDecision {
@@ -131,7 +135,7 @@ interface ReadContext {
     use: Node;
     statementText: string;
     calleeText: string;
-    entity?: { name: string; isCore: boolean };
+    entity?: QueriedEntity;
 }
 
 /**
@@ -230,7 +234,7 @@ export function decideChannelRead(access: PropertyAccessExpression): ChannelRead
 
 function decideWholeChannel(read: ReadContext, access: PropertyAccessExpression): ChannelReadDecision {
     const parent = read.use.getParent();
-    if (TAX_STRATEGY_CALL.test(read.calleeText)) {
+    if (TAX_STRATEGY_METHODS.has(lastName(read.calleeText))) {
         return {
             action: 'rewrite',
             intent: 'market',
@@ -238,7 +242,7 @@ function decideWholeChannel(read: ReadContext, access: PropertyAccessExpression)
             reason: 'tax zone and tax country come from the Market',
         };
     }
-    if (/resolveOutOfStockThreshold/.test(read.calleeText)) {
+    if (lastName(read.calleeText) === 'resolveOutOfStockThreshold') {
         return {
             action: 'rewrite',
             intent: 'store',
@@ -246,7 +250,7 @@ function decideWholeChannel(read: ReadContext, access: PropertyAccessExpression)
             reason: 'the out-of-stock threshold is a Store setting',
         };
     }
-    if (IDENTITY_SCOPE_CALL.test(read.calleeText)) {
+    if (IDENTITY_SCOPE_METHODS.has(lastName(read.calleeText))) {
         return flag('pool', 'Customer identity is scoped by the CustomerPool', Hints.pool);
     }
     if (parent && (Node.isReturnStatement(parent) || Node.isArrowFunction(parent))) {
@@ -264,7 +268,7 @@ function decideWholeChannel(read: ReadContext, access: PropertyAccessExpression)
 function decideChannelId(read: ReadContext, name: Node): ChannelReadDecision {
     const lineText = read.statementText.split('\n')[0];
     const entity = read.entity;
-    if (/ActiveTaxZone|TaxZone/.test(read.calleeText)) {
+    if (TAX_ZONE_CACHE_KEY.test(read.calleeText)) {
         return {
             action: 'rewrite',
             intent: 'market',
@@ -289,6 +293,13 @@ function decideChannelId(read: ReadContext, name: Node): ChannelReadDecision {
             'market',
             `${entity.name}: prices are owned by a Store or Seller and apply in Markets`,
             'ctx.marketId and the price owner',
+        );
+    }
+    if (entity && entity.isCore && STORE_ENTITIES.has(entity.name) && !entity.isDirectFilter) {
+        return flag(
+            'store',
+            `Query on ${entity.name}, but the channel filter may be on a joined relation or a query builder condition`,
+            `${Hints.storeId} if the filter is on the ${entity.name} itself`,
         );
     }
     if (entity && entity.isCore && STORE_ENTITIES.has(entity.name)) {
@@ -407,44 +418,215 @@ function describeRead(access: PropertyAccessExpression): ReadContext {
     };
 }
 
+interface QueriedEntity {
+    name: string;
+    isCore: boolean;
+    /** True when the read filters the queried entity itself, not a joined relation */
+    isDirectFilter: boolean;
+}
+
+/** `this.connection.getRepository` -> `getRepository` */
+function lastName(calleeText: string): string {
+    return calleeText.split('.').pop()?.trim() ?? '';
+}
+
+function entityArg(arg: Node | undefined): Pick<QueriedEntity, 'name' | 'isCore'> | undefined {
+    if (arg && Node.isIdentifier(arg) && /^[A-Z]/.test(arg.getText())) {
+        return { name: arg.getText(), isCore: isCoreSymbol(arg) };
+    }
+    return undefined;
+}
+
+function unwrap(node: Node): Node {
+    let current = node;
+    while (Node.isNonNullExpression(current) || Node.isParenthesizedExpression(current)) {
+        current = current.getExpression();
+    }
+    return current;
+}
+
 /**
- * Finds the entity queried by the call that encloses the read in its arguments, such as
- * `Product` in `findOneInChannel(ctx, Product, id, ctx.channelId)` or
- * `getRepository(ctx, Product).find({ where: { channels: { id: ctx.channelId } } })`.
- * Only calls within the read's statement are searched, so an unrelated query nearby is not used.
+ * The property names from an argument down to the read, such as `['where', 'channels', 'id']`
+ * for `{ where: { channels: { id: ctx.channelId } } }`. Undefined when the read is not reached
+ * through object literals only.
  */
-function findQueriedEntity(access: Node): { name: string; isCore: boolean } | undefined {
+function propertyPath(arg: Node, read: Node): string[] | undefined {
+    const path: string[] = [];
+    let node: Node = read;
+    while (node !== arg) {
+        const parent = node.getParent();
+        if (!parent) {
+            return undefined;
+        }
+        if (Node.isPropertyAssignment(parent) && parent.getInitializer() === node) {
+            path.unshift(parent.getName());
+        } else if (Node.isShorthandPropertyAssignment(parent)) {
+            path.unshift(parent.getName());
+        } else if (
+            !Node.isObjectLiteralExpression(parent) &&
+            !Node.isArrayLiteralExpression(parent) &&
+            !Node.isNonNullExpression(parent) &&
+            !Node.isAsExpression(parent)
+        ) {
+            return undefined;
+        }
+        node = parent;
+    }
+    return path;
+}
+
+function isRootChannelFilter(path: string[] | undefined): boolean {
+    const p = path?.join('.');
+    return p === 'channels.id' || p === 'channelId';
+}
+
+/**
+ * Finds the entity queried by the call that encloses the read in its arguments, and whether the
+ * read filters that entity itself:
+ * - `findOneInChannel(ctx, Product, id, ctx.channelId)` and `getEntityOrThrow(..., { channelId })`
+ * - `ListQueryBuilder.build(Product, options, { channelId: ctx.channelId })`
+ * - `getRepository(ctx, Product).find({ where: { channels: { id: ctx.channelId } } })`
+ * - `getRepository(ctx, Product).createQueryBuilder('product').leftJoin('product.channels', 'channel')
+ *   .where('channel.id = :channelId', { channelId: ctx.channelId })`
+ *
+ * Anything else on a repository, such as a filter on a joined `customer.channels`, is found with
+ * `isDirectFilter: false`. Only calls within the read's statement are searched.
+ */
+function findQueriedEntity(access: Node): QueriedEntity | undefined {
+    const read =
+        access.getParent() &&
+        Node.isPropertyAccessExpression(access.getParent()) &&
+        (access.getParent() as PropertyAccessExpression).getName() === 'id'
+            ? access.getParentOrThrow()
+            : access;
     for (let node = access.getParent(); node && !Node.isStatement(node); node = node.getParent()) {
         if (!Node.isCallExpression(node)) {
             continue;
         }
         const args = node.getArguments();
-        if (!args.some(arg => arg.getPos() <= access.getPos() && access.getEnd() <= arg.getEnd())) {
+        const arg = args.find(a => a.getPos() <= access.getPos() && access.getEnd() <= a.getEnd());
+        if (!arg) {
             continue;
         }
-        if (ENTITY_CALL.test(node.getExpression().getText())) {
-            const arg = args.find(a => Node.isIdentifier(a) && /^[A-Z]/.test(a.getText()));
-            if (arg) {
-                return { name: arg.getText(), isCore: isCoreSymbol(arg) };
+        const method = lastName(node.getExpression().getText());
+        if (CHANNEL_QUERY_METHODS.has(method) || (method === 'build' && isListQueryBuilderCall(node))) {
+            const entity = args.map(a => entityArg(a)).find(e => !!e);
+            if (entity) {
+                const path = propertyPath(arg, read);
+                const isDirectFilter = unwrap(arg) === read || path?.join('.') === 'channelId';
+                return { ...entity, isDirectFilter };
             }
         }
-        // Walk the callee's receiver chain for getRepository(ctx, X)
-        let callee: Node | undefined = node.getExpression();
-        while (callee) {
-            if (Node.isCallExpression(callee)) {
-                if (/getRepository$/.test(callee.getExpression().getText())) {
-                    const arg = callee.getArguments()[1];
-                    if (arg && Node.isIdentifier(arg) && /^[A-Z]/.test(arg.getText())) {
-                        return { name: arg.getText(), isCore: isCoreSymbol(arg) };
-                    }
-                }
-                callee = callee.getExpression();
-            } else if (Node.isPropertyAccessExpression(callee) || Node.isNonNullExpression(callee)) {
-                callee = callee.getExpression();
-            } else {
-                break;
-            }
+        const repository = findRepositoryCall(node);
+        if (repository) {
+            return {
+                ...repository.entity,
+                isDirectFilter: isDirectRepositoryFilter(node, arg, read, repository.call),
+            };
         }
     }
     return undefined;
+}
+
+function isListQueryBuilderCall(call: CallExpression): boolean {
+    const callee = call.getExpression();
+    if (!Node.isPropertyAccessExpression(callee)) {
+        return false;
+    }
+    const type = callee.getExpression().getType();
+    return type.getSymbol()?.getName() === 'ListQueryBuilder' && isDeclaredInCore(type.getSymbol());
+}
+
+/** Walks the callee's receiver chain for `getRepository(ctx, X)`. */
+function findRepositoryCall(call: CallExpression) {
+    let callee: Node | undefined = call.getExpression();
+    while (callee) {
+        if (Node.isCallExpression(callee)) {
+            if (lastName(callee.getExpression().getText()) === 'getRepository') {
+                const entity = entityArg(callee.getArguments()[1]);
+                return entity ? { entity, call: callee } : undefined;
+            }
+            callee = callee.getExpression();
+        } else if (Node.isPropertyAccessExpression(callee) || Node.isNonNullExpression(callee)) {
+            callee = callee.getExpression();
+        } else {
+            return undefined;
+        }
+    }
+    return undefined;
+}
+
+function isDirectRepositoryFilter(
+    call: CallExpression,
+    arg: Node,
+    read: Node,
+    repositoryCall: CallExpression,
+): boolean {
+    const callee = call.getExpression();
+    if (!Node.isPropertyAccessExpression(callee)) {
+        return false;
+    }
+    const method = callee.getName();
+    const receiver = unwrap(callee.getExpression());
+    const path = propertyPath(arg, read);
+    if (receiver === repositoryCall) {
+        if (FIND_WHERE_METHODS.has(method) || method === 'delete') {
+            return isRootChannelFilter(path);
+        }
+        if (FIND_OPTIONS_METHODS.has(method)) {
+            return path?.[0] === 'where' && isRootChannelFilter(path.slice(1));
+        }
+        return false;
+    }
+    if (QUERY_BUILDER_WHERE.has(method)) {
+        return isRootAliasChannelCondition(call, repositoryCall);
+    }
+    return false;
+}
+
+/**
+ * True for `.where('channel.id = :channelId', { ... })` on a query builder created with
+ * `createQueryBuilder('product')` that joins `product.channels` as `channel`.
+ */
+function isRootAliasChannelCondition(whereCall: CallExpression, repositoryCall: CallExpression): boolean {
+    const condition = whereCall.getArguments()[0];
+    if (!condition || !Node.isStringLiteral(condition)) {
+        return false;
+    }
+    let rootAlias: string | undefined;
+    const joinAliases: string[] = [];
+    for (let node: Node = whereCall.getExpression(); node !== repositoryCall; ) {
+        if (Node.isCallExpression(node)) {
+            const method = lastName(node.getExpression().getText());
+            const [first, second] = node.getArguments();
+            if (method === 'createQueryBuilder' && first && Node.isStringLiteral(first)) {
+                rootAlias = first.getLiteralValue();
+            } else if (
+                QUERY_BUILDER_JOIN.test(method) &&
+                first &&
+                second &&
+                Node.isStringLiteral(first) &&
+                Node.isStringLiteral(second)
+            ) {
+                joinAliases.push(`${first.getLiteralValue()}=>${second.getLiteralValue()}`);
+            }
+            node = node.getExpression();
+        } else if (
+            Node.isPropertyAccessExpression(node) ||
+            Node.isNonNullExpression(node) ||
+            Node.isParenthesizedExpression(node)
+        ) {
+            node = node.getExpression();
+        } else {
+            return false;
+        }
+    }
+    if (!rootAlias) {
+        return false;
+    }
+    const channelAliases = joinAliases
+        .filter(j => j.startsWith(`${rootAlias}.channels=>`))
+        .map(j => j.split('=>')[1]);
+    const text = condition.getLiteralValue();
+    return channelAliases.some(alias => new RegExp(`(^|[^\\w.])${alias}\\.id\\b`).test(text));
 }
