@@ -202,7 +202,7 @@ msgstr "Toont de mobiele zijbalk."
 
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Row actions"
-msgstr ""
+msgstr "Rijacties"
 
 #: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
@@ -4583,7 +4583,7 @@ msgstr ""
 #: src/lib/framework/layout-engine/page-layout.tsx
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "More actions"
-msgstr ""
+msgstr "Meer acties"
 
 #: src/lib/components/data-table/data-table-bulk-action-item.tsx
 msgid "Confirm action"
@@ -4663,7 +4663,7 @@ msgstr "Staat/Provincie"
 #. placeholder {0}: row.original.id
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Actions for job {0}"
-msgstr ""
+msgstr "Acties voor taak {0}"
 
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 msgid "Failed to update option group"
@@ -6835,7 +6835,7 @@ msgstr "Voorraadlocaties verwijderen"
 
 #: src/lib/components/layout/nav-user.tsx
 msgid "Setup"
-msgstr ""
+msgstr "Instellen"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is greater than or equal to"
@@ -6955,7 +6955,7 @@ msgstr "Wijziging annuleren"
 #. placeholder {0}: asset.name
 #: src/lib/components/shared/entity-assets.tsx
 msgid "Actions for {0}"
-msgstr ""
+msgstr "Acties voor {0}"
 
 #: src/lib/components/shared/rich-text-editor/link-dialog.tsx
 #~ msgid "Same window"
@@ -8269,7 +8269,7 @@ msgstr "Geen acties beschikbaar"
 #: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/shared/channel-colors-dialog.tsx
 msgid "Customize channel colors"
-msgstr ""
+msgstr "Kanaalkleuren aanpassen"
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 msgid "Failed to remove {selectionLength} {entityType} from channel: {onErrorMessage}"
@@ -8997,7 +8997,7 @@ msgstr ""
 
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Actions for {rowLabel}"
-msgstr ""
+msgstr "Acties voor {rowLabel}"
 
 #: src/lib/components/layout/nav-main.tsx
 msgid "Show {title} pages"

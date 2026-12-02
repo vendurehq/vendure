@@ -202,7 +202,7 @@ msgstr "Mobil yon panelni ko'rsatadi."
 
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Row actions"
-msgstr ""
+msgstr "Qator amallari"
 
 #: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
@@ -4497,7 +4497,7 @@ msgstr ""
 #: src/lib/framework/layout-engine/page-layout.tsx
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "More actions"
-msgstr ""
+msgstr "Boshqa amallar"
 
 #: src/lib/components/data-table/data-table-bulk-action-item.tsx
 msgid "Confirm action"
@@ -4577,7 +4577,7 @@ msgstr "Shtat/Viloyat"
 #. placeholder {0}: row.original.id
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Actions for job {0}"
-msgstr ""
+msgstr "{0} ishi uchun amallar"
 
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 msgid "Failed to update option group"
@@ -6692,7 +6692,7 @@ msgstr "Ombor joylashuvlarini o'chirish"
 
 #: src/lib/components/layout/nav-user.tsx
 msgid "Setup"
-msgstr ""
+msgstr "Dastlabki sozlash"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is greater than or equal to"
@@ -6812,7 +6812,7 @@ msgstr "O'zgartirishni bekor qilish"
 #. placeholder {0}: asset.name
 #: src/lib/components/shared/entity-assets.tsx
 msgid "Actions for {0}"
-msgstr ""
+msgstr "{0} uchun amallar"
 
 #: src/lib/components/shared/rich-text-editor/link-dialog.tsx
 #~ msgid "Same window"
@@ -8086,7 +8086,7 @@ msgstr "Mavjud amallar yo'q"
 #: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/shared/channel-colors-dialog.tsx
 msgid "Customize channel colors"
-msgstr ""
+msgstr "Kanal ranglarini sozlash"
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 msgid "Failed to remove {selectionLength} {entityType} from channel: {onErrorMessage}"
@@ -8798,7 +8798,7 @@ msgstr ""
 
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Actions for {rowLabel}"
-msgstr ""
+msgstr "{rowLabel} uchun amallar"
 
 #: src/lib/components/layout/nav-main.tsx
 msgid "Show {title} pages"

@@ -12,12 +12,11 @@ import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wra
 import { ListPage } from '@/vdb/framework/page/list-page.js';
 import { api } from '@/vdb/graphql/api.js';
 import { useChannelAvailabilityList } from '@/vdb/hooks/use-channel-availability-list.js';
-import { cn } from '@/vdb/lib/utils.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { ListRestart, PlusIcon } from 'lucide-react';
-import { ReactNode, useCallback } from 'react';
+import { useCallback } from 'react';
 import { toast } from 'sonner';
 import {
     AssignFacetValuesToProductsBulkAction,
@@ -33,13 +32,8 @@ export const Route = createFileRoute('/_authenticated/_products/products')({
     loader: () => ({ breadcrumb: () => <Trans>Products</Trans> }),
 });
 
-/**
- * Fits a cell's content to its column: a long name or slug ends in an ellipsis
- * instead of widening the column. The columns then have the same widths while
- * the rows load and once they arrive, whatever the content.
- */
-function FitToColumn({ children, className }: Readonly<{ children: ReactNode; className?: string }>) {
-    return <div className={cn('max-w-0 min-w-full truncate', className)}>{children}</div>;
+function SlugCell({ getValue }: Readonly<{ getValue: () => unknown }>) {
+    return <IdentifierDisplay value={getValue() as string} />;
 }
 
 // The thumbnail and its loading block have one size, so a loading row, a row
@@ -93,19 +87,11 @@ function ProductListPage() {
                     // The one column without a width: it takes the rest of the row, and
                     // keeps a readable minimum on a narrow screen.
                     meta: { minWidth: '10rem' },
-                    cell: ({ row }) => (
-                        <FitToColumn>
-                            <DetailPageButton id={row.original.id} label={row.original.name} />
-                        </FitToColumn>
-                    ),
+                    cell: ({ row }) => <DetailPageButton id={row.original.id} label={row.original.name} />,
                 },
                 slug: {
                     meta: { width: '14rem' },
-                    cell: ({ row }) => (
-                        <FitToColumn>
-                            <IdentifierDisplay value={row.original.slug} />
-                        </FitToColumn>
-                    ),
+                    cell: SlugCell,
                 },
                 description: {
                     cell: RichTextDescriptionCell,

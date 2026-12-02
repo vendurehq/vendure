@@ -202,7 +202,7 @@ msgstr "Mostra la barra laterale mobile."
 
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Row actions"
-msgstr ""
+msgstr "Azioni della riga"
 
 #: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
@@ -4589,7 +4589,7 @@ msgstr ""
 #: src/lib/framework/layout-engine/page-layout.tsx
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "More actions"
-msgstr ""
+msgstr "Altre azioni"
 
 #: src/lib/components/data-table/data-table-bulk-action-item.tsx
 msgid "Confirm action"
@@ -4669,7 +4669,7 @@ msgstr "Stato/Provincia"
 #. placeholder {0}: row.original.id
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Actions for job {0}"
-msgstr ""
+msgstr "Azioni per il job {0}"
 
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 msgid "Failed to update option group"
@@ -6844,7 +6844,7 @@ msgstr "Elimina ubicazioni di magazzino"
 
 #: src/lib/components/layout/nav-user.tsx
 msgid "Setup"
-msgstr ""
+msgstr "Configurazione iniziale"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is greater than or equal to"
@@ -6964,7 +6964,7 @@ msgstr "Annulla modifica"
 #. placeholder {0}: asset.name
 #: src/lib/components/shared/entity-assets.tsx
 msgid "Actions for {0}"
-msgstr ""
+msgstr "Azioni per {0}"
 
 #: src/lib/components/shared/rich-text-editor/link-dialog.tsx
 #~ msgid "Same window"
@@ -8274,7 +8274,7 @@ msgstr "Nessuna azione disponibile"
 #: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/shared/channel-colors-dialog.tsx
 msgid "Customize channel colors"
-msgstr ""
+msgstr "Personalizza i colori dei canali"
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 msgid "Failed to remove {selectionLength} {entityType} from channel: {onErrorMessage}"
@@ -9002,7 +9002,7 @@ msgstr ""
 
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Actions for {rowLabel}"
-msgstr ""
+msgstr "Azioni per {rowLabel}"
 
 #: src/lib/components/layout/nav-main.tsx
 msgid "Show {title} pages"

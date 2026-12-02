@@ -202,7 +202,7 @@ msgstr "मोबाइल साइडबार देखाउँछ।"
 
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Row actions"
-msgstr ""
+msgstr "पङ्क्ति कार्यहरू"
 
 #: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
@@ -4589,7 +4589,7 @@ msgstr ""
 #: src/lib/framework/layout-engine/page-layout.tsx
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "More actions"
-msgstr ""
+msgstr "थप कार्यहरू"
 
 #: src/lib/components/data-table/data-table-bulk-action-item.tsx
 msgid "Confirm action"
@@ -4669,7 +4669,7 @@ msgstr "राज्य/प्रान्त"
 #. placeholder {0}: row.original.id
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Actions for job {0}"
-msgstr ""
+msgstr "जब {0} का लागि कार्यहरू"
 
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 msgid "Failed to update option group"
@@ -6844,7 +6844,7 @@ msgstr "स्टक स्थानहरू मेट्नुहोस्"
 
 #: src/lib/components/layout/nav-user.tsx
 msgid "Setup"
-msgstr ""
+msgstr "सेटअप"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is greater than or equal to"
@@ -6964,7 +6964,7 @@ msgstr "परिमार्जन रद्द गर्नुहोस्"
 #. placeholder {0}: asset.name
 #: src/lib/components/shared/entity-assets.tsx
 msgid "Actions for {0}"
-msgstr ""
+msgstr "{0} का लागि कार्यहरू"
 
 #: src/lib/components/shared/rich-text-editor/link-dialog.tsx
 #~ msgid "Same window"
@@ -8274,7 +8274,7 @@ msgstr "कुनै कार्यहरू उपलब्ध छैनन्
 #: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/shared/channel-colors-dialog.tsx
 msgid "Customize channel colors"
-msgstr ""
+msgstr "च्यानल रङहरू अनुकूलन गर्नुहोस्"
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 msgid "Failed to remove {selectionLength} {entityType} from channel: {onErrorMessage}"
@@ -9002,7 +9002,7 @@ msgstr ""
 
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Actions for {rowLabel}"
-msgstr ""
+msgstr "{rowLabel} का लागि कार्यहरू"
 
 #: src/lib/components/layout/nav-main.tsx
 msgid "Show {title} pages"
