@@ -617,7 +617,6 @@ export class CustomerService {
         }
         // TODO(v4-channels P5-2): assigning a verified Customer to the Channel becomes a CustomerStore link to ctx.storeId inside ctx.pool.
         if (ctx.channelId) {
-            // TODO(v4-channels P5-2): assigning a verified Customer to the Channel becomes a CustomerStore link to ctx.storeId inside ctx.pool.
             await this.channelService.assignToChannels(ctx, Customer, customer.id, [ctx.channelId]);
         }
         await this.createVerifiedHistoryEntry(ctx, customer.id);

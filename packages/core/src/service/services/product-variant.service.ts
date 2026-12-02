@@ -735,7 +735,7 @@ export class ProductVariantService {
                     await this.deleteProductVariantPrice(
                         ctx,
                         input.id,
-                        // TODO(v4-channels P2-4): createOrUpdateProductVariantPrice(ctx, id, price, channelId) writes a Channel price; it becomes a base-list entry.
+                        // TODO(v4-channels P2-4): deleteProductVariantPrice(ctx, id, channelId, currency) deletes a Channel price; it becomes a base-list entry.
                         ctx.channelId,
                         priceInput.currencyCode,
                     );
@@ -777,7 +777,8 @@ export class ProductVariantService {
         let targetPrice = allPrices.find(
             p =>
                 idsAreEqual(p.channelId, channelId) &&
-                p.currencyCode === (currencyCode ?? ctx.market?.currencyCode),
+                // TODO(v4-channels P2-4): the default price currency is the Channel's; base-list entries carry their own currency.
+                p.currencyCode === (currencyCode ?? ctx.channel.defaultCurrencyCode),
         );
         if (currencyCode) {
             const channel = await this.channelService.findOne(ctx, channelId);
@@ -794,7 +795,8 @@ export class ProductVariantService {
                     channelId,
                     price,
                     variant: new ProductVariant({ id: productVariantId }),
-                    currencyCode: currencyCode ?? ctx.market?.currencyCode,
+                    // TODO(v4-channels P2-4): the default price currency is the Channel's; base-list entries carry their own currency.
+                    currencyCode: currencyCode ?? ctx.channel.defaultCurrencyCode,
                     customFields,
                 }),
             );

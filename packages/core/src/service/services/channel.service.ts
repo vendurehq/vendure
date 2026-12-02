@@ -295,9 +295,8 @@ export class ChannelService {
         if (!assignedChannelIds.length) {
             return;
         }
-        // TODO(v4-channels P1-6): the assignment source Channel becomes the source Store of a StoreAware entity; compare with ctx.storeId.
+        // TODO(v4-channels P1-6): the assignment source Channel becomes the source Store of a StoreAware entity; compare with and return ctx.storeId.
         if (assignedChannelIds.some(id => idsAreEqual(id, ctx.channelId))) {
-            // TODO(v4-channels P1-6): the assignment source Channel becomes the source Store of a StoreAware entity; return ctx.storeId.
             return ctx.channelId;
         }
         const defaultChannel = await this.getDefaultChannel(ctx);

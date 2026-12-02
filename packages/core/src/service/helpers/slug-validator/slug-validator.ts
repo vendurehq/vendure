@@ -230,7 +230,8 @@ export class SlugValidator {
             .createQueryBuilder('translation')
             .innerJoin('translation.base', 'base')
             .innerJoin('base.channels', 'channel')
-            .where('channel.id = :channelId', { channelId: ctx.storeId })
+            // TODO(v4-channels P1-5): resolveSlug is generic over entity types and runs in global contexts, where ctx.storeId throws.
+            .where('channel.id = :channelId', { channelId: ctx.channelId })
             .andWhere('translation.slug = :slug', { slug })
             .andWhere(this.notDeleted(translationEntity))
             .select('base.id', 'id')
