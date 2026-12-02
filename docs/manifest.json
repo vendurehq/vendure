@@ -1212,7 +1212,7 @@
                   "title": "Bootstrap",
                   "slug": "bootstrap",
                   "file": "docs/reference/typescript-api/common/bootstrap.mdx",
-                  "lastModified": "2026-11-27T07:30:27Z"
+                  "lastModified": "2026-12-02T10:02:47Z"
                 },
                 {
                   "title": "CurrencyCode",
@@ -3118,7 +3118,7 @@
                   "title": "IsCompatible",
                   "slug": "is-compatible",
                   "file": "docs/reference/typescript-api/plugin/is-compatible.mdx",
-                  "lastModified": "2026-11-27T07:30:27Z"
+                  "lastModified": "2026-12-02T10:02:47Z"
                 },
                 {
                   "title": "Plugin Utilities",
@@ -4080,7 +4080,7 @@
                   "title": "BootstrapWorker",
                   "slug": "bootstrap-worker",
                   "file": "docs/reference/typescript-api/worker/bootstrap-worker.mdx",
-                  "lastModified": "2026-11-27T07:30:27Z"
+                  "lastModified": "2026-12-02T10:02:47Z"
                 },
                 {
                   "title": "VendureWorker",
