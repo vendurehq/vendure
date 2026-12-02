@@ -71,10 +71,11 @@ function surcharge(input: Partial<V3SurchargeRow> = {}): V3SurchargeRow {
     };
 }
 
+type OptionalPart = 'cancellationLines' | 'imported' | 'modified' | 'v38MigrationRan';
+
 /** The order as v3 stored it: its totals come from the v3 getters, as v3 wrote them. */
 function v3Order(
-    parts: Omit<V3OrderRows, 'order' | 'cancellationLines' | 'imported'> &
-        Partial<Pick<V3OrderRows, 'cancellationLines' | 'imported'>>,
+    parts: Omit<V3OrderRows, 'order' | OptionalPart> & Partial<Pick<V3OrderRows, OptionalPart>>,
 ): V3OrderRows {
     const lines = parts.lines.map(l => new V3OrderLine(l));
     const shipping = parts.shippingLines.map(s => new V3ShippingLine(s));
@@ -83,6 +84,8 @@ function v3Order(
     return {
         cancellationLines: [],
         imported: false,
+        modified: false,
+        v38MigrationRan: true,
         ...parts,
         order: {
             id: nextId++,
@@ -95,8 +98,7 @@ function v3Order(
     };
 }
 
-type FixtureParts = Omit<V3OrderRows, 'order' | 'cancellationLines' | 'imported'> &
-    Partial<Pick<V3OrderRows, 'imported'>>;
+type FixtureParts = Omit<V3OrderRows, 'order' | OptionalPart> & Partial<Pick<V3OrderRows, OptionalPart>>;
 
 const fixtures: Record<string, () => FixtureParts> = {
     'net-priced line': () => ({ lines: [line()], shippingLines: [shippingLine()], surcharges: [] }),
@@ -572,20 +574,19 @@ describe('backfillV3Order() differences and imported orders', () => {
 type Era = '3.7' | '3.8' | '3.9';
 
 /**
- * One v3 order line through its history, stored as v3 stored it at each step. It is placed, or
- * added by a modification, and repriced by modifications, which recompute its item promotions
- * for the new quantity. A 3.7 cancellation leaves the item promotions as they were. A 3.8
- * cancellation rescales them to the new quantity, except at 0. A 3.9 cancellation does the same
- * and records a CancellationLine with the value it took off the line. The 3.8 migration rescales
- * the item promotions of a line that 3.7 partly cancelled. `paidForCancelled` is the gross that
- * the cancellations took off the line, as v3 showed it at the time.
+ * One v3 order line through its history, stored as v3 stored it at each step, with v3's own
+ * expressions. It is placed, or added by a modification, and repriced by modifications, which
+ * recompute its item promotions for the new quantity. A 3.7 cancellation leaves the item
+ * promotions as they were. A 3.8 cancellation rescales them as `setQuantityRescalingAdjustments`
+ * does, except at 0. A 3.9 cancellation does the same and records a CancellationLine with the
+ * value the 3.9 getters say it took off the line. `migrate()` is the v3.8 migration
+ * `rescaleOrderLinePromotionAdjustments`, with the basis of its `getStoredQuantityBasis`.
  */
 class LineHistory {
     row: V3OrderLineRow;
     cancellationLines: V3CancellationLineRow[] = [];
-    paidForCancelled = 0;
-    private basis = 0;
-    private unrescaled = false;
+    modified = false;
+    private cancelledAfterModification = 0;
     private migrated = false;
 
     constructor(
@@ -602,6 +603,8 @@ class LineHistory {
     modify(quantity: number) {
         this.row.cancellations.forEach(c => (c.beforeModification = true));
         this.cancellationLines.forEach(c => (c.beforeModification = true));
+        this.modified = true;
+        this.cancelledAfterModification = 0;
         this.reprice(quantity);
         return this;
     }
@@ -610,25 +613,22 @@ class LineHistory {
         if (era !== '3.7') {
             this.migrate();
         }
-        const before = this.shown();
-        const remaining = this.row.quantity - quantity;
-        if (era === '3.7') {
-            this.unrescaled = true;
-        } else if (remaining > 0) {
-            this.scalePromotions(remaining, this.row.quantity);
+        const before = new V3OrderLine(this.row);
+        const newQuantity = this.row.quantity - quantity;
+        if (era !== '3.7' && 0 < newQuantity) {
+            const scaleFactor = newQuantity / this.row.quantity;
+            this.scalePromotions(amount => roundMoney(amount * scaleFactor));
         }
-        this.row.quantity = remaining;
-        const after = this.shown();
-        const price = before.proratedLinePrice - after.proratedLinePrice;
-        const priceWithTax = before.proratedLinePriceWithTax - after.proratedLinePriceWithTax;
-        this.paidForCancelled += priceWithTax;
+        this.row.quantity = newQuantity;
+        this.cancelledAfterModification += quantity;
+        const after = new V3OrderLine(this.row);
         if (era === '3.9') {
             this.cancellationLines.push({
                 id: nextId++,
                 orderLineId: this.row.id,
                 quantity,
-                price,
-                priceWithTax,
+                price: before.proratedLinePrice - after.proratedLinePrice,
+                priceWithTax: before.proratedLinePriceWithTax - after.proratedLinePriceWithTax,
                 beforeModification: false,
             });
         } else {
@@ -637,52 +637,48 @@ class LineHistory {
         return this;
     }
 
-    /** The 3.8 migration, which rescales the item promotions of a line that 3.7 partly cancelled. */
+    /** The v3.8 migration. It runs once, when the database is upgraded to v3.8. */
     migrate() {
         const { quantity, orderPlacedQuantity } = this.row;
-        if (!this.migrated && this.unrescaled && quantity > 0 && quantity < orderPlacedQuantity) {
-            this.scalePromotions(quantity, this.basis);
+        if (!this.migrated && quantity < orderPlacedQuantity && quantity > 0 && orderPlacedQuantity > 0) {
+            const basis = !this.modified
+                ? orderPlacedQuantity
+                : this.cancelledAfterModification > 0
+                  ? quantity + this.cancelledAfterModification
+                  : undefined;
+            if (basis && basis !== quantity) {
+                const scaleFactor = quantity / basis;
+                this.scalePromotions(amount => Math.round(amount * scaleFactor));
+            }
         }
         this.migrated = true;
         return this;
     }
 
-    /** The line as v3 showed it: before v3.8, the item promotions were read on their basis. */
-    private shown() {
-        const { quantity } = this.row;
-        return new V3OrderLine({
-            ...this.row,
-            adjustments: (this.row.adjustments ?? []).map(a =>
-                a.type === AdjustmentType.PROMOTION && quantity > 0 && this.basis !== quantity
-                    ? { ...a, amount: roundMoney((a.amount * quantity) / this.basis) }
-                    : a,
-            ),
-        });
-    }
-
     private reprice(quantity: number) {
         this.row.quantity = quantity;
         this.row.adjustments = [...this.promotions(quantity), ...this.others];
-        this.basis = quantity;
-        this.unrescaled = false;
     }
 
-    private scalePromotions(to: number, from: number) {
+    private scalePromotions(scale: (amount: number) => number) {
         this.row.adjustments = (this.row.adjustments ?? []).map(a =>
-            a.type === AdjustmentType.PROMOTION ? { ...a, amount: roundMoney((a.amount * to) / from) } : a,
+            a.type === AdjustmentType.PROMOTION ? { ...a, amount: scale(a.amount) } : a,
         );
-        this.basis = to;
     }
 }
 
-/** The order of some line histories, on a database that the 3.8 migration has run on. */
-function historyOrder(...histories: LineHistory[]): V3OrderRows {
-    histories.forEach(h => h.migrate());
+/** The order of a line history, on a database that the v3.8 migration has run on, or not. */
+function historyOrder(history: LineHistory, v38MigrationRan = true): V3OrderRows {
+    if (v38MigrationRan) {
+        history.migrate();
+    }
     return v3Order({
-        lines: histories.map(h => h.row),
+        lines: [history.row],
         shippingLines: [],
         surcharges: [],
-        cancellationLines: histories.flatMap(h => h.cancellationLines),
+        cancellationLines: history.cancellationLines,
+        modified: history.modified,
+        v38MigrationRan,
     });
 }
 
@@ -694,136 +690,185 @@ const grossLine: Partial<V3OrderLineRow> = {
     listPriceIncludesTax: true,
     taxLines: [vat(7), vat(12)],
 };
+const orderShare = (amount: number) => [
+    adj(AdjustmentType.DISTRIBUTED_ORDER_PROMOTION, amount, 'PROMOTION:order'),
+];
+
+interface HistoryCase {
+    build: () => LineHistory;
+    /** The CancellationLine rows the backfill gives the line. */
+    rows: number;
+    /** The gross that refunding every cancelled unit gives back. */
+    refund: number;
+    /** The gross the customer paid for the cancelled units, when it differs from `refund`. */
+    paid?: number;
+    /** Rows counted as estimated (a rounded rescale) or unvalued (before a modification). */
+    estimated?: number;
+    unvalued?: number;
+    v38MigrationRan?: boolean;
+}
 
 describe('backfillV3Order() cancellation histories', () => {
     beforeAll(async () => {
         await ensureConfigLoaded();
     });
 
-    /**
-     * Each history, whether the stored rows give exactly what was paid for its cancelled units,
-     * and the number of CancellationLine rows. When they don't (a v3.8 rescale rounded the item
-     * promotion, or the units were cancelled before a modification), the rows are counted and
-     * the refund is less.
-     */
-    const histories: Record<string, { build: () => LineHistory; exact: boolean; rows: number }> = {
+    // VAT is 20% and the list price 1000 net unless stated. A net promotion of -100 a unit on a
+    // line of 1000 makes each unit 900 net, 1080 gross.
+    const histories: Record<string, HistoryCase> = {
         '3.8: partial, then full cancellation': {
             build: () => new LineHistory({ quantity: 3 }, perUnit(-100)).cancel(1, '3.8').cancel(2, '3.8'),
-            exact: true,
             rows: 1,
+            refund: 3240,
         },
         '3.7: partial, then full cancellation': {
             build: () => new LineHistory({ quantity: 3 }, perUnit(-100)).cancel(1, '3.7').cancel(2, '3.7'),
-            exact: true,
             rows: 1,
+            refund: 3240,
         },
         '3.7 partial cancellation, 3.8 migration, 3.8 full cancellation': {
             build: () => new LineHistory({ quantity: 3 }, perUnit(-100)).cancel(1, '3.7').cancel(2, '3.8'),
-            exact: true,
             rows: 1,
+            refund: 3240,
         },
         '3.7 partial cancellation, rescaled by the 3.8 migration': {
             build: () => new LineHistory({ quantity: 3 }, perUnit(-100)).cancel(1, '3.7'),
-            exact: true,
             rows: 1,
+            refund: 1080,
+        },
+        '3.7 partial cancellation, on a database the 3.8 migration did not run on': {
+            // The promotion is still -300, for the 3 placed units. The backfill rescales it to -200
+            // for the 2 left, as the migration would have, so they are worth 2160.
+            build: () => new LineHistory({ quantity: 3 }, perUnit(-100)).cancel(1, '3.7'),
+            rows: 1,
+            refund: 1080,
+            v38MigrationRan: false,
         },
         'line added by a modification, then a 3.9 cancellation': {
             build: () =>
                 new LineHistory({ quantity: 0, orderPlacedQuantity: 0 }, perUnit(-100))
                     .modify(1)
                     .cancel(1, '3.9'),
-            exact: true,
             rows: 1,
+            refund: 1080,
         },
         'line added by a modification, then a 3.8 cancellation': {
+            // -200 for 2 units, rescaled to -100. -201 also rescales to -100 (-100.5 rounds up),
+            // so the units are valued at the larger discount: 1800 - 201 = 1599 net for 2.
             build: () =>
                 new LineHistory({ quantity: 0, orderPlacedQuantity: 0 }, perUnit(-100))
                     .modify(2)
                     .cancel(1, '3.8'),
-            exact: false,
             rows: 1,
+            refund: 1079,
+            paid: 1080,
+            estimated: 1,
         },
         'modification raises 2 to 5, then a 3.9 cancellation of 1': {
             build: () => new LineHistory({ quantity: 2 }, perUnit(-100)).modify(5).cancel(1, '3.9'),
-            exact: true,
             rows: 1,
+            refund: 1080,
         },
         'modification raises 2 to 5, then a 3.8 cancellation of 2': {
+            // -500 rescaled by 3/5 is -300, which only -500 gives.
             build: () => new LineHistory({ quantity: 2 }, perUnit(-100)).modify(5).cancel(2, '3.8'),
-            exact: true,
             rows: 1,
+            refund: 2160,
         },
         'modification lowers 3 to 1, no cancellation': {
             build: () => new LineHistory({ quantity: 3 }, perUnit(-100)).modify(1),
-            exact: true,
             rows: 0,
+            refund: 0,
         },
         'modification lowers 3 to 2, then a 3.8 full cancellation': {
             build: () => new LineHistory({ quantity: 3 }, perUnit(-100)).modify(2).cancel(2, '3.8'),
-            exact: true,
             rows: 1,
+            refund: 2160,
+        },
+        '3.8 rescale with a tie: -1746 for 12 units, cancel 5': {
+            // v3 rescales -1746 by (7 / 12) to -1019: -1018.5000000000001 rounds down. The
+            // amounts that give -1019 are -1747 and -1746, so the larger discount is taken. The
+            // 5 units are worth 12304 - 7177 = 5127 gross (10253 and 5981 net), against 5128 paid.
+            build: () => new LineHistory({ quantity: 12 }, flat(-1746)).cancel(5, '3.8'),
+            rows: 1,
+            refund: 5127,
+            paid: 5128,
+            estimated: 1,
         },
         'gross-priced, two tax lines, cancelled over three 3.9 rows': {
             build: () =>
-                new LineHistory({ ...grossLine, quantity: 3 }, flat(-301), [
-                    adj(AdjustmentType.DISTRIBUTED_ORDER_PROMOTION, -199, 'PROMOTION:order'),
-                ])
+                new LineHistory({ ...grossLine, quantity: 3 }, flat(-301), orderShare(-199))
                     .cancel(1, '3.9')
                     .cancel(1, '3.9')
                     .cancel(1, '3.9'),
-            exact: true,
             rows: 3,
+            // 3 x 1999 - 301 - 199
+            refund: 5497,
         },
         'gross-priced, two tax lines, cancelled by 3.8, 3.8, then 3.9': {
+            // -301 is rescaled to -201, then -101. -302 gives the same, so it is taken: one cent
+            // less than the 5497 paid. The 3.9 row keeps its value, so only the older row is
+            // an estimate.
             build: () =>
-                new LineHistory({ ...grossLine, quantity: 3 }, flat(-301), [
-                    adj(AdjustmentType.DISTRIBUTED_ORDER_PROMOTION, -199, 'PROMOTION:order'),
-                ])
+                new LineHistory({ ...grossLine, quantity: 3 }, flat(-301), orderShare(-199))
                     .cancel(1, '3.8')
                     .cancel(1, '3.8')
                     .cancel(1, '3.9'),
-            exact: false,
             rows: 2,
+            refund: 5496,
+            paid: 5497,
+            estimated: 1,
         },
         'gross-priced, 3.8 rescale rounds the item promotion': {
+            // -100 for 3 units is rescaled to -33. -100 is the lowest amount that gives -33, so the
+            // refund is exactly the 3 x 1999 - 100 - 457 = 5440 paid, less the 1814 left.
             build: () =>
-                new LineHistory({ ...grossLine, taxLines: [vat(20)], quantity: 3 }, flat(-100), [
-                    adj(AdjustmentType.DISTRIBUTED_ORDER_PROMOTION, -457, 'PROMOTION:order'),
-                ]).cancel(2, '3.8'),
-            exact: false,
+                new LineHistory(
+                    { ...grossLine, taxLines: [vat(20)], quantity: 3 },
+                    flat(-100),
+                    orderShare(-457),
+                ).cancel(2, '3.8'),
             rows: 1,
+            refund: 3626,
+            estimated: 1,
         },
         '3.8 cancellation, then a 3.9 cancellation': {
+            // -385 for 5 units is rescaled to -308, then -154 at the 3.9 cancellation. The 3.9 row
+            // keeps its value; -386 also gives -308, so the older unit is worth 1 cent less.
             build: () => new LineHistory({ quantity: 5 }, perUnit(-77)).cancel(1, '3.8').cancel(2, '3.9'),
-            exact: false,
             rows: 2,
+            refund: 3322,
+            paid: 3323,
+            estimated: 1,
         },
         '3.8 cancellation, a modification, then a 3.9 cancellation': {
             build: () =>
                 new LineHistory({ quantity: 3 }, perUnit(-100)).cancel(1, '3.8').modify(4).cancel(1, '3.9'),
-            exact: false,
             rows: 2,
+            refund: 1080,
+            paid: 2160,
+            unvalued: 1,
         },
     };
 
     const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 
-    for (const [name, { build, exact, rows: rowCount }] of Object.entries(histories)) {
+    for (const [name, history] of Object.entries(histories)) {
         describe(name, () => {
-            let history: LineHistory;
+            let line3: LineHistory;
             let rows: V3OrderRows;
             let result: ReturnType<typeof backfillV3Order>;
             beforeAll(() => {
-                history = build();
-                rows = historyOrder(history);
+                line3 = history.build();
+                rows = historyOrder(line3, history.v38MigrationRan);
                 result = backfillV3Order(rows);
             });
 
             it('gives a row to the cancelled units only', () => {
                 const cancelled =
-                    sum(history.row.cancellations.map(c => c.quantity)) +
-                    sum(history.cancellationLines.map(c => c.quantity));
-                expect(result.cancellationLines).toHaveLength(rowCount);
+                    sum(line3.row.cancellations.map(c => c.quantity)) +
+                    sum(line3.cancellationLines.map(c => c.quantity));
+                expect(result.cancellationLines).toHaveLength(history.rows);
                 expect(sum(result.cancellationLines.map(c => c.quantity))).toBe(cancelled);
             });
 
@@ -841,23 +886,28 @@ describe('backfillV3Order() cancellation histories', () => {
             });
 
             it('keeps the totals v3 stored', () => {
-                expect(result.snapshot.subTotal).toBe(rows.order.subTotal);
-                expect(result.snapshot.subTotalWithTax).toBe(rows.order.subTotalWithTax);
+                const { snapshot } = result;
+                expect(snapshot.subTotal + snapshot.surchargeTotal).toBe(rows.order.subTotal);
+                expect(snapshot.subTotalWithTax + snapshot.surchargeTotalWithTax).toBe(
+                    rows.order.subTotalWithTax,
+                );
+                // Only an unmigrated database stored a v3 total its parts don't give: 3.7 showed
+                // the whole placed promotion on the units left.
+                expect(result.difference?.kind).toBe(
+                    history.v38MigrationRan === false ? 'difference' : undefined,
+                );
             });
 
-            it(`refunds ${exact ? 'exactly' : 'no more than'} what was paid for the cancelled units`, () => {
+            it('refunds what was paid for the cancelled units, or less when it is not stored', () => {
                 const refund = sum(result.cancellationLines.map(c => c.priceWithTax));
-                const reported = result.estimatedCancellations + result.unvaluedCancellations;
-                expect(reported > 0).toBe(!exact);
-                if (exact) {
-                    expect(refund).toBe(history.paidForCancelled);
-                } else {
-                    expect(refund).toBeLessThanOrEqual(history.paidForCancelled);
-                }
+                expect(refund).toBe(history.refund);
+                expect(refund).toBeLessThanOrEqual(history.paid ?? history.refund);
+                expect(result.estimatedCancellations).toBe(history.estimated ?? 0);
+                expect(result.unvaluedCancellations).toBe(history.unvalued ?? 0);
             });
 
             it('keeps the stored values of the v3.9 rows', () => {
-                for (const stored of history.cancellationLines) {
+                for (const stored of line3.cancellationLines) {
                     expect(result.cancellationLines.find(c => c.id === stored.id)).toMatchObject({
                         quantity: stored.quantity,
                         price: stored.price,
@@ -874,11 +924,10 @@ describe('backfillV3Order() cancellation histories', () => {
         expect(result.cancellationLines.map(c => c.id)).toEqual([undefined, history.cancellationLines[0].id]);
     });
 
-    it('gives units cancelled before a modification no value, and counts them', () => {
+    it('gives units cancelled before a modification no value', () => {
         const history = histories['3.8 cancellation, a modification, then a 3.9 cancellation'].build();
         const result = backfillV3Order(historyOrder(history));
         expect(result.cancellationLines[0]).toMatchObject({ quantity: 1, price: 0, priceWithTax: 0 });
-        expect(result.unvaluedCancellations).toBe(1);
     });
 
     it('gives a new row the time of its first cancellation', () => {
@@ -889,13 +938,27 @@ describe('backfillV3Order() cancellation histories', () => {
         expect(created.createdAt).toEqual(new Date('2025-01-02T00:00:00Z'));
     });
 
-    it('gives the units cancelled before v3.9 no more than is left when a v3.9 row holds more', () => {
+    it('gives the units cancelled before v3.9 0 when a v3.9 row holds more than is left', () => {
         const history = histories['3.8 cancellation, then a 3.9 cancellation'].build();
         history.cancellationLines[0].price = 100000;
         history.cancellationLines[0].priceWithTax = 120000;
         const result = backfillV3Order(historyOrder(history));
         expect(result.cancellationLines[0]).toMatchObject({ price: 0, priceWithTax: 0 });
-        // The v3.9 row differs from its units, and the older units would be worth less than 0.
-        expect(result.cancellationMismatches).toBe(2);
+        expect(result.cancellationMismatches).toBe(1);
+        expect(result.clampedCancellations).toBe(1);
+    });
+
+    it('uses the quantity basis the v3.8 migration was given for an ambiguous line', () => {
+        // Placed 4 with -400, then a 3.7 cancellation of 1 at the time of a modification; the
+        // migration was told the basis is 4, and rescaled -400 to -300.
+        const row = line({
+            quantity: 3,
+            orderPlacedQuantity: 4,
+            adjustments: [adj(AdjustmentType.PROMOTION, -300)],
+            cancellations: [{ quantity: 1, rescaled: false, beforeModification: false }],
+            v38MigrationBasis: 4,
+        });
+        const rows = v3Order({ lines: [row], shippingLines: [], surcharges: [], modified: true });
+        expect(backfillV3Order(rows).cancellationLines[0].priceWithTax).toBe(1080);
     });
 });
