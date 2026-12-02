@@ -4,7 +4,6 @@ import { createHash } from 'crypto';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { ConfigService } from '../../../config/config.service';
-import { Logger } from '../../../config/logger/vendure-logger';
 import {
     OrderPriceResult,
     OrderPricingOptions,
@@ -144,13 +143,7 @@ export class OrderPricingRunner {
         strategy?: OrderPricingStrategy,
     ): Promise<OrderPricingRunResult> {
         const runResult = await this.priceOrder(ctx, order, run, strategy);
-        const unmatched = storeOrderPriceSnapshot(order, runResult.workingCopy, runResult.snapshot);
-        if (unmatched.length) {
-            Logger.warn(
-                `Order ${String(order.id)}: the pricing result has parts the Order lacks: ${unmatched.join(', ')}`,
-                'OrderPricing',
-            );
-        }
+        storeOrderPriceSnapshot(order, runResult.workingCopy, runResult.snapshot);
         return runResult;
     }
 }

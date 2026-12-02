@@ -348,8 +348,34 @@ export function validateOrderPriceSnapshot(snapshot: OrderPriceSnapshot): OrderP
     return violations;
 }
 
+/**
+ * Finds a part by its ID. A part without an ID (one of a mock Order, or one not saved yet) is
+ * matched by its position, and only to a part which has no ID either.
+ */
 function findPart<T extends { id: ID }>(items: T[] | undefined, id: ID | undefined, index: number) {
-    return id == null ? items?.[index] : (items ?? []).find(item => idsAreEqual(item.id, id));
+    if (id != null) {
+        return (items ?? []).find(part => idsAreEqual(part.id, id));
+    }
+    const item = items?.[index];
+    return item && item.id == null ? item : undefined;
+}
+
+/**
+ * The parts of the snapshot which the Order lacks, such as a Surcharge which the
+ * OrderPricingStrategy added without saving it.
+ */
+function unmatchedParts(order: Order, snapshot: OrderPriceSnapshot): string[] {
+    return [
+        ...snapshot.lines
+            .filter((ls, i) => !findPart(order.lines, ls.orderLineId, i))
+            .map(ls => `OrderLine:${String(ls.orderLineId)}`),
+        ...snapshot.shippingLines
+            .filter((ss, i) => !findPart(order.shippingLines, ss.shippingLineId, i))
+            .map(ss => `ShippingLine:${String(ss.shippingLineId)}`),
+        ...snapshot.surcharges
+            .filter((sur, i) => !findPart(order.surcharges, sur.surchargeId, i))
+            .map(sur => `Surcharge:${String(sur.surchargeId ?? sur.sku)}`),
+    ];
 }
 
 /**
@@ -371,16 +397,19 @@ function unitPriceChangesSinceAdded(line: OrderLine | undefined) {
  * Writes a pricing run to the persisted Order and its parts: first the inputs that the steps
  * changed on the working copy (the line prices from step 1, the tax target, the currency and the
  * chosen shipping), then the checked snapshot. A part is matched by its ID, or by its position
- * when it has none (a mock Order). A shipping line that the run removed is removed from
+ * when neither has one (a mock Order). A shipping line that the run removed is removed from
  * `order.shippingLines`. Nothing is saved.
  *
- * Returns the parts of the snapshot that the Order lacks.
+ * Throws, before writing anything, when the snapshot has a part that the Order lacks: its price
+ * is in the totals, so storing the rest would leave totals that its parts don't add up to.
  */
-export function storeOrderPriceSnapshot(
-    order: Order,
-    workingCopy: Order,
-    snapshot: OrderPriceSnapshot,
-): string[] {
+export function storeOrderPriceSnapshot(order: Order, workingCopy: Order, snapshot: OrderPriceSnapshot) {
+    const unmatched = unmatchedParts(order, snapshot);
+    if (unmatched.length) {
+        throw new InternalServerError(
+            `Order ${String(order.id)}: the pricing result has parts the Order lacks: ${unmatched.join(', ')}`,
+        );
+    }
     order.currencyCode = workingCopy.currencyCode;
     order.taxZoneId = workingCopy.taxZoneId;
     order.taxCountryCode = workingCopy.taxCountryCode;
@@ -409,11 +438,9 @@ export function storeOrderPriceSnapshot(
         return true;
     });
 
-    const unmatched: string[] = [];
     snapshot.lines.forEach((ls, i) => {
         const line = findPart(order.lines, ls.orderLineId, i);
         if (!line) {
-            unmatched.push(`OrderLine:${String(ls.orderLineId)}`);
             return;
         }
         line.linePrice = ls.linePrice;
@@ -429,14 +456,16 @@ export function storeOrderPriceSnapshot(
         line.proratedUnitPrice = ls.proratedUnitPrice;
         line.proratedUnitPriceWithTax = ls.proratedUnitPriceWithTax;
         Object.assign(line, unitPriceChangesSinceAdded(findPart(workingCopy.lines, ls.orderLineId, i)));
-        line.adjustments = ls.adjustments;
+        // A fully cancelled line keeps its adjustments, the record of the discount that had applied
+        if (line.quantity > 0) {
+            line.adjustments = ls.adjustments;
+        }
         line.charges = ls.charges;
         line.taxLines = ls.taxLines;
     });
     snapshot.shippingLines.forEach((ss, i) => {
         const shippingLine = findPart(order.shippingLines, ss.shippingLineId, i);
         if (!shippingLine) {
-            unmatched.push(`ShippingLine:${String(ss.shippingLineId)}`);
             return;
         }
         shippingLine.price = ss.price;
@@ -450,7 +479,6 @@ export function storeOrderPriceSnapshot(
     snapshot.surcharges.forEach((sur, i) => {
         const surcharge = findPart(order.surcharges, sur.surchargeId, i);
         if (!surcharge) {
-            unmatched.push(`Surcharge:${String(sur.surchargeId ?? sur.sku)}`);
             return;
         }
         surcharge.type = sur.type;
@@ -471,5 +499,4 @@ export function storeOrderPriceSnapshot(
     order.pricingProblems = snapshot.problems?.length ? snapshot.problems : null;
     order.taxSummary = snapshot.taxSummary;
     order.promotions = snapshot.promotions;
-    return unmatched;
 }

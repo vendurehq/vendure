@@ -341,11 +341,13 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
 
     /**
      * @description
-     * The adjustments of the line grouped by their source, adding up the stored amounts.
+     * The adjustments of the line grouped by their source, adding up the stored amounts. Empty when
+     * the quantity is 0: a fully cancelled line keeps its adjustments as a record, but has no units
+     * left to discount.
      */
     @Calculated()
     get discounts(): Discount[] {
-        return groupDiscounts(this.adjustments);
+        return this.quantity === 0 ? [] : groupDiscounts(this.adjustments);
     }
 
     /**
