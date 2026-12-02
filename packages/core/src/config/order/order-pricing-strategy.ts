@@ -1,0 +1,202 @@
+import { ID } from '@vendure/common/lib/shared-types';
+
+import { RequestContext } from '../../api/common/request-context';
+import {
+    OrderPricingStatus,
+    PricedAdjustment,
+    PricedCharge,
+    SnapshotTaxLine,
+    SnapshotTaxSummaryEntry,
+    SurchargeType,
+} from '../../common/order-pricing/order-price-snapshot-types';
+import { InjectableStrategy } from '../../common/types/injectable-strategy';
+import { Order } from '../../entity/order/order.entity';
+import { Promotion } from '../../entity/promotion/promotion.entity';
+
+/**
+ * @description
+ * Why an order is being priced. A cancellation isn't a reason:
+ * core prices it (6.4).
+ */
+export type OrderPricingReason = 'cart' | 'recalculation' | 'checkout' | 'modification' | 'split';
+
+/**
+ * @description
+ * How a pricing run treats shipping and the promotions already on the Order.
+ *
+ * @docsCategory orders
+ * @since 4.0.0
+ */
+export interface OrderPricingOptions {
+    /**
+     * @description
+     * Whether the shipping method & rate should be re-evaluated — which may swap the Order's
+     * shipping method to a different eligible one. Defaults to `true`.
+     */
+    recalculateShipping?: boolean;
+    /**
+     * @description
+     * When `recalculateShipping` is `false` (the chosen shipping method & rate are left
+     * untouched), this controls whether shipping *promotions* are still re-tested and their
+     * adjustments cleared/re-applied. Defaults to the value of `recalculateShipping`, so
+     * callers that freeze shipping entirely (e.g. order modification) are unaffected, while
+     * read-time recalculation can drop a now-inactive shipping promotion's discount without
+     * re-selecting the method.
+     */
+    recalculateShippingPromotions?: boolean;
+    /**
+     * @description
+     * When `true`, the Promotions already applied to the Order are frozen: their conditions are
+     * not re-tested, the existing Adjustments on the OrderLines and ShippingLines are left in
+     * place, and `Order.promotions` is not re-built. Only taxes, prices and (unless
+     * `recalculateShipping` is `false`) the shipping rate are re-calculated.
+     *
+     * This is what `modifyOrder` uses to keep the discounts an Order was paid with, see
+     * {@link PromotionFreezeStrategy}. The caller is responsible for the Order's `promotions`
+     * relation being loaded, since it is kept rather than re-built.
+     *
+     * The OrderLines keep their discount amounts, so units added to an existing OrderLine get no
+     * discount. The shipping discounts are capped at the new shipping price, so a cheaper rate
+     * cannot make shipping negative.
+     *
+     * @default false
+     * @since 4.0.0
+     */
+    freezePromotions?: boolean;
+}
+
+/**
+ * @description
+ * What the customer asked for. `order` is a working copy: a detached `Order` with its lines,
+ * shipping lines, surcharges, promotions and customer. Saving it, or any of its parts, throws.
+ */
+export interface OrderPricingInput {
+    order: Order;
+    /**
+     * The lines the caller changed. A hint: a step may price only these.
+     */
+    changedLineIds: ID[];
+    /**
+     * The caller set the shipping methods. The chosen options are priced even when
+     * `options.recalculateShipping` is false (an order modification that keeps shipping).
+     */
+    shippingSelectionChanged?: boolean;
+    reason: OrderPricingReason;
+    options: OrderPricingOptions;
+    /**
+     * The promotions that may apply, as loaded by core (active in the channel, without the ones
+     * that reached their usage limits).
+     */
+    promotions: Promotion[];
+    /**
+     * A stable hash of the intent, used as the request cache key.
+     */
+    fingerprint: string;
+}
+
+export interface OrderLinePriceResult {
+    orderLineId: ID;
+    linePrice: number;
+    linePriceWithTax: number;
+    /**
+     * Zero or negative, each a line total with its gross amount. Item-level (`PROMOTION`)
+     * adjustments and distributed shares.
+     */
+    adjustments: PricedAdjustment[];
+    charges: PricedCharge[];
+    /**
+     * The tax of the line's prorated value. Their amounts add up to
+     * `proratedLinePriceWithTax - proratedLinePrice`.
+     */
+    taxLines: SnapshotTaxLine[];
+    /**
+     * For display only. Never read back into a calculation.
+     */
+    unitPrice: number;
+    unitPriceWithTax: number;
+    discountedUnitPrice: number;
+    discountedUnitPriceWithTax: number;
+    proratedUnitPrice: number;
+    proratedUnitPriceWithTax: number;
+}
+
+export interface ShippingLinePriceResult {
+    shippingLineId: ID;
+    price: number;
+    priceWithTax: number;
+    discounts: PricedAdjustment[];
+    taxLines: SnapshotTaxLine[];
+}
+
+export interface SurchargePriceResult {
+    /**
+     * Set for a surcharge an admin or plugin added. Missing for a part the strategy adds, such
+     * as a `rounding` surcharge.
+     */
+    surchargeId?: ID;
+    type: SurchargeType;
+    description: string;
+    sku: string;
+    price: number;
+    priceWithTax: number;
+    taxLines: SnapshotTaxLine[];
+}
+
+/**
+ * @description
+ * An order-level discount and the total of its shares over the lines. Zero or negative. Vendure
+ * checks that the `DISTRIBUTED_ORDER_PROMOTION` adjustments of the lines add up to `amount`,
+ * counting each in net, in gross, or in its line's price basis (where a share was converted from
+ * the Channel's price basis to the line's).
+ */
+export interface OrderLevelDiscount {
+    adjustmentSource: string;
+    amount: number;
+}
+
+export interface OrderPricingProblem {
+    orderLineId?: ID;
+    message: string;
+}
+
+/**
+ * @description
+ * The parts of a priced order, never the totals. Vendure derives the discounted and prorated
+ * values and every order total from them.
+ */
+export interface OrderPriceResult {
+    lines: OrderLinePriceResult[];
+    shippingLines: ShippingLinePriceResult[];
+    surcharges: SurchargePriceResult[];
+    promotions: Promotion[];
+    /**
+     * The order-level discounts. When given, Vendure checks that the shares of each add up to it.
+     */
+    orderLevelDiscounts?: OrderLevelDiscount[];
+    /**
+     * When missing, Vendure groups the tax lines by description, rate and code.
+     */
+    taxSummary?: SnapshotTaxSummaryEntry[];
+    status: OrderPricingStatus;
+    meta?: Record<string, any>;
+    problems?: OrderPricingProblem[];
+}
+
+/**
+ * @description
+ * Prices an order. Vendure calls it whenever the order needs pricing, then works out the totals,
+ * checks that the parts add up and stores the snapshot.
+ *
+ * :::info
+ *
+ * This is configured via the `orderOptions.orderPricingStrategy` property of
+ * your VendureConfig.
+ *
+ * :::
+ *
+ * @docsCategory orders
+ * @since 4.0.0
+ */
+export interface OrderPricingStrategy extends InjectableStrategy {
+    priceOrder(ctx: RequestContext, input: OrderPricingInput): Promise<OrderPriceResult>;
+}

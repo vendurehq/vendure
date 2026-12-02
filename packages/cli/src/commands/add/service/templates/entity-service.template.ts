@@ -17,6 +17,7 @@ import {
     TranslationInput,
     TranslatorService,
     VendureEntity,
+    findOptionsArrayToObject,
     patchEntity,
 } from '@vendure/core';
 
@@ -93,7 +94,7 @@ export class EntityServiceTemplate {
             .getRepository(ctx, TemplateEntity)
             .findOne({
                 where: { id },
-                relations,
+                relations: relations && findOptionsArrayToObject<TemplateEntity>(relations),
             })
             .then(entity => entity && this.translator.translate(entity, ctx));
     }

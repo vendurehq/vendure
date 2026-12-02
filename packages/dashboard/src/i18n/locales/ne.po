@@ -364,11 +364,6 @@ msgstr "विक्रेताहरू"
 msgid "Options"
 msgstr "विकल्पहरू"
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgctxt "Vendure Platform plan name"
-msgid "Growth"
-msgstr ""
-
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 #~ msgid "Loading top products…"
 #~ msgstr "शीर्ष उत्पादनहरू लोड हुँदै…"
@@ -797,10 +792,6 @@ msgstr "प्रशासकहरू"
 #~ msgid "Gross price: <0/>"
 #~ msgstr "सकल मूल्य: <0/>"
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgid "Start free trial"
-msgstr ""
-
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/providers/format-messages.ts
 #: src/lib/providers/format-messages.ts
@@ -906,10 +897,6 @@ msgstr "{enabledCount} भेरियन्टहरू सिर्जना �
 msgid "Payment #{0} transitioned to {1}"
 msgstr "भुक्तानी #{0} {1} मा संक्रमण भयो"
 
-#: src/lib/components/platform-promotion/platform-promotion-page-card.tsx
-msgid "{count, plural, one {# more for collections with Vendure Platform: {names}} other {# more for collections with Vendure Platform: {names}}}"
-msgstr ""
-
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 msgid "Error loading customer history: {0}"
@@ -963,10 +950,6 @@ msgstr "संग्रहहरू सार्नुहोस्"
 #: src/app/routes/_authenticated/_roles/roles.tsx
 msgid "Roles"
 msgstr "भूमिकाहरू"
-
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgid "More with Vendure Platform"
-msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 msgid "This cancels every item in the order and releases the allocated stock. No payment is refunded or cancelled."
@@ -1805,10 +1788,6 @@ msgstr "कुनै परिणामहरू फेला परेन"
 msgid "Set a shipping address and select a shipping method"
 msgstr "शिपिङ ठेगाना सेट गर्नुहोस् र शिपिङ विधि चयन गर्नुहोस्"
 
-#: src/lib/components/platform-promotion/platform-promotion-page-card.tsx
-msgid "{count, plural, one {# more for products with Vendure Platform: {names}} other {# more for products with Vendure Platform: {names}}}"
-msgstr ""
-
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Off"
 msgstr "बन्द"
@@ -1899,10 +1878,6 @@ msgstr ""
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid ", {0} selected"
 msgstr ", {0} चयन गरिएको"
-
-#: src/lib/components/platform-promotion/platform-promo.tsx
-#~ msgid "Scale"
-#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Re-apply promotions"
@@ -2189,10 +2164,6 @@ msgstr "अर्डरका लागि ग्राहक सेट गर�
 
 #: src/app/routes/_authenticated/_orders/components/order-table.tsx
 msgid "Show fulfillment lines"
-msgstr ""
-
-#: src/lib/components/platform-promotion/platform-promotion-page-card.tsx
-msgid "{count, plural, one {# more for roles with Vendure Platform: {names}} other {# more for roles with Vendure Platform: {names}}}"
 msgstr ""
 
 #: src/lib/components/layout/dev-mode-indicator.tsx
@@ -2694,10 +2665,6 @@ msgstr "एउटा जाँच चल्न सकेन"
 msgid "A reason for the refund is required"
 msgstr "फिर्ताको लागि कारण आवश्यक छ"
 
-#: src/lib/components/platform-promotion/platform-promotion-page-card.tsx
-msgid "More with Platform"
-msgstr ""
-
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Could not remove option group"
 msgstr "विकल्प समूह हटाउन सकिएन"
@@ -2776,10 +2743,6 @@ msgstr "भुक्तानी विधि"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Destination"
-msgstr ""
-
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgid "Or add it to this project:"
 msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
@@ -2892,10 +2855,6 @@ msgstr "क्षेत्रबाट हटाउनुहोस्"
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Select from globally available languages for this channel"
 msgstr "यस च्यानलको लागि विश्वव्यापी रूपमा उपलब्ध भाषाहरूबाट चयन गर्नुहोस्"
-
-#: src/lib/components/platform-promotion/platform-promotion-page-card.tsx
-msgid "{count, plural, one {# more for customers with Vendure Platform: {names}} other {# more for customers with Vendure Platform: {names}}}"
-msgstr ""
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload timed out"
@@ -3737,10 +3696,6 @@ msgstr "नयाँ कर वर्ग"
 #~ msgid "No stock locations available on current channel"
 #~ msgstr "हालको च्यानलमा कुनै स्टक स्थानहरू उपलब्ध छैनन्"
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-#~ msgid "Enterprise"
-#~ msgstr ""
-
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "Successfully created channel"
 msgstr "च्यानल सफलतापूर्वक सिर्जना गरियो"
@@ -3975,12 +3930,6 @@ msgstr ""
 msgid "Image"
 msgstr "छवि"
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-#: src/lib/components/platform-promotion/platform-promo.tsx
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgid "Upgrade to {tierLabel}"
-msgstr ""
-
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "Successfully created administrator"
 msgstr "प्रशासक सफलतापूर्वक सिर्जना गरियो"
@@ -4199,10 +4148,6 @@ msgstr "हिजो"
 #~ msgid "Are you sure you want to remove {0} {1} from this zone?"
 #~ msgstr "के तपाईं यस क्षेत्रबाट {0} {1} हटाउन चाहनुहुन्छ?"
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-#~ msgid "Growth"
-#~ msgstr ""
-
 #. placeholder {0}: addedSurcharges.length
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Adding {0} surcharge(s)"
@@ -4261,7 +4206,6 @@ msgstr "ग्लोबल दृश्य सफलतापूर्वक प
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
-#: src/lib/components/platform-promotion/platform-promo.tsx
 msgid "Back"
 msgstr "पछाडि"
 
@@ -4725,6 +4669,7 @@ msgstr "तपाईंसँग भएका भूमिकाहरू मा
 msgid "We couldn't load assets"
 msgstr ""
 
+#: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 #: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
@@ -4795,11 +4740,6 @@ msgstr "उपलब्ध भाषाहरू"
 
 #: src/lib/components/shared/channel-color-picker.tsx
 msgid "Color 3"
-msgstr ""
-
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgctxt "Vendure Platform plan name"
-msgid "Scale"
 msgstr ""
 
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
@@ -5168,10 +5108,6 @@ msgstr "सम्पत्ति ब्राउज गरी चयन गर�
 msgid "Select a tax category"
 msgstr "कर वर्ग चयन गर्नुहोस्"
 
-#: src/lib/components/layout/nav-user.tsx
-msgid "Plans"
-msgstr ""
-
 #~ msgid "fulfillmentState.Created"
 #~ msgstr "सिर्जना गरिएको"
 
@@ -5352,10 +5288,6 @@ msgstr "{0, plural, one {{1} स्टक स्थान मेट्न सक
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "Unsaved view"
 msgstr "सुरक्षित नगरिएको दृश्य"
-
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgid "Talk to sales"
-msgstr ""
 
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 #~ msgid "{rejected, plural, one {{0}} other {{1}}}"
@@ -5671,6 +5603,7 @@ msgstr ""
 msgid "Countries"
 msgstr "देशहरू"
 
+#: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 #: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
 #: src/lib/components/login/forgot-password-form.tsx
 #: src/lib/components/login/reset-password-form.tsx
@@ -6038,10 +5971,6 @@ msgstr "सुपर प्रशासक"
 #~ msgid "Some resources are down"
 #~ msgstr "केही स्रोतहरू डाउन छन्"
 
-#: src/lib/components/platform-promotion/platform-promotion-page-card.tsx
-msgid "{count, plural, one {# more with Vendure Platform: {names}} other {# more with Vendure Platform: {names}}}"
-msgstr ""
-
 #: src/lib/components/shared/rich-text-editor/resizable-image.tsx
 msgid "Resize image from left"
 msgstr "बायाँबाट छविको आकार परिवर्तन गर्नुहोस्"
@@ -6225,10 +6154,6 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Payment failed"
 msgstr "भुक्तानी असफल भयो"
-
-#: src/lib/components/platform-promotion/platform-promotion-page-card.tsx
-msgid "{count, plural, one {# more for orders with Vendure Platform: {names}} other {# more for orders with Vendure Platform: {names}}}"
-msgstr ""
 
 #: src/lib/components/layout/channel-switcher.tsx
 msgid "Add channel"
@@ -6781,10 +6706,6 @@ msgstr ""
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Apply filters to the table and click \"Save View\" to get started."
 msgstr "तालिकामा फिल्टरहरू लागू गर्नुहोस् र सुरु गर्न \"दृश्य सुरक्षित गर्नुहोस्\" क्लिक गर्नुहोस्।"
-
-#: src/lib/components/platform-promotion/platform-promo.tsx
-#~ msgid "Starter"
-#~ msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
 msgid "Link URL"
@@ -7399,11 +7320,6 @@ msgstr ""
 msgid "Assign role"
 msgstr ""
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgid "{tierLabel} plan"
-msgstr ""
-
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 msgid "Failed to transition order to state"
 msgstr "अर्डरलाई स्थितिमा संक्रमण गर्न असफल"
@@ -7412,11 +7328,6 @@ msgstr "अर्डरलाई स्थितिमा संक्रमण 
 #: src/lib/components/shared/history-timeline/history-timeline-with-grouping.tsx
 msgid "Show all ({0})"
 msgstr "सबै देखाउनुहोस् ({0})"
-
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgctxt "Vendure Platform plan name"
-msgid "Starter"
-msgstr ""
 
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 msgid "Failed to create tax rate"
@@ -7946,11 +7857,6 @@ msgstr ""
 msgid "Email update verified"
 msgstr "इमेल अपडेट प्रमाणित गरियो"
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgctxt "Vendure Platform plan name"
-msgid "Enterprise"
-msgstr ""
-
 #: src/lib/providers/format-messages.ts
 msgid "Toggle columns"
 msgstr "स्तम्भहरू देखाउनुहोस् वा लुकाउनुहोस्"
@@ -8233,6 +8139,10 @@ msgstr "उप योग"
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is less than"
 msgstr "भन्दा सानो छ"
+
+#: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
+msgid "Recalculate tax, replacing the tax that was paid"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Refund ID"

@@ -9,6 +9,7 @@ import { CustomerAddressSelector } from './customer-address-selector.js';
 
 const query = vi.hoisted(() => vi.fn());
 vi.mock('@/vdb/graphql/api.js', () => ({ api: { query } }));
+vi.mock('@/vdb/hooks/use-custom-field-config.js', () => ({ useCustomFieldConfig: () => [] }));
 vi.mock('@/vdb/components/shared/customer-address-form.js', () => ({
     CustomerAddressForm: () => <form data-testid="new-address-form" />,
 }));

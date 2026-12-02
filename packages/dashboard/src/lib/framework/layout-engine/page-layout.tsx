@@ -1,7 +1,3 @@
-import {
-    PlatformPromotionPageCard,
-    usePlatformPromotionActionItem,
-} from '@/vdb/components/platform-promotion/platform-promotion-page-card.js';
 import { CustomFieldsForm } from '@/vdb/components/shared/custom-fields-form.js';
 import { FormErrorSummary } from '@/vdb/components/shared/form-error-summary.js';
 import { NavigationConfirmation } from '@/vdb/components/shared/navigation-confirmation.js';
@@ -22,7 +18,6 @@ import { useIsMobile } from '@/vdb/hooks/use-mobile.js';
 import { usePageActionsSlot } from '@/vdb/hooks/use-page-actions-slot.js';
 import { usePage } from '@/vdb/hooks/use-page.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
-import { usePlatformPromotion } from '@/vdb/hooks/use-platform-promotion.js';
 import { useIsServerConfigLoaded } from '@/vdb/hooks/use-server-config.js';
 import { cn } from '@/vdb/lib/utils.js';
 import { MoreHorizontalIcon } from 'lucide-react';
@@ -52,7 +47,6 @@ import { PageBlockContext } from '@/vdb/framework/layout-engine/page-block-provi
 import { PageContext, PageContextValue } from '@/vdb/framework/layout-engine/page-provider.js';
 import { useIsPageSkeleton } from '@/vdb/hooks/use-is-page-skeleton.js';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { getLockedPageCard } from '../platform-promotion/locked-capabilities.js';
 import { getDashboardActionBarItems, getDashboardPageBlocks } from './layout-extensions.js';
 import { LocationWrapper } from './location-wrapper.js';
 
@@ -345,7 +339,6 @@ export function PageLayout({ children, className }: Readonly<PageLayoutProps>) {
     const childArray: React.ReactElement<PageBlockProps>[] = [];
     const extensionBlocks = getDashboardPageBlocks(page.pageId ?? '');
     const { hasPermissions } = usePermissions();
-    const lockedPageCard = getLockedPageCard(usePlatformPromotion(), page.pageId);
     // In the skeleton of a loading page there is no entity yet: an extension block
     // shows as a skeleton card, and one that decides from the entity whether to
     // render does not show.
@@ -459,20 +452,6 @@ export function PageLayout({ children, className }: Readonly<PageLayoutProps>) {
                 finalChildArray.push(childBlock);
             }
         }
-    }
-
-    // The card for locked Platform blocks goes at the bottom of its column. A
-    // skeleton leaves it out: it is real, focusable content.
-    if (lockedPageCard && !isSkeleton) {
-        finalChildArray.push(
-            <PlatformPromotionPageCard
-                key="platform-promotion"
-                pageId={page.pageId}
-                card={lockedPageCard}
-                column={lockedPageCard.column}
-                blockId="platform-promotion"
-            />,
-        );
     }
 
     const fullWidthBlocks = finalChildArray.filter(
@@ -597,7 +576,6 @@ export function PageActionBar({
 }>) {
     const page = usePage();
     const actionBarItems = page.pageId ? getDashboardActionBarItems(page.pageId) : [];
-    const platformPromotionAction = usePlatformPromotionActionItem(page.pageId);
     const childArray = React.Children.toArray(children);
 
     // Collect ActionBarItem children, and plain children (buttons etc.) which are not ActionBarItems
@@ -620,7 +598,6 @@ export function PageActionBar({
             type: 'dropdown' as const,
         })),
         ...actionBarItems.filter(item => item.type === 'dropdown'),
-        ...(platformPromotionAction.item ? [platformPromotionAction.item] : []),
     ];
 
     // Merge and sort inline items with extension items
@@ -691,7 +668,6 @@ export function PageActionBar({
                     <PageActionBarMenu items={actionBarDropdownItems} page={page} />
                 </div>
             )}
-            {platformPromotionAction.dialog}
         </div>
     );
 }

@@ -19,9 +19,11 @@ import {
     ManifestCommand,
     ManifestExtension,
     ManifestFieldMetadata,
+    PluginListDescriptor,
     checkPartRules,
     manifestPartNames,
     mergeManifests,
+    pluginListViolation,
 } from './manifest';
 
 /** @since 4.0.0 */
@@ -46,6 +48,13 @@ export interface BuildCommandManifestOptions {
      * @since 4.0.0
      */
     configResolver?: ConfigResolverDefinition;
+    /**
+     * Where the package's kind of config declares lists of plugins in a project's source, so
+     * `vendure add plugin` can add to them. The manifest records them as `pluginLists`.
+     *
+     * @since 4.0.0
+     */
+    pluginLists?: PluginListDescriptor[];
 }
 
 /**
@@ -184,6 +193,21 @@ export async function buildCommandManifest(
         // Fails the build on a declaration with no resolve(), as the CLI would at run time.
         configResolverDeclaration({ configResolver: options.configResolver });
     }
+    const pluginLists = (options.pluginLists ?? []).map((descriptor, i) => {
+        const violation = pluginListViolation(descriptor);
+        if (violation) {
+            throw new Error(`${packageName} declares plugin list ${i + 1} wrongly: ${violation}`);
+        }
+        // Only the descriptor's own fields, so the manifest holds plain data.
+        const { function: fn, modules, property, idProperty, defaultId } = descriptor;
+        return {
+            function: fn,
+            modules: [...modules],
+            property,
+            ...(idProperty !== undefined ? { idProperty } : {}),
+            ...(defaultId !== undefined ? { defaultId } : {}),
+        };
+    });
     const extensions = await Promise.all((options.extensions ?? []).map(buildExtension));
     const manifest: CommandManifest = {
         manifestVersion: 1,
@@ -192,6 +216,7 @@ export async function buildCommandManifest(
         commands,
         ...(extensions.length ? { extensions } : {}),
         ...(options.configResolver ? { hasConfigResolver: true as const } : {}),
+        ...(pluginLists.length ? { pluginLists } : {}),
     };
     // Fails the build on a clash, so a bad declaration never ships.
     mergeManifests([manifest]);

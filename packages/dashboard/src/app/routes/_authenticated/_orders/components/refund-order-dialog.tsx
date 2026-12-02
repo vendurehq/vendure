@@ -13,6 +13,7 @@ import {
 import { Input } from '@/vdb/components/ui/input.js';
 import { Label } from '@/vdb/components/ui/label.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
+import { Spinner } from '@/vdb/components/ui/spinner.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
 import { useDynamicTranslations } from '@/vdb/hooks/use-dynamic-translations.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
@@ -88,7 +89,7 @@ function RefundTargetRow({
                     </Label>
                     <Input
                         type="number"
-                        step="0.01"
+                        step={toMajorUnits(1)}
                         data-testid="refund-target-amount"
                         value={target.amountToRefund ? toMajorUnits(target.amountToRefund) : ''}
                         placeholder="0"
@@ -400,13 +401,9 @@ export const RefundOrderDialog = forwardRef<RefundOrderDialogRef, RefundOrderDia
                                 <div className="flex items-center gap-2">
                                     <Checkbox
                                         checked={refund.manuallySetRefundTotal}
-                                        onCheckedChange={checked => {
-                                            refund.setManuallySetRefundTotal(!!checked);
-                                            if (!checked) {
-                                                const calculated = refund.recalculateRefundTotal();
-                                                refund.onManualRefundTotalChange(calculated);
-                                            }
-                                        }}
+                                        onCheckedChange={checked =>
+                                            refund.setManuallySetRefundTotal(!!checked)
+                                        }
                                     />
                                     <Label className="font-normal text-sm text-muted-foreground">
                                         <Trans>Override</Trans>
@@ -416,7 +413,7 @@ export const RefundOrderDialog = forwardRef<RefundOrderDialogRef, RefundOrderDia
                             <div className="flex items-center gap-2">
                                 <Input
                                     type="number"
-                                    step="0.01"
+                                    step={toMajorUnits(1)}
                                     value={refund.refundTotal ? toMajorUnits(refund.refundTotal) : ''}
                                     placeholder="0"
                                     onChange={e =>
@@ -427,6 +424,7 @@ export const RefundOrderDialog = forwardRef<RefundOrderDialogRef, RefundOrderDia
                                     disabled={!refund.manuallySetRefundTotal}
                                     className="w-32"
                                 />
+                                {refund.isCalculating && <Spinner />}
                                 <span className="text-muted-foreground">{order.currencyCode}</span>
                                 <span className="text-muted-foreground text-sm">
                                     <Trans>

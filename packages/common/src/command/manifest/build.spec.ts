@@ -276,6 +276,40 @@ describe('buildCommandManifest', () => {
     });
 });
 
+describe('buildCommandManifest pluginLists', () => {
+    const extensionList = {
+        function: 'defineShopExtension',
+        modules: ['@acme/shop'],
+        property: 'plugins',
+        idProperty: 'id',
+        defaultId: 'store',
+    };
+
+    it('records the plugin lists as plain data, and leaves the field out when there are none', async () => {
+        const { command } = wipeCommand();
+        const without = await buildCommandManifest('@acme/shop', '1.0.0', [command]);
+        expect(without).not.toHaveProperty('pluginLists');
+        const built = await buildCommandManifest('@acme/shop', '1.0.0', [command], {
+            pluginLists: [{ ...extensionList, extra: 'dropped' } as typeof extensionList],
+        });
+        expect(built.pluginLists).toEqual([extensionList]);
+    });
+
+    it('refuses a plugin list the CLI could not use', async () => {
+        const { command } = wipeCommand();
+        const build = (list: object) =>
+            buildCommandManifest('@acme/shop', '1.0.0', [command], { pluginLists: [list as any] });
+        await expect(build({ ...extensionList, function: '' })).rejects.toThrow(
+            '@acme/shop declares plugin list 1 wrongly: "function" must be a non-empty string',
+        );
+        await expect(build({ ...extensionList, modules: [] })).rejects.toThrow('"modules"');
+        await expect(build({ ...extensionList, property: undefined })).rejects.toThrow('"property"');
+        await expect(build({ ...extensionList, idProperty: undefined })).rejects.toThrow(
+            'needs "idProperty"',
+        );
+    });
+});
+
 describe('writeCommandManifest', () => {
     it('writes a manifest that readManifestFile reads back', async () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vendure-manifest-'));

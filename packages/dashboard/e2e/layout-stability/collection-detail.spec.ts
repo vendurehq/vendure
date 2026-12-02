@@ -21,7 +21,7 @@ const COLLECTION_ANCHORS: AnchorSpec[] = [
         // skeleton is a `card` around a plain `data-table`. The Platform promotion
         // card is left out: the skeleton leaves it out, and it appears at the
         // bottom of its column without moving the cards above.
-        selector: `${MAIN} ${BLOCK_CARD}:not(${BLOCK_CARD} *):not(:has([data-testid="platform-promotion-page-card"]))`,
+        selector: `${MAIN} ${BLOCK_CARD}:not(${BLOCK_CARD} *)`,
         props: ['x', 'y', 'width', 'height'],
         each: 'index',
     },

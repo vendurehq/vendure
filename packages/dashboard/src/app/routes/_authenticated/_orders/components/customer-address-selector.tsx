@@ -3,9 +3,11 @@ import { Button } from '@/vdb/components/ui/button.js';
 import { Popover, PopoverContent, PopoverTrigger } from '@/vdb/components/ui/popover.js';
 import { ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/vdb/components/ui/tabs.js';
+import { addCustomFields } from '@/vdb/framework/document-introspection/add-custom-fields.js';
 import { api } from '@/vdb/graphql/api.js';
 import { type CreateAddressInput } from '@/vdb/graphql/common-operations.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
+import { useCustomFieldConfig } from '@/vdb/hooks/use-custom-field-config.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -20,6 +22,7 @@ import { useState } from 'react';
 
 import { addressFragment } from '../../_customers/customers.graphql.js';
 import { getCustomerAddressesDocument } from '../orders.graphql.js';
+import { toAddressCustomFieldsInput } from '../utils/order-utils.js';
 
 type CustomerAddressesQuery = ResultOf<typeof getCustomerAddressesDocument>;
 
@@ -34,7 +37,7 @@ type InitialAddressValues = Partial<
         | 'province' | 'postalCode' | 'countryCode' | 'phoneNumber',
         string | null
     >
->;
+> & { customFields?: Record<string, any> | null };
 
 interface CustomerAddressSelectorProps {
     customerId: string | undefined;
@@ -81,10 +84,15 @@ export function CustomerAddressSelector({
     const [activeTab, setActiveTab] = useState<string>('existing');
     // The card the arrow keys moved to. Only a click, Space or Enter applies it.
     const [highlighted, setHighlighted] = useState<string | null>(null);
+    const addressCustomFields = useCustomFieldConfig('Address');
 
     const { data, isPending, isError, fetchStatus, refetch } = useQuery<CustomerAddressesQuery>({
         queryKey: ['customerAddresses', customerId],
-        queryFn: () => api.query(getCustomerAddressesDocument, { customerId: customerId ?? '' }),
+        queryFn: () =>
+            api.query(
+                addCustomFields(getCustomerAddressesDocument, { includeNestedFragments: ['Address'] }),
+                { customerId: customerId ?? '' },
+            ),
         enabled: !!customerId,
         placeholderData: undefined,
     });
@@ -216,7 +224,7 @@ export function CustomerAddressSelector({
                                         onCancel?.();
                                     }}
                                     onSubmit={async values => {
-                                        await onSubmitNew(mapFormValuesToInput(values));
+                                        await onSubmitNew(mapFormValuesToInput(values, addressCustomFields));
                                         close();
                                     }}
                                 />
@@ -243,11 +251,14 @@ function mapOrderAddressToFormValues(address: InitialAddressValues | null | unde
         phoneNumber: address?.phoneNumber || '',
         defaultShippingAddress: false,
         defaultBillingAddress: false,
-        customFields: {},
+        customFields: address?.customFields ?? {},
     };
 }
 
-function mapFormValuesToInput(values: AddressFormValues): CreateAddressInput {
+function mapFormValuesToInput(
+    values: AddressFormValues,
+    addressCustomFields: Parameters<typeof toAddressCustomFieldsInput>[1],
+): CreateAddressInput {
     return {
         fullName: values.fullName,
         company: values.company,
@@ -258,6 +269,6 @@ function mapFormValuesToInput(values: AddressFormValues): CreateAddressInput {
         postalCode: values.postalCode,
         countryCode: values.countryCode,
         phoneNumber: values.phoneNumber,
-        customFields: values.customFields,
+        customFields: toAddressCustomFieldsInput(values.customFields, addressCustomFields),
     };
 }

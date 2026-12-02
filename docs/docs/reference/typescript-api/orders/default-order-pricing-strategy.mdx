@@ -1,0 +1,61 @@
+---
+title: "DefaultOrderPricingStrategy"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/config/order/default-order-pricing-strategy.ts" sourceLine="58" packageName="@vendure/core" since="4.0.0" />
+
+The default [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy). It runs six steps over the working copy, each calling
+a strategy configured under the same key:
+
+1. Line prices: `orderOptions.orderItemPriceCalculationStrategy`.
+2. Tax for promotions: `taxOptions.taxLineCalculationStrategy.calculate()`, rates only.
+3. Promotions.
+4. Shipping, then the shipping promotions.
+5. Final tax: `taxLineCalculationStrategy.calculateOrderTaxLines()`, or the amounts from the rates.
+6. Tax summary: Vendure groups the tax lines.
+
+Vendure recomputes the totals on the working copy after each step.
+
+```ts title="Signature"
+class DefaultOrderPricingStrategy implements OrderPricingStrategy {
+    init(injector: Injector) => ;
+    priceOrder(ctx: RequestContext, input: OrderPricingInput) => Promise<OrderPriceResult>;
+    priceLine(line: OrderLine, providedTaxLines?: SnapshotTaxLine[], keepGross:  = false) => OrderLinePriceResult;
+    priceShippingLine(shippingLine: ShippingLine, providedTaxLines?: SnapshotTaxLine[]) => ShippingLinePriceResult;
+    priceSurcharge(surcharge: Surcharge, providedTaxLines?: SnapshotTaxLine[]) => SurchargePriceResult;
+}
+```
+* Implements: [`OrderPricingStrategy`](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy)
+
+
+
+<div className="members-wrapper">
+
+### init
+
+<MemberInfo kind="method" type={`(injector: <a href='/reference/typescript-api/common/injector#injector'>Injector</a>) => `}   />
+
+
+### priceOrder
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: OrderPricingInput) => Promise<OrderPriceResult>`}   />
+
+
+### priceLine
+
+<MemberInfo kind="method" type={`(line: <a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>, providedTaxLines?: SnapshotTaxLine[], keepGross:  = false) => OrderLinePriceResult`}   />
+
+
+### priceShippingLine
+
+<MemberInfo kind="method" type={`(shippingLine: <a href='/reference/typescript-api/entities/shipping-line#shippingline'>ShippingLine</a>, providedTaxLines?: SnapshotTaxLine[]) => ShippingLinePriceResult`}   />
+
+
+### priceSurcharge
+
+<MemberInfo kind="method" type={`(surcharge: <a href='/reference/typescript-api/entities/surcharge#surcharge'>Surcharge</a>, providedTaxLines?: SnapshotTaxLine[]) => SurchargePriceResult`}   />
+
+
+
+
+</div>

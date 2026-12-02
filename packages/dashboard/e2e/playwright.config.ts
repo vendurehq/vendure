@@ -93,8 +93,6 @@ export default defineConfig({
             VITE_ADMIN_API_HOST: 'http://localhost',
             VITE_DASHBOARD_BUNDLE: 'true',
             VENDURE_CONFIG_PATH: path.join(__dirname, 'fixtures/e2e-vendure-config.ts'),
-            // Build with the bundled Platform catalog snapshot, not the live catalog.
-            VENDURE_DASHBOARD_SKIP_PLATFORM_CATALOG_FETCH: 'true',
         },
         timeout: 120_000,
     },

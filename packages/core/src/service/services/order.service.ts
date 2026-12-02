@@ -43,7 +43,7 @@ import { omit } from '@vendure/common/lib/omit';
 import { DEFAULT_CHANNEL_CODE, DEFAULT_REFUND_DESTINATION_CODE } from '@vendure/common/lib/shared-constants';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { getGraphQlInputName, summate } from '@vendure/common/lib/shared-utils';
-import { EntityManager, In, IsNull } from 'typeorm';
+import { EntityManager, In, IsNull, Not } from 'typeorm';
 import { FindOptionsUtils } from 'typeorm/find-options/FindOptionsUtils';
 
 import { RequestContext } from '../../api/common/request-context';
@@ -104,6 +104,7 @@ import { Customer } from '../../entity/customer/customer.entity';
 import { Fulfillment } from '../../entity/fulfillment/fulfillment.entity';
 import { HistoryEntry } from '../../entity/history-entry/history-entry.entity';
 import { FulfillmentLine } from '../../entity/order-line-reference/fulfillment-line.entity';
+import { RefundLine } from '../../entity/order-line-reference/refund-line.entity';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { OrderModification } from '../../entity/order-modification/order-modification.entity';
 import { Order } from '../../entity/order/order.entity';
@@ -143,7 +144,6 @@ import {
     toShippingMethodQuote,
 } from '../helpers/shipping-calculator/shipping-calculator';
 import { TranslatorService } from '../helpers/translator/translator.service';
-import { calculateOrderLineUnitPrice } from '../helpers/utils/calculate-order-line-unit-price';
 import { couponCodesMatch } from '../helpers/utils/coupon-codes-match';
 import { isForeignKeyViolationError } from '../helpers/utils/db-errors';
 import { getOrderChannelContext } from '../helpers/utils/order-channel-context';
@@ -154,6 +154,8 @@ import {
 } from '../helpers/utils/order-utils';
 import { patchEntity } from '../helpers/utils/patch-entity';
 import { REFUND_ORDER_RELATIONS } from '../helpers/utils/refund-order-relations';
+import { trackSurchargeTaxLines } from '../helpers/utils/save-surcharge-tax-lines';
+import { OrderLinePriceEntry, setOrderLinePrices } from '../helpers/utils/set-order-line-price';
 import { compareIdsForLockOrder } from '../helpers/utils/stock-lock-order';
 
 import { ChannelService } from './channel.service';
@@ -2228,6 +2230,40 @@ export class OrderService implements OnApplicationBootstrap {
         return createdRefund;
     }
 
+    /** @internal */
+    async previewRefundLineTotal(ctx: RequestContext, orderId: ID, lines: OrderLineInput[]): Promise<number> {
+        const order = await this.getOrderOrThrow(ctx, orderId, ['lines', 'lines.cancellationLines']);
+        const refundLines = await this.connection.getRepository(ctx, RefundLine).find({
+            where: { orderLineId: In(lines.map(line => line.orderLineId)), refund: { state: Not('Failed') } },
+        });
+        for (const input of lines) {
+            const line = this.getOrderLineOrThrow(order, input.orderLineId);
+            if (input.quantity < 0) {
+                throw new UserInputError('errorResult.NEGATIVE_QUANTITY_ERROR');
+            }
+            // Cancelled units stay refundable, including units that an order modification added to
+            // a placed line. They do not count on a line that a modification added, which may not
+            // have been paid for.
+            const cancelled =
+                line.orderPlacedQuantity > 0 ? summate(line.cancellationLines ?? [], 'quantity') : 0;
+            const refundable =
+                Math.max(line.orderPlacedQuantity, line.quantity, cancelled + line.quantity) -
+                summate(
+                    refundLines.filter(refundLine => idsAreEqual(refundLine.orderLineId, line.id)),
+                    'quantity',
+                );
+            const requested = summate(
+                lines.filter(other => idsAreEqual(other.orderLineId, line.id)),
+                'quantity',
+            );
+            if (refundable < requested) {
+                throw new UserInputError('errorResult.QUANTITY_TOO_GREAT_ERROR');
+            }
+        }
+        // The Dashboard refunds by amount, so lines that an order modification added are included.
+        return this.paymentService.getRefundLineTotal(ctx, lines, true);
+    }
+
     /**
      * @description
      * Returns the available refund destinations for the given order. Includes
@@ -2814,47 +2850,31 @@ export class OrderService implements OnApplicationBootstrap {
         if (updatedOrderLines?.length) {
             const { orderItemPriceCalculationStrategy, changedPriceHandlingStrategy } =
                 this.configService.orderOptions;
+            const entries: OrderLinePriceEntry[] = [];
             for (const updatedOrderLine of updatedOrderLines) {
                 const variant = await this.productVariantService.applyChannelPriceAndTax(
                     updatedOrderLine.productVariant,
                     ctx,
                     order,
                 );
-                let priceResult = await calculateOrderLineUnitPrice(
-                    ctx,
-                    orderItemPriceCalculationStrategy,
-                    order,
-                    updatedOrderLine,
+                // A new line has no `initialListPrice` yet
+                entries.push({
+                    line: updatedOrderLine,
                     variant,
-                    // A new line has no `initialListPrice` yet
-                    { isNewLine: updatedOrderLine.initialListPrice == null, currencyChanged },
-                );
-                if (!priceResult) {
-                    // No price for the buyer now: the line keeps its current price
-                    continue;
-                }
-                if (taxTargetChanged && !currencyChanged) {
-                    // The new tax target can turn a gross price into a net one, or back. The price
-                    // the line was added at is converted the same way, so that only a change by the
-                    // merchant reaches the ChangedPriceHandlingStrategy.
-                    await this.orderCalculator.convertInitialListPrice(ctx, updatedOrderLine, priceResult);
-                }
-                const initialListPrice = updatedOrderLine.initialListPrice ?? priceResult.price;
-                if (initialListPrice !== priceResult.price) {
-                    priceResult = await changedPriceHandlingStrategy.handlePriceChange(
-                        ctx,
-                        priceResult,
-                        updatedOrderLine,
-                        order,
-                    );
-                }
-
-                if (updatedOrderLine.initialListPrice == null) {
-                    updatedOrderLine.initialListPrice = initialListPrice;
-                }
-                updatedOrderLine.listPrice = priceResult.price;
-                updatedOrderLine.listPriceIncludesTax = priceResult.priceIncludesTax;
+                    isNewLine: updatedOrderLine.initialListPrice == null,
+                });
             }
+            await setOrderLinePrices(ctx, orderItemPriceCalculationStrategy, order, entries, {
+                changedPriceHandling: changedPriceHandlingStrategy,
+                currencyChanged,
+                // The new tax target can turn a gross price into a net one, or back. The price
+                // the line was added at is converted the same way, so that only a change by the
+                // merchant reaches the ChangedPriceHandlingStrategy.
+                beforePriceComparison:
+                    taxTargetChanged && !currencyChanged
+                        ? (line, price) => this.orderCalculator.convertInitialListPrice(ctx, line, price)
+                        : undefined,
+            });
         }
 
         // A blocking event handler or a concurrent request can add or remove a Surcharge after
@@ -2866,6 +2886,7 @@ export class OrderService implements OnApplicationBootstrap {
         // Get the shipping line IDs before doing the order calculation
         // step, which can in some cases change the applied shipping lines.
         const shippingLineIdsPre = order.shippingLines.map(l => l.id);
+        const saveSurchargeTaxLines = trackSurchargeTaxLines(order.surcharges);
 
         const updatedOrder = await this.orderCalculator.applyPriceAdjustments(
             ctx,
@@ -2905,6 +2926,7 @@ export class OrderService implements OnApplicationBootstrap {
         await this.promotionService.runPromotionSideEffects(ctx, order, activePromotionsPre);
         await this.connection.getRepository(ctx, OrderLine).save(updatedOrder.lines, { reload: false });
         await this.connection.getRepository(ctx, ShippingLine).save(order.shippingLines, { reload: false });
+        await saveSurchargeTaxLines(ctx, this.connection);
 
         return assertFound(this.findOne(ctx, order.id, relations));
     }

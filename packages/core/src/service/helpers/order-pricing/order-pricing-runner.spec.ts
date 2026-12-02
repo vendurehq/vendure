@@ -1,0 +1,331 @@
+import { AdjustmentType, LanguageCode } from '@vendure/common/lib/generated-types';
+import { beforeAll, describe, expect, it } from 'vitest';
+
+import { RequestContext } from '../../../api/common/request-context';
+import { ensureConfigLoaded } from '../../../config/config-helpers';
+import { ConfigService } from '../../../config/config.service';
+import { OrderPriceResult, OrderPricingStrategy } from '../../../config/order/order-pricing-strategy';
+import { Channel } from '../../../entity/channel/channel.entity';
+import { OrderLine } from '../../../entity/order-line/order-line.entity';
+import { Order } from '../../../entity/order/order.entity';
+import { Promotion } from '../../../entity/promotion/promotion.entity';
+import { ShippingLine } from '../../../entity/shipping-line/shipping-line.entity';
+import { Surcharge } from '../../../entity/surcharge/surcharge.entity';
+
+import { OrderPricingValidationError } from './order-price-snapshot';
+import { OrderPricingRunner } from './order-pricing-runner';
+
+describe('OrderPricingRunner', () => {
+    let calls = 0;
+    let fingerprints: string[] = [];
+    let nextResult: Partial<OrderPriceResult> = {};
+    const strategy: OrderPricingStrategy = {
+        priceOrder: (ctx, input) => {
+            calls++;
+            fingerprints.push(input.fingerprint);
+            return Promise.resolve({
+                lines: [],
+                shippingLines: [],
+                surcharges: [],
+                promotions: [],
+                status: 'final',
+                ...nextResult,
+            });
+        },
+    };
+    const runner = new OrderPricingRunner({
+        orderOptions: { orderPricingStrategy: strategy },
+    } as unknown as ConfigService);
+    const run = {
+        changedLineIds: [],
+        reason: 'cart' as const,
+        options: {},
+        promotions: [],
+    };
+
+    function createContext(req?: object) {
+        return new RequestContext({
+            req: req as any,
+            apiType: 'shop',
+            channel: new Channel({ id: 1, pricesIncludeTax: false }),
+            authorizedAsOwnerOnly: false,
+            languageCode: LanguageCode.en,
+            isAuthorized: true,
+        });
+    }
+
+    function createOrder(couponCodes: string[] = [], id = 1) {
+        return new Order({ id, lines: [], shippingLines: [], surcharges: [], couponCodes });
+    }
+
+    function reset() {
+        calls = 0;
+        fingerprints = [];
+        nextResult = {};
+    }
+
+    beforeAll(async () => {
+        await ensureConfigLoaded();
+    });
+
+    describe('request cache (RFC OSS-1571, 6.2)', () => {
+        it('hits: prices an order once per fingerprint per request, across copies of the context', async () => {
+            reset();
+            const ctx = createContext({});
+            const first = await runner.priceOrder(ctx, createOrder(), run);
+            const second = await runner.priceOrder(ctx.copy(), createOrder(), run);
+            expect(calls).toBe(1);
+            expect(second.snapshot).toEqual(first.snapshot);
+            expect(first.snapshot.totalWithTax).toBe(0);
+        });
+
+        // Review of #6139, finding 6
+        it('hands out copies: changing one result does not change the next hit', async () => {
+            reset();
+            const ctx = createContext({});
+            nextResult = {
+                surcharges: [
+                    {
+                        surchargeId: 1,
+                        type: 'surcharge',
+                        description: 'fee',
+                        sku: 'FEE',
+                        price: 100,
+                        priceWithTax: 120,
+                        taxLines: [{ description: 'VAT', taxRate: 20, amount: 20 }],
+                    },
+                ],
+            };
+            const first = await runner.priceOrder(ctx, createOrder(), run);
+            first.result.surcharges[0].price = 1;
+            first.snapshot.surcharges[0].price = 1;
+            const second = await runner.priceOrder(ctx, createOrder(), run);
+            expect(calls).toBe(1);
+            expect(second.result.surcharges[0].price).toBe(100);
+            expect(second.snapshot.surcharges[0].price).toBe(100);
+            expect(second.workingCopy).not.toBe(first.workingCopy);
+        });
+
+        // Review of #6139, finding 6
+        it('does not cache a run that brings its own working copy', async () => {
+            reset();
+            const ctx = createContext({});
+            const order = createOrder();
+            await runner.priceOrder(ctx, order, run);
+            const ownCopy = createOrder();
+            const priced = await runner.priceOrder(ctx, order, { ...run, workingCopy: ownCopy });
+            expect(calls).toBe(2);
+            expect(priced.workingCopy).toBe(ownCopy);
+        });
+
+        it('misses when the intent changes', async () => {
+            reset();
+            const ctx = createContext({});
+            await runner.priceOrder(ctx, createOrder(), run);
+            await runner.priceOrder(ctx, createOrder(['SUMMER']), run);
+            await runner.priceOrder(ctx, createOrder(), { ...run, reason: 'checkout' });
+            expect(calls).toBe(3);
+            expect(new Set(fingerprints).size).toBe(3);
+        });
+
+        it('misses for another order with the same intent', async () => {
+            reset();
+            const ctx = createContext({});
+            await runner.priceOrder(ctx, createOrder([], 1), run);
+            await runner.priceOrder(ctx, createOrder([], 2), run);
+            expect(calls).toBe(2);
+        });
+
+        it("misses across requests, and doesn't cache without a request", async () => {
+            reset();
+            await runner.priceOrder(createContext({}), createOrder(), run);
+            await runner.priceOrder(createContext({}), createOrder(), run);
+            const noRequest = createContext();
+            await runner.priceOrder(noRequest, createOrder(), run);
+            await runner.priceOrder(noRequest, createOrder(), run);
+            expect(calls).toBe(4);
+        });
+
+        it("doesn't cache a run with a strategy other than the configured one", async () => {
+            reset();
+            const ctx = createContext({});
+            const other: OrderPricingStrategy = { priceOrder: (c, input) => strategy.priceOrder(c, input) };
+            await runner.priceOrder(ctx, createOrder(), run, other);
+            await runner.priceOrder(ctx, createOrder(), run, other);
+            expect(calls).toBe(2);
+        });
+    });
+
+    describe('fingerprint: every input a run reads misses the cache', () => {
+        function fullOrder() {
+            return new Order({
+                id: 1,
+                code: 'ABC',
+                currencyCode: 'USD' as any,
+                couponCodes: [],
+                customerId: 3,
+                taxZoneId: 2,
+                taxCountryCode: 'DE',
+                shippingAddress: { countryCode: 'DE' },
+                billingAddress: {},
+                customFields: { note: 'a' },
+                lines: [
+                    new OrderLine({
+                        id: 10,
+                        productVariantId: 20,
+                        taxCategoryId: 1,
+                        quantity: 2,
+                        orderPlacedQuantity: 0,
+                        listPrice: 1000,
+                        listPriceIncludesTax: false,
+                        initialListPrice: 1000,
+                        adjustments: [],
+                        taxLines: [{ description: 'VAT', taxRate: 20 }],
+                        customFields: { engraving: 'x' },
+                    }),
+                ],
+                shippingLines: [
+                    new ShippingLine({
+                        id: 30,
+                        shippingMethodId: 1,
+                        listPrice: 500,
+                        listPriceIncludesTax: false,
+                        adjustments: [],
+                        taxLines: [{ description: 'VAT', taxRate: 20 }],
+                        customFields: { slot: 'am' },
+                    }),
+                ],
+                surcharges: [
+                    new Surcharge({
+                        id: 40,
+                        sku: 'FEE',
+                        description: 'fee',
+                        listPrice: 100,
+                        listPriceIncludesTax: false,
+                        taxLines: [{ description: 'VAT', taxRate: 20 }],
+                    }),
+                ],
+            });
+        }
+        const promotion = (updatedAt: number) => new Promotion({ id: 5, updatedAt: new Date(updatedAt) });
+        type Run = Parameters<OrderPricingRunner['priceOrder']>[2];
+        const baseRun = (): Run => ({ ...run, promotions: [promotion(1000)] });
+
+        const changes: Array<[string, (o: Order) => void, (() => Partial<Run>)?]> = [
+            ['line quantity', o => (o.lines[0].quantity = 3)],
+            ['line list price', o => (o.lines[0].listPrice = 1100)],
+            ['line price basis', o => (o.lines[0].listPriceIncludesTax = true)],
+            ['line initial list price', o => (o.lines[0].initialListPrice = 900)],
+            ['line quote', o => (o.lines[0].quotedLinePrice = 1900)],
+            ['line placed quantity', o => (o.lines[0].orderPlacedQuantity = 2)],
+            ['line tax category', o => (o.lines[0].taxCategoryId = 2)],
+            ['line tax rate', o => (o.lines[0].taxLines = [{ description: 'VAT', taxRate: 19 }])],
+            [
+                'line adjustment',
+                o =>
+                    (o.lines[0].adjustments = [
+                        {
+                            adjustmentSource: 'PROMOTION:5',
+                            type: AdjustmentType.PROMOTION,
+                            description: 'x',
+                            amount: -100,
+                        },
+                    ]),
+            ],
+            ['line custom fields', o => (o.lines[0].customFields = { engraving: 'y' })],
+            // Review of #6139, finding 7
+            ['line shipping line', o => (o.lines[0].shippingLineId = 31)],
+            ['shipping method', o => (o.shippingLines[0].shippingMethodId = 2)],
+            ['shipping option', o => (o.shippingLines[0].shippingOptionCode = 'express')],
+            ['shipping price', o => (o.shippingLines[0].listPrice = 600)],
+            ['shipping tax rate', o => (o.shippingLines[0].taxLines = [{ description: 'VAT', taxRate: 7 }])],
+            ['shipping custom fields', o => (o.shippingLines[0].customFields = { slot: 'pm' })],
+            ['surcharge price', o => (o.surcharges[0].listPrice = 200)],
+            ['surcharge description', o => (o.surcharges[0].description = 'other fee')],
+            ['surcharge tax rate', o => (o.surcharges[0].taxLines = [{ description: 'VAT', taxRate: 7 }])],
+            ['coupon codes', o => (o.couponCodes = ['SUMMER'])],
+            ['shipping address', o => (o.shippingAddress = { countryCode: 'AT' })],
+            ['billing address', o => (o.billingAddress = { countryCode: 'AT' })],
+            ['customer', o => (o.customerId = 4)],
+            ['tax zone', o => (o.taxZoneId = 3)],
+            ['tax country', o => (o.taxCountryCode = 'AT')],
+            ['order currency', o => (o.currencyCode = 'EUR' as any)],
+            ['order custom fields', o => (o.customFields = { note: 'b' })],
+            ['reason', () => undefined, () => ({ reason: 'checkout' })],
+            ['options', () => undefined, () => ({ options: { freezePromotions: true } })],
+            ['changed lines', () => undefined, () => ({ changedLineIds: [10] })],
+            ['shipping selection', () => undefined, () => ({ shippingSelectionChanged: true })],
+            ['candidate promotions', () => undefined, () => ({ promotions: [] })],
+            ['an edited promotion', () => undefined, () => ({ promotions: [promotion(2000)] })],
+        ];
+
+        it('hits when nothing changed', async () => {
+            reset();
+            const ctx = createContext({});
+            await runner.priceOrder(ctx, fullOrder(), baseRun());
+            await runner.priceOrder(ctx, fullOrder(), baseRun());
+            expect(calls).toBe(1);
+        });
+
+        it.each(changes)('misses on a changed %s', async (_, change, runChange) => {
+            reset();
+            const ctx = createContext({});
+            await runner.priceOrder(ctx, fullOrder(), baseRun());
+            const changed = fullOrder();
+            change(changed);
+            await runner.priceOrder(ctx, changed, { ...baseRun(), ...runChange?.() });
+            expect(calls).toBe(2);
+        });
+
+        it('misses for a channel with another price basis or currency', async () => {
+            reset();
+            const req = {};
+            await runner.priceOrder(createContext(req), fullOrder(), baseRun());
+            const grossChannel = new RequestContext({
+                req: req as any,
+                apiType: 'shop',
+                channel: new Channel({ id: 1, pricesIncludeTax: true }),
+                authorizedAsOwnerOnly: false,
+                languageCode: LanguageCode.en,
+                isAuthorized: true,
+            });
+            await runner.priceOrder(grossChannel, fullOrder(), baseRun());
+            const otherCurrency = new RequestContext({
+                req: req as any,
+                apiType: 'shop',
+                channel: new Channel({ id: 1, pricesIncludeTax: false }),
+                authorizedAsOwnerOnly: false,
+                languageCode: LanguageCode.en,
+                isAuthorized: true,
+                currencyCode: 'EUR' as any,
+            });
+            await runner.priceOrder(otherCurrency, fullOrder(), baseRun());
+            expect(calls).toBe(3);
+        });
+    });
+
+    it('throws OrderPricingValidationError and caches nothing when the result breaks an invariant', async () => {
+        reset();
+        const ctx = createContext({});
+        nextResult = {
+            surcharges: [
+                {
+                    surchargeId: 1,
+                    type: 'surcharge',
+                    description: 'fee',
+                    sku: 'FEE',
+                    price: 100.5,
+                    priceWithTax: 120,
+                    taxLines: [],
+                },
+            ],
+        };
+        await expect(runner.priceOrder(ctx, createOrder(), run)).rejects.toBeInstanceOf(
+            OrderPricingValidationError,
+        );
+        await expect(runner.priceOrder(ctx, createOrder(), run)).rejects.toBeInstanceOf(
+            OrderPricingValidationError,
+        );
+        expect(calls).toBe(2);
+    });
+});

@@ -3,10 +3,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { registerDashboardPageBlock } from '../../framework/layout-engine/layout-extensions.js';
 import { DetailPageSkeletonLayout } from '../../framework/page/detail-page-skeleton.js';
-import {
-    createPlatformPromotionState,
-    platformPromotionFixture,
-} from '../../framework/platform-promotion/platform-promotion.fixture.js';
 import { RoutePending } from './route-pending.js';
 
 const pendingMatch = vi.hoisted(() => ({
@@ -16,12 +12,7 @@ const pendingMatch = vi.hoisted(() => ({
 }));
 
 const testState = vi.hoisted(() => ({
-    hidePromotion: true,
     customFields: [] as Array<{ name: string; ui?: { tab?: string } }>,
-}));
-
-vi.mock('@/vdb/hooks/use-platform-promotion.js', () => ({
-    usePlatformPromotion: () => createPlatformPromotionState([], testState.hidePromotion),
 }));
 
 vi.mock('@/vdb/hooks/use-custom-field-config.js', () => ({
@@ -217,18 +208,6 @@ describe('RoutePending', () => {
         expect(withFields.match(/data-slot="card"/g)).toHaveLength(1);
         expect(withFields.match(/data-slot="field"/g)).toHaveLength(3);
         expect(withoutFields).not.toContain('data-slot="card"');
-    });
-
-    it('leaves out the card of locked Platform blocks', () => {
-        const pageId = platformPromotionFixture.pageBlocks[0]?.pageId;
-        testState.hidePromotion = false;
-        const markup = render('/_authenticated/_facets/facets_/$id', {
-            pendingSkeleton: { pageId, blocks: [{ column: 'main', blockId: 'main-form' }] },
-        });
-        testState.hidePromotion = true;
-
-        expect(pageId).toBeDefined();
-        expect(markup.match(/data-slot="card"/g)).toHaveLength(1);
     });
 
     it('shows a spinner for the app shell, the sign-in pages and the home page', () => {

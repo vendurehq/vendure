@@ -3,6 +3,7 @@ import { Button } from '@/vdb/components/ui/button.js';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/vdb/components/ui/tooltip.js';
 import { api } from '@/vdb/graphql/api.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
+import { useDynamicTranslations } from '@/vdb/hooks/use-dynamic-translations.js';
 import { useGroupedPermissions } from '@/vdb/hooks/use-grouped-permissions.js';
 import { cn } from '@/vdb/lib/utils.js';
 import { isSuperAdminRole } from '@/vdb/utils/is-super-admin-role.js';
@@ -40,7 +41,8 @@ const CRUD_ORDER = ['Create', 'Read', 'Update', 'Delete'];
  * on one Channel and this is their union on that Channel.
  */
 export function RolePermissionsDisplay({ value = [] }: Readonly<RolePermissionsDisplayProps>) {
-    const { i18n, t } = useLingui();
+    const { t } = useLingui();
+    const { getTranslatedText } = useDynamicTranslations();
     const groupedPermissions = useGroupedPermissions();
     const [showAll, setShowAll] = useState(false);
 
@@ -84,7 +86,7 @@ export function RolePermissionsDisplay({ value = [] }: Readonly<RolePermissionsD
     };
     const actionLabel = (permissionName: string) => {
         const action = CRUD_ORDER.find(prefix => permissionName.startsWith(prefix));
-        return action ? crudActionLabels[action] : i18n.t(permissionName);
+        return action ? crudActionLabels[action] : getTranslatedText(permissionName);
     };
     const sortCrud = (permissions: (typeof groupedPermissions)[number]['permissions']) =>
         [...permissions].sort(
@@ -108,8 +110,10 @@ export function RolePermissionsDisplay({ value = [] }: Readonly<RolePermissionsD
     const permissionTooltip = (permission: { name: string; description: string }, granted: boolean) => (
         <TooltipContent side="top" className="max-w-[250px]">
             <div className="text-xs">
-                <div className="font-medium">{i18n.t(permission.name)}</div>
-                <div className="text-accent-foreground/70 mt-1">{i18n.t(permission.description)}</div>
+                <div className="font-medium">{getTranslatedText(permission.name)}</div>
+                <div className="text-accent-foreground/70 mt-1">
+                    {getTranslatedText(permission.description)}
+                </div>
                 {granted && (
                     <div className="text-accent-foreground/70 mt-1">
                         <Trans>
@@ -162,7 +166,7 @@ export function RolePermissionsDisplay({ value = [] }: Readonly<RolePermissionsD
                                                     />
                                                 }
                                             >
-                                                {i18n.t(row.label)}
+                                                {getTranslatedText(row.label)}
                                             </TooltipTrigger>
                                             {permissionTooltip(row.permissions[0], anyGranted)}
                                         </Tooltip>
@@ -173,7 +177,7 @@ export function RolePermissionsDisplay({ value = [] }: Readonly<RolePermissionsD
                                                 !anyGranted && 'text-muted-foreground',
                                             )}
                                         >
-                                            {i18n.t(row.label)}
+                                            {getTranslatedText(row.label)}
                                         </span>
                                     )}
                                 </div>
