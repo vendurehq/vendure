@@ -22,7 +22,7 @@ import {
     spreadTaxOverLevels,
 } from '../../common/order-pricing/reconcile-gross-amounts';
 import { roundMoney } from '../../common/round-money';
-import { withoutTaxAmounts } from '../../common/tax-utils';
+import { StoredTaxLine, withoutTaxAmounts } from '../../common/tax-utils';
 import { idsAreEqual } from '../../common/utils';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
@@ -121,12 +121,21 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         // without a rate, are rated again, unless `recalculateTax` is set or the tax target
         // changed. A cart takes the current rates on every line.
         const keepPaidRates = !!order.orderPlacedAt && options.recalculateTax !== true && !taxTargetChanged;
+        // The tax that an unchanged line of a placed order was paid with. With tax amounts from
+        // calculateOrderTaxLines, the line keeps it while its adjustments stay the same.
+        const paidTaxLines = new Map<OrderLine, { taxLines: SnapshotTaxLine[]; key: string }>();
         for (const line of order.lines) {
             if (
                 keepPaidRates &&
                 line.taxLines?.length &&
                 !input.changedLineIds.some(id => idsAreEqual(id, line.id))
             ) {
+                if (line.taxLines.every(t => t.amount != null)) {
+                    paidTaxLines.set(line, {
+                        taxLines: paidAmounts(line.taxLines),
+                        key: pricedStateKey(line),
+                    });
+                }
                 line.taxLines = withoutTaxAmounts(line.taxLines);
                 continue;
             }
@@ -183,8 +192,17 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         const strategyTax = provided ?? groupRounded;
         // A gross-priced part with tax from the strategy keeps its gross and its net moves: the
         // strategy's tax is inside the gross price.
+        const keptPaidTax = (line: OrderLine) => {
+            const paid = provided ? paidTaxLines.get(line) : undefined;
+            return paid && paid.key === pricedStateKey(line) ? paid.taxLines : undefined;
+        };
         const lines = order.lines.map(line =>
-            this.priceLine(line, strategyTax?.get(line), !!strategyTax, provided?.charges.get(line)),
+            this.priceLine(
+                line,
+                keptPaidTax(line) ?? strategyTax?.get(line),
+                !!strategyTax,
+                provided?.charges.get(line),
+            ),
         );
         const shippingLines = (order.shippingLines ?? []).map(shippingLine =>
             this.priceShippingLine(shippingLine, strategyTax?.get(shippingLine)),
@@ -697,6 +715,19 @@ export function priceSurchargeFromRates(
         priceWithTax,
         taxLines,
     };
+}
+
+/** The stored tax lines with their amounts, without the 3.9 bookkeeping fields. */
+function paidAmounts(taxLines: StoredTaxLine[]): SnapshotTaxLine[] {
+    return taxLines.map(({ amount, taxBase, orderLineCount, ...rest }) => ({ ...rest, amount: amount ?? 0 }));
+}
+
+/** What the tax of a line depends on, apart from its rates: its quantity and its adjustments. */
+function pricedStateKey(line: OrderLine): string {
+    return JSON.stringify([
+        line.quantity,
+        (line.adjustments ?? []).map(a => [a.adjustmentSource, a.type, a.amount]),
+    ]);
 }
 
 function sumTax(taxLines: SnapshotTaxLine[]): number {

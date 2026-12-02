@@ -8,6 +8,7 @@ import { Injector } from '../../common/injector';
 import { Order } from '../../entity/order/order.entity';
 import { Promotion } from '../../entity/promotion/promotion.entity';
 import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
+import { Surcharge } from '../../entity/surcharge/surcharge.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { ListQueryBuilder } from '../../service/helpers/list-query-builder/list-query-builder';
 import { OrderCalculator } from '../../service/helpers/order-calculator/order-calculator';
@@ -312,6 +313,156 @@ describe('DefaultOrderPricingStrategy', () => {
             await expect(
                 runner.priceOrder(ctx, testOrder(ctx, [{ listPrice: 1000 }]), run([])),
             ).rejects.toThrow(/OrderLine 99 is not on the Order.*OrderLine 1 has no tax lines/);
+        });
+    });
+
+    // The cases of #5974 (tax amounts from an ERP), ported to calculateOrderTaxLines
+    describe('tax amounts from calculateOrderTaxLines', () => {
+        /** An ERP answer: the given tax per order line (by id), 101 for shipping, 41 per surcharge. */
+        function erp(lineTax: Record<string, number>) {
+            const calls: number[] = [];
+            const strategy = strategyTax(o => {
+                calls.push(o.lines.length);
+                return {
+                    lines: o.lines.map(l => ({ orderLineId: l.id, taxLines: vat(lineTax[String(l.id)]) })),
+                    shippingLines: o.shippingLines.map(sl => ({ shippingLineId: sl.id, taxLines: vat(101) })),
+                    surcharges: (o.surcharges ?? []).map(sc => ({ surchargeId: sc.id, taxLines: vat(41) })),
+                };
+            });
+            return { strategy, calls };
+        }
+
+        /** A placed order whose lines were paid with the given tax amounts. */
+        async function placedOrder(ctx: RequestContext, paidTax: number[]) {
+            const order = testOrder(
+                ctx,
+                paidTax.map(() => ({ listPrice: 1000, quantity: 3 })),
+            );
+            order.orderPlacedAt = new Date();
+            const { zone, countryCode } = await orderCalculator.determineTaxTarget(ctx, order);
+            order.taxZoneId = zone.id;
+            order.taxCountryCode = countryCode ?? '';
+            order.lines.forEach((line, i) => {
+                line.orderPlacedQuantity = line.quantity;
+                line.taxLines = vat(paidTax[i]);
+            });
+            return order;
+        }
+
+        it('uses the amount for the line and the order totals', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            setTax(undefined, erp({ 1: 605 }).strategy);
+            const { snapshot } = await runner.priceOrder(
+                ctx,
+                testOrder(ctx, [{ listPrice: 1000, quantity: 3 }]),
+                run([]),
+            );
+            // The rate alone would give 600 on the line and 100 on shipping.
+            expect(snapshot.lines[0].proratedLinePrice).toBe(3000);
+            expect(snapshot.lines[0].proratedLinePriceWithTax).toBe(3605);
+            expect(snapshot.subTotalWithTax).toBe(3605);
+            expect(snapshot.shippingWithTax).toBe(601);
+            expect(snapshot.totalWithTax).toBe(4206);
+            expect(snapshot.taxSummary.reduce((total, t) => total + t.taxTotal, 0)).toBe(706);
+        });
+
+        it('keeps the gross of a gross line and moves its net', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: true });
+            setTax(undefined, erp({ 1: 599 }).strategy);
+            const { snapshot } = await runner.priceOrder(
+                ctx,
+                testOrder(ctx, [{ listPrice: 1200, quantity: 3 }]),
+                run([]),
+            );
+            expect(snapshot.lines[0].proratedLinePriceWithTax).toBe(3600);
+            expect(snapshot.lines[0].proratedLinePrice).toBe(3001);
+        });
+
+        it('uses amounts for shipping lines and surcharges, asking once per calculation', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            const { strategy, calls } = erp({ 1: 605 });
+            setTax(undefined, strategy);
+            const order = testOrder(ctx, [{ listPrice: 1000, quantity: 3 }]);
+            order.surcharges = [
+                new Surcharge({
+                    id: 1,
+                    description: 'Fee',
+                    sku: 'FEE',
+                    listPrice: 200,
+                    listPriceIncludesTax: false,
+                    taxLines: [{ description: 'VAT', taxRate: 20 }],
+                }),
+            ];
+            const { snapshot } = await runner.priceOrder(ctx, order, run([]));
+            expect(snapshot.shippingLines[0].discountedPriceWithTax).toBe(601);
+            expect(snapshot.surcharges[0].priceWithTax).toBe(241);
+            expect(calls).toEqual([1]);
+        });
+
+        it('keeps the paid amount of an unchanged line on a placed order', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            setTax(undefined, erp({ 1: 610, 2: 610 }).strategy);
+            const order = await placedOrder(ctx, [605, 605]);
+            const { snapshot } = await runner.priceOrder(ctx, order, { ...run([]), changedLineIds: [2], priceLines: false });
+            expect(snapshot.lines[0].taxLines).toEqual(vat(605));
+            expect(snapshot.lines[0].proratedLinePriceWithTax).toBe(3605);
+            // The changed line takes the new answer.
+            expect(snapshot.lines[1].proratedLinePriceWithTax).toBe(3610);
+        });
+
+        it('replaces the amounts of a placed order when asked to recalculate tax', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            setTax(undefined, erp({ 1: 610 }).strategy);
+            const order = await placedOrder(ctx, [605]);
+            const { snapshot } = await runner.priceOrder(ctx, order, run([], { recalculateTax: true }));
+            expect(snapshot.lines[0].proratedLinePriceWithTax).toBe(3610);
+        });
+
+        // In a cart the ERP may move a rounding difference from one line to another.
+        it('gives an unchanged cart line the new answer', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            setTax(undefined, erp({ 1: 610 }).strategy);
+            const order = testOrder(ctx, [{ listPrice: 1000, quantity: 3 }]);
+            order.lines[0].taxLines = vat(605);
+            const { snapshot } = await runner.priceOrder(ctx, order, run([]));
+            expect(snapshot.lines[0].proratedLinePriceWithTax).toBe(3610);
+        });
+
+        it('judges a promotion on the rate, so it does not turn on and off', async () => {
+            const atLeast3600 = new PromotionCondition({
+                args: {},
+                code: 'at_least_3600',
+                description: [{ languageCode: LanguageCode.en, value: '' }],
+                check: (ctx, o) => o.subTotalWithTax >= 3600,
+            });
+            for (const pricesIncludeTax of [false, true]) {
+                const ctx = createRequestContext({ pricesIncludeTax });
+                // The ERP's tax is one cent below the rate's on the undiscounted line.
+                setTax(
+                    undefined,
+                    strategyTax(o => ({
+                        lines: o.lines.map(l => ({ orderLineId: l.id, taxLines: vat(539) })),
+                        shippingLines: o.shippingLines.map(sl => ({
+                            shippingLineId: sl.id,
+                            taxLines: vat(100),
+                        })),
+                        surcharges: [],
+                    })),
+                );
+                const listPrice = pricesIncludeTax ? 1200 : 1000;
+                const first = await runner.priceOrder(
+                    ctx,
+                    testOrder(ctx, [{ listPrice, quantity: 3 }]),
+                    run([orderPromotion(10, atLeast3600)]),
+                );
+                expect(first.snapshot.promotions.length).toBe(1);
+                // Priced again with the stored tax lines, the promotion still applies.
+                const again = testOrder(ctx, [{ listPrice, quantity: 3 }]);
+                again.lines[0].taxLines = first.snapshot.lines[0].taxLines;
+                const second = await runner.priceOrder(ctx, again, run([orderPromotion(10, atLeast3600)]));
+                expect(second.snapshot.promotions.length).toBe(1);
+                expect(second.snapshot.totalWithTax).toBe(first.snapshot.totalWithTax);
+            }
         });
     });
 
