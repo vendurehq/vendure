@@ -134,8 +134,8 @@ msgid "Edit JSON value"
 msgstr "Redigera JSON-värde"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "item"
-msgstr "objekt"
+#~ msgid "item"
+#~ msgstr "objekt"
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "Using external authentication strategy: {strategy}"
@@ -2644,13 +2644,10 @@ msgstr "Ny skattekategori"
 #~ msgid "Partial refund completed"
 #~ msgstr "Delvis återbetalning slutförd"
 
-#. placeholder {0}: succeeded.length
-#. placeholder {1}: succeeded.length
-#. placeholder {2}: succeeded.length
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "{0, plural, one {Assigned {entityIdsLength} {entityLabel} to {1} channel} other {Assigned {entityIdsLength} {entityLabel} to {2} channels}}"
-msgstr "{0, plural, one {Tilldelade {entityIdsLength} {entityLabel} till {1} kanal} other {Tilldelade {entityIdsLength} {entityLabel} till {2} kanaler}}"
+#~ msgid "{0, plural, one {Assigned {entityIdsLength} {entityLabel} to {1} channel} other {Assigned {entityIdsLength} {entityLabel} to {2} channels}}"
+#~ msgstr "{0, plural, one {Tilldelade {entityIdsLength} {entityLabel} till {1} kanal} other {Tilldelade {entityIdsLength} {entityLabel} till {2} kanaler}}"
 
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Discounts for the modified order"
@@ -4179,6 +4176,11 @@ msgstr "Skapar..."
 msgid "Are you sure you want to delete this global view? This action cannot be undone and will affect all users."
 msgstr "Är du säker på att du vill ta bort denna globala vy? Denna åtgärd kan inte ångras och kommer påverka alla användare."
 
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "Assigned {items} to {succeededChannels}"
+msgstr "Tilldelade {items} till {succeededChannels}"
+
 #: src/app/routes/_authenticated/_products/components/force-remove-option-group-dialog.tsx
 msgid "Force remove option group"
 msgstr "Tvinga borttagning av alternativgrupp"
@@ -4708,8 +4710,8 @@ msgid "Failed to update focal point"
 msgstr "Misslyckades att uppdatera fokuspunkt"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "Failed to assign {entityIdsLength} {entityLabel} to the selected channels"
-msgstr "Det gick inte att tilldela {entityIdsLength} {entityLabel} till de valda kanalerna"
+#~ msgid "Failed to assign {entityIdsLength} {entityLabel} to the selected channels"
+#~ msgstr "Det gick inte att tilldela {entityIdsLength} {entityLabel} till de valda kanalerna"
 
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 msgid "Successfully updated zone"
@@ -5691,6 +5693,10 @@ msgstr "Återbetala {0}"
 msgid "Enter slug manually"
 msgstr "Ange slug manuellt"
 
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "Failed to assign {items} to {failedChannels}"
+msgstr "Det gick inte att tilldela {items} till {failedChannels}"
+
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Items included in this fulfillment."
 msgstr "Artiklar som ingår i denna leverans."
@@ -5957,6 +5963,10 @@ msgstr "E-post"
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "Please select at least one facet value or make changes to existing ones"
 msgstr "Välj minst ett facettvärde eller ändra befintliga"
+
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "{entityIdsLength, plural, one {# item} other {# {entityType}}}"
+msgstr "{entityIdsLength, plural, one {# objekt} other {# {entityType}}}"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Add prices"
@@ -8084,12 +8094,9 @@ msgstr "Overifierad"
 msgid "Quantity"
 msgstr "Antal"
 
-#. placeholder {0}: failed.length
-#. placeholder {1}: failed.length
-#. placeholder {2}: failed.length
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "{0, plural, one {Failed to assign {entityIdsLength} {entityLabel} to {1} channel} other {Failed to assign {entityIdsLength} {entityLabel} to {2} channels}}"
-msgstr "{0, plural, one {Det gick inte att tilldela {entityIdsLength} {entityLabel} till {1} kanal} other {Det gick inte att tilldela {entityIdsLength} {entityLabel} till {2} kanaler}}"
+#~ msgid "{0, plural, one {Failed to assign {entityIdsLength} {entityLabel} to {1} channel} other {Failed to assign {entityIdsLength} {entityLabel} to {2} channels}}"
+#~ msgstr "{0, plural, one {Det gick inte att tilldela {entityIdsLength} {entityLabel} till {1} kanal} other {Det gick inte att tilldela {entityIdsLength} {entityLabel} till {2} kanaler}}"
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Enter {entityName} ID"
@@ -8773,6 +8780,10 @@ msgstr ""
 msgid "Upload cancelled"
 msgstr ""
 
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "{count, plural, one {# channel} other {# channels}}"
+msgstr "{count, plural, one {# kanal} other {# kanaler}}"
+
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Saving..."
@@ -8900,6 +8911,10 @@ msgstr "Tillgängligt:"
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Created at"
 msgstr "Skapad den"
+
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "Failed to assign {items} to the selected channels"
+msgstr "Det gick inte att tilldela {items} till de valda kanalerna"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx

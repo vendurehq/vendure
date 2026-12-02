@@ -134,8 +134,8 @@ msgid "Edit JSON value"
 msgstr "עריכת ערך JSON"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "item"
-msgstr "פריט"
+#~ msgid "item"
+#~ msgstr "פריט"
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "Using external authentication strategy: {strategy}"
@@ -2644,13 +2644,10 @@ msgstr "קטגוריית מס חדשה"
 #~ msgid "Partial refund completed"
 #~ msgstr "החזר חלקי הושלם"
 
-#. placeholder {0}: succeeded.length
-#. placeholder {1}: succeeded.length
-#. placeholder {2}: succeeded.length
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "{0, plural, one {Assigned {entityIdsLength} {entityLabel} to {1} channel} other {Assigned {entityIdsLength} {entityLabel} to {2} channels}}"
-msgstr "{0, plural, one {הוקצו {entityIdsLength} {entityLabel} ל-{1} ערוץ} two {הוקצו {entityIdsLength} {entityLabel} ל-{2} ערוצים} other {הוקצו {entityIdsLength} {entityLabel} ל-{2} ערוצים}}"
+#~ msgid "{0, plural, one {Assigned {entityIdsLength} {entityLabel} to {1} channel} other {Assigned {entityIdsLength} {entityLabel} to {2} channels}}"
+#~ msgstr "{0, plural, one {הוקצו {entityIdsLength} {entityLabel} ל-{1} ערוץ} two {הוקצו {entityIdsLength} {entityLabel} ל-{2} ערוצים} other {הוקצו {entityIdsLength} {entityLabel} ל-{2} ערוצים}}"
 
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Discounts for the modified order"
@@ -4179,6 +4176,11 @@ msgstr "יוצר..."
 msgid "Are you sure you want to delete this global view? This action cannot be undone and will affect all users."
 msgstr "האם אתה בטוח שברצונך למחוק תצוגה גלובלית זו? לא ניתן לבטל פעולה זו והיא תשפיע על כל המשתמשים."
 
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "Assigned {items} to {succeededChannels}"
+msgstr "הוקצה: {items} ל-{succeededChannels}"
+
 #: src/app/routes/_authenticated/_products/components/force-remove-option-group-dialog.tsx
 msgid "Force remove option group"
 msgstr "הסרה מאולצת של קבוצת אפשרויות"
@@ -4708,8 +4710,8 @@ msgid "Failed to update focal point"
 msgstr "עדכון נקודת המיקוד נכשל"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "Failed to assign {entityIdsLength} {entityLabel} to the selected channels"
-msgstr "הקצאת {entityIdsLength} {entityLabel} לערוצים שנבחרו נכשלה"
+#~ msgid "Failed to assign {entityIdsLength} {entityLabel} to the selected channels"
+#~ msgstr "הקצאת {entityIdsLength} {entityLabel} לערוצים שנבחרו נכשלה"
 
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 msgid "Successfully updated zone"
@@ -5691,6 +5693,10 @@ msgstr "החזר {0}"
 msgid "Enter slug manually"
 msgstr "הזן slug באופן ידני"
 
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "Failed to assign {items} to {failedChannels}"
+msgstr "הקצאת {items} ל-{failedChannels} נכשלה"
+
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Items included in this fulfillment."
 msgstr "פריטים הכלולים במילוי זה."
@@ -5957,6 +5963,10 @@ msgstr "דוא״ל"
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "Please select at least one facet value or make changes to existing ones"
 msgstr "בחר לפחות ערך מאפיין אחד או בצע שינויים בערכים הקיימים"
+
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "{entityIdsLength, plural, one {# item} other {# {entityType}}}"
+msgstr "{entityIdsLength, plural, one {# פריט} two {# {entityType}} other {# {entityType}}}"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Add prices"
@@ -8084,12 +8094,9 @@ msgstr "לא מאומת"
 msgid "Quantity"
 msgstr "כמות"
 
-#. placeholder {0}: failed.length
-#. placeholder {1}: failed.length
-#. placeholder {2}: failed.length
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "{0, plural, one {Failed to assign {entityIdsLength} {entityLabel} to {1} channel} other {Failed to assign {entityIdsLength} {entityLabel} to {2} channels}}"
-msgstr "{0, plural, one {הקצאת {entityIdsLength} {entityLabel} ל-{1} ערוץ נכשלה} two {הקצאת {entityIdsLength} {entityLabel} ל-{2} ערוצים נכשלה} other {הקצאת {entityIdsLength} {entityLabel} ל-{2} ערוצים נכשלה}}"
+#~ msgid "{0, plural, one {Failed to assign {entityIdsLength} {entityLabel} to {1} channel} other {Failed to assign {entityIdsLength} {entityLabel} to {2} channels}}"
+#~ msgstr "{0, plural, one {הקצאת {entityIdsLength} {entityLabel} ל-{1} ערוץ נכשלה} two {הקצאת {entityIdsLength} {entityLabel} ל-{2} ערוצים נכשלה} other {הקצאת {entityIdsLength} {entityLabel} ל-{2} ערוצים נכשלה}}"
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Enter {entityName} ID"
@@ -8773,6 +8780,10 @@ msgstr ""
 msgid "Upload cancelled"
 msgstr ""
 
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "{count, plural, one {# channel} other {# channels}}"
+msgstr "{count, plural, one {ערוץ אחד} two {# ערוצים} other {# ערוצים}}"
+
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Saving..."
@@ -8900,6 +8911,10 @@ msgstr "זמין:"
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Created at"
 msgstr "נוצר ב"
+
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "Failed to assign {items} to the selected channels"
+msgstr "הקצאת {items} לערוצים שנבחרו נכשלה"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx

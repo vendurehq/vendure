@@ -134,8 +134,8 @@ msgid "Edit JSON value"
 msgstr "Редактиране на JSON стойност"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "item"
-msgstr "елемент"
+#~ msgid "item"
+#~ msgstr "елемент"
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "Using external authentication strategy: {strategy}"
@@ -2656,13 +2656,10 @@ msgstr "Нова данъчна категория"
 #~ msgid "Partial refund completed"
 #~ msgstr "Частичното възстановяване е завършено"
 
-#. placeholder {0}: succeeded.length
-#. placeholder {1}: succeeded.length
-#. placeholder {2}: succeeded.length
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "{0, plural, one {Assigned {entityIdsLength} {entityLabel} to {1} channel} other {Assigned {entityIdsLength} {entityLabel} to {2} channels}}"
-msgstr "{0, plural, one {Присвоено: {entityIdsLength} {entityLabel} към {1} канал} other {Присвоено: {entityIdsLength} {entityLabel} към {2} канала}}"
+#~ msgid "{0, plural, one {Assigned {entityIdsLength} {entityLabel} to {1} channel} other {Assigned {entityIdsLength} {entityLabel} to {2} channels}}"
+#~ msgstr "{0, plural, one {Присвоено: {entityIdsLength} {entityLabel} към {1} канал} other {Присвоено: {entityIdsLength} {entityLabel} към {2} канала}}"
 
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Discounts for the modified order"
@@ -4196,6 +4193,11 @@ msgstr "Създава се..."
 msgid "Are you sure you want to delete this global view? This action cannot be undone and will affect all users."
 msgstr "Сигурни ли сте, че искате да изтриете този глобален изглед? Това действие не може да бъде отменено и ще засегне всички потребители."
 
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "Assigned {items} to {succeededChannels}"
+msgstr "Присвоено: {items} на {succeededChannels}"
+
 #: src/app/routes/_authenticated/_products/components/force-remove-option-group-dialog.tsx
 msgid "Force remove option group"
 msgstr "Принудително премахване на група опции"
@@ -4728,8 +4730,8 @@ msgid "Failed to update focal point"
 msgstr "Неуспешно актуализиране на фокусната точка"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "Failed to assign {entityIdsLength} {entityLabel} to the selected channels"
-msgstr "Неуспешно присвояване на {entityIdsLength} {entityLabel} към избраните канали"
+#~ msgid "Failed to assign {entityIdsLength} {entityLabel} to the selected channels"
+#~ msgstr "Неуспешно присвояване на {entityIdsLength} {entityLabel} към избраните канали"
 
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 msgid "Successfully updated zone"
@@ -5711,6 +5713,10 @@ msgstr "Възстановяване {0}"
 msgid "Enter slug manually"
 msgstr "Въведете slug ръчно"
 
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "Failed to assign {items} to {failedChannels}"
+msgstr "Неуспешно присвояване на {items} на {failedChannels}"
+
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Items included in this fulfillment."
 msgstr "Елементи, включени в това изпълнение."
@@ -5977,6 +5983,10 @@ msgstr "Имейл"
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "Please select at least one facet value or make changes to existing ones"
 msgstr "Моля, изберете поне една атрибутна стойност или направете промени в съществуващите"
+
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "{entityIdsLength, plural, one {# item} other {# {entityType}}}"
+msgstr "{entityIdsLength, plural, one {# елемент} other {# {entityType}}}"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Add prices"
@@ -8116,12 +8126,9 @@ msgstr "Непроверено"
 msgid "Quantity"
 msgstr "Количество"
 
-#. placeholder {0}: failed.length
-#. placeholder {1}: failed.length
-#. placeholder {2}: failed.length
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "{0, plural, one {Failed to assign {entityIdsLength} {entityLabel} to {1} channel} other {Failed to assign {entityIdsLength} {entityLabel} to {2} channels}}"
-msgstr "{0, plural, one {Неуспешно присвояване на {entityIdsLength} {entityLabel} към {1} канал} other {Неуспешно присвояване на {entityIdsLength} {entityLabel} към {2} канала}}"
+#~ msgid "{0, plural, one {Failed to assign {entityIdsLength} {entityLabel} to {1} channel} other {Failed to assign {entityIdsLength} {entityLabel} to {2} channels}}"
+#~ msgstr "{0, plural, one {Неуспешно присвояване на {entityIdsLength} {entityLabel} към {1} канал} other {Неуспешно присвояване на {entityIdsLength} {entityLabel} към {2} канала}}"
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Enter {entityName} ID"
@@ -8805,6 +8812,10 @@ msgstr ""
 msgid "Upload cancelled"
 msgstr ""
 
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "{count, plural, one {# channel} other {# channels}}"
+msgstr "{count, plural, one {# канал} other {# канала}}"
+
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Saving..."
@@ -8937,6 +8948,10 @@ msgstr "Наличен:"
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Created at"
 msgstr "Създаден на"
+
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "Failed to assign {items} to the selected channels"
+msgstr "Неуспешно присвояване на {items} на избраните канали"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx

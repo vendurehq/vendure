@@ -134,8 +134,8 @@ msgid "Edit JSON value"
 msgstr "Uredi JSON vrijednost"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "item"
-msgstr "stavka"
+#~ msgid "item"
+#~ msgstr "stavka"
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "Using external authentication strategy: {strategy}"
@@ -2644,13 +2644,10 @@ msgstr "Nova porezna kategorija"
 #~ msgid "Partial refund completed"
 #~ msgstr "Djelomični povrat završen"
 
-#. placeholder {0}: succeeded.length
-#. placeholder {1}: succeeded.length
-#. placeholder {2}: succeeded.length
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "{0, plural, one {Assigned {entityIdsLength} {entityLabel} to {1} channel} other {Assigned {entityIdsLength} {entityLabel} to {2} channels}}"
-msgstr "{0, plural, one {Dodijeljeno: {entityIdsLength} {entityLabel} za {1} kanal} few {Dodijeljeno: {entityIdsLength} {entityLabel} za {2} kanala} other {Dodijeljeno: {entityIdsLength} {entityLabel} za {2} kanala}}"
+#~ msgid "{0, plural, one {Assigned {entityIdsLength} {entityLabel} to {1} channel} other {Assigned {entityIdsLength} {entityLabel} to {2} channels}}"
+#~ msgstr "{0, plural, one {Dodijeljeno: {entityIdsLength} {entityLabel} za {1} kanal} few {Dodijeljeno: {entityIdsLength} {entityLabel} za {2} kanala} other {Dodijeljeno: {entityIdsLength} {entityLabel} za {2} kanala}}"
 
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Discounts for the modified order"
@@ -4179,6 +4176,11 @@ msgstr "Stvaranje..."
 msgid "Are you sure you want to delete this global view? This action cannot be undone and will affect all users."
 msgstr "Jeste li sigurni da želite obrisati ovaj globalni prikaz? Ova radnja se ne može poništiti i utjecat će na sve korisnike."
 
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "Assigned {items} to {succeededChannels}"
+msgstr "Dodijeljeno: {items}, odredište: {succeededChannels}"
+
 #: src/app/routes/_authenticated/_products/components/force-remove-option-group-dialog.tsx
 msgid "Force remove option group"
 msgstr "Prisilno ukloni grupu opcija"
@@ -4708,8 +4710,8 @@ msgid "Failed to update focal point"
 msgstr "Ažuriranje žarišne točke nije uspjelo"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "Failed to assign {entityIdsLength} {entityLabel} to the selected channels"
-msgstr "Dodjela stavki ({entityIdsLength} {entityLabel}) odabranim kanalima nije uspjela"
+#~ msgid "Failed to assign {entityIdsLength} {entityLabel} to the selected channels"
+#~ msgstr "Dodjela stavki ({entityIdsLength} {entityLabel}) odabranim kanalima nije uspjela"
 
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 msgid "Successfully updated zone"
@@ -5691,6 +5693,10 @@ msgstr "Povrat {0}"
 msgid "Enter slug manually"
 msgstr "Ručno unesite URL naziv"
 
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "Failed to assign {items} to {failedChannels}"
+msgstr "Dodjela nije uspjela: {items}, odredište: {failedChannels}"
+
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Items included in this fulfillment."
 msgstr "Stavke uključene u ovo izvršenje."
@@ -5957,6 +5963,10 @@ msgstr "E-pošta"
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "Please select at least one facet value or make changes to existing ones"
 msgstr "Odaberite barem jednu vrijednost svojstva ili promijenite postojeće"
+
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "{entityIdsLength, plural, one {# item} other {# {entityType}}}"
+msgstr "{entityIdsLength, plural, one {# stavka} few {# {entityType}} other {# {entityType}}}"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Add prices"
@@ -8084,12 +8094,9 @@ msgstr "Neverificiran"
 msgid "Quantity"
 msgstr "Količina"
 
-#. placeholder {0}: failed.length
-#. placeholder {1}: failed.length
-#. placeholder {2}: failed.length
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "{0, plural, one {Failed to assign {entityIdsLength} {entityLabel} to {1} channel} other {Failed to assign {entityIdsLength} {entityLabel} to {2} channels}}"
-msgstr "{0, plural, one {Dodjela stavki ({entityIdsLength} {entityLabel}) za {1} kanal nije uspjela} few {Dodjela stavki ({entityIdsLength} {entityLabel}) za {2} kanala nije uspjela} other {Dodjela stavki ({entityIdsLength} {entityLabel}) za {2} kanala nije uspjela}}"
+#~ msgid "{0, plural, one {Failed to assign {entityIdsLength} {entityLabel} to {1} channel} other {Failed to assign {entityIdsLength} {entityLabel} to {2} channels}}"
+#~ msgstr "{0, plural, one {Dodjela stavki ({entityIdsLength} {entityLabel}) za {1} kanal nije uspjela} few {Dodjela stavki ({entityIdsLength} {entityLabel}) za {2} kanala nije uspjela} other {Dodjela stavki ({entityIdsLength} {entityLabel}) za {2} kanala nije uspjela}}"
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Enter {entityName} ID"
@@ -8773,6 +8780,10 @@ msgstr ""
 msgid "Upload cancelled"
 msgstr ""
 
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "{count, plural, one {# channel} other {# channels}}"
+msgstr "{count, plural, one {# kanal} few {# kanala} other {# kanala}}"
+
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Saving..."
@@ -8900,6 +8911,10 @@ msgstr "Dostupno:"
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Created at"
 msgstr "Stvoreno u"
+
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "Failed to assign {items} to the selected channels"
+msgstr "Dodjela nije uspjela: {items}, odredište: odabrani kanali"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
