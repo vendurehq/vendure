@@ -2266,20 +2266,6 @@
               "lastModified": "2026-01-28T14:49:21+01:00"
             },
             {
-              "title": "Extensions Api",
-              "slug": "extensions-api",
-              "file": "docs/reference/typescript-api/extensions-api/index.mdx",
-              "children": [
-                {
-                  "title": "PlatformPromotion",
-                  "slug": "platform-promotion",
-                  "file": "docs/reference/typescript-api/extensions-api/platform-promotion.mdx",
-                  "lastModified": "2026-10-22T09:05:51+02:00"
-                }
-              ],
-              "lastModified": "2026-10-19T19:05:00Z"
-            },
-            {
               "title": "Fulfillment",
               "slug": "fulfillment",
               "file": "docs/reference/typescript-api/fulfillment/index.mdx",
