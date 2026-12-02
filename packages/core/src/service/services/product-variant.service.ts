@@ -347,15 +347,13 @@ export class ProductVariantService {
     }
 
     async getProductVariantPrices(ctx: RequestContext, productVariantId: ID): Promise<ProductVariantPrice[]> {
-        return (
-            this.connection
-                .getRepository(ctx, ProductVariantPrice)
-                .createQueryBuilder('pvp')
-                .where('pvp.variant = :productVariantId', { productVariantId })
-                // TODO(v4-channels P2-4): ProductVariantPrice rows are per Channel; base-list entries replace them, keyed by owner and ctx.marketId.
-                .andWhere('pvp.channelId = :channelId', { channelId: ctx.channelId })
-                .getMany()
-        );
+        // TODO(v4-channels P2-4): ProductVariantPrice rows are per Channel; base-list entries replace them, keyed by owner and ctx.marketId.
+        return this.connection
+            .getRepository(ctx, ProductVariantPrice)
+            .createQueryBuilder('pvp')
+            .where('pvp.variant = :productVariantId', { productVariantId })
+            .andWhere('pvp.channelId = :channelId', { channelId: ctx.channelId })
+            .getMany();
     }
 
     /**

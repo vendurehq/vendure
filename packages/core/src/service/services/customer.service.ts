@@ -129,15 +129,13 @@ export class CustomerService {
         id: ID,
         relations: RelationPaths<Customer> = [],
     ): Promise<Customer | undefined> {
-        return (
-            this.connection
-                // TODO(v4-channels P5-1): Customer membership is by CustomerPool; find the customer in ctx.pool, not the Channel.
-                .findOneInChannel(ctx, Customer, id, ctx.channelId, {
-                    relations,
-                    where: { deletedAt: IsNull() },
-                })
-                .then(result => result ?? undefined)
-        );
+        // TODO(v4-channels P5-1): Customer membership is by CustomerPool; find the customer in ctx.pool, not the Channel.
+        return this.connection
+            .findOneInChannel(ctx, Customer, id, ctx.channelId, {
+                relations,
+                where: { deletedAt: IsNull() },
+            })
+            .then(result => result ?? undefined);
     }
 
     /**
@@ -243,11 +241,11 @@ export class CustomerService {
         const identityScope = await this.identityScopeService.getActiveScope(ctx);
         const customer = new Customer({ ...input, identityScope });
 
+        // TODO(v4-channels P5-1): Customer membership is by CustomerPool; the email uniqueness check runs in ctx.pool.
         const existingCustomerInChannel = await this.connection
             .getRepository(ctx, Customer)
             .createQueryBuilder('customer')
             .leftJoin('customer.channels', 'channel')
-            // TODO(v4-channels P5-1): Customer membership is by CustomerPool; the email uniqueness check runs in ctx.pool.
             .where('channel.id = :channelId', { channelId: ctx.channelId })
             .andWhere('customer.emailAddress = :emailAddress', { emailAddress: input.emailAddress })
             // Every Customer is joined to the default Channel, so membership alone would match
@@ -346,11 +344,11 @@ export class CustomerService {
             // A Customer may have been saved with capital letters, so the stored email address is
             // normalized too. A difference only in case is not a new email address. See #5559
             if (input.emailAddress !== normalizeEmailAddress(customer.emailAddress)) {
+                // TODO(v4-channels P5-1): Customer membership is by CustomerPool; the email uniqueness check runs in ctx.pool.
                 const existingCustomerInChannel = await this.connection
                     .getRepository(ctx, Customer)
                     .createQueryBuilder('customer')
                     .leftJoin('customer.channels', 'channel')
-                    // TODO(v4-channels P5-1): Customer membership is by CustomerPool; the email uniqueness check runs in ctx.pool.
                     .where('channel.id = :channelId', { channelId: ctx.channelId })
                     .andWhere('customer.emailAddress = :emailAddress', {
                         emailAddress: input.emailAddress,

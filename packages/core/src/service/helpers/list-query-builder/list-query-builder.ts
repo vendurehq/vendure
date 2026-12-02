@@ -1083,7 +1083,7 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
                 new Brackets(qb1 => {
                     qb1.where(`${translationsAlias}.languageCode = :languageCode`, { languageCode });
                     const defaultLanguageCode =
-                        // TODO(v4-channels P5-6): translation fallback that also runs globally; global: config default, else ctx.store?.defaultLanguageCode.
+                        // TODO(v4-channels P5-6): translation fallback that also runs globally; global: config default, else ctx.store.defaultLanguageCode.
                         ctx?.channel.defaultLanguageCode ?? this.configService.defaultLanguageCode;
                     const translationEntity = translationColumns[0].entityMetadata.target;
                     if (languageCode !== defaultLanguageCode) {

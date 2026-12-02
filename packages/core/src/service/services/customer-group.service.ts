@@ -81,18 +81,16 @@ export class CustomerGroupService {
         customerGroupId: ID,
         options?: CustomerListOptions,
     ): Promise<PaginatedList<Customer>> {
-        return (
-            this.listQueryBuilder
-                .build(Customer, options, { ctx })
-                .leftJoin('customer.groups', 'group')
-                .leftJoin('customer.channels', 'channel')
-                .andWhere('group.id = :groupId', { groupId: customerGroupId })
-                .andWhere('customer.deletedAt IS NULL', { groupId: customerGroupId })
-                // TODO(v4-channels P5-1): Customer membership is by CustomerPool; filter group members by ctx.pool, not the Channel.
-                .andWhere('channel.id =:channelId', { channelId: ctx.channelId })
-                .getManyAndCount()
-                .then(([items, totalItems]) => ({ items, totalItems }))
-        );
+        // TODO(v4-channels P5-1): Customer membership is by CustomerPool; filter group members by ctx.pool, not the Channel.
+        return this.listQueryBuilder
+            .build(Customer, options, { ctx })
+            .leftJoin('customer.groups', 'group')
+            .leftJoin('customer.channels', 'channel')
+            .andWhere('group.id = :groupId', { groupId: customerGroupId })
+            .andWhere('customer.deletedAt IS NULL', { groupId: customerGroupId })
+            .andWhere('channel.id =:channelId', { channelId: ctx.channelId })
+            .getManyAndCount()
+            .then(([items, totalItems]) => ({ items, totalItems }));
     }
 
     async create(ctx: RequestContext, input: CreateCustomerGroupInput): Promise<CustomerGroup> {
@@ -206,17 +204,15 @@ export class CustomerGroupService {
         if (ids.length === 0) {
             return new Array<Customer>();
         } // TypeORM throws error when list is empty
-        return (
-            this.connection
-                .getRepository(ctx, Customer)
-                .createQueryBuilder('customer')
-                .leftJoin('customer.channels', 'channel')
-                .leftJoinAndSelect('customer.groups', 'group')
-                .where('customer.id IN (:...customerIds)', { customerIds: ids })
-                // TODO(v4-channels P5-1): Customer membership is by CustomerPool; filter customers by ctx.pool, not the Channel.
-                .andWhere('channel.id = :channelId', { channelId: ctx.channelId })
-                .andWhere('customer.deletedAt is null')
-                .getMany()
-        );
+        // TODO(v4-channels P5-1): Customer membership is by CustomerPool; filter customers by ctx.pool, not the Channel.
+        return this.connection
+            .getRepository(ctx, Customer)
+            .createQueryBuilder('customer')
+            .leftJoin('customer.channels', 'channel')
+            .leftJoinAndSelect('customer.groups', 'group')
+            .where('customer.id IN (:...customerIds)', { customerIds: ids })
+            .andWhere('channel.id = :channelId', { channelId: ctx.channelId })
+            .andWhere('customer.deletedAt is null')
+            .getMany();
     }
 }

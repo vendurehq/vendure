@@ -105,12 +105,12 @@ export class EntityDuplicatorService {
         if (!metadata || !isChannelAwareMetadata(metadata)) {
             return;
         }
+        // TODO(v4-channels P1-6): the duplicated entity is any ChannelAware entity; check it against ctx.storeId only when it is StoreAware.
         const existsInChannel = await this.connection
             .getRepository(ctx, metadata.target)
             .createQueryBuilder('entity')
             .leftJoin('entity.channels', 'channel')
             .where('entity.id = :id', { id })
-            // TODO(v4-channels P1-6): the duplicated entity is any ChannelAware entity; check it against ctx.storeId only when it is StoreAware.
             .andWhere('channel.id = :channelId', { channelId: ctx.channelId })
             .getExists();
         if (!existsInChannel) {

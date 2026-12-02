@@ -226,11 +226,11 @@ export class SlugValidator {
         slug: string,
     ): Promise<ID | undefined> {
         const repo = this.connection.getRepository(ctx, translationEntity);
+        // TODO(v4-channels P1-5): resolveSlug is generic over entity types and runs in global contexts, where ctx.storeId throws.
         const rows: Array<{ id: ID; languageCode: LanguageCode; createdAt: Date | string }> = await repo
             .createQueryBuilder('translation')
             .innerJoin('translation.base', 'base')
             .innerJoin('base.channels', 'channel')
-            // TODO(v4-channels P1-5): resolveSlug is generic over entity types and runs in global contexts, where ctx.storeId throws.
             .where('channel.id = :channelId', { channelId: ctx.channelId })
             .andWhere('translation.slug = :slug', { slug })
             .andWhere(this.notDeleted(translationEntity))
@@ -245,7 +245,7 @@ export class SlugValidator {
             if (code === ctx.languageCode) {
                 return 2;
             }
-            // TODO(v4-channels P5-6): slug lookups also run in a global context (no Store); global: config default, else ctx.store?.defaultLanguageCode.
+            // TODO(v4-channels P5-6): slug lookups also run in a global context (no Store); global: config default, else ctx.store.defaultLanguageCode.
             return code === ctx.channel.defaultLanguageCode ? 1 : 0;
         };
         const best = new Map<string, { id: ID; rank: number; createdAt: number }>();

@@ -50,7 +50,7 @@ export class TranslatorService {
     ) {
         return translateDeep(
             translatable,
-            // TODO(v4-channels P5-6): translation fallback that also runs globally; global: config default, else ctx.store?.defaultLanguageCode.
+            // TODO(v4-channels P5-6): translation fallback that also runs globally; global: config default, else ctx.store.defaultLanguageCode.
             [ctx.languageCode, ctx.channel.defaultLanguageCode, this.configService.defaultLanguageCode],
             translatableRelations,
         );

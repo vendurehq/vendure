@@ -214,7 +214,7 @@ export class StockLevelService {
         return resolveTrackInventory({
             stockLevel: stockLevel?.trackInventory,
             variant: productVariant.trackInventory,
-            // TODO(v4-channels P3-6): resolveTrackInventory({ channel }) needs a boolean; pass ctx.store?.trackInventory once it allows no Store.
+            // TODO(v4-channels P3-6): resolveTrackInventory({ channel }) needs a boolean; pass ctx.store.trackInventory once it allows no Store.
             channel: ctx.channel.trackInventory,
         });
     }
