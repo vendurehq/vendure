@@ -1557,7 +1557,7 @@ test.describe('product variants list assign to channel', () => {
             await lp.expectLoaded();
             await lp.search(fixture.productName);
             await lp.getRows().filter({ hasText: fixture.productName }).getByRole('checkbox').click();
-            await page.getByRole('button', { name: /Actions/i }).click();
+            await page.getByRole('button', { name: 'Actions', exact: true }).click();
             await page.getByRole('menuitem', { name: 'Assign to channel' }).click();
             const dialog = await selectAssignChannel(page, fixture.channelCode);
             const assign = dialog.getByRole('button', { name: 'Assign' });

@@ -21,7 +21,7 @@ async function openBulkAssignDialog(
     await lp.expectLoaded();
     await lp.search(fixture.productName);
     await lp.getRows().filter({ hasText: fixture.productName }).getByRole('checkbox').click();
-    await page.getByRole('button', { name: /Actions/i }).click();
+    await page.getByRole('button', { name: 'Actions', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Assign to channel' }).click();
     return selectAssignChannel(page, fixture.channelCode);
 }

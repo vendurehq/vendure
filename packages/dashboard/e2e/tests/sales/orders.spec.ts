@@ -1956,9 +1956,11 @@ test.describe('Orders', () => {
             expect(order.state).toBe('Cancelled');
             expect(order.totalWithTax).toBe(0);
             expect(order.payments.map((p: { state: string }) => p.state)).toEqual(['Authorized']);
-            // The action bar no longer offers to cancel the order. It has no other dropdown item,
-            // so the dropdown is gone.
-            await expect(page.getByTestId('action-bar-dropdown-trigger')).toHaveCount(0);
+            // The action bar no longer offers to cancel the order. Its menu still holds the entity info.
+            await page.getByTestId('action-bar-dropdown-trigger').click();
+            const menu = page.locator('[data-slot="dropdown-menu-content"]');
+            await expect(menu.getByTestId('entity-info')).toBeVisible();
+            await expect(menu.getByRole('menuitem', { name: /^Cancel order$/i })).toHaveCount(0);
         });
 
         test('should cancel an order awaiting an additional payment when only an authorized payment exists', async ({
