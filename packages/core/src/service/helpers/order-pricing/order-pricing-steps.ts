@@ -3,7 +3,7 @@ import { Adjustment, AdjustmentType } from '@vendure/common/lib/generated-types'
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../../api/common/request-context';
-import { hasCancelledUnits } from '../../../common/order-pricing/price-arithmetic';
+import { hasCancelledUnits, lineWithTaxBasis } from '../../../common/order-pricing/price-arithmetic';
 import { roundMoney } from '../../../common/round-money';
 import { grossPriceOf, netPriceOf } from '../../../common/tax-utils';
 import { idsAreEqual } from '../../../common/utils';
@@ -178,7 +178,7 @@ export async function applyOrderPromotions(
  * give its cancelled units stays with them, so a strategy that weights lines by their placed
  * quantity keeps the shares of the other lines stable. That part is the line's weight minus its
  * weight as if no units had been cancelled, and at most what the cancelled units could take at
- * the line's prorated price per unit.
+ * the line's prorated price per unit (its list price when no units are left).
  *
  * A positive amount is split by the weights with no cap and stored as it is, so that the snapshot
  * check (I3) rejects it: adjustments are discounts, and positive amounts are line charges. The sum
@@ -287,11 +287,17 @@ function shareOrderDiscount(
                 shares[i] = room[i];
                 const taken = amountInChannelBasis(deps, lines[i], room[i], includesTax);
                 const cancelledPart = roundMoney((inChannelBasis * cancelledWeights[i]) / lineWeights[i]);
-                const { quantity, orderPlacedQuantity } = lines[i];
+                // Only units that were placed and are gone count. An active order's lines have an
+                // orderPlacedQuantity of 0, and a modification can add units.
+                const { quantity } = lines[i];
+                const cancelledUnits = Math.max(0, (lines[i].orderPlacedQuantity ?? 0) - quantity);
+                // A line with no units left has no prorated price, so its list price is the limit
                 const cancelledRoom =
                     0 < quantity
-                        ? roundMoney((taken / quantity) * ((orderPlacedQuantity ?? quantity) - quantity))
-                        : -Infinity;
+                        ? roundMoney((taken / quantity) * cancelledUnits)
+                        : -roundMoney(
+                              lineWithTaxBasis(lines[i], lines[i].listPrice, includesTax) * cancelledUnits,
+                          );
                 const kept = Math.max(inChannelBasis - taken, cancelledPart, cancelledRoom);
                 placedInChannelBasis[i] = taken + kept;
                 filled.push(i);

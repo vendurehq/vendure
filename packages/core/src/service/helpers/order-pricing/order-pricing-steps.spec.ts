@@ -66,6 +66,8 @@ describe('distributeOrderDiscount()', () => {
     function netLine(proratedLinePrice: number, taxRate = 20) {
         return new OrderLine({
             quantity: 1,
+            // As on a stored line of an active order
+            orderPlacedQuantity: 0,
             listPrice: proratedLinePrice,
             listPriceIncludesTax: false,
             proratedLinePrice,
@@ -142,9 +144,11 @@ describe('distributeOrderDiscount()', () => {
     const byProratedPrice = (line: OrderLine) => (line.quantity !== 0 ? line.proratedLinePriceWithTax : 0);
 
     it('keeps the part a line with cancelled units cannot take with those units', async () => {
-        const cancelled = netLine(0);
+        const cancelled = netLine(1000);
         cancelled.quantity = 0;
         cancelled.orderPlacedQuantity = 1;
+        cancelled.proratedLinePrice = 0;
+        cancelled.proratedLinePriceWithTax = 0;
         const { shares, reported } = await distribute(
             [netLine(1000), cancelled],
             byPlacedQuantity([1, 1]),
@@ -311,6 +315,41 @@ describe('distributeOrderDiscount()', () => {
         );
         expect(shares).toEqual([-1000, -800]);
         expect(reported).toEqual([-1800]);
+    });
+
+    it('places no more than the discount when a line of an active order is capped', async () => {
+        // orderPlacedQuantity is 0 on every line, so no line has cancelled units
+        const { shares, reported } = await distribute([netLine(1000), netLine(1000)], [9, 1], -1500);
+        expect(shares).toEqual([-1000, -500]);
+        expect(reported).toEqual([-1500]);
+    });
+
+    it('places no more than the discount when a modification added units to a capped line', async () => {
+        const grown = netLine(2000);
+        grown.quantity = 2;
+        grown.orderPlacedQuantity = 1;
+        const other = netLine(1000);
+        other.orderPlacedQuantity = 1;
+        const { shares, reported } = await distribute([grown, other], [9, 1], -2500);
+        expect(shares).toEqual([-2000, -500]);
+        expect(reported).toEqual([-2500]);
+    });
+
+    it('keeps no more with a fully cancelled line than its units cost at the list price', async () => {
+        // The cancelled line is asked for 1500, but its one unit cost 1000: the other 500 go to
+        // the first line
+        const cancelled = netLine(1000);
+        cancelled.quantity = 0;
+        cancelled.orderPlacedQuantity = 1;
+        cancelled.proratedLinePrice = 0;
+        cancelled.proratedLinePriceWithTax = 0;
+        const { shares, reported } = await distribute(
+            [netLine(5000), cancelled],
+            byPlacedQuantity([1, 3]),
+            -2000,
+        );
+        expect(shares).toEqual([-1000, 0]);
+        expect(reported).toEqual([-1000]);
     });
 
     it('gives nothing to a line that weighs 0', async () => {

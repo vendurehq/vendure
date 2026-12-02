@@ -19,7 +19,9 @@ import { Order } from '../../entity/order/order.entity';
  * lines: it stays with those units. To find that part, `getWeight()` is called a second time for
  * the line, with `orderPlacedQuantity` set to its current `quantity`, and the difference between
  * the two weights is the cancelled units' part, up to what the cancelled units could take at the
- * line's prorated price per unit. So a strategy that weights by the placed quantity
+ * line's prorated price per unit (its list price when no units are left). This second call is an
+ * interim way to find that part, and may be replaced by stored cancellation data in a later
+ * release. So a strategy that weights by the placed quantity
  * keeps the shares of the other lines stable, and with a weight of the current price, such as the
  * default, nothing is kept.
  *
