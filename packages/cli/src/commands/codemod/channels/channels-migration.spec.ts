@@ -1,0 +1,503 @@
+import { log } from '@clack/prompts';
+import { ModuleResolutionKind, Project, QuoteKind, ScriptTarget } from 'ts-morph';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { FLAG_PREFIX, transformSourceFile } from './channels-migration.js';
+
+vi.mock('@clack/prompts', () => ({
+    log: {
+        warn: vi.fn(),
+        info: vi.fn(),
+        error: vi.fn(),
+        success: vi.fn(),
+        step: vi.fn(),
+        message: vi.fn(),
+    },
+    spinner: vi.fn(() => ({ start: vi.fn(), stop: vi.fn() })),
+    intro: vi.fn(),
+    outro: vi.fn(),
+}));
+
+/** The parts of `@vendure/core` (v3 shape: the RequestContext has a Channel) the rules look at. */
+const VENDURE_CORE = `
+export type ID = string | number;
+export declare const DEFAULT_CHANNEL_CODE = '__default_channel__';
+export declare const DEFAULT_LANGUAGE_CODE = 'en';
+export declare class VendureEntity { id: ID }
+export declare class Zone extends VendureEntity { name: string }
+export declare class Seller extends VendureEntity { name: string }
+export declare class Channel extends VendureEntity {
+    code: string; token: string; defaultLanguageCode: string; availableLanguageCodes: string[];
+    defaultCurrencyCode: string; availableCurrencyCodes: string[]; pricesIncludeTax: boolean;
+    defaultTaxZone: Zone; defaultShippingZone: Zone; trackInventory: boolean; outOfStockThreshold: number;
+    sellerId: ID; seller: Seller; customFields: any;
+}
+export declare class RequestContext { get channel(): Channel; get channelId(): ID; languageCode: string }
+export declare class MutableRequestContext extends RequestContext { setChannel(channel: Channel): void }
+export declare class Product extends VendureEntity { channels: Channel[] }
+export declare class ProductVariant extends VendureEntity { channels: Channel[] }
+export declare class ProductVariantPrice extends VendureEntity { channelId: ID }
+export declare class Order extends VendureEntity { channels: Channel[] }
+export declare class Customer extends VendureEntity { channels: Channel[] }
+export declare class Role extends VendureEntity { channels: Channel[] }
+export interface Repository<T> { find(options?: any): Promise<T[]>; findOne(options?: any): Promise<T | null> }
+export declare class TransactionalConnection {
+    getRepository<T>(ctx: RequestContext, entity: new (...args: any[]) => T): Repository<T>;
+    getEntityOrThrow<T>(ctx: RequestContext, entity: new (...args: any[]) => T, id: ID, options?: { channelId?: ID }): Promise<T>;
+    findOneInChannel<T>(ctx: RequestContext, entity: new (...args: any[]) => T, id: ID, channelId: ID): Promise<T | undefined>;
+}
+export declare class ListQueryBuilder {
+    build<T>(entity: new (...args: any[]) => T, options?: any, extra?: { ctx?: RequestContext; channelId?: ID }): any;
+}
+export declare class TaxZoneStrategy { determineTaxZone(ctx: RequestContext, zones: Zone[], channel: Channel): Zone }
+export declare function resolveOutOfStockThreshold(variant: ProductVariant, channel: Channel): number;
+export declare function idsAreEqual(a?: ID, b?: ID): boolean;
+export declare const CacheKey: { ActiveTaxZone(channelId: ID, orderId: ID): string };
+export declare class RequestContextCacheService { get<T>(ctx: RequestContext, key: any, fn: () => T): T }
+export declare class RoleService { userHasPermissionOnChannel(ctx: RequestContext, channelId: ID, p: string): Promise<boolean> }
+export declare class ConfigService { defaultLanguageCode: string }
+export declare class VendureEvent {}
+export declare class ProductChannelEvent extends VendureEvent { channelId: ID }
+export declare class ChannelTaxCountryEvent extends VendureEvent {}
+export declare class EventBus { ofType<T>(type: new (...args: any[]) => T): { subscribe(fn: (e: T) => void): void } }
+export declare const SettingsStoreScopes: { global: any; user: any; channel: any; userAndChannel: any };
+`;
+
+const project = new Project({
+    useInMemoryFileSystem: true,
+    compilerOptions: {
+        strict: true,
+        target: ScriptTarget.ES2020,
+        moduleResolution: ModuleResolutionKind.Node10,
+    },
+    manipulationSettings: { quoteKind: QuoteKind.Single, useTrailingCommas: true },
+});
+project.createSourceFile('/node_modules/@vendure/core/index.d.ts', VENDURE_CORE);
+
+const PREAMBLE = `import {
+    CacheKey, ConfigService, Customer, DEFAULT_CHANNEL_CODE, DEFAULT_LANGUAGE_CODE, idsAreEqual,
+    ListQueryBuilder, MutableRequestContext, Order, Product, ProductVariant, ProductVariantPrice,
+    RequestContext, RequestContextCacheService, resolveOutOfStockThreshold, Role, RoleService,
+    TaxZoneStrategy, TransactionalConnection,
+} from '@vendure/core';
+declare const ctx: RequestContext;
+declare const connection: TransactionalConnection;
+declare const listQueryBuilder: ListQueryBuilder;
+declare const configService: ConfigService;
+declare const requestCache: RequestContextCacheService;
+declare const variant: ProductVariant;
+`;
+
+let fileCounter = 0;
+function transform(code: string) {
+    fileCounter++;
+    const sourceFile = project.createSourceFile(`/src/test-${fileCounter}.ts`, PREAMBLE + code);
+    const result = transformSourceFile(sourceFile);
+    return { ...result, sourceFile, text: sourceFile.getFullText().slice(PREAMBLE.length) };
+}
+
+function todo(text: string) {
+    return `${FLAG_PREFIX} ${text}`;
+}
+
+beforeEach(() => {
+    vi.mocked(log.warn).mockClear();
+});
+
+// ─── ctx.channel.<field> ─────────────────────────────────────────────
+
+describe('channel fields', () => {
+    it('rewrites Market fields to ctx.market', () => {
+        const { text, rewritten, flagged } = transform(`
+const a = ctx.channel.pricesIncludeTax;
+const b = ctx.channel.defaultCurrencyCode;
+const c = ctx.channel.defaultTaxZone.id;
+const d = ctx.channel.availableLanguageCodes;
+`);
+        expect(rewritten).toBe(4);
+        expect(flagged).toBe(0);
+        expect(text).toContain('const a = ctx.market.pricesIncludeTax;');
+        expect(text).toContain('const b = ctx.market.currencyCode;');
+        expect(text).toContain('const c = ctx.market.defaultTaxZone.id;');
+        expect(text).toContain('const d = ctx.market.availableLanguageCodes;');
+        expect(text).not.toContain(FLAG_PREFIX);
+    });
+
+    it('rewrites Store fields to ctx.store', () => {
+        const { text, rewritten } = transform(`
+const a = ctx.channel.trackInventory;
+const b = ctx.channel.outOfStockThreshold;
+`);
+        expect(rewritten).toBe(2);
+        expect(text).toContain('const a = ctx.store.trackInventory;');
+        expect(text).toContain('const b = ctx.store.outOfStockThreshold;');
+    });
+
+    it('keeps optional chaining and non-null assertions', () => {
+        const { text, rewritten } = transform(`
+const a = ctx.channel?.pricesIncludeTax;
+const b = ctx.channel!.defaultCurrencyCode;
+`);
+        expect(rewritten).toBe(2);
+        expect(text).toContain('const a = ctx.market?.pricesIncludeTax;');
+        expect(text).toContain('const b = ctx.market!.currencyCode;');
+    });
+
+    it('rewrites defaultLanguageCode to the Store', () => {
+        const { text, rewritten } = transform(`
+const rank = (code: string) => (code === ctx.channel.defaultLanguageCode ? 1 : 0);
+`);
+        expect(rewritten).toBe(1);
+        expect(text).toContain('code === ctx.store.defaultLanguageCode');
+    });
+
+    it('flags defaultLanguageCode in a fallback that also runs in a global context', () => {
+        const { text, rewritten, flagged } = transform(`
+const codes = [ctx.languageCode, ctx.channel.defaultLanguageCode, configService.defaultLanguageCode];
+const preferred = [ctx.languageCode, ctx.channel.defaultLanguageCode, DEFAULT_LANGUAGE_CODE];
+const fallback = ctx.channel.defaultLanguageCode ?? configService.defaultLanguageCode;
+function optional(c?: RequestContext) {
+    return c?.channel.defaultLanguageCode;
+}
+`);
+        expect(rewritten).toBe(0);
+        expect(flagged).toBe(4);
+        expect(text).toContain(
+            todo(
+                'defaultLanguageCode moves to the Store, but this read looks like a translation fallback that also runs ' +
+                    'in a global context, which has no Store and uses the default language in the config. ' +
+                    'Likely ctx.isGlobal ? <config default language> : ctx.store.defaultLanguageCode.',
+            ) + '\nconst codes',
+        );
+    });
+
+    it('flags default channel code comparisons with ctx.isGlobal', () => {
+        const { text, flagged } = transform(`
+if (ctx.channel.code === DEFAULT_CHANNEL_CODE) {
+    console.log('global');
+}
+`);
+        expect(flagged).toBe(1);
+        expect(text).toContain(
+            todo(
+                'Compares with the default channel code, which v4 removes: the global scope replaces the default channel. ' +
+                    'Likely ctx.isGlobal.',
+            ) + '\nif (ctx.channel.code',
+        );
+    });
+
+    it('flags other channel fields with their likely home', () => {
+        const { text, flagged, rewritten } = transform(`
+const key = 'k-' + ctx.channel.code;
+const token = ctx.channel.token;
+const flagValue = ctx.channel.customFields.flag;
+const currencies = ctx.channel.availableCurrencyCodes;
+const seller = ctx.channel.sellerId;
+`);
+        expect(rewritten).toBe(0);
+        expect(flagged).toBe(5);
+        expect(text).toContain('Likely ctx.store.code.');
+        expect(text).toContain(
+            'Likely ctx.salesChannel.token, or ctx.storeId and ctx.marketId in a job payload.',
+        );
+        expect(text).toContain('Likely ctx.store.customFields.');
+        expect(text).toContain('A Market has exactly one currency. Likely ctx.market.currencyCode.');
+        expect(text).toContain('ctx.channel.sellerId: a seller is no longer reached through the channel.');
+    });
+
+    it('treats ctx.channel.id like ctx.channelId', () => {
+        const { text, rewritten, flagged } = transform(`
+connection.findOneInChannel(ctx, Product, 1, ctx.channel.id);
+const maybe = ctx.channel?.id;
+`);
+        expect(rewritten).toBe(1);
+        expect(flagged).toBe(1);
+        expect(text).toContain('connection.findOneInChannel(ctx, Product, 1, ctx.storeId);');
+        expect(text).toContain('Likely ctx.storeId.');
+    });
+});
+
+// ─── the whole ctx.channel ───────────────────────────────────────────
+
+describe('whole channel', () => {
+    it('rewrites tax strategy and stock threshold arguments', () => {
+        const { text, rewritten } = transform(`
+declare const strategy: TaxZoneStrategy;
+strategy.determineTaxZone(ctx, [], ctx.channel);
+const threshold = resolveOutOfStockThreshold(variant, ctx.channel);
+`);
+        expect(rewritten).toBe(2);
+        expect(text).toContain('strategy.determineTaxZone(ctx, [], ctx.market);');
+        expect(text).toContain('resolveOutOfStockThreshold(variant, ctx.store);');
+    });
+
+    it('flags identity scope calls with ctx.pool', () => {
+        const { text, flagged } = transform(`
+declare function isCustomerInChannelScope(c: unknown): boolean;
+isCustomerInChannelScope(ctx.channel);
+`);
+        expect(flagged).toBe(1);
+        expect(text).toContain(todo('Customer identity is scoped by the CustomerPool. Likely ctx.pool.'));
+    });
+
+    it('flags returning or passing on the whole channel', () => {
+        const { text, flagged } = transform(`
+declare function use(c: unknown): void;
+function active() {
+    return ctx.channel;
+}
+use(ctx.channel);
+`);
+        expect(flagged).toBe(2);
+        expect(text).toContain(
+            `    ${todo('Returns the whole Channel: does the caller need the Store, the Market or the SalesChannel?')}`,
+        );
+        expect(text).toContain(
+            todo(
+                'Passes the whole Channel on: does the callee need the Store, the Market or the SalesChannel?',
+            ) + '\nuse(ctx.channel);',
+        );
+    });
+});
+
+// ─── ctx.channelId ───────────────────────────────────────────────────
+
+describe('channelId', () => {
+    it('rewrites queries on Store-scoped core entities to ctx.storeId', () => {
+        const { text, rewritten, flagged } = transform(`
+async function load() {
+    await connection.findOneInChannel(ctx, Product, 1, ctx.channelId);
+    await connection.getEntityOrThrow(ctx, Order, 1, { channelId: ctx.channelId });
+    listQueryBuilder.build(ProductVariant, {}, { ctx, channelId: ctx.channelId });
+    await connection.getRepository(ctx, Product).find({ where: { channels: { id: ctx.channelId } } });
+}
+`);
+        expect(rewritten).toBe(4);
+        expect(flagged).toBe(0);
+        expect(text).toContain('findOneInChannel(ctx, Product, 1, ctx.storeId)');
+        expect(text).toContain('{ channelId: ctx.storeId }');
+        expect(text).toContain('{ ctx, channelId: ctx.storeId }');
+        expect(text).toContain('channels: { id: ctx.storeId }');
+    });
+
+    it('rewrites tax zone cache keys to ctx.marketId', () => {
+        const { text, rewritten } = transform(`
+requestCache.get(ctx, CacheKey.ActiveTaxZone(ctx.channelId, 1), () => 1);
+`);
+        expect(rewritten).toBe(1);
+        expect(text).toContain('CacheKey.ActiveTaxZone(ctx.marketId, 1)');
+    });
+
+    it('rewrites reads on RequestContext subclasses', () => {
+        const { text, rewritten } = transform(`
+declare const mutable: MutableRequestContext;
+connection.findOneInChannel(mutable, Product, 1, mutable.channelId);
+`);
+        expect(rewritten).toBe(1);
+        expect(text).toContain('connection.findOneInChannel(mutable, Product, 1, mutable.storeId);');
+    });
+
+    it('flags pool, price and permission entities', () => {
+        const { text, rewritten, flagged } = transform(`
+async function load() {
+    await connection.findOneInChannel(ctx, Customer, 1, ctx.channelId);
+    await connection.getRepository(ctx, ProductVariantPrice).find({ where: { channelId: ctx.channelId } });
+    await connection.findOneInChannel(ctx, Role, 1, ctx.channelId);
+}
+`);
+        expect(rewritten).toBe(0);
+        expect(flagged).toBe(3);
+        expect(text).toContain(todo('Customer belongs to the CustomerPool. Likely ctx.pool.'));
+        expect(text).toContain(
+            todo(
+                'ProductVariantPrice: prices are owned by a Store or Seller and apply in Markets. ' +
+                    'Likely ctx.marketId and the price owner.',
+            ),
+        );
+        expect(text).toContain(
+            todo('Permission scope (Role): a role is held globally, in a Store or for a Seller.'),
+        );
+    });
+
+    it('flags permission checks by callee', () => {
+        const { text, flagged } = transform(`
+declare const roleService: RoleService;
+roleService.userHasPermissionOnChannel(ctx, ctx.channelId, 'ReadCatalog');
+`);
+        expect(flagged).toBe(1);
+        expect(text).toContain(
+            todo('Permission scope: a role is held globally, in a Store or for a Seller.'),
+        );
+    });
+
+    it('flags entities that are not core entities', () => {
+        const { text, rewritten, flagged } = transform(`
+class Product2 {}
+class Review {}
+connection.findOneInChannel(ctx, Review, 1, ctx.channelId);
+`);
+        expect(rewritten).toBe(0);
+        expect(flagged).toBe(1);
+        expect(text).toContain(
+            todo(
+                'Review: whether it belongs to a Store, the CustomerPool or a Seller cannot be inferred. ' +
+                    'Likely ctx.storeId if it becomes StoreAware.',
+            ),
+        );
+    });
+
+    it('does not rewrite a project class that shares a core entity name', () => {
+        const { rewritten, flagged } = transform(`
+class StockLevel {}
+connection.findOneInChannel(ctx, StockLevel, 1, ctx.channelId);
+`);
+        expect(rewritten).toBe(0);
+        expect(flagged).toBe(1);
+    });
+
+    it('flags other cache keys, membership tests and unrecognised reads', () => {
+        const { text, flagged } = transform(`
+declare const product: Product;
+const cacheKey = \`products-\${ctx.channelId}\`;
+const inChannel = product.channels.some(c => idsAreEqual(c.id, ctx.channelId));
+const id = ctx.channelId;
+`);
+        expect(flagged).toBe(3);
+        expect(text).toContain(
+            todo(
+                'Cache key: it depends on what the cached value varies by. Likely ctx.storeId or ctx.marketId.',
+            ) + '\nconst cacheKey',
+        );
+        expect(text).toContain(
+            todo(
+                'Membership test against a channels relation: is the entity StoreAware, in the CustomerPool, or something else? ' +
+                    'Likely ctx.storeId for a StoreAware entity.',
+            ) + '\nconst inChannel',
+        );
+        expect(text).toContain(
+            todo('ctx.channelId used with no recognisable intent. Likely ctx.storeId.') + '\nconst id',
+        );
+    });
+});
+
+// ─── channel events and settings store scopes ───────────────────────
+
+describe('extension points', () => {
+    it('flags channel events from core, but not their imports', () => {
+        const { text, flagged } = transform(`
+import { ChannelTaxCountryEvent, EventBus, ProductChannelEvent } from '@vendure/core';
+declare const eventBus: EventBus;
+eventBus.ofType(ProductChannelEvent).subscribe(e => e.channelId);
+function handle(event: ChannelTaxCountryEvent) {}
+`);
+        expect(flagged).toBe(2);
+        expect(text).toContain(
+            todo(
+                'ProductChannelEvent is replaced by ProductStoreEvent(ctx, product, store, listed: { before, after }). ' +
+                    'Likely ProductStoreEvent.',
+            ) + '\neventBus.ofType',
+        );
+        expect(text).toContain('Likely MarketTaxSettingsEvent.\nfunction handle');
+        expect(text).toContain(
+            `import { ChannelTaxCountryEvent, EventBus, ProductChannelEvent } from '@vendure/core';\ndeclare`,
+        );
+    });
+
+    it('leaves a project class with an event name alone', () => {
+        const { flagged } = transform(`
+class ChannelEvent {}
+const e = new ChannelEvent();
+`);
+        expect(flagged).toBe(0);
+    });
+
+    it('flags the channel settings store scopes', () => {
+        const { text, flagged } = transform(`
+import { SettingsStoreScopes } from '@vendure/core';
+const fields = [
+    { name: 'a', scope: SettingsStoreScopes.channel },
+    { name: 'b', scope: SettingsStoreScopes.userAndChannel },
+    { name: 'c', scope: SettingsStoreScopes.user },
+];
+`);
+        expect(flagged).toBe(2);
+        expect(text).toContain("Likely SettingsStoreScopes.store.\n    { name: 'a'");
+        expect(text).toContain("Likely SettingsStoreScopes.userAndStore.\n    { name: 'b'");
+    });
+});
+
+// ─── scope and repeat runs ───────────────────────────────────────────
+
+describe('scope', () => {
+    it('only touches reads on the core RequestContext', () => {
+        const { reads, text } = transform(`
+class RequestContext2 { channel = { pricesIncludeTax: true }; channelId = 1 }
+declare const other: RequestContext2;
+declare const loose: any;
+const a = other.channel.pricesIncludeTax;
+const b = loose.channelId;
+const c = { channelId: 1 }.channelId;
+`);
+        expect(reads).toHaveLength(0);
+        expect(text).toContain('const a = other.channel.pricesIncludeTax;');
+        expect(text).not.toContain(FLAG_PREFIX);
+    });
+
+    it('skips this and super inside RequestContext subclasses', () => {
+        const { reads, text } = transform(`
+class Tenant extends MutableRequestContext {
+    describe() {
+        return this.channel.code + super.channelId;
+    }
+}
+`);
+        expect(reads.map(r => r.action)).toEqual(['skip', 'skip']);
+        expect(text).not.toContain(FLAG_PREFIX);
+    });
+
+    it('flags destructuring and writes', () => {
+        const { text, flagged } = transform(`
+const { channelId, languageCode } = ctx;
+declare const mutable: any;
+(ctx as any).channel = mutable;
+`);
+        expect(flagged).toBe(1);
+        expect(text).toContain(
+            todo(
+                'Destructures channelId from the RequestContext: split it into the Store, Market or SalesChannel ' +
+                    'the code needs (ctx.storeId, ctx.marketId, ctx.salesChannelId).',
+            ),
+        );
+    });
+
+    it('puts one comment per message above a line with several reads', () => {
+        const { text, flagged, comments } = transform(`
+const pair = [ctx.channelId, ctx.channelId];
+`);
+        expect(flagged).toBe(2);
+        expect(comments).toBe(1);
+        expect(text.split(FLAG_PREFIX).length).toBe(2);
+    });
+
+    it('places a flag correctly after a rewrite earlier in the file', () => {
+        const { text } = transform(`
+const tax = ctx.channel.defaultCurrencyCode;
+const id = ctx.channelId;
+`);
+        expect(text).toContain('const tax = ctx.market.currencyCode;\n' + todo('ctx.channelId used'));
+    });
+
+    it('adds nothing on a second run', () => {
+        const first = transform(`
+const tax = ctx.channel.pricesIncludeTax;
+const id = ctx.channelId;
+`);
+        expect(first.rewritten).toBe(1);
+        expect(first.comments).toBe(1);
+        const second = transformSourceFile(first.sourceFile);
+        expect(second.rewritten).toBe(0);
+        expect(second.flagged).toBe(1);
+        expect(second.comments).toBe(0);
+        expect(first.sourceFile.getFullText().split(FLAG_PREFIX).length).toBe(2);
+    });
+});
