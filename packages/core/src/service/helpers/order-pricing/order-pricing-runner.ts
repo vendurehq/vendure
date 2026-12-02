@@ -217,8 +217,8 @@ async function priceOrderCancellation(
     const previous = assembleOrderPriceSnapshot(stored, { grossPricedLineIds });
     const snapshot = assembleOrderPriceSnapshot(next, { grossPricedLineIds });
     const values = cancellationValues(previous, snapshot, request.cancelled);
-    const violations = validateOrderPriceSnapshot({
-        ...snapshot,
+    const violations = validateOrderPriceSnapshot(snapshot, {
+        previous,
         cancelledLines: values.map(v => ({ orderLineId: v.orderLineId, adjustments: v.adjustments })),
     });
     if (violations.length) {
