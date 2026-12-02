@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { ensureConfigLoaded } from '../config/config-helpers';
 import { AutoIncrementIdStrategy } from '../config/entity/auto-increment-id-strategy';
+import { initializeDataSource } from '../connection/initialize-data-source';
 import { SearchIndexItem } from '../plugin/default-search-plugin/entities/search-index-item.entity';
 
 import { coreEntitiesMap } from './entities';
@@ -42,8 +43,8 @@ describe('entity indexes', () => {
         // EntityMetadataBuilder before any driver sees them. MySQL and MariaDB add their own index
         // for a foreign key only when no index leads with its column, and every foreign key column
         // tested below already leads one.
-        dataSource = new DataSource({ type: 'sqljs', entities, synchronize: true });
-        await dataSource.initialize();
+        // Owned entities need the owner metadata aligned before the schema is created
+        dataSource = await initializeDataSource({ type: 'sqljs', entities, synchronize: true });
         const queryRunner = dataSource.createQueryRunner();
         tables = await queryRunner.getTables();
         await queryRunner.release();

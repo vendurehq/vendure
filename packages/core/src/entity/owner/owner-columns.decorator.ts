@@ -3,8 +3,6 @@ import { Check, Index, ManyToOne } from 'typeorm';
 
 import { Owned } from '../../common/types/common-types';
 import { EntityId } from '../entity-id.decorator';
-import { Seller } from '../seller/seller.entity';
-import { Store } from '../store/store.entity';
 
 import { OWNER_CHECK_PLACEHOLDER, registerOwnedEntity } from './owner-registry';
 
@@ -44,11 +42,13 @@ import { OWNER_CHECK_PLACEHOLDER, registerOwnedEntity } from './owner-registry';
 export function OwnerColumns() {
     return (target: Type<Owned>) => {
         const proto = target.prototype;
-        ManyToOne(() => Store, { nullable: true })(proto, 'ownerStore');
+        // The targets are named, not imported: Store and Seller import entities which use this
+        // decorator, and the import cycle would run it before this module is initialized.
+        ManyToOne('Store', { nullable: true })(proto, 'ownerStore');
         Index()(proto, 'ownerStore');
         EntityId({ nullable: true })(proto, 'ownerStoreId');
 
-        ManyToOne(() => Seller, { nullable: true })(proto, 'ownerSeller');
+        ManyToOne('Seller', { nullable: true })(proto, 'ownerSeller');
         Index()(proto, 'ownerSeller');
         EntityId({ nullable: true })(proto, 'ownerSellerId');
 
