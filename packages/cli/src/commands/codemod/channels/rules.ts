@@ -586,7 +586,7 @@ function valueNode(access: PropertyAccessExpression): Node {
  * Anything else on a repository, such as a filter on a joined `customer.channels`, is found with
  * `isDirectFilter: false`. Only calls within the read's statement are searched.
  */
-function findQueriedEntity(access: Node): QueriedEntity | undefined {
+function findQueriedEntity(access: PropertyAccessExpression): QueriedEntity | undefined {
     const read = valueNode(access);
     for (let node = access.getParent(); node && !Node.isStatement(node); node = node.getParent()) {
         if (!Node.isCallExpression(node)) {
