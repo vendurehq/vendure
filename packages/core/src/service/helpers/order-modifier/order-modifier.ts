@@ -957,7 +957,8 @@ export class OrderModifier {
                     order,
                     adjustments: [],
                     listPrice: 0,
-                    listPriceIncludesTax: ctx.market?.pricesIncludeTax,
+                    // TODO(v4-channels P3-1): the ShippingLine keeps the Channel's pricesIncludeTax so the order never mixes Market and Channel.
+                    listPriceIncludesTax: ctx.channel.pricesIncludeTax,
                     taxLines: [],
                 });
                 if (order.shippingLines) {

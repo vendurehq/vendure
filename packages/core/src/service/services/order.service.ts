@@ -250,9 +250,7 @@ export class OrderService implements OnApplicationBootstrap {
         // stays resolvable on existing orders — see issue #716.)
         this.eventBus.registerBlockingEventHandler({
             id: 'order-service-remove-unassigned-shipping-method-from-active-orders',
-            // TODO(v4-channels): ChangeChannelEvent is replaced by StoreAssignmentEvent for StoreAware
-            //   entities such as StockLocation; ShippingMethod changes fire a ShippingMethodEvent. Likely
-            //   StoreAssignmentEvent.
+            // TODO(v4-channels P1-6): listens for ChangeChannelEvent, which is replaced by StoreAssignmentEvent.
             event: ChangeChannelEvent,
             handler: async event => {
                 if (event.entityType === ShippingMethod && event.type === 'removed') {
@@ -362,9 +360,7 @@ export class OrderService implements OnApplicationBootstrap {
         })
             .leftJoin('order.channels', 'channel')
             .where('order.id = :orderId', { orderId })
-            // TODO(v4-channels): Membership test against a channels relation: is the entity StoreAware, in
-            //   the CustomerPool, or something else? Likely ctx.storeId for a StoreAware entity.
-            .andWhere('channel.id = :channelId', { channelId: ctx.channelId });
+            .andWhere('channel.id = :channelId', { channelId: ctx.storeId });
 
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
         FindOptionsUtils.joinEagerRelations(qb, qb.alias, qb.expressionMap.mainAlias!.metadata);
@@ -690,9 +686,7 @@ export class OrderService implements OnApplicationBootstrap {
             return order;
         }
 
-        // TODO(v4-channels): The channel token becomes the SalesChannel token, but rebuilding a context needs
-        //   the Store and Market ids, not a token. Likely ctx.salesChannel.token, or ctx.storeId and
-        //   ctx.marketId in a job payload.
+        // TODO(v4-channels P3-4): re-reads the Channel by its token; the token moves to SalesChannel, so read ctx.salesChannel or the Store and Market ids.
         const channel = await this.channelService.getChannelFromToken(ctx.channel.token);
         if (!channel.availableCurrencyCodes.includes(currencyCode)) {
             throw new UserInputError('error.currency-not-available', { currencyCode });
@@ -1138,7 +1132,8 @@ export class OrderService implements OnApplicationBootstrap {
             new Surcharge({
                 taxLines: [],
                 sku: '',
-                listPriceIncludesTax: ctx.market?.pricesIncludeTax,
+                // TODO(v4-channels P3-1): the Surcharge keeps the Channel's pricesIncludeTax so the order never mixes Market and Channel.
+                listPriceIncludesTax: ctx.channel.pricesIncludeTax,
                 order,
                 ...surchargeInput,
             }),
@@ -2370,9 +2365,7 @@ export class OrderService implements OnApplicationBootstrap {
      * channel default language, then English, then whichever entry the strategy defined first.
      */
     private localizeDescription(ctx: RequestContext, description: LocalizedStringArray): string {
-        // TODO(v4-channels): defaultLanguageCode moves to the Store, but this read looks like a translation
-        //   fallback that also runs in a global context, which has no Store and uses the default language in
-        //   the config. Likely ctx.isGlobal ? <config default language> : ctx.store.defaultLanguageCode.
+        // TODO(v4-channels P5-6): localizes a description and also runs in a global context; use ctx.isGlobal ? DEFAULT_LANGUAGE_CODE : ctx.store?.defaultLanguageCode.
         const preference = [ctx.languageCode, ctx.channel.defaultLanguageCode, DEFAULT_LANGUAGE_CODE];
         for (const languageCode of preference) {
             const match = description.find(x => x.languageCode === languageCode);
@@ -2872,9 +2865,7 @@ export class OrderService implements OnApplicationBootstrap {
         // Safe to cache per-request: the active promotion list (allPromotions) is stable
         // within a single request, so the exhausted set won't change mid-request.
         const customerId = order.customerId;
-        // TODO(v4-channels): Cache key: it depends on what the cached value varies by. Likely ctx.storeId or
-        //   ctx.marketId.
-        const cacheKey = CacheKey.ExhaustedPromotions(ctx.channelId, customerId);
+        const cacheKey = CacheKey.ExhaustedPromotions(ctx.storeId, customerId);
         const exhaustedIds = await this.requestCache.get(ctx, cacheKey, () =>
             this.promotionService.getExhaustedPromotionIds(ctx, allPromotions, customerId),
         );
