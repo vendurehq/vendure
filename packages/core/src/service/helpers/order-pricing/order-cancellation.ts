@@ -14,7 +14,6 @@ import {
     OrderPriceResult,
     ShippingLinePriceResult,
 } from '../../../config/order/order-pricing-strategy';
-import { CancellationLine } from '../../../entity/order-line-reference/cancellation-line.entity';
 import { Order } from '../../../entity/order/order.entity';
 
 import { OrderPriceSnapshot } from './order-price-snapshot';
@@ -94,39 +93,10 @@ export function readStoredPriceResult(order: Order): OrderPriceResult {
     };
 }
 
-/**
- * @description
- * The value a `CancellationLine` records. Undefined for a row that stores only `price` and
- * `priceWithTax`.
- */
-export function readCancellationValue(row: CancellationLine): CancellationValue | undefined {
-    if (row.linePrice == null || row.linePriceWithTax == null) {
-        return undefined;
-    }
-    return {
-        orderLineId: row.orderLineId,
-        quantity: row.quantity,
-        linePrice: row.linePrice,
-        linePriceWithTax: row.linePriceWithTax,
-        adjustments: (row.adjustments ?? []).map(toPricedAdjustment),
-        charges: row.charges ?? [],
-        taxLines: (row.taxLines ?? []).map(toSnapshotTaxLine),
-        price: row.price,
-        priceWithTax: row.priceWithTax,
-    };
-}
-
 export interface CancelOrderUnitsInput {
     /** The current quantity of every line. */
     quantities: Map<string, number>;
     cancelled: CancelledOrderLine[];
-    /**
-     * The earlier cancellations of the lines, from their `CancellationLine` rows. A line with an
-     * earlier cancellation that isn't given here is scaled from its current value.
-     */
-    previousCancellations: CancellationValue[];
-    /** Lines with an earlier cancellation that records no value. */
-    linesWithoutRecordedCancellations?: ID[];
     cancelShipping: boolean;
     /** The surcharges that the strategy owns. */
     strategySurchargeIds?: ID[];
@@ -135,10 +105,10 @@ export interface CancelOrderUnitsInput {
 /**
  * @description
  * The default pricing of a cancellation. It calls no strategy and nothing external. For each
- * cancelled line it removes the value of the cancelled units from the paid line: the net, the
- * gross, each discount, each charge and each tax line, with cumulative rounding. A line paid P
- * for N units keeps round(P × r / N) for r remaining units, where P and N add the earlier
- * cancellations back, so any sequence of cancellations adds up to exactly what was paid.
+ * cancelled line it removes the value of the cancelled units from the stored line: the net, the
+ * gross, each discount, each charge and each tax line, with cumulative rounding. A line stored
+ * at C for q units keeps round(C × r / q) for r remaining units, and the cancelled units take
+ * the difference, so any sequence of cancellations adds up to exactly what was paid.
  *
  * `cancelShipping` adds a `CANCEL_ORDER` discount that takes each shipping line to 0. The
  * strategy's own surcharges stay as paid until the last line is cancelled, then go to 0.
@@ -149,7 +119,6 @@ export function cancelOrderUnits(previous: OrderPriceResult, input: CancelOrderU
         const key = String(c.orderLineId);
         remaining.set(key, (remaining.get(key) ?? 0) - c.quantity);
     }
-    const withoutRecords = input.linesWithoutRecordedCancellations ?? [];
     const lines = previous.lines.map(line => {
         const key = String(line.orderLineId);
         const cancelled = sumQuantity(
@@ -158,11 +127,7 @@ export function cancelOrderUnits(previous: OrderPriceResult, input: CancelOrderU
         if (!cancelled) {
             return line;
         }
-        const current = input.quantities.get(key) ?? 0;
-        const earlier = withoutRecords.some(id => idsAreEqual(id, line.orderLineId))
-            ? []
-            : input.previousCancellations.filter(c => idsAreEqual(c.orderLineId, line.orderLineId));
-        return scaleLine(line, current + sumQuantity(earlier), remaining.get(key) ?? 0, earlier);
+        return scaleLine(line, input.quantities.get(key) ?? 0, remaining.get(key) ?? 0);
     });
     const shippingLines = input.cancelShipping
         ? previous.shippingLines.map(cancelShippingLine)
@@ -232,21 +197,32 @@ export function cancellationValues(
 
 /**
  * @description
+ * What a refused cancellation would raise: the prorated gross value of a line, or the Order's
+ * `totalWithTax` when `orderLineId` is null.
+ */
+export interface CancellationIncrease {
+    orderLineId: ID | null;
+    before: number;
+    after: number;
+}
+
+/**
+ * @description
  * A cancellation may not raise the Order's `totalWithTax`, nor the prorated gross value of any
- * line. Returns the first part it raises.
+ * line. Returns the first value it raises.
  */
 export function cancellationIncrease(
     previous: OrderPriceSnapshot,
     next: OrderPriceSnapshot,
-): { part: string; before: number; after: number } | undefined {
+): CancellationIncrease | undefined {
     if (next.totalWithTax > previous.totalWithTax) {
-        return { part: 'Order', before: previous.totalWithTax, after: next.totalWithTax };
+        return { orderLineId: null, before: previous.totalWithTax, after: next.totalWithTax };
     }
     for (const line of next.lines) {
         const before = previous.lines.find(l => idsAreEqual(l.orderLineId, line.orderLineId));
         if (before && line.proratedLinePriceWithTax > before.proratedLinePriceWithTax) {
             return {
-                part: `OrderLine:${String(line.orderLineId)}`,
+                orderLineId: line.orderLineId,
                 before: before.proratedLinePriceWithTax,
                 after: line.proratedLinePriceWithTax,
             };
@@ -255,29 +231,9 @@ export function cancellationIncrease(
     return undefined;
 }
 
-function scaleLine(
-    line: OrderLinePriceResult,
-    baseQuantity: number,
-    remaining: number,
-    earlier: CancellationValue[],
-): OrderLinePriceResult {
+function scaleLine(line: OrderLinePriceResult, quantity: number, remaining: number): OrderLinePriceResult {
     const scale = (base: number) =>
-        remaining <= 0 || baseQuantity <= 0 ? 0 : roundMoney((base * remaining) / baseQuantity);
-    // The paid values: the current ones plus what the earlier cancellations removed
-    const baseAdjustments = line.adjustments.map((a, i) => ({
-        amount:
-            a.amount +
-            sumBy(earlier, e => matchByKey(e.adjustments, line.adjustments, i, adjustmentKey)?.amount),
-        amountWithTax:
-            a.amountWithTax +
-            sumBy(earlier, e => matchByKey(e.adjustments, line.adjustments, i, adjustmentKey)?.amountWithTax),
-    }));
-    const baseCharges = line.charges.map((c, i) => ({
-        amount: c.amount + sumBy(earlier, e => matchByKey(e.charges, line.charges, i, chargeKey)?.amount),
-        amountWithTax:
-            c.amountWithTax +
-            sumBy(earlier, e => matchByKey(e.charges, line.charges, i, chargeKey)?.amountWithTax),
-    }));
+        remaining <= 0 || quantity <= 0 ? 0 : roundMoney((base * remaining) / quantity);
     // Cumulative rounding over the running totals, so the parts add up to the rounded total
     const scaleRunning = (start: number, steps: number[]) => {
         let running = start;
@@ -292,36 +248,23 @@ function scaleLine(
         });
         return { first, steps: scaledSteps, total: previousScaled };
     };
-    const net = scaleRunning(line.linePrice + sumBy(earlier, e => e.linePrice), [
-        ...baseAdjustments.map(a => a.amount),
-        ...baseCharges.map(c => c.amount),
+    const net = scaleRunning(line.linePrice, [
+        ...line.adjustments.map(a => a.amount),
+        ...line.charges.map(c => c.amount),
     ]);
-    const gross = scaleRunning(line.linePriceWithTax + sumBy(earlier, e => e.linePriceWithTax), [
-        ...baseAdjustments.map(a => a.amountWithTax),
-        ...baseCharges.map(c => c.amountWithTax),
+    const gross = scaleRunning(line.linePriceWithTax, [
+        ...line.adjustments.map(a => a.amountWithTax),
+        ...line.charges.map(c => c.amountWithTax),
     ]);
     const adjustmentCount = line.adjustments.length;
     const charges: PricedCharge[] = line.charges.map((c, i) => ({
         ...c,
         amount: net.steps[adjustmentCount + i],
         amountWithTax: gross.steps[adjustmentCount + i],
-        ...(c.taxLines
-            ? {
-                  taxLines: scaleTaxLines(
-                      c.taxLines,
-                      earlier.map(e => matchByKey(e.charges, line.charges, i, chargeKey)?.taxLines ?? []),
-                      scale,
-                  ),
-              }
-            : {}),
+        ...(c.taxLines ? { taxLines: scaleTaxLines(c.taxLines, scale) } : {}),
     }));
     const chargeTax = sumBy(charges, c => sumBy(c.taxLines ?? [], t => t.amount));
-    const taxLines = scaleTaxLines(
-        line.taxLines,
-        earlier.map(e => e.taxLines),
-        scale,
-        gross.total - net.total - chargeTax,
-    );
+    const taxLines = scaleTaxLines(line.taxLines, scale, gross.total - net.total - chargeTax);
     return {
         ...line,
         linePrice: net.first,
@@ -342,14 +285,13 @@ function scaleLine(
  */
 function scaleTaxLines(
     taxLines: SnapshotTaxLine[],
-    earlier: SnapshotTaxLine[][],
     scale: (base: number) => number,
     total?: number,
 ): SnapshotTaxLine[] {
     let running = 0;
     let previousScaled = 0;
-    const scaled = taxLines.map((t, i) => {
-        running += t.amount + sumBy(earlier, e => matchByKey(e, taxLines, i, taxLineKey)?.amount);
+    const scaled = taxLines.map(t => {
+        running += t.amount;
         const value = scale(running);
         const amount = value - previousScaled;
         previousScaled = value;

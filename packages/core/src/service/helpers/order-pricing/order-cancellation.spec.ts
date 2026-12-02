@@ -51,7 +51,6 @@ function cancelInSteps(start: OrderPriceResult, quantity: number, steps: number[
         const next = cancelOrderUnits(current, {
             quantities: new Map([['1', remaining]]),
             cancelled: [{ orderLineId: 1, quantity: k }],
-            previousCancellations: values,
             cancelShipping: false,
         });
         const before = assembleOrderPriceSnapshot(current);
@@ -70,13 +69,13 @@ describe('cancelOrderUnits', () => {
     });
 
     it('rounds cumulatively from the paid value, so the cancellations add up to what was paid', () => {
-        // 100 for 3 units. Cumulative: 100 - round(66.67) = 33, 67 - round(33.33) = 34, 33.
+        // 100 for 3 units. Cumulative: 100 - round(66.67) = 33, 67 - round(33.5) = 33, 34.
         const { values, remaining } = cancelInSteps(
             order([line({ linePrice: 100, linePriceWithTax: 120, taxLines: [vat(20)] })]),
             3,
             [1, 1, 1],
         );
-        expect(values.map(v => v.price)).toEqual([33, 34, 33]);
+        expect(values.map(v => v.price)).toEqual([33, 33, 34]);
         expect(values.map(v => v.priceWithTax)).toEqual([40, 40, 40]);
         expect(remaining.totalWithTax).toBe(0);
     });
@@ -172,7 +171,6 @@ describe('cancelOrderUnits', () => {
             {
                 quantities: new Map([['1', 1]]),
                 cancelled: [{ orderLineId: 1, quantity: 1 }],
-                previousCancellations: [],
                 cancelShipping: true,
             },
         );
@@ -216,7 +214,6 @@ describe('cancelOrderUnits', () => {
         const partial = cancelOrderUnits(start, {
             quantities: new Map([['1', 3]]),
             cancelled: [{ orderLineId: 1, quantity: 2 }],
-            previousCancellations: [],
             cancelShipping: false,
             strategySurchargeIds: [10],
         });
@@ -224,7 +221,6 @@ describe('cancelOrderUnits', () => {
         const full = cancelOrderUnits(partial, {
             quantities: new Map([['1', 1]]),
             cancelled: [{ orderLineId: 1, quantity: 1 }],
-            previousCancellations: [],
             cancelShipping: false,
             strategySurchargeIds: [10],
         });
@@ -240,7 +236,7 @@ describe('cancelOrderUnits', () => {
             ]),
         );
         expect(cancellationIncrease(before, lineUp)).toEqual({
-            part: 'OrderLine:2',
+            orderLineId: 2,
             before: 1200,
             after: 1320,
         });
@@ -251,7 +247,11 @@ describe('cancelOrderUnits', () => {
                 ],
             }),
         );
-        expect(cancellationIncrease(before, orderUp)).toEqual({ part: 'Order', before: 2400, after: 2401 });
+        expect(cancellationIncrease(before, orderUp)).toEqual({
+            orderLineId: null,
+            before: 2400,
+            after: 2401,
+        });
         expect(cancellationIncrease(before, before)).toBeUndefined();
     });
     it('takes what is left with the last cancellation of a line', () => {
@@ -280,18 +280,18 @@ describe('cancelOrderUnits', () => {
         expect(values.reduce((t, v) => t + v.taxLines[1].amount, 0)).toBe(50);
     });
 
-    it('scales a line from its current value when an earlier cancellation records no value', () => {
-        const next = cancelOrderUnits(
-            order([line({ linePrice: 300, linePriceWithTax: 300, taxLines: [] })]),
-            {
-                quantities: new Map([['1', 3]]),
-                cancelled: [{ orderLineId: 1, quantity: 1 }],
-                previousCancellations: [],
-                linesWithoutRecordedCancellations: [1],
-                cancelShipping: false,
-            },
-        );
-        expect(next.lines[0].linePrice).toBe(200);
+    it('scales a line from its stored value, so a repricing since an earlier cancellation counts', () => {
+        // The line was repriced after an earlier cancellation: 5 units are now worth 100
+        const repriced = order([line({ linePrice: 100, linePriceWithTax: 100, taxLines: [] })]);
+        const next = cancelOrderUnits(repriced, {
+            quantities: new Map([['1', 5]]),
+            cancelled: [{ orderLineId: 1, quantity: 1 }],
+            cancelShipping: false,
+        });
+        const before = assembleOrderPriceSnapshot(repriced);
+        const after = assembleOrderPriceSnapshot(next);
+        expect(cancellationValues(before, after, [{ orderLineId: 1, quantity: 1 }])[0].price).toBe(20);
+        expect(cancellationIncrease(before, after)).toBeUndefined();
     });
 
     it('leaves the lines that are not cancelled untouched', () => {
@@ -302,7 +302,6 @@ describe('cancelOrderUnits', () => {
                 ['2', 2],
             ]),
             cancelled: [{ orderLineId: 1, quantity: 1 }],
-            previousCancellations: [],
             cancelShipping: false,
         });
         expect(next.lines[1]).toBe(start.lines[1]);

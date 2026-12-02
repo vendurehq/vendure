@@ -392,8 +392,11 @@ price break. Nothing is cancelled. Use an Order modification instead.
 type CancellationWouldIncreaseTotalError implements ErrorResult {
     errorCode: ErrorCode!
     message: String!
-    part: String!
+    "The OrderLine whose value would rise. Null when the Order's totalWithTax would rise."
+    orderLineId: ID
+    "The value before the cancellation: the OrderLine's proratedLinePriceWithTax or the Order's totalWithTax."
     before: Money!
+    "The value the cancellation would give it."
     after: Money!
 }
 

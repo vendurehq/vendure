@@ -521,11 +521,14 @@ export type Cancellation = Node & StockMovement & {
  */
 export type CancellationWouldIncreaseTotalError = ErrorResult & {
   __typename?: 'CancellationWouldIncreaseTotalError';
+  /** The value the cancellation would give it. */
   after: Scalars['Money']['output'];
+  /** The value before the cancellation: the OrderLine's proratedLinePriceWithTax or the Order's totalWithTax. */
   before: Scalars['Money']['output'];
   errorCode: ErrorCode;
   message: Scalars['String']['output'];
-  part: Scalars['String']['output'];
+  /** The OrderLine whose value would rise. Null when the Order's totalWithTax would rise. */
+  orderLineId?: Maybe<Scalars['ID']['output']>;
 };
 
 export type Channel = Node & {

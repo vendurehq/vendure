@@ -375,19 +375,19 @@ describe('OrderPricingRunner', () => {
             }
         });
 
-        it("calls the strategy's priceCancellation once per request for the same cancellation", async () => {
-            let cancellationCalls = 0;
+        it("uses the strategy's priceCancellation, given the stored parts and the cancelled units", async () => {
+            const received: any[] = [];
             const cancellingStrategy: OrderPricingStrategy = {
                 ...strategy,
-                priceCancellation: (_ctx, _order, _cancelledLines, previous) => {
-                    cancellationCalls++;
+                priceCancellation: (_ctx, order, cancelledLines, previous) => {
+                    received.push({ quantity: order.lines[0].quantity, cancelledLines, previous });
                     return Promise.resolve({
                         ...previous,
                         lines: previous.lines.map(l => ({
                             ...l,
-                            linePrice: 200,
-                            linePriceWithTax: 240,
-                            taxLines: [{ description: 'VAT', taxRate: 20, amount: 40 }],
+                            linePrice: 190,
+                            linePriceWithTax: 228,
+                            taxLines: [{ description: 'VAT', taxRate: 20, amount: 38 }],
                         })),
                     });
                 },
@@ -395,16 +395,23 @@ describe('OrderPricingRunner', () => {
             const cancellingRunner = new OrderPricingRunner({
                 orderOptions: { orderPricingStrategy: cancellingStrategy },
             } as unknown as ConfigService);
-            const ctx = createContext({});
-            const first = await cancellingRunner.priceCancellation(ctx, placedOrder(), cancelOne);
-            const second = await cancellingRunner.priceCancellation(ctx.copy(), placedOrder(), cancelOne);
-            expect(cancellationCalls).toBe(1);
-            expect(second).toEqual(first);
-            await cancellingRunner.priceCancellation(createContext({}), placedOrder(), cancelOne);
-            expect(cancellationCalls).toBe(2);
+            reset();
+            const pricing = await cancellingRunner.priceCancellation(
+                createContext({}),
+                placedOrder(),
+                cancelOne,
+            );
+            expect(calls).toBe(0);
+            expect(received).toHaveLength(1);
+            expect(received[0].quantity).toBe(3);
+            expect(received[0].cancelledLines).toEqual([{ orderLineId: 1, quantity: 1 }]);
+            expect(received[0].previous.lines[0].linePrice).toBe(300);
+            expect(pricing).toMatchObject({
+                values: [{ orderLineId: 1, quantity: 1, price: 110, priceWithTax: 132 }],
+            });
         });
 
-        it('returns the increase when the result raises a line, and does not cache a thrown error', async () => {
+        it('passes on a thrown error, and returns the increase when the result raises the total', async () => {
             let fail = true;
             const raisingStrategy: OrderPricingStrategy = {
                 ...strategy,
@@ -432,7 +439,7 @@ describe('OrderPricingRunner', () => {
                 'ERP down',
             );
             const pricing = await raisingRunner.priceCancellation(ctx, placedOrder(), cancelOne);
-            expect(pricing).toEqual({ increase: { part: 'Order', before: 360, after: 480 } });
+            expect(pricing).toEqual({ increase: { orderLineId: null, before: 360, after: 480 } });
         });
 
         it('throws an OrderPricingValidationError when the result breaks an invariant', async () => {

@@ -19,7 +19,12 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-conf
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import { graphql as adminGraphql } from './graphql/graphql-admin';
 import { graphql } from './graphql/graphql-shop';
-import { cancelOrderDocument, createPromotionDocument } from './graphql/shared-definitions';
+import {
+    adminTransitionToStateDocument,
+    cancelOrderDocument,
+    createPromotionDocument,
+    modifyOrderDocument,
+} from './graphql/shared-definitions';
 import {
     addItemToOrderDocument,
     adjustItemQuantityDocument,
@@ -38,7 +43,7 @@ const cancelOrderWithErrorDocument = adminGraphql(`
             }
             ... on CancellationWouldIncreaseTotalError {
                 errorCode
-                part
+                orderLineId
                 before
                 after
             }
@@ -165,7 +170,7 @@ describe('Order pricing snapshot', () => {
         );
     }
 
-    // OSS-1819
+    // OSS-1820
     describe('cancellations', () => {
         it('cancels units one at a time without a pricing run, and the cancellations add up to what was paid', async () => {
             const placed = await placeOrder([{ variantId: 'T_1', quantity: 3 }], 'ONE_OFF');
@@ -274,7 +279,7 @@ describe('Order pricing snapshot', () => {
                 });
                 expect(cancelOrder).toMatchObject({
                     errorCode: 'CANCELLATION_WOULD_INCREASE_TOTAL_ERROR',
-                    part: `OrderLine:${String(raised.id)}`,
+                    orderLineId: placed.lines[1].id,
                     before: raised.proratedLinePriceWithTax,
                     after: raised.proratedLinePriceWithTax + 1,
                 });
@@ -292,6 +297,7 @@ describe('Order pricing snapshot', () => {
                 { variantId: 'T_3', quantity: 2 },
                 { variantId: 'T_4', quantity: 1 },
             ]);
+            const paidLines = [...(await loadOrder(placed.id)).lines].sort((a, b) => +a.id - +b.id);
             let calls = 0;
             (strategy as any).priceCancellation = (_ctx: any, _order: any, _lines: any, previous: any) => {
                 calls++;
@@ -320,12 +326,100 @@ describe('Order pricing snapshot', () => {
             expect(priceOrderCalls).toBe(0);
             const after = await loadOrder(placed.id);
             expect(after.subTotalWithTax).toBe(0);
-            const rows = await cancellationLines(after.lines[0].id);
-            expect(rows).toHaveLength(1);
-            expect(rows[0].priceWithTax).toBeGreaterThan(0);
+            for (const paidLine of paidLines) {
+                const rows = await cancellationLines(paidLine.id);
+                expect(rows).toHaveLength(1);
+                expect(rows[0].priceWithTax).toBe(paidLine.proratedLinePriceWithTax);
+            }
+        });
+
+        it('values a cancellation after modifyOrder repriced the line from the line as it is stored', async () => {
+            const placed = await placeOrder([{ variantId: 'T_1', quantity: 3 }]);
+            const orderLineId = placed.lines[0].id;
+            await adminClient.query(cancelOrderDocument, {
+                input: { orderId: placed.id, lines: [{ orderLineId, quantity: 1 }] },
+            });
+            // Applies a coupon to the remaining 2 units, which reprices the line
+            const payment: any = await connection.rawConnection
+                .getRepository('Payment')
+                .findOneOrFail({ where: { order: { id: placed.id.replace('T_', '') } } });
+            await adminClient.query(adminTransitionToStateDocument, { id: placed.id, state: 'Modifying' });
+            const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                input: {
+                    dryRun: false,
+                    orderId: placed.id,
+                    refund: { paymentId: `T_${String(payment.id)}` },
+                    couponCodes: ['ONE_OFF'],
+                    options: { freezePromotions: false },
+                },
+            });
+            expect(modifyOrder).toMatchObject({ id: placed.id });
+            const { transitionOrderToState } = await adminClient.query(adminTransitionToStateDocument, {
+                id: placed.id,
+                state: 'PaymentSettled',
+            });
+            expect(transitionOrderToState).toMatchObject({ state: 'PaymentSettled' });
+            const repricedLine = (await loadOrder(placed.id)).lines[0];
+            expect(repricedLine.adjustments.some(a => a.adjustmentSource.startsWith('PROMOTION'))).toBe(true);
+            const repriced = repricedLine.proratedLinePriceWithTax;
+
+            priceOrderCalls = 0;
+            for (let i = 0; i < 2; i++) {
+                const { cancelOrder } = await adminClient.query(cancelOrderWithErrorDocument, {
+                    input: { orderId: placed.id, lines: [{ orderLineId, quantity: 1 }] },
+                });
+                expect(cancelOrder).toMatchObject({ id: placed.id });
+            }
+            expect(priceOrderCalls).toBe(0);
+            const rows = await cancellationLines(repricedLine.id);
+            expect(rows.map(r => r.quantity)).toEqual([1, 1, 1]);
+            // The units cancelled after the repricing add up to the repriced line
+            expect(rows[1].priceWithTax).toBe(repriced - Math.round(repriced / 2));
+            expect(rows[1].priceWithTax + rows[2].priceWithTax).toBe(repriced);
+            expect((await loadOrder(placed.id)).lines[0].proratedLinePriceWithTax).toBe(0);
+        });
+
+        it('rolls back a modifyOrder whose lower quantity would be a refused cancellation', async () => {
+            const placed = await placeOrder([{ variantId: 'T_2', quantity: 3 }]);
+            const before = await loadOrder(placed.id);
+            await adminClient.query(adminTransitionToStateDocument, { id: placed.id, state: 'Modifying' });
+            // Prices the remaining units a cent higher than the paid line
+            (strategy as any).priceCancellation = (_ctx: any, _order: any, _lines: any, previous: any) =>
+                Promise.resolve({
+                    ...previous,
+                    lines: previous.lines.map((l: any) => ({
+                        ...l,
+                        linePrice: l.linePrice + 1,
+                        linePriceWithTax: l.linePriceWithTax + 1,
+                    })),
+                });
+            try {
+                await expect(
+                    adminClient.query(modifyOrderDocument, {
+                        input: {
+                            dryRun: false,
+                            orderId: placed.id,
+                            adjustOrderLines: [{ orderLineId: placed.lines[0].id, quantity: 2 }],
+                        },
+                    }),
+                ).rejects.toThrow(
+                    'The cancellation would raise the total of the Order or the value of one of its lines',
+                );
+            } finally {
+                delete (strategy as any).priceCancellation;
+            }
+            const after = await loadOrder(placed.id);
+            expect(after.lines[0].quantity).toBe(3);
+            expect(snapshotOf(after)).toEqual({ ...snapshotOf(before), state: 'Modifying' });
+            expect(await cancellationLines(before.lines[0].id)).toEqual([]);
+            await adminClient.query(adminTransitionToStateDocument, {
+                id: placed.id,
+                state: 'PaymentSettled',
+            });
         });
     });
 
+    // OSS-1819
     describe('stability', () => {
         let cartId: string;
 

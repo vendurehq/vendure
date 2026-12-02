@@ -64,14 +64,14 @@ export class CancellationWouldIncreaseTotalError extends ErrorResult {
   readonly message = 'CANCELLATION_WOULD_INCREASE_TOTAL_ERROR';
   readonly after: any;
   readonly before: any;
-  readonly part: Scalars['String'];
+  readonly orderLineId: any;
   constructor(
-    input: { after: any, before: any, part: Scalars['String'] }
+    input: { after: any, before: any, orderLineId: any }
   ) {
     super();
     this.after = input.after
     this.before = input.before
-    this.part = input.part
+    this.orderLineId = input.orderLineId
   }
 }
 
