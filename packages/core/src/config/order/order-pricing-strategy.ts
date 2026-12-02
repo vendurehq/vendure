@@ -109,6 +109,30 @@ export interface OrderPricingInput {
     fingerprint: string;
 }
 
+/**
+ * @description
+ * The units of one line that a cancellation removes.
+ *
+ * @docsCategory orders
+ * @since 4.0.0
+ */
+export interface CancelledOrderLine {
+    orderLineId: ID;
+    quantity: number;
+}
+
+/**
+ * @description
+ * A cancellation of a placed order: the cancelled units, and whether its shipping is cancelled.
+ *
+ * @docsCategory orders
+ * @since 4.0.0
+ */
+export interface OrderCancellationInput {
+    lines: CancelledOrderLine[];
+    cancelShipping: boolean;
+}
+
 export interface OrderLinePriceResult {
     orderLineId: ID;
     linePrice: number;
@@ -219,4 +243,42 @@ export interface OrderPriceResult {
  */
 export interface OrderPricingStrategy extends InjectableStrategy {
     priceOrder(ctx: RequestContext, input: OrderPricingInput): Promise<OrderPriceResult>;
+
+    /**
+     * @description
+     * Optional. Prices a cancellation of a placed order, for example for tax caps, a maximum tax
+     * per document, refunds priced by a tax engine or an ERP's credit memo. It gets the stored
+     * parts of the order (`previous`) and the cancellation, and returns the parts of the order
+     * after it. Vendure stores the difference of each cancelled line as the value of the
+     * cancellation.
+     *
+     * The result must contain every part of `previous`, each once: every line, shipping line and
+     * surcharge. It can't add a part, such as a cancellation fee. A line with no units left must
+     * be 0 in every value: its price, adjustments, charges and tax lines, including each tax line's `taxBase`. When
+     * `cancellation.cancelShipping` is true, every shipping line must come to 0, for example with
+     * a discount. Vendure refuses a result that breaks these rules, and checks it as it checks a
+     * pricing run. It returns a `CancellationWouldIncreaseTotalError` when the result raises the
+     * order's `totalWithTax` or the value of any line. A thrown error leaves the order untouched.
+     *
+     * The method must only calculate. It can run for a cancellation that is never stored: a
+     * `dryRun` of an order modification, or a cancellation that a refused state transition or a
+     * later error rolls back. So it must not write to the database or create documents in an
+     * external system. Post a credit memo or a tax refund from an event subscriber or a job once
+     * the cancellation is stored, for example on the `OrderLineEvent` of type `cancelled`.
+     *
+     * Without this method, Vendure keeps the paid value of each unit, with cumulative rounding, and
+     * calls nothing external. `priceOrder` is never called for a cancellation, and
+     * `priceCancellation` is called once per cancellation.
+     *
+     * `order` is a working copy of the order with the quantities before the cancellation. Its price
+     * fields are computed for pricing, so read the paid values from `previous`. It has its `lines`
+     * with their `productVariant`, its `shippingLines` with their `shippingMethod`, its
+     * `surcharges`, `customer` and `promotions`.
+     */
+    priceCancellation?(
+        ctx: RequestContext,
+        order: Order,
+        cancellation: OrderCancellationInput,
+        previous: OrderPriceResult,
+    ): Promise<OrderPriceResult>;
 }

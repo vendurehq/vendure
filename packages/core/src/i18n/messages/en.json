@@ -62,6 +62,8 @@
     "no-search-plugin-configured": "No search plugin has been configured",
     "order-could-not-be-determined-or-created": "No active Order could be determined nor created",
     "order-does-not-contain-line-with-id": "This order does not contain an OrderLine with the id { id }",
+    "order-modification-cannot-add-to-and-adjust-line": "An Order modification cannot both add units to the OrderLine with the id { id } and adjust its quantity",
+    "order-modification-cannot-adjust-line-twice": "An Order modification can adjust the OrderLine with the id { id } only once",
     "pending-identifier-missing": "Could not find the pending email address to update",
     "permission-invalid": "The permission \"{ permission }\" may not be assigned",
     "product-id-or-slug-must-be-provided": "Either the Product id or slug must be provided",
@@ -116,6 +118,7 @@
   "errorResult": {
     "ALREADY_LOGGED_IN_ERROR": "Cannot set a Customer for the Order when already logged in",
     "ALREADY_REFUNDED_ERROR": "Cannot refund an OrderItem which has already been refunded",
+    "CANCELLATION_WOULD_INCREASE_TOTAL_ERROR": "The cancellation would raise the total of the Order or the value of one of its lines",
     "CANCEL_ACTIVE_ORDER_ERROR": "Cannot cancel OrderLines from an Order in the \"{ orderState }\" state",
     "CANCEL_PAYMENT_ERROR": "Cancelling the payment failed",
     "CHANNEL_DEFAULT_LANGUAGE_ERROR": "Cannot make language \"{ language }\" unavailable as it is used as the defaultLanguage by the channel \"{ channelCode }\"",
