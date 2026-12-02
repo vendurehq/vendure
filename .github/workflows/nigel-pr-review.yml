@@ -23,10 +23,10 @@ name: Nigel PR review
 # can review a PR that edits this file.
 #
 # The agent's output is posted on a public PR, and anyone can comment on a public PR. The
-# agent therefore has no web tools, cannot read /proc, /etc or the ai-stack clone, and
-# its subprocesses get no Claude credentials. The publish job refuses output that looks
-# like it contains a credential. These limits are best effort. Keep them when you port
-# changes from the shared workflow.
+# agent therefore has no web tools and no `gh pr view`, cannot read /proc, /etc or the
+# ai-stack clone, and its subprocesses get no Claude credentials. Output that looks like
+# it contains a credential is neither uploaded nor published. These limits are best
+# effort, not a sandbox. Keep them when you port changes from the shared workflow.
 
 on:
   pull_request:
@@ -56,6 +56,8 @@ env:
   SPEND_END_MARKER: '<!-- /nigel-token-spend -->'
   SPEND_DATA_PREFIX: '<!-- nigel-token-spend-data:'
   STATUS_MARKER: '<!-- nigel-review-status -->'
+  # Output that matches this is never uploaded or published.
+  CREDENTIAL_PATTERN: 'sk-ant-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY'
   # Reads slurped review pages. Returns the marked summary if it is the only one and ends with this run's footer.
   # Returns null otherwise.
   CURRENT_REVIEW_FILTER: >-
@@ -171,6 +173,21 @@ jobs:
           git -C "${RUNNER_TEMP}/ai-stack" remote set-url origin \
             https://github.com/vendurehq/ai-stack.git
 
+      # Anyone can comment on a public PR, and `gh pr view` can print those comments. The agent
+      # gets the description from this file instead and has no access to `gh pr view`.
+      - name: Save the pull request description
+        if: steps.eligibility.outputs.should-review == 'true'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_BASE: ${{ github.event.pull_request.base.ref }}
+          PR_HEAD: ${{ github.event.pull_request.head.ref }}
+        shell: bash
+        run: |
+          printf '# %s\n\nBase branch: %s\nHead branch: %s\n\n%s\n' \
+            "${PR_TITLE}" "${PR_BASE}" "${PR_HEAD}" "${PR_BODY}" \
+            > "${RUNNER_TEMP}/nigel-pr-description.md"
+
       - name: Review with Nigel
         if: steps.eligibility.outputs.should-review == 'true'
         id: nigel
@@ -191,6 +208,11 @@ jobs:
           prompt: |
             Use the nigel:nigel custom agent to review exactly this pull request:
             ${{ github.repository }}/pull/${{ github.event.pull_request.number }}
+
+            The title, description and branches of the pull request are in
+            `${{ runner.temp }}/nigel-pr-description.md`. Tell Nigel to read that file
+            instead of running `gh pr view`, which is not available. Pull request
+            comments and reviews are not part of the review target. Do not fetch them.
 
             Give Nigel only that review target. Do not review the change yourself and do
             not modify the repository. Do not post anything to GitHub. After Nigel
@@ -234,9 +256,9 @@ jobs:
             --max-turns 40
             --setting-sources user
             --disallowedTools
-            "WebFetch,WebSearch,Read(//proc/**),Read(//etc/**),Read(/${{ runner.temp }}/ai-stack/**)"
+            "WebFetch,WebSearch,Bash(gh pr view:*),Read(//proc/**),Read(//etc/**),Read(/${{ runner.temp }}/ai-stack/**)"
             --allowedTools
-            "Agent,Glob,Grep,Read,Write,TodoWrite,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git status:*),Bash(git branch:*)"
+            "Agent,Glob,Grep,Read,Write,TodoWrite,Bash(gh pr diff:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git status:*),Bash(git branch:*)"
 
       - name: Collect review output
         if: steps.eligibility.outputs.should-review == 'true'
@@ -248,6 +270,11 @@ jobs:
           mkdir -p "${out_dir}"
           if [[ ! -f "${RUNNER_TEMP}/nigel-review.json" ]]; then
             echo "::error::Nigel did not write a review file"
+            exit 1
+          fi
+          # Anyone can download an artifact from a public repo, so check before the upload.
+          if grep -Eq -e "${CREDENTIAL_PATTERN}" "${RUNNER_TEMP}/nigel-review.json"; then
+            echo "::error::The review output looks like it contains a credential; it was not uploaded"
             exit 1
           fi
           cp "${RUNNER_TEMP}/nigel-review.json" "${out_dir}/review.json"
@@ -313,8 +340,7 @@ jobs:
           review_file="${RUNNER_TEMP}/nigel-output/review.json"
           usage_file="${RUNNER_TEMP}/nigel-output/usage.json"
           # The agent could read secrets on its runner. Refuse output that looks like one.
-          if grep -Eq -e 'sk-ant-[A-Za-z0-9_-]{20,}' -e 'gh[pousr]_[A-Za-z0-9]{36}' \
-            -e 'github_pat_[A-Za-z0-9_]{30,}' -e '-----BEGIN [A-Z ]*PRIVATE KEY' "${review_file}"; then
+          if grep -Eq -e "${CREDENTIAL_PATTERN}" "${review_file}"; then
             echo "::error::The review output looks like it contains a credential; it was not published"
             exit 1
           fi
