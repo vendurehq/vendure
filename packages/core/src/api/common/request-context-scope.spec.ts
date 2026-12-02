@@ -309,6 +309,21 @@ describe('RequestContext scope', () => {
                     expect(result.pool?.code).toBeUndefined();
                 });
 
+                it('keeps the currency', () => {
+                    const serialized = createCtx({ currencyCode: CurrencyCode.USD }).serialize();
+                    expect(deserialize(JSON.parse(JSON.stringify(serialized))).currencyCode).toBe(
+                        CurrencyCode.USD,
+                    );
+                });
+
+                it('uses the Channel default currency for a context serialized without one', () => {
+                    const serialized = JSON.parse(
+                        JSON.stringify(createCtx({ currencyCode: CurrencyCode.USD }).serialize()),
+                    );
+                    delete serialized._currencyCode;
+                    expect(deserialize(serialized).currencyCode).toBe(CurrencyCode.EUR);
+                });
+
                 it('keeps a context without a scope without one', () => {
                     const serialized = createCtx({ isGlobal: true }).serialize();
                     expect(serialized._store).toBeUndefined();

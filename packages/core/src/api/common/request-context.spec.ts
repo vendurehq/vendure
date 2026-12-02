@@ -126,6 +126,7 @@ describe('RequestContext', () => {
                 '_apiType',
                 '_authorizedAsOwnerOnly',
                 '_channel',
+                '_currencyCode',
                 '_isAuthorized',
                 '_isGlobal',
                 '_languageCode',

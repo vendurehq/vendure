@@ -57,6 +57,13 @@ describe('RequestContextService', () => {
             expect(ctx.isGlobal).toBe(false);
         });
 
+        it('looks the mirror up through the given context, so it sees its transaction', async () => {
+            const { service, channelService } = createService(fullMirror());
+            const callerCtx = RequestContext.empty();
+            await service.create({ apiType: 'admin', ctx: callerCtx });
+            expect(channelService.getStoreMirror).toHaveBeenCalledWith(callerCtx, '1');
+        });
+
         it('gives a global context no scope and the config default language', async () => {
             const { service, channelService } = createService(fullMirror());
             const ctx = await service.create({ apiType: 'admin', isGlobal: true });
@@ -123,6 +130,17 @@ describe('RequestContextService', () => {
             const ctx = await service.deserialize(data);
             expect(ctx.storeId).toBe('1');
             expect(ctx.pool?.code).toBe('default');
+        });
+
+        it('keeps the language and currency the job was enqueued in', async () => {
+            const { service } = createService(fullMirror());
+            const ctx = await service.deserialize(
+                serialized({ languageCode: LanguageCode.fr, currencyCode: CurrencyCode.USD }),
+            );
+            expect(ctx.storeId).toBe('1');
+            expect(ctx.store?.customFields).toEqual({ brand: 'acme' });
+            expect(ctx.languageCode).toBe(LanguageCode.fr);
+            expect(ctx.currencyCode).toBe(CurrencyCode.USD);
         });
 
         it('keeps the serialized columns when the mirror is missing', async () => {

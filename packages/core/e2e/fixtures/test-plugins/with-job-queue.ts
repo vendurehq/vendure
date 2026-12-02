@@ -1,4 +1,5 @@
 import { Controller, Get, OnModuleInit } from '@nestjs/common';
+import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import {
     JobQueue,
     JobQueueService,
@@ -57,9 +58,14 @@ class TestController implements OnModuleInit {
                 const fullCtx = await this.requestContextService.deserialize(job.data.ctx);
                 return {
                     serializedPoolId: ctx.pool?.id,
+                    poolId: fullCtx.pool?.id,
                     poolCode: fullCtx.pool?.code,
                     salesChannelToken: fullCtx.salesChannel?.token,
                     defaultChannelToken: fullCtx.channel.token,
+                    channelDefaultCurrencyCode: fullCtx.channel.defaultCurrencyCode,
+                    fullLanguageCode: fullCtx.languageCode,
+                    currencyCode: ctx.currencyCode,
+                    fullCurrencyCode: fullCtx.currencyCode,
                     channelId: ctx.channelId,
                     storeId: ctx.storeId,
                     marketId: ctx.marketId,
@@ -92,10 +98,16 @@ class TestController implements OnModuleInit {
      * the job data has the shape written before the Store, Market and SalesChannel were added.
      */
     private async runCtxJob(oldShape: boolean) {
-        const ctx = await this.requestContextService.create({ apiType: 'admin' });
+        // Not the Channel defaults, so that the job shows it keeps what it was enqueued with
+        const ctx = await this.requestContextService.create({
+            apiType: 'admin',
+            languageCode: LanguageCode.fr,
+            currencyCode: CurrencyCode.JPY,
+        });
         const serialized: Record<string, unknown> = ctx.serialize();
         if (oldShape) {
-            for (const key of ['_store', '_market', '_salesChannel', '_isGlobal']) {
+            // The shape written by v3.8: no scope fields and no currency
+            for (const key of ['_store', '_market', '_salesChannel', '_isGlobal', '_currencyCode']) {
                 delete serialized[key];
             }
         }

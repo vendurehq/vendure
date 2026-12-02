@@ -272,6 +272,21 @@ describe('ChannelService cache', () => {
             });
         });
 
+        // The rows may be written by a transaction which has not committed yet
+        it('does not cache a result with a missing row', async () => {
+            await service.getStoreMirror(undefined, 99);
+            await service.getStoreMirror(undefined, 99);
+
+            expect(mirrorQueries()).toEqual([
+                'pool:Store:99',
+                'pool:Market:99',
+                'pool:SalesChannel:99',
+                'pool:Store:99',
+                'pool:Market:99',
+                'pool:SalesChannel:99',
+            ]);
+        });
+
         it('uses a cached mirror inside a transaction', async () => {
             await service.getStoreMirror(undefined, 2);
             await service.getStoreMirror(transactionalContext(), 2);

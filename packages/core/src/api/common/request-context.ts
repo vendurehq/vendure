@@ -29,6 +29,11 @@ export type SerializedRequestContext = {
     _apiType: ApiType;
     _channel: JsonCompatible<Channel>;
     _languageCode: LanguageCode;
+    /**
+     * The currency of the context. Since 4.0.0; a context serialized without it uses the
+     * Channel's default currency.
+     */
+    _currencyCode?: CurrencyCode;
     _acceptedLanguageCodes?: LanguageCode[];
     _isAuthorized: boolean;
     _authorizedAsOwnerOnly: boolean;
@@ -47,8 +52,11 @@ export type SerializedRequestContext = {
 /**
  * The columns of the Store, Market and SalesChannel which a serialized {@link RequestContext}
  * carries: the ids and the scalar settings a worker reads. Custom fields, relations and the
- * SalesChannel token are left out, because job data is readable over the Admin API.
- * `RequestContextService.deserialize()` loads the full rows again.
+ * SalesChannel token are left out to keep job data, which is readable over the Admin API,
+ * minimal. `RequestContextService.deserialize()` loads the full rows again.
+ *
+ * TODO(v4-channels P11-2): `_channel` still carries the whole Channel, including its token,
+ * which is the same value as the SalesChannel token. Whether to trim it is decided separately.
  */
 const SERIALIZED_SCOPE_COLUMNS = {
     store: [
@@ -445,6 +453,7 @@ export class RequestContext {
                 expires: session.expires && new Date(session.expires),
             } as DeserializedCachedSession,
             languageCode: ctxObject._languageCode,
+            currencyCode: ctxObject._currencyCode,
             acceptedLanguageCodes: ctxObject._acceptedLanguageCodes,
             isAuthorized: ctxObject._isAuthorized,
             authorizedAsOwnerOnly: ctxObject._authorizedAsOwnerOnly,
@@ -594,6 +603,7 @@ export class RequestContext {
             _salesChannel: pickColumns(this._salesChannel, SERIALIZED_SCOPE_COLUMNS.salesChannel),
             _isGlobal: this._isGlobal,
             _languageCode: this._languageCode,
+            _currencyCode: this._currencyCode,
             _acceptedLanguageCodes: this._acceptedLanguageCodes,
             _isAuthorized: this._isAuthorized,
             _authorizedAsOwnerOnly: this._authorizedAsOwnerOnly,
@@ -770,7 +780,8 @@ export class RequestContext {
     /**
      * @description
      * The id of {@link RequestContext.store}. Throws an error if the context has no Store, as
-     * Store-scoped work in a global context does.     *
+     * Store-scoped work in a global context does.
+     *
      * Like `channelId`, it is `undefined` when the context's Channel has no id, as in
      * {@link RequestContext.empty}, even though the type is `ID`.
      *
@@ -793,7 +804,8 @@ export class RequestContext {
 
     /**
      * @description
-     * The id of {@link RequestContext.market}. Throws an error if the context has no Market.     *
+     * The id of {@link RequestContext.market}. Throws an error if the context has no Market.
+     *
      * Like `channelId`, it is `undefined` when the context's Channel has no id, as in
      * {@link RequestContext.empty}, even though the type is `ID`.
      *
@@ -805,8 +817,11 @@ export class RequestContext {
 
     /**
      * @description
-     * The {@link SalesChannel} this context is scoped to, if any. A Shop API request has one;
-     * an admin context usually does not.
+     * The {@link SalesChannel} this context is scoped to, if any.
+     *
+     * While {@link Channel} still exists, every context made from a Channel has one: the
+     * SalesChannel which mirrors the Channel, with the Channel's id. That includes admin contexts.
+     * Once Channel is gone, a Shop API request has one, and an admin context usually does not.
      *
      * @since 4.0.0
      */
@@ -817,7 +832,8 @@ export class RequestContext {
     /**
      * @description
      * The id of {@link RequestContext.salesChannel}. Throws an error if the context has no
-     * SalesChannel.     *
+     * SalesChannel.
+     *
      * Like `channelId`, it is `undefined` when the context's Channel has no id, as in
      * {@link RequestContext.empty}, even though the type is `ID`.
      *

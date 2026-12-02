@@ -399,7 +399,7 @@ export class ChannelService {
      * Returns the Store, Market and SalesChannel which mirror the given Channel, with the Store's
      * pool and the Market's zones. They are cached per process like the Channels themselves, so
      * a request for a cached Channel does not query the database for its mirror either. A
-     * missing mirror row is left out of the result.
+     * missing mirror row is left out of the result, and a result with a missing row is not cached.
      *
      * Part of the v4 Channel redesign: while Channel still exists, this is how a
      * {@link RequestContext} gets its Store, Market and SalesChannel.
@@ -424,6 +424,12 @@ export class ChannelService {
                 const salesChannel = await manager
                     .getRepository(SalesChannel)
                     .findOne({ where: { id: channelId } });
+                if (!store || !market || !salesChannel) {
+                    // Never cached: the rows may be written by a transaction which has not
+                    // committed yet, and a cached miss would hide them until the TTL runs out.
+                    // The entry was stored before this load resolved, so it can be dropped here.
+                    this.storeMirrorCache.delete(String(channelId));
+                }
                 return {
                     store: store ?? undefined,
                     market: market ?? undefined,

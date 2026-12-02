@@ -80,6 +80,12 @@ export class RequestContextService {
          * Creates a global context. Since 4.0.0.
          */
         isGlobal?: boolean;
+        /**
+         * @description
+         * The context of the caller, so that a Channel which was created or changed in the
+         * caller's transaction is read through that transaction. Since 4.0.0.
+         */
+        ctx?: RequestContext;
     }): Promise<RequestContext> {
         const { req, apiType, channelOrToken, languageCode, currencyCode, user, activeOrderId } = config;
         const isGlobal = config.isGlobal ?? false;
@@ -110,7 +116,7 @@ export class RequestContextService {
                 activeOrderId,
             };
         }
-        const scope: RequestContextScope = isGlobal ? {} : await this.getStoreMirror(channel);
+        const scope: RequestContextScope = isGlobal ? {} : await this.getStoreMirror(channel, config.ctx);
         return new RequestContext({
             req,
             apiType,
@@ -186,18 +192,19 @@ export class RequestContextService {
         }
         const scope = await this.channelService.getStoreMirror(ctx, scopeId);
         // A missing mirror keeps the serialized columns: the job still runs with the ids it had
-        return scope.store ? ctx.copy(ctx.channel, scope) : ctx;
+        // The job runs in the language and currency it was enqueued in, not the Channel defaults
+        return scope.store ? ctx.copy(ctx.channel, scope, { keepCurrencyAndLanguage: true }) : ctx;
     }
 
     /**
      * The mirror of a Channel which is in the database. A Channel with an id but no mirror is a
      * data error, which a fallback would hide.
      */
-    private async getStoreMirror(channel: Channel): Promise<RequestContextScope> {
+    private async getStoreMirror(channel: Channel, ctx?: RequestContext): Promise<RequestContextScope> {
         if (channel.id == null) {
             return {};
         }
-        const scope = await this.channelService.getStoreMirror(undefined, channel.id);
+        const scope = await this.channelService.getStoreMirror(ctx, channel.id);
         if (!scope.store || !scope.market || !scope.salesChannel) {
             throw new InternalServerError('error.store-mirror-not-found', {
                 channelCode: channel.code,
