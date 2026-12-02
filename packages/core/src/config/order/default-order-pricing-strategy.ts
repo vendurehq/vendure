@@ -15,9 +15,9 @@ import {
     SnapshotTaxLine,
 } from '../../common/order-pricing/order-price-snapshot-types';
 import {
-    OrderLinePricingInput,
     orderLinePrice,
     orderLinePriceValues,
+    pricingInputOf,
     shippingLinePriceValues,
     surchargePriceValues,
 } from '../../common/order-pricing/price-arithmetic';
@@ -658,16 +658,7 @@ function steppedAdjustments(
  */
 export function priceLineFromRates(line: OrderLine, tax?: LineTax): OrderLinePriceResult {
     const v = orderLinePriceValues(line);
-    const input: OrderLinePricingInput = {
-        listPrice: line.listPrice,
-        listPriceIncludesTax: line.listPriceIncludesTax,
-        quantity: line.quantity,
-        orderPlacedQuantity: line.orderPlacedQuantity,
-        adjustments: [],
-        taxLines: line.taxLines,
-        quotedLinePrice: line.quotedLinePrice,
-        quotedQuantity: line.quotedQuantity,
-    };
+    const input = pricingInputOf(line, []);
     const ordered = [
         ...(line.adjustments ?? []).filter(a => a.type === AdjustmentType.PROMOTION),
         ...(line.adjustments ?? []).filter(a => a.type !== AdjustmentType.PROMOTION),

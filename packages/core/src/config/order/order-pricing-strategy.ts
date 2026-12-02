@@ -187,7 +187,8 @@ export interface SurchargePriceResult {
  * An order-level discount and the total of its shares over the lines. Zero or negative. Vendure
  * checks that the `DISTRIBUTED_ORDER_PROMOTION` adjustments of the lines add up to `amount`,
  * counting each in net, in gross, or in its line's price basis (where a share was converted from
- * the Channel's price basis to the line's).
+ * the Channel's price basis to the line's). In the result of `priceCancellation`, `amount` is the
+ * discount left on the lines after the cancellation, without the shares of the cancelled units.
  */
 export interface OrderLevelDiscount {
     adjustmentSource: string;
@@ -256,8 +257,12 @@ export interface OrderPricingStrategy extends InjectableStrategy {
      * surcharge. It can't add a part, such as a cancellation fee. A line with no units left must
      * be 0 in every value: its price, adjustments, charges and tax lines, including each tax line's `taxBase`. When
      * `cancellation.cancelShipping` is true, every shipping line must come to 0, for example with
-     * a discount. Vendure refuses a result that breaks these rules, and checks it as it checks a
-     * pricing run. It returns a `CancellationWouldIncreaseTotalError` when the result raises the
+     * a discount. The `orderLevelDiscounts` of the result, when given, are the discounts left on
+     * the lines after the cancellation. The shares of each order-level discount on the lines of the
+     * result and the shares that the cancelled units take with them must add up to its shares in
+     * `previous`, net and gross. So a result that changes a share on a line without cancelled
+     * units, or adds a share the order didn't have, is refused. Vendure refuses a result that breaks these rules, and checks it as
+     * it checks a pricing run. It returns a `CancellationWouldIncreaseTotalError` when the result raises the
      * order's `totalWithTax` or the value of any line. A thrown error leaves the order untouched.
      *
      * The method must only calculate. It can run for a cancellation that is never stored: a

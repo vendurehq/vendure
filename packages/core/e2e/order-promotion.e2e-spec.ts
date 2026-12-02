@@ -44,6 +44,7 @@ import { InMemoryCacheStrategy } from '../src/config/system/in-memory-cache-stra
 
 import { TestMoneyStrategy } from './fixtures/test-money-strategy';
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
+import { getTaxCategoryListDocument } from './graphql/admin-definitions';
 import { channelFragment, promotionFragment } from './graphql/fragments-admin';
 import { graphql as adminGraphql, FragmentOf, ResultOf, VariablesOf } from './graphql/graphql-admin';
 import {
@@ -59,6 +60,7 @@ import {
     getProductsWithVariantPricesDocument,
     getPromotionDocument,
     removeCustomersFromGroupDocument,
+    updateProductVariantsDocument,
     updatePromotionDocument,
 } from './graphql/shared-definitions';
 import {
@@ -1086,6 +1088,101 @@ describe('Promotions applied to Orders', () => {
                 expect(applyCouponCode.discounts[0].description).toBe('$10 discount on order');
                 expect(applyCouponCode.subTotalWithTax).toBe(0);
                 expect(applyCouponCode.totalWithTax).toBe(500); // shipping price
+            });
+        });
+
+        // OSS-1830 — a line takes no more of an order discount than its price, and the other
+        // lines take the rest, so the whole discount is placed
+        describe('orderFixedDiscount larger than a line can take', () => {
+            const couponCode = 'capped_share';
+            let promotion: PromotionFragment;
+            let standardTaxCategoryId: string;
+
+            beforeAll(async () => {
+                // item-1000 at 20% (1200 with tax) and item-sale-1000 at 0% (1000): the default
+                // weights are the prices with tax, so the first line is asked for more than its
+                // net 1000 when the discount is close to the net subtotal of 2000
+                const { taxCategories } = await adminClient.query(getTaxCategoryListDocument);
+                standardTaxCategoryId = taxCategories.items.find(c => c.name === 'Standard Tax')!.id;
+                const zeroTaxCategoryId = taxCategories.items.find(c => c.name === 'Zero Tax')!.id;
+                await adminClient.query(updateProductVariantsDocument, {
+                    input: [{ id: getVariantBySlug('item-sale-1000').id, taxCategoryId: zeroTaxCategoryId }],
+                });
+                promotion = await createPromotion({
+                    enabled: true,
+                    name: 'Capped share',
+                    couponCode,
+                    conditions: [],
+                    actions: [
+                        { code: orderFixedDiscount.code, arguments: [{ name: 'discount', value: '1900' }] },
+                    ],
+                });
+            });
+
+            afterAll(async () => {
+                await deletePromotion(promotion.id);
+                await adminClient.query(updateProductVariantsDocument, {
+                    input: [
+                        { id: getVariantBySlug('item-sale-1000').id, taxCategoryId: standardTaxCategoryId },
+                    ],
+                });
+            });
+
+            async function orderWithBothLines(discount: number) {
+                await adminClient.query(updatePromotionDocument, {
+                    input: {
+                        id: promotion.id,
+                        actions: [
+                            {
+                                code: orderFixedDiscount.code,
+                                arguments: [{ name: 'discount', value: String(discount) }],
+                            },
+                        ],
+                    },
+                });
+                shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                await shopClient.query(addItemToOrderDocument, {
+                    productVariantId: getVariantBySlug('item-1000').id,
+                    quantity: 1,
+                });
+                const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                    productVariantId: getVariantBySlug('item-sale-1000').id,
+                    quantity: 1,
+                });
+                orderResultGuard.assertSuccess(addItemToOrder);
+                expect(addItemToOrder.total).toBe(2000);
+                expect(addItemToOrder.totalWithTax).toBe(2200);
+
+                const { applyCouponCode } = await shopClient.query(applyCouponCodeDocument, { couponCode });
+                orderResultGuard.assertSuccess(applyCouponCode);
+                return applyCouponCode;
+            }
+
+            function proratedLinePrices(order: {
+                lines: Array<{ productVariant: { id: string }; proratedUnitPriceWithTax: number }>;
+            }) {
+                return (['item-1000', 'item-sale-1000'] as const).map(
+                    slug =>
+                        order.lines.find(l => l.productVariant.id === getVariantBySlug(slug).id)!
+                            .proratedUnitPriceWithTax,
+                );
+            }
+
+            it('gives the other line what a line cannot take', async () => {
+                // Asked 1036 of 1900, the first line takes its 1000; the 36 go to the second line
+                const order = await orderWithBothLines(1900);
+                expect(order.discounts.map(d => d.amount)).toEqual([-1900]);
+                expect(proratedLinePrices(order)).toEqual([0, 100]);
+                expect(order.total).toBe(100);
+                expect(order.totalWithTax).toBe(100);
+            });
+
+            it('places a discount equal to the subtotal in full', async () => {
+                const order = await orderWithBothLines(2000);
+                expect(order.discounts.map(d => d.amount)).toEqual([-2000]);
+                expect(proratedLinePrices(order)).toEqual([0, 0]);
+                expect(order.total).toBe(0);
+                expect(order.totalWithTax).toBe(0);
             });
         });
 
