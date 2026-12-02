@@ -10,6 +10,7 @@ import {
     deleteShippingMethodsDocument,
     removeShippingMethodsFromChannelDocument,
 } from '../shipping-methods.graphql.js';
+import { useLingui } from '@lingui/react/macro';
 
 export const DeleteShippingMethodsBulkAction: BulkActionComponent<any> = ({ selection, selectedRowIds, table }) => {
     return (
@@ -25,12 +26,13 @@ export const DeleteShippingMethodsBulkAction: BulkActionComponent<any> = ({ sele
 };
 
 export const AssignShippingMethodsToChannelBulkAction: BulkActionComponent<any> = ({ selection, selectedRowIds, table }) => {
+    const { t } = useLingui();
     return (
         <AssignToChannelBulkAction
             selection={selection}
             selectedRowIds={selectedRowIds}
             table={table}
-            entityType="shipping methods"
+            entityType={t`shipping methods`}
             mutationFn={api.mutate(assignShippingMethodsToChannelDocument)}
             requiredPermissions={['UpdateShippingMethod']}
             buildInput={(channelId: string) => ({

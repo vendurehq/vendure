@@ -133,9 +133,17 @@ msgstr "Alternar todo"
 msgid "Edit JSON value"
 msgstr "Editar valor JSON"
 
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+#~ msgid "item"
+#~ msgstr "elemento"
+
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "Using external authentication strategy: {strategy}"
 msgstr "Usando estrategia de autenticación externa: {strategy}"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select payment methods"
+msgstr "Seleccionar métodos de pago"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Select a reason..."
@@ -150,6 +158,18 @@ msgstr "Encabezado 5"
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Failed to add payment"
 msgstr "Error al agregar pago"
+
+#: src/lib/components/layout/nav-projects.tsx
+msgid "Delete Project"
+msgstr "Eliminar proyecto"
+
+#: src/lib/components/layout/nav-projects.tsx
+msgid "Projects"
+msgstr "Proyectos"
+
+#: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-bulk-actions.tsx
+msgid "shipping methods"
+msgstr "métodos de envío"
 
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "Updated"
@@ -228,10 +248,8 @@ msgid "The default currency is chosen from this list."
 msgstr ""
 
 #. placeholder {0}: asset.name
-#. placeholder {0}: entityName.toLowerCase()
 #. placeholder {0}: group.name
 #: src/app/routes/_authenticated/_products/components/product-option-select.tsx
-#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Select {0}"
 msgstr "Seleccionar {0}"
@@ -253,9 +271,13 @@ msgstr "Agregar más ({0} seleccionados)"
 msgid "Missing prices"
 msgstr "Faltan precios"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select promotion"
+msgstr "Seleccionar promoción"
+
 #: src/lib/components/layout/command-palette.tsx
 msgid "Search (command palette)"
-msgstr ""
+msgstr "Buscar (paleta de comandos)"
 
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Delete row"
@@ -609,6 +631,8 @@ msgid "Track inventory"
 msgstr ""
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
+#: src/lib/components/layout/nav-projects.tsx
+#: src/lib/components/layout/nav-projects.tsx
 #: src/lib/providers/format-messages.ts
 msgid "More"
 msgstr "Más"
@@ -728,14 +752,18 @@ msgstr "Tasa de impuestos"
 msgid "Order draft isn't ready to be completed"
 msgstr "El borrador del pedido no está listo para completarse"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select facet values"
+msgstr "Seleccionar valores de faceta"
+
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "New collection"
 msgstr "Nueva colección"
 
 #: src/app/routes/_authenticated/index.tsx
-msgid "Insights"
-msgstr "Información"
+#~ msgid "Insights"
+#~ msgstr "Información"
 
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 msgid "Failed to upload assets"
@@ -811,6 +839,10 @@ msgstr "Ir a la página siguiente"
 msgid "Add role"
 msgstr "Añadir rol"
 
+#: src/lib/components/shared/channel-chip.tsx
+msgid "Remove from {channelName}"
+msgstr "Quitar de {channelName}"
+
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
 msgid "Remove link"
 msgstr "Eliminar enlace"
@@ -827,13 +859,10 @@ msgstr "Bloque de código"
 msgid "Search options..."
 msgstr "Buscar opciones..."
 
-#. placeholder {0}: succeeded.length
-#. placeholder {1}: succeeded.length
-#. placeholder {2}: succeeded.length
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "{0, plural, one {Assigned {entityIdsLength} {entityType} to {1} channel} other {Assigned {entityIdsLength} {entityType} to {2} channels}}"
-msgstr ""
+#~ msgid "{0, plural, one {Assigned {entityIdsLength} {entityType} to {1} channel} other {Assigned {entityIdsLength} {entityType} to {2} channels}}"
+#~ msgstr ""
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 msgid "Order Count"
@@ -870,6 +899,7 @@ msgstr "Gestionar vistas guardadas globales que son visibles para todos los usua
 
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search payment methods..."
 msgstr "Buscar métodos de pago..."
 
@@ -926,6 +956,10 @@ msgstr "Agregar valor de opción"
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 msgid "Global Settings"
 msgstr "Configuración global"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select shipping methods"
+msgstr "Seleccionar métodos de envío"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is after"
@@ -1043,9 +1077,18 @@ msgstr ""
 msgid "Please add products and complete the shipping address to run the test."
 msgstr "Por favor agregue productos y complete la dirección de envío para ejecutar la prueba."
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select administrators"
+msgstr "Seleccionar administradores"
+
 #: src/lib/graphql/copy-for-agent.ts
 msgid "Copy for agent"
 msgstr ""
+
+#. placeholder {0}: item.customers?.totalItems || 0
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "{0, plural, one {# customer} other {# customers}}"
+msgstr "{0, plural, one {# cliente} many {# de clientes} other {# clientes}}"
 
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Toggle header row"
@@ -1132,6 +1175,7 @@ msgstr "Monedas disponibles"
 
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 #: src/app/routes/_authenticated/_customers/customers.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Search customers..."
 msgstr "Buscar clientes..."
@@ -1276,6 +1320,10 @@ msgstr "(máx: {0})"
 msgid "Show dev mode details"
 msgstr ""
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Starts: {date}"
+msgstr "Comienza: {date}"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Company"
@@ -1315,7 +1363,7 @@ msgstr ""
 
 #: src/lib/hooks/use-channel-availability-option.tsx
 msgid "Same as in <0/>"
-msgstr ""
+msgstr "Igual que en <0/>"
 
 #: src/lib/components/layout/channel-switcher.tsx
 msgid "Content:"
@@ -1348,6 +1396,10 @@ msgstr "Error al crear colección"
 #: src/lib/components/data-table/data-table-pagination.tsx
 #~ msgid "Go to first page"
 #~ msgstr "Ir a la primera página"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Stock: {stock}"
+msgstr "Stock: {stock}"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "Copy API key"
@@ -1654,6 +1706,10 @@ msgstr "Alcance"
 msgid "Applies to <0/> only. Each channel has its own value."
 msgstr ""
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select facet"
+msgstr "Seleccionar faceta"
+
 #: src/app/routes/_authenticated/_promotions/components/promotion-conditions-selector.tsx
 msgid "Add condition"
 msgstr "Añadir condición"
@@ -1674,6 +1730,10 @@ msgstr "Eliminado del grupo"
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Width"
 msgstr "Ancho"
+
+#: src/app/routes/_authenticated/_facets/components/facet-bulk-actions.tsx
+msgid "facets"
+msgstr "facetas"
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
 msgid "Previous page"
@@ -1783,6 +1843,7 @@ msgstr "Regenerar slug del campo fuente"
 #~ msgstr "Heredar de configuración global"
 
 #: src/app/routes/_authenticated/_facets/facets.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search facets..."
 msgstr "Buscar facetas..."
 
@@ -1817,6 +1878,7 @@ msgid "Settings Store"
 msgstr "Almacén de configuración"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search product variants..."
 msgstr "Buscar variantes de producto..."
 
@@ -2065,6 +2127,7 @@ msgstr "Error al crear grupo de opciones"
 msgid "True"
 msgstr "Verdadero"
 
+#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Select customer"
 msgstr "Seleccionar cliente"
@@ -2080,6 +2143,10 @@ msgstr "Pedido transicionado"
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #~ msgid "This product has existing variants but no option groups defined. You need to add option groups before creating new variants."
 #~ msgstr "Este producto tiene variantes existentes pero no tiene grupos de opciones definidos. Debe agregar grupos de opciones antes de crear nuevas variantes."
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select products"
+msgstr "Seleccionar productos"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is before"
@@ -2098,6 +2165,10 @@ msgstr "Esta combinación de opciones ya está en uso por \"{0}\""
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Delete draft order"
 msgstr "Eliminar pedido borrador"
+
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "collections"
+msgstr "colecciones"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -2150,6 +2221,10 @@ msgstr "Detalles de cumplimiento"
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Discard remaining stock"
 msgstr "Descartar el stock restante"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "{sizeInKb} KB"
+msgstr "{sizeInKb} KB"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Store setup issue"
@@ -2223,6 +2298,10 @@ msgstr "{0, plural, one {# país eliminado de la zona} other {# países eliminad
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Use as the default billing address"
 msgstr "Usar como dirección de facturación predeterminada"
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "Navigation shortcuts available. Press a highlighted key."
+msgstr "Atajos de navegación disponibles. Pulse una tecla resaltada."
 
 #: src/app/common/delete-bulk-action.tsx
 #: src/app/common/delete-bulk-action.tsx
@@ -2303,6 +2382,10 @@ msgstr "Filtros"
 #~ msgid "selected collection"
 #~ msgstr "colección seleccionada"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select asset"
+msgstr "Seleccionar recurso"
+
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Customer Groups"
@@ -2351,6 +2434,10 @@ msgstr ""
 msgid "Loading global settings..."
 msgstr "Cargando configuración global..."
 
+#: src/lib/components/layout/nav-projects.tsx
+msgid "Share Project"
+msgstr "Compartir proyecto"
+
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 msgid "Address updated successfully"
 msgstr "Dirección actualizada exitosamente"
@@ -2365,7 +2452,7 @@ msgstr "Creado"
 #: src/lib/components/shared/channel-availability.tsx
 #: src/lib/hooks/use-channel-availability-option.tsx
 msgid "Hidden"
-msgstr ""
+msgstr "Oculto"
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 msgid "Loading addresses..."
@@ -2488,6 +2575,10 @@ msgstr "Anterior"
 msgid "Successfully created product variant"
 msgstr "Variante de producto creada exitosamente"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select administrator"
+msgstr "Seleccionar administrador"
+
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Refund from this method"
 msgstr "Reembolso de este método"
@@ -2502,6 +2593,10 @@ msgstr ""
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Postal Code"
 msgstr "Código Postal"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Inc. Tax"
+msgstr "Con impuestos"
 
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #~ msgid "Add product options first"
@@ -2519,6 +2614,11 @@ msgstr "Nueva categoría de impuesto"
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #~ msgid "Partial refund completed"
 #~ msgstr "Reembolso parcial completado"
+
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+#~ msgid "{0, plural, one {Assigned {entityIdsLength} {entityLabel} to {1} channel} other {Assigned {entityIdsLength} {entityLabel} to {2} channels}}"
+#~ msgstr "{0, plural, one {Asignados: {entityIdsLength} {entityLabel} a {1} canal} many {Asignados: {entityIdsLength} {entityLabel} a {2} de canales} other {Asignados: {entityIdsLength} {entityLabel} a {2} canales}}"
 
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Discounts for the modified order"
@@ -2620,6 +2720,7 @@ msgstr "Grupos de clientes"
 #: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/layout/nav-user.tsx
 #: src/lib/components/shared/channel-availability.tsx
 #: src/lib/hooks/use-channel-availability-list.tsx
@@ -2640,12 +2741,17 @@ msgid "{operator}"
 msgstr "{operator}"
 
 #: src/app/routes/_authenticated/_customer-groups/customer-groups.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search customer groups..."
 msgstr "Buscar grupos de clientes..."
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Refund required"
 msgstr "Reembolso requerido"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select collections"
+msgstr "Seleccionar colecciones"
 
 #: src/lib/providers/format-messages.ts
 msgid "{label} marked. Press Backspace again to remove it."
@@ -2757,6 +2863,10 @@ msgstr "Pedido realizado"
 msgid "Successfully updated profile"
 msgstr "Perfil actualizado exitosamente"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select collection"
+msgstr "Seleccionar colección"
+
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 #: src/lib/components/data-table/data-table-filter-badge.tsx
@@ -2797,8 +2907,8 @@ msgid "Filter by collection name"
 msgstr "Filtrar por nombre de colección"
 
 #: src/lib/components/shared/channel-chip.tsx
-msgid "Remove {channelName} from {channelToken}"
-msgstr "Quitar {channelName} de {channelToken}"
+#~ msgid "Remove {channelName} from {channelToken}"
+#~ msgstr "Quitar {channelName} de {channelToken}"
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
@@ -2822,6 +2932,10 @@ msgstr "Comienza en"
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Duplicate"
 msgstr "Duplicar"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select customer group"
+msgstr "Seleccionar grupo de clientes"
 
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/data-table/data-table.tsx
@@ -2899,6 +3013,10 @@ msgstr "Error al asignar el grupo de opciones"
 msgid "Failed to update asset"
 msgstr "Error al actualizar recurso"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select product"
+msgstr "Seleccionar producto"
+
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Successfully updated stock location"
 msgstr "Ubicación de stock actualizada exitosamente"
@@ -2949,6 +3067,10 @@ msgstr "Reembolsar envío"
 msgid "Readonly"
 msgstr "Solo lectura"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select channel"
+msgstr "Seleccionar canal"
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to duplicate global view"
 msgstr "Error al duplicar vista global"
@@ -2989,6 +3111,7 @@ msgstr "{0} clientes"
 msgid "API Keys"
 msgstr "API Keys"
 
+#: src/lib/components/layout/language-dialog.tsx
 #: src/lib/components/shared/language-selector.tsx
 msgid "Select a language"
 msgstr "Seleccione un idioma"
@@ -3604,6 +3727,10 @@ msgstr "Stock Disponible"
 msgid "Search index rebuild could not be started"
 msgstr "No se pudo iniciar la reconstrucción del índice de búsqueda"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select order"
+msgstr "Seleccionar pedido"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 msgid "Shipping Address"
 msgstr "Dirección de Envío"
@@ -3752,8 +3879,8 @@ msgid "Tax country outside the default zone"
 msgstr "País fiscal fuera de la zona predeterminada"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "Failed to assign {entityIdsLength} {entityType} to the selected channels"
-msgstr ""
+#~ msgid "Failed to assign {entityIdsLength} {entityType} to the selected channels"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Add a new address to the customer."
@@ -3961,6 +4088,10 @@ msgstr "Imagen"
 msgid "Successfully created administrator"
 msgstr "Administrador creado correctamente"
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "variants"
+msgstr "variantes"
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Product Options"
@@ -3994,9 +4125,19 @@ msgstr "Creando..."
 msgid "Are you sure you want to delete this global view? This action cannot be undone and will affect all users."
 msgstr "¿Está seguro de que desea eliminar esta vista global? Esta acción no se puede deshacer y afectará a todos los usuarios."
 
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "Assigned {items} to {succeededChannels}"
+msgstr "Asignado: {items} a {succeededChannels}"
+
 #: src/app/routes/_authenticated/_products/components/force-remove-option-group-dialog.tsx
 msgid "Force remove option group"
 msgstr "Forzar eliminación del grupo de opciones"
+
+#. js-lingui-explicit-id
+#: src/lib/framework/defaults.ts
+msgid "Home"
+msgstr "Inicio"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Added"
@@ -4008,8 +4149,8 @@ msgid "Customer history"
 msgstr "Historial del cliente"
 
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
-msgid "Successfully updated facet values for {entityIdsLength} {entityType}"
-msgstr "Valores de faceta actualizados exitosamente para {entityIdsLength} {entityType}"
+#~ msgid "Successfully updated facet values for {entityIdsLength} {entityType}"
+#~ msgstr "Valores de faceta actualizados exitosamente para {entityIdsLength} {entityType}"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to remove customer from group"
@@ -4031,6 +4172,10 @@ msgstr ""
 #: src/lib/components/shared/rich-text-editor/table-delete-menu.tsx
 msgid "Delete table"
 msgstr ""
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select product variants"
+msgstr "Seleccionar variantes de producto"
 
 #: src/lib/providers/format-messages.ts
 msgid "Loading time"
@@ -4143,6 +4288,11 @@ msgstr "Valores de opción"
 msgid "Default Billing Address"
 msgstr "Dirección de Facturación Predeterminada"
 
+#: src/app/routes/_authenticated.tsx
+#: src/app/routes/_authenticated/index.tsx
+msgid "Home"
+msgstr "Inicio"
+
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "No customer"
@@ -4151,6 +4301,10 @@ msgstr "Sin cliente"
 #: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
 msgid "Failed to remove countries from zone"
 msgstr "Error al eliminar países de la zona"
+
+#: src/app/routes/_authenticated/_promotions/components/promotion-bulk-actions.tsx
+msgid "promotions"
+msgstr "promociones"
 
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
@@ -4182,7 +4336,7 @@ msgstr "Añadiendo {0} recargo(s)"
 
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Set filter criteria for the {columnName} column"
-msgstr ""
+msgstr "Establecer criterios de filtro para la columna {columnName}"
 
 #: src/lib/components/shared/rich-text-editor/link-dialog.tsx
 #~ msgid "Link href"
@@ -4209,6 +4363,10 @@ msgstr "Editar canal"
 #: src/lib/components/shared/alerts.tsx
 #~ msgid "Notifications"
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_orders/components/use-transition-order-to-state.tsx
+msgid "Select a state"
+msgstr "Seleccionar estado"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "+{hiddenCount} more"
@@ -4262,8 +4420,8 @@ msgstr "Agregado al grupo"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
-msgid "Insights"
-msgstr "Perspectivas"
+#~ msgid "Insights"
+#~ msgstr "Perspectivas"
 
 #: src/app/routes/_authenticated/_products/components/create-product-variants-dialog.tsx
 #~ msgid "Create Variants"
@@ -4311,6 +4469,7 @@ msgid "Save Changes"
 msgstr "Guardar cambios"
 
 #: src/app/routes/_authenticated/_products/products.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search products..."
 msgstr "Buscar productos..."
 
@@ -4406,9 +4565,17 @@ msgstr "Guardar diseño"
 msgid "Password reset verified"
 msgstr "Restablecimiento de contraseña verificado"
 
+#: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
+msgid "option groups"
+msgstr "grupos de opciones"
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to delete view"
 msgstr "Error al eliminar vista"
+
+#: src/app/routes/_authenticated/_payment-methods/components/payment-method-bulk-actions.tsx
+msgid "payment methods"
+msgstr "métodos de pago"
 
 #: src/lib/components/shared/navigation-confirmation.tsx
 msgid "Are you sure you want to navigate away from this page? Any unsaved changes will be lost."
@@ -4486,6 +4653,10 @@ msgstr ""
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Failed to update focal point"
 msgstr "No se pudo actualizar el punto focal"
+
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+#~ msgid "Failed to assign {entityIdsLength} {entityLabel} to the selected channels"
+#~ msgstr "Error al asignar {entityIdsLength} {entityLabel} a los canales seleccionados"
 
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 msgid "Successfully updated zone"
@@ -4612,6 +4783,10 @@ msgstr "en"
 msgid "Checking the store setup…"
 msgstr "Comprobando la configuración de la tienda…"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select channels"
+msgstr "Seleccionar canales"
+
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "None of the {CANDIDATE_POOL_SIZE} sampled variants are at or below {threshold}. Others may still be low."
 msgstr "Ninguna de las {CANDIDATE_POOL_SIZE} variantes muestreadas está en {threshold} o por debajo. Otras aún podrían estar bajas."
@@ -4672,6 +4847,10 @@ msgstr ""
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "Assign"
 msgstr "Asignar"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select assets"
+msgstr "Seleccionar recursos"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "This server cannot check the store setup."
@@ -4741,6 +4920,7 @@ msgid "Choose what to do with any stock remaining in the {count, plural, one {# 
 msgstr "Elija qué hacer con el stock restante en {count, plural, one {# ubicación de stock} other {# ubicaciones de stock}} que va a eliminar. Todas las ubicaciones seleccionadas transfieren su stock restante a la única ubicación que elija, o lo descartan."
 
 #: src/app/routes/_authenticated/_facets/components/facet-values-table.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/shared/facet-value-selector.tsx
@@ -4914,6 +5094,7 @@ msgstr "Establecer punto focal"
 msgid "end"
 msgstr "fin"
 
+#: src/lib/components/layout/language-dialog.tsx
 #: src/lib/components/shared/currency-selector.tsx
 msgid "Select a currency"
 msgstr "Seleccione una moneda"
@@ -5041,7 +5222,7 @@ msgstr "Nuevo producto"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "Failed for: {failedCodes}"
-msgstr ""
+msgstr "Error en: {failedCodes}"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "When enabled, a product is available in the shop of every channel where it is not hidden"
@@ -5120,6 +5301,10 @@ msgstr ""
 msgid "Failed to update fulfillment state"
 msgstr "Error al actualizar estado de cumplimiento"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select orders"
+msgstr "Seleccionar pedidos"
+
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 msgid "Create a new product variant with options, pricing, and stock"
 msgstr "Crear una nueva variante de producto con opciones, precios y stock"
@@ -5135,6 +5320,10 @@ msgstr "Explorar y seleccionar un recurso"
 #: src/lib/components/shared/tax-category-selector.tsx
 msgid "Select a tax category"
 msgstr "Seleccionar una categoría de impuesto"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Ends: {date}"
+msgstr "Termina: {date}"
 
 #~ msgid "fulfillmentState.Created"
 #~ msgstr "Creado"
@@ -5256,6 +5445,7 @@ msgstr ""
 msgid "Successfully created country"
 msgstr "País creado exitosamente"
 
+#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/seller-selector.tsx
 msgid "Select seller"
 msgstr "Seleccionar vendedor"
@@ -5291,12 +5481,9 @@ msgstr "Error al liquidar pago"
 msgid "Total with Tax"
 msgstr ""
 
-#. placeholder {0}: failed.length
-#. placeholder {1}: failed.length
-#. placeholder {2}: failed.length
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "{0, plural, one {Failed to assign {entityIdsLength} {entityType} to {1} channel} other {Failed to assign {entityIdsLength} {entityType} to {2} channels}}"
-msgstr ""
+#~ msgid "{0, plural, one {Failed to assign {entityIdsLength} {entityType} to {1} channel} other {Failed to assign {entityIdsLength} {entityType} to {2} channels}}"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "No billing address"
@@ -5316,6 +5503,10 @@ msgstr "{0, plural, one {No se pudo eliminar {1} ubicación de stock} other {No 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "Unsaved view"
 msgstr "Vista sin guardar"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select facet value"
+msgstr "Seleccionar valor de faceta"
 
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 #~ msgid "{rejected, plural, one {{0}} other {{1}}}"
@@ -5358,6 +5549,10 @@ msgstr "Y"
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Failed to create customer group"
 msgstr "Error al crear grupo de clientes"
+
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "stock locations"
+msgstr "ubicaciones de stock"
 
 #: src/lib/components/data-table/data-table-faceted-filter.tsx
 msgid "No results found."
@@ -5430,6 +5625,10 @@ msgstr "Reembolsar {0}"
 msgid "Enter slug manually"
 msgstr "Ingrese slug manualmente"
 
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "Failed to assign {items} to {failedChannels}"
+msgstr "Error al asignar {items} a {failedChannels}"
+
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Items included in this fulfillment."
 msgstr "Artículos incluidos en este procesamiento."
@@ -5456,6 +5655,7 @@ msgid "Global view duplicated successfully"
 msgstr "Vista global duplicada exitosamente"
 
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search administrators..."
 msgstr "Buscar administradores..."
 
@@ -5463,6 +5663,10 @@ msgstr "Buscar administradores..."
 #: src/app/routes/_authenticated/_api-keys/api-keys.tsx
 msgid "Created by"
 msgstr "Creado por"
+
+#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+msgid "{entityIdsLength, plural, one {Failed to update facet values for # product} other {Failed to update facet values for # products}}"
+msgstr "{entityIdsLength, plural, one {Error al actualizar los valores de faceta de # producto} many {Error al actualizar los valores de faceta de # de productos} other {Error al actualizar los valores de faceta de # productos}}"
 
 #: src/lib/components/data-table/data-table.tsx
 msgid "No items match your current filters. Try clearing them to see more."
@@ -5565,7 +5769,7 @@ msgstr "Nivel de stock"
 
 #: src/lib/hooks/use-channel-availability-option.tsx
 msgid "Visibility in the new channels"
-msgstr ""
+msgstr "Visibilidad en los nuevos canales"
 
 #: src/lib/components/data-input/custom-field-list-input.tsx
 msgid "Add item"
@@ -5688,6 +5892,14 @@ msgstr "está en"
 msgid "Email"
 msgstr "Correo electrónico"
 
+#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+msgid "Please select at least one facet value or make changes to existing ones"
+msgstr "Seleccione al menos un valor de faceta o realice cambios en los existentes"
+
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "{entityIdsLength, plural, one {# item} other {# {entityType}}}"
+msgstr "{entityIdsLength, plural, one {# elemento} many {# de {entityType}} other {# {entityType}}}"
+
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Add prices"
 msgstr "Añadir precios"
@@ -5774,7 +5986,7 @@ msgstr "Contraseña actualizada"
 
 #: src/lib/hooks/use-channel-availability-option.tsx
 msgid "Visible"
-msgstr ""
+msgstr "Visible"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "does not contain"
@@ -5803,6 +6015,10 @@ msgstr "Error al mover colecciones"
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Blockquote"
 msgstr "Cita"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select sellers"
+msgstr "Seleccionar vendedores"
 
 #: src/lib/components/shared/rich-text-editor/table-grid-picker.tsx
 msgid "Select table size"
@@ -6016,6 +6232,10 @@ msgstr "Error al actualizar la línea del pedido: {0}"
 msgid "Edit layout"
 msgstr "Editar diseño"
 
+#: src/app/routes/_authenticated/_products/products_.$id.tsx
+msgid "product"
+msgstr "producto"
+
 #: src/lib/components/login/reset-password-form.tsx
 msgid "This link is invalid or has expired"
 msgstr "Este enlace no es válido o ha expirado"
@@ -6098,6 +6318,10 @@ msgstr "Pendiente"
 msgid "paymentState.Settled"
 msgstr "Liquidado"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select customers"
+msgstr "Seleccionar clientes"
+
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 msgid "Average Order Value"
 msgstr "Valor promedio del pedido"
@@ -6142,7 +6366,7 @@ msgstr "Altura"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "Assign {entityType} to channels"
-msgstr ""
+msgstr "Asignar {entityType} a canales"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "A refund of {formattedDiff} is required. Select payment amounts and enter a note to proceed."
@@ -6195,6 +6419,7 @@ msgid "This customer will belong to the default channel's customer base. To crea
 msgstr "Este cliente pertenecerá a la base de clientes del canal predeterminado. Para crear un cliente para otra tienda, cambie primero a ese canal."
 
 #: src/app/routes/_authenticated/_channels/channels.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search channels..."
 msgstr "Buscar canales..."
 
@@ -6245,7 +6470,7 @@ msgstr "Seleccionar verificador de elegibilidad de pago"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "Select one or more channels"
-msgstr ""
+msgstr "Seleccionar uno o más canales"
 
 #: src/lib/components/data-table/filters/data-table-enum-filter.tsx
 msgid "Select operator"
@@ -6306,6 +6531,7 @@ msgstr "Error al crear las variantes"
 #~ msgstr "Establece el nivel de stock en el que esta variante se considera agotada. El uso de un valor negativo habilita el soporte de pedidos pendientes. Puede ser anulado por las variantes de producto."
 
 #: src/app/routes/_authenticated/_promotions/promotions.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search promotions..."
 msgstr "Buscar promociones..."
 
@@ -6379,6 +6605,10 @@ msgstr "Cursiva"
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Removed coupon codes"
 msgstr "Códigos de cupón eliminados"
+
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "products"
+msgstr "productos"
 
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Clear filter"
@@ -6490,6 +6720,10 @@ msgstr "Nunca"
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Completed"
 msgstr ""
+
+#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+msgid "{entityIdsLength, plural, one {Successfully updated facet values for # product} other {Successfully updated facet values for # products}}"
+msgstr "{entityIdsLength, plural, one {Valores de faceta actualizados correctamente para # producto} many {Valores de faceta actualizados correctamente para # de productos} other {Valores de faceta actualizados correctamente para # productos}}"
 
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 msgid "Failed to update facet value"
@@ -6619,6 +6853,7 @@ msgstr "es mayor o igual que"
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 #: src/lib/components/shared/entity-assets.tsx
+#: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Preview"
 msgstr "Vista previa"
 
@@ -6797,6 +7032,10 @@ msgstr "Error al establecer la dirección para el pedido: {0}"
 msgid "State"
 msgstr "Estado"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select product variant"
+msgstr "Seleccionar variante de producto"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -6925,7 +7164,7 @@ msgstr "Variante eliminada correctamente"
 
 #: src/lib/components/data-table/data-table-bulk-actions.tsx
 msgid "{selectedCount} selected"
-msgstr ""
+msgstr "{selectedCount} seleccionados"
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Select a destination collection"
@@ -6988,6 +7227,10 @@ msgstr "({maxRefundable} reembolsable)"
 msgid "Go to the pages of all selected collections first"
 msgstr ""
 
+#: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
+msgid "option group"
+msgstr "grupo de opciones"
+
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 msgid "Identifier"
 msgstr "Identificador"
@@ -6995,6 +7238,10 @@ msgstr "Identificador"
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Uploading assets"
 msgstr ""
+
+#: src/app/routes/_authenticated/_orders/components/use-transition-order-to-state.tsx
+msgid "Could not find the state the order was in before it entered Modifying"
+msgstr "No se encontró el estado en el que estaba el pedido antes de pasar a Modificando"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/fulfillment-handler-selector.tsx
 msgid "Select a fulfillment handler"
@@ -7063,6 +7310,10 @@ msgstr "Agregar etiquetas..."
 msgid "Search customer groups"
 msgstr ""
 
+#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+msgid "{entityIdsLength, plural, one {Failed to update facet values for # variant} other {Failed to update facet values for # variants}}"
+msgstr "{entityIdsLength, plural, one {Error al actualizar los valores de faceta de # variante} many {Error al actualizar los valores de faceta de # de variantes} other {Error al actualizar los valores de faceta de # variantes}}"
+
 #: src/app/routes/_authenticated/_products/products_.$productId.option-groups.$id.tsx
 #~ msgid "Failed to create product option group"
 #~ msgstr "Error al crear el grupo de opciones de producto"
@@ -7098,6 +7349,10 @@ msgstr "Ubicaciones de stock"
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Failed to update variant"
 msgstr "Error al actualizar la variante"
+
+#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+msgid "{entityIdsLength, plural, one {Successfully updated facet values for # variant} other {Successfully updated facet values for # variants}}"
+msgstr "{entityIdsLength, plural, one {Valores de faceta actualizados correctamente para # variante} many {Valores de faceta actualizados correctamente para # de variantes} other {Valores de faceta actualizados correctamente para # variantes}}"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Channel default"
@@ -7173,6 +7428,10 @@ msgstr "Error al actualizar cliente"
 #: src/lib/graphql/copy-for-agent.ts
 msgid "Copied the error for your agent"
 msgstr ""
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select promotions"
+msgstr "Seleccionar promociones"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Draw from"
@@ -7336,9 +7595,10 @@ msgstr "Cumpliendo..."
 
 #: src/lib/components/layout/language-dialog.tsx
 msgid "Select a locale"
-msgstr "Selecciona una configuración regional"
+msgstr "Elegir configuración regional"
 
 #: src/app/routes/_authenticated/_collections/collections.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search collections..."
 msgstr "Buscar colecciones..."
 
@@ -7648,10 +7908,13 @@ msgstr "Cliente no encontrado"
 #~ msgid "Inherit from global settings (Track)"
 #~ msgstr ""
 
-#. placeholder {0}: entityName.toLowerCase()
 #: src/lib/components/data-input/default-relation-input.tsx
-msgid "Select {0}s"
-msgstr "Seleccionar {0}"
+#~ msgid "Select {0}s"
+#~ msgstr "Seleccionar {0}"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "SKU: {sku}"
+msgstr "SKU: {sku}"
 
 #: src/lib/providers/format-messages.ts
 msgid "{start}–{end} of {total}"
@@ -7679,17 +7942,26 @@ msgstr "Nombre"
 msgid "Add item to order"
 msgstr "Agregar artículo al pedido"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select customer groups"
+msgstr "Seleccionar grupos de clientes"
+
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "contains"
 msgstr "contiene"
 
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search shipping methods..."
 msgstr "Buscar métodos de envío..."
 
 #: src/lib/components/login/forgot-password-form.tsx
 msgid "Check your email"
 msgstr "Revise su correo electrónico"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select shipping method"
+msgstr "Seleccionar método de envío"
 
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "No option groups found"
@@ -7731,6 +8003,14 @@ msgstr "No verificado"
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "Quantity"
 msgstr "Cantidad"
+
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+#~ msgid "{0, plural, one {Failed to assign {entityIdsLength} {entityLabel} to {1} channel} other {Failed to assign {entityIdsLength} {entityLabel} to {2} channels}}"
+#~ msgstr "{0, plural, one {Error al asignar {entityIdsLength} {entityLabel} a {1} canal} many {Error al asignar {entityIdsLength} {entityLabel} a {2} de canales} other {Error al asignar {entityIdsLength} {entityLabel} a {2} canales}}"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Enter {entityName} ID"
+msgstr "Introducir el ID de {entityName}"
 
 #: src/lib/components/data-table/add-filter-menu.tsx
 #~ msgid "Add filter"
@@ -7779,6 +8059,11 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Reason"
 msgstr "Motivo"
+
+#. placeholder {0}: item.valueList?.totalItems || 0
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "{0, plural, one {# value} other {# values}}"
+msgstr "{0, plural, one {# valor} many {# de valores} other {# valores}}"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Customer groups"
@@ -8079,6 +8364,10 @@ msgstr "¿Está seguro de que desea eliminar este grupo de opciones del producto
 msgid "Description (alt)"
 msgstr "Descripción (alt)"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select payment method"
+msgstr "Seleccionar método de pago"
+
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 #: src/app/routes/_authenticated/_assets/components/asset-tags-editor.tsx
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
@@ -8255,6 +8544,7 @@ msgstr "Resumen de pedidos"
 msgid "Search stock locations..."
 msgstr "Buscar ubicaciones de stock..."
 
+#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Search assets..."
@@ -8326,6 +8616,10 @@ msgstr ""
 msgid "Failed to remove facet from channel: {message}"
 msgstr "Error al quitar faceta del canal: {message}"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select facets"
+msgstr "Seleccionar facetas"
+
 #: src/lib/components/shared/rich-text-editor/link-dialog.tsx
 #~ msgid "Set link"
 #~ msgstr "Establecer enlace"
@@ -8342,6 +8636,10 @@ msgstr "Nuevo Vendedor"
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Search tax categories..."
 msgstr "Buscar categorías de impuestos..."
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Ex. Tax"
+msgstr "Sin impuestos"
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload failed — invalid server response"
@@ -8390,6 +8688,10 @@ msgstr ""
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload cancelled"
 msgstr ""
+
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "{count, plural, one {# channel} other {# channels}}"
+msgstr "{count, plural, one {# canal} many {# de canales} other {# canales}}"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
@@ -8474,6 +8776,7 @@ msgid "Failed to unset shipping address for order: {0}"
 msgstr "Error al quitar la dirección de envío del pedido: {0}"
 
 #: src/app/routes/_authenticated/_orders/orders.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search orders..."
 msgstr "Buscar pedidos..."
 
@@ -8518,6 +8821,10 @@ msgstr "Disponible:"
 msgid "Created at"
 msgstr "Creado en"
 
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "Failed to assign {items} to the selected channels"
+msgstr "Error al asignar {items} a los canales seleccionados"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 msgid "Failed to create product variant"
@@ -8545,6 +8852,11 @@ msgstr "Tasa de impuesto creada exitosamente"
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Inherit from global settings (Do not track)"
 #~ msgstr ""
+
+#. placeholder {0}: item.productVariantCount || 0
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "{0, plural, one {# product} other {# products}}"
+msgstr "{0, plural, one {# producto} many {# de productos} other {# productos}}"
 
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
 msgid "Remove option group {name}"
@@ -8596,6 +8908,10 @@ msgstr ""
 #: src/app/common/duplicate-bulk-action.tsx
 msgid "Successfully duplicated {count} {entityName}"
 msgstr "Duplicado exitosamente {count} {entityName}"
+
+#: src/lib/components/layout/nav-projects.tsx
+msgid "View Project"
+msgstr "Ver proyecto"
 
 #: src/app/routes/_authenticated/_option-groups/option-groups.tsx
 msgid "New Option Group"
@@ -8690,7 +9006,7 @@ msgstr ""
 
 #: src/lib/components/layout/nav-main.tsx
 msgid "Show {title} pages"
-msgstr ""
+msgstr "Mostrar páginas de {title}"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Custom out-of-stock threshold"
@@ -8796,6 +9112,7 @@ msgid "Failed to cancel order"
 msgstr ""
 
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/seller-selector.tsx
 msgid "Search sellers..."
 msgstr "Buscar vendedores..."

@@ -374,7 +374,7 @@ function DashboardPage() {
     return (
         <Page pageId="insights">
             <PageTitle>
-                <Trans>Insights</Trans>
+                <Trans>Home</Trans>
             </PageTitle>
             <PageActionBar>
                 {!isMobile && filterControls}

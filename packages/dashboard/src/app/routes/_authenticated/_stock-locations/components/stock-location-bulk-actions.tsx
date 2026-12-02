@@ -5,7 +5,7 @@ import { BulkActionComponent } from '@/vdb/framework/extension-api/types/data-ta
 import { api } from '@/vdb/graphql/api.js';
 import { useChannel } from '@/vdb/hooks/use-channel.js';
 import { usePaginatedList } from '@/vdb/hooks/use-paginated-list.js';
-import { Trans } from '@lingui/react/macro';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { TrashIcon } from 'lucide-react';
 import { useState } from 'react';
 
@@ -43,12 +43,13 @@ export const DeleteStockLocationsBulkAction: BulkActionComponent<any> = ({ selec
 };
 
 export const AssignStockLocationsToChannelBulkAction: BulkActionComponent<any> = ({ selection, selectedRowIds, table }) => {
+    const { t } = useLingui();
     return (
         <AssignToChannelBulkAction
             selection={selection}
             selectedRowIds={selectedRowIds}
             table={table}
-            entityType="stock locations"
+            entityType={t`stock locations`}
             mutationFn={api.mutate(assignStockLocationsToChannelDocument)}
             requiredPermissions={['UpdateStockLocation']}
             buildInput={(channelId: string) => ({

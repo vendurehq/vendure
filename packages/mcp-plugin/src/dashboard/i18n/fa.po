@@ -124,6 +124,7 @@ msgstr "این مقصد روی رایانه محلی است. هر برنامه�
 msgid "This immediately revokes the client's access. The client will need to authorize again to reconnect."
 msgstr "این کار دسترسی کلاینت را بلافاصله لغو می‌کند. کلاینت باید برای اتصال مجدد دوباره مجوز بگیرد."
 
+msgctxt "When the tool was called"
 msgid "Time"
 msgstr "زمان"
 

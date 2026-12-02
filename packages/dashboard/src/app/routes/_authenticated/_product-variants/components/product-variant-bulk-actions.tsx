@@ -10,7 +10,7 @@ import { api } from '@/vdb/graphql/api.js';
 import { useChannelAvailabilityOption } from '@/vdb/hooks/use-channel-availability-option.js';
 import { useChannel } from '@/vdb/hooks/use-channel.js';
 import { usePaginatedList } from '@/vdb/hooks/use-paginated-list.js';
-import { Trans } from '@lingui/react/macro';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { DeleteBulkAction } from '../../../../common/delete-bulk-action.js';
 
 import { AssignFacetValuesDialog } from '../../_products/components/assign-facet-values-dialog.js';
@@ -37,6 +37,7 @@ export const DeleteProductVariantsBulkAction: BulkActionComponent<any> = ({ sele
 };
 
 export const AssignProductVariantsToChannelBulkAction: BulkActionComponent<any> = ({ selection, selectedRowIds, table }) => {
+    const { t } = useLingui();
     const { priceFactor, priceFactorField, priceFactorValid } = usePriceFactor();
     const { enabledInChannel, channelAvailabilityField } = useChannelAvailabilityOption();
 
@@ -45,7 +46,7 @@ export const AssignProductVariantsToChannelBulkAction: BulkActionComponent<any> 
             selection={selection}
             selectedRowIds={selectedRowIds}
             table={table}
-            entityType="variants"
+            entityType={t`variants`}
             mutationFn={api.mutate(assignProductVariantsToChannelDocument)}
             requiredPermissions={['UpdateCatalog', 'UpdateProduct']}
             buildInput={(channelId: string) => ({

@@ -11,6 +11,7 @@ import {
     deletePromotionsDocument,
     removePromotionsFromChannelDocument,
 } from '../promotions.graphql.js';
+import { useLingui } from '@lingui/react/macro';
 
 export const DeletePromotionsBulkAction: BulkActionComponent<any> = ({ selection, selectedRowIds, table }) => {
     return (
@@ -26,12 +27,13 @@ export const DeletePromotionsBulkAction: BulkActionComponent<any> = ({ selection
 };
 
 export const AssignPromotionsToChannelBulkAction: BulkActionComponent<any> = ({ selection, selectedRowIds, table }) => {
+    const { t } = useLingui();
     return (
         <AssignToChannelBulkAction
             selection={selection}
             selectedRowIds={selectedRowIds}
             table={table}
-            entityType="promotions"
+            entityType={t`promotions`}
             mutationFn={api.mutate(assignPromotionsToChannelDocument)}
             requiredPermissions={['UpdatePromotion']}
             buildInput={(channelId: string) => ({

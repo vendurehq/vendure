@@ -1,4 +1,4 @@
-import { Trans } from '@lingui/react/macro';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { SetImageOptions } from '@tiptap/extension-image';
 import { Editor } from '@tiptap/react';
 import { ImageIcon, PaperclipIcon } from 'lucide-react';
@@ -17,6 +17,7 @@ export interface ImageDialogProps {
 }
 
 export function ImageDialog({ editor, isOpen, onClose }: Readonly<ImageDialogProps>) {
+    const { t } = useLingui();
     const [src, setSrc] = useState('');
     const [alt, setAlt] = useState('');
     const [title, setTitle] = useState('');
@@ -114,7 +115,7 @@ export function ImageDialog({ editor, isOpen, onClose }: Readonly<ImageDialogPro
                             {previewUrl ? (
                                 <img
                                     src={previewUrl}
-                                    alt={alt || 'Preview'}
+                                    alt={alt || t`Preview`}
                                     className="max-w-[200px] max-h-[200px] object-contain border rounded"
                                 />
                             ) : (

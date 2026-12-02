@@ -9,7 +9,7 @@ import { RemoveFromChannelBulkAction } from '@/vdb/components/shared/remove-from
 import { BulkActionComponent } from '@/vdb/framework/extension-api/types/data-table.js';
 import { api } from '@/vdb/graphql/api.js';
 import { useChannel } from '@/vdb/hooks/use-channel.js';
-import { Trans } from '@lingui/react/macro';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { DeleteBulkAction } from '../../../../common/delete-bulk-action.js';
 import { DuplicateBulkAction } from '../../../../common/duplicate-bulk-action.js';
 import {
@@ -20,6 +20,7 @@ import {
 import { MoveCollectionsDialog } from './move-collections-dialog.js';
 
 export const AssignCollectionsToChannelBulkAction: BulkActionComponent<any> = ({ selection, selectedRowIds, table }) => {
+    const { t } = useLingui();
     const queryClient = useQueryClient();
 
     return (
@@ -27,7 +28,7 @@ export const AssignCollectionsToChannelBulkAction: BulkActionComponent<any> = ({
             selection={selection}
             selectedRowIds={selectedRowIds}
             table={table}
-            entityType="collections"
+            entityType={t`collections`}
             mutationFn={api.mutate(assignCollectionToChannelDocument)}
             requiredPermissions={['UpdateCatalog', 'UpdateCollection']}
             buildInput={(channelId: string) => ({
