@@ -21,6 +21,12 @@ name: Nigel PR review
 # posts it with a write token. The agent never holds a credential that can write to this
 # repo. The agent gets the job token directly, so the workflow needs no OIDC exchange and
 # can review a PR that edits this file.
+#
+# The agent's output is posted on a public PR, and anyone can comment on a public PR. The
+# agent therefore has no web tools, cannot read /proc, /etc or the ai-stack clone, and
+# its subprocesses get no Claude credentials. The publish job refuses output that looks
+# like it contains a credential. These limits are best effort. Keep them when you port
+# changes from the shared workflow.
 
 on:
   pull_request:
@@ -169,7 +175,10 @@ jobs:
         if: steps.eligibility.outputs.should-review == 'true'
         id: nigel
         timeout-minutes: 17
-        # Opus 5.5 requires Claude Code 2.1.280 or newer. The action installs its own pinned version.
+        env:
+          # Strips Claude credentials from the environment of the commands the agent runs.
+          CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1'
+        # The action installs its own pinned Claude Code version.
         uses: anthropics/claude-code-action@9ca9355b36297178e28d37c799d1c9c8a28e6507 # main (untagged), Claude Code 2.1.280
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -224,8 +233,10 @@ jobs:
             --effort high
             --max-turns 40
             --setting-sources user
+            --disallowedTools
+            "WebFetch,WebSearch,Read(//proc/**),Read(//etc/**),Read(/${{ runner.temp }}/ai-stack/**)"
             --allowedTools
-            "Agent,Glob,Grep,Read,Write,WebFetch,WebSearch,TodoWrite,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git status:*),Bash(git branch:*)"
+            "Agent,Glob,Grep,Read,Write,TodoWrite,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git status:*),Bash(git branch:*)"
 
       - name: Collect review output
         if: steps.eligibility.outputs.should-review == 'true'
@@ -269,7 +280,13 @@ jobs:
     name: publish
     needs: review
     # Also runs after a failed or cancelled review, to report the missing review and remove the label.
-    if: always() && needs.review.result != 'skipped'
+    # When the review job is skipped for a draft or bot PR, it runs only to remove a manual label.
+    # A fork PR gets a read-only token, so its label cannot be removed here.
+    if: >-
+      always() &&
+      (needs.review.result != 'skipped' ||
+        (github.event.action == 'labeled' && github.event.label.name == 'nigel-review' &&
+          github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: ubuntu-24.04
     permissions:
       pull-requests: write
@@ -295,6 +312,12 @@ jobs:
           # Both files come from the review job. Treat them as data and validate them.
           review_file="${RUNNER_TEMP}/nigel-output/review.json"
           usage_file="${RUNNER_TEMP}/nigel-output/usage.json"
+          # The agent could read secrets on its runner. Refuse output that looks like one.
+          if grep -Eq -e 'sk-ant-[A-Za-z0-9_-]{20,}' -e 'gh[pousr]_[A-Za-z0-9]{36}' \
+            -e 'github_pat_[A-Za-z0-9_]{30,}' -e '-----BEGIN [A-Z ]*PRIVATE KEY' "${review_file}"; then
+            echo "::error::The review output looks like it contains a credential; it was not published"
+            exit 1
+          fi
           jq -e '
             (.body | type == "string" and length > 0)
             and ((.comments // []) | type == "array")
@@ -366,7 +389,8 @@ jobs:
               | jq -rs --arg marker "$FINDING_MARKER" --arg author "$REVIEW_AUTHOR" \
                 '.[][] | select(.user.login == $author and ((.body // "") | contains($marker))) | .id' \
               | while IFS= read -r comment_id; do
-                  gh api --method DELETE "repos/${GITHUB_REPOSITORY}/pulls/comments/${comment_id}" >/dev/null
+                  gh api --method DELETE "repos/${GITHUB_REPOSITORY}/pulls/comments/${comment_id}" >/dev/null \
+                    || echo "::warning::Could not delete an earlier inline comment"
                 done
             jq -c --arg sha "${HEAD_SHA}" '.comments[] | . + {commit_id: $sha}' "${payload_file}" \
               | while IFS= read -r comment; do
@@ -397,7 +421,7 @@ jobs:
       # A push does not start a review, so a check bound to the head SHA cannot show a missing review.
       # A PR comment survives pushes until a later run publishes a review.
       - name: Report missing Nigel review
-        if: always()
+        if: always() && needs.review.result != 'skipped'
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
