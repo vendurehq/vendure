@@ -1,4 +1,4 @@
-import { setupI18n } from '@lingui/core';
+import { i18n as globalI18n, setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
@@ -10,7 +10,14 @@ import { DefaultRelationInput } from './default-relation-input.js';
 
 // The chip of a selected entity is the config's `label`. Render it for the value without the query.
 vi.mock('./relation-input.js', () => ({
-    SingleRelationInput: ({ config, value }: any) => config.label(value),
+    SingleRelationInput: ({ config, value, selectorLabel }: any) =>
+        value ? (
+            config.label(value)
+        ) : (
+            <div data-testid="empty" data-placeholder={config.placeholder}>
+                {selectorLabel}
+            </div>
+        ),
     MultiRelationInput: () => null,
 }));
 
@@ -24,14 +31,36 @@ vi.mock('@/vdb/components/ui/tooltip.js', () => ({
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
 const i18n = setupI18n({ locale: 'en', messages: { en: {} } });
+// The counts use `plural` from `@lingui/core/macro`, which reads the global instance
+globalI18n.loadAndActivate({ locale: 'en', messages: {} });
 
 let container: HTMLDivElement;
 let root: Root;
 
 const userSettings = { settings: { displayLanguage: 'en', displayLocale: 'US' } } as any;
 
+function renderChip(entityType: string, value: unknown, displayLocale = 'US') {
+    act(() => {
+        root.render(
+            <I18nProvider i18n={i18n}>
+                <UserSettingsContext.Provider value={{ settings: { displayLanguage: 'en', displayLocale } } as any}>
+                    <DefaultRelationInput
+                        entityType={entityType as any}
+                        fieldDef={{ name: 'relation', type: 'relation' } as any}
+                        value={value as any}
+                        onChange={vi.fn()}
+                        onBlur={vi.fn()}
+                        name="relation"
+                        ref={vi.fn()}
+                    />
+                </UserSettingsContext.Provider>
+            </I18nProvider>,
+        );
+    });
+}
+
 function renderOrderChip(overrides: Record<string, unknown> = {}) {
-    const order = {
+    renderChip('Order', {
         id: '1',
         code: 'T_1',
         state: 'PaymentSettled',
@@ -39,23 +68,6 @@ function renderOrderChip(overrides: Record<string, unknown> = {}) {
         currencyCode: 'USD',
         customer: { firstName: 'Ada', lastName: 'Lovelace' },
         ...overrides,
-    };
-    act(() => {
-        root.render(
-            <I18nProvider i18n={i18n}>
-                <UserSettingsContext.Provider value={userSettings}>
-                    <DefaultRelationInput
-                        entityType="Order"
-                        fieldDef={{ name: 'order', type: 'relation' } as any}
-                        value={order as any}
-                        onChange={vi.fn()}
-                        onBlur={vi.fn()}
-                        name="order"
-                        ref={vi.fn()}
-                    />
-                </UserSettingsContext.Provider>
-            </I18nProvider>,
-        );
     });
 }
 
@@ -122,5 +134,59 @@ describe('DefaultRelationInput order chip', () => {
     it('shows the one name part a customer has', () => {
         renderOrderChip({ customer: { firstName: '', lastName: 'Lovelace' } });
         expect(subtitle()?.textContent).toBe('Lovelace • $1,563.80');
+    });
+});
+
+// OSS-1843 — the relation picker had an empty search placeholder and English-only labels
+describe('DefaultRelationInput texts', () => {
+    beforeEach(() => {
+        container = document.createElement('div');
+        document.body.appendChild(container);
+        root = createRoot(container);
+    });
+
+    afterEach(() => {
+        act(() => root.unmount());
+        container.remove();
+    });
+
+    it.each([
+        ['Product', 'Search products...', 'Select product'],
+        ['ProductVariant', 'Search product variants...', 'Select product variant'],
+        ['Administrator', 'Search administrators...', 'Select administrator'],
+    ])('names the search of %s', (entityType, placeholder, selectorLabel) => {
+        renderChip(entityType, null);
+        const empty = container.querySelector('[data-testid="empty"]');
+        expect(empty?.getAttribute('data-placeholder')).toBe(placeholder);
+        expect(empty?.textContent).toBe(selectorLabel);
+    });
+
+    it('formats the size of an asset in the display locale', () => {
+        const asset = { id: '1', name: 'a.png', mimeType: 'image/png', fileSize: 2_048_000 };
+        renderChip('Asset', asset, 'US');
+        expect(subtitle()?.textContent).toBe('image/png • 2,000 KB');
+        renderChip('Asset', asset, 'DE');
+        expect(subtitle()?.textContent).toBe('image/png • 2.000 KB');
+    });
+
+    it('formats the dates of a promotion in the display locale', () => {
+        const promotion = { id: '1', name: 'Sale', enabled: true, startsAt: '2026-03-14T12:00:00Z' };
+        renderChip('Promotion', promotion, 'US');
+        expect(subtitle()?.textContent).toBe('Starts: Mar 14, 2026');
+        renderChip('Promotion', promotion, 'DE');
+        expect(subtitle()?.textContent).toBe('Starts: 14 Mar 2026');
+    });
+
+    it('counts in the singular and the plural', () => {
+        renderChip('Facet', { id: '1', name: 'Colour', code: 'colour', valueList: { totalItems: 1 } });
+        expect(subtitle()?.textContent).toBe('colour • 1 value');
+        renderChip('Facet', { id: '1', name: 'Colour', code: 'colour', valueList: { totalItems: 3 } });
+        expect(subtitle()?.textContent).toBe('colour • 3 values');
+    });
+
+    it('shows a disabled product as a badge', () => {
+        renderChip('Product', { id: '1', name: 'Boots', slug: 'boots', enabled: false });
+        expect(subtitle()?.textContent).toBe('boots');
+        expect(container.querySelector('[data-slot="status-badge"]')?.textContent).toBe('Disabled');
     });
 });
