@@ -38,7 +38,7 @@ export const orderConfirmationHandler = new EmailEventListener('order-confirmati
     .loadData(async ({ event, injector }) => {
         const entityHydrator = injector.get(EntityHydrator);
         await entityHydrator.hydrate(event.ctx, event.order, {
-            relations: ['lines.featuredAsset', 'shippingLines.shippingMethod'],
+            relations: ['lines.featuredAsset', 'shippingLines.shippingMethod', 'surcharges'],
         });
 
         transformOrderLineAssetUrls(event.ctx, event.order, injector);
