@@ -20,6 +20,7 @@ import { isGraphQlErrorResult, JustErrorResults } from '../../../common/error/er
 import { EntityNotFoundError, InternalServerError, UserInputError } from '../../../common/error/errors';
 import {
     CancelActiveOrderError,
+    CancellationWouldIncreaseTotalError,
     CouponCodeExpiredError,
     CouponCodeInvalidError,
     CouponCodeLimitError,
@@ -70,7 +71,8 @@ import { PromotionService } from '../../services/promotion.service';
 import { StockLevelReadOptions, StockLevelService } from '../../services/stock-level.service';
 import { StockMovementService } from '../../services/stock-movement.service';
 import { CustomFieldRelationService } from '../custom-field-relation/custom-field-relation.service';
-import { cancellationPricingRun, OrderPricingRunner } from '../order-pricing/order-pricing-runner';
+import { storeOrderPriceSnapshot } from '../order-pricing/order-price-snapshot';
+import { OrderPricingRunner } from '../order-pricing/order-pricing-runner';
 import {
     SelectedShippingLine,
     ShippingCalculator,
@@ -85,8 +87,6 @@ import { getOrdersFromLines, orderLinesAreAllCancelled } from '../utils/order-ut
 import { patchEntity } from '../utils/patch-entity';
 import { saveSurchargePrices } from '../utils/save-surcharge-prices';
 import { OrderLinePriceEntry, setOrderLinePrices } from '../utils/set-order-line-price';
-
-import { addShippingCancellationAdjustment } from './add-shipping-cancellation-adjustment';
 
 /**
  * @description
@@ -318,8 +318,17 @@ export class OrderModifier {
         if (order.active) {
             return new CancelActiveOrderError({ orderState: order.state });
         }
+        // The promotions are loaded because the stored snapshot keeps them, and the earlier
+        // cancellations because the cancelled units are valued from what was paid
         const fullOrder = await this.connection.getEntityOrThrow(ctx, Order, order.id, {
-            relations: ['lines'],
+            relations: [
+                'lines',
+                'lines.cancellationLines',
+                'surcharges',
+                'shippingLines',
+                'shippingLines.shippingMethod',
+                'promotions',
+            ],
         });
 
         const allocatedLines: OrderLineInput[] = [];
@@ -378,6 +387,17 @@ export class OrderModifier {
                 });
             }
         }
+        // Priced before anything is written: a refused cancellation stores nothing, not even
+        // its stock movements
+        const pricing = await this.orderPricingRunner.priceCancellation(ctx, fullOrder, {
+            cancelled: lineInputs
+                .filter(line => 0 < line.quantity)
+                .map(({ orderLineId, quantity }) => ({ orderLineId, quantity })),
+            cancelShipping: input.cancelShipping === true,
+        });
+        if ('increase' in pricing) {
+            return new CancellationWouldIncreaseTotalError(pricing.increase);
+        }
         // Cancellations and releases touch different sets of variants, so lock their union once,
         // in the shared order, rather than letting each call lock its own set. Untracked variants
         // are locked too: what these movements change follows the tracked state recorded on the
@@ -391,59 +411,48 @@ export class OrderModifier {
         );
         await this.stockMovementService.createCancellationsForOrderLines(ctx, fulfilledLines);
         await this.stockMovementService.createReleasesForOrderLines(ctx, allocatedLines);
-        const cancelled: Array<{ orderLineId: ID; quantity: number; price: number; priceWithTax: number }> =
-            [];
+
         for (const line of lineInputs) {
             const orderLine = fullOrder.lines.find(l => idsAreEqual(l.id, line.orderLineId));
             if (orderLine) {
-                cancelled.push({
-                    orderLineId: orderLine.id,
-                    quantity: line.quantity,
-                    price: orderLine.proratedLinePrice,
-                    priceWithTax: orderLine.proratedLinePriceWithTax,
-                });
+                orderLine.quantity -= line.quantity;
             }
         }
-
-        // The promotions are loaded because pricing keeps them: a save without them would drop them
-        const orderWithLines = await this.connection.getEntityOrThrow(ctx, Order, order.id, {
-            relations: ['lines', 'surcharges', 'shippingLines', 'shippingLines.shippingMethod', 'promotions'],
-        });
-        for (const line of lineInputs) {
-            const orderLine = orderWithLines.lines.find(l => idsAreEqual(l.id, line.orderLineId));
-            // The stored adjustments are totals for the line's quantity, so they are rescaled to the
-            // remaining units
-            orderLine?.setQuantityRescalingAdjustments(orderLine.quantity - line.quantity);
-        }
-        if (input.cancelShipping === true) {
-            orderWithLines.shippingLines.forEach(addShippingCancellationAdjustment);
-        }
-        // Price the Order again after the cancellation. The promotions, the shipping and the paid tax
-        // rates are kept: only the quantities changed.
-        await this.orderPricingRunner.priceAndStore(ctx, orderWithLines, cancellationPricingRun());
+        storeOrderPriceSnapshot(fullOrder, fullOrder, pricing.snapshot);
+        // The promotions are left out: a cancellation doesn't change them
         await this.connection
             .getRepository(ctx, Order)
-            .save(omit(orderWithLines, ['lines', 'shippingLines', 'surcharges']), { reload: false });
-        await this.connection.getRepository(ctx, OrderLine).save(orderWithLines.lines, { reload: false });
+            .save(omit(fullOrder, ['lines', 'shippingLines', 'surcharges', 'promotions']), {
+                reload: false,
+            });
+        await this.connection.getRepository(ctx, OrderLine).save(
+            fullOrder.lines.map(line => omit(line, ['cancellationLines'])),
+            { reload: false },
+        );
         await this.connection
             .getRepository(ctx, ShippingLine)
-            .save(orderWithLines.shippingLines, { reload: false });
-        await saveSurchargePrices(ctx, this.connection, orderWithLines.surcharges);
-        for (const { orderLineId, quantity, price, priceWithTax } of cancelled) {
-            const orderLine = orderWithLines.lines.find(l => idsAreEqual(l.id, orderLineId));
+            .save(fullOrder.shippingLines, { reload: false });
+        await saveSurchargePrices(ctx, this.connection, fullOrder.surcharges);
+        for (const line of lineInputs) {
+            const orderLine = fullOrder.lines.find(l => idsAreEqual(l.id, line.orderLineId));
             if (!orderLine) {
                 continue;
             }
-            if (quantity > 0) {
-                // Records what the cancelled units were worth: the stored value before the
-                // cancellation minus the one after, so that their refund does not change if the
-                // remaining units are repriced later.
+            const value = pricing.values.find(v => idsAreEqual(v.orderLineId, orderLine.id));
+            if (value) {
+                // The value of the cancelled units: the line before the cancellation minus the
+                // line after it. Refunds of these units read it.
                 await this.connection.getRepository(ctx, CancellationLine).save(
                     new CancellationLine({
-                        orderLineId,
-                        quantity,
-                        price: price - orderLine.proratedLinePrice,
-                        priceWithTax: priceWithTax - orderLine.proratedLinePriceWithTax,
+                        orderLineId: orderLine.id,
+                        quantity: value.quantity,
+                        price: value.price,
+                        priceWithTax: value.priceWithTax,
+                        linePrice: value.linePrice,
+                        linePriceWithTax: value.linePriceWithTax,
+                        adjustments: value.adjustments,
+                        charges: value.charges,
+                        taxLines: value.taxLines,
                     }),
                 );
             }
@@ -461,7 +470,7 @@ export class OrderModifier {
             },
         });
 
-        return orderLinesAreAllCancelled(orderWithLines);
+        return orderLinesAreAllCancelled(fullOrder);
     }
 
     async modifyOrder(
@@ -595,10 +604,19 @@ export class OrderModifier {
                             quantity: initialLineQuantity - quantity,
                         },
                     ];
-                    await this.cancelOrderByOrderLines(ctx, { orderId: order.id }, cancelLinesInput);
-                    // cancelOrderByOrderLines() rescales every stored adjustment, but on its
-                    // own copy of the line. This copy is saved below, so it must be rescaled too:
-                    // frozen Promotions do not recompute them.
+                    const cancelResult = await this.cancelOrderByOrderLines(
+                        ctx,
+                        { orderId: order.id },
+                        cancelLinesInput,
+                    );
+                    if (isGraphQlErrorResult(cancelResult)) {
+                        // The modification's transaction is rolled back
+                        throw new InternalServerError(cancelResult.message);
+                    }
+                    // cancelOrderByOrderLines() stores the reduced line on its own copy of the
+                    // line. This copy is saved below, so its adjustments are rescaled too: frozen
+                    // Promotions do not recompute them.
+                    // OSS-1821: stays until modifications keep the reduced lines' paid values
                     orderLine.setQuantityRescalingAdjustments(quantity);
                 } else {
                     await this.updateOrderLineQuantity(ctx, orderLine, quantity, order);

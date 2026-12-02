@@ -110,8 +110,8 @@ export function lineWithTaxBasis(line: OrderLinePricingInput, amount: number, wi
 /**
  * The quantity that `adjustment.amount` (a line total) should be divided by to get a correct
  * per-unit share. A stored adjustment is a total for the line's current quantity, and a
- * cancellation rescales it (see `OrderLine.setQuantityRescalingAdjustments()`), so the basis is
- * the current `quantity`.
+ * cancellation removes the share of the cancelled units, so the basis is the current
+ * `quantity`.
  *
  * v3 stored the `DISTRIBUTED_ORDER_PROMOTION` and `OTHER` adjustments of a line for its placed
  * quantity and divided them on read (#5127). `v3PlacedQuantityBasis` reads such rows: item

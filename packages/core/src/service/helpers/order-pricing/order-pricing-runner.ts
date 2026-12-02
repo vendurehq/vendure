@@ -54,21 +54,6 @@ export interface OrderPricingRun {
 
 /**
  * @description
- * The run that prices an Order again after some of its units were cancelled: only the quantities
- * changed, so the line prices, the promotions, the shipping and the paid tax rates are kept.
- */
-export function cancellationPricingRun(): OrderPricingRun {
-    return {
-        changedLineIds: [],
-        priceLines: false,
-        reason: 'recalculation',
-        options: { freezePromotions: true, recalculateShipping: false },
-        promotions: [],
-    };
-}
-
-/**
- * @description
  * The outcome of a pricing run. The snapshot has passed the invariant checks.
  */
 export interface OrderPricingRunResult {
@@ -300,19 +285,24 @@ function requestCancellationCache(
  * cancellation itself.
  */
 function cancellationCacheKey(order: Order, run: OrderCancellationRun): string {
-    const { promotions, ...stored } = readStoredPriceResult(order);
+    const { promotions, lines, shippingLines, surcharges, ...stored } = readStoredPriceResult(order);
+    const byId = <T>(items: T[], id: (item: T) => unknown) =>
+        [...items].sort((a, b) => String(id(a)).localeCompare(String(id(b))));
     return createHash('sha256')
         .update(
             JSON.stringify({
                 order: String(order.id),
                 stored,
-                promotions: promotions.map(p => String(p.id)),
-                lines: (order.lines ?? []).map(line => [
+                lines: byId(lines, l => l.orderLineId),
+                shippingLines: byId(shippingLines, l => l.shippingLineId),
+                surcharges: byId(surcharges, l => l.surchargeId),
+                promotions: promotions.map(p => String(p.id)).sort(),
+                quantities: byId(order.lines ?? [], l => l.id).map(line => [
                     String(line.id),
                     line.quantity,
-                    (line.cancellationLines ?? []).map(row => String(row.id)),
+                    (line.cancellationLines ?? []).map(row => String(row.id)).sort(),
                 ]),
-                surcharges: (order.surcharges ?? []).map(surcharge => surcharge.source ?? null),
+                sources: byId(order.surcharges ?? [], s => s.id).map(s => s.source ?? null),
                 cancelled: [...run.cancelled]
                     .map(c => [String(c.orderLineId), c.quantity] as const)
                     .sort((a, b) => a[0].localeCompare(b[0]) || a[1] - b[1]),

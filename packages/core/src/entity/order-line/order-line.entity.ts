@@ -431,8 +431,8 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
      * @description
      * Sets this line's quantity to `newQuantity`, rescaling its adjustments (the net `amount` and
      * the gross `amountWithTax`) to match: each stored adjustment is a total for the current
-     * quantity. Used where units are cancelled (see `OrderModifier.cancelOrderByOrderLines()`),
-     * before the Order is priced again with its promotions frozen.
+     * quantity. Used where an order modification lowers a line's quantity, before the Order is
+     * priced again with its promotions frozen.
      *
      * A `newQuantity` of 0 sets the quantity but leaves the adjustments untouched, so that the
      * record of the discount that had applied is kept for plugins and accounting exports.

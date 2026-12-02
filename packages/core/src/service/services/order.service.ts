@@ -64,6 +64,7 @@ import {
     UserInputError,
 } from '../../common/error/errors';
 import {
+    CancellationWouldIncreaseTotalError,
     CancelPaymentError,
     EmptyOrderLineSelectionError,
     FulfillmentStateTransitionError,
@@ -132,9 +133,9 @@ import { FulfillmentState } from '../helpers/fulfillment-state-machine/fulfillme
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { ApplyPriceAdjustmentsOptions } from '../helpers/order-calculator/order-calculator';
 import { OrderMerger } from '../helpers/order-merger/order-merger';
-import { addShippingCancellationAdjustment } from '../helpers/order-modifier/add-shipping-cancellation-adjustment';
 import { OrderModifier } from '../helpers/order-modifier/order-modifier';
-import { cancellationPricingRun, OrderPricingRunner } from '../helpers/order-pricing/order-pricing-runner';
+import { storeOrderPriceSnapshot } from '../helpers/order-pricing/order-price-snapshot';
+import { OrderPricingRunner } from '../helpers/order-pricing/order-pricing-runner';
 import { OrderState } from '../helpers/order-state-machine/order-state';
 import { OrderStateMachine } from '../helpers/order-state-machine/order-state-machine';
 import { PaymentState } from '../helpers/payment-state-machine/payment-state';
@@ -206,6 +207,7 @@ const READ_COMMITTED_LOCK: LockRowOptions = { requireReadCommitted: true };
  */
 const CANCELLATION_ORDER_RELATIONS: RelationPaths<Order> = [
     'lines',
+    'lines.cancellationLines',
     'lines.productVariant',
     'shippingLines',
     'surcharges',
@@ -2097,7 +2099,12 @@ export class OrderService implements OnApplicationBootstrap {
     private async checkCancelledTransition(
         ctx: RequestContext,
         input: CancelOrderInput,
-    ): Promise<AllowedCancelledTransition | OrderStateTransitionError | undefined> {
+    ): Promise<
+        | AllowedCancelledTransition
+        | OrderStateTransitionError
+        | CancellationWouldIncreaseTotalError
+        | undefined
+    > {
         const order = await this.getOrderOrThrow(ctx, input.orderId, CANCELLATION_ORDER_RELATIONS);
         if (order.active) {
             if (input.lines != null) {
@@ -2117,19 +2124,33 @@ export class OrderService implements OnApplicationBootstrap {
             if (!inputIsValid) {
                 return;
             }
-            // Mirrors the line, shipping and totals updates made by cancelOrderByOrderLines.
-            for (const lineInput of lineInputs) {
-                const line = order.lines.find(l => idsAreEqual(l.id, lineInput.orderLineId));
-                line?.setQuantityRescalingAdjustments(line.quantity - lineInput.quantity);
-            }
-            if (!order.lines.every(line => line.quantity === 0)) {
+            const cancelsEveryUnit = order.lines.every(
+                line =>
+                    line.quantity ===
+                    summate(
+                        lineInputs.filter(lineInput => idsAreEqual(lineInput.orderLineId, line.id)),
+                        'quantity',
+                    ),
+            );
+            if (!cancelsEveryUnit) {
                 // A partial cancellation does not transition the Order.
                 return;
             }
-            if (input.cancelShipping === true) {
-                order.shippingLines.forEach(addShippingCancellationAdjustment);
+            // Mirrors the line, shipping and totals updates made by cancelOrderByOrderLines, which
+            // gets the same priced cancellation from the request cache.
+            const pricing = await this.orderPricingRunner.priceCancellation(ctx, order, {
+                cancelled: lineInputs
+                    .filter(lineInput => 0 < lineInput.quantity)
+                    .map(({ orderLineId, quantity }) => ({ orderLineId, quantity })),
+                cancelShipping: input.cancelShipping === true,
+            });
+            if ('increase' in pricing) {
+                return new CancellationWouldIncreaseTotalError(pricing.increase);
             }
-            await this.orderPricingRunner.priceAndStore(ctx, order, cancellationPricingRun());
+            for (const line of order.lines) {
+                line.quantity = 0;
+            }
+            storeOrderPriceSnapshot(order, order, pricing.snapshot);
         }
         order.payments = await this.getOrderPayments(ctx, order.id);
         const fromState = order.state;
