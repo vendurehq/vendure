@@ -18,6 +18,7 @@ import { PageContext } from './page-provider.js';
 
 const useIsMobileMock = vi.hoisted(() => vi.fn(() => false));
 const hasPermissionsMock = vi.hoisted(() => vi.fn((_perms: string[]) => true));
+const permissionsMock = vi.hoisted(() => ({ loaded: true }));
 
 vi.mock('@/vdb/components/shared/navigation-confirmation.js', () => ({
     NavigationConfirmation: () => null,
@@ -30,6 +31,7 @@ vi.mock('@/vdb/hooks/use-mobile.js', () => ({
 vi.mock('@/vdb/hooks/use-permissions.js', () => ({
     usePermissions: () => ({
         hasPermissions: hasPermissionsMock,
+        permissionsLoaded: permissionsMock.loaded,
     }),
 }));
 
@@ -486,6 +488,30 @@ describe('PageLayout', () => {
         expect(withEntity.match(/data-testid="action-bar-dropdown-trigger"/g)).toHaveLength(1);
         expect(withEntity).toContain('aria-label="More actions"');
         expect(withEntity).not.toContain('entity-info-trigger');
+    });
+
+    // Without it, the buttons before the ⋯ menu move when the permissions load.
+    it('holds the place of the ⋯ menu until the permissions load', () => {
+        registerDashboardActionBarItem({
+            id: 'rebuild',
+            pageId: 'product-list',
+            type: 'dropdown',
+            requiresPermission: 'UpdateCatalog',
+            component: () => null,
+        });
+        const holdsPlace = (markup: string) => /<span[^>]*\binvisible\b[^>]*inert/.test(markup);
+        hasPermissionsMock.mockReturnValue(false);
+
+        permissionsMock.loaded = false;
+        const loading = renderActionBar(undefined, { pageId: 'product-list' });
+        const loadingWithoutItems = renderActionBar(undefined, { pageId: 'customer-list' });
+        permissionsMock.loaded = true;
+        const denied = renderActionBar(undefined, { pageId: 'product-list' });
+
+        expect(holdsPlace(loading)).toBe(true);
+        expect(loading).not.toContain('action-bar-dropdown-trigger');
+        expect(holdsPlace(loadingWithoutItems)).toBe(false);
+        expect(holdsPlace(denied)).toBe(false);
     });
 });
 

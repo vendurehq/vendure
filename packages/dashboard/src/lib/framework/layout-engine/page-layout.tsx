@@ -814,7 +814,7 @@ function PageActionBarMenu({
     items,
     page,
 }: Readonly<{ items: DashboardActionBarItem[]; page: PageContextValue }>) {
-    const { hasPermissions } = usePermissions();
+    const { hasPermissions, permissionsLoaded } = usePermissions();
     const { formatDate } = useLocalFormat();
     const { t } = useLingui();
     // Filter by permission up front so an under-permissioned user never sees an
@@ -827,7 +827,17 @@ function PageActionBarMenu({
     const hasEntityInfo = !!entity?.id;
 
     if (visibleItems.length === 0 && !hasEntityInfo) {
-        return null;
+        if (permissionsLoaded || items.length === 0) {
+            return null;
+        }
+        // Until the permissions load, the button holds its place, as an ActionBarItem does.
+        return (
+            <span className="contents invisible" aria-hidden inert>
+                <Button variant="ghost" size="icon">
+                    <MoreHorizontalIcon />
+                </Button>
+            </span>
+        );
     }
 
     return (
