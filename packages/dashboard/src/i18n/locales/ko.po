@@ -202,7 +202,7 @@ msgstr "모바일 사이드바를 표시합니다."
 
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Row actions"
-msgstr ""
+msgstr "행 작업"
 
 #: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
@@ -4571,7 +4571,7 @@ msgstr ""
 #: src/lib/framework/layout-engine/page-layout.tsx
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "More actions"
-msgstr ""
+msgstr "더 많은 작업"
 
 #: src/lib/components/data-table/data-table-bulk-action-item.tsx
 msgid "Confirm action"
@@ -4651,7 +4651,7 @@ msgstr "시/도"
 #. placeholder {0}: row.original.id
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Actions for job {0}"
-msgstr ""
+msgstr "작업 {0}에 대한 작업"
 
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 msgid "Failed to update option group"
@@ -6799,7 +6799,7 @@ msgstr "재고 위치 삭제"
 
 #: src/lib/components/layout/nav-user.tsx
 msgid "Setup"
-msgstr ""
+msgstr "초기 설정"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is greater than or equal to"
@@ -6919,7 +6919,7 @@ msgstr "수정 취소"
 #. placeholder {0}: asset.name
 #: src/lib/components/shared/entity-assets.tsx
 msgid "Actions for {0}"
-msgstr ""
+msgstr "{0} 작업"
 
 #: src/lib/components/shared/rich-text-editor/link-dialog.tsx
 #~ msgid "Same window"
@@ -8202,7 +8202,7 @@ msgstr "사용 가능한 작업이 없습니다"
 #: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/shared/channel-colors-dialog.tsx
 msgid "Customize channel colors"
-msgstr ""
+msgstr "채널 색상 사용자 지정"
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 msgid "Failed to remove {selectionLength} {entityType} from channel: {onErrorMessage}"
@@ -8926,7 +8926,7 @@ msgstr ""
 
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Actions for {rowLabel}"
-msgstr ""
+msgstr "{rowLabel} 작업"
 
 #: src/lib/components/layout/nav-main.tsx
 msgid "Show {title} pages"
