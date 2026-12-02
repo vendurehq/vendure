@@ -2,7 +2,12 @@ import { log } from '@clack/prompts';
 import { ModuleResolutionKind, Project, QuoteKind, ScriptTarget } from 'ts-morph';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { checkRequestContextScopes, FLAG_PREFIX, transformSourceFile } from './channels-migration.js';
+import {
+    checkRequestContextScopes,
+    FLAG_PREFIX,
+    transformFiles,
+    transformSourceFile,
+} from './channels-migration.js';
 
 vi.mock('@clack/prompts', () => ({
     log: {
@@ -24,7 +29,7 @@ export type ID = string | number;
 export declare const DEFAULT_CHANNEL_CODE = '__default_channel__';
 export declare const DEFAULT_LANGUAGE_CODE = 'en';
 export declare class VendureEntity { id: ID }
-export declare class Zone extends VendureEntity { name: string }
+export declare class Zone extends VendureEntity { name: string; members: VendureEntity[] }
 export declare class Seller extends VendureEntity { name: string }
 export declare class Channel extends VendureEntity {
     code: string; token: string; defaultLanguageCode: string; availableLanguageCodes: string[];
@@ -71,6 +76,7 @@ export declare class VendureEvent {}
 export declare class ProductChannelEvent extends VendureEvent { channelId: ID }
 export declare class ChannelTaxCountryEvent extends VendureEvent {}
 export declare class EventBus { ofType<T>(type: new (...args: any[]) => T): { subscribe(fn: (e: T) => void): void } }
+export declare function toString(): string;
 export declare const SettingsStoreScopes: { global: any; user: any; channel: any; userAndChannel: any };
 `;
 
@@ -417,7 +423,11 @@ OwnKeys.CacheKey.ActiveTaxZone(ctx.channelId);
 `);
         expect(rewritten).toBe(0);
         expect(flagged).toBe(1);
-        expect(text).toContain('\nOwnKeys.CacheKey.ActiveTaxZone(ctx.channelId);');
+        expect(text).toContain(
+            todo(
+                'Cache key: it depends on what the cached value varies by. Likely ctx.storeId or ctx.marketId.',
+            ) + '\nOwnKeys.CacheKey.ActiveTaxZone(ctx.channelId);',
+        );
     });
 
     it('does not take a name containing "key" for a cache key', () => {
@@ -429,6 +439,18 @@ const cacheKey = 'a' + ctx.channelId;
             todo('ctx.channelId used with no recognisable intent. Likely ctx.storeId.') + '\nconst monkey',
         );
         expect(text).toContain('Cache key: it depends on what the cached value varies by');
+    });
+
+    it('does not take apiKey or Object.keys for a cache key', () => {
+        const { text } = transform(`
+declare const settings: Record<string, string>;
+const apiKey = ctx.channelId;
+const known = Object.keys(settings).includes(String(ctx.channelId));
+`);
+        expect(text).not.toContain('Cache key');
+        expect(text).toContain(
+            todo('ctx.channelId used with no recognisable intent. Likely ctx.storeId.') + '\nconst apiKey',
+        );
     });
 
     it('rewrites reads on RequestContext subclasses', () => {
@@ -716,6 +738,17 @@ const fields = [
         expect(text).toContain("Likely SettingsStoreScopes.store.\n    { name: 'a'");
         expect(text).toContain("Likely SettingsStoreScopes.userAndStore.\n    { name: 'b'");
     });
+
+    it('does not match names on Object.prototype', () => {
+        const { flagged, text } = transform(`
+import { SettingsStoreScopes, toString } from '@vendure/core';
+const a = SettingsStoreScopes.constructor;
+const b = SettingsStoreScopes.toString();
+const c = toString();
+`);
+        expect(flagged).toBe(0);
+        expect(text).not.toContain(FLAG_PREFIX);
+    });
 });
 
 // ─── scope and repeat runs ───────────────────────────────────────────
@@ -763,6 +796,15 @@ const read = [ctx.channel.pricesIncludeTax];
         expect(text).toContain("Writes ctx.channel.availableLanguageCodes: the channel's fields move");
         expect(text).toContain('\nctx.channel.availableLanguageCodes.push');
         expect(text).toContain('const read = [ctx.market.pricesIncludeTax];');
+    });
+
+    it('does not take a mutating call deeper in the chain for a channel write', () => {
+        const { text, rewritten, flagged } = transform(`
+ctx.channel.defaultTaxZone.members.sort();
+`);
+        expect(rewritten).toBe(1);
+        expect(flagged).toBe(0);
+        expect(text).toContain('\nctx.market.defaultTaxZone.members.sort();');
     });
 
     it('flags destructuring', () => {
@@ -853,11 +895,21 @@ describe('checkRequestContextScopes', () => {
         expect(checkRequestContextScopes(project, '/src')).toBe('missing');
     });
 
-    it('reports ok when RequestContext declares store and market', () => {
+    it('reports a RequestContext with store and market but without storeId and marketId', () => {
+        const partial = new Project({ useInMemoryFileSystem: true, compilerOptions: { strict: true } });
+        partial.createSourceFile(
+            '/node_modules/@vendure/core/index.d.ts',
+            'export declare class RequestContext { get store(): object; get market(): object }',
+        );
+        expect(checkRequestContextScopes(partial, '/src')).toBe('missing');
+    });
+
+    it('reports ok when RequestContext declares store, market, storeId and marketId', () => {
         const v4 = new Project({ useInMemoryFileSystem: true, compilerOptions: { strict: true } });
         v4.createSourceFile(
             '/node_modules/@vendure/core/index.d.ts',
-            'export declare class RequestContext { get store(): object | undefined; get market(): object | undefined }',
+            'export declare class RequestContext { get store(): object; get market(): object; ' +
+                'get storeId(): string; get marketId(): string }',
         );
         expect(checkRequestContextScopes(v4, '/src')).toBe('ok');
         expect(v4.getSourceFiles().map(f => f.getFilePath())).toEqual([
@@ -868,5 +920,31 @@ describe('checkRequestContextScopes', () => {
     it('reports when @vendure/core cannot be resolved', () => {
         const empty = new Project({ useInMemoryFileSystem: true });
         expect(checkRequestContextScopes(empty, '/src')).toBe('unresolved');
+    });
+});
+
+describe('transformFiles', () => {
+    it('restores a file whose transform throws and carries on with the rest', () => {
+        const broken = project.createSourceFile(
+            '/src/rollback-broken.ts',
+            PREAMBLE + 'const a = ctx.channelId;\n',
+        );
+        const fine = project.createSourceFile(
+            '/src/rollback-fine.ts',
+            PREAMBLE + 'const b = ctx.channelId;\n',
+        );
+        const original = broken.getFullText();
+        const outcomes = transformFiles([broken, fine], sourceFile => {
+            const result = transformSourceFile(sourceFile);
+            if (sourceFile === broken) {
+                throw new Error('boom');
+            }
+            return result;
+        });
+        expect(broken.getFullText()).toBe(original);
+        expect(outcomes[0].result).toBeUndefined();
+        expect((outcomes[0].error as Error).message).toBe('boom');
+        expect(outcomes[1].result?.flagged).toBe(1);
+        expect(fine.getFullText()).toContain(FLAG_PREFIX);
     });
 });

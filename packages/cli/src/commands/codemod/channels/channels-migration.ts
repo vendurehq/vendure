@@ -6,7 +6,7 @@ import { FlagCollector } from '../shared/flag-collector.js';
 import { LoadedProject, loadProject } from '../shared/load-project.js';
 
 import { findChannelExtensionPoints } from './extension-points.js';
-import { ChannelReadIntent, decideChannelRead, isRequestContextType, TextEdit } from './rules.js';
+import { ChannelReadIntent, decideChannelRead, isRequestContextType, TextEdit, unwrap } from './rules.js';
 
 export const FLAG_PREFIX = '// TODO(v4-channels):';
 
@@ -83,30 +83,26 @@ export async function channelsMigration(targetPath?: string) {
     let comments = 0;
     let filesRewritten = 0;
     let filesFlagged = 0;
-    for (const sourceFile of sourceFiles) {
+    for (const { sourceFile, result, error } of transformFiles(sourceFiles)) {
         const filePath = sourceFile.getFilePath();
-        const originalText = sourceFile.getFullText();
-        try {
-            const result = transformSourceFile(sourceFile);
-            rewritten += result.rewritten;
-            flagged += result.flagged;
-            comments += result.comments;
-            if (result.rewritten > 0) {
-                filesRewritten++;
-            }
-            if (result.flagged > 0) {
-                filesFlagged++;
-            }
-            if (result.rewritten + result.comments > 0) {
-                log.info(
-                    `Updated: ${filePath} (${result.rewritten} reads rewritten, ${result.flagged} reads flagged)`,
-                );
-            }
-        } catch (e: unknown) {
-            // Leave the file as it was rather than save a half-done transform
-            sourceFile.replaceWithText(originalText);
-            const message = e instanceof Error ? e.message : String(e);
+        if (!result) {
+            const message = error instanceof Error ? error.message : String(error);
             log.warn(`Error processing ${filePath}: ${message}. The file was left unchanged.`);
+            continue;
+        }
+        rewritten += result.rewritten;
+        flagged += result.flagged;
+        comments += result.comments;
+        if (result.rewritten > 0) {
+            filesRewritten++;
+        }
+        if (result.flagged > 0) {
+            filesFlagged++;
+        }
+        if (result.rewritten + result.comments > 0) {
+            log.info(
+                `Updated: ${filePath} (${result.rewritten} reads rewritten, ${result.flagged} reads flagged)`,
+            );
         }
     }
 
@@ -130,11 +126,36 @@ export async function channelsMigration(targetPath?: string) {
     }
 }
 
+export interface FileTransformOutcome {
+    sourceFile: SourceFile;
+    result?: ChannelsTransformResult;
+    error?: unknown;
+}
+
+/**
+ * Transforms each file. A file whose transform throws is restored to its original text, so a
+ * half-done transform is never saved.
+ */
+export function transformFiles(
+    sourceFiles: SourceFile[],
+    transform: (sourceFile: SourceFile) => ChannelsTransformResult = transformSourceFile,
+): FileTransformOutcome[] {
+    return sourceFiles.map(sourceFile => {
+        const originalText = sourceFile.getFullText();
+        try {
+            return { sourceFile, result: transform(sourceFile) };
+        } catch (error: unknown) {
+            sourceFile.replaceWithText(originalText);
+            return { sourceFile, error };
+        }
+    });
+}
+
 export type RequestContextScopeCheck = 'ok' | 'missing' | 'unresolved';
 
 /**
- * Checks that the project's `RequestContext` from `@vendure/core` declares `store` and `market`,
- * which the rewrites write. On an older core the rewritten code does not compile.
+ * Checks that the project's `RequestContext` from `@vendure/core` declares `store`, `market`,
+ * `storeId` and `marketId`, which the rewrites write. On an older core the rewritten code does not compile.
  */
 export function checkRequestContextScopes(project: Project, projectDir: string): RequestContextScopeCheck {
     const probe = project.createSourceFile(
@@ -146,24 +167,26 @@ export function checkRequestContextScopes(project: Project, projectDir: string):
         if (!isRequestContextType(type)) {
             return 'unresolved';
         }
-        return type.getProperty('store') && type.getProperty('market') ? 'ok' : 'missing';
+        return REWRITE_ACCESSORS.every(name => type.getProperty(name)) ? 'ok' : 'missing';
     } finally {
         project.removeSourceFile(probe);
     }
 }
 
+const REWRITE_ACCESSORS = ['store', 'market', 'storeId', 'marketId'];
+
 function warnIfRequestContextLacksScopes(project: Project, projectDir: string) {
     const check = checkRequestContextScopes(project, projectDir);
     if (check === 'missing') {
         log.warn(
-            'This codemod is experimental. The RequestContext of the installed @vendure/core has no `store` ' +
-                'or `market` yet, so the rewritten reads (ctx.store, ctx.market, ctx.storeId, ctx.marketId) ' +
+            'This codemod is experimental. The RequestContext of the installed @vendure/core lacks `store`, ' +
+                '`market`, `storeId` or `marketId`, so the rewritten reads (ctx.store, ctx.market, ctx.storeId, ctx.marketId) ' +
                 'will not compile until you upgrade to a version that has them.',
         );
     } else if (check === 'unresolved') {
         log.warn(
             'This codemod is experimental. Could not resolve RequestContext from @vendure/core, so it cannot ' +
-                'check that ctx.store and ctx.market exist. Only reads on a resolved RequestContext are changed.',
+                'check that ctx.store, ctx.market, ctx.storeId and ctx.marketId exist. Only reads on a resolved RequestContext are changed.',
         );
     }
 }
@@ -314,9 +337,15 @@ const ASSIGNMENT_OPERATORS = new Set([
 
 /**
  * Returns the written expression, such as `ctx.channel.pricesIncludeTax`, when the read or the
- * field chain it starts is the target of an assignment, a compound assignment, `++`/`--` or
- * `delete`. A rewrite to `ctx.market?.x = ...` would not compile, and where the value belongs
- * needs a decision.
+ * field chain it starts is written by:
+ * - an assignment or a compound assignment (`=`, `+=`, `??=`, ...)
+ * - `++` or `--`
+ * - `delete`
+ * - a destructuring assignment target
+ * - the head of a `for...of` or `for...in` loop
+ * - a mutating array method called on a direct channel field (`ctx.channel.x.push(...)`)
+ *
+ * A write is flagged, not rewritten: where the value belongs in v4 needs a decision.
  */
 function getWrittenTarget(access: PropertyAccessExpression): string | undefined {
     // Climb the field chain: ctx.channel, ctx.channel.x, ctx.channel!.x.y
@@ -332,10 +361,16 @@ function getWrittenTarget(access: PropertyAccessExpression): string | undefined 
     ) {
         target = next;
     }
-    // ctx.channel.availableLanguageCodes.push(...): the chain ends in a mutating method
+    // ctx.channel.availableLanguageCodes.push(...): a mutating method on a direct channel field.
+    // A call deeper in the chain, such as ctx.channel.defaultTaxZone.members.sort(), mutates
+    // another entity and is left to the read rule.
+    const methodReceiver = Node.isPropertyAccessExpression(target)
+        ? unwrap(target.getExpression())
+        : undefined;
     if (
         Node.isPropertyAccessExpression(target) &&
-        target !== access &&
+        Node.isPropertyAccessExpression(methodReceiver) &&
+        unwrap(methodReceiver.getExpression()) === access &&
         MUTATING_METHODS.has(target.getName()) &&
         Node.isCallExpression(target.getParent()) &&
         (target.getParent() as CallExpression).getExpression() === target

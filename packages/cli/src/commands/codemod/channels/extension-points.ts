@@ -6,37 +6,49 @@ import { isCoreSymbol } from '../shared/core-symbols.js';
  * The channel events and what replaces each one in v4. Their payloads change shape, so uses are
  * flagged, not renamed.
  */
-export const CHANNEL_EVENT_REPLACEMENTS = new Map<string, string>(
-    Object.entries({
-        ChannelEvent:
-            'ChannelEvent is replaced by StoreEvent, MarketEvent, SalesChannelEvent and CustomerPoolEvent. Likely StoreEvent.',
-        ProductChannelEvent:
-            'ProductChannelEvent is replaced by ProductStoreEvent(ctx, product, store, listed: { before, after }). Likely ProductStoreEvent.',
-        ProductVariantChannelEvent:
-            'ProductVariantChannelEvent is replaced by ListingEvent(ctx, variant, store, seller, status: { before, after }), ' +
+export const CHANNEL_EVENT_REPLACEMENTS = new Map<string, string>([
+    [
+        'ChannelEvent',
+        'ChannelEvent is replaced by StoreEvent, MarketEvent, SalesChannelEvent and CustomerPoolEvent. Likely StoreEvent.',
+    ],
+    [
+        'ProductChannelEvent',
+        'ProductChannelEvent is replaced by ProductStoreEvent(ctx, product, store, listed: { before, after }). Likely ProductStoreEvent.',
+    ],
+    [
+        'ProductVariantChannelEvent',
+        'ProductVariantChannelEvent is replaced by ListingEvent(ctx, variant, store, seller, status: { before, after }), ' +
             'which also fires for the implicit Listings of a Store that lists the whole global catalog. Likely ListingEvent.',
-        ChangeChannelEvent:
-            'ChangeChannelEvent is replaced by StoreAssignmentEvent for StoreAware entities such as StockLocation; ' +
+    ],
+    [
+        'ChangeChannelEvent',
+        'ChangeChannelEvent is replaced by StoreAssignmentEvent for StoreAware entities such as StockLocation; ' +
             'ShippingMethod changes fire a ShippingMethodEvent. Likely StoreAssignmentEvent.',
-        AssetChannelEvent:
-            'AssetChannelEvent is removed: a change of owner is an AssetEvent of type "updated". Likely AssetEvent.',
-        ChannelStockSettingsEvent: 'ChannelStockSettingsEvent is renamed. Likely StoreStockSettingsEvent.',
-        ChannelTaxCountryEvent:
-            'ChannelTaxCountryEvent is replaced by MarketTaxSettingsEvent, which covers the tax country, pricesIncludeTax ' +
+    ],
+    [
+        'AssetChannelEvent',
+        'AssetChannelEvent is removed: a change of owner is an AssetEvent of type "updated". Likely AssetEvent.',
+    ],
+    ['ChannelStockSettingsEvent', 'ChannelStockSettingsEvent is renamed. Likely StoreStockSettingsEvent.'],
+    [
+        'ChannelTaxCountryEvent',
+        'ChannelTaxCountryEvent is replaced by MarketTaxSettingsEvent, which covers the tax country, pricesIncludeTax ' +
             'and the default tax zone. Likely MarketTaxSettingsEvent.',
-    }),
-);
+    ],
+]);
 
-export const SETTINGS_SCOPE_REPLACEMENTS = new Map<string, string>(
-    Object.entries({
-        channel:
-            'The settings store "channel" scope is replaced by "store", which throws in a global context. ' +
+export const SETTINGS_SCOPE_REPLACEMENTS = new Map<string, string>([
+    [
+        'channel',
+        'The settings store "channel" scope is replaced by "store", which throws in a global context. ' +
             'Likely SettingsStoreScopes.store.',
-        userAndChannel:
-            'The settings store "userAndChannel" scope is replaced by "userAndStore", which throws in a global context. ' +
+    ],
+    [
+        'userAndChannel',
+        'The settings store "userAndChannel" scope is replaced by "userAndStore", which throws in a global context. ' +
             'Likely SettingsStoreScopes.userAndStore.',
-    }),
-);
+    ],
+]);
 
 export interface ExtensionPointUse {
     node: Node;

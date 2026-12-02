@@ -31,19 +31,22 @@ export type ChannelReadDecision =
  * A Store has a default language; a global context, which has no Store, uses the language in
  * the config, so `defaultLanguageCode` is flagged instead when the read looks like it runs there.
  */
-export const FIELD_REWRITES = new Map<string, { target: 'store' | 'market'; field: string }>(
-    Object.entries({
-        defaultCurrencyCode: { target: 'market', field: 'currencyCode' },
-        pricesIncludeTax: { target: 'market', field: 'pricesIncludeTax' },
-        defaultTaxZone: { target: 'market', field: 'defaultTaxZone' },
-        defaultShippingZone: { target: 'market', field: 'defaultShippingZone' },
-        taxCountryCode: { target: 'market', field: 'taxCountryCode' },
-        availableLanguageCodes: { target: 'market', field: 'availableLanguageCodes' },
-        defaultLanguageCode: { target: 'store', field: 'defaultLanguageCode' },
-        trackInventory: { target: 'store', field: 'trackInventory' },
-        outOfStockThreshold: { target: 'store', field: 'outOfStockThreshold' },
-    }) as Array<[string, { target: 'store' | 'market'; field: string }]>,
-);
+export interface FieldRewrite {
+    target: 'store' | 'market';
+    field: string;
+}
+
+export const FIELD_REWRITES = new Map<string, FieldRewrite>([
+    ['defaultCurrencyCode', { target: 'market', field: 'currencyCode' }],
+    ['pricesIncludeTax', { target: 'market', field: 'pricesIncludeTax' }],
+    ['defaultTaxZone', { target: 'market', field: 'defaultTaxZone' }],
+    ['defaultShippingZone', { target: 'market', field: 'defaultShippingZone' }],
+    ['taxCountryCode', { target: 'market', field: 'taxCountryCode' }],
+    ['availableLanguageCodes', { target: 'market', field: 'availableLanguageCodes' }],
+    ['defaultLanguageCode', { target: 'store', field: 'defaultLanguageCode' }],
+    ['trackInventory', { target: 'store', field: 'trackInventory' }],
+    ['outOfStockThreshold', { target: 'store', field: 'outOfStockThreshold' }],
+]);
 
 /**
  * Core entities whose channel filter becomes a Store filter: a `ctx.channelId` that filters one
@@ -389,8 +392,9 @@ function decideChannelId(read: ReadContext, name: Node): ChannelReadDecision {
             `${Hints.storeId} if it becomes StoreAware`,
         );
     }
-    // `cacheKey`, `CacheKey.X`, `key`, but not `monkey`
-    if (/\b(cache|key)|Cache|Key\b/.test(read.calleeText + lineText)) {
+    // An identifier `key`, or one ending in `cache`/`Cache` with an optional `Key`: `cacheKey`,
+    // `CacheKey.X`, `requestCache`. Not `monkey`, `apiKey` or `Object.keys`.
+    if (/\b(?:\w*[cC]ache(?:Key)?|key)\b/.test(read.calleeText + lineText)) {
         return flag(
             'unknown',
             'Cache key: it depends on what the cached value varies by',
@@ -541,7 +545,8 @@ function entityArg(arg: Node | undefined): Pick<QueriedEntity, 'name' | 'isCore'
     return undefined;
 }
 
-function unwrap(node: Node): Node {
+/** Strips `!` and parentheses. */
+export function unwrap(node: Node): Node {
     let current = node;
     while (Node.isNonNullExpression(current) || Node.isParenthesizedExpression(current)) {
         current = current.getExpression();
