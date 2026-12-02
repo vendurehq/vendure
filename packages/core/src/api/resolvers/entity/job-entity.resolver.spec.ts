@@ -457,6 +457,50 @@ describe('JobEntityResolver', () => {
                 });
             });
 
+            // A reference from the user back to its session must not bring the session's token or
+            // the user's channelPermissions back, and is replaced where it closes.
+            it('replaces a cycle back to the session where it closes, without its credentials', async () => {
+                const ctx: any = serializedCtx();
+                ctx._session.user.channelPermissions = [{ id: 1, permissions: ['SuperAdmin'] }];
+                ctx._session.user.session = ctx._session;
+
+                const data: any = await resolver.data({ data: { payload: { ctx } } } as Job);
+
+                expect(data.payload.ctx._session).toEqual({
+                    id: 1,
+                    user: { id: 1, identifier: 'superadmin', session: '[redacted]' },
+                });
+                expect(JSON.stringify(data)).not.toContain('session-token');
+                expect(JSON.stringify(data)).not.toContain('SuperAdmin');
+            });
+
+            it('drops token and channelPermissions keys at any depth of a session', async () => {
+                const ctx: any = serializedCtx();
+                ctx._session.user.extra = { token: 'nested-token', channelPermissions: [1], kept: true };
+
+                const data: any = await resolver.data(customJob({ payload: { ctx } }));
+
+                expect(data.payload.ctx._session.user.extra).toEqual({ kept: true });
+                expect(data.payload.ctx._channel.token).toBe('channel-token');
+            });
+
+            // Job already caps the depth of its data, but a JobQueueStrategy may hand out a
+            // Job-like object, so the resolver applies its own limit too.
+            it('replaces a context nested deeper than 10 levels', async () => {
+                let nested: any = { ctx: serializedCtx() };
+                for (let i = 0; i < 10; i++) {
+                    nested = { child: nested };
+                }
+
+                const data: any = await resolver.data({ data: nested } as Job);
+
+                let atDepthTen = data;
+                for (let i = 0; i < 10; i++) {
+                    atDepthTen = atDepthTen.child;
+                }
+                expect(atDepthTen).toEqual({ ctx: '[redacted]' });
+            });
+
             it('does not mutate a nested context', async () => {
                 const job = customJob({ payload: { ctx: serializedCtx() } });
 

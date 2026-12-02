@@ -1,4 +1,3 @@
-import { omit } from '@vendure/common/lib/omit';
 import { pick } from '@vendure/common/lib/pick';
 import { isObject } from '@vendure/common/lib/shared-utils';
 
@@ -65,13 +64,12 @@ function redact(input: unknown, depth: number, ancestors: WeakSet<object>): any 
     if (MAX_DEPTH < depth || ancestors.has(source)) {
         return REDACTED_JOB_DATA_VALUE;
     }
-    // Pruning returns a new object, so the source is tracked as well, or a cycle back to a
-    // serialized context would only stop at the depth limit.
+    // Pruning returns a new object which no other value references, so only the source is
+    // tracked: a cycle back to a serialized context closes on it. Only the objects on the
+    // current path are tracked, so a value referenced from two places is still output twice,
+    // as JSON.stringify would.
     const value = pruneSerializedRequestContext(source) as object;
-    // Only the objects on the current path are tracked, so a value referenced from two
-    // places is still output twice, as JSON.stringify would.
     ancestors.add(source);
-    ancestors.add(value);
     let output: unknown;
     if (Array.isArray(value)) {
         output = value.map(item => redact(item, depth + 1, ancestors));
@@ -98,7 +96,6 @@ function redact(input: unknown, depth: number, ancestors: WeakSet<object>): any 
         output = result;
     }
     ancestors.delete(source);
-    ancestors.delete(value);
     return output;
 }
 
@@ -114,27 +111,53 @@ function hasToJSON(value: unknown): value is { toJSON: () => unknown } {
  *
  * The context keeps `_apiType`, `_languageCode`, `_isAuthorized` and `_authorizedAsOwnerOnly`.
  * `_channel` keeps `id`, `code` and `token`, because the full Channel can carry custom fields
- * which are restricted by permission or internal. `_session` loses its `token` and its user's
- * `channelPermissions`. Everything else, including the raw request which contexts serialized
- * by older versions still hold, is dropped.
+ * which are restricted by permission or internal. `_session` is copied without any `token` or
+ * `channelPermissions` key at any depth, so neither the session token nor the user's
+ * permissions come back through a reference inside the session. Everything else, including the
+ * raw request which contexts serialized by older versions still hold, is dropped.
+ *
+ * The session copy holds no object of the input: a cycle back into the context is replaced
+ * with `'[redacted]'` where it closes, and so is anything nested deeper than 10 levels.
  */
 export function pruneSerializedRequestContext(value: unknown): unknown {
     if (!isSerializedRequestContext(value)) {
         return value;
     }
     const channel = value._channel;
-    const session = value._session;
-    const user = isObject(session) ? (session as Record<string, unknown>).user : undefined;
+    const session = isObject(value._session)
+        ? (withoutSessionCredentials(value._session, 0, new WeakSet([value])) as Record<string, unknown>)
+        : undefined;
     return {
         ...pick(value, ['_apiType', '_languageCode', '_authorizedAsOwnerOnly', '_isAuthorized']),
         _channel: isObject(channel) ? pick(channel as Record<string, unknown>, ['id', 'code', 'token']) : {},
-        _session: isObject(session)
-            ? {
-                  ...omit(session as Record<string, unknown>, ['token']),
-                  user: isObject(user) ? omit(user as Record<string, unknown>, ['channelPermissions']) : {},
-              }
-            : {},
+        _session: session ? { ...session, user: session.user ?? {} } : {},
     };
+}
+
+const SESSION_CREDENTIAL_KEYS = new Set(['token', 'channelPermissions']);
+
+/**
+ * A copy of a serialized session without any `token` or `channelPermissions` key at any depth.
+ * `ancestors` holds the objects on the current path, starting with the context itself.
+ */
+function withoutSessionCredentials(input: unknown, depth: number, ancestors: WeakSet<object>): unknown {
+    const source = hasToJSON(input) ? input.toJSON() : input;
+    if (source === null || typeof source !== 'object') {
+        return source;
+    }
+    if (MAX_DEPTH < depth || ancestors.has(source)) {
+        return REDACTED_JOB_DATA_VALUE;
+    }
+    ancestors.add(source);
+    const output = Array.isArray(source)
+        ? source.map(item => withoutSessionCredentials(item, depth + 1, ancestors))
+        : Object.fromEntries(
+              Object.entries(source)
+                  .filter(([key]) => !SESSION_CREDENTIAL_KEYS.has(key))
+                  .map(([key, child]) => [key, withoutSessionCredentials(child, depth + 1, ancestors)]),
+          );
+    ancestors.delete(source);
+    return output;
 }
 
 function isSerializedRequestContext(value: unknown): value is Record<string, unknown> {
