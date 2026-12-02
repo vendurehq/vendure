@@ -828,11 +828,11 @@ interface PaidTax {
 }
 
 /**
- * The tax that an unchanged line of a placed order was paid with. With tax amounts from
- * calculateOrderTaxLines, the line keeps it while its quantity, adjustments and charges stay the
- * same. The stored tax is what the line was paid with while the line still has the value it was
- * stored with: a cancellation stores the remaining units' share, and 0 for a line with no units
- * left. A line whose quantity or price changed without being listed takes the new answer.
+ * The tax that an unlisted line of a placed order was paid with, which it keeps while its value
+ * doesn't change. Two checks decide that: `hasStoredValue()` rejects a line whose value changed
+ * before the run, such as a quantity change that the caller didn't list, and `pricedStateKey()`
+ * rejects a line whose value the run changed, such as a new promotion share. A cancellation stores
+ * the remaining units' share of the paid tax, and 0 for a line with no units left, so both keep it.
  */
 function paidTax(line: OrderLine): PaidTax | undefined {
     if (!line.taxLines.every(t => t.amount != null) || !hasStoredValue(line)) {
@@ -847,16 +847,26 @@ function paidTax(line: OrderLine): PaidTax | undefined {
     };
 }
 
-/** Whether the line's prorated value on the kept side of its price is the one it was stored with. */
+/**
+ * Whether the line's prorated value on the kept side of its price is the one it was stored with.
+ * The stored value includes the line's charges, as the snapshot defines it, so they are added to
+ * the price arithmetic, which leaves them out.
+ */
 function hasStoredValue(line: OrderLine): boolean {
     const stored = storedLineValues(line);
     if (!stored) {
         return false;
     }
     const v = orderLinePriceValues(line);
+    const charges = line.charges ?? [];
     return line.listPriceIncludesTax
-        ? v.proratedLinePriceWithTax === stored.proratedLinePriceWithTax
-        : v.proratedLinePrice === stored.proratedLinePrice;
+        ? v.proratedLinePriceWithTax + sumBy(charges, c => c.amountWithTax) ===
+              stored.proratedLinePriceWithTax
+        : v.proratedLinePrice + sumBy(charges, c => c.amount) === stored.proratedLinePrice;
+}
+
+function sumBy<T>(items: T[], value: (item: T) => number): number {
+    return items.reduce((total, item) => total + value(item), 0);
 }
 
 /** What the tax of a line depends on, apart from its rates: its quantity, its prorated value and its charges. */

@@ -258,7 +258,7 @@ A charge of a line that has its own tax, such as a deposit at a different rate, 
 
 #### Placed orders keep what was paid
 
-On a placed order, an order line keeps the tax that was paid, even if the external system would answer differently today, while it keeps the quantity, discounted value and charges it was stored with. `cancelOrder` doesn't ask the external system: it stores the remaining units' share of the paid tax, so a partially cancelled line keeps that share. In a cart, every line takes the external system's latest answer. A placed order takes the new answer instead:
+With the default `OrderPricingStrategy`, an order line of a placed order keeps the tax that was paid, even if the external system would answer differently today, while it keeps the quantity, discounted value and charges it was stored with. `cancelOrder` doesn't ask the external system: it stores the remaining units' share of the paid tax, so a partially cancelled line keeps that share. In a cart, every line takes the external system's latest answer. A placed order takes the new answer instead:
 
 - for a line that an order modification adds or changes, including one whose quantity it lowers;
 - for a line whose quantity, discounted value or charges changed since it was stored, for example by a promotion;

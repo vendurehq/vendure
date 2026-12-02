@@ -32,10 +32,11 @@ import { TaxRate } from '../../entity/tax-rate/tax-rate.entity';
  * the net plus the tax; a part priced gross keeps its gross values and its net values move. The
  * tax is spread over a line's price, discounts and charges with {@link reconcileGrossAmounts}.
  *
- * A placed Order keeps the tax that was paid on an OrderLine, even when the result differs, while
- * the line keeps the quantity, discounted value and charges it was stored with. A cancellation
- * does not call this method: it stores the remaining units' share of the paid tax, which the line
- * then keeps. A placed Order takes the result instead:
+ * With the {@link DefaultOrderPricingStrategy}, a placed Order keeps the tax that was paid on an
+ * OrderLine, even when the result differs, while the line keeps the quantity, discounted value and
+ * charges it was stored with. A cancellation does not call this method: it stores the remaining
+ * units' share of the paid tax, which the line then keeps. A placed Order takes the result
+ * instead:
  *
  * * for a line that an order modification adds or changes, including one whose quantity it
  *   lowers;
