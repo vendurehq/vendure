@@ -33,6 +33,20 @@ describe('buildScopeKeyExpression()', () => {
         }
     });
 
+    it('uses the Postgres form on Aurora Postgres', () => {
+        expect(buildScopeKeyExpression('aurora-postgres', doubleQuote, ['sellerId'])).toBe(
+            `COALESCE(CAST("sellerId" AS VARCHAR), '')`,
+        );
+    });
+
+    it('throws on databases Vendure does not support', () => {
+        for (const type of ['mssql', 'oracle', 'cockroachdb', 'capacitor'] as const) {
+            expect(() => buildScopeKeyExpression(type, doubleQuote, ['sellerId'])).toThrow(
+                `Scope key columns are not supported on the "${type}" database`,
+            );
+        }
+    });
+
     it('uses CONCAT and char on mysql and mariadb, where || is a logical OR', () => {
         for (const type of ['mysql', 'mariadb'] as const) {
             expect(buildScopeKeyExpression(type, backtick, ['storeId', 'sellerId'])).toBe(

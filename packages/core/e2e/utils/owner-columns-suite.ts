@@ -206,9 +206,11 @@ export function describeOwnerColumnsSuite(options: {
             });
 
             it('allows the item in another Store or with another Seller', async () => {
-                await saveListing('item-1', storeB, null);
-                await saveListing('item-1', storeA, sellerB);
-                expect(await dataSource.getRepository(TestListingThing).countBy({ itemCode: 'item-1' })).toBe(
+                await saveListing('item-3', storeA, null);
+                await saveListing('item-3', storeB, null);
+                await saveListing('item-3', storeA, sellerA);
+                await saveListing('item-3', storeA, sellerB);
+                expect(await dataSource.getRepository(TestListingThing).countBy({ itemCode: 'item-3' })).toBe(
                     4,
                 );
             });
@@ -216,6 +218,15 @@ export function describeOwnerColumnsSuite(options: {
             it('the Seller relation rejects a Seller which does not exist', async () => {
                 const missingId = uuid ? '00000000-0000-4000-8000-000000000098' : 99998;
                 await expect(saveListing('item-2', storeA, missingId)).rejects.toThrow(/foreign key/i);
+            });
+
+            it('the Seller relation does not delete a Seller which still has listings', async () => {
+                const sellers = dataSource.getRepository(Seller);
+                // A Seller with a listing and nothing else, so only that foreign key holds it
+                const seller = await sellers.save(new Seller({ name: 'Listing Seller' }));
+                await saveListing('item-4', storeA, seller.id);
+                await expect(sellers.delete(seller.id)).rejects.toThrow(/foreign key/i);
+                expect(await sellers.countBy({ id: seller.id })).toBe(1);
             });
         });
 
