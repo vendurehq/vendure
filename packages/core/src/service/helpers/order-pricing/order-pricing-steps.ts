@@ -169,8 +169,12 @@ export async function applyOrderPromotions(
 /**
  * Splits an order-level discount over the order lines by the weights of the
  * OrderLineDiscountDistributionStrategy, and adds each share to its line.
+ *
+ * A line takes no more discount than its prorated price. What a line can't take goes to the
+ * other lines by their weights, until the whole discount is placed or no line with a weight can
+ * take more. The sum of the shares placed is reported to `onOrderLevelDiscount`.
  */
-async function distributeOrderDiscount(
+export async function distributeOrderDiscount(
     deps: OrderPricingStepDeps,
     ctx: RequestContext,
     order: Order,
@@ -180,10 +184,16 @@ async function distributeOrderDiscount(
     const weights = await Promise.all(
         order.lines.map(async line => orderLineDiscountDistributionStrategy.getWeight(ctx, line, order)),
     );
-    const distribution = prorate(weights, adjustment.amount);
+    const shares = shareOrderDiscount(
+        deps,
+        order.lines,
+        weights,
+        adjustment.amount,
+        ctx.channel.pricesIncludeTax,
+    );
     let sharedAmount = 0;
     order.lines.forEach((line, i) => {
-        const shareOfAmount = adjustmentAmount(deps, line, distribution[i], ctx.channel.pricesIncludeTax);
+        const shareOfAmount = shares[i];
         const itemWeights = Array.from({
             length: line.quantity,
         }).map(() => line.unitPrice);
@@ -198,6 +208,74 @@ async function distributeOrderDiscount(
         });
     });
     deps.onOrderLevelDiscount?.(adjustment.adjustmentSource, sharedAmount);
+}
+
+/**
+ * Each line's share of an order-level discount, in the line's price basis. `amount` is in the
+ * Channel's basis. Each round splits what is left over the lines that can still take a discount;
+ * a line whose share would exceed its prorated price takes only that price, and leaves the round.
+ */
+function shareOrderDiscount(
+    deps: OrderPricingStepDeps,
+    lines: OrderLine[],
+    weights: number[],
+    amount: number,
+    includesTax: boolean,
+): number[] {
+    // A discount is negative, so each line's room is its prorated price as a negative amount.
+    const room = lines.map(line =>
+        Math.min(0, -(line.listPriceIncludesTax ? line.proratedLinePriceWithTax : line.proratedLinePrice)),
+    );
+    const placedInChannelBasis = lines.map(() => 0);
+    const shares = lines.map(() => 0);
+    // As in prorate(), lines that all weigh 0 share the discount equally. Otherwise a line that
+    // weighs 0 takes none of it.
+    const lineWeights = weights.every(weight => weight === 0) ? weights.map(() => 1) : weights;
+    let open = lines.map((_, i) => i).filter(i => 0 < lineWeights[i] && room[i] < 0);
+    let remaining = amount;
+    // Each round either places the rest or fills at least one line, so it ends within lines.length rounds.
+    while (remaining < 0 && open.length) {
+        const split = prorate(
+            open.map(i => lineWeights[i]),
+            remaining,
+        );
+        const filled: number[] = [];
+        open.forEach((i, k) => {
+            const inChannelBasis = placedInChannelBasis[i] + split[k];
+            const inLineBasis = adjustmentAmount(deps, lines[i], inChannelBasis, includesTax);
+            if (inLineBasis <= room[i]) {
+                // The line takes only its prorated price; the rest of its share goes to the others.
+                shares[i] = room[i];
+                placedInChannelBasis[i] = amountInChannelBasis(deps, lines[i], room[i], includesTax);
+                filled.push(i);
+            } else {
+                shares[i] = inLineBasis;
+                placedInChannelBasis[i] = inChannelBasis;
+            }
+        });
+        remaining = amount - placedInChannelBasis.reduce((total, share) => total + share, 0);
+        if (!filled.length) {
+            break;
+        }
+        open = open.filter(i => !filled.includes(i));
+    }
+    return shares;
+}
+
+/**
+ * The inverse of `adjustmentAmount`: a share in the line's price basis, in the Channel's basis.
+ */
+function amountInChannelBasis(
+    deps: OrderPricingStepDeps,
+    line: OrderLine,
+    amount: number,
+    includesTax: boolean,
+): number {
+    const converted = deps.convertEveryPromotionAmount || line.isQuoted();
+    if (!converted || includesTax === line.listPriceIncludesTax) {
+        return amount;
+    }
+    return roundMoney(includesTax ? grossPriceOf(amount, line.taxRate) : netPriceOf(amount, line.taxRate));
 }
 
 export async function applyShippingPromotions(
