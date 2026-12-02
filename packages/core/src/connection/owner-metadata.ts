@@ -1,6 +1,8 @@
-import { DataSource, EntityMetadata } from 'typeorm';
+import { ID } from '@vendure/common/lib/shared-types';
+import { DataSource, EntityManager, EntityMetadata } from 'typeorm';
 import { Query } from 'typeorm/driver/Query';
 
+import { Logger } from '../config/logger/vendure-logger';
 import {
     getOwnedEntities,
     getScopeKeyColumns,
@@ -169,19 +171,27 @@ export async function getMissingOwnerCheckQueries(
     }
     const escape = (name: string) => dataSource.driver.escape(name);
     let support: ReturnType<typeof getMysqlCheckSupport> | undefined;
-    for (const metadata of dataSource.entityMetadatas) {
+    // A single-table inheritance child shares its parent's table and checks
+    const seen = new Set<string>();
+    for (const metadata of getOwnedTableMetadatas(dataSource)) {
+        if (metadata.checks.some(check => check.expression === OWNER_CHECK_PLACEHOLDER)) {
+            throw new Error(
+                `The owner check of ${metadata.name} was not set up. Create the DataSource with ` +
+                    'initializeDataSource(), which fills in the owner check for the database.',
+            );
+        }
         // Only the owner check: other checks of the entity may be written for another database.
         // It is the check whose expression equals the one alignOwnerMetadata() wrote, rebuilt
         // here from the same column names.
-        if (!isOwnedEntity(metadata)) {
-            continue;
-        }
         const ownerCheckExpression = buildOwnerCheckExpression(
             escape,
             getDatabaseName(metadata, 'ownerStoreId'),
             getDatabaseName(metadata, 'ownerSellerId'),
         );
-        const checks = metadata.checks.filter(check => check.expression === ownerCheckExpression);
+        const checks = metadata.checks.filter(
+            check =>
+                check.expression === ownerCheckExpression && !seen.has(`${metadata.tableName}:${check.name}`),
+        );
         if (checks.length === 0) {
             continue;
         }
@@ -189,6 +199,7 @@ export async function getMissingOwnerCheckQueries(
             const [{ version }] = await dataSource.query('SELECT VERSION() AS `version`');
             support = getMysqlCheckSupport(String(version));
             if (!support.enforcesChecks) {
+                warnChecksNotEnforced(String(version));
                 return { upQueries, downQueries };
             }
         }
@@ -200,6 +211,7 @@ export async function getMissingOwnerCheckQueries(
         const existing = new Set(rows.map(row => row.name));
         const table = escape(metadata.tableName);
         for (const check of checks) {
+            seen.add(`${metadata.tableName}:${check.name}`);
             if (existing.has(check.name)) {
                 continue;
             }
@@ -214,15 +226,83 @@ export async function getMissingOwnerCheckQueries(
     return { upQueries, downQueries };
 }
 
+let warnedChecksNotEnforced = false;
+
+function warnChecksNotEnforced(version: string) {
+    if (warnedChecksNotEnforced) {
+        return;
+    }
+    warnedChecksNotEnforced = true;
+    Logger.warn(
+        `MySQL ${version} does not enforce check constraints, so the database does not stop an ` +
+            'owned entity from having both a Store and a Seller owner. MySQL enforces them from 8.0.16.',
+        'TypeORM',
+    );
+}
+
 /**
  * @description
  * Adds the owner checks which are missing on MySQL and MariaDB. Runs after schema synchronization.
+ *
+ * When two processes synchronize at once, both may try to add the same check. A failure is
+ * ignored when the check exists afterwards. Otherwise, for example when existing rows have both
+ * owners set, the error names the table and the columns.
  */
 export async function createMissingOwnerChecks(dataSource: DataSource) {
     const { upQueries } = await getMissingOwnerCheckQueries(dataSource);
     for (const query of upQueries) {
-        await dataSource.query(query.query);
+        try {
+            await dataSource.query(query.query);
+        } catch (e: any) {
+            const stillMissing = (await getMissingOwnerCheckQueries(dataSource)).upQueries.some(
+                q => q.query === query.query,
+            );
+            if (stillMissing) {
+                throw new Error(
+                    `Could not add the owner check (${query.query}): ${String(e?.message ?? e)}. ` +
+                        'Rows which have both ownerStoreId and ownerSellerId set must be corrected first.',
+                );
+            }
+        }
     }
+}
+
+/**
+ * @description
+ * Returns the names of the tables of {@link Owned} entities with at least one row owned by the
+ * given Store or Seller. A Store or Seller which still owns rows cannot be deleted, because the
+ * owner foreign keys use NO ACTION.
+ *
+ * @internal
+ */
+export async function findTablesOwnedBy(
+    manager: EntityManager,
+    owner: { kind: 'store'; storeId: ID } | { kind: 'seller'; sellerId: ID },
+): Promise<string[]> {
+    const [property, id] =
+        owner.kind === 'store' ? ['ownerStoreId', owner.storeId] : ['ownerSellerId', owner.sellerId];
+    const tables: string[] = [];
+    for (const metadata of getOwnedTableMetadatas(manager.connection)) {
+        const owned = await manager
+            .createQueryBuilder(metadata.target, 'owned')
+            .where(`owned.${property} = :id`, { id })
+            .getExists();
+        if (owned) {
+            tables.push(metadata.tableName);
+        }
+    }
+    return tables;
+}
+
+/**
+ * The metadata of each table of an owned entity: views and single-table inheritance children,
+ * which share their parent's table, are left out.
+ */
+function getOwnedTableMetadatas(dataSource: DataSource): EntityMetadata[] {
+    return dataSource.entityMetadatas.filter(
+        metadata =>
+            isOwnedEntity(metadata) && metadata.tableType !== 'entity-child' && metadata.tableType !== 'view',
+    );
 }
 
 function isOwnedEntity(metadata: EntityMetadata): boolean {

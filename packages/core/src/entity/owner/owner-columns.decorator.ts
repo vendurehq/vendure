@@ -34,7 +34,9 @@ import { OWNER_CHECK_PLACEHOLDER, registerOwnedEntity } from './owner-registry';
  * owner's entities into global ones.
  *
  * TypeORM does not create check constraints on MySQL and MariaDB, so Vendure adds the owner
- * check there itself, both on schema synchronization and in generated migrations.
+ * check there itself, both on schema synchronization and in generated migrations. MySQL enforces
+ * check constraints from 8.0.16 and MariaDB from 10.2.1. On older versions Vendure adds no check
+ * and logs a warning, so the database does not stop an entity from having both owners.
  *
  * @docsCategory entities
  * @since 4.0.0

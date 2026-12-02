@@ -153,9 +153,12 @@ export async function runMigrations(
 
 /**
  * The schema changes TypeORM's schema builder finds, plus the owner checks which TypeORM does not
- * create on MySQL and MariaDB (see `getMissingOwnerCheckQueries()`).
+ * create on MySQL and MariaDB (see `getMissingOwnerCheckQueries()`). These are the queries
+ * `generateMigration()` writes.
+ *
+ * @internal
  */
-async function logSchemaChanges(connection: DataSource): Promise<SqlInMemory> {
+export async function logSchemaChanges(connection: DataSource): Promise<SqlInMemory> {
     const sqlInMemory = await connection.driver.createSchemaBuilder().log();
     const ownerChecks = await getMissingOwnerCheckQueries(connection);
     sqlInMemory.upQueries.push(...ownerChecks.upQueries);

@@ -517,7 +517,19 @@ export class TransactionalConnection {
         options: GetEntityOrThrowOptions = {},
     ): Promise<T> {
         let entity: T | undefined;
-        if (options.channelId != null) {
+        if (options.owners) {
+            if (options.channelId != null) {
+                throw new Error('getEntityOrThrow() takes either owners or channelId, not both');
+            }
+            const { owners, ...optionsWithoutOwners } = options;
+            entity = await this.findOneOwnedBy(
+                ctx,
+                entityType as Type<T & Owned>,
+                id,
+                owners,
+                optionsWithoutOwners,
+            );
+        } else if (options.channelId != null) {
             const { channelId, ...optionsWithoutChannelId } = options;
             entity = await this.findOneInChannel(
                 ctx,
@@ -562,7 +574,7 @@ export class TransactionalConnection {
         options: VendureFindOneOptions<T> = {},
     ) {
         const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
-        this.setChannelQueryFindOptions(qb, entity, options);
+        this.setScopedQueryFindOptions(qb, entity, options);
 
         qb.leftJoin('entity.channels', '__channel')
             .andWhere('entity.id = :id', { id })
@@ -589,7 +601,7 @@ export class TransactionalConnection {
         options: VendureFindManyOptions<T> = {},
     ): Promise<T[]> {
         const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
-        this.setChannelQueryFindOptions(qb, entity, options);
+        this.setScopedQueryFindOptions(qb, entity, options);
         qb.innerJoin('entity.channels', '__channel', '__channel.id = :__findInChannelId', {
             __findInChannelId: channelId,
         });
@@ -615,7 +627,7 @@ export class TransactionalConnection {
         }
 
         const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
-        this.setChannelQueryFindOptions(qb, entity, options);
+        this.setScopedQueryFindOptions(qb, entity, options);
 
         qb.leftJoin('entity.channels', 'channel')
             .andWhere('entity.id IN (:...ids)', { ids })
@@ -640,7 +652,7 @@ export class TransactionalConnection {
         options: VendureFindOneOptions<T> = {},
     ): Promise<T | undefined> {
         const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
-        this.setChannelQueryFindOptions(qb, entity, options);
+        this.setScopedQueryFindOptions(qb, entity, options);
         qb.andWhere('entity.id = :id', { id });
         applyOwnerFilter(qb, owners, 'entity');
         return qb.getOne().then(result => result ?? undefined);
@@ -660,7 +672,7 @@ export class TransactionalConnection {
         options: VendureFindManyOptions<T> = {},
     ): Promise<T[]> {
         const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
-        this.setChannelQueryFindOptions(qb, entity, options);
+        this.setScopedQueryFindOptions(qb, entity, options);
         applyOwnerFilter(qb, owners, 'entity');
         return qb.getMany();
     }
@@ -670,7 +682,7 @@ export class TransactionalConnection {
      * joined separately, so that they are not joined twice, and the other relations are loaded with
      * separate queries (`relationLoadStrategy: 'query'`) for performance.
      */
-    private setChannelQueryFindOptions<T extends ObjectLiteral>(
+    private setScopedQueryFindOptions<T extends ObjectLiteral>(
         qb: SelectQueryBuilder<T>,
         entity: Type<T>,
         options: VendureFindManyOptions<T>,

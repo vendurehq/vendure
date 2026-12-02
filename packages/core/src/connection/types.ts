@@ -62,6 +62,20 @@ export interface GetEntityOrThrowOptions<T = any> extends VendureFindOneOptions<
     channelId?: ID;
     /**
      * @description
+     * Limits the result to an {@link Owned} entity with one of the given owners, as
+     * {@link TransactionalConnection}`.findOneOwnedBy()` does. An empty array finds nothing, so
+     * the entity is reported as not found. Only use it with entities declared with
+     * {@link OwnerColumns}, and not together with `channelId`.
+     *
+     * Owner scoping is opt-in for each call: the owners are not derived from the active
+     * RequestContext here. Deriving them from the scope of the active user's role belongs with
+     * the permission checks, not with this data-access method.
+     *
+     * @since 4.0.0
+     */
+    owners?: readonly EntityOwner[];
+    /**
+     * @description
      * If set to a positive integer, it will retry getting the entity in case it is initially not
      * found.
      *

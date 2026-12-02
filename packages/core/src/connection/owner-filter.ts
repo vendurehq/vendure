@@ -9,7 +9,7 @@ import { EntityOwner } from './types';
  * match nothing. The column references use the entity's property names, which the query builder
  * resolves to the database names.
  *
- * Exported for testing.
+ * @internal
  */
 export function buildOwnerCondition(
     alias: string,
