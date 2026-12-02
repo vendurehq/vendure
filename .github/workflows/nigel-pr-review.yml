@@ -208,9 +208,6 @@ jobs:
         if: steps.eligibility.outputs.should-review == 'true'
         id: nigel
         timeout-minutes: 17
-        env:
-          # Strips Claude credentials from the environment of any subprocess Claude Code starts.
-          CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1'
         # The action installs its own pinned Claude Code version.
         uses: anthropics/claude-code-action@9ca9355b36297178e28d37c799d1c9c8a28e6507 # main (untagged), Claude Code 2.1.280
         with:
