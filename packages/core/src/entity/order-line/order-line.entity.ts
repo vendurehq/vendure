@@ -476,10 +476,12 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
 
     /**
      * @description
-     * The unit price that a promotion should discount, in the requested tax basis. For a line priced
-     * by `OrderItemPriceCalculationStrategy.calculateLinePrices` this is the quote divided by its
-     * quantity, before rounding, so a percentage discount matches the quoted line total. For other
-     * lines it is `unitPrice` or `unitPriceWithTax`.
+     * The unit price that a promotion should discount, in the requested tax basis: the line price
+     * divided by the quantity, before rounding. For a line priced by
+     * `OrderItemPriceCalculationStrategy.calculateLinePrices` this is the quote divided by its
+     * quantity. For other lines it is the `listPrice` converted to the requested tax basis. Since it
+     * is not rounded, a percentage discount on the unit price matches the same discount on the line
+     * total. It can differ by a fraction of a cent from `unitPrice` or `unitPriceWithTax`.
      *
      * @example
      * ```ts

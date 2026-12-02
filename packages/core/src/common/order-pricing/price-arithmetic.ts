@@ -235,7 +235,8 @@ export function orderLineUnitPriceForPromotion(line: OrderLinePricingInput, with
     if (quote) {
         return lineWithTaxBasis(line, quote.price / quote.quantity, withTax);
     }
-    return orderLinePrice(line, withTax, 1);
+    // Not rounded, so a percentage discount on the unit matches the same discount on the line.
+    return lineWithTaxBasis(line, line.listPrice, withTax);
 }
 
 export function orderLineUnitPriceChangeSinceAdded(

@@ -7,6 +7,7 @@ import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
 import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
 import { Surcharge } from '../../entity/surcharge/surcharge.entity';
+import { roundMoney } from '../round-money';
 import { StoredTaxLine } from '../tax-utils';
 
 import {
@@ -138,6 +139,20 @@ describe('price-arithmetic', () => {
         expect(values.linePrice).toBe(v3.linePrice);
     });
 
+    it('gives promotions the unrounded unit price in the other tax basis', () => {
+        // 1000 / 1.19 = 840.336..., which unitPrice rounds to 840
+        const line = new OrderLine({
+            listPrice: 1000,
+            listPriceIncludesTax: true,
+            quantity: 3,
+            adjustments: [],
+            taxLines: rateLines(19),
+        });
+        expect(orderLinePriceValues(line).unitPrice).toBe(840);
+        expect(orderLineUnitPriceForPromotion(line, false)).toBeCloseTo(1000 / 1.19, 10);
+        expect(orderLineUnitPriceForPromotion(line, true)).toBe(1000);
+    });
+
     it('matches the v3 OrderLine getters', () => {
         const fixtures = lineFixtures();
         expect(fixtures.length).toBeGreaterThan(1000);
@@ -151,7 +166,9 @@ describe('price-arithmetic', () => {
             expect(orderLineDiscounts(line), name).toEqual(v3.discounts);
             expect(orderLineTaxableTotal(line), name).toBe(v3.getTaxableLineTotal());
             for (const withTax of [false, true]) {
-                expect(orderLineUnitPriceForPromotion(line, withTax), name).toBe(
+                // v3 rounded the unit price of a line without a quote; v4 doesn't
+                const unitPrice = orderLineUnitPriceForPromotion(line, withTax);
+                expect(input.quotedLinePrice == null ? roundMoney(unitPrice) : unitPrice, name).toBe(
                     v3.getUnitPriceForPromotion(withTax),
                 );
             }
