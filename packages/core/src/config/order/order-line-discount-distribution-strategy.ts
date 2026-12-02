@@ -19,11 +19,16 @@ import { Order } from '../../entity/order/order.entity';
  * lines: it stays with those units. To find that part, `getWeight()` is called a second time for
  * the line, with `orderPlacedQuantity` set to its current `quantity`, and the difference between
  * the two weights is the cancelled units' part, up to what the cancelled units could take at the
- * line's prorated price per unit (its list price when no units are left). This second call is an
- * interim way to find that part, and may be replaced by stored cancellation data in a later
- * release. So a strategy that weights by the placed quantity
- * keeps the shares of the other lines stable, and with a weight of the current price, such as the
- * default, nothing is kept.
+ * line's prorated price per unit (its list price when no units are left). So a strategy that
+ * weights by the placed quantity keeps the shares of the other lines stable, and with a weight of
+ * the current price, such as the default, nothing is kept. This second call is an interim way to
+ * find that part, and may be replaced by stored cancellation data in a later release.
+ *
+ * A line stores its share as an amount that its price can hold once the `MoneyStrategy` has
+ * rounded it. With the default `MoneyStrategy` every whole amount can be stored. With one that
+ * rounds each unit, a line stores the largest discount up to its share that it can hold, and the
+ * cents left over are offered to the other lines in turn, until no line can store more. The discount on the order
+ * is the sum of the stored shares, so it can be a few cents smaller than the promotion's amount.
  *
  * An order-level promotion must return a discount (zero or a negative amount). A positive amount
  * isn't an adjustment: the order's prices are then rejected with an `OrderPricingValidationError`.

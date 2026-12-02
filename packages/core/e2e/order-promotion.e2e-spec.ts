@@ -1161,9 +1161,9 @@ describe('Promotions applied to Orders', () => {
             function proratedLinePrices(order: {
                 lines: Array<{ productVariant: { id: string }; proratedUnitPriceWithTax: number }>;
             }) {
-                return ['item-1000', 'item-sale-1000'].map(
+                return (['item-1000', 'item-sale-1000'] as const).map(
                     slug =>
-                        order.lines.find(l => l.productVariant.id === getVariantBySlug(slug as any).id)!
+                        order.lines.find(l => l.productVariant.id === getVariantBySlug(slug).id)!
                             .proratedUnitPriceWithTax,
                 );
             }
