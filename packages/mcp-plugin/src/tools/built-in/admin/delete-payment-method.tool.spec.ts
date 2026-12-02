@@ -4,16 +4,30 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { DeletePaymentMethodTool } from './delete-payment-method.tool';
 
+const channelIds: Record<string, number> = { [DEFAULT_CHANNEL_CODE]: 1, us: 2, eu: 3 };
+
 function tool(channelCodes: string[]) {
-    const method = { id: 4, code: 'card', name: 'Card', channels: channelCodes.map(code => ({ code })) };
+    const method = {
+        id: 4,
+        code: 'card',
+        name: 'Card',
+        channels: channelCodes.map(code => ({ id: channelIds[code], code })),
+    };
     const paymentMethodService = {
         findOne: vi.fn(() => Promise.resolve(method)),
         delete: vi.fn(() => Promise.resolve({ result: 'DELETED' })),
     };
-    return { tool: new DeletePaymentMethodTool(paymentMethodService as any), paymentMethodService };
+    const channelService = {
+        getDefaultChannel: vi.fn(() => Promise.resolve({ id: 1, code: DEFAULT_CHANNEL_CODE })),
+    };
+    return {
+        tool: new DeletePaymentMethodTool(paymentMethodService as any, channelService as any),
+        paymentMethodService,
+    };
 }
 
-const ctxIn = (code: string) => ({ channel: { code } }) as any;
+const ctxIn = (code: string) =>
+    ({ channelId: channelIds[code], channel: { id: channelIds[code], code } }) as any;
 
 describe('delete_payment_method', () => {
     it('in another channel, says it is only removed from that channel', async () => {
