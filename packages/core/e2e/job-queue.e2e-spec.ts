@@ -188,7 +188,8 @@ describe('JobQueue', () => {
         expect(result.marketId).toBe(1);
         expect(result.salesChannelId).toBe(1);
         expect(result.storeCode).toBe('__default_channel__');
-        expect(result.isGlobal).toBe(false);
+        // The job was enqueued in the default Channel, which stands for the global scope
+        expect(result.isGlobal).toBe(true);
         // The job data carries the pool id, and RequestContextService.deserialize() the full rows
         expect(result.serializedPoolId).toBe(1);
         expect(result.poolId).toBe(1);
@@ -211,7 +212,8 @@ describe('JobQueue', () => {
         expect(result.marketId).toBe(1);
         expect(result.salesChannelId).toBe(1);
         expect(result.storeCode).toBe('__default_channel__');
-        expect(result.isGlobal).toBe(false);
+        // The job was enqueued in the default Channel, which stands for the global scope
+        expect(result.isGlobal).toBe(true);
         // The scope built from the Channel has no pool; the full rows have it
         expect(result.serializedPoolId).toBeUndefined();
         expect(result.poolId).toBe(1);

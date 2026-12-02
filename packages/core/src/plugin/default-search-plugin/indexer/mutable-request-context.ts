@@ -22,7 +22,8 @@ import { Store } from '../../../entity/store/store.entity';
  * The Store, Market and SalesChannel follow the Channel: `setChannel()` takes the Channel's
  * mirror as its `scope`. Without one, the context keeps its own scope while the Channel is the
  * original one, and builds the scope from the columns of any other Channel, as the
- * RequestContext constructor does.
+ * RequestContext constructor does. Like `RequestContext.copy()`, the context is global for
+ * another Channel only if that Channel is the default Channel.
  */
 export class MutableRequestContext extends RequestContext {
     constructor(options: ConstructorParameters<typeof RequestContext>[0]) {
@@ -32,11 +33,13 @@ export class MutableRequestContext extends RequestContext {
     private mutatedScope: RequestContextScope | undefined;
 
     setChannel(channel: Channel, scope?: RequestContextScope) {
+        const sameChannel = idsAreEqual(channel.id, super.channel?.id);
         this.mutatedChannel = channel;
+        // As in copy(): a global context without a Store stays without one in its own Channel
         this.mutatedScope =
-            !scope && idsAreEqual(channel.id, super.channel?.id)
+            !scope && sameChannel
                 ? undefined
-                : RequestContext.scopeOf(channel, scope, this.isGlobalIn(channel));
+                : RequestContext.scopeOf(channel, scope, sameChannel && super.isGlobal && !super.store);
     }
 
     get channel(): Channel {
@@ -76,16 +79,11 @@ export class MutableRequestContext extends RequestContext {
         return copy;
     }
 
-    /**
-     * Like `RequestContext.copy()`, the context is global only in its own Channel, which is the
-     * default Channel.
-     */
     get isGlobal(): boolean {
-        return this.isGlobalIn(this.channel);
-    }
-
-    private isGlobalIn(channel: Channel): boolean {
-        return super.isGlobal && idsAreEqual(channel.id, super.channel?.id);
+        if (!this.mutatedChannel || idsAreEqual(this.mutatedChannel.id, super.channel?.id)) {
+            return super.isGlobal;
+        }
+        return RequestContext.isDefaultChannel(this.mutatedChannel);
     }
 
     static deserialize(ctxObject: SerializedRequestContext): MutableRequestContext {

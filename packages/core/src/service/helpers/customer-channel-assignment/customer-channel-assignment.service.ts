@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../../api/common/request-context';
+import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { Customer } from '../../../entity/customer/customer.entity';
 import { ChannelService } from '../../services/channel.service';
@@ -43,7 +43,9 @@ export class CustomerChannelAssignmentService {
         const { disableAuth, customerChannelAssignmentStrategy } = this.configService.authOptions;
 
         // The default Channel and disableAuth dev mode always assign and never consult the strategy.
-        const isGated = !disableAuth && ctx.channel.code !== DEFAULT_CHANNEL_CODE;
+        // TODO(v4-channels P5-1): every Customer is a member of the default Channel; this goes with its Customer rows when Customers move to pools
+        const defaultChannel = await this.channelService.getDefaultChannel(ctx);
+        const isGated = !disableAuth && !idsAreEqual(ctx.channelId, defaultChannel.id);
 
         if (isGated) {
             const member = await this.customerService.findOneByUserId(ctx, userId, true);

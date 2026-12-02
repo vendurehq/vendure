@@ -571,7 +571,11 @@ export class AssetService {
                     ? maybeFilePathOrCtx
                     : maybeCtx instanceof RequestContext
                       ? maybeCtx
-                      : await this.requestContextService.create({ apiType: 'admin' });
+                      : await this.requestContextService.create({
+                            apiType: 'admin',
+                            // TODO(v4-channels P1-1): the Asset is assigned to the default Channel; it gets an owner instead
+                            channelOrToken: await this.channelService.getDefaultChannel(),
+                        });
             const storedMedia = await this.storedMediaService.storeStream(ctx, stream, filename, mimetype);
             if (isGraphQlErrorResult(storedMedia)) {
                 return storedMedia;

@@ -1,8 +1,9 @@
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RequestContext, RequestContextScope } from '../../../api/common/request-context';
+import { Logger } from '../../../config/logger/vendure-logger';
 import { Channel } from '../../../entity/channel/channel.entity';
 import { CustomerPool } from '../../../entity/customer-pool/customer-pool.entity';
 import { Market } from '../../../entity/market/market.entity';
@@ -13,9 +14,10 @@ import { MutableRequestContext } from '../../../plugin/default-search-plugin/ind
 
 import { RequestContextService } from './request-context.service';
 
+// The default Channel: create() without a Channel and a request without a token use it
 const channel = new Channel({
     id: '1',
-    code: 'channel-1',
+    code: DEFAULT_CHANNEL_CODE,
     token: 'token-1',
     defaultLanguageCode: LanguageCode.en,
     defaultCurrencyCode: CurrencyCode.EUR,
@@ -45,11 +47,38 @@ function fullMirror(): Required<RequestContextScope> {
     };
 }
 
-function createService(mirror: RequestContextScope, order?: { channels: Channel[] } | null) {
+const secondChannel = new Channel({
+    id: '2',
+    code: 'second',
+    token: 'token-2',
+    defaultLanguageCode: LanguageCode.ja,
+    defaultCurrencyCode: CurrencyCode.EUR,
+    availableCurrencyCodes: [CurrencyCode.EUR],
+    pricesIncludeTax: false,
+});
+
+function secondMirror(): Required<RequestContextScope> {
+    return {
+        store: new Store({ id: '2', code: 'second', defaultLanguageCode: LanguageCode.ja }),
+        market: new Market({ id: '2', storeId: '2', code: 'second', currencyCode: CurrencyCode.EUR }),
+        salesChannel: new SalesChannel({ id: '2', storeId: '2', code: 'second', token: 'token-2' }),
+    };
+}
+
+/** `mirror` is the default Channel's, and `mirror2` that of the Channel with the id 2. */
+function createService(
+    mirror: RequestContextScope,
+    storeCount = 1,
+    mirror2: RequestContextScope = secondMirror(),
+    order?: { channels: Channel[] } | null,
+) {
     const channelService = {
+        getStoreCount: vi.fn(() => Promise.resolve(storeCount)),
         getDefaultChannel: vi.fn(() => Promise.resolve(channel)),
-        getChannelFromToken: vi.fn(() => Promise.resolve(channel)),
-        getStoreMirror: vi.fn((_ctx: unknown, _id: unknown) => Promise.resolve(mirror)),
+        getChannelFromToken: vi.fn((token: string) =>
+            Promise.resolve(token === 'token-2' ? secondChannel : channel),
+        ),
+        getStoreMirror: vi.fn((_ctx: unknown, id: string) => Promise.resolve(id === '2' ? mirror2 : mirror)),
     };
     const configService = { defaultLanguageCode: LanguageCode.fr, apiOptions: { channelTokenKey: 'vt' } };
     const orderRepository = { findOne: vi.fn(() => Promise.resolve(order ?? null)) };
@@ -71,7 +100,8 @@ describe('RequestContextService', () => {
             expect(ctx.storeId).toBe('1');
             expect(ctx.pool?.code).toBe('default');
             expect(ctx.languageCode).toBe(LanguageCode.de);
-            expect(ctx.isGlobal).toBe(false);
+            // Without a Channel the context is global, with the only Store (the single-Store rule)
+            expect(ctx.isGlobal).toBe(true);
         });
 
         it('looks the mirror up through the given context, so it sees its transaction', async () => {
@@ -89,8 +119,8 @@ describe('RequestContextService', () => {
             expect(channelService.getChannelFromToken).toHaveBeenCalledWith(callerCtx, 'token-1');
         });
 
-        it('gives a global context no scope and the config default language', async () => {
-            const { service, channelService } = createService(fullMirror());
+        it('gives a global context no scope and the config default language with several Stores', async () => {
+            const { service, channelService } = createService(fullMirror(), 2);
             const ctx = await service.create({ apiType: 'admin', isGlobal: true });
             expect(ctx.isGlobal).toBe(true);
             expect(ctx.store).toBeUndefined();
@@ -268,7 +298,7 @@ describe('RequestContextService', () => {
         }
 
         it('re-scopes to the Channel with its full rows, through the caller context', async () => {
-            const { service, channelService } = createService(sellerMirror());
+            const { service, channelService } = createService(fullMirror(), 1, sellerMirror());
             const ctx = buyerCtx();
             const result = await service.forChannel(ctx, sellerChannel);
             expect(channelService.getStoreMirror).toHaveBeenCalledWith(ctx, '2');
@@ -282,7 +312,7 @@ describe('RequestContextService', () => {
         });
 
         it('keeps the currency and language when asked', async () => {
-            const { service } = createService(sellerMirror());
+            const { service } = createService(fullMirror(), 1, sellerMirror());
             const result = await service.forChannel(buyerCtx(), sellerChannel, {
                 keepCurrencyAndLanguage: true,
             });
@@ -292,21 +322,17 @@ describe('RequestContextService', () => {
         });
 
         it('throws when the Channel has no mirror', async () => {
-            const { service } = createService({});
+            const { service } = createService(fullMirror(), 1, {});
             await expect(service.forChannel(buyerCtx(), sellerChannel)).rejects.toThrow(
                 'error.store-mirror-not-found',
             );
         });
 
-        // While Channel exists, a global context is in the default Channel
-        it('gives a global context moved to another Channel its full rows, and not global', async () => {
-            const { service, channelService } = createService(sellerMirror());
-            const ctx = buyerCtx({
-                isGlobal: true,
-                store: undefined,
-                market: undefined,
-                salesChannel: undefined,
-            });
+        // While Channel still exists, a global context is in the default Channel
+        it('gives a global context the Store of another Channel, and makes it non-global', async () => {
+            const { service, channelService } = createService(fullMirror(), 1, sellerMirror());
+            const ctx = buyerCtx();
+            expect(ctx.isGlobal).toBe(true);
             const result = await service.forChannel(ctx, sellerChannel);
             expect(channelService.getStoreMirror).toHaveBeenCalledWith(ctx, '2');
             expect(result.isGlobal).toBe(false);
@@ -315,13 +341,21 @@ describe('RequestContextService', () => {
             expect(result.pool?.code).toBe('default');
         });
 
-        it('keeps a global context without a Store global in its own Channel, and loads nothing', async () => {
-            const { service, channelService } = createService(fullMirror());
-            const ctx = buyerCtx({
+        it('keeps a global context global in the default Channel, with its Store', async () => {
+            const { service } = createService(fullMirror());
+            const result = await service.forChannel(buyerCtx(), channel);
+            expect(result.isGlobal).toBe(true);
+            expect(result.storeId).toBe('1');
+        });
+
+        it('keeps a global context without a Store global and without one, in the default Channel', async () => {
+            const { service, channelService } = createService(fullMirror(), 2);
+            const ctx = new RequestContext({
+                apiType: 'admin',
+                channel,
                 isGlobal: true,
-                store: undefined,
-                market: undefined,
-                salesChannel: undefined,
+                isAuthorized: true,
+                authorizedAsOwnerOnly: false,
             });
             const result = await service.forChannel(ctx, channel);
             expect(result.isGlobal).toBe(true);
@@ -329,8 +363,9 @@ describe('RequestContextService', () => {
             expect(channelService.getStoreMirror).not.toHaveBeenCalled();
         });
 
-        it('keeps the config default language of a global context in its own Channel', async () => {
-            const { service } = createService(fullMirror());
+        // With one Store, a global context has the Store's language (the single-Store rule)
+        it('keeps the config default language of a global context without a Store in its own Channel', async () => {
+            const { service } = createService(fullMirror(), 2);
             const ctx = await service.create({ apiType: 'admin', isGlobal: true });
             const result = await service.forChannel(ctx, channel);
             expect(result.isGlobal).toBe(true);
@@ -348,7 +383,7 @@ describe('RequestContextService', () => {
 
         // A MutableRequestContext's setChannel() must not override the Channel it is copied to
         it('re-scopes a MutableRequestContext which was switched to another Channel', async () => {
-            const { service } = createService(sellerMirror());
+            const { service } = createService(fullMirror(), 1, sellerMirror());
             const ctx = new MutableRequestContext({
                 apiType: 'admin',
                 channel,
@@ -369,6 +404,12 @@ describe('RequestContextService', () => {
         const defaultChannel = new Channel({ id: '9', code: DEFAULT_CHANNEL_CODE, token: 'default-token' });
         const seller = (id: string) => new Channel({ id, code: `seller-${id}`, token: `seller-${id}-token` });
 
+        function createOrderService(mirror: RequestContextScope, order: { channels: Channel[] } | null) {
+            const created = createService(mirror, 1, mirror, order);
+            created.channelService.getDefaultChannel.mockResolvedValue(defaultChannel);
+            return created;
+        }
+
         function ctxIn(channelForCtx: Channel) {
             return new RequestContext({
                 apiType: 'admin',
@@ -384,7 +425,7 @@ describe('RequestContextService', () => {
                 market: new Market({ id: '2', code: 'seller-2' }),
                 salesChannel: new SalesChannel({ id: '2', code: 'seller-2' }),
             };
-            const { service, channelService } = createService(sellerMirrorScope, {
+            const { service, channelService } = createOrderService(sellerMirrorScope, {
                 channels: [defaultChannel, seller('3'), seller('2')],
             });
             channelService.getChannelFromToken.mockResolvedValue(seller('2'));
@@ -398,7 +439,7 @@ describe('RequestContextService', () => {
         });
 
         it("returns the context itself when it is in the Order's Channel", async () => {
-            const { service, channelService } = createService(fullMirror(), {
+            const { service, channelService } = createOrderService(fullMirror(), {
                 channels: [defaultChannel, seller('2')],
             });
             const ctx = ctxIn(seller('2'));
@@ -407,16 +448,168 @@ describe('RequestContextService', () => {
         });
 
         it('returns the context itself when the Order is not found', async () => {
-            const { service } = createService(fullMirror(), null);
+            const { service } = createOrderService(fullMirror(), null);
             const ctx = ctxIn(defaultChannel);
             expect(await service.forOrder(ctx, 'O1')).toBe(ctx);
         });
 
         it('reads the Order through the context, so it sees its transaction', async () => {
-            const { service, connection } = createService(fullMirror(), { channels: [defaultChannel] });
+            const { service, connection } = createOrderService(fullMirror(), { channels: [defaultChannel] });
             const ctx = ctxIn(seller('2'));
             await service.forOrder(ctx, 'O1');
             expect(connection.getRepository).toHaveBeenCalledWith(ctx, expect.anything());
+        });
+    });
+
+    /**
+     * The single-Store rule: a context which names no Store gets the only Store. With several
+     * Stores, it falls back to the default Channel's Store, a deprecated path which is logged once.
+     */
+    describe('single-Store rule', () => {
+        let warn: ReturnType<typeof vi.spyOn>;
+
+        function request(token?: string) {
+            return { query: {}, headers: token ? { vt: token } : {} } as any;
+        }
+
+        beforeEach(() => {
+            warn = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
+        });
+
+        afterEach(() => {
+            vi.restoreAllMocks();
+        });
+
+        describe('with one Store', () => {
+            it('create() without a Channel gives a global context with the Store', async () => {
+                const { service } = createService(fullMirror());
+                const ctx = await service.create({ apiType: 'admin' });
+                expect(ctx.isGlobal).toBe(true);
+                expect(ctx.storeId).toBe('1');
+                expect(ctx.languageCode).toBe(LanguageCode.de);
+                expect(warn).not.toHaveBeenCalled();
+            });
+
+            it('create() with isGlobal gives the Store too', async () => {
+                const { service } = createService(fullMirror());
+                const ctx = await service.create({ apiType: 'admin', isGlobal: true });
+                expect(ctx.isGlobal).toBe(true);
+                expect(ctx.storeId).toBe('1');
+                expect(ctx.languageCode).toBe(LanguageCode.de);
+            });
+
+            it('create() with isGlobal and the default Channel gives its Store', async () => {
+                const { service } = createService(fullMirror());
+                const ctx = await service.create({
+                    apiType: 'admin',
+                    isGlobal: true,
+                    channelOrToken: channel,
+                });
+                expect(ctx.isGlobal).toBe(true);
+                expect(ctx.storeId).toBe('1');
+            });
+
+            it('a request without a token gives a global context with the Store', async () => {
+                const { service } = createService(fullMirror());
+                const ctx = await service.fromRequest(request());
+                expect(ctx.isGlobal).toBe(true);
+                expect(ctx.storeId).toBe('1');
+                expect(warn).not.toHaveBeenCalled();
+            });
+        });
+
+        describe('with several Stores', () => {
+            it('create() with isGlobal has no Store, and says so once', async () => {
+                const info = vi.spyOn(Logger, 'info').mockImplementation(() => undefined);
+                const { service } = createService(fullMirror(), 2);
+                const ctx = await service.create({ apiType: 'admin', isGlobal: true });
+                await service.create({ apiType: 'admin', isGlobal: true });
+                expect(ctx.store).toBeUndefined();
+                expect(info).toHaveBeenCalledTimes(1);
+                expect(info.mock.calls[0][0]).toContain('channelOrToken');
+                expect(warn).not.toHaveBeenCalled();
+            });
+
+            it('create() without a Channel falls back to the default Channel and logs it once', async () => {
+                const { service } = createService(fullMirror(), 2);
+                const first = await service.create({ apiType: 'admin' });
+                await service.create({ apiType: 'admin' });
+                expect(first.isGlobal).toBe(true);
+                expect(first.storeId).toBe('1');
+                expect(warn).toHaveBeenCalledTimes(1);
+                expect(warn.mock.calls[0][0]).toContain('isGlobal: true');
+            });
+
+            it('create() with isGlobal has no Store, and its accessors name the Store header', async () => {
+                const { service } = createService(fullMirror(), 2);
+                const ctx = await service.create({ apiType: 'admin', isGlobal: true });
+                expect(ctx.isGlobal).toBe(true);
+                expect(ctx.store).toBeUndefined();
+                expect(ctx.languageCode).toBe(LanguageCode.fr);
+                let error: any;
+                try {
+                    void ctx.storeId;
+                } catch (e) {
+                    error = e;
+                }
+                expect(error?.message).toBe('error.request-context-global-without-store');
+                expect(error?.variables).toEqual({ accessor: 'storeId', header: expect.any(String) });
+                expect(warn).not.toHaveBeenCalled();
+            });
+
+            // Naming the default Channel names its Store, the one the default Channel's global
+            // scope stands for
+            it('create() with isGlobal and the default Channel gives its Store', async () => {
+                const { service } = createService(fullMirror(), 2);
+                const ctx = await service.create({
+                    apiType: 'admin',
+                    isGlobal: true,
+                    channelOrToken: channel,
+                });
+                expect(ctx.isGlobal).toBe(true);
+                expect(ctx.storeId).toBe('1');
+                expect(ctx.languageCode).toBe(LanguageCode.de);
+                expect(warn).not.toHaveBeenCalled();
+            });
+
+            it('create() rejects isGlobal with a non-default Channel', async () => {
+                const { service, channelService } = createService(fullMirror(), 2);
+                await expect(
+                    service.create({ apiType: 'admin', isGlobal: true, channelOrToken: secondChannel }),
+                ).rejects.toThrow('error.global-context-in-non-default-channel');
+                await expect(
+                    service.create({ apiType: 'admin', isGlobal: true, channelOrToken: 'token-2' }),
+                ).rejects.toThrow('error.global-context-in-non-default-channel');
+                expect(channelService.getStoreMirror).not.toHaveBeenCalled();
+            });
+
+            it('create() with a Channel uses its Store without counting the Stores', async () => {
+                const { service, channelService } = createService(fullMirror(), 2);
+                const ctx = await service.create({ apiType: 'admin', channelOrToken: secondChannel });
+                expect(ctx.isGlobal).toBe(false);
+                expect(ctx.storeId).toBe('2');
+                expect(ctx.languageCode).toBe(LanguageCode.ja);
+                expect(channelService.getStoreCount).not.toHaveBeenCalled();
+                expect(warn).not.toHaveBeenCalled();
+            });
+
+            it('a request without a token falls back to the default Channel and logs the header', async () => {
+                const { service } = createService(fullMirror(), 2);
+                const ctx = await service.fromRequest(request());
+                await service.fromRequest(request());
+                expect(ctx.isGlobal).toBe(true);
+                expect(ctx.storeId).toBe('1');
+                expect(warn).toHaveBeenCalledTimes(1);
+                expect(warn.mock.calls[0][0]).toContain('"vt" header');
+            });
+
+            it('a request with a token uses its Store without counting the Stores', async () => {
+                const { service, channelService } = createService(fullMirror(), 2);
+                const ctx = await service.fromRequest(request('token-2'));
+                expect(ctx.isGlobal).toBe(false);
+                expect(ctx.storeId).toBe('2');
+                expect(channelService.getStoreCount).not.toHaveBeenCalled();
+            });
         });
     });
 });

@@ -97,6 +97,7 @@ export class ChannelService {
     private tokenCache = new Map<string, CacheEntry<Channel | undefined>>();
     private missCache = new Map<string, CacheEntry<Channel | undefined>>();
     private storeMirrorCache = new Map<string, CacheEntry<RequestContextScope>>();
+    private storeCountCache = new Map<string, CacheEntry<number>>();
     /**
      * Transactions which have created, updated or deleted a Channel. They skip the cache entirely
      * until they end, because other requests may refill it from the committed data in the meantime.
@@ -439,6 +440,38 @@ export class ChannelService {
                 isCacheable: scope => !!(scope.store && scope.market && scope.salesChannel),
             },
         );
+    }
+
+    /**
+     * @description
+     * Returns the number of Stores. It is read for every context which names no Store (the
+     * single-Store rule, see {@link RequestContextService}), so it is cached per process like the
+     * Channel count. The cache is cleared whenever a Store is created or deleted, which while
+     * Channel still exists happens only when a Channel is created or deleted, and after the startup
+     * check, which runs after the migrations and may repair the mirror. Another process (a worker,
+     * or another server instance) sees a new count when its own cache expires, after
+     * `entityOptions.channelCacheTtl`.
+     *
+     * Part of the v4 Channel redesign.
+     *
+     * @internal
+     */
+    async getStoreCount(ctx?: RequestContext): Promise<number> {
+        return this.cached(ctx, this.storeCountCache, 'count', repository =>
+            repository.manager.getRepository(Store).count(),
+        );
+    }
+
+    /**
+     * Clears the cached Channels, Store mirrors and Store count, after Stores were written outside
+     * this service, as the startup check does when it repairs the mirror.
+     *
+     * Part of the v4 Channel redesign.
+     *
+     * @internal
+     */
+    clearStoreCaches() {
+        this.clearCache();
     }
 
     findAll(
@@ -944,6 +977,7 @@ export class ChannelService {
         this.tokenCache.clear();
         this.missCache.clear();
         this.storeMirrorCache.clear();
+        this.storeCountCache.clear();
     }
 
     /**
@@ -963,12 +997,15 @@ export class ChannelService {
         for (let attempt = 1; ; attempt++) {
             try {
                 await this.connection.rawConnection.transaction(manager => this.writeDefaultChannel(manager));
+                // The Store count may have been read before the default Store existed
+                this.clearCache();
                 return;
             } catch (e) {
                 if (!isWriteConflict(e) || attempt === attempts) {
                     throw e;
                 }
                 if (await this.defaultChannelIsMirrored()) {
+                    this.clearCache();
                     return;
                 }
             }

@@ -1,6 +1,5 @@
 import { Parent, ResolveField, Resolver } from '@nestjs/graphql';
 import { Permission } from '@vendure/common/lib/generated-types';
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 
 import { Translated } from '../../../common/types/locale-types';
 import { idsAreEqual } from '../../../common/utils';
@@ -64,10 +63,9 @@ export class ProductOptionGroupAdminEntityResolver {
         @Ctx() ctx: RequestContext,
         @Parent() optionGroup: ProductOptionGroup,
     ): Promise<Channel[]> {
-        const isDefaultChannel = ctx.channel.code === DEFAULT_CHANNEL_CODE;
         const channels =
             optionGroup.channels ||
             (await this.productOptionGroupService.getOptionGroupChannels(ctx, optionGroup.id));
-        return channels.filter(channel => (isDefaultChannel ? true : idsAreEqual(channel.id, ctx.channelId)));
+        return channels.filter(channel => (ctx.isGlobal ? true : idsAreEqual(channel.id, ctx.channelId)));
     }
 }

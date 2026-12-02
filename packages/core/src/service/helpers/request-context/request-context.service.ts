@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { ID } from '@vendure/common/lib/shared-types';
 import { Request } from 'express';
 import { GraphQLResolveInfo } from 'graphql';
@@ -16,6 +15,7 @@ import { InternalServerError, UserInputError } from '../../../common/error/error
 import { parseAcceptLanguage } from '../../../common/parse-accept-language';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
+import { Logger } from '../../../config/logger/vendure-logger';
 import { CachedSession, CachedSessionUser } from '../../../config/session-cache/session-cache-strategy';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Channel } from '../../../entity/channel/channel.entity';
@@ -33,6 +33,10 @@ import { compareIdsForLockOrder } from '../utils/stock-lock-order';
  */
 @Injectable()
 export class RequestContextService {
+    /** The deprecated default-Channel fallbacks which have been logged, so each is logged once. */
+    private loggedFallbacks = new Set<'create' | 'request'>();
+    private loggedGlobalWithoutStore = false;
+
     /** @internal */
     constructor(
         private channelService: ChannelService,
@@ -66,12 +70,28 @@ export class RequestContextService {
      * });
      * ```
      *
-     * The context is scoped to the Store, Market and SalesChannel which mirror its Channel. Pass
-     * `isGlobal: true` for work on global data: the context then has no Store, Market or
-     * SalesChannel, and its language defaults to the `defaultLanguageCode` of the config. Its
-     * currency still defaults to the Channel's default currency: the config has no default
-     * currency, and a global context has no Market whose currency it could take. Pass
-     * `currencyCode` to set another.
+     * With a `channelOrToken`, the context is scoped to the Store, Market and SalesChannel which
+     * mirror that Channel. Without one, the context is global. When the installation has a single
+     * Store, a global context also has that Store, its Market and its SalesChannel (the
+     * single-Store rule), so code written for one Store needs no Channel here.
+     *
+     * When the installation has several Stores, a context created without a Channel still falls
+     * back to the default Channel and its Store. This fallback is deprecated, and is logged once:
+     * pass the Channel of the Store the work is for, or pass `isGlobal: true` for work on global
+     * data. A context created with `isGlobal: true` has no Store, Market or SalesChannel when there
+     * are several Stores, so `ctx.storeId` throws, and its language defaults to the
+     * `defaultLanguageCode` of the config. So adding a second Store changes such a context: code
+     * which read its `storeId` with one Store throws once there are two. The first such context is
+     * logged, once.
+     *
+     * While Channel still exists, a global context is in the default Channel, so `isGlobal: true`
+     * with any other Channel throws. `isGlobal: true` with the default Channel itself gives a
+     * global context with the default Channel's Store, whatever the number of Stores: it names that
+     * Store, which is also the Store the single-Store rule and the default Channel's global scope
+     * both give.
+     *
+     * A global context's currency still defaults to the Channel's default currency: the config has
+     * no default currency. Pass `currencyCode` to set another.
      *
      * @since 1.5.0
      */
@@ -85,7 +105,9 @@ export class RequestContextService {
         activeOrderId?: ID;
         /**
          * @description
-         * Creates a global context. Since 4.0.0.
+         * Creates a global context with no fallback to the default Channel's Store. With
+         * several Stores, the context then has no Store, unless `channelOrToken` names the
+         * default Channel. Since 4.0.0.
          */
         isGlobal?: boolean;
         /**
@@ -96,7 +118,7 @@ export class RequestContextService {
         ctx?: RequestContext;
     }): Promise<RequestContext> {
         const { req, apiType, channelOrToken, languageCode, currencyCode, user, activeOrderId } = config;
-        const isGlobal = config.isGlobal ?? false;
+        const explicitlyGlobal = config.isGlobal ?? false;
         let channel: Channel;
         if (channelOrToken instanceof Channel) {
             channel = channelOrToken;
@@ -107,6 +129,8 @@ export class RequestContextService {
         } else {
             channel = await this.channelService.getDefaultChannel(config.ctx);
         }
+        const namesStore = !!channelOrToken;
+        RequestContext.assertGlobalInDefaultChannel(explicitlyGlobal, channel);
         let session: CachedSession | undefined;
         if (user) {
             const { channels: channelPermissions, globalPermissions } =
@@ -126,14 +150,17 @@ export class RequestContextService {
                 activeOrderId,
             };
         }
-        const scope: RequestContextScope = isGlobal ? {} : await this.getStoreMirror(channel, config.ctx);
+        const scope = await this.resolveScope(channel, namesStore, explicitlyGlobal, 'create', config.ctx);
         return new RequestContext({
             req,
             apiType,
             channel,
             ...scope,
-            isGlobal,
-            languageCode: languageCode ?? (isGlobal ? this.configService.defaultLanguageCode : undefined),
+            // Otherwise derived from the Channel: the default Channel stands for the global scope
+            isGlobal: explicitlyGlobal || undefined,
+            languageCode:
+                languageCode ??
+                (explicitlyGlobal && !scope.store ? this.configService.defaultLanguageCode : undefined),
             acceptedLanguageCodes: this.getAcceptedLanguageCodes(req),
             currencyCode,
             session,
@@ -156,7 +183,7 @@ export class RequestContextService {
     ): Promise<RequestContext> {
         const channelToken = this.getChannelToken(req);
         const channel = await this.channelService.getChannelFromToken(channelToken);
-        const scope = await this.getStoreMirror(channel);
+        const scope = await this.resolveScope(channel, !!channelToken, false, 'request');
         const apiType = getApiType(info);
 
         const hasOwnerPermission = !!requiredPermissions && requiredPermissions.includes(Permission.Owner);
@@ -192,8 +219,9 @@ export class RequestContextService {
      * The rows are those of the serialized Store's id, or for a context serialized before v4.0,
      * of its Channel's id, which the mirror shares. They come from the same per-process cache as a
      * request's, so this queries the database at most once per Channel and cache period. A global
-     * context gets no scope. A Store without its Market or SalesChannel throws an error, as in
-     * `create()`: the mirror is complete after startup, so a missing row is a data error.
+     * context without a Store gets none. A Store without its Market or SalesChannel throws an
+     * error, as in `create()`: the mirror is complete after startup, so a missing row is a data
+     * error.
      *
      * The context keeps the language and currency it was serialized with. Since v4.0, that is the
      * currency of the request which enqueued the job; before, a worker ran in the Channel's
@@ -218,7 +246,8 @@ export class RequestContextService {
     ): Promise<T> {
         const ctx = contextType.deserialize(serialized);
         const scopeId = ctx.store?.id ?? ctx.channel?.id;
-        if (ctx.isGlobal || scopeId == null) {
+        // A global context without a Store (several Stores) stays without one
+        if ((ctx.isGlobal && !ctx.store) || scopeId == null) {
             return ctx;
         }
         // TODO(v4-channels P11-2): this loads the Market and SalesChannel which mirror the Store,
@@ -241,8 +270,8 @@ export class RequestContextService {
      *
      * While Channel still exists, a global context is in the default Channel, so a copy for
      * another Channel is not global, and gets that Channel's Store, Market and SalesChannel. A
-     * copy for the default Channel stays global, and a global context without a Store keeps none
-     * in it.
+     * copy for the default Channel stays global. A global context without a Store (several
+     * Stores) keeps none in it.
      *
      * By default the copy switches to the Channel's default language and currency. Pass
      * `{ keepCurrencyAndLanguage: true }` to keep the context's own, as a seller's Order must keep
@@ -299,10 +328,11 @@ export class RequestContextService {
         if (!order?.channels?.length) {
             return ctx;
         }
+        const defaultChannel = await this.channelService.getDefaultChannel(ctx);
         const nonDefault = order.channels
-            .filter(c => c.code !== DEFAULT_CHANNEL_CODE)
+            .filter(c => !idsAreEqual(c.id, defaultChannel.id))
             .sort((a, b) => compareIdsForLockOrder(a.id, b.id));
-        const orderChannel = nonDefault[0] ?? order.channels.find(c => c.code === DEFAULT_CHANNEL_CODE);
+        const orderChannel = nonDefault[0] ?? order.channels.find(c => idsAreEqual(c.id, defaultChannel.id));
         if (!orderChannel || idsAreEqual(orderChannel.id, ctx.channelId)) {
             return ctx;
         }
@@ -330,6 +360,62 @@ export class RequestContextService {
             });
         }
         return scope;
+    }
+
+    /**
+     * The Store, Market and SalesChannel of a new context: those which mirror its Channel.
+     *
+     * A context which names no Store is global. With a single Store, it gets that Store (the
+     * single-Store rule); while Channel still exists, that Store is the default Channel's. With
+     * several Stores, a context created as global has no Store. Any other context which names no
+     * Store falls back to the default Channel's Store: a deprecated path, logged once.
+     */
+    private async resolveScope(
+        channel: Channel,
+        namesStore: boolean,
+        explicitlyGlobal: boolean,
+        source: 'create' | 'request',
+        ctx?: RequestContext,
+    ): Promise<RequestContextScope> {
+        if (!namesStore) {
+            const storeCount = await this.channelService.getStoreCount(ctx);
+            if (1 < storeCount) {
+                if (explicitlyGlobal) {
+                    this.logGlobalWithoutStore();
+                    return {};
+                }
+                this.logDefaultChannelFallback(source);
+            }
+        }
+        return this.getStoreMirror(channel, ctx);
+    }
+
+    private logGlobalWithoutStore() {
+        if (this.loggedGlobalWithoutStore) {
+            return;
+        }
+        this.loggedGlobalWithoutStore = true;
+        Logger.info(
+            'A context created with isGlobal: true has no Store, because there are several Stores, so its ' +
+                'storeId, marketId and salesChannelId throw. With a single Store it had that Store. Pass a ' +
+                'channelOrToken for work in one Store. This is logged once.',
+        );
+    }
+
+    private logDefaultChannelFallback(source: 'create' | 'request') {
+        if (this.loggedFallbacks.has(source)) {
+            return;
+        }
+        this.loggedFallbacks.add(source);
+        const header = this.configService.apiOptions.channelTokenKey;
+        const how =
+            source === 'create'
+                ? 'Pass a channelOrToken to RequestContextService.create(), or isGlobal: true for work on global data.'
+                : `Name the Store in the "${header}" header of the request.`;
+        Logger.warn(
+            `A context which names no Store was given the default Channel's Store, because there are several Stores. ` +
+                `This fallback is deprecated and will be removed. ${how} This is logged once.`,
+        );
     }
 
     private getChannelToken(req: Request<any, any, any, { [key: string]: any }>): string {

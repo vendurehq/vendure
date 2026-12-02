@@ -1,15 +1,24 @@
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
+    AdministratorService,
     Channel,
     ChannelService,
     CustomerPool,
+    GlobalSettingsService,
+    Logger,
     Market,
     migrateChannelsToStores,
     RequestContextService,
+    RoleService,
     SalesChannel,
+    SellerService,
+    ShippingMethodService,
+    StockLocationService,
     Store,
+    TaxRateService,
     TransactionalConnection,
+    ZoneService,
 } from '@vendure/core';
 import { ensureStoreMirrorInSync } from '@vendure/core/dist/migration-utils/v4_0_stores_mirror';
 import {
@@ -108,6 +117,25 @@ export function storeMirrorTests(env: { server: TestServer; adminClient: SimpleG
         await expectNoDrift();
     });
 
+    // The single-Store rule: with one Store, a context which names no Store gets it
+    it('RequestContextService.create() without a Channel gives a global context with the only Store', async () => {
+        const requestContextService = env.server.app.get(RequestContextService);
+        const defaultChannel = await channelByCode(DEFAULT_CHANNEL_CODE);
+        expect(await env.server.app.get(ChannelService).getStoreCount()).toBe(1);
+
+        for (const ctx of [
+            await requestContextService.create({ apiType: 'admin' }),
+            await requestContextService.create({ apiType: 'admin', isGlobal: true }),
+        ]) {
+            expect(ctx.isGlobal).toBe(true);
+            expect(String(ctx.storeId)).toBe(String(defaultChannel.id));
+            expect(String(ctx.marketId)).toBe(String(defaultChannel.id));
+            expect(String(ctx.salesChannelId)).toBe(String(defaultChannel.id));
+            expect(ctx.store?.code).toBe(DEFAULT_CHANNEL_CODE);
+            expect(ctx.pool?.code).toBe('default');
+        }
+    });
+
     it('createChannel writes the Store, Market and SalesChannel with the Channel id', async () => {
         const [taxZoneId, shippingZoneId] = await zoneIds();
         const { createChannel } = await env.adminClient.query(createChannelDocument, {
@@ -133,6 +161,59 @@ export function storeMirrorTests(env: { server: TestServer; adminClient: SimpleG
         expect(store.outOfStockThreshold).toBe(3);
         expect(await dataSource().getRepository(CustomerPool).count()).toBe(1);
         await expectNoDrift();
+    });
+
+    it('with several Stores, only a context created as global has no Store', async () => {
+        const requestContextService = env.server.app.get(RequestContextService);
+        const defaultChannel = await channelByCode(DEFAULT_CHANNEL_CODE);
+        // The Store count cache was cleared when the Channel was created
+        expect(await env.server.app.get(ChannelService).getStoreCount()).toBe(2);
+
+        // The deprecated fallback to the default Channel's Store
+        const fallback = await requestContextService.create({ apiType: 'admin' });
+        expect(fallback.isGlobal).toBe(true);
+        expect(String(fallback.storeId)).toBe(String(defaultChannel.id));
+
+        const global = await requestContextService.create({ apiType: 'admin', isGlobal: true });
+        expect(global.isGlobal).toBe(true);
+        expect(global.store).toBeUndefined();
+        expect(() => global.storeId).toThrow('error.request-context-global-without-store');
+
+        const inStore = await requestContextService.create({
+            apiType: 'admin',
+            channelOrToken: 'mirror-channel-token',
+        });
+        expect(inStore.isGlobal).toBe(false);
+        expect(String(inStore.storeId)).toBe(String((await channelByCode('mirror-channel')).id));
+    });
+
+    it('the startup steps with several Stores do not use the deprecated fallback', async () => {
+        const app = env.server.app;
+        const requestContextService = app.get(RequestContextService);
+        // The fallback is logged once per process, and the test above has used it
+        (requestContextService as any).loggedFallbacks.clear();
+        const warn = vi.spyOn(Logger, 'warn');
+        const fallbackWarnings = () =>
+            warn.mock.calls.filter(([message]) => String(message).includes('fallback is deprecated'));
+        try {
+            // The steps of InitializerService.onModuleInit() which create a context
+            await app.get(ZoneService).initZones();
+            await app.get(GlobalSettingsService).initGlobalSettings();
+            await app.get(SellerService).initSellers();
+            await app.get(ChannelService).initChannels();
+            await app.get(RoleService).initRoles();
+            await app.get(AdministratorService).initAdministrators();
+            await app.get(ShippingMethodService).initShippingMethods();
+            await app.get(TaxRateService).initTaxRates();
+            await app.get(StockLocationService).initStockLocations();
+            expect(fallbackWarnings()).toEqual([]);
+
+            // The spy sees the warning when the fallback is used
+            await requestContextService.create({ apiType: 'admin' });
+            expect(fallbackWarnings().length).toBe(1);
+        } finally {
+            warn.mockRestore();
+        }
     });
 
     it('updateChannel updates the mirror', async () => {
@@ -437,6 +518,12 @@ export function storeMirrorTests(env: { server: TestServer; adminClient: SimpleG
         expect(await dataSource().getRepository(Market).findOneBy({ id: channel.id })).toBeNull();
         expect(await dataSource().getRepository(SalesChannel).findOneBy({ id: channel.id })).toBeNull();
         await expectNoDrift();
+        // The Store count cache was cleared when the Channel was deleted
+        expect(await env.server.app.get(ChannelService).getStoreCount()).toBe(1);
+        const ctx = await env.server.app
+            .get(RequestContextService)
+            .create({ apiType: 'admin', isGlobal: true });
+        expect(ctx.store?.code).toBe(DEFAULT_CHANNEL_CODE);
     });
 
     it('a Channel created after a deletion is mirrored with its own id', async () => {

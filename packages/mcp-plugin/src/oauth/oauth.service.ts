@@ -788,7 +788,7 @@ export class McpOauthService {
     }
 
     private createAdminCtx(): Promise<RequestContext> {
-        return this.requestContextService.create({ apiType: 'admin' });
+        return this.requestContextService.create({ apiType: 'admin', isGlobal: true });
     }
 
     /** Expects the Vendure server's own origin, since Vendure serves the admin consent page itself. */

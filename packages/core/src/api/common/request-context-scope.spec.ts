@@ -1,4 +1,5 @@
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
+import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { describe, expect, it } from 'vitest';
 
 import { Channel } from '../../entity/channel/channel.entity';
@@ -29,6 +30,10 @@ function channel(id: string, defaultLanguageCode = LanguageCode.en) {
     });
 }
 
+function defaultChannel() {
+    return new Channel({ ...channel('0'), code: DEFAULT_CHANNEL_CODE });
+}
+
 function mirror(id: string, defaultLanguageCode = LanguageCode.en): Required<RequestContextScope> {
     const pool = new CustomerPool({ id: 'P1', code: 'default' });
     return {
@@ -48,6 +53,11 @@ function createCtx(options: Partial<ConstructorParameters<typeof RequestContext>
     });
 }
 
+/** A global context is in the default Channel while Channel still exists */
+function globalCtx(options: Partial<ConstructorParameters<typeof RequestContext>[0]> = {}) {
+    return createCtx({ channel: defaultChannel(), isGlobal: true, ...options });
+}
+
 describe('RequestContext scope', () => {
     describe('accessors', () => {
         it('return the ids of the Store, Market and SalesChannel', () => {
@@ -65,13 +75,11 @@ describe('RequestContext scope', () => {
         });
 
         it('throw a clear error when their field is not set', () => {
-            const ctx = createCtx({ isGlobal: true });
-            expect(ctx.store).toBeUndefined();
+            // A scope given without a Market and SalesChannel is kept as it is
+            const ctx = createCtx({ store: mirror('1').store });
             expect(ctx.market).toBeUndefined();
             expect(ctx.salesChannel).toBeUndefined();
-            expect(ctx.pool).toBeUndefined();
             for (const [accessor, field] of [
-                ['storeId', 'store'],
                 ['marketId', 'market'],
                 ['salesChannelId', 'salesChannel'],
             ] as const) {
@@ -127,7 +135,7 @@ describe('RequestContext scope', () => {
         });
 
         it('is not built in a global context', () => {
-            const ctx = createCtx({ isGlobal: true });
+            const ctx = globalCtx();
             expect(ctx.store).toBeUndefined();
             expect(ctx.market).toBeUndefined();
             expect(ctx.salesChannel).toBeUndefined();
@@ -165,9 +173,10 @@ describe('RequestContext scope', () => {
         });
 
         it('a context with a Channel id and no scope still throws', () => {
-            const ctx = createCtx({ isGlobal: true });
-            expect(ctx.channelId).toBe('1');
-            expect(() => ctx.storeId).toThrow('error.request-context-scope-not-set');
+            const ctx = globalCtx();
+            expect(ctx.channelId).toBe('0');
+            // A global context without a Store says how to name one
+            expect(() => ctx.storeId).toThrow('error.request-context-global-without-store');
         });
     });
 
@@ -177,8 +186,39 @@ describe('RequestContext scope', () => {
             expect(createCtx().isGlobal).toBe(false);
         });
 
+        it('cannot be set in a non-default Channel', () => {
+            let error: any;
+            try {
+                createCtx({ ...mirror('1'), isGlobal: true });
+            } catch (e) {
+                error = e;
+            }
+            expect(error?.message).toBe('error.global-context-in-non-default-channel');
+            expect(error?.variables).toEqual({ channelCode: 'channel-1' });
+        });
+
         it('is true when set, even with a Store', () => {
-            expect(createCtx({ ...mirror('1'), isGlobal: true }).isGlobal).toBe(true);
+            expect(globalCtx(mirror('0')).isGlobal).toBe(true);
+        });
+
+        // While Channel still exists, the default Channel stands for the global scope
+        it('is true in the default Channel unless set otherwise', () => {
+            expect(createCtx({ channel: defaultChannel(), ...mirror('0') }).isGlobal).toBe(true);
+            expect(createCtx({ channel: defaultChannel(), isGlobal: false }).isGlobal).toBe(false);
+        });
+
+        it('gives a global context without a Store an error which names the Store header', () => {
+            const ctx = globalCtx();
+            for (const accessor of ['storeId', 'marketId', 'salesChannelId'] as const) {
+                let error: any;
+                try {
+                    void ctx[accessor];
+                } catch (e) {
+                    error = e;
+                }
+                expect(error?.message).toBe('error.request-context-global-without-store');
+                expect(error?.variables).toEqual({ accessor, header: 'vendure-token' });
+            }
         });
     });
 
@@ -197,13 +237,10 @@ describe('RequestContext scope', () => {
             ).toBe(LanguageCode.fr);
         });
 
-        it('does not read the Store default language in a global context', () => {
-            const ctx = createCtx({
-                channel: channel('1', LanguageCode.en),
-                ...mirror('1', LanguageCode.de),
-                isGlobal: true,
-            });
-            expect(ctx.languageCode).toBe(LanguageCode.en);
+        // The single-Store rule: a global context with the only Store reads its language
+        it('reads the Store default language in a global context with a Store', () => {
+            const ctx = globalCtx(mirror('0', LanguageCode.de));
+            expect(ctx.languageCode).toBe(LanguageCode.de);
         });
 
         it('prefers an explicit languageCode', () => {
@@ -222,10 +259,10 @@ describe('RequestContext scope', () => {
         ] as const) {
             describe(name, () => {
                 it('keeps the Store, Market, SalesChannel, pool and isGlobal', () => {
-                    const serialized = createCtx({ ...mirror('1'), isGlobal: true }).serialize();
-                    expect(serialized._store?.id).toBe('1');
-                    expect(serialized._market?.id).toBe('1');
-                    expect(serialized._salesChannel?.id).toBe('1');
+                    const serialized = globalCtx(mirror('0')).serialize();
+                    expect(serialized._store?.id).toBe('0');
+                    expect(serialized._market?.id).toBe('0');
+                    expect(serialized._salesChannel?.id).toBe('0');
                     expect(serialized._isGlobal).toBe(true);
 
                     const result = deserialize(JSON.parse(JSON.stringify(serialized)));
@@ -233,9 +270,9 @@ describe('RequestContext scope', () => {
                     expect(result.market).toBeInstanceOf(Market);
                     expect(result.salesChannel).toBeInstanceOf(SalesChannel);
                     expect(result.pool).toBeInstanceOf(CustomerPool);
-                    expect(result.storeId).toBe('1');
-                    expect(result.marketId).toBe('1');
-                    expect(result.salesChannelId).toBe('1');
+                    expect(result.storeId).toBe('0');
+                    expect(result.marketId).toBe('0');
+                    expect(result.salesChannelId).toBe('0');
                     expect(result.pool?.id).toBe('P1');
                     expect(result.isGlobal).toBe(true);
                 });
@@ -325,14 +362,25 @@ describe('RequestContext scope', () => {
                 });
 
                 it('keeps a context without a scope without one', () => {
-                    const serialized = createCtx({ isGlobal: true }).serialize();
+                    const serialized = globalCtx().serialize();
                     expect(serialized._store).toBeUndefined();
 
                     const result = deserialize(JSON.parse(JSON.stringify(serialized)));
                     // `_isGlobal` marks the new shape, so no scope is derived from the Channel
                     expect(result.store).toBeUndefined();
-                    expect(() => result.storeId).toThrow('error.request-context-scope-not-set');
+                    expect(() => result.storeId).toThrow('error.request-context-global-without-store');
                     expect(result.isGlobal).toBe(true);
+                });
+
+                it('makes a context in the default Channel serialized without the scope global', () => {
+                    const serialized = JSON.parse(
+                        JSON.stringify(createCtx({ channel: defaultChannel() }).serialize()),
+                    );
+                    delete serialized._isGlobal;
+
+                    const result = deserialize(serialized);
+                    expect(result.isGlobal).toBe(true);
+                    expect(result.storeId).toBe('0');
                 });
 
                 // A job enqueued before the scope fields existed
@@ -362,9 +410,9 @@ describe('RequestContext scope', () => {
 
     describe('copy', () => {
         it('without a Channel keeps the scope', () => {
-            const ctx = createCtx({ ...mirror('1'), isGlobal: true });
+            const ctx = globalCtx(mirror('0'));
             const copy = ctx.copy();
-            expect(copy.storeId).toBe('1');
+            expect(copy.storeId).toBe('0');
             expect(copy.isGlobal).toBe(true);
         });
 
@@ -382,6 +430,30 @@ describe('RequestContext scope', () => {
         it('with the same Channel and no scope keeps the scope', () => {
             const ctx = createCtx(mirror('1'));
             expect(ctx.copy(channel('1')).storeId).toBe('1');
+        });
+
+        it('with another Channel is global only if that is the default Channel', () => {
+            const global = createCtx({ channel: defaultChannel(), ...mirror('0') });
+            expect(global.copy(channel('2'), mirror('2')).isGlobal).toBe(false);
+            expect(global.copy(defaultChannel()).isGlobal).toBe(true);
+            expect(
+                createCtx({ channel: channel('2'), ...mirror('2') }).copy(defaultChannel(), mirror('0'))
+                    .isGlobal,
+            ).toBe(true);
+        });
+
+        it('of a global context without a Store keeps no Store for an all-undefined scope', () => {
+            const ctx = globalCtx();
+            expect(ctx.store).toBeUndefined();
+            const copy = ctx.copy(defaultChannel(), {
+                store: undefined,
+                market: undefined,
+                salesChannel: undefined,
+            });
+            expect(copy.isGlobal).toBe(true);
+            expect(copy.store).toBeUndefined();
+            expect(copy.market).toBeUndefined();
+            expect(copy.salesChannel).toBeUndefined();
         });
 
         it('with another Channel and no scope builds the scope from the Channel', () => {
@@ -449,27 +521,26 @@ describe('RequestContext scope', () => {
             expect(copy.storeId).toBe('2');
         });
 
-        // While Channel exists, a global context is in the default Channel
-        it('of a global context with another Channel is not global', () => {
-            const ctx = createCtx({ isGlobal: true });
+        // Copying a context to a Store's Channel scopes it to that Store
+        it('of a global context with another Channel and no scope builds the scope from it', () => {
+            const ctx = globalCtx();
             const copy = ctx.copy(channel('2'));
-            expect(copy.isGlobal).toBe(false);
             expect(copy.storeId).toBe('2');
-            expect(ctx.isGlobal).toBe(true);
+            expect(copy.isGlobal).toBe(false);
         });
 
-        it('of a global context keeps its language while it stays global', () => {
+        it('of a global context without a Store keeps its language while it stays global', () => {
             const ctx = createCtx({
-                channel: channel('1', LanguageCode.en),
+                channel: defaultChannel(),
                 isGlobal: true,
                 languageCode: LanguageCode.fr,
             });
-            expect(ctx.copy(channel('1', LanguageCode.en)).languageCode).toBe(LanguageCode.fr);
+            expect(ctx.copy(defaultChannel()).languageCode).toBe(LanguageCode.fr);
             expect(ctx.copy(channel('2', LanguageCode.de)).languageCode).toBe(LanguageCode.de);
         });
 
         it('of a global context with its own Channel stays global, without a scope', () => {
-            const copy = createCtx({ isGlobal: true }).copy(channel('1'));
+            const copy = createCtx({ channel: defaultChannel(), isGlobal: true }).copy(defaultChannel());
             expect(copy.isGlobal).toBe(true);
             expect(copy.store).toBeUndefined();
         });
@@ -511,10 +582,37 @@ describe('RequestContext scope', () => {
             expect(ctx.salesChannelId).toBe('2');
         });
 
-        it('is global only in its own Channel, as copy() is', () => {
+        it('keeps a global context without a Store without one for an all-undefined scope', () => {
             const ctx = new MutableRequestContext({
                 apiType: 'admin',
-                channel: channel('1'),
+                channel: defaultChannel(),
+                isGlobal: true,
+                isAuthorized: true,
+                authorizedAsOwnerOnly: false,
+            });
+            ctx.setChannel(ctx.channel, {
+                store: ctx.store,
+                market: ctx.market,
+                salesChannel: ctx.salesChannel,
+            });
+            expect(ctx.isGlobal).toBe(true);
+            expect(ctx.store).toBeUndefined();
+            expect(ctx.salesChannel).toBeUndefined();
+        });
+
+        it('is global for another Channel only if that is the default Channel', () => {
+            const ctx = createMutable();
+            expect(ctx.isGlobal).toBe(false);
+            ctx.setChannel(defaultChannel(), mirror('0'));
+            expect(ctx.isGlobal).toBe(true);
+            ctx.setChannel(channel('2'), mirror('2'));
+            expect(ctx.isGlobal).toBe(false);
+        });
+
+        it('is global in the default Channel, and not in another Channel', () => {
+            const ctx = new MutableRequestContext({
+                apiType: 'admin',
+                channel: defaultChannel(),
                 isGlobal: true,
                 isAuthorized: true,
                 authorizedAsOwnerOnly: false,
@@ -522,7 +620,7 @@ describe('RequestContext scope', () => {
             ctx.setChannel(channel('2'));
             expect(ctx.isGlobal).toBe(false);
             expect(ctx.storeId).toBe('2');
-            ctx.setChannel(channel('1'), {});
+            ctx.setChannel(defaultChannel(), {});
             expect(ctx.isGlobal).toBe(true);
             expect(ctx.store).toBeUndefined();
         });

@@ -564,7 +564,7 @@ export class AdministratorService {
             },
         });
 
-        const ctx = await this.requestContextService.create({ apiType: 'admin' });
+        const ctx = await this.requestContextService.create({ apiType: 'admin', isGlobal: true });
         const superAdminRole = await this.roleService.getSuperAdminRole();
         const defaultChannel = await this.channelService.getDefaultChannel(ctx);
         // The SuperAdmin Role is stored as one row on the default Channel (see
