@@ -189,7 +189,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         // changes the stored tax, and other OrderTaxCalculationStrategy implementations affect
         // only the totals that promotions and shipping see during the run.
         const groupRounded = !provided && this.isOrderLevelTax() ? this.groupRoundedTax(order) : undefined;
-        const strategyTax = provided ?? groupRounded;
+        const strategyTax = provided?.taxLines ?? groupRounded;
         // A gross-priced part with tax from the strategy keeps its gross and its net moves: the
         // strategy's tax is inside the gross price.
         const keptPaidTax = (line: OrderLine) => {
@@ -450,7 +450,7 @@ type ChargeTaxLines = { adjustmentSource: string; taxLines: SnapshotTaxLine[] };
 function matchOrderTaxLines(
     order: Order,
     result: OrderTaxLinesResult,
-): Map<PricedPart, SnapshotTaxLine[]> & { charges: Map<OrderLine, ChargeTaxLines[]> } {
+): { taxLines: Map<PricedPart, SnapshotTaxLine[]>; charges: Map<OrderLine, ChargeTaxLines[]> } {
     const matched = new Map<PricedPart, SnapshotTaxLine[]>();
     const charges = new Map<OrderLine, ChargeTaxLines[]>();
     const problems: string[] = [];
@@ -500,7 +500,7 @@ function matchOrderTaxLines(
             `calculateOrderTaxLines() must return each part of the Order once: ${problems.join('; ')}`,
         );
     }
-    return Object.assign(matched, { charges });
+    return { taxLines: matched, charges };
 }
 
 function matchCharges(line: OrderLine, entries: ChargeTaxLines[]): string[] {
