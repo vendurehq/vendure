@@ -37,6 +37,26 @@ export interface V3OrderRow {
 }
 
 /**
+ * A cancellation of an OrderLine that has no v3.9 `CancellationLine` row, from the Order's
+ * `ORDER_CANCELLATION` history entries.
+ */
+export interface V3LineCancellation {
+    quantity: number;
+    /**
+     * Whether v3.8 or later made it. v3.8 rescaled the item promotions of the line to its new
+     * quantity at each cancellation; before v3.8 they stayed as they were.
+     */
+    rescaled: boolean;
+    /**
+     * Whether the Order was modified after it. A modification repriced the line, so the stored
+     * line no longer shows what the cancelled units were worth.
+     */
+    beforeModification: boolean;
+    /** When it was made: the time of its history entry. */
+    cancelledAt?: Date;
+}
+
+/**
  * The stored v3 values of an OrderLine that the backfill reads. `quotedLinePrice` and
  * `quotedQuantity` exist from v3.9 and are `null` before.
  */
@@ -51,6 +71,11 @@ export interface V3OrderLineRow {
     taxLines: TaxLine[] | null;
     quotedLinePrice?: number | null;
     quotedQuantity?: number | null;
+    /**
+     * The cancellations of the line that have no v3.9 `CancellationLine` row, oldest first. They
+     * are older than the line's v3.9 rows. A unit that a modification removed isn't cancelled.
+     */
+    cancellations: V3LineCancellation[];
 }
 
 /**
@@ -78,7 +103,7 @@ export interface V3SurchargeRow {
 
 /**
  * A v3.9 `CancellationLine`: its quantity and, when v3.9 wrote them, its net and gross. Before
- * v3.9 a cancellation has no row.
+ * v3.9 a cancellation has no row. The rows of a line are given oldest first.
  */
 export interface V3CancellationLineRow {
     id: ID;
@@ -86,6 +111,8 @@ export interface V3CancellationLineRow {
     quantity: number;
     price: number | null;
     priceWithTax: number | null;
+    /** Whether the Order was modified after the cancellation. */
+    beforeModification: boolean;
 }
 
 /**
@@ -130,10 +157,11 @@ export interface V3BackfillDifference {
 /**
  * The values of a `CancellationLine` after the backfill. A row without an `id` is new: it holds
  * cancelled units that have no row, because they were cancelled before v3.9. It is older than
- * the line's other rows.
+ * the line's other rows, and has the time of its first cancellation when that is known.
  */
 export interface V4CancellationLineBackfill extends CancellationValue {
     id?: ID;
+    createdAt?: Date;
 }
 
 /**
@@ -159,9 +187,22 @@ export interface V4OrderBackfill {
     cancellationLines: V4CancellationLineBackfill[];
     /**
      * The v3.9 `CancellationLine` rows whose stored net or gross differs from the value of the
-     * cancelled units. They get the value of the units.
+     * cancelled units, and the new rows that would be worth less than 0 (they get 0). A v3.9 row
+     * keeps its stored value.
      */
     cancellationMismatches: number;
+    /**
+     * The `CancellationLine` rows whose units were cancelled before a modification and have no
+     * stored value. They are worth 0, so a refund of those units needs its amount set by hand.
+     */
+    unvaluedCancellations: number;
+    /**
+     * The new `CancellationLine` rows, and the v3.9 rows without a stored value, whose value is
+     * the lowest the stored rows allow. A v3.8 cancellation rounded the item promotions it
+     * rescaled, so the amount before it isn't always known. The lowest amount gives the largest
+     * discount: the value may be short of what was paid by the rounding, and is never more.
+     */
+    estimatedCancellations: number;
     imported: boolean;
     /**
      * The shipping line to create for an imported Order that has none, from its stored `shipping`
@@ -171,7 +212,11 @@ export interface V4OrderBackfill {
     importedShippingLine?: ShippingLinePriceResult;
     /** The difference from v3's stored totals, which the snapshot holds as a surcharge. */
     difference?: V3BackfillDifference;
-    /** The invariants the snapshot breaks, as `<invariant> <part>`. Empty for a good snapshot. */
+    /**
+     * The invariants the snapshot and the `CancellationLine` values break, as `<invariant> <part>`.
+     * Empty for a good snapshot. Besides the snapshot's own, a `CancellationLine` must not be
+     * worth less than 0 (C1), and its parts must add up to its value (C2).
+     */
     violations: string[];
 }
 
@@ -322,125 +367,295 @@ export function v3SurchargePrice(row: V3SurchargeRow): SurchargePriceResult & { 
     };
 }
 
-/** Splits `total` over parts by cumulative rounding on their quantities. */
-function splitByQuantity(total: number, quantities: number[]): number[] {
-    const all = quantities.reduce((t, q) => t + q, 0);
-    let previous = 0;
-    let done = 0;
-    return quantities.map(q => {
-        done += q;
-        const next = all === 0 ? 0 : Math.round((total * done) / all);
-        const share = next - previous;
-        previous = next;
-        return share;
-    });
+/** The value of some units of a line, with the parts it is made of. */
+type LineValue = Omit<CancellationValue, 'orderLineId' | 'quantity'>;
+
+const sumOf = (values: number[]) => values.reduce((total, value) => total + value, 0);
+
+/** The value of a line as v3 showed it. A line with no units is worth 0. */
+function lineValue(line: OrderLinePriceResult, quantity: number): LineValue {
+    const value: LineValue = {
+        price: line.linePrice + sumOf(line.adjustments.map(a => a.amount)),
+        priceWithTax: line.linePriceWithTax + sumOf(line.adjustments.map(a => a.amountWithTax)),
+        linePrice: line.linePrice,
+        linePriceWithTax: line.linePriceWithTax,
+        adjustments: line.adjustments,
+        charges: [],
+        taxLines: line.taxLines,
+    };
+    return quantity > 0 ? value : zeroValue(value);
 }
 
-const proratedOf = (line: OrderLinePriceResult, withTax: boolean) =>
-    line.adjustments.reduce(
-        (total, a) => total + (withTax ? a.amountWithTax : a.amount),
-        withTax ? line.linePriceWithTax : line.linePrice,
-    );
-
-/**
- * The value of a line's cancelled units: the line at its placed quantity minus the line now, both
- * with v3's arithmetic. The 3.8 rescale left item promotions as totals for the current quantity,
- * so they are scaled back up for the placed line. A fully cancelled line kept its adjustments.
- */
-function cancelledValue(
-    row: V3OrderLineRow,
-    current: OrderLinePriceResult,
-): Omit<CancellationValue, 'orderLineId' | 'quantity'> {
-    const scale = row.quantity > 0 ? row.orderPlacedQuantity / row.quantity : 1;
-    const placed = v3OrderLinePrice({
-        ...row,
-        quantity: row.orderPlacedQuantity,
-        adjustments: (row.adjustments ?? []).map(a =>
-            a.type === AdjustmentType.PROMOTION ? { ...a, amount: a.amount * scale } : a,
-        ),
-    }).result;
-    const now: OrderLinePriceResult =
-        row.quantity > 0
-            ? current
-            : { ...current, linePrice: 0, linePriceWithTax: 0, adjustments: [], taxLines: [] };
+/** `a` minus `b`, part by part. Both come from the same line, so their parts line up. */
+function subtractValue(a: LineValue, b: LineValue): LineValue {
     return {
-        price: proratedOf(placed, false) - proratedOf(now, false),
-        priceWithTax: proratedOf(placed, true) - proratedOf(now, true),
-        linePrice: placed.linePrice - now.linePrice,
-        linePriceWithTax: placed.linePriceWithTax - now.linePriceWithTax,
-        adjustments: placed.adjustments.map((a, i) => ({
-            ...a,
-            amount: a.amount - (now.adjustments[i]?.amount ?? 0),
-            amountWithTax: a.amountWithTax - (now.adjustments[i]?.amountWithTax ?? 0),
+        price: a.price - b.price,
+        priceWithTax: a.priceWithTax - b.priceWithTax,
+        linePrice: a.linePrice - b.linePrice,
+        linePriceWithTax: a.linePriceWithTax - b.linePriceWithTax,
+        adjustments: a.adjustments.map((adjustment, i) => ({
+            ...adjustment,
+            amount: adjustment.amount - (b.adjustments[i]?.amount ?? 0),
+            amountWithTax: adjustment.amountWithTax - (b.adjustments[i]?.amountWithTax ?? 0),
         })),
         charges: [],
-        taxLines: placed.taxLines.map((t, i) => ({
-            ...t,
-            amount: t.amount - (now.taxLines[i]?.amount ?? 0),
-        })),
+        taxLines: a.taxLines.map((t, i) => ({ ...t, amount: t.amount - (b.taxLines[i]?.amount ?? 0) })),
+    };
+}
+
+/** The value with every amount set to 0, keeping its parts. */
+function zeroValue(value: LineValue): LineValue {
+    return {
+        price: 0,
+        priceWithTax: 0,
+        linePrice: 0,
+        linePriceWithTax: 0,
+        adjustments: value.adjustments.map(a => ({ ...a, amount: 0, amountWithTax: 0 })),
+        charges: [],
+        taxLines: value.taxLines.map(t => ({ ...t, amount: 0 })),
     };
 }
 
 /**
- * The `CancellationLine` values of one line. Its v3.9 rows are converted, and the cancelled units
- * without a row (cancelled before v3.9) get a new one. The value of the cancelled units is split
- * over the rows by quantity.
+ * The value with the given net and gross. The difference goes on the line price, and the tax
+ * lines are made to add up to the new tax, so the parts still add up.
+ */
+function valueWithTotals(value: LineValue, price: number, priceWithTax: number): LineValue {
+    if (price === value.price && priceWithTax === value.priceWithTax) {
+        return value;
+    }
+    const taxLines = value.taxLines.slice();
+    const taxDifference = priceWithTax - price - sumOf(taxLines.map(t => t.amount));
+    if (taxLines.length) {
+        const last = taxLines.length - 1;
+        taxLines[last] = { ...taxLines[last], amount: taxLines[last].amount + taxDifference };
+    }
+    return {
+        ...value,
+        price,
+        priceWithTax,
+        linePrice: value.linePrice + price - value.price,
+        linePriceWithTax: value.linePriceWithTax + priceWithTax - value.priceWithTax,
+        taxLines,
+    };
+}
+
+/**
+ * The lowest whole amount that v3's rescale of an item promotion by `to / from` turns into
+ * `amount`. The rescale rounds, so the amount before it isn't always known; the lowest one gives
+ * the largest discount, so the cancelled units are never worth more than was paid for them.
+ */
+function amountBeforeRescale(amount: number, to: number, from: number): { amount: number; known: boolean } {
+    const lowest = Math.floor(((amount - 0.5) * from) / to) - 1;
+    const highest = Math.ceil(((amount + 0.5) * from) / to) + 1;
+    const candidates: number[] = [];
+    for (let candidate = lowest; candidate <= highest; candidate++) {
+        if (roundMoney((candidate * to) / from) === amount) {
+            candidates.push(candidate);
+        }
+    }
+    return candidates.length
+        ? { amount: candidates[0], known: candidates.length === 1 }
+        : { amount: Math.round((amount * from) / to), known: false };
+}
+
+/** A cancellation of a line, from its history or its v3.9 row, oldest first. */
+interface CancellationStep {
+    quantity: number;
+    rescaled: boolean;
+    beforeModification: boolean;
+    cancelledAt?: Date;
+    row?: V3CancellationLineRow;
+}
+
+/** A rescale of the item promotions of a line by `to / from`. */
+interface Rescale {
+    to: number;
+    from: number;
+}
+
+/**
+ * The values of a line's cancellations after its last modification, from the line as it was
+ * before them and after each of them. v3 stored only the line as it is now, so the earlier lines
+ * are rebuilt by undoing, newest first, each rescale of the item promotions:
+ *
+ * - v3.8 and later rescaled them to the new quantity at each cancellation, except to 0
+ * - before v3.8 they stayed as they were, until the v3.8 migration rescaled a partly cancelled
+ *   line (above 0, below its placed quantity) to its quantity at the time
+ */
+function valuesAfterModification(
+    row: V3OrderLineRow,
+    now: LineValue,
+    steps: CancellationStep[],
+): { before: LineValue; steps: LineValue[]; estimated: boolean } {
+    const startQuantity = row.quantity + sumOf(steps.map(s => s.quantity));
+    const migrates = (quantity: number) => quantity > 0 && quantity < row.orderPlacedQuantity;
+    // The quantity before each step, and the rescales that happen before and at each step.
+    const quantities = [startQuantity];
+    const migrationBefore: Array<Rescale | undefined> = [];
+    const rescaleAt: Array<Rescale | undefined> = [];
+    let migrated = false;
+    let unrescaled = false;
+    steps.forEach((step, i) => {
+        const quantity = quantities[i];
+        const remaining = quantity - step.quantity;
+        migrationBefore.push(
+            step.rescaled && !migrated && unrescaled && migrates(quantity)
+                ? { to: quantity, from: startQuantity }
+                : undefined,
+        );
+        migrated = migrated || step.rescaled;
+        unrescaled = unrescaled || !step.rescaled;
+        rescaleAt.push(step.rescaled && remaining > 0 ? { to: remaining, from: quantity } : undefined);
+        quantities.push(remaining);
+    });
+    const migrationAtEnd =
+        !migrated && unrescaled && migrates(row.quantity)
+            ? { to: row.quantity, from: startQuantity }
+            : undefined;
+
+    const all = row.adjustments ?? [];
+    const promotionIndexes = all.flatMap((a, i) => (a.type === AdjustmentType.PROMOTION ? [i] : []));
+    let estimated = false;
+    const undo = (stored: number[], rescale?: Rescale) =>
+        stored.map(amount => {
+            if (!rescale) {
+                return amount;
+            }
+            const undone = amountBeforeRescale(amount, rescale.to, rescale.from);
+            estimated = estimated || !undone.known;
+            return undone.amount;
+        });
+    const valueAt = (quantity: number, promotions: number[]) =>
+        lineValue(
+            v3OrderLinePrice({
+                ...row,
+                quantity,
+                adjustments: all.map((a, i) =>
+                    promotionIndexes.includes(i)
+                        ? { ...a, amount: promotions[promotionIndexes.indexOf(i)] }
+                        : a,
+                ),
+            }).result,
+            quantity,
+        );
+    // Newest first: the line after each step, then before it, then before the migration if it
+    // ran just before the step. A migration changes the line without cancelling units.
+    let amounts = undo(
+        promotionIndexes.map(i => all[i].amount),
+        migrationAtEnd,
+    );
+    let afterStep = migrationAtEnd ? valueAt(row.quantity, amounts) : now;
+    const values: LineValue[] = [];
+    for (let i = steps.length - 1; i >= 0; i--) {
+        amounts = undo(amounts, rescaleAt[i]);
+        const beforeStep = valueAt(quantities[i], amounts);
+        values[i] = subtractValue(beforeStep, afterStep);
+        amounts = undo(amounts, migrationBefore[i]);
+        afterStep = migrationBefore[i] ? valueAt(quantities[i], amounts) : beforeStep;
+    }
+    return { before: afterStep, steps: values, estimated };
+}
+
+/**
+ * The `CancellationLine` values of one line. Its v3.9 rows keep the value they were recorded
+ * with, which may have been refunded against. The units cancelled before v3.9 get new rows,
+ * before the v3.9 rows:
+ *
+ * - those cancelled after the line's last modification are worth what the cancellations took off
+ *   the line, less what the v3.9 rows of those cancellations hold, and never less than 0
+ * - those cancelled before it are worth 0: the modification repriced the line, so what was paid
+ *   for them isn't stored
  */
 function v3CancellationLines(
     row: V3OrderLineRow,
     current: OrderLinePriceResult,
     rows: V3CancellationLineRow[],
-): { values: V4CancellationLineBackfill[]; mismatches: number } {
-    const rowQuantity = rows.reduce((total, c) => total + c.quantity, 0);
-    const cancelledQuantity = Math.max(row.orderPlacedQuantity - row.quantity, rowQuantity);
-    if (cancelledQuantity <= 0) {
-        return { values: [], mismatches: 0 };
+): { values: V4CancellationLineBackfill[]; mismatches: number; unvalued: number; estimated: number } {
+    const steps: CancellationStep[] = [
+        ...row.cancellations.map(c => ({ ...c })),
+        ...rows.map(r => ({
+            quantity: r.quantity,
+            rescaled: true,
+            beforeModification: r.beforeModification,
+            row: r,
+        })),
+    ];
+    if (steps.length === 0) {
+        return { values: [], mismatches: 0, unvalued: 0, estimated: 0 };
     }
-    const parts: Array<{ quantity: number; row?: V3CancellationLineRow }> = rows.map(c => ({
-        quantity: c.quantity,
-        row: c,
-    }));
-    if (cancelledQuantity > rowQuantity) {
-        parts.unshift({ quantity: cancelledQuantity - rowQuantity });
-    }
-    const value = cancelledValue(row, current);
-    const split = (total: number) =>
-        splitByQuantity(
-            total,
-            parts.map(p => p.quantity),
-        );
-    const price = split(value.price);
-    const priceWithTax = split(value.priceWithTax);
-    const linePrice = split(value.linePrice);
-    const linePriceWithTax = split(value.linePriceWithTax);
-    const adjustments = value.adjustments.map(a => ({
-        a,
-        net: split(a.amount),
-        gross: split(a.amountWithTax),
-    }));
-    const taxLines = value.taxLines.map(t => ({ t, amount: split(t.amount) }));
+    const now = lineValue(current, row.quantity);
+    const zero = zeroValue(now);
+    const afterSteps = steps.filter(s => !s.beforeModification);
+    const replay = valuesAfterModification(row, now, afterSteps);
     let mismatches = 0;
-    const values = parts.map((part, i): V4CancellationLineBackfill => {
-        if (
-            part.row?.price != null &&
-            (part.row.price !== price[i] || part.row.priceWithTax !== priceWithTax[i])
-        ) {
-            mismatches++;
+    let unvalued = 0;
+    let estimated = 0;
+    const v39Values = new Map<V3CancellationLineRow, LineValue>();
+    for (const step of steps) {
+        if (!step.row) {
+            continue;
         }
+        const i = afterSteps.indexOf(step);
+        const computed = i >= 0 ? replay.steps[i] : undefined;
+        const { price, priceWithTax } = step.row;
+        if (price != null && priceWithTax != null) {
+            if (computed && (computed.price !== price || computed.priceWithTax !== priceWithTax)) {
+                mismatches++;
+            }
+            v39Values.set(step.row, valueWithTotals(computed ?? zero, price, priceWithTax));
+        } else {
+            if (!computed) {
+                unvalued++;
+            } else if (replay.estimated) {
+                estimated++;
+            }
+            v39Values.set(step.row, computed ?? zero);
+        }
+    }
+    const newRow = (group: CancellationStep[], value: LineValue): V4CancellationLineBackfill => {
+        const createdAt = group.find(s => s.cancelledAt)?.cancelledAt;
         return {
-            ...(part.row ? { id: part.row.id } : {}),
             orderLineId: row.id,
-            quantity: part.quantity,
-            price: price[i],
-            priceWithTax: priceWithTax[i],
-            linePrice: linePrice[i],
-            linePriceWithTax: linePriceWithTax[i],
-            adjustments: adjustments.map(x => ({ ...x.a, amount: x.net[i], amountWithTax: x.gross[i] })),
-            charges: [],
-            taxLines: taxLines.map(x => ({ ...x.t, amount: x.amount[i] })),
+            quantity: sumOf(group.map(s => s.quantity)),
+            ...value,
+            ...(createdAt ? { createdAt } : {}),
         };
-    });
-    return { values, mismatches };
+    };
+    const values: V4CancellationLineBackfill[] = [];
+    const olderBefore = steps.filter(s => !s.row && s.beforeModification);
+    if (olderBefore.length) {
+        unvalued++;
+        values.push(newRow(olderBefore, zero));
+    }
+    const olderAfter = afterSteps.filter(s => !s.row);
+    if (olderAfter.length) {
+        let value = subtractValue(replay.before, now);
+        for (const step of afterSteps) {
+            const stored = step.row && v39Values.get(step.row);
+            if (stored) {
+                value = subtractValue(value, stored);
+            }
+        }
+        if (value.price < 0 || value.priceWithTax < 0) {
+            mismatches++;
+            value = zero;
+        } else if (replay.estimated) {
+            estimated++;
+        }
+        values.push(newRow(olderAfter, value));
+    }
+    for (const step of steps) {
+        if (step.row) {
+            values.push({
+                id: step.row.id,
+                orderLineId: row.id,
+                quantity: step.row.quantity,
+                ...(v39Values.get(step.row) as LineValue),
+            });
+        }
+    }
+    return { values, mismatches, unvalued, estimated };
 }
 
 /** A shipping line with no method, from an imported order's stored `shipping` and `shippingWithTax`. */
@@ -576,12 +791,26 @@ export function backfillV3Order(rows: V3OrderRows): V4OrderBackfill {
         snapshot,
         lines: priced.map(p => p.line),
         cancellationLines: cancellations.flatMap(c => c.values),
-        cancellationMismatches: cancellations.reduce((total, c) => total + c.mismatches, 0),
+        cancellationMismatches: sumOf(cancellations.map(c => c.mismatches)),
+        unvaluedCancellations: sumOf(cancellations.map(c => c.unvalued)),
+        estimatedCancellations: sumOf(cancellations.map(c => c.estimated)),
         imported,
         importedShippingLine: createdShippingLine,
         difference,
-        violations: snapshotViolations(snapshot),
+        violations: [
+            ...snapshotViolations(snapshot),
+            ...cancellations.flatMap(c => c.values.flatMap(cancellationViolations)),
+        ],
     };
+}
+
+function cancellationViolations(c: V4CancellationLineBackfill): string[] {
+    const part = `CancellationLine ${c.id ?? 'new'} of OrderLine ${c.orderLineId}`;
+    const adds =
+        c.linePrice + sumOf(c.adjustments.map(a => a.amount)) === c.price &&
+        c.linePriceWithTax + sumOf(c.adjustments.map(a => a.amountWithTax)) === c.priceWithTax &&
+        sumOf(c.taxLines.map(t => t.amount)) === c.priceWithTax - c.price;
+    return [...(c.price < 0 || c.priceWithTax < 0 ? [`C1 ${part}`] : []), ...(adds ? [] : [`C2 ${part}`])];
 }
 
 function snapshotViolations(snapshot: OrderPriceSnapshot): string[] {
@@ -678,6 +907,7 @@ export function v4ColumnValues(backfill: V4OrderBackfill): V4OrderColumnValues {
         })),
         cancellationLines: backfill.cancellationLines.map(c => ({
             id: c.id,
+            ...(c.createdAt ? { createdAt: c.createdAt } : {}),
             orderLineId: c.orderLineId,
             quantity: c.quantity,
             price: c.price,
