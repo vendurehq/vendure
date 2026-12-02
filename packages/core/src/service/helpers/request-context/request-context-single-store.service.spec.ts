@@ -125,6 +125,16 @@ describe('RequestContextService single-Store rule', () => {
             expect(warn).not.toHaveBeenCalled();
         });
 
+        it('create() rejects isGlobal with a non-default Channel', async () => {
+            await expect(
+                service.create({ apiType: 'admin', isGlobal: true, channelOrToken: secondChannel }),
+            ).rejects.toThrow('error.global-context-in-non-default-channel');
+            await expect(
+                service.create({ apiType: 'admin', isGlobal: true, channelOrToken: 'second-token' }),
+            ).rejects.toThrow('error.global-context-in-non-default-channel');
+            expect(channelService.getStoreMirror).not.toHaveBeenCalled();
+        });
+
         it('create() with a Channel uses its Store without logging', async () => {
             const ctx = await service.create({ apiType: 'admin', channelOrToken: secondChannel });
             expect(ctx.isGlobal).toBe(false);

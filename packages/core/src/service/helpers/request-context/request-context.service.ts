@@ -119,7 +119,8 @@ export class RequestContextService {
         } else {
             channel = await this.channelService.getDefaultChannel(config.ctx);
         }
-        const namesStore = channelOrToken instanceof Channel || !!channelOrToken;
+        const namesStore = !!channelOrToken;
+        RequestContext.assertGlobalInDefaultChannel(explicitlyGlobal, channel);
         let session: CachedSession | undefined;
         if (user) {
             const { channels: channelPermissions, globalPermissions } =

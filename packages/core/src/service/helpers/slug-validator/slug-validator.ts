@@ -259,8 +259,10 @@ export class SlugValidator {
         const topRank = Math.max(...candidates.map(c => c.rank));
         candidates = candidates.filter(c => c.rank === topRank);
         if (candidates.length > 1) {
-            if (ctx.isGlobal) {
-                const defaultChannel = await this.channelService.getDefaultChannel(ctx);
+            // TODO(v4-channels): this prefers entities assigned only to the default Channel, and
+            // goes with the default Channel's assignment rows when slugs become unique per Store
+            const defaultChannel = await this.channelService.getDefaultChannel(ctx);
+            if (idsAreEqual(defaultChannel.id, ctx.channelId)) {
                 const inOtherChannels: Array<{ id: ID }> = await repo
                     .createQueryBuilder('translation')
                     .innerJoin('translation.base', 'base')

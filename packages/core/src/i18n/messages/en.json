@@ -106,6 +106,7 @@
     "entity-must-have-an-id": "The entity must be saved, and have an id, before assets can be assigned to it",
     "entity-name-conflict": "A plugin defines an entity named \"{ entityName }\", which another entity already uses",
     "entity-not-found": "No entity named \"{ entityName }\" was found",
+    "global-context-in-non-default-channel": "A global RequestContext must be in the default Channel, not in \"{ channelCode }\". Create a global context without a Channel, or a context for the Channel without isGlobal",
     "global-settings-not-found": "The GlobalSettings could not be found",
     "invalid-filter-field": "The filter field \"{ fieldName }\" does not exist or cannot be filtered on",
     "mime-type-not-permitted": "The file \"{ fileName }\" has the type \"{ mimeType }\", which is not permitted",

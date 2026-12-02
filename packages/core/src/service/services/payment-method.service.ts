@@ -177,10 +177,12 @@ export class PaymentMethodService {
             relations: ['channels'],
             channelId: ctx.channelId,
         });
-        if (ctx.isGlobal) {
-            // A global context is in the default Channel, so these are the other Channels
+        // TODO(v4-channels): a PaymentMethod becomes Store-owned, and this hard delete from the
+        // default Channel goes with the default Channel's assignment rows
+        const defaultChannel = await this.channelService.getDefaultChannel(ctx);
+        if (idsAreEqual(ctx.channelId, defaultChannel.id)) {
             const nonDefaultChannels = paymentMethod.channels.filter(
-                channel => !idsAreEqual(channel.id, ctx.channelId),
+                channel => !idsAreEqual(channel.id, defaultChannel.id),
             );
             if (0 < nonDefaultChannels.length && !force) {
                 const message = ctx.translate('message.payment-method-used-in-channels', {

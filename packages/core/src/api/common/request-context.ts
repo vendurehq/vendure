@@ -348,6 +348,7 @@ export class RequestContext {
         this._req = req;
         this._apiType = apiType;
         this._channel = channel;
+        RequestContext.assertGlobalInDefaultChannel(options.isGlobal, channel);
         this._isGlobal = options.isGlobal ?? RequestContext.isDefaultChannel(channel);
         // Only a context created as global may have no Store: a context in the default Channel
         // still has the default Channel's Store, as the single-Store rule needs
@@ -432,6 +433,21 @@ export class RequestContext {
      */
     protected static isDefaultChannel(channel: Channel | undefined): boolean {
         return channel?.code === DEFAULT_CHANNEL_CODE;
+    }
+
+    /**
+     * While Channel still exists, a global context is always in the default Channel, so code can
+     * rely on `isGlobal` implying the default Channel. A Channel without an id, as in `empty()`,
+     * is not checked.
+     *
+     * @internal
+     */
+    static assertGlobalInDefaultChannel(isGlobal: boolean | undefined, channel: Channel | undefined) {
+        if (isGlobal && channel?.id != null && !RequestContext.isDefaultChannel(channel)) {
+            throw new InternalServerError('error.global-context-in-non-default-channel', {
+                channelCode: channel.code,
+            });
+        }
     }
 
     /**
