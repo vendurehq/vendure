@@ -19,12 +19,14 @@ This file and every flag are removed in P11-2, together with Channel and the mir
 - **P1-4:** the custom field scope `channel` becomes `store`.
 - **P1-5:** slugs become unique per Store, and SKUs unique per owner.
 - **P1-6:** plugin entities can be StoreAware.
+- **P1-7:** collection filters for a global collection run once, in a global context, and their jobs carry Store and Market ids, not a channel token.
 - **P1-8:** shared imports write global data only.
 - **P2-4:** variant prices become base price-list entries.
 - **P3-1:** currency, languages and tax settings move to Market, and the Market is resolved per request.
 - **P3-2:** orders record their Market and SalesChannel and are priced from the order's Market.
-- **P3-4:** the storefront token moves to SalesChannel.
+- **P3-3:** Zones and TaxRates get owners, TaxCategory becomes global, and `TaxZoneStrategy` takes the Market instead of the Channel.
 - **P3-6:** stock locations are resolved from owner, Store, Market and SalesChannel, and the stock settings move to Store.
+- **P3-7:** payment methods are Store-owned, with an optional Market restriction.
 - **P3-8:** the store check covers stock and Market settings.
 - **P4-1:** role owners and role assignment scopes become global, Store or Seller.
 - **P4-2:** permissions are resolved per scope in the resolver, the session cache and the RequestContext.
