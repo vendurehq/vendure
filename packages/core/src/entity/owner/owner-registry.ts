@@ -8,9 +8,12 @@ import { Type } from '@vendure/common/lib/shared-types';
 /**
  * The expression the owner check is declared with. It is replaced by an expression with the
  * database's column names and quoting once the entity metadata is built (see
- * `alignOwnerMetadata()`), because TypeORM takes check expressions as raw SQL.
+ * `alignOwnerMetadata()`), because TypeORM takes check expressions as raw SQL. Until then it names
+ * a column which does not exist, so a DataSource which was not set up with
+ * `initializeDataSource()` fails to create the table, rather than creating a check which a later,
+ * aligned schema sync would drop and add again under another name.
  */
-export const OWNER_CHECK_PLACEHOLDER = 'ownerStoreId IS NULL OR ownerSellerId IS NULL';
+export const OWNER_CHECK_PLACEHOLDER = 'vendure_owner_check_not_aligned IS NULL';
 
 /**
  * The expression a scope key column is declared with until `alignOwnerMetadata()` replaces it. It

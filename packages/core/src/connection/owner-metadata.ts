@@ -8,7 +8,7 @@ import {
 } from '../entity/owner/owner-registry';
 
 import { getDatabaseType, VendureDatabaseType } from './database-type';
-import { isMysqlDatabase } from './timezone-utils';
+import { isMysqlDatabase, isPostgresDatabase } from './timezone-utils';
 
 type Escape = (name: string) => string;
 
@@ -45,21 +45,15 @@ export function buildScopeKeyExpression(
         const parts = columns.map(column => `COALESCE(CAST(${escape(column)} AS CHAR), '')`);
         return parts.length === 1 ? parts[0] : `CONCAT(${parts.join(`, ':', `)})`;
     }
-    const textType = isSqliteFamily(dbType) ? 'TEXT' : 'VARCHAR';
+    const textType = isPostgresDatabase(dbType) ? 'VARCHAR' : isSqliteFamily(dbType) ? 'TEXT' : undefined;
+    if (!textType) {
+        throw new Error(`Scope key columns are not supported on the "${String(dbType)}" database`);
+    }
     return columns.map(column => `COALESCE(CAST(${escape(column)} AS ${textType}), '')`).join(` || ':' || `);
 }
 
 function isSqliteFamily(dbType: VendureDatabaseType): boolean {
-    return (
-        dbType === 'sqlite' ||
-        dbType === 'better-sqlite3' ||
-        dbType === 'sqljs' ||
-        dbType === 'capacitor' ||
-        dbType === 'cordova' ||
-        dbType === 'expo' ||
-        dbType === 'nativescript' ||
-        dbType === 'react-native'
-    );
+    return dbType === 'sqlite' || dbType === 'better-sqlite3' || dbType === 'sqljs';
 }
 
 /**
@@ -177,8 +171,8 @@ export async function getMissingOwnerCheckQueries(
     let support: ReturnType<typeof getMysqlCheckSupport> | undefined;
     for (const metadata of dataSource.entityMetadatas) {
         // Only the owner check: other checks of the entity may be written for another database.
-        // It is matched by its expression rather than by object identity, which would break when
-        // two copies of this module are loaded.
+        // It is the check whose expression equals the one alignOwnerMetadata() wrote, rebuilt
+        // here from the same column names.
         if (!isOwnedEntity(metadata)) {
             continue;
         }
