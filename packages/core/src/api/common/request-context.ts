@@ -659,7 +659,7 @@ export class RequestContext {
      * @since 4.0.0
      */
     get storeId(): ID {
-        return RequestContext.requireId(this.store, 'store', 'storeId');
+        return this.requireId(this.store, 'store', 'storeId');
     }
 
     /**
@@ -680,7 +680,7 @@ export class RequestContext {
      * @since 4.0.0
      */
     get marketId(): ID {
-        return RequestContext.requireId(this.market, 'market', 'marketId');
+        return this.requireId(this.market, 'market', 'marketId');
     }
 
     /**
@@ -702,7 +702,7 @@ export class RequestContext {
      * @since 4.0.0
      */
     get salesChannelId(): ID {
-        return RequestContext.requireId(this.salesChannel, 'salesChannel', 'salesChannelId');
+        return this.requireId(this.salesChannel, 'salesChannel', 'salesChannelId');
     }
 
     /**
@@ -728,11 +728,24 @@ export class RequestContext {
         return this._isGlobal;
     }
 
-    private static requireId(
+    /**
+     * The id of the given scope field, or a clear error when it is not set.
+     *
+     * A context whose Channel has no id, as from `RequestContext.empty()`, returns `undefined`
+     * instead, like `channelId` does there, because callers such as the ListQueryBuilder treat a
+     * missing channel id as "no channel filter".
+     */
+    private requireId(
         entity: { id: ID } | undefined,
         field: 'store' | 'market' | 'salesChannel',
         accessor: string,
     ): ID {
+        // TODO(v4-channels): P11-2 revisits RequestContext.empty(), probably making it a global
+        // context. Until then a context without a Channel id has no scope ids, as it has no
+        // channelId.
+        if (entity?.id == null && this.channel?.id == null) {
+            return undefined as unknown as ID;
+        }
         if (entity?.id == null) {
             throw new InternalServerError('error.request-context-scope-not-set', { field, accessor });
         }

@@ -136,6 +136,37 @@ describe('RequestContext scope', () => {
         it('is not built for a Channel without an id', () => {
             const ctx = RequestContext.empty();
             expect(ctx.store).toBeUndefined();
+            expect(ctx.market).toBeUndefined();
+            expect(ctx.salesChannel).toBeUndefined();
+        });
+    });
+
+    // A context whose Channel has no id has no channelId, which callers such as the
+    // ListQueryBuilder read as "no channel filter". The scope ids do the same.
+    describe('a context whose Channel has no id', () => {
+        it('returns undefined from the id accessors, as channelId does', () => {
+            const ctx = RequestContext.empty();
+            expect(ctx.channelId).toBeUndefined();
+            expect(ctx.storeId).toBeUndefined();
+            expect(ctx.marketId).toBeUndefined();
+            expect(ctx.salesChannelId).toBeUndefined();
+        });
+
+        it('returns undefined from the id accessors of a global context', () => {
+            const ctx = createCtx({ channel: new Channel(), isGlobal: true });
+            expect(ctx.storeId).toBeUndefined();
+        });
+
+        it('still returns the ids of a scope it is given', () => {
+            const ctx = createCtx({ channel: new Channel(), ...mirror('3') });
+            expect(ctx.storeId).toBe('3');
+            expect(ctx.marketId).toBe('3');
+            expect(ctx.salesChannelId).toBe('3');
+        });
+
+        it('a context with a Channel id and no scope still throws', () => {
+            const ctx = createCtx({ isGlobal: true });
+            expect(ctx.channelId).toBe('1');
             expect(() => ctx.storeId).toThrow('error.request-context-scope-not-set');
         });
     });
