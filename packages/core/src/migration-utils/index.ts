@@ -26,6 +26,11 @@ export {
     formatRoleAssignmentMigrationPreview,
     previewRoleAssignmentMigration,
 } from './v4_0_role_assignments_preview';
+export {
+    ChannelsToStoresMigrationResult,
+    StoreMirrorDrift,
+    migrateChannelsToStores,
+} from './v4_0_stores_mirror';
 export { SlugConflict, findSlugConflicts, formatSlugConflicts } from './v4_0_slug_conflicts';
 export {
     TimestampColumnToMigrate,

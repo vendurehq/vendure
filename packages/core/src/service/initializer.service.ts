@@ -10,6 +10,7 @@ import {
     ensureRoleAssignmentDataMigrated,
     hasLegacyRoleTables,
 } from '../migration-utils/v4_0_role_assignments';
+import { ensureStoreMirrorInSync } from '../migration-utils/v4_0_stores_mirror';
 
 import { AdministratorService } from './services/administrator.service';
 import { ChannelService } from './services/channel.service';
@@ -58,6 +59,7 @@ export class InitializerService {
         await this.globalSettingsService.initGlobalSettings();
         await this.sellerService.initSellers();
         await this.channelService.initChannels();
+        await this.ensureStoreMirrorInSync();
         await this.roleService.initRoles();
         await this.administratorService.initAdministrators();
         await this.shippingMethodService.initShippingMethods();
@@ -106,6 +108,23 @@ export class InitializerService {
         const queryRunner = this.connection.rawConnection.createQueryRunner();
         try {
             await assertGlobalStockSettingsMigrated(queryRunner);
+        } finally {
+            await queryRunner.release();
+        }
+    }
+
+    /**
+     * Refuses to start while a Channel's Store, Market or SalesChannel is missing or differs from
+     * the Channel (see ensureStoreMirrorInSync). With synchronize enabled, the rows are written
+     * instead. Runs after initChannels(), which mirrors a newly created default Channel.
+     */
+    private async ensureStoreMirrorInSync() {
+        const queryRunner = this.connection.rawConnection.createQueryRunner();
+        try {
+            await ensureStoreMirrorInSync(queryRunner, {
+                synchronize: !!this.connection.rawConnection.options.synchronize,
+                warn: message => Logger.warn(message),
+            });
         } finally {
             await queryRunner.release();
         }

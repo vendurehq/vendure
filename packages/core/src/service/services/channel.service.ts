@@ -53,6 +53,7 @@ import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { IdentityScopeService } from '../helpers/identity-scope/identity-scope.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
+import { deleteStoreMirror, writeStoreMirror } from '../helpers/store-mirror/store-mirror';
 import { isChannelAwareMetadata } from '../helpers/utils/is-channel-aware-metadata';
 import { patchEntity } from '../helpers/utils/patch-entity';
 
@@ -456,6 +457,7 @@ export class ChannelService {
             await this.connection.getRepository(ctx, Channel).save(newChannel);
         }
         await this.customFieldRelationService.updateRelations(ctx, Channel, input, newChannel);
+        await writeStoreMirror(this.connection.getRepository(ctx, Channel).manager, [newChannel.id]);
         // No SuperAdmin assignment rows are written for the new Channel: SuperAdmin access is
         // resolved at check time from the single default-channel row (see RoleAssignment).
         this.clearCache(ctx);
@@ -537,6 +539,7 @@ export class ChannelService {
         }
         await this.connection.getRepository(ctx, Channel).save(updatedChannel, { reload: false });
         await this.customFieldRelationService.updateRelations(ctx, Channel, input, updatedChannel);
+        await writeStoreMirror(this.connection.getRepository(ctx, Channel).manager, [updatedChannel.id]);
         this.clearCache(ctx);
         await this.eventBus.publish(new ChannelEvent(ctx, channel, 'updated', input));
         const changedStockSettings: ChannelStockSetting[] = [];
@@ -620,6 +623,7 @@ export class ChannelService {
         await this.connection.getRepository(ctx, Session).delete({ activeChannelId: id });
         await this.roleAssignmentService.removeAllAssignmentsOnChannel(ctx, id);
         await this.roleService.deleteRolesOwnedByChannel(ctx, id);
+        await deleteStoreMirror(this.connection.getRepository(ctx, Channel).manager, id);
         await this.connection.getRepository(ctx, Channel).delete(id);
         await this.connection.getRepository(ctx, ProductVariantPrice).delete({
             channelId: id,
@@ -868,7 +872,9 @@ export class ChannelService {
             relations: { seller: true },
         });
 
+        let writeMirror = false;
         if (!defaultChannel) {
+            writeMirror = true;
             defaultChannel = new Channel({
                 code: DEFAULT_CHANNEL_CODE,
                 defaultLanguageCode: this.configService.defaultLanguageCode,
@@ -879,6 +885,7 @@ export class ChannelService {
                 token: defaultChannelToken,
             });
         } else if (defaultChannelToken && defaultChannel.token !== defaultChannelToken) {
+            writeMirror = true;
             defaultChannel.token = defaultChannelToken;
             await this.connection.rawConnection
                 .getRepository(Channel)
@@ -893,6 +900,11 @@ export class ChannelService {
             await this.connection.rawConnection
                 .getRepository(Channel)
                 .save(defaultChannel, { reload: false });
+        }
+        if (writeMirror) {
+            // Other Channels of an existing database are mirrored by the migration helper, which
+            // the startup check in the InitializerService asks for.
+            await writeStoreMirror(this.connection.rawConnection.manager, [defaultChannel.id]);
         }
     }
 
