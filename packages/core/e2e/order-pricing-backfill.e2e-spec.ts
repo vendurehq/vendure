@@ -156,6 +156,38 @@ describe('Order pricing backfill', () => {
         expect(after.lines[0].proratedLinePriceWithTax).toBe(placed.lines[0].proratedLinePriceWithTax);
     });
 
+    // An open cart whose stored totals are stale: v3 would have recalculated them on its next change.
+    it('gives an open cart with a stale total no surcharge, and totals that are its parts', async () => {
+        await shopClient.asAnonymousUser();
+        const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+            productVariantId: 'T_1',
+            quantity: 2,
+        });
+        const cart = await repo(Order).findOneOrFail({
+            where: { code: (addItemToOrder as any).code },
+            relations: { lines: true, shippingLines: true, surcharges: true },
+        });
+        expect(cart.orderPlacedAt).toBeNull();
+        await clearSnapshot(cart.id, {
+            subTotal: cart.subTotal + 50,
+            subTotalWithTax: cart.subTotalWithTax + 60,
+        });
+
+        const preview = await withQueryRunner(qr => previewOrderPricingBackfill(qr, { v38RescaleRan: true }));
+        expect([preview.result.repricedCarts, preview.result.differenceOrders]).toEqual([1, []]);
+        const result = await backfill();
+
+        expect([result.orders, result.repricedCarts, result.differenceOrders]).toEqual([1, 1, []]);
+        const after = await loadOrder(cart.id);
+        expect(after.surcharges).toEqual([]);
+        expect([after.subTotal, after.subTotalWithTax]).toEqual([cart.subTotal, cart.subTotalWithTax]);
+        expect([after.total, after.totalWithTax]).toEqual([
+            after.subTotal + after.surchargeTotal + after.shipping,
+            after.subTotalWithTax + after.surchargeTotalWithTax + after.shippingWithTax,
+        ]);
+        expect(after.lines[0].proratedLinePriceWithTax).toBe(cart.subTotalWithTax);
+    });
+
     it('creates the CancellationLine of units cancelled before v3.9, older than the later rows', async () => {
         const placed = await placeOrder(3);
         const lineId = placed.lines[0].id;

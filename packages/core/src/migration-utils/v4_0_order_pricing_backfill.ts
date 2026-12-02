@@ -180,6 +180,13 @@ export interface OrderPricingBackfillResult {
     differenceSurcharges: Record<V3BackfillDifferenceKind, number>;
     /**
      * @description
+     * The orders that weren't placed, such as open carts, whose stored totals weren't the sum of
+     * their parts. They get no difference surcharge: their totals become the sum of the parts, as
+     * v3 would have recalculated them on the cart's next change.
+     */
+    repricedCarts: number;
+    /**
+     * @description
      * The same orders by kind and size in minor units, for example `rounding 1` or
      * `difference >100`.
      */
@@ -279,6 +286,7 @@ function emptyResult(): OrderPricingBackfillResult {
         importedOrders: 0,
         importedShippingLines: 0,
         differenceSurcharges: { rounding: 0, difference: 0, imported: 0 },
+        repricedCarts: 0,
         differenceBySize: {},
         differenceByCause: {},
         differenceOrders: [],
@@ -639,6 +647,7 @@ class ChunkRunner {
                     surcharges: [],
                     cancellationLines: [],
                     imported: false,
+                    placed: schema.hasOrderPlacedAt ? o.orderPlacedAt != null : true,
                     // Any modification counts, even one that changed only the shipping or a
                     // surcharge: the stored lines can't show which units it touched, so the
                     // cancellations before it get no value rather than a guessed one.
@@ -812,6 +821,9 @@ class ChunkRunner {
         }
         if (out.importedShippingLine) {
             r.importedShippingLines++;
+        }
+        if (out.repricedCart) {
+            r.repricedCarts++;
         }
         if (out.difference) {
             const d = out.difference;
@@ -1323,6 +1335,7 @@ function mergeResults(results: OrderPricingBackfillResult[]): OrderPricingBackfi
         'ambiguousCancellationTimes',
         'importedOrders',
         'importedShippingLines',
+        'repricedCarts',
     ] as const;
     for (const r of results) {
         for (const k of counts) {
@@ -1361,11 +1374,13 @@ function mergeResults(results: OrderPricingBackfillResult[]): OrderPricingBackfi
  *   `CancellationLine` row, older than the line's other rows
  * - an imported order (see `isImportedOrder`) without a shipping line gets one with no
  *   ShippingMethod, from its stored `shipping` and `shippingWithTax`
- * - when the parts don't add up to v3's stored `subTotal`, `subTotalWithTax`, `shipping` and
- *   `shippingWithTax`, the difference goes into one surcharge with `source: 'intent'`, so no paid
+ * - when the parts of a placed order don't add up to v3's stored `subTotal`, `subTotalWithTax`,
+ *   `shipping` and `shippingWithTax`, the difference goes into one surcharge with `source: 'intent'`, so no paid
  *   total changes and a later pricing run keeps it: "Imported order difference" on an imported
  *   order, "v3 migration rounding" up to 1 minor unit per tax line, otherwise "v3 migration
  *   difference"
+ * - an order that wasn't placed, such as an open cart, gets no such surcharge: its totals become
+ *   the sum of its parts, as v3 would have recalculated them on its next change (`repricedCarts`)
  * - `subTotal` becomes the total of the lines only
  * - the orders are `final`, with `pricingMeta` `{ source: 'v3-backfill' }`, or
  *   `{ source: 'v3-import' }` for an imported order
@@ -1419,6 +1434,7 @@ export async function backfillOrderPricingSnapshot(
             `${result.importedOrders} imported (${result.importedShippingLines} shipping line(s) created), ` +
             `${d.rounding} "${V3_MIGRATION_ROUNDING}", ${d.difference} "${V3_MIGRATION_DIFFERENCE}" and ` +
             `${d.imported} "${IMPORTED_ORDER_DIFFERENCE}" surcharge(s), ` +
+            `${result.repricedCarts} unplaced order(s) repriced to their parts, ` +
             `${result.cancellationLinesCreated} CancellationLine row(s) created ` +
             `(${result.cancellationMismatches} mismatched, ${result.clampedCancellations} clamped, ` +
             `${result.estimatedCancellations} estimated, ${result.unvaluedCancellations} unvalued), ` +
