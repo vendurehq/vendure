@@ -183,7 +183,9 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         const strategyTax = provided ?? groupRounded;
         // A gross-priced part with tax from the strategy keeps its gross and its net moves: the
         // strategy's tax is inside the gross price.
-        const lines = order.lines.map(line => this.priceLine(line, strategyTax?.get(line), !!strategyTax));
+        const lines = order.lines.map(line =>
+            this.priceLine(line, strategyTax?.get(line), !!strategyTax, provided?.charges.get(line)),
+        );
         const shippingLines = (order.shippingLines ?? []).map(shippingLine =>
             this.priceShippingLine(shippingLine, strategyTax?.get(shippingLine)),
         );
@@ -354,8 +356,9 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         line: OrderLine,
         providedTaxLines?: SnapshotTaxLine[],
         keepGross = false,
+        chargeTaxLines?: ChargeTaxLines[],
     ): OrderLinePriceResult {
-        return priceLineFromRates(line, providedTaxLines, keepGross);
+        return priceLineFromRates(line, providedTaxLines, keepGross, chargeTaxLines);
     }
 
     priceShippingLine(
@@ -418,19 +421,25 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
 }
 
 type PricedPart = OrderLine | ShippingLine | Surcharge;
+type ChargeTaxLines = { adjustmentSource: string; taxLines: SnapshotTaxLine[] };
 
 /**
  * Matches the result of `calculateOrderTaxLines` to the parts of the Order. It must return every
  * order line, shipping line and surcharge once, and nothing else: a missing part would silently
- * get the tax from the rates, so both throw.
+ * get the tax from the rates, so both throw. The charges with their own tax lines must be charges
+ * of their line, each listed once.
  */
-function matchOrderTaxLines(order: Order, result: OrderTaxLinesResult): Map<PricedPart, SnapshotTaxLine[]> {
+function matchOrderTaxLines(
+    order: Order,
+    result: OrderTaxLinesResult,
+): Map<PricedPart, SnapshotTaxLine[]> & { charges: Map<OrderLine, ChargeTaxLines[]> } {
     const matched = new Map<PricedPart, SnapshotTaxLine[]>();
+    const charges = new Map<OrderLine, ChargeTaxLines[]>();
     const problems: string[] = [];
     const match = <T extends PricedPart>(
         kind: string,
         parts: T[],
-        entries: Array<{ id: ID; taxLines: SnapshotTaxLine[] }>,
+        entries: Array<{ id: ID; taxLines: SnapshotTaxLine[]; charges?: ChargeTaxLines[] }>,
     ) => {
         for (const entry of entries) {
             const part = parts.find(p => idsAreEqual(p.id, entry.id));
@@ -440,6 +449,11 @@ function matchOrderTaxLines(order: Order, result: OrderTaxLinesResult): Map<Pric
                 problems.push(`${kind} ${String(entry.id)} is returned more than once`);
             } else {
                 matched.set(part, entry.taxLines);
+                if (entry.charges?.length) {
+                    // Only order line entries have charges.
+                    problems.push(...matchCharges(part as OrderLine, entry.charges));
+                    charges.set(part as OrderLine, entry.charges);
+                }
             }
         }
         for (const part of parts) {
@@ -451,7 +465,7 @@ function matchOrderTaxLines(order: Order, result: OrderTaxLinesResult): Map<Pric
     match(
         'OrderLine',
         order.lines,
-        result.lines.map(l => ({ id: l.orderLineId, taxLines: l.taxLines })),
+        result.lines.map(l => ({ id: l.orderLineId, taxLines: l.taxLines, charges: l.charges })),
     );
     match(
         'ShippingLine',
@@ -468,7 +482,23 @@ function matchOrderTaxLines(order: Order, result: OrderTaxLinesResult): Map<Pric
             `calculateOrderTaxLines() must return each part of the Order once: ${problems.join('; ')}`,
         );
     }
-    return matched;
+    return Object.assign(matched, { charges });
+}
+
+function matchCharges(line: OrderLine, entries: ChargeTaxLines[]): string[] {
+    const problems: string[] = [];
+    const seen = new Set<string>();
+    for (const { adjustmentSource } of entries) {
+        if (!(line.charges ?? []).some(c => c.adjustmentSource === adjustmentSource)) {
+            problems.push(`charge ${adjustmentSource} is not on OrderLine ${String(line.id)}`);
+        } else if (seen.has(adjustmentSource)) {
+            problems.push(
+                `charge ${adjustmentSource} of OrderLine ${String(line.id)} is returned more than once`,
+            );
+        }
+        seen.add(adjustmentSource);
+    }
+    return problems;
 }
 
 /**
@@ -541,6 +571,7 @@ export function priceLineFromRates(
     line: OrderLine,
     providedTaxLines?: SnapshotTaxLine[],
     keepGross = false,
+    chargeTaxLines?: ChargeTaxLines[],
 ): OrderLinePriceResult {
     const v = orderLinePriceValues(line);
     const input: OrderLinePricingInput = {
@@ -576,7 +607,7 @@ export function priceLineFromRates(
         linePrice: rateNet[0],
         linePriceWithTax: rateGross[0],
         adjustments: steppedAdjustments(ordered, rateNet, rateGross),
-        charges: [],
+        charges: line.charges ?? [],
         taxLines: splitTax(line.taxLines, rateGross[last] - rateNet[last]),
         unitPrice: v.unitPrice,
         unitPriceWithTax: v.unitPriceWithTax,
@@ -591,6 +622,7 @@ export function priceLineFromRates(
     return reconcileGrossAmounts(rateResult, providedTaxLines, {
         quantity: line.quantity,
         basis: keepGross && line.listPriceIncludesTax ? 'gross' : 'net',
+        charges: chargeTaxLines,
     });
 }
 

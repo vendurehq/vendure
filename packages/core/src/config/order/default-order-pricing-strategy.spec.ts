@@ -315,6 +315,67 @@ describe('DefaultOrderPricingStrategy', () => {
         });
     });
 
+    describe('tax of a charge from calculateOrderTaxLines', () => {
+        const deposit = {
+            adjustmentSource: 'deposit',
+            description: 'Deposit',
+            amount: 100,
+            amountWithTax: 100,
+        };
+        const depositTax = [{ description: 'Deposit VAT', taxRate: 7, amount: 7 }];
+
+        function orderWithDeposit(ctx: RequestContext) {
+            const order = testOrder(ctx, [{ listPrice: 1000 }]);
+            order.lines[0].charges = [{ ...deposit }];
+            return order;
+        }
+
+        it('gives a charge with its own tax lines their tax, apart from the line tax', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            setTax(
+                undefined,
+                strategyTax(o => ({
+                    lines: o.lines.map(l => ({
+                        orderLineId: l.id,
+                        taxLines: vat(200),
+                        charges: [{ adjustmentSource: 'deposit', taxLines: depositTax }],
+                    })),
+                    shippingLines: o.shippingLines.map(s => ({ shippingLineId: s.id, taxLines: vat(100) })),
+                    surcharges: [],
+                })),
+            );
+            const { result } = await runner.priceOrder(ctx, orderWithDeposit(ctx), run([]));
+            const [line] = result.lines;
+            expect(line.linePrice).toBe(1000);
+            expect(line.linePriceWithTax).toBe(1200);
+            expect(line.charges).toEqual([{ ...deposit, amountWithTax: 107, taxLines: depositTax }]);
+            expect(line.taxLines).toEqual(vat(200));
+        });
+
+        it('throws for a charge that is not on the line or is returned twice', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            setTax(
+                undefined,
+                strategyTax(o => ({
+                    lines: o.lines.map(l => ({
+                        orderLineId: l.id,
+                        taxLines: vat(200),
+                        charges: [
+                            { adjustmentSource: 'deposit', taxLines: depositTax },
+                            { adjustmentSource: 'deposit', taxLines: depositTax },
+                            { adjustmentSource: 'unknown', taxLines: depositTax },
+                        ],
+                    })),
+                    shippingLines: o.shippingLines.map(s => ({ shippingLineId: s.id, taxLines: vat(100) })),
+                    surcharges: [],
+                })),
+            );
+            await expect(runner.priceOrder(ctx, orderWithDeposit(ctx), run([]))).rejects.toThrow(
+                /charge deposit of OrderLine 1 is returned more than once; charge unknown is not on OrderLine 1/,
+            );
+        });
+    });
+
     // Review of #6139, finding 4
     it('shows promotions the totals it stores, under OrderLevelTaxCalculationStrategy', async () => {
         setTax(new OrderLevelTaxCalculationStrategy());

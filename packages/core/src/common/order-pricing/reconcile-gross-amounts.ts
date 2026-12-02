@@ -43,9 +43,9 @@ export interface ReconcileGrossAmountsOptions {
  * at that level. A line whose prorated value is zero has nothing to spread over: its earlier levels
  * keep the tax from its rates.
  *
- * A charge listed in `options.charges` keeps its own tax lines and is left out of the spread. The
- * result's `taxLines` are `taxLines` followed by those charge tax lines, so they add up to the tax
- * of the line's prorated value.
+ * A charge listed in `options.charges` gets those tax lines as its own and is left out of the
+ * spread. Its tax is not part of the result's `taxLines`: the line's `taxLines` and the tax lines of
+ * its charges together add up to the tax of the line's prorated value.
  *
  * Item-level (`PROMOTION`) adjustments must come first in `line.adjustments`, as Vendure orders
  * them. The display unit prices of the side that moves follow the line totals; the kept side's unit
@@ -133,7 +133,7 @@ export function reconcileGrossAmounts(
         linePriceWithTax: gross[0],
         adjustments,
         charges,
-        taxLines: [...taxLines, ...[...ownTaxLines.values()].flat()],
+        taxLines,
         ...units,
     };
 }

@@ -124,7 +124,17 @@ export interface TaxLineCalculationStrategy extends InjectableStrategy {
  * @since 4.0.0
  */
 export interface OrderTaxLinesResult {
-    lines: Array<{ orderLineId: ID; taxLines: SnapshotTaxLine[] }>;
+    /**
+     * The tax of each order line. `taxLines` is the tax of the line's prorated value, including
+     * each charge that is taxed like the line. A charge with its own tax lines, such as a deposit
+     * at a different rate, is listed in `charges` by its `adjustmentSource` and its tax is not part
+     * of `taxLines`. A charge that is not on the line, or listed twice, throws.
+     */
+    lines: Array<{
+        orderLineId: ID;
+        taxLines: SnapshotTaxLine[];
+        charges?: Array<{ adjustmentSource: string; taxLines: SnapshotTaxLine[] }>;
+    }>;
     shippingLines: Array<{ shippingLineId: ID; taxLines: SnapshotTaxLine[] }>;
     surcharges: Array<{ surchargeId: ID; taxLines: SnapshotTaxLine[] }>;
 }
