@@ -14,8 +14,8 @@ import {
     OrderPriceResult,
     ShippingLinePriceResult,
 } from '../../../config/order/order-pricing-strategy';
-import { Order } from '../../../entity/order/order.entity';
 import { CancellationLine } from '../../../entity/order-line-reference/cancellation-line.entity';
+import { Order } from '../../../entity/order/order.entity';
 
 import { OrderPriceSnapshot } from './order-price-snapshot';
 
