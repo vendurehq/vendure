@@ -63,7 +63,9 @@ export function AssignToChannelDialog({
     const channelCodeLabel = useChannelCodeLabel();
     const entityIdsLength = entityIds.length;
     // The caller's noun is plural in bulk actions, so one item gets its own word.
-    const entityLabel = entityIdsLength === 1 ? t`item` : entityType;
+    const items = plural(entityIdsLength, { one: '# item', other: `# ${entityType}` });
+
+    const channelCount = (count: number) => plural(count, { one: '# channel', other: '# channels' });
 
     useEffect(() => {
         if (!open) setSelectedChannelIds([]);
@@ -90,36 +92,25 @@ export function AssignToChannelDialog({
                 console.error('Failed to assign to channels', failed);
             }
 
+            const succeededChannels = channelCount(succeeded.length);
+            const failedChannels = channelCount(failed.length);
             const failedCodes = failed
                 .map(f => channelCodeLabel(channels.find(c => c.id === f.channelId)?.code) ?? f.channelId)
                 .join(', ');
 
             if (failed.length === 0) {
-                toast.success(
-                    plural(succeeded.length, {
-                        one: `Assigned ${entityIdsLength} ${entityLabel} to ${succeeded.length} channel`,
-                        other: `Assigned ${entityIdsLength} ${entityLabel} to ${succeeded.length} channels`,
-                    }),
-                );
+                toast.success(t`Assigned ${items} to ${succeededChannels}`);
                 setSelectedChannelIds([]);
                 onSuccess?.();
                 onOpenChange(false);
             } else if (succeeded.length === 0) {
-                toast.error(
-                    plural(failed.length, {
-                        one: `Failed to assign ${entityIdsLength} ${entityLabel} to ${failed.length} channel`,
-                        other: `Failed to assign ${entityIdsLength} ${entityLabel} to ${failed.length} channels`,
-                    }),
-                    { description: failedCodes },
-                );
+                toast.error(t`Failed to assign ${items} to ${failedChannels}`, {
+                    description: failedCodes,
+                });
             } else {
-                toast.warning(
-                    plural(succeeded.length, {
-                        one: `Assigned ${entityIdsLength} ${entityLabel} to ${succeeded.length} channel`,
-                        other: `Assigned ${entityIdsLength} ${entityLabel} to ${succeeded.length} channels`,
-                    }),
-                    { description: t`Failed for: ${failedCodes}` },
-                );
+                toast.warning(t`Assigned ${items} to ${succeededChannels}`, {
+                    description: t`Failed for: ${failedCodes}`,
+                });
                 // Keep the dialog open and narrow the selection to the failures, so retrying
                 // is one click and doesn't re-assign the channels that already succeeded.
                 setSelectedChannelIds(failed.map(f => f.channelId));
@@ -127,7 +118,7 @@ export function AssignToChannelDialog({
             }
         },
         onError: () => {
-            toast.error(t`Failed to assign ${entityIdsLength} ${entityLabel} to the selected channels`);
+            toast.error(t`Failed to assign ${items} to the selected channels`);
         },
     });
 
