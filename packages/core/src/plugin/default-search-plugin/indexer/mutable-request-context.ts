@@ -36,7 +36,7 @@ export class MutableRequestContext extends RequestContext {
         this.mutatedScope =
             !scope && idsAreEqual(channel.id, super.channel?.id)
                 ? undefined
-                : RequestContext.scopeOf(channel, scope, this.isGlobal);
+                : RequestContext.scopeOf(channel, scope, this.isGlobalIn(channel));
     }
 
     get channel(): Channel {
@@ -74,6 +74,18 @@ export class MutableRequestContext extends RequestContext {
             copy.mutatedScope = undefined;
         }
         return copy;
+    }
+
+    /**
+     * Like `RequestContext.copy()`, the context is global only in its own Channel, which is the
+     * default Channel.
+     */
+    get isGlobal(): boolean {
+        return this.isGlobalIn(this.channel);
+    }
+
+    private isGlobalIn(channel: Channel): boolean {
+        return super.isGlobal && idsAreEqual(channel.id, super.channel?.id);
     }
 
     static deserialize(ctxObject: SerializedRequestContext): MutableRequestContext {

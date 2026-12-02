@@ -268,12 +268,44 @@ describe('RequestContextService', () => {
             );
         });
 
-        it('keeps a global context global, without a scope', async () => {
+        // While Channel exists, a global context is in the default Channel
+        it('gives a global context moved to another Channel its full rows, and not global', async () => {
             const { service, channelService } = createService(sellerMirror());
-            const result = await service.forChannel(buyerCtx({ isGlobal: true }), sellerChannel);
+            const ctx = buyerCtx({
+                isGlobal: true,
+                store: undefined,
+                market: undefined,
+                salesChannel: undefined,
+            });
+            const result = await service.forChannel(ctx, sellerChannel);
+            expect(channelService.getStoreMirror).toHaveBeenCalledWith(ctx, '2');
+            expect(result.isGlobal).toBe(false);
+            expect(result.storeId).toBe('2');
+            expect(result.salesChannel?.token).toBe('seller-token');
+            expect(result.pool?.code).toBe('default');
+        });
+
+        it('keeps a global context without a Store global in its own Channel, and loads nothing', async () => {
+            const { service, channelService } = createService(fullMirror());
+            const ctx = buyerCtx({
+                isGlobal: true,
+                store: undefined,
+                market: undefined,
+                salesChannel: undefined,
+            });
+            const result = await service.forChannel(ctx, channel);
             expect(result.isGlobal).toBe(true);
             expect(result.store).toBeUndefined();
             expect(channelService.getStoreMirror).not.toHaveBeenCalled();
+        });
+
+        it('keeps a global context with a Store global in its own Channel, with its full rows', async () => {
+            const { service, channelService } = createService(fullMirror());
+            const ctx = buyerCtx({ isGlobal: true });
+            const result = await service.forChannel(ctx, channel);
+            expect(channelService.getStoreMirror).toHaveBeenCalledWith(ctx, '1');
+            expect(result.isGlobal).toBe(true);
+            expect(result.storeId).toBe('1');
         });
 
         // A MutableRequestContext's setChannel() must not override the Channel it is copied to

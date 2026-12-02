@@ -230,7 +230,12 @@ export class RequestContextService {
      *
      * The Store, Market and SalesChannel are loaded through the context's transaction, so a
      * Channel created or changed in it is found. A Channel with an id but no Store, Market or
-     * SalesChannel throws an error. A global context stays global and gets no scope.
+     * SalesChannel throws an error.
+     *
+     * While Channel still exists, a global context is in the default Channel, so a copy for
+     * another Channel is not global, and gets that Channel's Store, Market and SalesChannel. A
+     * copy for the default Channel stays global, and a global context without a Store keeps none
+     * in it.
      *
      * By default the copy switches to the Channel's default language and currency. Pass
      * `{ keepCurrencyAndLanguage: true }` to keep the context's own, as a seller's Order must keep
@@ -251,7 +256,9 @@ export class RequestContextService {
         channel: Channel,
         options?: { keepCurrencyAndLanguage?: boolean },
     ): Promise<T> {
-        const scope = ctx.isGlobal ? {} : await this.getStoreMirror(channel, ctx);
+        // A global context without a Store is in the default Channel, and stays without one there
+        const keepsNoStore = ctx.isGlobal && !ctx.store && idsAreEqual(channel.id, ctx.channelId);
+        const scope = keepsNoStore ? undefined : await this.getStoreMirror(channel, ctx);
         return ctx.copy(channel, scope, options) as T;
     }
 

@@ -449,11 +449,19 @@ describe('RequestContext scope', () => {
             expect(copy.storeId).toBe('2');
         });
 
-        it('of a global context with another Channel and no scope has no scope', () => {
+        // While Channel exists, a global context is in the default Channel
+        it('of a global context with another Channel is not global', () => {
             const ctx = createCtx({ isGlobal: true });
             const copy = ctx.copy(channel('2'));
+            expect(copy.isGlobal).toBe(false);
+            expect(copy.storeId).toBe('2');
+            expect(ctx.isGlobal).toBe(true);
+        });
+
+        it('of a global context with its own Channel stays global, without a scope', () => {
+            const copy = createCtx({ isGlobal: true }).copy(channel('1'));
+            expect(copy.isGlobal).toBe(true);
             expect(copy.store).toBeUndefined();
-            expect(() => copy.storeId).toThrow('error.request-context-scope-not-set');
         });
     });
 
@@ -491,6 +499,22 @@ describe('RequestContext scope', () => {
             expect(ctx.storeId).toBe('2');
             expect(ctx.marketId).toBe('2');
             expect(ctx.salesChannelId).toBe('2');
+        });
+
+        it('is global only in its own Channel, as copy() is', () => {
+            const ctx = new MutableRequestContext({
+                apiType: 'admin',
+                channel: channel('1'),
+                isGlobal: true,
+                isAuthorized: true,
+                authorizedAsOwnerOnly: false,
+            });
+            ctx.setChannel(channel('2'));
+            expect(ctx.isGlobal).toBe(false);
+            expect(ctx.storeId).toBe('2');
+            ctx.setChannel(channel('1'), {});
+            expect(ctx.isGlobal).toBe(true);
+            expect(ctx.store).toBeUndefined();
         });
     });
 });

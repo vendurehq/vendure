@@ -666,7 +666,11 @@ export class RequestContext {
      * The `scope` gives the copy's Store, Market and SalesChannel. Without one, the copy keeps the
      * current scope if the channel is the current one, and otherwise builds the scope from the
      * channel's columns, as the constructor does: the same ids, but no custom fields and no pool.
-     * An empty `scope` gets the same fallback. A global context gets no scope.
+     * An empty `scope` gets the same fallback.
+     *
+     * While Channel still exists, a global context is in the default Channel. So a copy for another
+     * Channel is not global, and a copy for the default Channel stays global, and gets no scope
+     * unless one is given.
      *
      * With `{ keepCurrencyAndLanguage: true }`, the copy keeps this context's currency and
      * language. The copy's `market.currencyCode` is then the Market's, and may differ from the
@@ -695,23 +699,24 @@ export class RequestContext {
         if (!channel) {
             return Object.assign(Object.create(Object.getPrototypeOf(this)), this);
         }
+        const sameChannel = idsAreEqual(channel.id, this._channel?.id);
+        // While Channel still exists, a global context is in the default Channel, so a copy for
+        // another Channel is not global
+        const isGlobal = sameChannel && this._isGlobal;
         const newScope =
-            !scope && idsAreEqual(channel.id, this._channel?.id)
+            !scope && sameChannel
                 ? { store: this._store, market: this._market, salesChannel: this._salesChannel }
-                : RequestContext.scopeOf(channel, scope, this._isGlobal);
+                : RequestContext.scopeOf(channel, scope, isGlobal);
         return Object.assign(Object.create(Object.getPrototypeOf(this)), this, {
             _channel: channel,
             _store: newScope.store,
             _market: newScope.market,
             _salesChannel: newScope.salesChannel,
+            _isGlobal: isGlobal,
             ...(options?.keepCurrencyAndLanguage
                 ? {}
                 : {
-                      _languageCode: RequestContext.defaultLanguageCode(
-                          channel,
-                          newScope.store,
-                          this._isGlobal,
-                      ),
+                      _languageCode: RequestContext.defaultLanguageCode(channel, newScope.store, isGlobal),
                       _currencyCode: channel.defaultCurrencyCode,
                   }),
         });
