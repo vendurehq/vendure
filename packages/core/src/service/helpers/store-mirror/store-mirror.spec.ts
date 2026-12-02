@@ -274,4 +274,21 @@ describe('store mirror', () => {
         expect(transaction).toHaveBeenCalledTimes(2);
         expect(warn).not.toHaveBeenCalled();
     });
+
+    it('the startup check names the tables which do not exist yet', async () => {
+        await saveChannel('a');
+        const queryRunner = dataSource.createQueryRunner();
+        const storeTable = dataSource.getMetadata(Store).tablePath;
+        vi.spyOn(queryRunner, 'hasTable').mockImplementation(table => Promise.resolve(table !== storeTable));
+
+        try {
+            await expect(
+                ensureStoreMirrorInSync(queryRunner, { synchronize: false, warn: vi.fn() }),
+            ).rejects.toThrow(
+                `The table(s) ${storeTable} of the Store, Market, SalesChannel and CustomerPool`,
+            );
+        } finally {
+            await queryRunner.release();
+        }
+    });
 });

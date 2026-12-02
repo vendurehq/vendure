@@ -12,12 +12,9 @@ import { SalesChannel } from '../sales-channel/sales-channel.entity';
 
 /**
  * @description
- * Which globally owned products and collections a {@link Store} sells.
+ * Which globally owned products and collections a {@link Store} sells: `ALL` or `SELECTED`.
  *
- * - `ALL`: every global product, variant and collection is in the Store, and rows record only the
- *   exceptions.
- * - `SELECTED`: a global product, variant or collection is in the Store only when it is listed
- *   there.
+ * Reserved: not read yet. Phase 1 uses it.
  *
  * @docsCategory entities
  * @since 4.0.0
@@ -71,6 +68,8 @@ export class Store extends VendureEntity implements HasCustomFields {
     /**
      * @description
      * Which globally owned products and collections the Store sells. See {@link StoreGlobalCatalog}.
+     *
+     * Reserved: not read yet. Phase 1 uses it.
      */
     @Column('varchar', { default: StoreGlobalCatalog.ALL })
     globalCatalog: StoreGlobalCatalog;

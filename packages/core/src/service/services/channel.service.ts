@@ -53,7 +53,13 @@ import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { IdentityScopeService } from '../helpers/identity-scope/identity-scope.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
-import { deleteStoreMirror, writeStoreMirror } from '../helpers/store-mirror/store-mirror';
+import {
+    deleteStoreMirror,
+    findStoreMirrorDrift,
+    isWriteConflict,
+    storeMirrorInputFields,
+    writeStoreMirror,
+} from '../helpers/store-mirror/store-mirror';
 import { isChannelAwareMetadata } from '../helpers/utils/is-channel-aware-metadata';
 import { patchEntity } from '../helpers/utils/patch-entity';
 
@@ -539,7 +545,9 @@ export class ChannelService {
         }
         await this.connection.getRepository(ctx, Channel).save(updatedChannel, { reload: false });
         await this.customFieldRelationService.updateRelations(ctx, Channel, input, updatedChannel);
-        await writeStoreMirror(this.connection.getRepository(ctx, Channel).manager, [updatedChannel.id]);
+        if (storeMirrorInputFields.some(field => input[field] !== undefined)) {
+            await writeStoreMirror(this.connection.getRepository(ctx, Channel).manager, [updatedChannel.id]);
+        }
         this.clearCache(ctx);
         await this.eventBus.publish(new ChannelEvent(ctx, channel, 'updated', input));
         const changedStockSettings: ChannelStockSetting[] = [];
@@ -863,9 +871,27 @@ export class ChannelService {
      * There must always be a default Channel. If none yet exists, this method creates one.
      * Also ensures the default Channel token matches the defaultChannelToken config setting.
      */
+    /**
+     * Creates the default Channel, or sets its token, with its Seller and its Store, Market and
+     * SalesChannel, in one transaction. The server and the worker may start together on a new
+     * database: neither one's startup check then sees a Channel without its rows, and the one
+     * which loses the race gets a write conflict. It carries on if the other has written the
+     * default Channel and its rows.
+     */
     private async ensureDefaultChannelExists() {
+        try {
+            await this.connection.rawConnection.transaction(manager => this.writeDefaultChannel(manager));
+        } catch (e) {
+            if (!isWriteConflict(e) || !(await this.defaultChannelIsMirrored())) {
+                throw e;
+            }
+        }
+    }
+
+    private async writeDefaultChannel(manager: EntityManager) {
         const { defaultChannelToken } = this.configService;
-        let defaultChannel = await this.connection.rawConnection.getRepository(Channel).findOne({
+        const repository = manager.getRepository(Channel);
+        let defaultChannel = await repository.findOne({
             where: {
                 code: DEFAULT_CHANNEL_CODE,
             },
@@ -887,29 +913,40 @@ export class ChannelService {
         } else if (defaultChannelToken && defaultChannel.token !== defaultChannelToken) {
             writeMirror = true;
             defaultChannel.token = defaultChannelToken;
-            await this.connection.rawConnection
-                .getRepository(Channel)
-                .save(defaultChannel, { reload: false });
+            await repository.save(defaultChannel, { reload: false });
         }
         if (!defaultChannel.seller) {
-            const seller = await this.connection.rawConnection.getRepository(Seller).find();
+            const seller = await manager.getRepository(Seller).find();
             if (seller.length === 0) {
                 throw new InternalServerError('No Sellers were found. Could not initialize default Channel.');
             }
             defaultChannel.seller = seller[0];
-            await this.connection.rawConnection
-                .getRepository(Channel)
-                .save(defaultChannel, { reload: false });
+            await repository.save(defaultChannel, { reload: false });
         }
         if (writeMirror) {
             // Other Channels of an existing database are mirrored by the migration helper, which
             // the startup check in the InitializerService asks for.
             // save() with reload: false does not set the id of a new Channel, so it is read back.
-            const { id } = await this.connection.rawConnection
-                .getRepository(Channel)
-                .findOneOrFail({ where: { code: DEFAULT_CHANNEL_CODE }, select: { id: true } });
-            await writeStoreMirror(this.connection.rawConnection.manager, [id]);
+            const { id } = await repository.findOneOrFail({
+                where: { code: DEFAULT_CHANNEL_CODE },
+                select: { id: true },
+            });
+            await writeStoreMirror(manager, [id]);
         }
+    }
+
+    /** Whether the default Channel exists, with its token and its Store, Market and SalesChannel. */
+    private async defaultChannelIsMirrored(): Promise<boolean> {
+        const manager = this.connection.rawConnection.manager;
+        const defaultChannel = await manager
+            .getRepository(Channel)
+            .findOne({ where: { code: DEFAULT_CHANNEL_CODE }, select: { id: true, token: true } });
+        const { defaultChannelToken } = this.configService;
+        if (!defaultChannel || (defaultChannelToken && defaultChannel.token !== defaultChannelToken)) {
+            return false;
+        }
+        const drift = await findStoreMirrorDrift(manager);
+        return !drift.some(d => d.kind !== 'orphaned' && idsAreEqual(d.id, defaultChannel.id));
     }
 
     private async validateDefaultLanguageCode(

@@ -49,6 +49,26 @@ const mirroredColumns = {
     },
 } as const;
 
+/**
+ * The fields of the Channel inputs which a mirrored column takes its value from. An update of a
+ * Channel which sets none of them leaves its rows as they are.
+ *
+ * @internal
+ */
+export const storeMirrorInputFields = [
+    'code',
+    'token',
+    'defaultLanguageCode',
+    'availableLanguageCodes',
+    'defaultCurrencyCode',
+    'pricesIncludeTax',
+    'taxCountryCode',
+    'defaultTaxZoneId',
+    'defaultShippingZoneId',
+    'trackInventory',
+    'outOfStockThreshold',
+] as const;
+
 type MirrorEntityName = keyof typeof mirroredColumns;
 
 const mirrorEntities: Record<MirrorEntityName, typeof Store | typeof Market | typeof SalesChannel> = {
@@ -69,7 +89,7 @@ const mirrorEntities: Record<MirrorEntityName, typeof Store | typeof Market | ty
  * @docsCategory migration
  */
 export interface StoreMirrorDrift {
-    entity: MirrorEntityName;
+    entity: 'Store' | 'Market' | 'SalesChannel';
     id: ID;
     /** The code of the Channel, or of the orphaned row. */
     code: string;
@@ -277,53 +297,60 @@ export function formatDeletedOrphans(orphans: DeletedStoreMirrorOrphan[]): strin
 async function deleteCollidingOrphans(
     manager: EntityManager,
     channels: Channel[],
-): Promise<StoreMirrorWriteResult['deletedOrphans']> {
-    const deleted: StoreMirrorWriteResult['deletedOrphans'] = [];
-    const channelIds = new Set(
-        (await manager.getRepository(Channel).find({ select: { id: true } })).map(c => String(c.id)),
-    );
-    const salesChannelOrphans = (
-        await manager.getRepository(SalesChannel).find({
-            where: { token: In(channels.map(c => c.token)) },
-            select: { id: true, token: true },
-        })
-    ).filter(row => !channelIds.has(String(row.id)));
+): Promise<DeletedStoreMirrorOrphan[]> {
+    const deleted: DeletedStoreMirrorOrphan[] = [];
+    const channelIdByToken = new Map(channels.map(c => [c.token, c.id]));
+    const salesChannelOrphans = await findOrphans(manager, SalesChannel, 'token', [
+        ...channelIdByToken.keys(),
+    ]);
     if (salesChannelOrphans.length) {
         await manager.getRepository(SalesChannel).delete({ id: In(salesChannelOrphans.map(row => row.id)) });
         for (const row of salesChannelOrphans) {
-            const channel = channels.find(c => c.token === row.token);
-            deleted.push({
-                entity: 'SalesChannel',
-                id: row.id,
-                field: 'token',
-                value: row.token,
-                channelId: channel?.id as ID,
-            });
+            const channelId = takenBy(channelIdByToken, row.value);
+            deleted.push({ entity: 'SalesChannel', id: row.id, field: 'token', value: row.value, channelId });
         }
     }
-    const storeOrphans = (
-        await manager.getRepository(Store).find({
-            where: { code: In(channels.map(c => c.code)) },
-            select: { id: true, code: true },
-        })
-    ).filter(row => !channelIds.has(String(row.id)));
+    const channelIdByCode = new Map(channels.map(c => [c.code, c.id]));
+    const storeOrphans = await findOrphans(manager, Store, 'code', [...channelIdByCode.keys()]);
     if (storeOrphans.length) {
         const orphanIds = storeOrphans.map(row => row.id);
         await manager.getRepository(SalesChannel).delete({ storeId: In(orphanIds) });
         await manager.getRepository(Market).delete({ storeId: In(orphanIds) });
         await manager.getRepository(Store).delete({ id: In(orphanIds) });
         for (const row of storeOrphans) {
-            const channel = channels.find(c => c.code === row.code);
-            deleted.push({
-                entity: 'Store',
-                id: row.id,
-                field: 'code',
-                value: row.code,
-                channelId: channel?.id as ID,
-            });
+            const channelId = takenBy(channelIdByCode, row.value);
+            deleted.push({ entity: 'Store', id: row.id, field: 'code', value: row.value, channelId });
         }
     }
     return deleted;
+}
+
+/** The rows which hold one of the values and have no Channel with their id. */
+async function findOrphans(
+    manager: EntityManager,
+    entity: typeof Store | typeof SalesChannel,
+    field: 'code' | 'token',
+    values: string[],
+): Promise<Array<{ id: ID; value: string }>> {
+    const rows: Array<{ id: ID; value: string }> = await manager
+        .createQueryBuilder(entity, 'row')
+        .select('row.id', 'id')
+        .addSelect(`row.${field}`, 'value')
+        .where(`row.${field} IN (:...values)`, { values })
+        .andWhere(qb => {
+            const channels = qb.subQuery().select('1').from(Channel, 'channel').where('channel.id = row.id');
+            return `NOT EXISTS ${channels.getQuery()}`;
+        })
+        .getRawMany();
+    return rows;
+}
+
+function takenBy(channelIdByValue: Map<string, ID>, value: string): ID {
+    const channelId = channelIdByValue.get(value);
+    if (channelId == null) {
+        throw new InternalServerError(`No Channel of the batch holds the value "${value}"`);
+    }
+    return channelId;
 }
 
 /**
@@ -339,6 +366,10 @@ export async function deleteStoreMirror(manager: EntityManager, channelId: ID): 
 
 /**
  * Compares every Channel with its Store, Market and SalesChannel, and returns each difference.
+ *
+ * It reads every Channel and every mirror row, four queries in all, and compares them in memory.
+ * The startup check runs it once in each server and worker as it boots, so a database with many
+ * thousands of Channels pays for loading them all on each start.
  *
  * @internal
  */
@@ -535,5 +566,24 @@ async function advancePostgresSequence(manager: EntityManager, metadata: EntityM
         `SELECT setval(seq, GREATEST((SELECT MAX(${id}) FROM ${table}), COALESCE(pg_sequence_last_value(seq::regclass), 1)))
          FROM (SELECT pg_get_serial_sequence($1, $2) AS seq) s WHERE seq IS NOT NULL`,
         [table, primary.databaseName],
+    );
+}
+
+/**
+ * The errors with which a database rejects a transaction which raced another one writing the same
+ * rows: a unique violation (Postgres, MySQL and MariaDB, SQLite), a deadlock (Postgres, MySQL and
+ * MariaDB), and MariaDB's "Record has changed since last read" under snapshot isolation.
+ *
+ * @internal
+ */
+export function isWriteConflict(e: unknown): boolean {
+    const error = e as { message?: string; driverError?: unknown };
+    const driverError = (error?.driverError ?? error) as { code?: string; errno?: number };
+    return (
+        ['23505', '40P01', '40001', 'ER_DUP_ENTRY', 'ER_LOCK_DEADLOCK', 'ER_CHECKREAD'].includes(
+            driverError?.code ?? '',
+        ) ||
+        [1062, 1213, 1020].includes(driverError?.errno ?? 0) ||
+        /UNIQUE constraint failed|duplicate key/i.test(error?.message ?? '')
     );
 }

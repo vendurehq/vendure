@@ -1,12 +1,17 @@
 /* eslint-disable no-console */
 import { QueryRunner } from 'typeorm';
 
+import { CustomerPool } from '../entity/customer-pool/customer-pool.entity';
+import { Market } from '../entity/market/market.entity';
+import { SalesChannel } from '../entity/sales-channel/sales-channel.entity';
+import { Store } from '../entity/store/store.entity';
 import {
     DeletedStoreMirrorOrphan,
     findStoreMirrorDrift,
     formatDeletedOrphans,
     formatStoreMirrorDrift,
     isStoreMirrorEmpty,
+    isWriteConflict,
     StoreMirrorDrift,
     writeStoreMirror,
 } from '../service/helpers/store-mirror/store-mirror';
@@ -111,6 +116,15 @@ export async function ensureStoreMirrorInSync(
     queryRunner: QueryRunner,
     options: { synchronize: boolean; warn: (message: string) => void },
 ): Promise<void> {
+    const missingTables = await findMissingTables(queryRunner);
+    if (missingTables.length) {
+        throw new Error(
+            `The table(s) ${missingTables.join(', ')} of the Store, Market, SalesChannel and ` +
+                'CustomerPool entities do not exist. Generate and run the v4 migration, which ' +
+                'creates them and calls migrateChannelsToStores(). See ' +
+                'https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/database-migration#stores-markets-and-saleschannels',
+        );
+    }
     const manager = queryRunner.manager;
     const drift = await findStoreMirrorDrift(manager);
     const orphaned = drift.filter(d => d.kind === 'orphaned');
@@ -174,23 +188,17 @@ export async function ensureStoreMirrorInSync(
     );
 }
 
-function unique<T>(values: T[]): T[] {
-    return Array.from(new Set(values));
+async function findMissingTables(queryRunner: QueryRunner): Promise<string[]> {
+    const missing: string[] = [];
+    for (const entity of [Store, CustomerPool, Market, SalesChannel]) {
+        const { tablePath } = queryRunner.connection.getMetadata(entity);
+        if (!(await queryRunner.hasTable(tablePath))) {
+            missing.push(tablePath);
+        }
+    }
+    return missing;
 }
 
-/**
- * The errors with which a database rejects a transaction which raced another one writing the same
- * rows: a unique violation (Postgres, MySQL and MariaDB, SQLite), a deadlock (Postgres, MySQL and
- * MariaDB), and MariaDB's "Record has changed since last read" under snapshot isolation.
- */
-function isWriteConflict(e: unknown): boolean {
-    const error = e as { message?: string; driverError?: unknown };
-    const driverError = (error?.driverError ?? error) as { code?: string; errno?: number };
-    return (
-        ['23505', '40P01', '40001', 'ER_DUP_ENTRY', 'ER_LOCK_DEADLOCK', 'ER_CHECKREAD'].includes(
-            driverError?.code ?? '',
-        ) ||
-        [1062, 1213, 1020].includes(driverError?.errno ?? 0) ||
-        /UNIQUE constraint failed|duplicate key/i.test(error?.message ?? '')
-    );
+function unique<T>(values: T[]): T[] {
+    return Array.from(new Set(values));
 }

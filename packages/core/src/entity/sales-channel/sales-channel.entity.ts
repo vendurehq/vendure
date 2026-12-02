@@ -10,12 +10,10 @@ import { Store } from '../store/store.entity';
 
 /**
  * @description
- * Which products a {@link SalesChannel} offers out of its {@link Store}'s catalog.
+ * Which products a {@link SalesChannel} offers out of its {@link Store}'s catalog: `ALL_EXCEPT`
+ * or `ONLY`.
  *
- * - `ALL_EXCEPT`: every product the Store sells, except the excluded ones. New products appear at
- *   once.
- * - `ONLY`: only the products on the SalesChannel's allow-list. New products wait until someone
- *   adds them.
+ * Reserved: not read yet. Phase 3 uses it.
  *
  * @docsCategory entities
  * @since 4.0.0
@@ -79,6 +77,8 @@ export class SalesChannel extends VendureEntity implements HasCustomFields {
     /**
      * @description
      * Which of the Store's products the SalesChannel offers. See {@link SalesChannelAssortment}.
+     *
+     * Reserved: not read yet. Phase 3 uses it.
      */
     @Column('varchar', { default: SalesChannelAssortment.ALL_EXCEPT })
     assortment: SalesChannelAssortment;

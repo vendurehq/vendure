@@ -117,7 +117,7 @@ Several v4 changes need a data migration that `synchronize` cannot do, so Vendur
 - The [id columns and foreign keys](/developer-guide/migrating-from-v3/entity-id-columns#with-synchronize-true) migration. Vendure refuses to start while rows refer to deleted Zones or Channels. With UUID ids on PostgreSQL or MariaDB 10.7+, it also refuses until the id columns are converted. It checks both before synchronizing.
 - On PostgreSQL, the [date columns](/developer-guide/migrating-from-v3/date-time-columns#with-synchronize-true). Here Vendure refuses before synchronizing, because the schema change would delete the dates.
 
-Only the role assignment migration (`migrateRoleAssignmentData` and `removeLegacyRoleData`, in one transaction) and `migrateChannelsToStores` also run on startup with `synchronize: true`. Without `synchronize`, Vendure refuses to start while a Channel's Store, Market or SalesChannel is missing or differs from the Channel.
+Only the role assignment migration (`migrateRoleAssignmentData` and `removeLegacyRoleData`, in one transaction) and `migrateChannelsToStores` also run on startup with `synchronize: true`. Without `synchronize`, Vendure refuses to start only when no Channel has its Store, Market and SalesChannel yet, because `migrateChannelsToStores` has not run. Once it has, Vendure writes the rows of any Channel which are missing or differ on startup, and logs a warning. See [Stores, Markets and SalesChannels](#stores-markets-and-saleschannels).
 
 #### If you already started v4 with `synchronize: true`
 

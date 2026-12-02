@@ -2,15 +2,21 @@ import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types'
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
     Channel,
+    ChannelService,
     CustomerPool,
     Market,
     migrateChannelsToStores,
+    RequestContextService,
     SalesChannel,
     Store,
     TransactionalConnection,
 } from '@vendure/core';
 import { ensureStoreMirrorInSync } from '@vendure/core/dist/migration-utils/v4_0_stores_mirror';
-import { findStoreMirrorDrift } from '@vendure/core/dist/service/helpers/store-mirror/store-mirror';
+import {
+    deleteStoreMirror,
+    findStoreMirrorDrift,
+    writeStoreMirror,
+} from '@vendure/core/dist/service/helpers/store-mirror/store-mirror';
 import { SimpleGraphQLClient, TestServer } from '@vendure/testing';
 import { DataSource } from 'typeorm';
 import { expect, it, vi } from 'vitest';
@@ -452,4 +458,80 @@ export function storeMirrorTests(env: { server: TestServer; adminClient: SimpleG
         await expectMirrorOf('mirror-channel-3');
         await expectNoDrift();
     });
+
+    it('ChannelService.create without a transaction writes the mirror', async () => {
+        // The service takes database ids, not the ids which the Admin API encodes.
+        const zoneId = (await channelByCode(DEFAULT_CHANNEL_CODE)).defaultTaxZone as unknown as string;
+        const ctx = await env.server.app.get(RequestContextService).create({ apiType: 'admin' });
+        const result = await env.server.app.get(ChannelService).create(ctx, {
+            code: 'no-transaction',
+            token: 'no-transaction-token',
+            defaultLanguageCode: LanguageCode.en,
+            defaultCurrencyCode: CurrencyCode.USD,
+            pricesIncludeTax: false,
+            defaultTaxZoneId: zoneId,
+            defaultShippingZoneId: zoneId,
+        });
+        expect('id' in result).toBe(true);
+        await expectMirrorOf('no-transaction');
+        await expectNoDrift();
+    });
+
+    it('updateChannel leaves the mirror alone when no mirrored field is in the input', async () => {
+        const channel = await channelByCode('no-transaction');
+        // A stale row, which only an update of a mirrored field corrects.
+        await dataSource().getRepository(Market).update(channel.id, { currencyCode: CurrencyCode.JPY });
+        const id = await apiChannelId('no-transaction');
+
+        await env.adminClient.query(updateChannelDocument, {
+            input: { id, availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.EUR] },
+        });
+        expect((await findStoreMirrorDrift(dataSource().manager)).map(d => [d.entity, d.field])).toEqual([
+            ['Market', 'currencyCode'],
+        ]);
+
+        await env.adminClient.query(updateChannelDocument, { input: { id, pricesIncludeTax: true } });
+        await expectMirrorOf('no-transaction');
+        await expectNoDrift();
+        await env.adminClient.query(deleteChannelDocument, { id });
+    });
+
+    it.skipIf(!process.env.DB || process.env.DB === 'sqljs')(
+        'a server and a worker which start together on a new database both create the default Channel',
+        async () => {
+            const channels = dataSource().getRepository(Channel);
+            const original = await channelByCode(DEFAULT_CHANNEL_CODE);
+            // Without a default Channel, as on a new database. Its rows keep the default code and
+            // token, which the new default Channel takes.
+            await channels.update(original.id, { code: 'race-original', token: 'race-original-token' });
+            // The private method which ChannelService.initChannels() calls on startup.
+            const channelService: { ensureDefaultChannelExists(): Promise<void> } =
+                env.server.app.get(ChannelService);
+            const queryRunner = dataSource().createQueryRunner();
+            try {
+                await Promise.all([
+                    channelService.ensureDefaultChannelExists(),
+                    channelService.ensureDefaultChannelExists(),
+                    // A third process's startup check never sees the new Channel without its rows.
+                    ensureStoreMirrorInSync(queryRunner, { synchronize: false, warn: () => undefined }),
+                ]);
+                const { channel } = await expectMirrorOf(DEFAULT_CHANNEL_CODE);
+                expect(String(channel.id)).not.toBe(String(original.id));
+                expect(await channels.countBy({ code: DEFAULT_CHANNEL_CODE })).toBe(1);
+                await expectMirrorOf('race-original');
+                await expectNoDrift();
+            } finally {
+                await queryRunner.release();
+                const created = await channels.findOneBy({ code: DEFAULT_CHANNEL_CODE });
+                if (created) {
+                    await deleteStoreMirror(dataSource().manager, created.id);
+                    await channels.delete(created.id);
+                }
+                await channels.update(original.id, { code: DEFAULT_CHANNEL_CODE, token: original.token });
+                await writeStoreMirror(dataSource().manager, [original.id]);
+            }
+            await expectMirrorOf(DEFAULT_CHANNEL_CODE);
+            await expectNoDrift();
+        },
+    );
 }
