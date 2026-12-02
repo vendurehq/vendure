@@ -8,6 +8,8 @@ import { Market } from '../../../entity/market/market.entity';
 import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
 import { Store } from '../../../entity/store/store.entity';
 
+import { markMirrorRows } from './store-mirror-guard';
+
 /**
  * The code of the CustomerPool which every mirrored Store is on.
  *
@@ -80,6 +82,8 @@ export interface StoreMirrorDrift {
 export interface StoreMirrorWriteResult {
     created: number;
     updated: number;
+    /** Rows without a Channel which held the code or token of a written Channel, and were deleted. */
+    deletedOrphans: Array<{ entity: 'Store' | 'SalesChannel'; id: ID }>;
 }
 
 /**
@@ -102,13 +106,16 @@ export async function writeStoreMirror(
         // An entity saved with `reload: false` has no id, and would silently mirror nothing.
         throw new InternalServerError('writeStoreMirror() was called without a Channel id');
     }
-    const channels = await loadChannels(manager, channelIds);
-    const result: StoreMirrorWriteResult = { created: 0, updated: 0 };
+    let channels = await loadChannels(manager, channelIds);
+    const result: StoreMirrorWriteResult = { created: 0, updated: 0, deletedOrphans: [] };
     if (!channels.length) {
         return result;
     }
+    result.deletedOrphans = await deleteCollidingOrphans(manager, channels);
+    if (channelIds) {
+        channels = await addChannelsHoldingTheirValues(manager, channels, result.deletedOrphans);
+    }
     const ids = channels.map(c => c.id);
-    await deleteCollidingOrphans(manager, channels);
     let poolId: ID | undefined;
     // Store first, then Market, then SalesChannel, for the foreign keys between them.
     for (const entityName of ['Store', 'Market', 'SalesChannel'] as const) {
@@ -170,24 +177,65 @@ const globallyUniqueColumns: Record<MirrorEntityName, string[]> = {
 };
 
 /**
+ * Adds to the batch every other Channel whose stale mirror row holds a code or token of the batch,
+ * as when a v3 server renamed Channel A from x to y during a rolling deployment (A's Store keeps
+ * x), and Channel B is then created as x. Its rows are then corrected in the same write, and the
+ * temporary values free the code or token before it is reused. Repeats until no other Channel
+ * holds a value of the batch, deleting the orphans which hold a value of an added Channel.
+ */
+async function addChannelsHoldingTheirValues(
+    manager: EntityManager,
+    channels: Channel[],
+    deletedOrphans: StoreMirrorWriteResult['deletedOrphans'],
+): Promise<Channel[]> {
+    let batch = channels;
+    for (;;) {
+        const batchIds = new Set(batch.map(c => String(c.id)));
+        const holders = [
+            ...(await manager
+                .getRepository(Store)
+                .find({ where: { code: In(batch.map(c => c.code)) }, select: { id: true } })),
+            ...(await manager
+                .getRepository(SalesChannel)
+                .find({ where: { token: In(batch.map(c => c.token)) }, select: { id: true } })),
+        ]
+            .map(row => row.id)
+            .filter(id => !batchIds.has(String(id)));
+        // Orphans are deleted before this, so every holder is a Channel's row.
+        const added = holders.length ? await loadChannels(manager, holders) : [];
+        if (!added.length) {
+            return batch;
+        }
+        deletedOrphans.push(...(await deleteCollidingOrphans(manager, added)));
+        batch = [...batch, ...added];
+    }
+}
+
+/**
  * Deletes the mirror rows without a Channel which hold the code or token of a Channel about to be
  * written, as left behind when a Channel is deleted without the ChannelService (by a v3 server
  * during a rolling deployment, or through the repository). Otherwise the Channel's own rows
- * could not be written. An orphaned Store is deleted with its Markets and SalesChannels.
+ * could not be written. An orphaned Store is deleted with its Markets and SalesChannels, and with
+ * the values of their custom fields. Returns the deleted rows, for the caller to log.
  *
- * Nothing references the mirror rows yet, so deleting an orphan loses no data.
+ * Nothing references the mirror rows yet, so only the orphans' own values, such as custom field
+ * values, are lost.
  */
-async function deleteCollidingOrphans(manager: EntityManager, channels: Channel[]): Promise<void> {
+async function deleteCollidingOrphans(
+    manager: EntityManager,
+    channels: Channel[],
+): Promise<StoreMirrorWriteResult['deletedOrphans']> {
+    const deleted: StoreMirrorWriteResult['deletedOrphans'] = [];
     const channelIds = new Set(
         (await manager.getRepository(Channel).find({ select: { id: true } })).map(c => String(c.id)),
     );
     const codes = channels.map(c => c.code);
     const tokens = channels.map(c => c.token);
-    const collisions: Array<[typeof SalesChannel | typeof Store, object]> = [
-        [SalesChannel, { token: In(tokens) }],
-        [Store, { code: In(codes) }],
+    const collisions: Array<['SalesChannel' | 'Store', typeof SalesChannel | typeof Store, object]> = [
+        ['SalesChannel', SalesChannel, { token: In(tokens) }],
+        ['Store', Store, { code: In(codes) }],
     ];
-    for (const [entity, where] of collisions) {
+    for (const [entityName, entity, where] of collisions) {
         const rows = await manager.getRepository(entity).find({ where, select: { id: true } });
         const orphanIds = rows.map(row => row.id).filter(id => !channelIds.has(String(id)));
         if (!orphanIds.length) {
@@ -198,7 +246,9 @@ async function deleteCollidingOrphans(manager: EntityManager, channels: Channel[
             await manager.getRepository(Market).delete({ storeId: In(orphanIds) });
         }
         await manager.getRepository(entity).delete({ id: In(orphanIds) });
+        deleted.push(...orphanIds.map(id => ({ entity: entityName, id })));
     }
+    return deleted;
 }
 
 /**
@@ -382,13 +432,13 @@ async function insertWithIds(
 ): Promise<void> {
     const metadata = manager.connection.getMetadata(entity);
     const columns = Object.keys(rows[0]);
+    // Lets these rows past the StoreMirrorInsertGuard, which rejects every other insert.
+    markMirrorRows(rows);
     await manager
         .createQueryBuilder()
         .insert()
         .into(entity, columns)
         .values(rows)
-        // The id is given, so the entities' check for a missing id (assertMirroredId) is not needed.
-        .callListeners(false)
         .updateEntity(false)
         .execute();
     await advancePostgresSequence(manager, metadata);

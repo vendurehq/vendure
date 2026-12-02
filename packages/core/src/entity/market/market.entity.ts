@@ -1,12 +1,11 @@
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
-import { BeforeInsert, Column, Entity, Index, ManyToOne, Unique } from 'typeorm';
+import { Column, Entity, Index, ManyToOne, Unique } from 'typeorm';
 
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
 import { CustomMarketFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';
-import { assertMirroredId } from '../store/assert-mirrored-id';
 import { Store } from '../store/store.entity';
 import { Zone } from '../zone/zone.entity';
 
@@ -28,11 +27,6 @@ import { Zone } from '../zone/zone.entity';
 export class Market extends VendureEntity implements HasCustomFields {
     constructor(input?: DeepPartial<Market>) {
         super(input);
-    }
-
-    @BeforeInsert()
-    protected assertMirroredId() {
-        assertMirroredId('Market', this.id);
     }
 
     @ManyToOne(type => Store, store => store.markets, { nullable: false, onDelete: 'CASCADE' })

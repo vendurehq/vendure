@@ -171,7 +171,7 @@ export function storeMirrorTests(env: { server: TestServer; adminClient: SimpleG
         await expectNoDrift();
     });
 
-    it('a Store, Market or SalesChannel can not be saved without an id', async () => {
+    it('a Store, Market or SalesChannel can not be inserted outside the mirror', async () => {
         const pool = await dataSource().getRepository(CustomerPool).findOneByOrFail({ code: 'default' });
         const store = await dataSource()
             .getRepository(Store)
@@ -202,6 +202,18 @@ export function storeMirrorTests(env: { server: TestServer; adminClient: SimpleG
             dataSource()
                 .getRepository(SalesChannel)
                 .save(new SalesChannel({ store, code: 'unmirrored', token: 'unmirrored-token' })),
+        ).rejects.toThrow(message);
+        // Plain objects and query-builder inserts are rejected too.
+        const plainStore = { code: 'unmirrored-store', pool, defaultLanguageCode: LanguageCode.en };
+        await expect(dataSource().getRepository(Store).save(plainStore)).rejects.toThrow(message);
+        await expect(dataSource().getRepository(Store).insert(plainStore)).rejects.toThrow(message);
+        await expect(
+            dataSource().createQueryBuilder().insert().into(Store).values(plainStore).execute(),
+        ).rejects.toThrow(message);
+        await expect(
+            dataSource()
+                .getRepository(SalesChannel)
+                .insert({ store, code: 'unmirrored', token: 'unmirrored-token' }),
         ).rejects.toThrow(message);
         await expectNoDrift();
     });
@@ -283,6 +295,34 @@ export function storeMirrorTests(env: { server: TestServer; adminClient: SimpleG
         await expectNoDrift();
 
         for (const code of ['chain-high', 'chain-x']) {
+            await env.adminClient.query(deleteChannelDocument, { id: await apiChannelId(code) });
+        }
+    });
+
+    it('a Channel can take a code or token which the out-of-date rows of another Channel hold', async () => {
+        await createTestChannel('stale-a', 'stale-a-token');
+        const a = await channelByCode('stale-a');
+        // Written without the ChannelService, so A's rows still hold 'stale-a' and 'stale-a-token'.
+        await dataSource().getRepository(Channel).update(a.id, { code: 'stale-a2', token: 'stale-a2-token' });
+
+        await createTestChannel('stale-a', 'stale-b-token');
+        await expectMirrorOf('stale-a');
+        const aMirror = await expectMirrorOf('stale-a2');
+        expect(String(aMirror.store.id)).toBe(String(a.id));
+        await expectNoDrift();
+
+        // A's SalesChannel still holds 'stale-a2-token' when B takes it.
+        await dataSource().getRepository(Channel).update(a.id, { token: 'stale-a3-token' });
+        const { updateChannel } = await env.adminClient.query(updateChannelDocument, {
+            input: { id: await apiChannelId('stale-a'), token: 'stale-a2-token' },
+        });
+        expect(updateChannel).toMatchObject({ token: 'stale-a2-token' });
+        const bMirror = await expectMirrorOf('stale-a');
+        expect(bMirror.salesChannel.token).toBe('stale-a2-token');
+        expect((await expectMirrorOf('stale-a2')).salesChannel.token).toBe('stale-a3-token');
+        await expectNoDrift();
+
+        for (const code of ['stale-a', 'stale-a2']) {
             await env.adminClient.query(deleteChannelDocument, { id: await apiChannelId(code) });
         }
     });

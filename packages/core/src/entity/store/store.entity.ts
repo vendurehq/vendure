@@ -1,6 +1,6 @@
 import { LanguageCode } from '@vendure/common/lib/generated-types';
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
-import { BeforeInsert, Column, Entity, Index, ManyToOne, OneToMany } from 'typeorm';
+import { Column, Entity, Index, ManyToOne, OneToMany } from 'typeorm';
 
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
@@ -9,8 +9,6 @@ import { CustomerPool } from '../customer-pool/customer-pool.entity';
 import { EntityId } from '../entity-id.decorator';
 import { Market } from '../market/market.entity';
 import { SalesChannel } from '../sales-channel/sales-channel.entity';
-
-import { assertMirroredId } from './assert-mirrored-id';
 
 /**
  * @description
@@ -46,11 +44,6 @@ export enum StoreGlobalCatalog {
 export class Store extends VendureEntity implements HasCustomFields {
     constructor(input?: DeepPartial<Store>) {
         super(input);
-    }
-
-    @BeforeInsert()
-    protected assertMirroredId() {
-        assertMirroredId('Store', this.id);
     }
 
     /**

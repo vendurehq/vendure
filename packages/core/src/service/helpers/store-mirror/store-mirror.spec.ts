@@ -1,7 +1,7 @@
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import { Type } from '@vendure/common/lib/shared-types';
 import { DataSource } from 'typeorm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ensureConfigLoaded } from '../../../config/config-helpers';
 import { AutoIncrementIdStrategy } from '../../../config/entity/auto-increment-id-strategy';
@@ -12,9 +12,11 @@ import { Market } from '../../../entity/market/market.entity';
 import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
 import { setEntityIdStrategy } from '../../../entity/set-entity-id-strategy';
 import { Store } from '../../../entity/store/store.entity';
+import { ensureStoreMirrorInSync } from '../../../migration-utils/v4_0_stores_mirror';
 import { SearchIndexItem } from '../../../plugin/default-search-plugin/entities/search-index-item.entity';
 
 import { deleteStoreMirror, findStoreMirrorDrift, writeStoreMirror } from './store-mirror';
+import { StoreMirrorInsertGuard } from './store-mirror-guard';
 
 const entities = [...Object.values(coreEntitiesMap), SearchIndexItem] as Array<Type<any>>;
 
@@ -24,12 +26,21 @@ describe('store mirror', () => {
     beforeAll(async () => {
         await ensureConfigLoaded();
         setEntityIdStrategy(new AutoIncrementIdStrategy(), entities);
-        dataSource = new DataSource({ type: 'sqljs', entities, synchronize: true });
+        dataSource = new DataSource({
+            type: 'sqljs',
+            entities,
+            subscribers: [StoreMirrorInsertGuard],
+            synchronize: true,
+        });
         await dataSource.initialize();
     });
 
     afterAll(async () => {
         await dataSource.destroy();
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
     });
 
     beforeEach(async () => {
@@ -58,7 +69,11 @@ describe('store mirror', () => {
         const a = await saveChannel('a');
         const b = await saveChannel('b', { trackInventory: false, outOfStockThreshold: -2 });
 
-        expect(await writeStoreMirror(dataSource.manager)).toEqual({ created: 6, updated: 0 });
+        expect(await writeStoreMirror(dataSource.manager)).toEqual({
+            created: 6,
+            updated: 0,
+            deletedOrphans: [],
+        });
 
         const stores = await dataSource.getRepository(Store).find({ order: { id: 'ASC' } });
         expect(stores.map(s => [s.id, s.code, s.trackInventory, s.outOfStockThreshold])).toEqual([
@@ -126,7 +141,11 @@ describe('store mirror', () => {
             },
             { entity: 'SalesChannel', id: a.id, code: 'a2', kind: 'missing' },
         ]);
-        expect(await writeStoreMirror(dataSource.manager, [a.id])).toEqual({ created: 1, updated: 2 });
+        expect(await writeStoreMirror(dataSource.manager, [a.id])).toEqual({
+            created: 1,
+            updated: 2,
+            deletedOrphans: [],
+        });
         expect(await findStoreMirrorDrift(dataSource.manager)).toEqual([]);
     });
 
@@ -135,7 +154,11 @@ describe('store mirror', () => {
         await saveChannel('b');
         await writeStoreMirror(dataSource.manager);
 
-        expect(await writeStoreMirror(dataSource.manager)).toEqual({ created: 0, updated: 0 });
+        expect(await writeStoreMirror(dataSource.manager)).toEqual({
+            created: 0,
+            updated: 0,
+            deletedOrphans: [],
+        });
     });
 
     it('deletes the mirror of a Channel, and reports rows without a Channel', async () => {
@@ -155,5 +178,86 @@ describe('store mirror', () => {
             ['Market', b.id, 'orphaned'],
             ['SalesChannel', b.id, 'orphaned'],
         ]);
+    });
+
+    it('deletes orphaned rows which hold the code or token of a Channel, and returns them', async () => {
+        const a = await saveChannel('a');
+        await writeStoreMirror(dataSource.manager);
+        await dataSource.getRepository(Channel).delete(a.id);
+        const b = await saveChannel('a');
+
+        expect(await writeStoreMirror(dataSource.manager, [b.id])).toEqual({
+            created: 3,
+            updated: 0,
+            deletedOrphans: [
+                { entity: 'SalesChannel', id: a.id },
+                { entity: 'Store', id: a.id },
+            ],
+        });
+        // The orphaned Market goes with its Store.
+        expect(await findStoreMirrorDrift(dataSource.manager)).toEqual([]);
+    });
+
+    it('corrects the rows of another Channel which hold the code or token of the Channel', async () => {
+        const a = await saveChannel('a');
+        await writeStoreMirror(dataSource.manager);
+        // Channel a is changed without the ChannelService, so its rows still hold 'a' and 'a-token'.
+        await dataSource.getRepository(Channel).update(a.id, { code: 'a2', token: 'a2-token' });
+        const b = await saveChannel('a');
+
+        expect(await writeStoreMirror(dataSource.manager, [b.id])).toMatchObject({ created: 3 });
+        expect(await findStoreMirrorDrift(dataSource.manager)).toEqual([]);
+        expect(await dataSource.getRepository(Store).findOneByOrFail({ id: a.id })).toMatchObject({
+            code: 'a2',
+        });
+        expect(await dataSource.getRepository(SalesChannel).findOneByOrFail({ id: b.id })).toMatchObject({
+            token: 'a-token',
+        });
+    });
+
+    it('rejects a Store, Market or SalesChannel inserted outside the mirror', async () => {
+        await saveChannel('a');
+        await writeStoreMirror(dataSource.manager);
+        const error = /A Store can't be created on its own yet/;
+        const store = { code: 'x', poolId: 1, defaultLanguageCode: LanguageCode.en };
+
+        await expect(dataSource.getRepository(Store).save(store)).rejects.toThrow(error);
+        await expect(dataSource.getRepository(Store).save(new Store(store))).rejects.toThrow(error);
+        await expect(dataSource.getRepository(Store).insert(store)).rejects.toThrow(error);
+        await expect(
+            dataSource.createQueryBuilder().insert().into(Store).values(store).execute(),
+        ).rejects.toThrow(error);
+        await expect(
+            dataSource.getRepository(Market).save({ code: 'x', storeId: 1, currencyCode: CurrencyCode.EUR }),
+        ).rejects.toThrow(/A Market can't be created on its own yet/);
+        await expect(
+            dataSource.getRepository(SalesChannel).insert({ code: 'x', storeId: 1, token: 'x' }),
+        ).rejects.toThrow(/A SalesChannel can't be created on its own yet/);
+        expect(await dataSource.getRepository(Store).count()).toBe(1);
+    });
+
+    it('names the Channels when the startup check fails to write their rows after a retry', async () => {
+        await saveChannel('a');
+        await writeStoreMirror(dataSource.manager);
+        const b = await saveChannel('b');
+        const conflict = Object.assign(new Error('duplicate key value violates unique constraint'), {
+            code: '23505',
+        });
+        const transaction = vi.spyOn(dataSource, 'transaction').mockRejectedValue(conflict);
+        const queryRunner = dataSource.createQueryRunner();
+        const warn = vi.fn();
+
+        try {
+            await expect(ensureStoreMirrorInSync(queryRunner, { synchronize: false, warn })).rejects.toThrow(
+                new RegExp(
+                    `Could not write the Store, Market or SalesChannel of Channel\\(s\\) ${String(b.id)}: ` +
+                        'duplicate key value violates unique constraint',
+                ),
+            );
+        } finally {
+            await queryRunner.release();
+        }
+        expect(transaction).toHaveBeenCalledTimes(2);
+        expect(warn).not.toHaveBeenCalled();
     });
 });

@@ -198,9 +198,10 @@ On startup, Vendure checks the rows:
 
 - If no Store exists yet but the database has Channels, the helper has never run, and Vendure refuses to start. Writing the rows of every Channel for the first time belongs in a migration that you review and run once, not in every server and worker as it boots. With `synchronize: true` there is no migration, so Vendure writes the rows instead.
 - If the rows of individual Channels are missing or differ from the Channel, Vendure writes them and logs a warning that lists the Channels. This happens during a [rolling deployment](#during-a-rolling-deployment), when v3 servers create or change Channels, and when code writes a Channel without the `ChannelService`. You don't need to do anything. To fix the rows without a restart, run `migrateChannelsToStores` again from a migration. It only writes the rows that differ.
-- Rows with no Channel, such as those of a Channel that a v3 server deleted, are only logged. When a new Channel takes the code or token of such a row, Vendure deletes the row. Nothing refers to these rows yet, so no data is lost.
+- Rows with no Channel, such as those of a Channel that a v3 server deleted, are only logged. When a Channel takes the code or token of such a row, Vendure deletes the row and logs a warning that lists it. Nothing refers to these rows yet, so only the row's own values, such as its custom field values, are lost.
+- When a Channel takes a code or token which the out-of-date rows of another Channel still hold, Vendure corrects the rows of both Channels.
 
-While Channels exist, a Store, Market or SalesChannel can't be created on its own: each one is created with its Channel, and takes the Channel's id.
+While Channels exist, a Store, Market or SalesChannel can't be created on its own: each one is created with its Channel, and takes the Channel's id. Vendure rejects any other insert of these entities through TypeORM, whether by `save()` or `insert()` with an entity or a plain object, or by a query builder. It can't check inserts in raw SQL, or query-builder inserts with `callListeners(false)`.
 
 ## Next steps
 

@@ -1,12 +1,11 @@
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
-import { BeforeInsert, Column, Entity, Index, ManyToOne, Unique } from 'typeorm';
+import { Column, Entity, Index, ManyToOne, Unique } from 'typeorm';
 
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
 import { CustomSalesChannelFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';
 import { Market } from '../market/market.entity';
-import { assertMirroredId } from '../store/assert-mirrored-id';
 import { Store } from '../store/store.entity';
 
 /**
@@ -44,11 +43,6 @@ export enum SalesChannelAssortment {
 export class SalesChannel extends VendureEntity implements HasCustomFields {
     constructor(input?: DeepPartial<SalesChannel>) {
         super(input);
-    }
-
-    @BeforeInsert()
-    protected assertMirroredId() {
-        assertMirroredId('SalesChannel', this.id);
     }
 
     @ManyToOne(type => Store, store => store.salesChannels, { nullable: false, onDelete: 'CASCADE' })
