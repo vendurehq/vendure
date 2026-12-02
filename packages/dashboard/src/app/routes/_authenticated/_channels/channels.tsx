@@ -27,10 +27,9 @@ function ChannelListPage() {
             defaultVisibility={{
                 code: true,
                 token: true,
-                availableCurrencyCodes: false,
-                availableLanguageCodes: false,
-                defaultTaxZone: false,
-                defaultShippingZone: false,
+                seller: true,
+                defaultLanguageCode: true,
+                defaultCurrencyCode: true,
             }}
             searchPlaceholder={t`Search channels...`}
             onSearchTermChange={searchTerm => {
@@ -48,6 +47,9 @@ function ChannelListPage() {
                             />
                         );
                     },
+                },
+                token: {
+                    meta: { width: '18rem' },
                 },
                 seller: {
                     cell: ({ row }) => {
