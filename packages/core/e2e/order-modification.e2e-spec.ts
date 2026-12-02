@@ -70,6 +70,7 @@ import {
     updateChannelDocument,
     updateProductVariantsDocument,
     updatePromotionDocument,
+    updateTaxRateDocument,
 } from './graphql/shared-definitions';
 import {
     applyCouponCodeDocument,
@@ -2120,6 +2121,80 @@ describe('Order modification', () => {
 
             const { order: after } = await adminClient.query(orderShippingDocument, { id: importedOrderId });
             expect(after).toEqual(before);
+        });
+    });
+
+    // Review of #6151, M3: a modification keeps the tax rates the order was paid with, unless
+    // recalculateTax is set
+    describe('tax rates of a placed order', () => {
+        const modifyOrderTaxRatesDocument = adminGraphql(`
+            mutation ModifyOrderTaxRates($input: ModifyOrderInput!) {
+                modifyOrder(input: $input) {
+                    __typename
+                    ... on Order {
+                        id
+                        lines {
+                            id
+                            taxRate
+                        }
+                    }
+                    ... on ErrorResult {
+                        errorCode
+                        message
+                    }
+                }
+            }
+        `);
+        const taxRatesDocument = adminGraphql(`
+            query TaxRatesForModification {
+                taxRates(options: { take: 100 }) {
+                    items {
+                        id
+                        name
+                        value
+                    }
+                }
+            }
+        `);
+        let placedOrderId: string;
+        let paidRate: number;
+
+        async function dryRunWithSurcharge(recalculateTax?: boolean) {
+            const { modifyOrder } = await adminClient.query(modifyOrderTaxRatesDocument, {
+                input: {
+                    dryRun: true,
+                    orderId: placedOrderId,
+                    surcharges: [{ description: 'fee', sku: 'FEE', price: 100, priceIncludesTax: true }],
+                    options: recalculateTax == null ? undefined : { recalculateTax },
+                },
+            });
+            if (modifyOrder.__typename !== 'Order') {
+                throw new Error(`modifyOrder failed: ${JSON.stringify(modifyOrder)}`);
+            }
+            return modifyOrder.lines.map(l => l.taxRate);
+        }
+
+        beforeAll(async () => {
+            const placed = await createOrderAndCheckout([{ productVariantId: 'T_1', quantity: 1 }]);
+            placedOrderId = placed.id;
+            await adminTransitionOrderToState(placedOrderId, 'Modifying');
+        });
+
+        it('keeps the paid rates after a rate change, and re-rates with recalculateTax', async () => {
+            const { taxRates } = await adminClient.query(taxRatesDocument);
+            const { order } = await adminClient.query(getOrderDocument, { id: placedOrderId });
+            const [paidTaxLine] = order!.lines[0].taxLines;
+            paidRate = paidTaxLine.taxRate;
+            const rate = taxRates.items.find(r => r.name === paidTaxLine.description)!;
+            expect(rate.value).toBe(paidRate);
+            await adminClient.query(updateTaxRateDocument, { input: { id: rate.id, value: paidRate + 5 } });
+            try {
+                expect(await dryRunWithSurcharge()).toEqual([paidRate]);
+                expect(await dryRunWithSurcharge(false)).toEqual([paidRate]);
+                expect(await dryRunWithSurcharge(true)).toEqual([paidRate + 5]);
+            } finally {
+                await adminClient.query(updateTaxRateDocument, { input: { id: rate.id, value: paidRate } });
+            }
         });
     });
 
