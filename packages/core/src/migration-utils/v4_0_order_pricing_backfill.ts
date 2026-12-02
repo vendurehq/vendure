@@ -136,8 +136,12 @@ export interface OrderPricingBackfillResult {
     /** The violations by invariant and part, for example `I7 OrderLine`. */
     violations: Record<string, number>;
     seconds: number;
-    /** The time spent per phase, in milliseconds, summed over the workers. */
-    msBreakdown: { select: number; read: number; compute: number; write: number };
+    /**
+     * @description
+     * The time spent per phase, in milliseconds. `setup` splits the orders over the workers; the
+     * others are summed over the workers.
+     */
+    msBreakdown: { setup: number; select: number; read: number; compute: number; write: number };
 }
 
 /**
@@ -203,7 +207,7 @@ function emptyResult(): OrderPricingBackfillResult {
         violationOrders: [],
         violations: {},
         seconds: 0,
-        msBreakdown: { select: 0, read: 0, compute: 0, write: 0 },
+        msBreakdown: { setup: 0, select: 0, read: 0, compute: 0, write: 0 },
     };
 }
 
@@ -665,6 +669,44 @@ function selection(t: BackfillTables, options: RunOptions, p: (v: unknown) => st
         : total;
 }
 
+/**
+ * Splits the IDs of the orders to backfill into one range per worker, `(from, to]`, of about the
+ * same number of orders, so each worker reads its orders with a range scan of the primary key.
+ */
+async function idRanges(
+    qr: QueryRunner,
+    t: BackfillTables,
+    options: RunOptions,
+    workers: number,
+): Promise<Array<[number, number]>> {
+    const params: unknown[] = [];
+    const id = t.col(t.order, 'id');
+    const [row] = await qr.query(
+        `SELECT MIN(${id}) AS ${t.esc('min')}, MAX(${id}) AS ${t.esc('max')} FROM ${t.table(t.order)}
+         WHERE ${selection(t, options, v => t.param(params.push(v) - 1))}`,
+        params,
+    );
+    if (row?.min == null) {
+        return [];
+    }
+    const min = Number(row.min) - 1;
+    if (workers === 1) {
+        return [[min, Number(row.max)]];
+    }
+    // The highest ID of each of `workers` groups of the same size, in ID order, so a stretch of
+    // orders that are done already isn't one worker's share.
+    const tileParams: unknown[] = [];
+    const tiles: any[] = await qr.query(
+        `SELECT MAX(${t.esc('id')}) AS ${t.esc('to')} FROM (
+             SELECT ${id} AS ${t.esc('id')}, NTILE(${workers}) OVER (ORDER BY ${id}) AS ${t.esc('tile')}
+             FROM ${t.table(t.order)} WHERE ${selection(t, options, v => t.param(tileParams.push(v) - 1))}
+         ) q GROUP BY ${t.esc('tile')} ORDER BY 1`,
+        tileParams,
+    );
+    const bounds = [min, ...tiles.map(tile => Number(tile.to))];
+    return bounds.slice(1).map((to, i) => [bounds[i], to]);
+}
+
 async function runWorkers(
     queryRunner: QueryRunner,
     options: RunOptions,
@@ -705,26 +747,27 @@ async function runWorkers(
         ...(schema.hasOrderPlacedAt ? ['orderPlacedAt'] : []),
     ];
     const start = Date.now();
+    const ranges = await idRanges(queryRunner, t, options, workers);
+    const setupMs = Date.now() - start;
     const results = await Promise.all(
-        Array.from({ length: workers }, async (_, w) => {
+        ranges.map(async ([from, to], w) => {
             const qr = workers === 1 ? queryRunner : queryRunner.connection.createQueryRunner();
             const result = emptyResult();
             const runner = new ChunkRunner(qr, t.withQueryRunner(qr), schema, options, result);
             const limit = options.limit != null ? Math.ceil(options.limit / workers) : Infinity;
-            let lastId: ID = 0;
+            let lastId: ID = from;
             try {
                 while (result.orders < limit) {
                     const s = Date.now();
                     const params: unknown[] = [];
                     const p = (v: unknown) => t.param(params.push(v) - 1);
                     const id = t.col(t.order, 'id');
-                    // Keyset pages on the ID. A committed chunk has its `total`, so a resumed run
-                    // starts with the orders that are left.
+                    // Keyset pages on the ID, within the worker's range. A committed chunk has its
+                    // `total`, so a resumed run starts with the orders that are left.
                     const orderRows: any[] = await qr.query(
                         `SELECT ${orderColumns.map(c => `${t.col(t.order, c)} AS ${t.esc(c)}`).join(', ')}${customFieldSelect}
                          FROM ${t.table(t.order)}
-                         WHERE ${selection(t, options, p)} AND ${id} > ${p(lastId)}
-                           ${workers > 1 ? `AND (${id} % ${p(workers)}) = ${p(w)}` : ''}
+                         WHERE ${selection(t, options, p)} AND ${id} > ${p(lastId)} AND ${id} <= ${p(to)}
                          ORDER BY ${id} LIMIT ${p(Math.min(chunkSize, limit - result.orders))}`,
                         params,
                     );
@@ -766,6 +809,7 @@ async function runWorkers(
         }),
     );
     const total = mergeResults(results);
+    total.msBreakdown.setup = setupMs;
     total.seconds = (Date.now() - start) / 1000;
     return total;
 }
@@ -917,6 +961,11 @@ export async function previewOrderPricingBackfill(
         ordersToBackfill,
         result,
         sample: { orders: sample.orders, seconds: sample.seconds, workers: workerCount(t, options) },
-        estimatedSeconds: sample.orders ? (ordersToBackfill * sample.seconds) / sample.orders : 0,
+        // The setup (splitting the IDs over the workers) reads every order once, whatever the
+        // sample's size, so only the time after it scales with the number of orders.
+        estimatedSeconds: sample.orders
+            ? sample.msBreakdown.setup / 1000 +
+              (ordersToBackfill * (sample.seconds - sample.msBreakdown.setup / 1000)) / sample.orders
+            : 0,
     };
 }
