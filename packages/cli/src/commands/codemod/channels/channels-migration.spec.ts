@@ -2,7 +2,7 @@ import { log } from '@clack/prompts';
 import { ModuleResolutionKind, Project, QuoteKind, ScriptTarget } from 'ts-morph';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { FLAG_PREFIX, transformSourceFile } from './channels-migration.js';
+import { checkRequestContextScopes, FLAG_PREFIX, transformSourceFile } from './channels-migration.js';
 
 vi.mock('@clack/prompts', () => ({
     log: {
@@ -129,12 +129,12 @@ const f = ctx.channel.defaultShippingZone;
 `);
         expect(rewritten).toBe(6);
         expect(flagged).toBe(0);
-        expect(text).toContain('const a = ctx.market?.pricesIncludeTax;');
-        expect(text).toContain('const b = ctx.market?.currencyCode;');
-        expect(text).toContain('const c = ctx.market?.defaultTaxZone.id;');
-        expect(text).toContain('const d = ctx.market?.availableLanguageCodes;');
-        expect(text).toContain('const e = ctx.market?.taxCountryCode;');
-        expect(text).toContain('const f = ctx.market?.defaultShippingZone;');
+        expect(text).toContain('const a = ctx.market.pricesIncludeTax;');
+        expect(text).toContain('const b = ctx.market.currencyCode;');
+        expect(text).toContain('const c = ctx.market.defaultTaxZone.id;');
+        expect(text).toContain('const d = ctx.market.availableLanguageCodes;');
+        expect(text).toContain('const e = ctx.market.taxCountryCode;');
+        expect(text).toContain('const f = ctx.market.defaultShippingZone;');
         expect(text).not.toContain(FLAG_PREFIX);
     });
 
@@ -144,8 +144,31 @@ const a = ctx.channel.trackInventory;
 const b = ctx.channel.outOfStockThreshold;
 `);
         expect(rewritten).toBe(2);
-        expect(text).toContain('const a = ctx.store?.trackInventory;');
-        expect(text).toContain('const b = ctx.store?.outOfStockThreshold;');
+        expect(text).toContain('const a = ctx.store.trackInventory;');
+        expect(text).toContain('const b = ctx.store.outOfStockThreshold;');
+    });
+
+    it('writes a plain dot, so a missing Store or Market fails loudly', () => {
+        const { text } = transform(`
+if (ctx.channel.pricesIncludeTax) {}
+if (!ctx.channel.trackInventory) {}
+`);
+        expect(text).toContain('if (ctx.market.pricesIncludeTax) {}');
+        expect(text).toContain('if (!ctx.store.trackInventory) {}');
+        expect(text).not.toContain('?.');
+    });
+
+    it('does not match Object.prototype names', () => {
+        const { text, rewritten, flagged } = transform(`
+const a = ctx.channel.toString();
+const b = ctx.channel.constructor;
+const c = ctx.channel.hasOwnProperty('code');
+`);
+        expect(rewritten).toBe(0);
+        expect(flagged).toBe(3);
+        expect(text).not.toContain('undefined');
+        expect(text).toContain('ctx.channel.toString has no mapped home in Store, Market or SalesChannel.');
+        expect(text).toContain('const a = ctx.channel.toString();');
     });
 
     it('keeps optional chaining and non-null assertions', () => {
@@ -163,7 +186,7 @@ const b = ctx.channel!.defaultCurrencyCode;
 const rank = (code: string) => (code === ctx.channel.defaultLanguageCode ? 1 : 0);
 `);
         expect(rewritten).toBe(1);
-        expect(text).toContain('code === ctx.store?.defaultLanguageCode');
+        expect(text).toContain('code === ctx.store.defaultLanguageCode');
     });
 
     it('flags defaultLanguageCode in a fallback that also runs in a global context', () => {
@@ -350,9 +373,9 @@ async function load() {
             ';\n    await connection.getEntityOrThrow(ctx, Order, 1, { channelId: ctx.storeId });',
         );
         expect(first.text.split(note).length).toBe(2);
-        expect(first.reads.map(r => r.note)).toEqual([
-            'a Store filter misses global and Seller-owned rows; use the owner filters',
-            undefined,
+        expect(first.reads.map(r => r.notes)).toEqual([
+            ['a Store filter misses global and Seller-owned rows; use the owner filters'],
+            [],
         ]);
         expect(transformSourceFile(first.sourceFile).comments).toBe(0);
     });
@@ -385,6 +408,27 @@ requestCache.get(ctx, CacheKey.ActiveTaxZone(ctx.channelId, 1), () => 1);
 `);
         expect(rewritten).toBe(1);
         expect(text).toContain('CacheKey.ActiveTaxZone(ctx.marketId, 1)');
+    });
+
+    it('only treats the core CacheKey as a tax zone cache key', () => {
+        const { text, rewritten, flagged } = transform(`
+const OwnKeys = { CacheKey: { ActiveTaxZone: (id: unknown) => String(id) } };
+OwnKeys.CacheKey.ActiveTaxZone(ctx.channelId);
+`);
+        expect(rewritten).toBe(0);
+        expect(flagged).toBe(1);
+        expect(text).toContain('\nOwnKeys.CacheKey.ActiveTaxZone(ctx.channelId);');
+    });
+
+    it('does not take a name containing "key" for a cache key', () => {
+        const { text } = transform(`
+const monkey = ctx.channelId;
+const cacheKey = 'a' + ctx.channelId;
+`);
+        expect(text).toContain(
+            todo('ctx.channelId used with no recognisable intent. Likely ctx.storeId.') + '\nconst monkey',
+        );
+        expect(text).toContain('Cache key: it depends on what the cached value varies by');
     });
 
     it('rewrites reads on RequestContext subclasses', () => {
@@ -439,6 +483,16 @@ async function load() {
         expect(rewritten).toBe(5);
         expect(flagged).toBe(0);
         expect(text.match(/ctx\.storeId/g)).toHaveLength(5);
+        // Only the query builder rewrites get the join note
+        expect(text.match(/TODO\(v4-channels P1-6\)/g)).toHaveLength(2);
+        expect(text).toContain(
+            "// TODO(v4-channels P1-6): the join on product.channels changes with the entity's Store relation; " +
+                'update the join with it',
+        );
+        expect(text).toContain(
+            "// TODO(v4-channels P1-6): the join on order.channels changes with the entity's Store relation; " +
+                "update the join with it\n        .innerJoin('order.channels'",
+        );
     });
 
     it('flags filters on joined relations and other query builder conditions', () => {
@@ -693,6 +747,24 @@ class Tenant extends MutableRequestContext {
         expect(text).not.toContain(FLAG_PREFIX);
     });
 
+    it('flags destructuring targets, loop heads and mutating array calls as writes', () => {
+        const { text, rewritten, flagged } = transform(`
+declare const codes: string[];
+[ctx.channel.code] = codes;
+({ code: ctx.channel.code } = { code: 'x' });
+for (ctx.channel.code of codes) {}
+ctx.channel.availableLanguageCodes.push('de');
+const sorted = ctx.channel.availableLanguageCodes.sort();
+const read = [ctx.channel.pricesIncludeTax];
+`);
+        expect(rewritten).toBe(1);
+        expect(flagged).toBe(5);
+        expect(text).toContain("Writes ctx.channel.code: the channel's fields move");
+        expect(text).toContain("Writes ctx.channel.availableLanguageCodes: the channel's fields move");
+        expect(text).toContain('\nctx.channel.availableLanguageCodes.push');
+        expect(text).toContain('const read = [ctx.market.pricesIncludeTax];');
+    });
+
     it('flags destructuring', () => {
         const { text, flagged } = transform(`
 const { channelId, languageCode } = ctx;
@@ -706,7 +778,7 @@ const { channelId, languageCode } = ctx;
         );
     });
 
-    // A write must not be rewritten to `ctx.market?.x = ...`, which does not compile
+    // A write needs a decision: the value may belong on the Store or the Market, or on neither
     it('flags writes instead of rewriting them', () => {
         const { text, rewritten, flagged } = transform(`
 declare const mutable: RequestContext;
@@ -740,8 +812,8 @@ const read = ctx.channel.pricesIncludeTax;
         expect(text).toContain(
             writeFlag('ctx.channel.customFields.flag') + '\ndelete ctx.channel.customFields.flag;',
         );
-        expect(text).toContain('const read = ctx.market?.pricesIncludeTax;');
-        expect(text).not.toContain('ctx.market?.pricesIncludeTax =');
+        expect(text).toContain('const read = ctx.market.pricesIncludeTax;');
+        expect(text).not.toContain('ctx.market.pricesIncludeTax =');
     });
 
     it('puts one comment per message above a line with several reads', () => {
@@ -758,7 +830,7 @@ const pair = [ctx.channelId, ctx.channelId];
 const tax = ctx.channel.defaultCurrencyCode;
 const id = ctx.channelId;
 `);
-        expect(text).toContain('const tax = ctx.market?.currencyCode;\n' + todo('ctx.channelId used'));
+        expect(text).toContain('const tax = ctx.market.currencyCode;\n' + todo('ctx.channelId used'));
     });
 
     it('adds nothing on a second run', () => {
@@ -773,5 +845,28 @@ const id = ctx.channelId;
         expect(second.flagged).toBe(1);
         expect(second.comments).toBe(0);
         expect(first.sourceFile.getFullText().split(FLAG_PREFIX).length).toBe(2);
+    });
+});
+
+describe('checkRequestContextScopes', () => {
+    it('reports a RequestContext without store and market', () => {
+        expect(checkRequestContextScopes(project, '/src')).toBe('missing');
+    });
+
+    it('reports ok when RequestContext declares store and market', () => {
+        const v4 = new Project({ useInMemoryFileSystem: true, compilerOptions: { strict: true } });
+        v4.createSourceFile(
+            '/node_modules/@vendure/core/index.d.ts',
+            'export declare class RequestContext { get store(): object | undefined; get market(): object | undefined }',
+        );
+        expect(checkRequestContextScopes(v4, '/src')).toBe('ok');
+        expect(v4.getSourceFiles().map(f => f.getFilePath())).toEqual([
+            '/node_modules/@vendure/core/index.d.ts',
+        ]);
+    });
+
+    it('reports when @vendure/core cannot be resolved', () => {
+        const empty = new Project({ useInMemoryFileSystem: true });
+        expect(checkRequestContextScopes(empty, '/src')).toBe('unresolved');
     });
 });

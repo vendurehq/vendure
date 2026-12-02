@@ -21,8 +21,8 @@ export type ChannelReadDecision =
           intent: ChannelReadIntent;
           edits: TextEdit[];
           reason: string;
-          /** A note written above the rewritten line, for a later migration step */
-          note?: { prefix: string; message: string };
+          /** Notes written above the rewritten line, for later migration steps */
+          notes?: RewriteNote[];
       }
     | { action: 'flag'; intent: ChannelReadIntent; message: string };
 
@@ -31,17 +31,19 @@ export type ChannelReadDecision =
  * A Store has a default language; a global context, which has no Store, uses the language in
  * the config, so `defaultLanguageCode` is flagged instead when the read looks like it runs there.
  */
-export const FIELD_REWRITES: Record<string, { target: 'store' | 'market'; field: string }> = {
-    defaultCurrencyCode: { target: 'market', field: 'currencyCode' },
-    pricesIncludeTax: { target: 'market', field: 'pricesIncludeTax' },
-    defaultTaxZone: { target: 'market', field: 'defaultTaxZone' },
-    defaultShippingZone: { target: 'market', field: 'defaultShippingZone' },
-    taxCountryCode: { target: 'market', field: 'taxCountryCode' },
-    availableLanguageCodes: { target: 'market', field: 'availableLanguageCodes' },
-    defaultLanguageCode: { target: 'store', field: 'defaultLanguageCode' },
-    trackInventory: { target: 'store', field: 'trackInventory' },
-    outOfStockThreshold: { target: 'store', field: 'outOfStockThreshold' },
-};
+export const FIELD_REWRITES = new Map<string, { target: 'store' | 'market'; field: string }>(
+    Object.entries({
+        defaultCurrencyCode: { target: 'market', field: 'currencyCode' },
+        pricesIncludeTax: { target: 'market', field: 'pricesIncludeTax' },
+        defaultTaxZone: { target: 'market', field: 'defaultTaxZone' },
+        defaultShippingZone: { target: 'market', field: 'defaultShippingZone' },
+        taxCountryCode: { target: 'market', field: 'taxCountryCode' },
+        availableLanguageCodes: { target: 'market', field: 'availableLanguageCodes' },
+        defaultLanguageCode: { target: 'store', field: 'defaultLanguageCode' },
+        trackInventory: { target: 'store', field: 'trackInventory' },
+        outOfStockThreshold: { target: 'store', field: 'outOfStockThreshold' },
+    }) as Array<[string, { target: 'store' | 'market'; field: string }]>,
+);
 
 /**
  * Core entities whose channel filter becomes a Store filter: a `ctx.channelId` that filters one
@@ -91,10 +93,26 @@ export const OWNED_ENTITIES = new Set([
     'ShippingMethod',
     'StockLocation',
 ]);
-export const OWNER_FILTER_NOTE = {
+export interface RewriteNote {
+    prefix: string;
+    message: string;
+}
+
+export const OWNER_FILTER_NOTE: RewriteNote = {
     prefix: '// TODO(v4-channels P1-1):',
     message: 'a Store filter misses global and Seller-owned rows; use the owner filters',
 };
+/**
+ * A query builder rewrite keeps the SQL: `{ channelId: ctx.storeId }` still binds to a join on
+ * `<alias>.channels`, which changes when the entity's Store relation replaces its channels.
+ */
+export function joinPathNote(joinPath: string): RewriteNote {
+    return {
+        prefix: '// TODO(v4-channels P1-6):',
+        message: `the join on ${joinPath} changes with the entity's Store relation; update the join with it`,
+    };
+}
+
 const POOL_ENTITIES = new Set(['Customer', 'CustomerGroup', 'Address']);
 const PRICE_ENTITIES = new Set(['ProductVariantPrice']);
 const PERMISSION_ENTITIES = new Set(['Role', 'RoleAssignment', 'ApiKey', 'Administrator', 'McpOauthGrant']);
@@ -214,7 +232,8 @@ export function decideChannelRead(access: PropertyAccessExpression): ChannelRead
         }
         return decision;
     }
-    const rewrite = FIELD_REWRITES[field];
+    // A Map, so that `ctx.channel.toString()` does not find Object.prototype.toString
+    const rewrite = FIELD_REWRITES.get(field);
     if (rewrite) {
         if (field === 'defaultLanguageCode' && mayRunInGlobalContext(read)) {
             return flag(
@@ -224,9 +243,10 @@ export function decideChannelRead(access: PropertyAccessExpression): ChannelRead
                 'ctx.isGlobal ? <config default language> : ctx.store.defaultLanguageCode',
             );
         }
-        // ctx.store and ctx.market are optional, so a plain `.` becomes `?.`; `?.` and `!` are kept
-        const isDirect = fieldAccess.getExpression() === access && !fieldAccess.hasQuestionDotToken();
-        const edits = [rename(access.getNameNode(), isDirect ? `${rewrite.target}?` : rewrite.target)];
+        // A plain `.`, never `?.`: ctx.store and ctx.market are optional, so tsc reports the read in
+        // a strict project, and it throws at runtime in a global context, which has no Store or
+        // Market. A silent `undefined` would hide the missing scope. An existing `?.` or `!` is kept.
+        const edits = [rename(access.getNameNode(), rewrite.target)];
         if (rewrite.field !== field) {
             edits.push(rename(fieldAccess.getNameNode(), rewrite.field));
         }
@@ -234,7 +254,7 @@ export function decideChannelRead(access: PropertyAccessExpression): ChannelRead
             action: 'rewrite',
             intent: rewrite.target,
             edits,
-            reason: `${field} -> ${rewrite.target}?.${rewrite.field}`,
+            reason: `${field} -> ${rewrite.target}.${rewrite.field}`,
         };
     }
     if (field === 'code' && /DEFAULT_CHANNEL_CODE/.test(read.statementText)) {
@@ -316,7 +336,7 @@ function decideWholeChannel(read: ReadContext, access: PropertyAccessExpression)
 function decideChannelId(read: ReadContext, name: Node): ChannelReadDecision {
     const lineText = read.statementText.split('\n')[0];
     const entity = read.entity;
-    if (TAX_ZONE_CACHE_KEY.test(read.calleeText)) {
+    if (TAX_ZONE_CACHE_KEY.test(read.calleeText) && isCoreCallee(read.callee)) {
         return {
             action: 'rewrite',
             intent: 'market',
@@ -356,7 +376,10 @@ function decideChannelId(read: ReadContext, name: Node): ChannelReadDecision {
             intent: 'store',
             edits: [rename(name, 'storeId')],
             reason: `${entity.name} is Store-scoped`,
-            note: OWNED_ENTITIES.has(entity.name) ? OWNER_FILTER_NOTE : undefined,
+            notes: [
+                ...(OWNED_ENTITIES.has(entity.name) ? [OWNER_FILTER_NOTE] : []),
+                ...(entity.joinPath ? [joinPathNote(entity.joinPath)] : []),
+            ],
         };
     }
     if (entity) {
@@ -366,7 +389,8 @@ function decideChannelId(read: ReadContext, name: Node): ChannelReadDecision {
             `${Hints.storeId} if it becomes StoreAware`,
         );
     }
-    if (/cache|key/i.test(read.calleeText + lineText)) {
+    // `cacheKey`, `CacheKey.X`, `key`, but not `monkey`
+    if (/\b(cache|key)|Cache|Key\b/.test(read.calleeText + lineText)) {
         return flag(
             'unknown',
             'Cache key: it depends on what the cached value varies by',
@@ -489,6 +513,8 @@ interface QueriedEntity {
     isCore: boolean;
     /** True when the read filters the queried entity itself, not a joined relation */
     isDirectFilter: boolean;
+    /** The channels join of a query builder filter, such as `product.channels` */
+    joinPath?: string;
 }
 
 /**
@@ -624,10 +650,7 @@ function findQueriedEntity(access: PropertyAccessExpression): QueriedEntity | un
         }
         const repository = findRepositoryCall(node);
         if (repository) {
-            return {
-                ...repository.entity,
-                isDirectFilter: isDirectRepositoryFilter(node, arg, read, repository.call),
-            };
+            return { ...repository.entity, ...isDirectRepositoryFilter(node, arg, read, repository.call) };
         }
     }
     return undefined;
@@ -666,36 +689,39 @@ function isDirectRepositoryFilter(
     arg: Node,
     read: Node,
     repositoryCall: CallExpression,
-): boolean {
+): Pick<QueriedEntity, 'isDirectFilter' | 'joinPath'> {
+    const direct = (isDirectFilter: boolean) => ({ isDirectFilter });
     const callee = call.getExpression();
     if (!Node.isPropertyAccessExpression(callee)) {
-        return false;
+        return direct(false);
     }
     const method = callee.getName();
     const receiver = unwrap(callee.getExpression());
     const path = propertyPath(arg, read);
     if (receiver === repositoryCall) {
         if (FIND_WHERE_METHODS.has(method) || method === 'delete') {
-            return isRootChannelFilter(path);
+            return direct(isRootChannelFilter(path));
         }
         if (FIND_OPTIONS_METHODS.has(method)) {
-            return path?.[0] === 'where' && isRootChannelFilter(path.slice(1));
+            return direct(path?.[0] === 'where' && isRootChannelFilter(path.slice(1)));
         }
-        return false;
+        return direct(false);
     }
     // In a query builder the read must be the value of one parameter, `{ k: ctx.channelId }`,
     // and the condition must compare the channel alias's id with that parameter, `channel.id = :k`
     const key = path?.length === 1 && Node.isPropertyAssignment(read.getParent()) ? path[0] : undefined;
     if (!key) {
-        return false;
+        return direct(false);
     }
-    if (QUERY_BUILDER_WHERE.has(method)) {
-        return call.getArguments()[1] === arg && isRootAliasChannelCondition(call, repositoryCall, key);
+    const isQueryBuilderFilter =
+        (QUERY_BUILDER_WHERE.has(method) &&
+            call.getArguments()[1] === arg &&
+            isRootAliasChannelCondition(call, repositoryCall, key)) ||
+        (QUERY_BUILDER_JOIN.test(method) && isRootChannelsJoinCondition(call, arg, repositoryCall, key));
+    if (!isQueryBuilderFilter) {
+        return direct(false);
     }
-    if (QUERY_BUILDER_JOIN.test(method)) {
-        return isRootChannelsJoinCondition(call, arg, repositoryCall, key);
-    }
-    return false;
+    return { isDirectFilter: true, joinPath: `${findRootAlias(call, repositoryCall) ?? '<alias>'}.channels` };
 }
 
 /**

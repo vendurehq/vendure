@@ -1,5 +1,6 @@
 import { log, spinner } from '@clack/prompts';
-import { Node, PropertyAccessExpression, SourceFile, SyntaxKind } from 'ts-morph';
+import path from 'node:path';
+import { CallExpression, Node, Project, PropertyAccessExpression, SourceFile, SyntaxKind } from 'ts-morph';
 
 import { FlagCollector } from '../shared/flag-collector.js';
 import { LoadedProject, loadProject } from '../shared/load-project.js';
@@ -19,8 +20,8 @@ export interface ChannelRead {
     intent?: ChannelReadIntent;
     /** The rewrite applied, or the flag message */
     detail: string;
-    /** A note written above a rewrite, for a later migration step */
-    note?: string;
+    /** Notes written above a rewrite, for later migration steps */
+    notes?: string[];
 }
 
 export interface ChannelsTransformResult {
@@ -42,13 +43,18 @@ export interface ChannelsTransformResult {
  *
  * Only reads on a `RequestContext` from `@vendure/core` are touched. A read is rewritten when its
  * target is clear, for example:
- * - `ctx.channel.pricesIncludeTax` -> `ctx.market?.pricesIncludeTax` (`ctx.store` and `ctx.market` are optional)
- * - `ctx.channel.defaultCurrencyCode` -> `ctx.market?.currencyCode`
+ * - `ctx.channel.pricesIncludeTax` -> `ctx.market.pricesIncludeTax`
+ * - `ctx.channel.defaultCurrencyCode` -> `ctx.market.currencyCode`
  * - `ctx.channel.defaultTaxZone`, `defaultShippingZone`, `taxCountryCode` and `availableLanguageCodes`
- *   -> `ctx.market?.<field>`
- * - `ctx.channel.defaultLanguageCode`, `trackInventory` and `outOfStockThreshold` -> `ctx.store?.<field>`
+ *   -> `ctx.market.<field>`
+ * - `ctx.channel.defaultLanguageCode`, `trackInventory` and `outOfStockThreshold` -> `ctx.store.<field>`
  * - `ctx.channelId` as the channel of a query on a Store-scoped core entity -> `ctx.storeId`
  * - `ctx.channelId` in a tax zone cache key -> `ctx.marketId`
+ *
+ * The rewrites use a plain `.`, never `?.`. `ctx.store` and `ctx.market` are optional, so in a
+ * strict project tsc reports each rewritten read, and at runtime the read throws in a global
+ * context, which has no Store or Market. Store-scoped work there fails loudly rather than reading
+ * `undefined`. An existing `?.` or `!` on the read is kept.
  *
  * Every other read is marked with a `// TODO(v4-channels):` comment that says why, with the likely
  * replacement. So are uses of the channel event classes, such as `ProductChannelEvent`, and of the
@@ -70,6 +76,7 @@ export async function channelsMigration(targetPath?: string) {
     }
     const { project, projectDir, tsConfigPath, sourceFiles } = loaded;
     s.stop(`Found ${sourceFiles.length} TypeScript files (using ${tsConfigPath})`);
+    warnIfRequestContextLacksScopes(project, projectDir);
 
     let rewritten = 0;
     let flagged = 0;
@@ -78,6 +85,7 @@ export async function channelsMigration(targetPath?: string) {
     let filesFlagged = 0;
     for (const sourceFile of sourceFiles) {
         const filePath = sourceFile.getFilePath();
+        const originalText = sourceFile.getFullText();
         try {
             const result = transformSourceFile(sourceFile);
             rewritten += result.rewritten;
@@ -95,8 +103,10 @@ export async function channelsMigration(targetPath?: string) {
                 );
             }
         } catch (e: unknown) {
+            // Leave the file as it was rather than save a half-done transform
+            sourceFile.replaceWithText(originalText);
             const message = e instanceof Error ? e.message : String(e);
-            log.warn(`Error processing ${filePath}: ${message}`);
+            log.warn(`Error processing ${filePath}: ${message}. The file was left unchanged.`);
         }
     }
 
@@ -116,6 +126,44 @@ export async function channelsMigration(targetPath?: string) {
         log.warn(
             `${flagged} reads in ${filesFlagged} files need a manual update. ` +
                 'Search for "TODO(v4-channels)" to find them.',
+        );
+    }
+}
+
+export type RequestContextScopeCheck = 'ok' | 'missing' | 'unresolved';
+
+/**
+ * Checks that the project's `RequestContext` from `@vendure/core` declares `store` and `market`,
+ * which the rewrites write. On an older core the rewritten code does not compile.
+ */
+export function checkRequestContextScopes(project: Project, projectDir: string): RequestContextScopeCheck {
+    const probe = project.createSourceFile(
+        path.join(projectDir, `__vendure-codemod-probe-${Date.now()}.ts`),
+        "import { RequestContext } from '@vendure/core';\nexport declare const probe: RequestContext;\n",
+    );
+    try {
+        const type = probe.getVariableDeclarationOrThrow('probe').getType();
+        if (!isRequestContextType(type)) {
+            return 'unresolved';
+        }
+        return type.getProperty('store') && type.getProperty('market') ? 'ok' : 'missing';
+    } finally {
+        project.removeSourceFile(probe);
+    }
+}
+
+function warnIfRequestContextLacksScopes(project: Project, projectDir: string) {
+    const check = checkRequestContextScopes(project, projectDir);
+    if (check === 'missing') {
+        log.warn(
+            'This codemod is experimental. The RequestContext of the installed @vendure/core has no `store` ' +
+                'or `market` yet, so the rewritten reads (ctx.store, ctx.market, ctx.storeId, ctx.marketId) ' +
+                'will not compile until you upgrade to a version that has them.',
+        );
+    } else if (check === 'unresolved') {
+        log.warn(
+            'This codemod is experimental. Could not resolve RequestContext from @vendure/core, so it cannot ' +
+                'check that ctx.store and ctx.market exist. Only reads on a resolved RequestContext are changed.',
         );
     }
 }
@@ -152,8 +200,8 @@ export function transformSourceFile(sourceFile: SourceFile): ChannelsTransformRe
         const decision = decideChannelRead(access);
         if (decision.action === 'rewrite') {
             edits.push(...decision.edits);
-            if (decision.note) {
-                flags.push({ position: access.getStart(), ...decision.note });
+            for (const note of decision.notes ?? []) {
+                flags.push({ position: access.getStart(), ...note });
             }
             reads.push({
                 line,
@@ -161,7 +209,7 @@ export function transformSourceFile(sourceFile: SourceFile): ChannelsTransformRe
                 action: 'rewrite',
                 intent: decision.intent,
                 detail: decision.reason,
-                note: decision.note?.message,
+                notes: decision.notes?.map(note => note.message),
             });
         } else {
             flags.push({ position: access.getStart(), message: decision.message });
@@ -235,14 +283,13 @@ function isThisOrSuper(node: Node): boolean {
 
 function findChannelDestructuring(sourceFile: SourceFile) {
     return sourceFile.getDescendantsOfKind(SyntaxKind.ObjectBindingPattern).flatMap(pattern => {
-        if (!isRequestContextType(pattern.getType())) {
-            return [];
-        }
-        return pattern
+        // Match the names first: resolving the type of every pattern is slow
+        const elements = pattern
             .getElements()
             .filter(element =>
                 CHANNEL_PROPERTIES.has(element.getPropertyNameNode()?.getText() ?? element.getName()),
             );
+        return elements.length && isRequestContextType(pattern.getType()) ? elements : [];
     });
 }
 
@@ -285,6 +332,16 @@ function getWrittenTarget(access: PropertyAccessExpression): string | undefined 
     ) {
         target = next;
     }
+    // ctx.channel.availableLanguageCodes.push(...): the chain ends in a mutating method
+    if (
+        Node.isPropertyAccessExpression(target) &&
+        target !== access &&
+        MUTATING_METHODS.has(target.getName()) &&
+        Node.isCallExpression(target.getParent()) &&
+        (target.getParent() as CallExpression).getExpression() === target
+    ) {
+        return target.getExpression().getText();
+    }
     const parent = target.getParent();
     const isWrite =
         (Node.isBinaryExpression(parent) &&
@@ -292,8 +349,62 @@ function getWrittenTarget(access: PropertyAccessExpression): string | undefined 
             ASSIGNMENT_OPERATORS.has(parent.getOperatorToken().getKind())) ||
         ((Node.isPrefixUnaryExpression(parent) || Node.isPostfixUnaryExpression(parent)) &&
             [SyntaxKind.PlusPlusToken, SyntaxKind.MinusMinusToken].includes(parent.getOperatorToken())) ||
-        Node.isDeleteExpression(parent);
+        Node.isDeleteExpression(parent) ||
+        isLoopHeadTarget(target) ||
+        isDestructuringTarget(target);
     return isWrite ? target.getText() : undefined;
+}
+
+/** Array methods that change the array they are called on. */
+const MUTATING_METHODS = new Set([
+    'push',
+    'pop',
+    'shift',
+    'unshift',
+    'splice',
+    'sort',
+    'reverse',
+    'fill',
+    'copyWithin',
+]);
+
+/** `for (ctx.channel.code of codes)` */
+function isLoopHeadTarget(target: Node): boolean {
+    const parent = target.getParent();
+    return (
+        (Node.isForOfStatement(parent) || Node.isForInStatement(parent)) && parent.getInitializer() === target
+    );
+}
+
+/** `[ctx.channel.code] = codes` and `({ code: ctx.channel.code } = channel)` */
+function isDestructuringTarget(target: Node): boolean {
+    let node: Node = target;
+    for (let parent = node.getParent(); parent; parent = node.getParent()) {
+        const isPattern =
+            Node.isArrayLiteralExpression(parent) ||
+            Node.isObjectLiteralExpression(parent) ||
+            Node.isSpreadElement(parent) ||
+            Node.isSpreadAssignment(parent) ||
+            (Node.isPropertyAssignment(parent) && parent.getInitializer() === node) ||
+            Node.isShorthandPropertyAssignment(parent) ||
+            Node.isParenthesizedExpression(parent);
+        if (isPattern) {
+            node = parent;
+            continue;
+        }
+        if (Node.isBinaryExpression(parent)) {
+            return (
+                parent.getLeft() === node &&
+                parent.getOperatorToken().getKind() === SyntaxKind.EqualsToken &&
+                node !== target
+            );
+        }
+        if (Node.isForOfStatement(parent) || Node.isForInStatement(parent)) {
+            return parent.getInitializer() === node && node !== target;
+        }
+        return false;
+    }
+    return false;
 }
 
 function applyEdits(text: string, edits: TextEdit[]): string {
