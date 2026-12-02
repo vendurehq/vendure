@@ -942,8 +942,9 @@ export class RequestContext {
      * instead, like `channelId` does there, because callers such as the ListQueryBuilder treat a
      * missing channel id as "no channel filter".
      *
-     * A global context has no Store only when the installation has several Stores (with one, the
-     * single-Store rule gives it that Store). Its error then says how to name the Store.
+     * A global context usually has a Store: with one Store, the single-Store rule gives it that
+     * Store, and a context in the default Channel has the default Channel's Store. One without a
+     * Store gets an error which says how to name one.
      */
     private requireId(
         entity: { id: ID } | undefined,

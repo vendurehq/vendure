@@ -81,6 +81,12 @@ export class RequestContextService {
      * are several Stores, so `ctx.storeId` throws, and its language defaults to the
      * `defaultLanguageCode` of the config.
      *
+     * While Channel still exists, a global context is in the default Channel, so `isGlobal: true`
+     * with any other Channel throws. `isGlobal: true` with the default Channel itself gives a
+     * global context with the default Channel's Store, whatever the number of Stores: it names that
+     * Store, which is also the Store the single-Store rule and the default Channel's global scope
+     * both give.
+     *
      * A global context's currency still defaults to the Channel's default currency: the config has
      * no default currency. Pass `currencyCode` to set another.
      *
@@ -97,7 +103,8 @@ export class RequestContextService {
         /**
          * @description
          * Creates a global context with no fallback to the default Channel's Store. With
-         * several Stores, the context then has no Store. Since 4.0.0.
+         * several Stores, the context then has no Store, unless `channelOrToken` names the
+         * default Channel. Since 4.0.0.
          */
         isGlobal?: boolean;
         /**

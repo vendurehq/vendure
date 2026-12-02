@@ -82,7 +82,7 @@
     "regex-filter-pattern-too-long": "The regex filter pattern exceeds the maximum allowed length of { max } characters",
     "regex-filter-pattern-unsafe": "The regex filter pattern is not allowed as it may cause excessive resource consumption",
     "regex-filter-pattern-unsupported-syntax": "The regex filter pattern uses syntax that is not supported by the safe regex engine (such as lookaround or backreferences)",
-    "request-context-global-without-store": "This RequestContext is global and names no Store, so ctx.{ accessor } cannot be read. The installation has several Stores: name the Store in the \"{ header }\" header of the request, or create the context for one Store",
+    "request-context-global-without-store": "This RequestContext is global and has no Store, so ctx.{ accessor } cannot be read. Name the Store in the \"{ header }\" header of the request, or create the context for one Store",
     "request-context-scope-mismatch": "The { entity } { id } does not mirror the Channel \"{ channelCode }\" ({ channelId }), so it cannot be the { entity } of a context in that Channel. Until Channel is removed, a context's Store and SalesChannel have its Channel's id",
     "request-context-scope-not-set": "This RequestContext has no { field }, so ctx.{ accessor } cannot be read. Run this work in a context which has a { field }",
     "role-code-is-reserved": "The role code \"{ roleCode }\" is reserved for a system role",
