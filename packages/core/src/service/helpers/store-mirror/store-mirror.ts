@@ -10,6 +10,7 @@ import { Market } from '../../../entity/market/market.entity';
 import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
 import { mirroredColumns, MirrorEntityName, mirrorValues } from '../../../entity/store/store-mirror-columns';
 import { Store } from '../../../entity/store/store.entity';
+import { copyLegacyCatalogAssignmentsOfChannels } from '../../../migration-utils/v4_0_stores_catalog_rows';
 
 import { markMirrorRows } from './store-mirror-guard';
 
@@ -91,6 +92,11 @@ export interface StoreMirrorWriteResult {
     created: number;
     updated: number;
     deletedOrphans: DeletedStoreMirrorOrphan[];
+    /**
+     * The v3 Product and Collection assignments which were copied for the Channels whose Store was
+     * created, while the v3 tables still exist.
+     */
+    catalogAssignmentsCopied: { products: number; collections: number };
 }
 
 /** @internal */
@@ -100,6 +106,11 @@ export interface StoreMirrorWriteOptions {
      * Store which was kept because it owns entities. By default they go to the Vendure Logger.
      */
     warn?: (message: string) => void;
+    /**
+     * Receives the message about the v3 Product and Collection assignments which were copied. By
+     * default it goes to the Vendure Logger.
+     */
+    info?: (message: string) => void;
 }
 
 /**
@@ -108,6 +119,11 @@ export interface StoreMirrorWriteOptions {
  * mirrored columns differ from the Channel has those columns set. Rows which already match are
  * not written. A new Store goes on the default CustomerPool, which is created if needed. An
  * existing Store keeps its pool.
+ *
+ * When it creates the Store of a Channel, and the v3 `product_channels_channel` and
+ * `collection_channels_channel` tables still exist, it copies the Channel's rows of those tables
+ * to `product_store` and `collection_store`. Such a Channel was created by a v3 server, and no v4
+ * server can have changed its assignments before its Store existed.
  *
  * Rows without a Channel which hold the code or token of a Channel being written are deleted,
  * and listed in a warning. An orphaned Store which owns entities is kept, with a warning.
@@ -127,8 +143,14 @@ export async function writeStoreMirror(
         throw new InternalServerError('writeStoreMirror() was called without a Channel id');
     }
     const warn = options.warn ?? ((message: string) => Logger.warn(message));
+    const info = options.info ?? ((message: string) => Logger.info(message));
     let channels = await loadChannels(manager, channelIds);
-    const result: StoreMirrorWriteResult = { created: 0, updated: 0, deletedOrphans: [] };
+    const result: StoreMirrorWriteResult = {
+        created: 0,
+        updated: 0,
+        deletedOrphans: [],
+        catalogAssignmentsCopied: { products: 0, collections: 0 },
+    };
     if (!channels.length) {
         return result;
     }
@@ -184,7 +206,20 @@ export async function writeStoreMirror(
         if (toInsert.length) {
             await insertWithIds(manager, entity, toInsert);
             result.created += toInsert.length;
+            if (entityName === 'Store') {
+                result.catalogAssignmentsCopied = await copyLegacyCatalogAssignments(
+                    manager,
+                    toInsert.map(row => String(row.id)),
+                );
+            }
         }
+    }
+    const { products, collections } = result.catalogAssignmentsCopied;
+    if (products || collections) {
+        info(
+            `Copied ${products} Product and ${collections} Collection assignment(s) from the v3 tables ` +
+                'to the new Stores of their Channels.',
+        );
     }
     if (result.deletedOrphans.length) {
         warn(formatDeletedOrphans(result.deletedOrphans));
@@ -499,6 +534,24 @@ async function getOrCreateDefaultPool(manager: EntityManager): Promise<CustomerP
  * past the largest key, and a row inserted later without a key can't collide with a mirrored one.
  * MySQL, MariaDB and SQLite move their counters on their own.
  */
+/**
+ * Copies the v3 Product and Collection assignments of the Channels whose Store was just created,
+ * in the manager's transaction if it has one.
+ */
+async function copyLegacyCatalogAssignments(
+    manager: EntityManager,
+    channelIds: string[],
+): Promise<{ products: number; collections: number }> {
+    const queryRunner = manager.queryRunner ?? manager.connection.createQueryRunner();
+    try {
+        return await copyLegacyCatalogAssignmentsOfChannels(queryRunner, channelIds);
+    } finally {
+        if (!manager.queryRunner) {
+            await queryRunner.release();
+        }
+    }
+}
+
 async function insertWithIds(
     manager: EntityManager,
     entity: typeof Store | typeof Market | typeof SalesChannel,
@@ -555,4 +608,3 @@ export function isWriteConflict(e: unknown): boolean {
         /UNIQUE constraint failed|duplicate key/i.test(error?.message ?? '')
     );
 }
-

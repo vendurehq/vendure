@@ -4,6 +4,7 @@ import {
     removeLegacyCatalogAssignmentTables,
     TransactionalConnection,
 } from '@vendure/core';
+import { ensureStoreMirrorInSync } from '@vendure/core/dist/migration-utils/v4_0_stores_mirror';
 import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { QueryRunner } from 'typeorm';
@@ -30,6 +31,7 @@ describe('migrateCatalogAssignmentsToStores()', () => {
     let esc: (name: string) => string;
     let channelBId: string;
     let channelCId: string;
+    let collectionId: string;
 
     const createCollection = graphql(`
         mutation MigCatalogCreateCollection($input: CreateCollectionInput!) {
@@ -129,6 +131,7 @@ describe('migrateCatalogAssignmentsToStores()', () => {
         await adminClient.query(assignProducts, {
             input: { channelId: channelBId, productIds: ['T_1'] },
         });
+        collectionId = collection.id;
         await adminClient.query(assignCollections, {
             input: { channelId: channelBId, collectionIds: [collection.id] },
         });
@@ -290,6 +293,51 @@ describe('migrateCatalogAssignmentsToStores()', () => {
              VALUES (1, ${storeB()}, FALSE)`,
         );
         expect(await readProductRows()).toEqual(productRows);
+    });
+
+    // A v3 server creates a Channel during a rolling deployment, and assigns to it. The next v4
+    // startup writes the Channel's Store, and copies its v3 rows with it.
+    it('the startup check copies the v3 rows of a Channel whose Store it writes', async () => {
+        const productRows = await readProductRows();
+        const collectionRows = await readCollectionRows();
+        await rewindToV3Tables();
+        await migrateCatalogAssignmentsToStores(queryRunner);
+        const channelEId = await insertV3Channel('mig-catalog-e');
+        await insertV3ProductRow(1, channelEId);
+        await queryRunner.query(
+            `INSERT INTO ${esc('collection_channels_channel')} (${esc('collectionId')}, ${esc('channelId')})
+             VALUES (${collectionId.replace('T_', '')}, ${channelEId})`,
+        );
+        const warnings: string[] = [];
+
+        await ensureStoreMirrorInSync(queryRunner, { synchronize: false, warn: m => warnings.push(m) });
+
+        const sortRows = (rows: Row[]) =>
+            rows.sort((a, b) => `${a.entityId}-${a.storeId}`.localeCompare(`${b.entityId}-${b.storeId}`));
+        expect(await readProductRows()).toEqual(
+            sortRows([...productRows, { entityId: '1', storeId: channelEId, enabled: true }]),
+        );
+        expect(await readCollectionRows()).toEqual(
+            sortRows([...collectionRows, { entityId: collectionId.replace('T_', ''), storeId: channelEId }]),
+        );
+        expect(warnings.join('\n')).toContain(
+            'Copied 1 Product and 1 Collection assignment(s) of those Channels from the v3 tables',
+        );
+        expect(await removeLegacyCatalogAssignmentTables(queryRunner)).toEqual({
+            products: 0,
+            collections: 0,
+            notApplied: [],
+        });
+
+        // Restore the assignments of the earlier tests
+        await queryRunner.query(
+            `DELETE FROM ${esc('product_store')} WHERE ${esc('storeId')} = ${channelEId}`,
+        );
+        await queryRunner.query(
+            `DELETE FROM ${esc('collection_store')} WHERE ${esc('storeId')} = ${channelEId}`,
+        );
+        expect(await readProductRows()).toEqual(productRows);
+        expect(await readCollectionRows()).toEqual(collectionRows);
     });
 
     it('removeLegacyCatalogAssignmentTables() keeps the v3 tables while rows cannot be copied', async () => {

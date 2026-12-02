@@ -144,7 +144,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         channelId: ID = ctx.channelId,
     ): Promise<T | undefined> {
         if (typeof entityOrId === 'object') {
-            const loaded = this.getLoadedAssignment<T>(entityOrId, channelId);
+            const loaded = this.getLoadedAssignment<T>(entityType, entityOrId, channelId);
             if (loaded) {
                 return Promise.resolve(loaded);
             }
@@ -487,7 +487,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
             const toLoad: string[] = [];
             const rows = new Map<string, any>();
             for (const [id, entities] of byId) {
-                const loaded = this.getLoadedAssignment(entities[0], channelId);
+                const loaded = this.getLoadedAssignment(type, entities[0], channelId);
                 if (loaded) {
                     rows.set(id, loaded);
                 } else {
@@ -622,7 +622,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
             }
             row.customFields = { ...row.customFields, ...values };
             await repo.save(row, { reload: false });
-            if (this.getLoadedAssignment(entity, channelId)) {
+            if (this.getLoadedAssignment(type, entity, channelId)) {
                 // Replace the row loaded with the entity, which getChannelCustomFields() would reuse
                 (entity as any)[LOADED_CHANNEL_ASSIGNMENT_PROPERTY] = row;
             }
@@ -779,12 +779,17 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
     /**
      * @description
      * Returns the assignment row loaded onto the entity by a ListQueryBuilder list with the
-     * `loadChannelAssignment` option, if it is the row of the given Channel.
+     * `loadChannelAssignment` option, if it is the row of the given Channel, or of the Store with
+     * that id for an entity whose assignments are scoped to the Store.
      */
-    getLoadedAssignment<T extends AnyAssignment>(entity: object, channelId: ID): T | undefined {
+    getLoadedAssignment<T extends AnyAssignment>(
+        entityType: AnyEntity,
+        entity: object,
+        channelId: ID,
+    ): T | undefined {
         const loaded: T | undefined = (entity as any)[LOADED_CHANNEL_ASSIGNMENT_PROPERTY];
-        const loadedScopeId = loaded && ('storeId' in loaded ? loaded.storeId : loaded.channelId);
-        return loaded && idsAreEqual(loadedScopeId, channelId) ? loaded : undefined;
+        const meta = loaded && this.getMetadata(entityType);
+        return meta && idsAreEqual((loaded as any)[meta.scopeIdProperty], channelId) ? loaded : undefined;
     }
 
     private getBatch(ctx: RequestContext, entityType: AnyEntity, channelId: ID): Batch {

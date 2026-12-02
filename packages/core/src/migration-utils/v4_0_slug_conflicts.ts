@@ -6,6 +6,7 @@ import { getDataSource } from '../connection/get-data-source';
 
 import { escTable, qualifiedTableName } from './v4_0_role_assignments';
 import { findCatalogAssignmentTable } from './v4_0_stores_catalog';
+import { CatalogEntity } from './v4_0_stores_catalog_rows';
 
 /**
  * @description
@@ -64,10 +65,7 @@ export async function findSlugConflicts(queryRunner: QueryRunner): Promise<SlugC
     const conflicts: SlugConflict[] = [];
     // One after the other: a QueryRunner holds a single connection.
     for (const table of tables) {
-        const assignments = await findCatalogAssignmentTable(
-            queryRunner,
-            table.base === 'product' ? 'product' : 'collection',
-        );
+        const assignments = await findCatalogAssignmentTable(queryRunner, table.base);
         const rows = await readSlugRows(queryRunner, table, assignments);
         conflicts.push(...findConflictsInRows(table.entity, rows, defaultChannelId));
     }
@@ -76,7 +74,7 @@ export async function findSlugConflicts(queryRunner: QueryRunner): Promise<SlugC
 
 interface SlugTable {
     entity: SlugConflict['entity'];
-    base: string;
+    base: CatalogEntity;
     softDelete: boolean;
 }
 

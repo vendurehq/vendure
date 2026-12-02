@@ -73,6 +73,7 @@ describe('store mirror', () => {
             created: 6,
             updated: 0,
             deletedOrphans: [],
+            catalogAssignmentsCopied: { products: 0, collections: 0 },
         });
 
         const stores = await dataSource.getRepository(Store).find({ order: { id: 'ASC' } });
@@ -145,6 +146,7 @@ describe('store mirror', () => {
             created: 1,
             updated: 2,
             deletedOrphans: [],
+            catalogAssignmentsCopied: { products: 0, collections: 0 },
         });
         expect(await findStoreMirrorDrift(dataSource.manager)).toEqual([]);
     });
@@ -158,6 +160,7 @@ describe('store mirror', () => {
             created: 0,
             updated: 0,
             deletedOrphans: [],
+            catalogAssignmentsCopied: { products: 0, collections: 0 },
         });
     });
 
@@ -194,6 +197,7 @@ describe('store mirror', () => {
                 { entity: 'SalesChannel', id: a.id, field: 'token', value: 'a-token', channelId: b.id },
                 { entity: 'Store', id: a.id, field: 'code', value: 'a', channelId: b.id },
             ],
+            catalogAssignmentsCopied: { products: 0, collections: 0 },
         });
         expect(warn).toHaveBeenCalledTimes(1);
         expect(warn.mock.calls[0][0]).toContain(
@@ -219,6 +223,7 @@ describe('store mirror', () => {
             created: 3,
             updated: 3,
             deletedOrphans: [],
+            catalogAssignmentsCopied: { products: 0, collections: 0 },
         });
         expect(await findStoreMirrorDrift(dataSource.manager)).toEqual([]);
         expect(await dataSource.getRepository(Store).findOneByOrFail({ id: a.id })).toMatchObject({

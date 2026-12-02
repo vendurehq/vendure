@@ -141,21 +141,10 @@ export class InitializerService {
     private async ensureCatalogAssignmentsMigrated() {
         const queryRunner = this.connection.rawConnection.createQueryRunner();
         try {
-            const result = await ensureCatalogAssignmentsMigrated(queryRunner, {
+            // The helper logs what it copies and skips to the Vendure Logger
+            await ensureCatalogAssignmentsMigrated(queryRunner, {
                 synchronize: !!this.connection.rawConnection.options.synchronize,
             });
-            if (result) {
-                Logger.info(
-                    `Copied ${result.products} Product and ${result.collections} Collection assignment(s) ` +
-                        'to their Stores (synchronize is enabled)',
-                );
-            }
-            if (result?.skipped) {
-                Logger.warn(
-                    `Skipped ${result.skipped} Product or Collection assignment(s) of Channel(s) ` +
-                        `${result.skippedChannelIds.join(', ')}, which have no Store`,
-                );
-            }
         } finally {
             await queryRunner.release();
         }
@@ -184,10 +173,11 @@ export class InitializerService {
                     `The pre-v4 tables ${tables.join(', ')} still exist. Once no v3 server or worker is ` +
                         `running, call ${helpers.join(' and ')} from a migration. ` +
                         (catalogTables.length
-                            ? 'removeLegacyCatalogAssignmentTables() copies the Product and Collection ' +
-                              'assignments of Channels which v3 servers created, lists the other ' +
-                              'assignments which only the v3 tables hold as not applied, and drops the ' +
-                              'tables. '
+                            ? 'The Product and Collection assignments of a Channel which a v3 server ' +
+                              'creates are copied when its Store is written, on startup or when the ' +
+                              'Channel is saved. removeLegacyCatalogAssignmentTables() copies those of ' +
+                              'Channels which still have no Store, lists the other assignments which ' +
+                              'only the v3 tables hold as not applied, and drops the tables. '
                             : '') +
                         'See https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/' +
                         'database-migration#removing-the-legacy-tables',

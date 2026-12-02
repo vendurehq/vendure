@@ -37,6 +37,11 @@ export interface ChannelsToStoresMigrationResult {
     deletedOrphans: DeletedStoreMirrorOrphan[];
     /** The other rows whose Channel no longer exists. They are left in place. */
     orphaned: StoreMirrorDrift[];
+    /**
+     * The v3 Product and Collection assignments of the Channels whose Store was created, which
+     * were copied to `product_store` and `collection_store`, if the v3 tables still exist.
+     */
+    catalogAssignmentsCopied: { products: number; collections: number };
 }
 
 /**
@@ -51,6 +56,12 @@ export interface ChannelsToStoresMigrationResult {
  * inserts the missing ones and sets the mirrored columns of the existing ones from their Channel.
  * Rows without a Channel which hold the code or token of a Channel are deleted and logged. Other
  * rows without a Channel are logged and left in place.
+ *
+ * When it creates the Store of a Channel and the v3 `product_channels_channel` and
+ * `collection_channels_channel` tables exist, it copies that Channel's rows of those tables to
+ * `product_store` and `collection_store`. Vendure does the same whenever it writes a missing Store
+ * later, on startup or when a Channel is saved, so the assignments of a Channel which a v3 server
+ * creates during a rolling deployment are copied too.
  *
  * Call it from your v4 migration, after the generated statements, which create the tables, and
  * after the other data-migration helpers, which set Channel values that it copies (such as
@@ -80,9 +91,14 @@ export interface ChannelsToStoresMigrationResult {
 export async function migrateChannelsToStores(
     queryRunner: QueryRunner,
 ): Promise<ChannelsToStoresMigrationResult> {
-    const { created, updated, deletedOrphans } = await writeStoreMirror(queryRunner.manager, undefined, {
-        warn: message => console.log(`[v4 stores] ${message}`),
-    });
+    const { created, updated, deletedOrphans, catalogAssignmentsCopied } = await writeStoreMirror(
+        queryRunner.manager,
+        undefined,
+        {
+            warn: message => console.log(`[v4 stores] ${message}`),
+            info: message => console.log(`[v4 stores] ${message}`),
+        },
+    );
     const orphaned = (await findStoreMirrorDrift(queryRunner.manager)).filter(d => d.kind === 'orphaned');
     console.log(`[v4 stores] Wrote ${created} and updated ${updated} Store, Market and SalesChannel row(s).`);
     if (orphaned.length) {
@@ -90,7 +106,7 @@ export async function migrateChannelsToStores(
             `[v4 stores] These rows have no Channel and were left in place:\n${formatStoreMirrorDrift(orphaned)}`,
         );
     }
-    return { created, updated, deletedOrphans, orphaned };
+    return { created, updated, deletedOrphans, orphaned, catalogAssignmentsCopied };
 }
 
 /**
@@ -101,7 +117,8 @@ export async function migrateChannelsToStores(
  *   reviewed migration, not in every server and worker as it boots. With `synchronize` there is
  *   no migration to call it from, so the rows are written here instead.
  * - Missing or different rows of individual Channels are written, and logged as a warning which
- *   lists the Channels. They are expected during a rolling deployment, where v3 servers still
+ *   lists the Channels. A Channel whose Store is created gets its v3 Product and Collection
+ *   assignments copied, while the v3 tables exist. They are expected during a rolling deployment, where v3 servers still
  *   write Channels, and when code writes a Channel without the ChannelService.
  * - Rows without a Channel are logged. Those which hold the code or token of a Channel being
  *   written are deleted, and listed in a second warning once the transaction has committed.
@@ -148,11 +165,13 @@ export async function ensureStoreMirrorInSync(
     // The warning about deleted orphans is held back until the transaction has committed, so that
     // a rolled-back attempt reports nothing.
     let deletedOrphans: DeletedStoreMirrorOrphan[] = [];
+    let copied = { products: 0, collections: 0 };
     const write = async () => {
         const result = await queryRunner.connection.transaction(transactionManager =>
-            writeStoreMirror(transactionManager, undefined, { warn: () => undefined }),
+            writeStoreMirror(transactionManager, undefined, { warn: () => undefined, info: () => undefined }),
         );
         deletedOrphans = result.deletedOrphans;
+        copied = result.catalogAssignmentsCopied;
     };
     try {
         await write();
@@ -184,7 +203,11 @@ export async function ensureStoreMirrorInSync(
     }
     options.warn(
         `Wrote the Store, Market or SalesChannel of Channel(s) ${channelIds.join(', ')}, which were ` +
-            `missing or differed from the Channel:\n${formatStoreMirrorDrift(outOfSync)}`,
+            `missing or differed from the Channel:\n${formatStoreMirrorDrift(outOfSync)}` +
+            (copied.products || copied.collections
+                ? `\nCopied ${copied.products} Product and ${copied.collections} Collection assignment(s) ` +
+                  'of those Channels from the v3 tables to their new Stores.'
+                : ''),
     );
 }
 
