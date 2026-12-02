@@ -659,8 +659,8 @@ export class IndexerController {
             productVariantAssetId: null,
             productPreview: product.featuredAsset?.preview ?? '',
             productVariantPreview: '',
-            // TODO(v4-channels P7-1): SearchIndexItem rows are keyed by channelId; the normalised index keys
-            //     them by Store, with prices by Market. Likely ctx.storeId.
+            // TODO(v4-channels P7-1): channelIds lists the channels the item is available in; the normalised
+            //     index replaces it with the item's Store assignments. Likely [ctx.storeId].
             channelIds: [ctx.channelId.toString()],
             facetIds: product.facetValues?.map(fv => fv.facet.id.toString()) ?? [],
             facetValueIds: product.facetValues?.map(fv => fv.id.toString()) ?? [],

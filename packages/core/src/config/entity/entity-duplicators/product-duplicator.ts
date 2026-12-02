@@ -51,6 +51,8 @@ export const productDuplicator = new EntityDuplicator({
     },
     async duplicate({ ctx, id, args }) {
         const product = await connection.getEntityOrThrow(ctx, Product, id, {
+            // TODO(v4-channels P1-2): compares a Store id with Channel rows; valid only while Store id =
+            //     Channel id, until product assignments point at Store.
             channelId: ctx.storeId,
             relations: {
                 featuredAsset: true,
@@ -92,6 +94,8 @@ export const productDuplicator = new EntityDuplicator({
                     // A Product can be assigned to a channel without all of its variants
                     // being assigned too, so the variants are scoped to the active channel
                     // as well as the parent Product.
+                    // TODO(v4-channels P1-3): compares a Store id with Channel rows; valid only while Store
+                    //     id = Channel id, until variant assignments become Listings.
                     channels: { id: ctx.storeId },
                 },
                 relations: {

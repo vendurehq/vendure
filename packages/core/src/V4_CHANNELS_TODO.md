@@ -1,0 +1,38 @@
+# v4 Channel redesign: TODO flag index
+
+In v4, a Channel is split into a Store, a Market, a SalesChannel and a CustomerPool. During the
+transition, each Channel is mirrored into one Store, one Market and one SalesChannel with the same
+id, so code that still reads `ctx.channel` or `ctx.channelId` keeps working.
+
+Code that still needs to move is marked with `// TODO(v4-channels <id>): <reason>`. The id names the
+follow-up change that updates the site. Search for `TODO(v4-channels P3-1)`, for example, to find every
+site that one change touches.
+
+This file and every flag are removed in P11-2, together with Channel and the mirror.
+
+## Ids
+
+- **P0-1:** Store, Market, SalesChannel and CustomerPool are mirrored from each Channel.
+- **P1-1:** Products, option groups, facets, facet values, assets and collections get owners.
+- **P1-2:** product and collection channel assignments become Store assignments, with a global catalog option.
+- **P1-3:** variant channel assignments become Listing rows.
+- **P1-4:** the custom field scope `channel` becomes `store`, and the settings store scopes follow.
+- **P1-5:** slugs become unique per Store, and SKUs unique per owner.
+- **P1-6:** plugin entities can be StoreAware.
+- **P1-8:** shared imports write global data only.
+- **P2-4:** variant prices become base price-list entries.
+- **P3-1:** currency, languages and tax settings move to Market, and the Market is resolved per request.
+- **P3-2:** orders record their Market and SalesChannel and are priced from the order's Market.
+- **P3-4:** the storefront token moves to SalesChannel.
+- **P3-6:** stock locations are resolved from owner, Store, Market and SalesChannel, and the stock settings move to Store.
+- **P3-8:** the store check covers stock and Market settings.
+- **P4-1:** role owners and role assignment scopes become global, Store or Seller.
+- **P4-2:** permissions are resolved per scope in the resolver, the session cache and the RequestContext.
+- **P4-6:** API keys are scoped by their role assignments.
+- **P5-1:** customers, users and customer groups are scoped by CustomerPool.
+- **P5-2:** customers are linked to Stores, with a permission for the whole pool.
+- **P5-6:** language and currency defaults are decided for Store and global contexts.
+- **P6-3:** order lines carry their seller, and orders are split by seller.
+- **P7-1:** the SQL search index is normalised and keyed by Store, with prices keyed by Market.
+- **P7-2:** the search indexer is reworked for global data and Market prices.
+- **P11-2:** Channel, ChannelAware and the mirror are removed.
