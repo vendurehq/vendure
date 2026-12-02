@@ -127,6 +127,7 @@ describe('RequestContext', () => {
                 '_authorizedAsOwnerOnly',
                 '_channel',
                 '_isAuthorized',
+                '_isGlobal',
                 '_languageCode',
                 '_session',
             ]);

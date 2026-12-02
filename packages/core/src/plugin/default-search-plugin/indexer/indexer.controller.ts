@@ -28,6 +28,7 @@ import { ChannelAssignmentService } from '../../../service/helpers/channel-assig
 import { isEnabledInChannel } from '../../../service/helpers/channel-enabled-checker/channel-enabled-checker';
 import { EntityHydrator } from '../../../service/helpers/entity-hydrator/entity-hydrator.service';
 import { ProductPriceApplicator } from '../../../service/helpers/product-price-applicator/product-price-applicator';
+import { ChannelService } from '../../../service/services/channel.service';
 import { ProductVariantService } from '../../../service/services/product-variant.service';
 import { PLUGIN_INIT_OPTIONS } from '../constants';
 import { SearchIndexItem } from '../entities/search-index-item.entity';
@@ -88,6 +89,7 @@ export class IndexerController {
         private requestContextCache: RequestContextCacheService,
         private productVariantService: ProductVariantService,
         private channelAssignmentService: ChannelAssignmentService,
+        private channelService: ChannelService,
         @Inject(PLUGIN_INIT_OPTIONS) private options: DefaultSearchPluginInitOptions,
     ) {}
 
@@ -261,13 +263,21 @@ export class IndexerController {
         return true;
     }
 
+    /**
+     * Switches the context to the Channel and to its Store, Market and SalesChannel. The mirror
+     * lookup is cached per process, so this does not query the database per call.
+     */
+    private async setChannel(ctx: MutableRequestContext, channel: Channel) {
+        ctx.setChannel(channel, await this.channelService.getStoreMirror(ctx, channel.id));
+    }
+
     private async updateProductInChannel(
         ctx: MutableRequestContext,
         productId: ID,
         channelId: ID,
     ): Promise<boolean> {
         const channel = await this.loadChannel(ctx, channelId);
-        ctx.setChannel(channel);
+        await this.setChannel(ctx, channel);
         const product = await this.getProductInChannelQueryBuilder(ctx, productId, channel);
 
         if (product) {
@@ -308,7 +318,7 @@ export class IndexerController {
             return true;
         }
         const channel = await this.loadChannel(ctx, channelId);
-        ctx.setChannel(channel);
+        await this.setChannel(ctx, channel);
         const { variants } = await this.getSearchIndexQueryBuilder(ctx, {
             channels: [channel],
             productVariantIds: variantIds,
@@ -436,8 +446,9 @@ export class IndexerController {
         ]);
 
         const originalChannel = ctx.channel;
+        const originalScope = { store: ctx.store, market: ctx.market, salesChannel: ctx.salesChannel };
         for (const variant of variants) {
-            ctx.setChannel(originalChannel);
+            ctx.setChannel(originalChannel, originalScope);
             let product = productMap.get(variant.productId);
             if (!product) {
                 product = await this.getProductInChannelQueryBuilder(ctx, variant.productId, ctx.channel);
@@ -469,7 +480,7 @@ export class IndexerController {
 
                     for (const currencyCode of availableCurrencyCodes) {
                         const ch = new Channel({ ...channel, defaultCurrencyCode: currencyCode });
-                        ctx.setChannel(ch);
+                        await this.setChannel(ctx, ch);
                         // Collection slugs are unique per channel, so only record the
                         // collections that belong to the channel of this index row.
                         const channelCollections = variant.collections.filter(c =>
@@ -553,7 +564,7 @@ export class IndexerController {
                 }
             }
         }
-        ctx.setChannel(originalChannel);
+        ctx.setChannel(originalChannel, originalScope);
 
         await this.queue.push(() => this.upsertSearchIndexItems(ctx, items));
     }

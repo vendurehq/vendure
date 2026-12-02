@@ -3021,7 +3021,7 @@ export class OrderService implements OnApplicationBootstrap {
             }
             // Scope to the affected channel so applyPriceAdjustments uses its
             // promotions/taxes/currency, not those of the triggering channel.
-            const orderCtx = ctx.copy(channel);
+            const orderCtx = ctx.copy(channel, await this.channelService.getStoreMirror(ctx, channel.id));
 
             const affectedOrders = await this.connection
                 .getRepository(orderCtx, Order)

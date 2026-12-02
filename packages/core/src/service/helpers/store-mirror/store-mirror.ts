@@ -587,3 +587,28 @@ export function isWriteConflict(e: unknown): boolean {
         /UNIQUE constraint failed|duplicate key/i.test(error?.message ?? '')
     );
 }
+
+/**
+ * Builds the Store, Market and SalesChannel which mirror the given Channel from its columns
+ * alone, without a query. The result has the mirror rows' ids and mirrored columns, but no
+ * custom fields, and the Store has no pool. It is used where the rows cannot be loaded, such as
+ * a RequestContext serialized before the scope fields existed.
+ *
+ * @internal
+ */
+export function storeMirrorFromChannel(channel: Channel): {
+    store: Store;
+    market: Market;
+    salesChannel: SalesChannel;
+} {
+    const market = new Market({ id: channel.id, ...mirrorValues('Market', channel) });
+    // The relations themselves, where the Channel has them, so that reads like
+    // `ctx.market.defaultTaxZone` see the same objects as `ctx.channel.defaultTaxZone`.
+    market.defaultTaxZone = channel.defaultTaxZone;
+    market.defaultShippingZone = channel.defaultShippingZone;
+    return {
+        store: new Store({ id: channel.id, ...mirrorValues('Store', channel) }),
+        market,
+        salesChannel: new SalesChannel({ id: channel.id, ...mirrorValues('SalesChannel', channel) }),
+    };
+}

@@ -50,5 +50,5 @@ export async function getOrderChannelContext(
         return ctx;
     }
     const channel = await channelService.getChannelFromToken(ctx, orderChannel.token);
-    return ctx.copy(channel);
+    return ctx.copy(channel, await channelService.getStoreMirror(ctx, channel.id));
 }

@@ -5,6 +5,7 @@ import { ID, Type } from '@vendure/common/lib/shared-types';
 import { buffer, debounceTime, delay, filter, map } from 'rxjs/operators';
 import { Column, In, PrimaryColumn } from 'typeorm';
 
+import { RequestContext } from '../../api/common/request-context';
 import { Injector } from '../../common';
 import { idsAreEqual } from '../../common/utils';
 import { Logger } from '../../config/logger/vendure-logger';
@@ -22,6 +23,7 @@ import { ProductVariantChannelEvent } from '../../event-bus/events/product-varia
 import { ProductVariantEvent } from '../../event-bus/events/product-variant-event';
 import { TaxRateEvent } from '../../event-bus/events/tax-rate-event';
 import { JobQueueService } from '../../job-queue/job-queue.service';
+import { ChannelService } from '../../service/services/channel.service';
 import { PluginCommonModule } from '../plugin-common.module';
 import { VendurePlugin } from '../vendure-plugin';
 
@@ -133,7 +135,7 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
                 zoneIds.some(id => idsAreEqual(channel.defaultTaxZone?.id, id)) ||
                 (channel.taxCountryCode != null && countryCodes.includes(channel.taxCountryCode));
             if (targetsChannel) {
-                await this.searchIndexService.reindex(ctx.copy(channel));
+                await this.searchIndexService.reindex(await this.channelContext(ctx, channel));
             }
         }
     }
@@ -145,7 +147,13 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
         private searchIndexService: SearchIndexService,
         private jobQueueService: JobQueueService,
         private moduleRef: ModuleRef,
+        private channelService: ChannelService,
     ) {}
+
+    /** The context scoped to the given Channel and to its Store, Market and SalesChannel. */
+    private async channelContext(ctx: RequestContext, channel: Channel): Promise<RequestContext> {
+        return ctx.copy(channel, await this.channelService.getStoreMirror(ctx, channel.id));
+    }
 
     static init(options: DefaultSearchPluginInitOptions): Type<DefaultSearchPlugin> {
         this.options = this.withDefaults(options);
@@ -262,7 +270,9 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
             .ofType(ChannelStockSettingsEvent)
             // See the TaxRateEvent subscription above.
             .pipe(delay(1))
-            .subscribe(event => this.searchIndexService.reindex(event.ctx.copy(event.channel)));
+            .subscribe(async event =>
+                this.searchIndexService.reindex(await this.channelContext(event.ctx, event.channel)),
+            );
 
         // The tax country chooses the rate of prices with no shipping country, and the rate that
         // tax-inclusive prices include.
@@ -270,7 +280,9 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
             .ofType(ChannelTaxCountryEvent)
             // See the TaxRateEvent subscription above.
             .pipe(delay(1))
-            .subscribe(event => this.searchIndexService.reindex(event.ctx.copy(event.channel)));
+            .subscribe(async event =>
+                this.searchIndexService.reindex(await this.channelContext(event.ctx, event.channel)),
+            );
 
         await this.initSearchStrategy();
     }

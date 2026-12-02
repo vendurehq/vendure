@@ -20,7 +20,7 @@ describe('ChannelService cache', () => {
     let subscribedEvent: unknown;
     let onChannelEvent: () => void;
     let queryRunnerModes: string[];
-    let queries: Array<{ source: Source; where?: any }>;
+    let queries: Array<{ source: Source; where?: any; mirror?: string }>;
     /** When set, queries on the pool never return, like when the pool is exhausted. */
     let poolStalled: boolean;
     /** The rows visible on the pool, i.e. committed data. */
@@ -32,6 +32,16 @@ describe('ChannelService cache', () => {
         const rows = () => (source === 'pool' ? committed : inTransaction);
         const stalled = () => source === 'pool' && poolStalled;
         return {
+            // The Store, Market and SalesChannel mirror rows, which share the Channel's id
+            manager: {
+                getRepository: (entity: { name: string }) => ({
+                    findOne: ({ where }: any) => {
+                        queries.push({ source, where, mirror: entity.name });
+                        const row = rows().find(c => c.id === where.id);
+                        return Promise.resolve(row ? { id: row.id, code: row.code } : null);
+                    },
+                }),
+            },
             count: () => {
                 queries.push({ source });
                 return stalled() ? new Promise(() => undefined) : Promise.resolve(rows().length);
@@ -234,6 +244,48 @@ describe('ChannelService cache', () => {
         await expect(service.getChannelFromToken(ctx, 'second-token')).rejects.toThrow(
             'error.channel-not-found',
         );
+    });
+
+    describe('getStoreMirror', () => {
+        function mirrorQueries() {
+            return queries.filter(q => q.mirror).map(q => `${q.source}:${q.mirror}:${q.where.id}`);
+        }
+
+        it('loads the Store, Market and SalesChannel with the Channel id once', async () => {
+            const first = await service.getStoreMirror(undefined, 2);
+            const second = await service.getStoreMirror(undefined, 2);
+
+            expect(first).toEqual({
+                store: { id: 2, code: 'second' },
+                market: { id: 2, code: 'second' },
+                salesChannel: { id: 2, code: 'second' },
+            });
+            expect(second).toBe(first);
+            expect(mirrorQueries()).toEqual(['pool:Store:2', 'pool:Market:2', 'pool:SalesChannel:2']);
+        });
+
+        it('leaves out a missing mirror row', async () => {
+            expect(await service.getStoreMirror(undefined, 99)).toEqual({
+                store: undefined,
+                market: undefined,
+                salesChannel: undefined,
+            });
+        });
+
+        it('uses a cached mirror inside a transaction', async () => {
+            await service.getStoreMirror(undefined, 2);
+            await service.getStoreMirror(transactionalContext(), 2);
+
+            expect(mirrorQueries()).toHaveLength(3);
+        });
+
+        it('clears the mirror cache when a ChannelEvent is published', async () => {
+            await service.getStoreMirror(undefined, 2);
+            onChannelEvent();
+            await service.getStoreMirror(undefined, 2);
+
+            expect(mirrorQueries()).toHaveLength(6);
+        });
     });
 
     it('clears the cache when a ChannelEvent is published', async () => {

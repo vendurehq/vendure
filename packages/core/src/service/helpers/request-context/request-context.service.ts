@@ -6,7 +6,7 @@ import { GraphQLResolveInfo } from 'graphql';
 import ms from 'ms';
 
 import { ApiType, getApiType } from '../../../api/common/get-api-type';
-import { RequestContext } from '../../../api/common/request-context';
+import { RequestContext, RequestContextScope } from '../../../api/common/request-context';
 import { UserInputError } from '../../../common/error/errors';
 import { parseAcceptLanguage } from '../../../common/parse-accept-language';
 import { idsAreEqual } from '../../../common/utils';
@@ -57,6 +57,10 @@ export class RequestContextService {
      * });
      * ```
      *
+     * The context is scoped to the Store, Market and SalesChannel which mirror its Channel. Pass
+     * `isGlobal: true` for work on global data: the context then has no Store, Market or
+     * SalesChannel, and its language defaults to the `defaultLanguageCode` of the config.
+     *
      * @since 1.5.0
      */
     async create(config: {
@@ -67,8 +71,14 @@ export class RequestContextService {
         currencyCode?: CurrencyCode;
         user?: User;
         activeOrderId?: ID;
+        /**
+         * @description
+         * Creates a global context. Since 4.0.0.
+         */
+        isGlobal?: boolean;
     }): Promise<RequestContext> {
         const { req, apiType, channelOrToken, languageCode, currencyCode, user, activeOrderId } = config;
+        const isGlobal = config.isGlobal ?? false;
         let channel: Channel;
         if (channelOrToken instanceof Channel) {
             channel = channelOrToken;
@@ -96,11 +106,16 @@ export class RequestContextService {
                 activeOrderId,
             };
         }
+        const scope: RequestContextScope = isGlobal
+            ? {}
+            : await this.channelService.getStoreMirror(undefined, channel.id);
         return new RequestContext({
             req,
             apiType,
             channel,
-            languageCode,
+            ...scope,
+            isGlobal,
+            languageCode: languageCode ?? (isGlobal ? this.configService.defaultLanguageCode : undefined),
             acceptedLanguageCodes: this.getAcceptedLanguageCodes(req),
             currencyCode,
             session,
@@ -123,10 +138,11 @@ export class RequestContextService {
     ): Promise<RequestContext> {
         const channelToken = this.getChannelToken(req);
         const channel = await this.channelService.getChannelFromToken(channelToken);
+        const scope = await this.channelService.getStoreMirror(undefined, channel.id);
         const apiType = getApiType(info);
 
         const hasOwnerPermission = !!requiredPermissions && requiredPermissions.includes(Permission.Owner);
-        const languageCode = this.getLanguageCode(req, channel);
+        const languageCode = this.getLanguageCode(req, channel, scope);
         const currencyCode = this.getCurrencyCode(req, channel);
         const user = session && session.user;
         const isAuthorized = this.userHasRequiredPermissionsOnChannel(requiredPermissions, channel, user);
@@ -136,6 +152,7 @@ export class RequestContextService {
             req,
             apiType,
             channel,
+            ...scope,
             languageCode,
             acceptedLanguageCodes: this.getAcceptedLanguageCodes(req),
             currencyCode,
@@ -158,13 +175,19 @@ export class RequestContextService {
         return channelToken;
     }
 
-    private getLanguageCode(req: Request, channel: Channel): LanguageCode | undefined {
+    private getLanguageCode(
+        req: Request,
+        channel: Channel,
+        scope: RequestContextScope,
+    ): LanguageCode | undefined {
         const queryLanguageCode = req.query?.languageCode as string | undefined;
         // We use a format check rather than an enum check to allow for custom/extended
         // language codes while still blocking any SQL injection payloads.
         const isValidFormat = queryLanguageCode && /^[a-zA-Z0-9_-]+$/.test(queryLanguageCode);
         return (
             (isValidFormat ? (queryLanguageCode as LanguageCode) : undefined) ??
+            scope.store?.defaultLanguageCode ??
+            // While Channel still exists, a Channel without a mirrored Store keeps its own default
             channel.defaultLanguageCode ??
             this.configService.defaultLanguageCode
         );

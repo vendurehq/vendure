@@ -171,6 +171,27 @@ describe('JobQueue', () => {
         expect(jobs.items.length).toBe(1);
     });
 
+    // A job enqueued before RequestContext had a Store, Market and SalesChannel still gets them,
+    // derived from its Channel, which they mirror with the same id.
+    for (const [name, route] of [
+        ['a job with a serialized context', 'ctx'],
+        ['a job with a context serialized before the scope fields existed', 'ctx-old-shape'],
+    ] as const) {
+        it(`rebuilds the Store, Market and SalesChannel of ${name}`, async () => {
+            const restControllerUrl = `http://localhost:${activeConfig.apiOptions.port}/run-job/${route}`;
+            const response = await adminClient.fetch(restControllerUrl);
+            const result = JSON.parse(await response.text());
+
+            expect(result.channelId).toBeDefined();
+            expect(result.storeId).toBe(result.channelId);
+            expect(result.marketId).toBe(result.channelId);
+            expect(result.salesChannelId).toBe(result.channelId);
+            expect(result.storeCode).toBe('__default_channel__');
+            expect(result.isGlobal).toBe(false);
+            expect(result.languageCode).toBe('en');
+        });
+    }
+
     // https://github.com/vendure-ecommerce/vendure/issues/4112
     it('updates() should emit multiple times until job completes', async () => {
         const restControllerUrl = `http://localhost:${activeConfig.apiOptions.port}/run-job/subscribe-all-updates`;

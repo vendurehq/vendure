@@ -461,9 +461,10 @@ export class ProductVariantService {
             const channel = await this.channelService.getChannelFromToken(ctx, token);
             // Tracked if the variant/Channel says so, or if any of its StockLevels overrides that
             // to tracked: the same rule the stock lock uses.
-            const tracked = await this.stockLevelService.getTrackedVariantIds(ctx.copy(channel), [
-                variant.id,
-            ]);
+            const tracked = await this.stockLevelService.getTrackedVariantIds(
+                ctx.copy(channel, await this.channelService.getStoreMirror(ctx, channel.id)),
+                [variant.id],
+            );
             if (tracked.length) {
                 thresholds.push(resolveOutOfStockThreshold(variant, channel));
             }

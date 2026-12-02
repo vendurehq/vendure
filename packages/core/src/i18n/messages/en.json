@@ -81,6 +81,7 @@
     "regex-filter-pattern-too-long": "The regex filter pattern exceeds the maximum allowed length of { max } characters",
     "regex-filter-pattern-unsafe": "The regex filter pattern is not allowed as it may cause excessive resource consumption",
     "regex-filter-pattern-unsupported-syntax": "The regex filter pattern uses syntax that is not supported by the safe regex engine (such as lookaround or backreferences)",
+    "request-context-scope-not-set": "This RequestContext has no { field }, so ctx.{ accessor } cannot be read. A global context has no Store, Market or SalesChannel: run Store-scoped work in a context created for a Store",
     "role-code-is-reserved": "The role code \"{ roleCode }\" is reserved for a system role",
     "role-editor-role-not-found": "The RoleEditor role could not be found",
     "role-ids-and-role-assignments-are-mutually-exclusive": "The roleIds and roleAssignments inputs cannot be used together",

@@ -18,6 +18,7 @@ export async function getSuperadminContext(app: INestApplicationContext): Promis
         .findOneOrFail({ where: { identifier: superadminCredentials.identifier } });
     return new RequestContext({
         channel: defaultChannel,
+        ...(await app.get(ChannelService).getStoreMirror(undefined, defaultChannel.id)),
         apiType: 'admin',
         isAuthorized: true,
         authorizedAsOwnerOnly: false,
