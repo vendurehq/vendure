@@ -19,6 +19,8 @@ export interface ChannelRead {
     intent?: ChannelReadIntent;
     /** The rewrite applied, or the flag message */
     detail: string;
+    /** A note written above a rewrite, for a later migration step */
+    note?: string;
 }
 
 export interface ChannelsTransformResult {
@@ -26,7 +28,10 @@ export interface ChannelsTransformResult {
     rewritten: number;
     /** Reads left as they are and marked for review */
     flagged: number;
-    /** TODO comments inserted; lower than `flagged` when a line has several reads or was flagged before */
+    /**
+     * TODO comments inserted: one per flagged line and message, plus the notes on rewrites. None for
+     * a comment already there from an earlier run.
+     */
     comments: number;
     reads: ChannelRead[];
 }
@@ -85,7 +90,9 @@ export async function channelsMigration(targetPath?: string) {
                 filesFlagged++;
             }
             if (result.rewritten + result.comments > 0) {
-                log.info(`Updated: ${filePath} (${result.rewritten} rewritten, ${result.comments} flagged)`);
+                log.info(
+                    `Updated: ${filePath} (${result.rewritten} reads rewritten, ${result.flagged} reads flagged)`,
+                );
             }
         } catch (e: unknown) {
             const message = e instanceof Error ? e.message : String(e);
@@ -120,7 +127,7 @@ export async function channelsMigration(targetPath?: string) {
 export function transformSourceFile(sourceFile: SourceFile): ChannelsTransformResult {
     const reads: ChannelRead[] = [];
     const edits: TextEdit[] = [];
-    const flags: Array<{ position: number; message: string }> = [];
+    const flags: Array<{ position: number; message: string; prefix?: string }> = [];
 
     for (const access of findChannelReads(sourceFile)) {
         const line = access.getStartLineNumber();
@@ -145,12 +152,16 @@ export function transformSourceFile(sourceFile: SourceFile): ChannelsTransformRe
         const decision = decideChannelRead(access);
         if (decision.action === 'rewrite') {
             edits.push(...decision.edits);
+            if (decision.note) {
+                flags.push({ position: access.getStart(), ...decision.note });
+            }
             reads.push({
                 line,
                 property,
                 action: 'rewrite',
                 intent: decision.intent,
                 detail: decision.reason,
+                note: decision.note?.message,
             });
         } else {
             flags.push({ position: access.getStart(), message: decision.message });
@@ -188,10 +199,10 @@ export function transformSourceFile(sourceFile: SourceFile): ChannelsTransformRe
         sourceFile.replaceWithText(applyEdits(sourceFile.getFullText(), edits));
     }
     const collector = new FlagCollector(sourceFile, FLAG_PREFIX);
-    for (const { position, message } of flags) {
+    for (const { position, message, prefix } of flags) {
         const node = sourceFile.getDescendantAtPos(shiftPosition(position, edits));
         if (node) {
-            collector.add(node, message);
+            collector.add(node, message, prefix);
         }
     }
     const comments = collector.apply();

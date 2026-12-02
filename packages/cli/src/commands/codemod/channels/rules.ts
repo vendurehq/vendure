@@ -16,7 +16,14 @@ export interface TextEdit {
 }
 
 export type ChannelReadDecision =
-    | { action: 'rewrite'; intent: ChannelReadIntent; edits: TextEdit[]; reason: string }
+    | {
+          action: 'rewrite';
+          intent: ChannelReadIntent;
+          edits: TextEdit[];
+          reason: string;
+          /** A note written above the rewritten line, for a later migration step */
+          note?: { prefix: string; message: string };
+      }
     | { action: 'flag'; intent: ChannelReadIntent; message: string };
 
 /**
@@ -36,7 +43,20 @@ export const FIELD_REWRITES: Record<string, { target: 'store' | 'market'; field:
     outOfStockThreshold: { target: 'store', field: 'outOfStockThreshold' },
 };
 
-/** Core entities that are assigned to, or owned by, one Store. */
+/**
+ * Core entities whose channel filter becomes a Store filter: a `ctx.channelId` that filters one
+ * of them becomes `ctx.storeId`. In the v4 ownership model they reach a Store in different ways:
+ * - assigned to Stores: Product (ProductStore rows), ProductVariant (Listing rows), Collection
+ *   (CollectionStore rows) and StockLocation;
+ * - records of one Store: Order and its OrderLines;
+ * - owned by a Store: PaymentMethod;
+ * - children that follow their parent: ProductOption (its group) and StockLevel (its location);
+ * - owned by a Store, globally or by a Seller, with no assignment: ProductOptionGroup, Facet,
+ *   FacetValue, Asset, Promotion and ShippingMethod.
+ *
+ * The entities in {@link OWNED_ENTITIES} can also be global or Seller-owned, so a Store filter on
+ * them is only a first step and the rewrite carries a note.
+ */
 export const STORE_ENTITIES = new Set([
     'Product',
     'ProductVariant',
@@ -54,6 +74,27 @@ export const STORE_ENTITIES = new Set([
     'Order',
     'OrderLine',
 ]);
+/**
+ * Entities with owner columns that allow a global or Seller owner (the RFC ownership table). A
+ * Store membership filter misses those rows, so the owner filters must replace it.
+ */
+export const OWNED_ENTITIES = new Set([
+    'Product',
+    'ProductVariant',
+    'ProductOptionGroup',
+    'ProductOption',
+    'Facet',
+    'FacetValue',
+    'Asset',
+    'Collection',
+    'Promotion',
+    'ShippingMethod',
+    'StockLocation',
+]);
+export const OWNER_FILTER_NOTE = {
+    prefix: '// TODO(v4-channels P1-1):',
+    message: 'a Store filter misses global and Seller-owned rows; use the owner filters',
+};
 const POOL_ENTITIES = new Set(['Customer', 'CustomerGroup', 'Address']);
 const PRICE_ENTITIES = new Set(['ProductVariantPrice']);
 const PERMISSION_ENTITIES = new Set(['Role', 'RoleAssignment', 'ApiKey', 'Administrator', 'McpOauthGrant']);
@@ -64,7 +105,6 @@ const CHANNEL_QUERY_METHODS = new Set([
     'findByIdsInChannel',
     'findInChannel',
     'getEntityOrThrow',
-    'findOneOrFail',
 ]);
 /** Repository methods whose options object is `{ where: ... }`; the `*By` methods take the where object itself. */
 const FIND_OPTIONS_METHODS = new Set(['find', 'findOne', 'findAndCount', 'count', 'exists', 'findOneOrFail']);
@@ -261,9 +301,15 @@ function decideWholeChannel(read: ReadContext, access: PropertyAccessExpression)
             'Returns the whole Channel: does the caller need the Store, the Market or the SalesChannel?',
         );
     }
+    if (read.callee) {
+        return flag(
+            'unknown',
+            `Passes the whole Channel to ${lastName(read.calleeText)}(): does it need the Store, the Market or the SalesChannel?`,
+        );
+    }
     return flag(
         'unknown',
-        'Passes the whole Channel on: does the callee need the Store, the Market or the SalesChannel?',
+        'Uses the whole Channel: does this code need the Store, the Market or the SalesChannel?',
     );
 }
 
@@ -310,6 +356,7 @@ function decideChannelId(read: ReadContext, name: Node): ChannelReadDecision {
             intent: 'store',
             edits: [rename(name, 'storeId')],
             reason: `${entity.name} is Store-scoped`,
+            note: OWNED_ENTITIES.has(entity.name) ? OWNER_FILTER_NOTE : undefined,
         };
     }
     if (entity) {
@@ -327,7 +374,7 @@ function decideChannelId(read: ReadContext, name: Node): ChannelReadDecision {
         );
     }
     if (
-        /\.channels\b|channels:|\.channel\b/.test(read.statementText.slice(0, 400)) ||
+        /\.channels\b|channels:/.test(read.statementText.slice(0, 400)) ||
         /idsAreEqual/.test(read.calleeText)
     ) {
         return flag(
@@ -499,6 +546,35 @@ function isRootChannelFilter(path: string[] | undefined): boolean {
 }
 
 /**
+ * The node that holds the channel id: `ctx.channelId`, `ctx.channel.id` or `ctx.channel!.id`, past
+ * a trailing `!`, `(...)` or `as`, so that `{ channelId: ctx.channelId! }` is still a direct filter.
+ */
+function valueNode(access: PropertyAccessExpression): Node {
+    let node: Node = access;
+    while (Node.isNonNullExpression(node.getParent())) {
+        node = node.getParentOrThrow();
+    }
+    const parent = node.getParent();
+    if (
+        access.getName() === 'channel' &&
+        Node.isPropertyAccessExpression(parent) &&
+        parent.getExpression() === node &&
+        parent.getName() === 'id'
+    ) {
+        node = parent;
+    }
+    for (
+        let next = node.getParent();
+        next &&
+        (Node.isNonNullExpression(next) || Node.isParenthesizedExpression(next) || Node.isAsExpression(next));
+        next = node.getParent()
+    ) {
+        node = next;
+    }
+    return node;
+}
+
+/**
  * Finds the entity queried by the call that encloses the read in its arguments, and whether the
  * read filters that entity itself:
  * - `findOneInChannel(ctx, Product, id, ctx.channelId)` and `getEntityOrThrow(..., { channelId })`
@@ -511,12 +587,7 @@ function isRootChannelFilter(path: string[] | undefined): boolean {
  * `isDirectFilter: false`. Only calls within the read's statement are searched.
  */
 function findQueriedEntity(access: Node): QueriedEntity | undefined {
-    const read =
-        access.getParent() &&
-        Node.isPropertyAccessExpression(access.getParent()) &&
-        (access.getParent() as PropertyAccessExpression).getName() === 'id'
-            ? access.getParentOrThrow()
-            : access;
+    const read = valueNode(access);
     for (let node = access.getParent(); node && !Node.isStatement(node); node = node.getParent()) {
         if (!Node.isCallExpression(node)) {
             continue;
@@ -527,11 +598,12 @@ function findQueriedEntity(access: Node): QueriedEntity | undefined {
             continue;
         }
         const method = lastName(node.getExpression().getText());
-        if (CHANNEL_QUERY_METHODS.has(method) || (method === 'build' && isListQueryBuilderCall(node))) {
+        const isChannelQuery = CHANNEL_QUERY_METHODS.has(method) && isCoreCallee(node.getExpression());
+        if (isChannelQuery || (method === 'build' && isListQueryBuilderCall(node))) {
             const entity = args.map(a => entityArg(a)).find(e => !!e);
             if (entity) {
                 const path = propertyPath(arg, read);
-                const isDirectFilter = unwrap(arg) === read || path?.join('.') === 'channelId';
+                const isDirectFilter = unwrap(arg) === unwrap(read) || path?.join('.') === 'channelId';
                 return { ...entity, isDirectFilter };
             }
         }

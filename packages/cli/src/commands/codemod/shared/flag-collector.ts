@@ -21,19 +21,24 @@ export class FlagCollector {
         private readonly prefix: string,
     ) {}
 
-    add(node: Node, message: string) {
+    /**
+     * Adds a flag above the node's line. `prefix` overrides the collector's prefix for this
+     * flag, for a note that belongs to a later migration step.
+     */
+    add(node: Node, message: string, prefix = this.prefix) {
+        const comment = `${prefix} ${message}`;
         const text = this.sourceFile.getFullText();
         const lineStart = findCommentLineStart(node);
         const existing = this.pending.get(lineStart);
         if (existing) {
-            if (!existing.messages.includes(message)) {
-                existing.messages.push(message);
+            if (!existing.messages.includes(comment)) {
+                existing.messages.push(comment);
             }
             return;
         }
         const indent = /^[ \t]*/.exec(text.slice(lineStart))?.[0] ?? '';
         const line = this.sourceFile.getLineAndColumnAtPos(lineStart).line;
-        this.pending.set(lineStart, { lineStart, line, indent, messages: [message] });
+        this.pending.set(lineStart, { lineStart, line, indent, messages: [comment] });
     }
 
     /**
@@ -47,16 +52,14 @@ export class FlagCollector {
         const flags = [...this.pending.values()].sort((a, b) => a.lineStart - b.lineStart);
         for (const flag of flags) {
             const commentsAbove = getCommentLinesAbove(text, flag.lineStart);
-            const newMessages = flag.messages.filter(
-                message => !commentsAbove.includes(`${this.prefix} ${message}`),
-            );
+            const newMessages = flag.messages.filter(message => !commentsAbove.includes(message));
             for (const message of newMessages) {
                 log.warn(`${filePath}:${flag.line} — ${message}`);
             }
             if (newMessages.length > 0) {
                 insertions.push({
                     lineStart: flag.lineStart,
-                    text: newMessages.map(message => `${flag.indent}${this.prefix} ${message}\n`).join(''),
+                    text: newMessages.map(message => `${flag.indent}${message}\n`).join(''),
                     count: newMessages.length,
                 });
             }

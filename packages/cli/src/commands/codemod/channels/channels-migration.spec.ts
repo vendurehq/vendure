@@ -246,7 +246,7 @@ const threshold = resolveOutOfStockThreshold(variant, ctx.channel);
         expect(text).toContain('resolveOutOfStockThreshold(variant, ctx.store);');
     });
 
-    // Review round 2, finding 1: only the core functions are rewritten, not a project's own
+    // Only the core functions are rewritten, not a project's own
     it('does not rewrite project functions that share a core name', () => {
         const { text, rewritten, flagged } = transform(`
 declare function determineTaxZone(channel: unknown): void;
@@ -281,6 +281,17 @@ isCustomerInChannelScope(ctx.channel);
         expect(text).toContain(todo('Customer identity is scoped by the CustomerPool. Likely ctx.pool.'));
     });
 
+    it('says "uses" for a whole channel that is not passed to a call', () => {
+        const { text, flagged } = transform(`
+const channel = ctx.channel ?? null;
+`);
+        expect(flagged).toBe(1);
+        expect(text).toContain(
+            todo('Uses the whole Channel: does this code need the Store, the Market or the SalesChannel?') +
+                '\nconst channel',
+        );
+    });
+
     it('flags returning or passing on the whole channel', () => {
         const { text, flagged } = transform(`
 declare function use(c: unknown): void;
@@ -295,7 +306,7 @@ use(ctx.channel);
         );
         expect(text).toContain(
             todo(
-                'Passes the whole Channel on: does the callee need the Store, the Market or the SalesChannel?',
+                'Passes the whole Channel to use(): does it need the Store, the Market or the SalesChannel?',
             ) + '\nuse(ctx.channel);',
         );
     });
@@ -321,6 +332,53 @@ async function load() {
         expect(text).toContain('channels: { id: ctx.storeId }');
     });
 
+    it('notes the owner filters on rewrites of entities that can be global or Seller-owned', () => {
+        const note =
+            '// TODO(v4-channels P1-1): a Store filter misses global and Seller-owned rows; use the owner filters';
+        const first = transform(`
+async function load() {
+    await connection.findOneInChannel(ctx, Product, 1, ctx.channelId);
+    await connection.getEntityOrThrow(ctx, Order, 1, { channelId: ctx.channelId });
+}
+`);
+        expect(first.rewritten).toBe(2);
+        expect(first.flagged).toBe(0);
+        expect(first.text).toContain(
+            note + '\n    await connection.findOneInChannel(ctx, Product, 1, ctx.storeId);',
+        );
+        expect(first.text).toContain(
+            ';\n    await connection.getEntityOrThrow(ctx, Order, 1, { channelId: ctx.storeId });',
+        );
+        expect(first.text.split(note).length).toBe(2);
+        expect(first.reads.map(r => r.note)).toEqual([
+            'a Store filter misses global and Seller-owned rows; use the owner filters',
+            undefined,
+        ]);
+        expect(transformSourceFile(first.sourceFile).comments).toBe(0);
+    });
+
+    it('rewrites a non-null channel id as a direct filter', () => {
+        const { text, rewritten } = transform(`
+connection.getEntityOrThrow(ctx, Order, 1, { channelId: ctx.channelId! });
+connection.findOneInChannel(ctx, Order, 1, ctx.channel!.id);
+`);
+        expect(rewritten).toBe(2);
+        expect(text).toContain('{ channelId: ctx.storeId! }');
+        expect(text).toContain('findOneInChannel(ctx, Order, 1, ctx.storeId)');
+    });
+
+    it('only treats the core channel query methods as queries', () => {
+        const { text, rewritten, flagged } = transform(`
+declare const own: { findOneInChannel(ctx: unknown, e: unknown, id: number, c: unknown): void };
+declare const repo: { findOneOrFail(o: unknown): void };
+own.findOneInChannel(ctx, Product, 1, ctx.channelId);
+repo.findOneOrFail({ where: { channelId: ctx.channelId } });
+`);
+        expect(rewritten).toBe(0);
+        expect(flagged).toBe(2);
+        expect(text).toContain('\nown.findOneInChannel(ctx, Product, 1, ctx.channelId);');
+    });
+
     it('rewrites tax zone cache keys to ctx.marketId', () => {
         const { text, rewritten } = transform(`
 requestCache.get(ctx, CacheKey.ActiveTaxZone(ctx.channelId, 1), () => 1);
@@ -338,7 +396,7 @@ connection.findOneInChannel(mutable, Product, 1, mutable.channelId);
         expect(text).toContain('connection.findOneInChannel(mutable, Product, 1, mutable.storeId);');
     });
 
-    // Review finding 2: callee names are matched exactly, not by substring
+    // Callee names are matched exactly, not by substring
     it('does not rewrite calls that only contain a known name', () => {
         const { text, rewritten, flagged } = transform(`
 declare function assignTaxZoneToChannel(channelId: unknown): void;
@@ -358,7 +416,7 @@ determineTaxZoneLater(ctx.channel);
         expect(text).toContain('\ndetermineTaxZoneLater(ctx.channel);');
     });
 
-    // Review finding 3: only filters on the queried entity itself are rewritten
+    // Only filters on the queried entity itself are rewritten
     it('rewrites root filters in find options and query builders', () => {
         const { text, rewritten, flagged } = transform(`
 async function load() {
@@ -415,7 +473,7 @@ async function load() {
         expect(text).not.toContain('ctx.storeId,');
     });
 
-    // Review round 2, finding 2: the read must be the parameter the channel condition uses
+    // The read must be the parameter the channel condition uses
     it('flags query builder parameters the channel condition does not use', () => {
         const { text, rewritten, flagged } = transform(`
 declare function fn(id: unknown): number;
@@ -502,6 +560,15 @@ connection.findOneInChannel(ctx, StockLevel, 1, ctx.channelId);
 `);
         expect(rewritten).toBe(0);
         expect(flagged).toBe(1);
+    });
+
+    it('does not call a read a membership test because of another ctx.channel read', () => {
+        const { text, flagged } = transform(`
+const pair = { id: ctx.channelId, code: ctx.channel.code };
+`);
+        expect(flagged).toBe(2);
+        expect(text).not.toContain('Membership test');
+        expect(text).toContain(todo('ctx.channelId used with no recognisable intent. Likely ctx.storeId.'));
     });
 
     it('flags other cache keys, membership tests and unrecognised reads', () => {
@@ -617,7 +684,7 @@ const { channelId, languageCode } = ctx;
         );
     });
 
-    // Review finding 1: a write must not be rewritten to `ctx.market?.x = ...`, which does not compile
+    // A write must not be rewritten to `ctx.market?.x = ...`, which does not compile
     it('flags writes instead of rewriting them', () => {
         const { text, rewritten, flagged } = transform(`
 declare const mutable: RequestContext;
