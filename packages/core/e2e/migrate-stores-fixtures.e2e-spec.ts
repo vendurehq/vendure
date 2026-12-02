@@ -2,8 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
-import { LoadedFixture, loadFixture, v3ChannelFixtures } from './fixtures/v3-channels';
-import { summarizeChannels } from './fixtures/v3-channels/summarize';
+import { LoadedFixture, loadFixture, summarizeChannels, v3ChannelFixtures } from './fixtures/v3-channels';
 
 describe('v3 multi-channel fixtures', () => {
     const config = testConfig();
@@ -12,7 +11,7 @@ describe('v3 multi-channel fixtures', () => {
         let loaded: LoadedFixture;
 
         beforeAll(async () => {
-            loaded = await loadFixture(fixture, config, 'stores');
+            loaded = await loadFixture(fixture, config);
         }, TEST_SETUP_TIMEOUT_MS);
 
         afterAll(async () => {

@@ -2,15 +2,22 @@ import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
     Administrator,
     ApiKey,
+    Asset,
     Channel,
     Collection,
     Customer,
+    Facet,
+    FacetValue,
     Order,
+    PaymentMethod,
     Product,
+    ProductOptionGroup,
+    ProductVariant,
     ProductVariantPrice,
     Promotion,
     RoleAssignment,
     SettingsStoreEntry,
+    ShippingMethod,
     StockLocation,
     TransactionalConnection,
 } from '@vendure/core';
@@ -25,6 +32,13 @@ export interface ChannelSummary {
     taxZone: string;
     seller: string;
     products: string[];
+    variants: string[];
+    facets: string[];
+    facetValues: string[];
+    optionGroups: string[];
+    assets: string[];
+    shippingMethods: string[];
+    paymentMethods: string[];
     /** `SKU currency price` */
     prices: string[];
     stockLocations: string[];
@@ -40,7 +54,7 @@ export interface ChannelSummary {
     settings: string[];
     /** `email identityScope groups` */
     customers: string[];
-    /** `type state` */
+    /** `type state currency` */
     orders: string[];
 }
 
@@ -74,12 +88,31 @@ export async function summarizeChannels(server: TestServer): Promise<Record<stri
     const apiKeys = await find(ApiKey, 'channels', 'translations', 'user');
     const settings = await find(SettingsStoreEntry);
 
+    const variants = await find(ProductVariant, 'channels');
+    const facets = await find(Facet, 'channels');
+    const facetValues = await find(FacetValue, 'channels');
+    const optionGroups = await find(ProductOptionGroup, 'channels');
+    const assets = await find(Asset, 'channels', 'translations');
+    const shippingMethods = await find(ShippingMethod, 'channels');
+    const paymentMethods = await find(PaymentMethod, 'channels');
+
     const result: Record<string, ChannelSummary> = {};
     for (const channel of channels) {
         const inChannel = (entity: { channels: Channel[] }) => entity.channels.some(c => c.id === channel.id);
         const code = channel.code === DEFAULT_CHANNEL_CODE ? DEFAULT : channel.code;
         const assignedUserIds = assignments.filter(a => a.channel.id === channel.id).map(a => a.user.id);
+        const namesInChannel = <T extends { channels: Channel[] }>(
+            entities: T[],
+            name: (entity: T) => string,
+        ) => entities.filter(inChannel).map(name).sort();
         result[code] = {
+            variants: namesInChannel(variants, v => v.sku),
+            facets: namesInChannel(facets, f => f.code),
+            facetValues: namesInChannel(facetValues, v => v.code),
+            optionGroups: namesInChannel(optionGroups, g => g.code),
+            assets: namesInChannel(assets, a => a.translations[0].name),
+            shippingMethods: namesInChannel(shippingMethods, m => m.code),
+            paymentMethods: namesInChannel(paymentMethods, m => m.code),
             currencies: [...channel.availableCurrencyCodes].sort(),
             pricesIncludeTax: channel.pricesIncludeTax,
             taxZone: channel.defaultTaxZone?.name ?? '',
@@ -126,7 +159,7 @@ export async function summarizeChannels(server: TestServer): Promise<Record<stri
                 .sort(),
             orders: orders
                 .filter(inChannel)
-                .map(o => `${o.type} ${o.state}`)
+                .map(o => `${o.type} ${o.state} ${o.currencyCode}`)
                 .sort(),
         };
     }

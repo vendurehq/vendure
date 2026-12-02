@@ -11,6 +11,7 @@ import {
 } from '../../graphql/admin-definitions';
 import {
     assignCollectionsToChannelDocument,
+    assignFacetsToChannelDocument,
     assignProductToChannelDocument,
     assignPromotionsToChannelDocument,
     createAdministratorDocument,
@@ -37,6 +38,7 @@ import { testSuccessfulPaymentMethod } from '../test-payment-methods';
 import {
     createFixtureApiKeyDocument,
     createPaymentMethodDocument,
+    getFixtureFacetsDocument,
     getFixtureProductsDocument,
     getFixtureZonesDocument,
 } from './fixture-definitions';
@@ -54,14 +56,12 @@ const zonedCountries = [
  *
  * The caller must call `server.destroy()`.
  *
- * @param config the result of `testConfig()` of the calling spec file, which sets the port.
- * @param databasePrefix must be unique per spec file, so that two spec files which load the
- * same fixture do not share a database.
+ * @param config the result of `testConfig()` of the calling spec file. Its port is unique per
+ * spec file, so it is also part of the database name.
  */
 export async function loadFixture(
     fixture: FixtureDefinition,
     config: Required<VendureConfig>,
-    databasePrefix: string,
 ): Promise<LoadedFixture> {
     const env = createTestEnvironment(
         mergeConfig(
@@ -81,7 +81,7 @@ export async function loadFixture(
         initialData: { ...initialData, countries: [...initialData.countries, ...zonedCountries] },
         productsCsvPath: path.join(__dirname, 'products.csv'),
         customerCount: 0,
-        databaseName: `${databasePrefix}_${fixture.name}`,
+        databaseName: `fixture_${config.apiOptions.port}_${fixture.name}`,
     });
     try {
         const channels = await buildFixture(fixture, env);
@@ -91,6 +91,9 @@ export async function loadFixture(
         throw e;
     }
 }
+
+/** The country of the shipping address of an order, by the zone of its Channel. */
+const zoneCountry: Record<string, string> = { Europe: 'AT', Germany: 'DE', Switzerland: 'CH' };
 
 async function buildFixture(
     fixture: FixtureDefinition,
@@ -168,6 +171,20 @@ async function buildFixture(
         });
     }
 
+    // Assigning a product does not assign its facets
+    const { facets } = await adminClient.query(getFixtureFacetsDocument);
+    for (const { channel: code, products: slugs } of assignments) {
+        const valueIds = slugs.flatMap(slug => product(slug).facetValues.map(v => v.id));
+        await adminClient.query(assignFacetsToChannelDocument, {
+            input: {
+                channelId: channel(code).id,
+                facetIds: facets.items
+                    .filter(f => f.values.some(v => valueIds.includes(v.id)))
+                    .map(f => f.id),
+            },
+        });
+    }
+
     for (const c of fixture.channels ?? []) {
         for (const [currencyCode, factor] of Object.entries(c.extraCurrencies ?? {})) {
             await onChannel(c.code, () =>
@@ -213,6 +230,19 @@ async function buildFixture(
             },
         });
     }
+
+    // Each Administrator has a user-and-channel setting of their own in their Channels
+    for (const { name, channels: codes } of fixture.admins ?? []) {
+        await adminClient.asUserWithCredentials(`${name}@example.com`, 'test');
+        for (const code of codes) {
+            await onChannel(code, () =>
+                adminClient.query(setSettingsStoreValuesDocument, {
+                    inputs: [{ key: 'fixture.tableFilters', value: { admin: name } }],
+                }),
+            );
+        }
+    }
+    await adminClient.asSuperAdmin();
 
     for (const { name, permissions, channels: codes } of fixture.apiKeys ?? []) {
         const { createRole } = await adminClient.query(createRoleDocument, {
@@ -314,41 +344,55 @@ async function buildFixture(
         }
     }
 
-    // A new Channel has no shipping or payment methods, so each Channel with orders gets its own.
-    const orderChannels = new Set((fixture.orders ?? []).map(o => o.channel));
-    for (const code of orderChannels) {
-        await onChannel(code, async () => {
-            await adminClient.query(createShippingMethodDocument, {
-                input: {
-                    code: `${code}-shipping`,
-                    fulfillmentHandler: 'manual-fulfillment',
-                    checker: {
-                        code: 'default-shipping-eligibility-checker',
-                        arguments: [{ name: 'orderMinimum', value: '0' }],
+    // A new Channel has no shipping or payment methods, so a Channel gets its own for the
+    // orders which do not name existing ones.
+    const orders = fixture.orders ?? [];
+    for (const code of new Set(orders.map(o => o.channel))) {
+        const channelOrders = orders.filter(o => o.channel === code);
+        if (channelOrders.some(o => !o.shippingMethods)) {
+            await onChannel(code, () =>
+                adminClient.query(createShippingMethodDocument, {
+                    input: {
+                        code: `${code}-shipping`,
+                        fulfillmentHandler: 'manual-fulfillment',
+                        checker: {
+                            code: 'default-shipping-eligibility-checker',
+                            arguments: [{ name: 'orderMinimum', value: '0' }],
+                        },
+                        calculator: {
+                            code: 'default-shipping-calculator',
+                            arguments: [
+                                { name: 'rate', value: '500' },
+                                { name: 'includesTax', value: 'auto' },
+                                { name: 'taxRate', value: '0' },
+                            ],
+                        },
+                        translations: [{ languageCode: LanguageCode.en, name: code, description: '' }],
                     },
-                    calculator: {
-                        code: 'default-shipping-calculator',
-                        arguments: [
-                            { name: 'rate', value: '500' },
-                            { name: 'includesTax', value: 'auto' },
-                            { name: 'taxRate', value: '0' },
-                        ],
+                }),
+            );
+        }
+        if (channelOrders.some(o => !o.paymentMethod)) {
+            await onChannel(code, () =>
+                adminClient.query(createPaymentMethodDocument, {
+                    input: {
+                        code: `${code}-payment`,
+                        enabled: true,
+                        handler: { code: testSuccessfulPaymentMethod.code, arguments: [] },
+                        translations: [{ languageCode: LanguageCode.en, name: code, description: '' }],
                     },
-                    translations: [{ languageCode: LanguageCode.en, name: code, description: '' }],
-                },
-            });
-            await adminClient.query(createPaymentMethodDocument, {
-                input: {
-                    code: `${code}-payment`,
-                    enabled: true,
-                    handler: { code: testSuccessfulPaymentMethod.code, arguments: [] },
-                    translations: [{ languageCode: LanguageCode.en, name: code, description: '' }],
-                },
-            });
-        });
+                }),
+            );
+        }
     }
 
-    for (const { channel: code, emailAddress, products: slugs, paymentMethod } of fixture.orders ?? []) {
+    for (const {
+        channel: code,
+        emailAddress,
+        products: slugs,
+        shippingMethods = [`${code}-shipping`],
+        paymentMethod,
+    } of orders) {
         shopClient.setChannelToken(channel(code).token);
         await shopClient.asUserWithCredentials(emailAddress, 'test');
         // Logging in switches the client to the first Channel of the user
@@ -360,16 +404,22 @@ async function buildFixture(
             });
         }
         await shopClient.query(setShippingAddressDocument, {
-            input: { streetLine1: '1 Test Street', countryCode: 'AT' },
+            input: {
+                streetLine1: '1 Test Street',
+                countryCode: zoneCountry[fixture.channels?.find(c => c.code === code)?.zone ?? 'Europe'],
+            },
         });
         const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
-        const shippingMethod = eligibleShippingMethods.find(m => m.code === `${code}-shipping`);
-        if (!shippingMethod) {
-            throw new Error(`The shipping method ${code}-shipping is not eligible for the order`);
-        }
-        await shopClient.query(setShippingMethodDocument, {
-            id: [shippingMethod.id],
+        const shippingMethodIds = shippingMethods.map(methodCode => {
+            const matches = eligibleShippingMethods.filter(m => m.code === methodCode);
+            if (matches.length !== 1) {
+                throw new Error(
+                    `Expected one eligible shipping method ${methodCode}, found ${matches.length}`,
+                );
+            }
+            return matches[0].id;
         });
+        await shopClient.query(setShippingMethodDocument, { id: shippingMethodIds });
         await shopClient.query(transitionToStateDocument, { state: 'ArrangingPayment' });
         const { addPaymentToOrder } = await shopClient.query(addPaymentDocument, {
             input: { method: paymentMethod ?? `${code}-payment`, metadata: {} },

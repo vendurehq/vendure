@@ -27,7 +27,7 @@ export interface FixtureChannel {
 }
 
 export interface FixtureDefinition {
-    /** Also the name of the test database, so keep it short. */
+    /** Part of the name of the test database, so keep it short. */
     name: string;
     description: string;
     /** Config overrides on top of the e2e test config. */
@@ -38,7 +38,10 @@ export interface FixtureDefinition {
      */
     setup?: (clients: FixtureClients) => Promise<Array<{ id: string; code: string; token: string }>>;
     channels?: FixtureChannel[];
-    /** Assigns products to Channels which were created by `setup`. */
+    /**
+     * Assigns products to Channels which were created by `setup`. If such a Channel has
+     * `pricesIncludeTax: false`, `priceFactor` applies to the net price.
+     */
     productAssignments?: Array<{ channel: string; products: ProductSlug[]; priceFactor?: number }>;
     stockLocations?: Array<{ name: string; channels: string[] }>;
     /** One Administrator per entry, with one Role granted on each of the Channels. */
@@ -58,6 +61,11 @@ export interface FixtureDefinition {
         channel: string;
         emailAddress: string;
         products: ProductSlug[];
+        /**
+         * The codes of existing shipping methods. Defaults to a method which is created in the
+         * Channel.
+         */
+        shippingMethods?: string[];
         /** Defaults to a payment method which is created in the Channel. */
         paymentMethod?: string;
     }>;

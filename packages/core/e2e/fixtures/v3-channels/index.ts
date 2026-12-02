@@ -1,18 +1,12 @@
-import { CurrencyCode, Permission } from '@vendure/common/lib/generated-types';
+import { CurrencyCode } from '@vendure/common/lib/generated-types';
 import { ChannelIdentityScopeStrategy } from '@vendure/core';
-import { CONNECTED_PAYMENT_METHOD_CODE } from 'dev-server/example-plugins/multivendor-plugin/constants';
-import { MultivendorPlugin } from 'dev-server/example-plugins/multivendor-plugin/multivendor.plugin';
 
-import { registerSellerDocument } from '../../graphql/shop-definitions';
-
-import { assignPaymentMethodsDocument, getPaymentMethodsDocument } from './fixture-definitions';
+import { catalogAdmin, orderAdmin } from './permissions';
 import { DEFAULT, FixtureDefinition } from './types';
 
 export * from './load-fixture';
+export * from './summarize';
 export * from './types';
-
-const orderAdmin = [Permission.ReadOrder, Permission.UpdateOrder];
-const catalogAdmin = [Permission.ReadCatalog, Permission.UpdateCatalog];
 
 export const singleShop: FixtureDefinition = {
     name: 'single_shop',
@@ -98,74 +92,6 @@ export const touchpoints: FixtureDefinition = {
     ],
 };
 
-/**
- * Uses the multivendor example plugin of the dev-server. "bobs-parts" is a pure seller, and
- * "alices-wares" also has a storefront order of its own.
- */
-export const multivendor: FixtureDefinition = {
-    name: 'multivendor',
-    description: 'A marketplace with two seller Channels and Aggregate and Seller orders',
-    config: { plugins: [MultivendorPlugin.init({ platformFeePercent: 10, platformFeeSKU: 'FEE' })] },
-    async setup({ adminClient, shopClient }) {
-        const sellers: Array<{ id: string; code: string; token: string }> = [];
-        for (const [shopName, firstName] of [
-            ["Bob's Parts", 'bob'],
-            ["Alice's Wares", 'alice'],
-        ]) {
-            const { registerNewSeller } = await shopClient.query(registerSellerDocument, {
-                input: {
-                    shopName,
-                    seller: {
-                        firstName,
-                        lastName: 'Seller',
-                        emailAddress: `${firstName}@example.com`,
-                        password: 'test',
-                    },
-                },
-            } as never);
-            sellers.push(registerNewSeller as (typeof sellers)[number]);
-        }
-        // A seller needs the connected payment method to take orders on its own storefront
-        const { paymentMethods } = await adminClient.query(getPaymentMethodsDocument);
-        await adminClient.query(assignPaymentMethodsDocument, {
-            input: {
-                channelId: sellers[1].id,
-                paymentMethodIds: paymentMethods.items
-                    .filter(m => m.code === CONNECTED_PAYMENT_METHOD_CODE)
-                    .map(m => m.id),
-            },
-        });
-        return sellers;
-    },
-    productAssignments: [
-        { channel: 'bobs-parts', products: ['mug', 'tshirt'] },
-        { channel: 'alices-wares', products: ['poster'], priceFactor: 1.2 },
-    ],
-    // alice (created by the plugin) and "alice-support" hold roles on "alices-wares"
-    admins: [
-        { name: 'operator', permissions: orderAdmin, channels: [DEFAULT] },
-        { name: 'alice-support', permissions: orderAdmin, channels: ['alices-wares'] },
-    ],
-    apiKeys: [{ name: 'integration', permissions: catalogAdmin, channels: ['alices-wares'] }],
-    customers: [{ emailAddress: 'ann@example.com', channel: DEFAULT }],
-    collections: [{ name: 'featured', channels: [DEFAULT] }],
-    promotions: [{ name: 'welcome', channels: [DEFAULT] }],
-    orders: [
-        {
-            channel: DEFAULT,
-            emailAddress: 'ann@example.com',
-            products: ['mug', 'poster'],
-            paymentMethod: CONNECTED_PAYMENT_METHOD_CODE,
-        },
-        {
-            channel: 'alices-wares',
-            emailAddress: 'ann@example.com',
-            products: ['poster'],
-            paymentMethod: CONNECTED_PAYMENT_METHOD_CODE,
-        },
-    ],
-};
-
 export const tenants: FixtureDefinition = {
     name: 'tenants',
     description: 'A Channel per tenant, each with its own customers (ChannelIdentityScopeStrategy)',
@@ -243,6 +169,6 @@ export const b2bSegments: FixtureDefinition = {
 
 /**
  * The fixtures which need no plugin. A test server cannot change its plugins within one spec
- * file, so {@link multivendor} has to be loaded in a spec file of its own.
+ * file, so the fixture in `./multivendor` has to be loaded in a spec file of its own.
  */
 export const v3ChannelFixtures = [singleShop, regions, touchpoints, tenants, b2bSegments];

@@ -6,6 +6,9 @@ export const getFixtureProductsDocument = graphql(`
             items {
                 id
                 slug
+                facetValues {
+                    id
+                }
                 variants {
                     id
                     priceWithTax
@@ -57,6 +60,19 @@ export const createFixtureApiKeyDocument = graphql(`
     mutation CreateFixtureApiKey($input: CreateApiKeyInput!) {
         createApiKey(input: $input) {
             entityId
+        }
+    }
+`);
+
+export const getFixtureFacetsDocument = graphql(`
+    query GetFixtureFacets {
+        facets {
+            items {
+                id
+                values {
+                    id
+                }
+            }
         }
     }
 `);
