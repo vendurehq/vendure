@@ -1,25 +1,31 @@
 /* eslint-disable */
-// Test-only. A verbatim copy of the v3 price getters of OrderLine, ShippingLine and Surcharge
-// (origin/major before OSS-1816), without the entity decorators. `price-arithmetic.spec.ts`
-// compares the pure functions against these, so the check still means something now that the
-// entity getters call the pure functions. P3 (OSS-1819) deletes this file with the getters.
+// The v3 price arithmetic: a verbatim copy of the 3.9 price getters of OrderLine, ShippingLine and
+// Surcharge (origin/major before OSS-1816), without the entity decorators. The v4 order pricing
+// backfill (OSS-1833) reads v3 orders with it, so it must not change: a stored v3 order is worth
+// what these getters said. `price-arithmetic.spec.ts` also checks the v4 functions against it.
 import { Adjustment, AdjustmentType, Discount, TaxLine } from '@vendure/common/lib/generated-types';
 import { summate } from '@vendure/common/lib/shared-utils';
 
-import { roundMoney } from '../round-money';
+import { roundMoney } from '../common/round-money';
 import {
     applyTaxShare,
     convertTaxBasis,
     getTaxShare,
     grossPriceOf,
-    hasTaxAmounts,
     netPriceOf,
     StoredTaxLine,
-    sumTaxAmounts,
-} from '../tax-utils';
+} from '../common/tax-utils';
 
 export class V3OrderLine {
-    [key: string]: any;
+    listPrice: number;
+    listPriceIncludesTax: boolean;
+    initialListPrice: number;
+    quantity: number;
+    orderPlacedQuantity: number;
+    adjustments: Adjustment[];
+    taxLines: StoredTaxLine[];
+    quotedLinePrice?: number | null;
+    quotedQuantity?: number | null;
 
     constructor(input: object) {
         Object.assign(this, input);
@@ -205,33 +211,6 @@ export class V3OrderLine {
         return this.getPrice(true, this.quantity, 'all');
     }
 
-    /**
-     * @description
-     * The tax-inclusive value of this line in refund order: each earlier cancellation at the value it
-     * was recorded with, followed by the remaining units at their current price. Refunds of these
-     * parts add up to exactly what was paid. Returns an empty array for lines that have neither a
-     * quote from `calculateLinePrices` nor absolute tax amounts, whose refunds use
-     * `proratedUnitPriceWithTax`. Requires the `cancellationLines` relation.
-     *
-     * @internal
-     */
-    getRefundPriceParts(): Array<{ priceWithTax: number; quantity: number }> {
-        if (!this.isQuoted() && !hasTaxAmounts(this.taxLines)) {
-            return [];
-        }
-        const parts = (this.cancellationLines ?? [])
-            .slice()
-            .sort(
-                (a, b) =>
-                    a.createdAt.getTime() - b.createdAt.getTime() || String(a.id).localeCompare(String(b.id)),
-            )
-            .map(({ priceWithTax, quantity }) => ({ priceWithTax, quantity }));
-        if (this.quantity > 0) {
-            parts.push({ priceWithTax: this.proratedLinePriceWithTax, quantity: this.quantity });
-        }
-        return parts;
-    }
-
     get proratedLineTax(): number {
         return this.proratedLinePriceWithTax - this.proratedLinePrice;
     }
@@ -270,89 +249,6 @@ export class V3OrderLine {
      */
     getTaxableLineTotal(): number {
         return this.getPrice(!!this.listPriceIncludesTax, this.quantity, 'all');
-    }
-
-    addAdjustment(adjustment: Adjustment) {
-        // We should not allow adding adjustments which would
-        // result in a negative unit price
-        const maxDiscount =
-            (this.listPriceIncludesTax ? this.proratedLinePriceWithTax : this.proratedLinePrice) * -1;
-        const limitedAdjustment: Adjustment = {
-            ...adjustment,
-            amount: Math.max(maxDiscount, adjustment.amount),
-        };
-        if (limitedAdjustment.amount !== 0) {
-            this.adjustments = this.adjustments.concat(limitedAdjustment);
-        }
-    }
-
-    /**
-     * @description
-     * Sets this line's quantity to `newQuantity`, rescaling its `PROMOTION`-type adjustments to
-     * match. Used where a quantity reduction bypasses `OrderCalculator` recalculation (see
-     * `OrderModifier.cancelOrderByOrderLines()`), to preserve the invariant that `PROMOTION`
-     * amounts are stored scaled to the current quantity. Absolute tax amounts from a
-     * TaxLineCalculationStrategy are rescaled to the new quantity in the same way.
-     *
-     * A `newQuantity` of 0 sets the quantity but leaves the adjustments untouched: the getters
-     * short-circuit on an empty line either way, so scaling them to zero would only erase the
-     * record of the discount that had applied, which plugins and accounting exports read back.
-     */
-    setQuantityRescalingAdjustments(newQuantity: number) {
-        if (0 < newQuantity) {
-            const scaleFactor = newQuantity / this.quantity;
-            this.adjustments = (this.adjustments ?? []).map(adjustment =>
-                adjustment.type === AdjustmentType.PROMOTION
-                    ? { ...adjustment, amount: roundMoney(adjustment.amount * scaleFactor) }
-                    : adjustment,
-            );
-        }
-        this.quantity = newQuantity;
-        this.rescaleTaxAmounts();
-    }
-
-    /**
-     * Absolute tax amounts apply to the taxable total they were calculated for. When that total
-     * changes without the TaxLineCalculationStrategy being called again, as in a partial
-     * cancellation, this gives each TaxLine its share of the new total, so that the stored amounts
-     * remain the tax of the line as it now is.
-     */
-    private rescaleTaxAmounts() {
-        const taxLines = this.taxLines as StoredTaxLine[] | undefined;
-        if (!taxLines || !hasTaxAmounts(taxLines)) {
-            return;
-        }
-        const oldBase = taxLines[0].taxBase ?? 0;
-        const newBase = this.getTaxableLineTotal();
-        if (newBase === oldBase) {
-            return;
-        }
-        const oldTotal = sumTaxAmounts(taxLines);
-        // The same total that the price getters derive from the old amounts.
-        const newTotal = oldBase ? roundMoney((newBase * oldTotal) / oldBase) : 0;
-        let allocated = 0;
-        this.taxLines = taxLines.map((taxLine, i) => {
-            const amount =
-                i === taxLines.length - 1
-                    ? newTotal - allocated
-                    : oldTotal
-                      ? roundMoney((newTotal * (taxLine.amount ?? 0)) / oldTotal)
-                      : 0;
-            allocated += amount;
-            return { ...taxLine, amount, taxBase: newBase };
-        });
-    }
-
-    /**
-     * Clears Adjustments from all OrderItems of the given type. If no type
-     * is specified, then all adjustments are removed.
-     */
-    clearAdjustments(type?: AdjustmentType) {
-        if (!type) {
-            this.adjustments = [];
-        } else {
-            this.adjustments = this.adjustments ? this.adjustments.filter(a => a.type !== type) : [];
-        }
     }
 
     /**
@@ -478,7 +374,10 @@ export class V3OrderLine {
 }
 
 export class V3ShippingLine {
-    [key: string]: any;
+    listPrice: number;
+    listPriceIncludesTax: boolean;
+    adjustments: Adjustment[];
+    taxLines: StoredTaxLine[];
 
     constructor(input: object) {
         Object.assign(this, input);
@@ -530,14 +429,6 @@ export class V3ShippingLine {
         );
     }
 
-    addAdjustment(adjustment: Adjustment) {
-        this.adjustments = this.adjustments.concat(adjustment);
-    }
-
-    clearAdjustments() {
-        this.adjustments = [];
-    }
-
     /**
      * @description
      * The discounted price in the tax basis of `listPrice`. This is the value that the `amount` of
@@ -563,7 +454,9 @@ export class V3ShippingLine {
 }
 
 export class V3Surcharge {
-    [key: string]: any;
+    listPrice: number;
+    listPriceIncludesTax: boolean;
+    taxLines: StoredTaxLine[];
 
     constructor(input: object) {
         Object.assign(this, input);

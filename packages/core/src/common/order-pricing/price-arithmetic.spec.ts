@@ -10,6 +10,12 @@ import { Surcharge } from '../../entity/surcharge/surcharge.entity';
 import { StoredTaxLine } from '../tax-utils';
 
 import {
+    v3CalculateOrderTotals,
+    V3OrderLine,
+    V3ShippingLine,
+    V3Surcharge,
+} from '../../migration-utils/v4_0_order_pricing_v3_arithmetic';
+import {
     orderLineDiscounts,
     orderLinePriceValues,
     orderLineTaxableTotal,
@@ -21,12 +27,6 @@ import {
     shippingLineTaxableTotal,
     surchargePriceValues,
 } from './price-arithmetic';
-import {
-    v3CalculateOrderTotals,
-    V3OrderLine,
-    V3ShippingLine,
-    V3Surcharge,
-} from './price-arithmetic.v3-reference';
 
 const adj = (type: AdjustmentType, amount: number, source = `PROMOTION:${type}`): Adjustment => ({
     adjustmentSource: source,
