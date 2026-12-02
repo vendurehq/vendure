@@ -120,6 +120,8 @@ describe('Order pricing snapshot', () => {
         return connection.rawConnection.getRepository(Order).findOneOrFail({
             where: { id: id.replace('T_', '') },
             relations: { lines: true, shippingLines: true, surcharges: true },
+            // Postgres returns the lines in no particular order
+            order: { lines: { id: 'ASC' } },
         });
     }
 
@@ -651,7 +653,7 @@ describe('Order pricing snapshot', () => {
             } finally {
                 delete (strategy as any).priceCancellation;
             }
-            const rows = await cancellationLines(before.lines[0].id);
+            const rows = await cancellationLines(lineId.replace('T_', ''));
             expect(rows).toHaveLength(1);
             expect(rows[0].priceWithTax).toBe(
                 before.lines.find(l => String(l.id) === lineId.replace('T_', ''))!.proratedLinePriceWithTax,
