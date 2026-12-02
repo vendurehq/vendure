@@ -392,7 +392,6 @@ describe('OrderLine tax amounts from a TaxLineCalculationStrategy', () => {
             expect(after.changed.taxLines[0].amount).toBe(rateTaxPlus(after.changed, 7));
         });
 
-        // Review of #6170, finding 1
         it('gives a line that a modification added the new answer when it is cancelled', async () => {
             const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
                 input: {
@@ -406,7 +405,7 @@ describe('OrderLine tax amounts from a TaxLineCalculationStrategy', () => {
             if (!modified) throw new Error('Expected an order');
             const added = modified.lines.find(l => l.id !== keptLineId && l.id !== changedLineId);
             if (!added) throw new Error('Expected the added line');
-            expect(added.taxLines[0].amount).toBeGreaterThan(0);
+            expect(added.taxLines[0].amount).toBe(rateTaxPlus(added, erp.extra));
 
             const { cancelOrder } = await adminClient.query(cancelOrderDocument, {
                 input: { orderId: placedOrderId, lines: [{ orderLineId: added.id, quantity: 1 }] },

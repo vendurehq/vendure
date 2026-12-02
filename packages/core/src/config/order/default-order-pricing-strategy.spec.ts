@@ -423,7 +423,7 @@ describe('DefaultOrderPricingStrategy', () => {
             expect(snapshot.lines[0].taxLines).toEqual(vat(402));
         });
 
-        // Review of #6170, finding 1: a line that a modification added and that was then cancelled
+        // A line that a modification added and that was then fully cancelled
         it('gives a placed line with no units left the new answer', async () => {
             for (const pricesIncludeTax of [false, true]) {
                 const ctx = createRequestContext({ pricesIncludeTax });
@@ -437,7 +437,6 @@ describe('DefaultOrderPricingStrategy', () => {
             }
         });
 
-        // Review of #6170, finding 2
         describe('a placed line under an order promotion', () => {
             function fixedOrderPromotion(amount: number) {
                 const action = new PromotionOrderAction({
@@ -482,6 +481,29 @@ describe('DefaultOrderPricingStrategy', () => {
                 }
             });
 
+            // A stored adjustment is the step in the line total in the stored basis, which can differ
+            // from the amount that the promotion gives when it is tested again.
+            it('keeps the paid tax of a stored line when the promotion is tested again', async () => {
+                for (const pricesIncludeTax of [false, true]) {
+                    const ctx = createRequestContext({ pricesIncludeTax });
+                    setTax(undefined, erp({ 1: 605, 2: 605 }).strategy);
+                    const order = await placedOrder(ctx, [605, 605], pricesIncludeTax ? 1201 : 1001);
+                    // 7% of 6006 is 420.42, so the shares are not whole amounts.
+                    await runner.priceAndStore(ctx, order, {
+                        ...run([orderPromotion(7)]),
+                        priceLines: false,
+                    });
+                    expect(order.lines[0].taxLines).toEqual(vat(605));
+                    setTax(undefined, erp({ 1: 610, 2: 610 }).strategy);
+                    const { snapshot } = await runner.priceOrder(
+                        createRequestContext({ pricesIncludeTax }),
+                        order,
+                        { ...run([orderPromotion(7)]), priceLines: false },
+                    );
+                    expect(snapshot.lines[0].taxLines).toEqual(vat(605));
+                }
+            });
+
             it('asks again about an unchanged line whose share of the promotion moved', async () => {
                 for (const pricesIncludeTax of [false, true]) {
                     const ctx = createRequestContext({ pricesIncludeTax });
@@ -497,7 +519,6 @@ describe('DefaultOrderPricingStrategy', () => {
             });
         });
 
-        // Review of #6170, finding 6
         it('keeps the paid tax of a charge with the paid tax of its line', async () => {
             const ctx = createRequestContext({ pricesIncludeTax: false });
             const depositTax = (amount: number) => [{ description: 'Deposit VAT', taxRate: 7, amount }];
@@ -625,9 +646,16 @@ describe('DefaultOrderPricingStrategy', () => {
             expect(line.proratedUnitPriceWithTax).toBe(1200);
         });
 
-        // Review of #6170, finding 3
         it('prices a line with a charge from the rates without the charge', async () => {
             const ctx = createRequestContext({ pricesIncludeTax: false });
+            const { result } = await runner.priceOrder(ctx, orderWithDeposit(ctx), run([]));
+            expect(result.lines[0].charges).toEqual([]);
+            expect(result.lines[0].linePriceWithTax).toBe(1200);
+        });
+
+        it('prices a line with a charge without the charge under OrderLevelTaxCalculationStrategy', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            setTax(new OrderLevelTaxCalculationStrategy());
             const { result } = await runner.priceOrder(ctx, orderWithDeposit(ctx), run([]));
             expect(result.lines[0].charges).toEqual([]);
             expect(result.lines[0].linePriceWithTax).toBe(1200);

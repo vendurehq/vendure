@@ -207,7 +207,7 @@ describe('reconcileGrossAmounts()', () => {
                 basis: 'net',
                 charges: [{ adjustmentSource: 'fee', taxLines: [erpTax(7, 7)] }],
             }),
-        ).toThrow();
+        ).toThrow(/charge fee is not on OrderLine T_1/);
     });
 
     it('keeps the gross of a gross line charge with its own tax lines', () => {
