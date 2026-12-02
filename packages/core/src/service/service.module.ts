@@ -29,6 +29,7 @@ import { OrderModifier } from './helpers/order-modifier/order-modifier';
 import { OrderPricingRunner } from './helpers/order-pricing/order-pricing-runner';
 import { OrderSplitter } from './helpers/order-splitter/order-splitter';
 import { OrderStateMachine } from './helpers/order-state-machine/order-state-machine';
+import { OwnerAccessChecker } from './helpers/owner-access-checker/owner-access-checker';
 import { PasswordCipher } from './helpers/password-cipher/password-cipher';
 import { PaymentStateMachine } from './helpers/payment-state-machine/payment-state-machine';
 import { ProductPriceApplicator } from './helpers/product-price-applicator/product-price-applicator';
@@ -160,6 +161,7 @@ const helpers = [
     ChannelAssignmentService,
     IdentityScopeService,
     ChannelEnabledChecker,
+    OwnerAccessChecker,
     TranslatorService,
     EntityDuplicatorService,
     FacetValueChecker,

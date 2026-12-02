@@ -7,6 +7,7 @@ import { Channel } from '../../../entity/channel/channel.entity';
 import { ProductOptionGroup } from '../../../entity/product-option-group/product-option-group.entity';
 import { ProductOption } from '../../../entity/product-option/product-option.entity';
 import { LocaleStringHydrator } from '../../../service/helpers/locale-string-hydrator/locale-string-hydrator';
+import { toOwnerResult } from '../../../service/helpers/utils/owner-scope';
 import { ProductOptionGroupService } from '../../../service/services/product-option-group.service';
 import { RequestContext } from '../../common/request-context';
 import { Allow } from '../../decorators/allow.decorator';
@@ -66,7 +67,12 @@ export class ProductOptionGroupAdminEntityResolver {
         const channels =
             optionGroup.channels ||
             (await this.productOptionGroupService.getOptionGroupChannels(ctx, optionGroup.id));
-        // TODO(v4-channels P1-1): filters the option group's channels to this channel; option groups get owners instead.
+        // TODO(v4-channels P11-2): the option group channel table stays as a filter next to the owner until Channel goes.
         return channels.filter(channel => (ctx.isGlobal ? true : idsAreEqual(channel.id, ctx.channelId)));
+    }
+
+    @ResolveField()
+    owner(@Parent() optionGroup: ProductOptionGroup) {
+        return toOwnerResult(optionGroup);
     }
 }

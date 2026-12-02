@@ -5,6 +5,8 @@ type Product implements Node {
     also enabled globally (`enabled`).
     """
     enabledInChannel: Boolean!
+    "The owner of the Product, who may edit its base data and its variants. Since 4.0.0"
+    owner: Owner!
 }
 
 type ProductVariantPrice {

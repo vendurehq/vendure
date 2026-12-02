@@ -57,6 +57,7 @@ import { ProductVariantPriceEvent } from '../../event-bus/events/product-variant
 import { ChannelEnabledChecker } from '../helpers/channel-enabled-checker/channel-enabled-checker';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
+import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
 import { ProductPriceApplicator } from '../helpers/product-price-applicator/product-price-applicator';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
 import { SlugValidator } from '../helpers/slug-validator/slug-validator';
@@ -170,6 +171,7 @@ export class ProductVariantService {
         private buyerIdentityService: BuyerIdentityService,
         private channelEnabledChecker: ChannelEnabledChecker,
         private requestContextService: RequestContextService,
+        private ownerAccessChecker: OwnerAccessChecker,
     ) {}
 
     async findAll(
@@ -549,6 +551,12 @@ export class ProductVariantService {
         // optionIds is nullable in the GraphQL input, so it can arrive as null. Both checks
         // below read its length, so normalise it first.
         input.optionIds ??= [];
+        // A variant follows its Product: only the Product's owner, or a global admin, may add one.
+        await this.assertCanEditProducts(
+            ctx,
+            [input.productId],
+            [Permission.CreateCatalog, Permission.CreateProduct],
+        );
         await this.validateVariantOptionIds(ctx, input.productId, input.optionIds);
         await this.assertOptionCombinationIsUnused(ctx, input.productId, input.optionIds);
         if (input.price == null) {
@@ -658,6 +666,27 @@ export class ProductVariantService {
             channelId: ctx.storeId,
             relations: ['facetValues', 'facetValues.channels'],
         });
+        // A variant follows its Product. Others may set the per-Store values: the price, the stock
+        // and whether it is enabled in the Store.
+        // TODO(v4-channels P2-4): the per-Store price fields move to the Store's price list.
+        const product = await this.getProductOwner(ctx, existingVariant.productId);
+        await this.ownerAccessChecker.assertCanUpdate(
+            ctx,
+            product,
+            'ProductVariant',
+            input,
+            [
+                'enabledInChannel',
+                'price',
+                'prices',
+                'stockOnHand',
+                'stockLevels',
+                'outOfStockThreshold',
+                'useGlobalOutOfStockThreshold',
+                'trackInventory',
+            ],
+            [Permission.UpdateCatalog, Permission.UpdateProduct],
+        );
         if (
             input.stockOnHand &&
             input.stockOnHand < (await this.getStockOnHandLowerLimit(ctx, existingVariant))
@@ -919,6 +948,11 @@ export class ProductVariantService {
             if (missingId != null) {
                 throw new EntityNotFoundError('ProductVariant', missingId);
             }
+            // A variant follows its Product. Without the channel check, the caller has checked the Product.
+            await this.assertCanEditProducts(ctx, unique(variants.map(v => v.productId)), [
+                Permission.DeleteCatalog,
+                Permission.DeleteProduct,
+            ]);
         } else {
             variants = await this.connection
                 .getRepository(ctx, ProductVariant)
@@ -1418,6 +1452,25 @@ export class ProductVariantService {
      * Checks that the given option ids name exactly one option from each of the Product's
      * option groups.
      */
+    private async getProductOwner(ctx: RequestContext, productId: ID): Promise<Product> {
+        const product = await this.connection.getRepository(ctx, Product).findOne({
+            where: { id: productId },
+            select: { id: true, ownerStoreId: true, ownerSellerId: true },
+            loadEagerRelations: false,
+        });
+        if (!product) {
+            throw new EntityNotFoundError('Product', productId);
+        }
+        return product;
+    }
+
+    private async assertCanEditProducts(ctx: RequestContext, productIds: ID[], permissions: Permission[]) {
+        for (const productId of productIds) {
+            const product = await this.getProductOwner(ctx, productId);
+            await this.ownerAccessChecker.assertCanEdit(ctx, product, permissions);
+        }
+    }
+
     private async validateVariantOptionIds(ctx: RequestContext, productId: ID, optionIds: ID[]) {
         // this could be done with fewer queries but depending on the data, node will crash
         // https://github.com/vendurehq/vendure/issues/328

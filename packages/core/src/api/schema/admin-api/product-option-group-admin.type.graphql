@@ -1,3 +1,5 @@
 type ProductOptionGroup implements Node {
     channels: [Channel!]!
+    "The owner of the ProductOptionGroup, who may edit it and its options. Since 4.0.0"
+    owner: Owner!
 }
