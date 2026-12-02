@@ -6,6 +6,7 @@ import {
     mergeConfig,
     Order,
     OrderLine,
+    OrderModification,
     OrderPricingBackfillOptions,
     Payment,
     previewOrderPricingBackfill,
@@ -14,6 +15,7 @@ import {
 } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
+import { IsNull, Not } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { CancellationLine } from '../src/entity/order-line-reference/cancellation-line.entity';
 
@@ -41,6 +43,9 @@ const nullableOrderTotals: EntityMetadataModifier = metadata => {
         }
     }
 };
+
+/** SQLite stores times to the second; the other databases use 1 worker only on SQLite. */
+const isSqlite = !process.env.DB || ['sqljs', 'sqlite'].includes(process.env.DB);
 
 // OSS-1833: the database side of the v4 order pricing backfill. The per-order arithmetic is
 // covered by v4_0_order_pricing_backfill_order.spec.ts.
@@ -259,17 +264,21 @@ describe('Order pricing backfill', () => {
         expect((settled.transitionOrderToState as any).errorCode).toBeUndefined();
         await cancel();
         const [beforeModification, modificationRow, afterModification] = await cancellationRows(lineId);
-        // The first cancellation predates v3.9: no row. SQLite stores these times to the second,
-        // so it gets a time clearly before the modification.
-        const [firstEntry] = await repo(HistoryEntry).find({
+        const [afterEntry, ownEntry, firstEntry] = await repo(HistoryEntry).find({
             where: { type: 'ORDER_CANCELLATION' as any },
-            order: { createdAt: 'DESC', id: 'DESC' },
-            skip: 2,
-            take: 1,
+            order: { id: 'DESC' },
+            take: 3,
         });
-        await repo(HistoryEntry).update(firstEntry.id, {
-            createdAt: new Date(beforeModification.createdAt.getTime() - 60_000),
-        });
+        // The cancellations a minute apart, and the modification's own at the modification's
+        // time, as Postgres stores it (one transaction). The first predates v3.9: no row.
+        const [modification] = await repo(OrderModification).find({ where: { order: { id: placed.id } } });
+        const at = Math.floor(modification.createdAt.getTime() / 1000) * 1000;
+        await repo(OrderModification).update(modification.id, { createdAt: new Date(at) });
+        await repo(HistoryEntry).update(firstEntry.id, { createdAt: new Date(at - 60_000) });
+        await repo(HistoryEntry).update(ownEntry.id, { createdAt: new Date(at) });
+        await cancellationRepo().update(modificationRow.id, { createdAt: new Date(at) });
+        await repo(HistoryEntry).update(afterEntry.id, { createdAt: new Date(at + 60_000) });
+        await cancellationRepo().update(afterModification.id, { createdAt: new Date(at + 60_000) });
         await cancellationRepo().delete(beforeModification.id);
         const stored = await loadOrder(placed.id);
         await clearSnapshot(placed.id);
@@ -280,13 +289,16 @@ describe('Order pricing backfill', () => {
         // The modification's reduction is a cancellation too, with its own v3.9 row.
         expect([result.cancellationLinesCreated, result.cancellationLinesConverted]).toEqual([1, 2]);
         expect([result.unvaluedCancellations, result.cancellationsWithoutHistory]).toEqual([1, 0]);
+        // The modification's own cancellation ties with it, counted once (its entry and its row
+        // are one cancellation), and only where times are stored to the second.
+        expect(result.ambiguousCancellationTimes).toBe(isSqlite ? 1 : 0);
         const rows = await cancellationRows(lineId);
         expect(rows.map(r => [r.quantity, r.price, r.priceWithTax])).toEqual([
             [1, 0, 0],
             [1, modificationRow.price, modificationRow.priceWithTax],
             [1, afterModification.price, afterModification.priceWithTax],
         ]);
-        expect(rows[0].createdAt.getTime()).toBeLessThan(modificationRow.createdAt.getTime());
+        expect(rows[0].createdAt.getTime()).toBe(at - 60_000);
         const after = await loadOrder(placed.id);
         expect([after.total, after.totalWithTax]).toEqual([stored.total, stored.totalWithTax]);
     });
@@ -391,8 +403,67 @@ describe('Order pricing backfill', () => {
         expect((await loadOrder(b.id)).total).toBe(b.total);
     });
 
+    // OSS-1833: a failure outside a chunk (here the log after it) stops the other workers too.
+    it.skipIf(isSqlite)('stops every worker when one fails', async () => {
+        const orders = [];
+        for (let i = 0; i < 10; i++) {
+            orders.push(await placeOrder());
+        }
+        for (const o of orders) {
+            await clearSnapshot(o.id);
+        }
+
+        await expect(
+            backfill({
+                chunkSize: 1,
+                workers: 2,
+                log: message => {
+                    if (message.includes('worker 0')) {
+                        throw new Error('interrupted');
+                    }
+                },
+            }),
+        ).rejects.toThrow('interrupted');
+        // Worker 1 has the last 5 orders, and stopped before it got through them.
+        const secondHalf = await Promise.all(orders.slice(5).map(o => loadOrder(o.id)));
+        expect(secondHalf.filter(o => o.total != null).length).toBeLessThan(5);
+
+        expect((await backfill()).orders).toBeGreaterThan(0);
+        for (const o of orders) {
+            expect((await loadOrder(o.id)).total).toBe(o.total);
+        }
+    });
+
+    // OSS-1833: a history entry that a v3.9 row covers only in part keeps the rest of its units.
+    it('creates the CancellationLine of the units of an entry that its v3.9 row does not cover', async () => {
+        const placed = await placeOrder(4);
+        const lineId = placed.lines[0].id;
+        await adminClient.query(cancelOrderDocument, {
+            input: {
+                orderId: `T_${String(placed.id)}`,
+                lines: [{ orderLineId: `T_${String(lineId)}`, quantity: 2 }],
+            },
+        });
+        const [row] = await cancellationRows(lineId);
+        await cancellationRepo().update(row.id, { quantity: 1 });
+        const stored = await loadOrder(placed.id);
+        await clearSnapshot(placed.id);
+
+        const result = await backfill();
+
+        expect([result.cancellationLinesConverted, result.cancellationLinesCreated]).toEqual([1, 1]);
+        const rows = await cancellationRows(lineId);
+        expect(rows.map(r => [r.id === row.id, r.quantity])).toEqual([
+            [false, 1],
+            [true, 1],
+        ]);
+        const after = await loadOrder(placed.id);
+        expect([after.total, after.totalWithTax]).toEqual([stored.total, stored.totalWithTax]);
+    });
+
     it('backfills again the orders changed since the v4 upgrade plugin’s high-water mark', async () => {
-        const unchanged = await placeOrder();
+        // Not changed since the mark: not redone.
+        await placeOrder();
         const changed = await placeOrder();
         const mark = new Date(Date.now() + 60_000);
         // An order backfilled on 3.x and changed afterwards: its staged shipping price is stale.
@@ -412,16 +483,13 @@ describe('Order pricing backfill', () => {
             const preview = await previewOrderPricingBackfill(qr, { v38RescaleRan: true });
             expect(preview.ordersToBackfill).toBe(1);
 
-            const unchangedBefore = await loadOrder(unchanged.id);
             const result = await backfill();
             expect([result.ordersChangedSinceMark, result.orders]).toEqual([1, 1]);
             const after = await loadOrder(changed.id);
             expect(after.shippingLines[0].priceWithTax).toBe(changed.shippingLines[0].priceWithTax);
             expect(after.totalWithTax).toBe(changed.totalWithTax);
-            // Not redone, and the backfill keeps `updatedAt` as it was.
-            const unchangedAfter = await loadOrder(unchanged.id);
-            expect(unchangedAfter.updatedAt.getTime()).toBe(unchangedBefore.updatedAt.getTime());
-            expect((await loadOrder(changed.id)).updatedAt.getTime()).toBe(mark.getTime() + 1000);
+            // Marking and backfilling it again keep its `updatedAt` as it was.
+            expect(after.updatedAt.getTime()).toBe(mark.getTime() + 1000);
 
             // A second run doesn't redo them: the state row records that they were redone.
             const again = await backfill();
@@ -467,16 +535,42 @@ describe('Order pricing backfill', () => {
             previewOrderPricingBackfill(qr, { v38UpgradedAt: new Date('2019-01-01T00:00:00Z') }),
         );
         expect(preview.result.v38UpgradedAt?.toISOString()).toBe('2019-01-01T00:00:00.000Z');
+        // Without the option, the cutoff is the earliest pricingUpdatedAt.
+        const [first] = await repo(Order).find({
+            where: { pricingUpdatedAt: Not(IsNull()) },
+            order: { pricingUpdatedAt: 'ASC' },
+            take: 1,
+        });
+        const unconfirmed = await withQueryRunner(qr =>
+            previewOrderPricingBackfill(qr, { v38RescaleRan: false }),
+        );
+        expect(unconfirmed.result.v38UpgradedAt?.getTime()).toBe(first.pricingUpdatedAt!.getTime());
+
+        // OSS-1833: with the column but no order priced on 3.8, every cancellation is from before it.
+        await repo(Order).update({ pricingUpdatedAt: Not(IsNull()) }, { pricingUpdatedAt: null as any });
+        await expect(withQueryRunner(qr => backfillOrderPricingSnapshot(qr))).rejects.toThrow(
+            /taken as before now: no order has a pricingUpdatedAt/,
+        );
+        // A reduced line with no cancellation entry or row, on an order never modified, counts
+        // whatever the cutoff: the backfill takes its units as cancelled before 3.8.
+        await repo(HistoryEntry).delete(entries.map(e => e.id as number));
+        await cancellationRepo().delete({ orderLineId: line.id });
+        await expect(
+            withQueryRunner(qr =>
+                backfillOrderPricingSnapshot(qr, { v38UpgradedAt: new Date('2019-01-01T00:00:00Z') }),
+            ),
+        ).rejects.toThrow(/partly cancelled before Vendure 3\.8/);
+
         // The migration didn't run: the backfill replays it.
         const result = await withQueryRunner(qr =>
             backfillOrderPricingSnapshot(qr, { v38RescaleRan: false }),
         );
-        expect(result.orders).toBe(1);
-        expect(result.v38UpgradedAt).not.toBeNull();
+        expect([result.orders, result.cancellationsWithoutHistory]).toEqual([1, 1]);
+        expect(result.v38UpgradedAt).toBeNull();
         expect((await loadOrder(placed.id)).total).not.toBeNull();
     });
 
-    // OSS-1833 review M1: a preview inside the caller's transaction still writes nothing.
+    // OSS-1833: a preview inside the caller's transaction still writes nothing.
     it('writes nothing in a preview inside an open transaction, even when it commits', async () => {
         const placed = await placeOrder();
         await removeShippingLines(placed);
@@ -495,19 +589,16 @@ describe('Order pricing backfill', () => {
         expect((await backfill()).importedShippingLines).toBe(1);
     });
 
-    it.skipIf(process.env.DB !== 'postgres')(
-        "refuses parallel workers inside the caller's transaction",
-        async () => {
-            const qr = connection.rawConnection.createQueryRunner();
-            try {
-                await qr.startTransaction();
-                await expect(
-                    backfillOrderPricingSnapshot(qr, { v38RescaleRan: true, workers: 2 }),
-                ).rejects.toThrow(/cannot run inside the migration's transaction/);
-                await qr.rollbackTransaction();
-            } finally {
-                await qr.release();
-            }
-        },
-    );
+    it.skipIf(isSqlite)("refuses parallel workers inside the caller's transaction", async () => {
+        const qr = connection.rawConnection.createQueryRunner();
+        try {
+            await qr.startTransaction();
+            await expect(
+                backfillOrderPricingSnapshot(qr, { v38RescaleRan: true, workers: 2 }),
+            ).rejects.toThrow(/cannot run inside the migration's transaction/);
+            await qr.rollbackTransaction();
+        } finally {
+            await qr.release();
+        }
+    });
 });
