@@ -125,6 +125,7 @@ describe('ChannelService cache', () => {
             { removeAllAssignmentsOnChannel: vi.fn() } as any,
             { deleteRolesOwnedByChannel: vi.fn() } as any,
             undefined as any,
+            {} as any,
         );
     });
 
