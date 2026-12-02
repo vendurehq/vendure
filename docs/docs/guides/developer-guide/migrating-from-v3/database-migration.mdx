@@ -23,6 +23,7 @@ Back up your production data before you migrate. After you go live on v4, restor
 | [`migrateTimestampColumnsToTimestamptz`](/reference/typescript-api/migration/migrate-timestamp-columns-to-timestamptz) (PostgreSQL) | [Date and time columns](/developer-guide/migrating-from-v3/date-time-columns#converting-the-columns) | [`previewTimestamptzMigration`](/developer-guide/migrating-from-v3/date-time-columns#checking-which-timezones-your-data-was-written-in) | None | Not run. Set `synchronize: false` for the upgrade and use a migration |
 | [`migrateTrackInventoryToChannels`](/reference/typescript-api/migration/migrate-track-inventory-to-channels) | [Inventory tracking](/developer-guide/migrating-from-v3/inventory-tracking#migrating-the-data) | None | None | Not run. Set `synchronize: false` for the upgrade and use a migration |
 | [`migrateOutOfStockThresholdToChannels`](/reference/typescript-api/migration/migrate-out-of-stock-threshold-to-channels) | [Out-of-stock threshold](/developer-guide/migrating-from-v3/inventory-tracking#migrating-the-data) | None | None | Not run. Set `synchronize: false` for the upgrade and use a migration |
+| [`migrateChannelsToStores`](/reference/typescript-api/migration/migrate-channels-to-stores) (runs **last**) | Writes one Store, Market and SalesChannel per Channel, with the Channel's id, on one default CustomerPool. Part of the v4 Channel redesign | None | None | Runs on startup |
 | [`prepareEntityIdForeignKeys`](/reference/typescript-api/migration/prepare-entity-id-foreign-keys) (runs **before** the generated statements) | [Id columns and foreign keys](/developer-guide/migrating-from-v3/entity-id-columns#migrating-the-data) | None | None | Not run. Set `synchronize: false` for the upgrade and use a migration |
 
 Each helper's guide explains what it does, how it checks its result, and any steps after go-live.
@@ -56,6 +57,7 @@ If you stop every v3 server and worker before you migrate, call both helpers fro
    ```ts
    import { MigrationInterface, QueryRunner } from 'typeorm';
    import {
+       migrateChannelsToStores,
        migrateOutOfStockThresholdToChannels,
        migrateRoleAssignmentData,
        migrateTimestampColumnsToTimestamptz,
@@ -84,6 +86,9 @@ If you stop every v3 server and worker before you migrate, call both helpers fro
            await migrateTrackInventoryToChannels(queryRunner);
            // Out-of-stock threshold: copies the global setting to every Channel
            await migrateOutOfStockThresholdToChannels(queryRunner);
+           // Stores, Markets and SalesChannels: mirrors every Channel. Call it last, because it
+           // copies Channel values which the helpers above set
+           await migrateChannelsToStores(queryRunner);
        }
 
        public async down(queryRunner: QueryRunner): Promise<any> {
@@ -112,7 +117,7 @@ Several v4 changes need a data migration that `synchronize` cannot do, so Vendur
 - The [id columns and foreign keys](/developer-guide/migrating-from-v3/entity-id-columns#with-synchronize-true) migration. Vendure refuses to start while rows refer to deleted Zones or Channels. With UUID ids on PostgreSQL or MariaDB 10.7+, it also refuses until the id columns are converted. It checks both before synchronizing.
 - On PostgreSQL, the [date columns](/developer-guide/migrating-from-v3/date-time-columns#with-synchronize-true). Here Vendure refuses before synchronizing, because the schema change would delete the dates.
 
-Only the role assignment migration also runs on startup with `synchronize: true` (`migrateRoleAssignmentData` and `removeLegacyRoleData`, in one transaction).
+Only the role assignment migration (`migrateRoleAssignmentData` and `removeLegacyRoleData`, in one transaction) and `migrateChannelsToStores` also run on startup with `synchronize: true`. Without `synchronize`, Vendure refuses to start while a Channel's Store, Market or SalesChannel is missing or differs from the Channel.
 
 #### If you already started v4 with `synchronize: true`
 

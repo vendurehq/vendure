@@ -37,7 +37,9 @@ export interface ChannelsToStoresMigrationResult {
  * CustomerPool. This helper writes those rows for the Channels of an existing database. It
  * inserts the missing ones and sets the mirrored columns of the existing ones from their Channel.
  *
- * Call it from your v4 migration, after the generated statements, which create the tables.
+ * Call it from your v4 migration, after the generated statements, which create the tables, and
+ * after the other data-migration helpers, which set Channel values that it copies (such as
+ * `trackInventory`).
  * Vendure v4 refuses to start while a Channel's rows are missing or differ from it. The helper
  * can be run again: it only writes what differs.
  *
