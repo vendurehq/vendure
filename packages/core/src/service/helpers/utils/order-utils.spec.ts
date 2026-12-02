@@ -154,18 +154,22 @@ describe('totalCoveredByPayments()', () => {
     });
 });
 
-const DEFAULT_CHANNEL_ID = 1;
-const CHANNEL_A_ID = 2;
-const CHANNEL_B_ID = 3;
+const DEFAULT_STORE_ID = 1;
+const STORE_A_ID = 2;
+const STORE_B_ID = 3;
 
-function contextForChannel(channelId: ID): RequestContext {
-    return { channelId, storeId: channelId } as unknown as RequestContext;
+/**
+ * A context whose Channel id differs from its Store id, so that a test fails if the query reads
+ * the Channel id instead of the Store id.
+ */
+function contextForStore(storeId: ID): RequestContext {
+    return { channelId: `channel-of-${String(storeId)}`, storeId } as unknown as RequestContext;
 }
 
 /**
  * Stands in for the TransactionalConnection. `exists` is what the existence query resolves to, and
  * `params` records the values bound into the query, so a test can assert that the Order id and the
- * active Channel id both reached the SQL.
+ * active Store id both reached the SQL.
  */
 function connectionReturning(exists: boolean) {
     const params: Record<string, any> = {};
@@ -182,17 +186,17 @@ function connectionReturning(exists: boolean) {
 }
 
 describe('assertOrderIsInChannel()', () => {
-    it('resolves when the Order is in the active Channel', async () => {
+    it('resolves when the Order is in the active Store', async () => {
         const { connection } = connectionReturning(true);
         await expect(
-            assertOrderIsInChannel(contextForChannel(CHANNEL_A_ID), connection, 10, 'Payment', 7),
+            assertOrderIsInChannel(contextForStore(STORE_A_ID), connection, 10, 'Payment', 7),
         ).resolves.toBeUndefined();
     });
 
-    it('throws when the Order is not in the active Channel', async () => {
+    it('throws when the Order is not in the active Store', async () => {
         const { connection } = connectionReturning(false);
         await expect(
-            assertOrderIsInChannel(contextForChannel(CHANNEL_B_ID), connection, 10, 'Payment', 7),
+            assertOrderIsInChannel(contextForStore(STORE_B_ID), connection, 10, 'Payment', 7),
         ).rejects.toBeInstanceOf(EntityNotFoundError);
     });
 
@@ -200,7 +204,7 @@ describe('assertOrderIsInChannel()', () => {
         const { connection } = connectionReturning(false);
         let error: any;
         try {
-            await assertOrderIsInChannel(contextForChannel(CHANNEL_B_ID), connection, 10, 'Payment', 7);
+            await assertOrderIsInChannel(contextForStore(STORE_B_ID), connection, 10, 'Payment', 7);
         } catch (e) {
             error = e;
         }
@@ -208,10 +212,10 @@ describe('assertOrderIsInChannel()', () => {
         expect(error.variables).toEqual({ entityName: 'Payment', id: 7 });
     });
 
-    it('constrains the query by both the Order id and the active Channel id', async () => {
+    it('constrains the query by both the Order id and the active Store id', async () => {
         const { connection, params } = connectionReturning(true);
-        await assertOrderIsInChannel(contextForChannel(DEFAULT_CHANNEL_ID), connection, 10, 'Fulfillment', 5);
-        expect(params).toEqual({ orderId: 10, channelId: DEFAULT_CHANNEL_ID });
+        await assertOrderIsInChannel(contextForStore(DEFAULT_STORE_ID), connection, 10, 'Fulfillment', 5);
+        expect(params).toEqual({ orderId: 10, channelId: DEFAULT_STORE_ID });
     });
 
     it('carries the child entity name through to the error for every child type', async () => {
@@ -219,7 +223,7 @@ describe('assertOrderIsInChannel()', () => {
         for (const entityName of ['Payment', 'Refund', 'Fulfillment', 'OrderHistoryEntry']) {
             let error: any;
             try {
-                await assertOrderIsInChannel(contextForChannel(CHANNEL_A_ID), connection, 10, entityName, 99);
+                await assertOrderIsInChannel(contextForStore(STORE_A_ID), connection, 10, entityName, 99);
             } catch (e) {
                 error = e;
             }
