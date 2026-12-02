@@ -262,6 +262,7 @@ With the default `OrderPricingStrategy`, an order line of a placed order keeps t
 
 - for a line that an order modification adds or changes, including one whose quantity it lowers;
 - for a line whose quantity, discounted value or charges changed since it was stored, for example by a promotion;
+- for a quoted line that was cancelled in more than one step, whose remaining value can round a cent away from its quote;
 - for every shipping line and surcharge, on every price calculation;
 - for every line when the tax zone or tax country of the order changes, for example after a change of shipping address;
 - for every line when `modifyOrder` sets the `recalculateTax` option. Use `dryRun` first to see the result.

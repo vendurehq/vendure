@@ -41,6 +41,8 @@ import { TaxRate } from '../../entity/tax-rate/tax-rate.entity';
  * * for a line that an order modification adds or changes, including one whose quantity it
  *   lowers;
  * * for a line whose quantity, discounted value or charges changed since it was stored;
+ * * for a quoted line cancelled in more than one step, whose remaining value can round a cent
+ *   away from its quote;
  * * for every ShippingLine and Surcharge, on every price calculation;
  * * for every line when the tax zone or tax country of the Order changes;
  * * for every line when the price calculation sets `recalculateTax`.

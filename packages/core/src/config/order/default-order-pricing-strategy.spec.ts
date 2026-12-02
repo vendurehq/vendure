@@ -667,7 +667,7 @@ describe('DefaultOrderPricingStrategy', () => {
         // Cancelling in steps scales the stored line price from the last stored value, while the
         // price arithmetic scales the quote: 100 for 3 units comes to 34 for the last unit after two
         // cancellations of one unit, and to 33 from the quote. The line's value moves by a cent, so it
-        // takes the new answer.
+        // takes the new answer, as the docs list.
         it('asks again about a quoted line whose value moved by a cent over two cancellations', async () => {
             const ctx = createRequestContext({ pricesIncludeTax: false });
             setTax(undefined, erp({ 1: 99 }).strategy);
@@ -676,8 +676,32 @@ describe('DefaultOrderPricingStrategy', () => {
             const paid = await cancelUnits(ctx, order, 1);
             expect(order.lines[0].proratedLinePrice).toBe(34);
             const { snapshot } = await runner.priceOrder(ctx, order, { ...run([]), priceLines: false });
-            expect(snapshot.lines[0].taxLines).not.toEqual(paid);
+            expect(paid).toEqual(vat(6));
             expect(snapshot.lines[0].taxLines).toEqual(vat(99));
+        });
+
+        it('keeps the paid tax of a line and its charge after a partial cancellation', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            setTax(
+                undefined,
+                strategyTax(o => ({
+                    lines: o.lines.map(l => ({
+                        orderLineId: l.id,
+                        taxLines: vat(610),
+                        charges: [{ adjustmentSource: 'deposit', taxLines: depositTax(9) }],
+                    })),
+                    shippingLines: o.shippingLines.map(sl => ({ shippingLineId: sl.id, taxLines: vat(101) })),
+                    surcharges: [],
+                })),
+            );
+            const order = await placedOrder(ctx, [605], 1000, { deposit: 7 });
+            const paid = await cancelUnits(ctx, order, 1);
+            expect(order.lines[0].proratedLinePrice).toBe(2067);
+            const paidDeposit = order.lines[0].charges[0].taxLines;
+            const { snapshot } = await runner.priceOrder(ctx, order, { ...run([]), priceLines: false });
+            expect(snapshot.lines[0].taxLines).toEqual(paid);
+            expect(snapshot.lines[0].charges[0].taxLines).toEqual(paidDeposit);
+            expect(snapshot.lines[0].proratedLinePrice).toBe(2067);
         });
 
         it('replaces the amounts of a placed order when asked to recalculate tax', async () => {

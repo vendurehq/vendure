@@ -1,5 +1,6 @@
 import { AdjustmentType, TaxLine } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
+import { summate } from '@vendure/common/lib/shared-utils';
 import type { OrderCalculator } from '../../service/helpers/order-calculator/order-calculator';
 import type { OrderPricingStepDeps } from '../../service/helpers/order-pricing/order-pricing-steps';
 import type { ProductVariantService } from '../../service/services/product-variant.service';
@@ -823,7 +824,10 @@ interface PaidTax {
  * doesn't change. Two checks decide that: `hasStoredValue()` rejects a line whose value changed
  * before the run, such as a quantity change that the caller didn't list, and `pricedStateKey()`
  * rejects a line whose value the run changed, such as a new promotion share. A cancellation stores
- * the remaining units' share of the paid tax, and 0 for a line with no units left, so both keep it.
+ * the remaining units' share of the paid tax, and 0 for a line with no units left, so a partially
+ * or fully cancelled line keeps it. The exception is a quoted line cancelled in more than one step:
+ * the cancellation scales its last stored value, the arithmetic scales the quote, and the two can
+ * round a cent apart.
  */
 function paidTax(line: OrderLine): PaidTax | undefined {
     if (!line.taxLines.every(t => t.amount != null) || !hasStoredValue(line)) {
@@ -851,13 +855,8 @@ function hasStoredValue(line: OrderLine): boolean {
     const v = orderLinePriceValues(line);
     const charges = line.charges ?? [];
     return line.listPriceIncludesTax
-        ? v.proratedLinePriceWithTax + sumBy(charges, c => c.amountWithTax) ===
-              stored.proratedLinePriceWithTax
-        : v.proratedLinePrice + sumBy(charges, c => c.amount) === stored.proratedLinePrice;
-}
-
-function sumBy<T>(items: T[], value: (item: T) => number): number {
-    return items.reduce((total, item) => total + value(item), 0);
+        ? v.proratedLinePriceWithTax + summate(charges, 'amountWithTax') === stored.proratedLinePriceWithTax
+        : v.proratedLinePrice + summate(charges, 'amount') === stored.proratedLinePrice;
 }
 
 /** What the tax of a line depends on, apart from its rates: its quantity, its prorated value and its charges. */
