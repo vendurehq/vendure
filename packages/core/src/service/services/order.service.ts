@@ -201,6 +201,19 @@ class RollbackWithResult extends Error {
 const READ_COMMITTED_LOCK: LockRowOptions = { requireReadCommitted: true };
 
 /**
+ * The relations of an Order which a cancellation reads, with the Promotions, which the cancellation's
+ * pricing run writes back to the Order.
+ */
+const CANCELLATION_ORDER_RELATIONS: RelationPaths<Order> = [
+    'lines',
+    'lines.productVariant',
+    'shippingLines',
+    'surcharges',
+    'customer',
+    'promotions',
+];
+
+/**
  * @description
  * Contains methods relating to {@link Order} entities.
  *
@@ -2085,7 +2098,7 @@ export class OrderService implements OnApplicationBootstrap {
         ctx: RequestContext,
         input: CancelOrderInput,
     ): Promise<AllowedCancelledTransition | OrderStateTransitionError | undefined> {
-        const order = await this.getOrderOrThrow(ctx, input.orderId);
+        const order = await this.getOrderOrThrow(ctx, input.orderId, CANCELLATION_ORDER_RELATIONS);
         if (order.active) {
             if (input.lines != null) {
                 // cancelOrderByOrderLines returns a CancelActiveOrderError.
@@ -2146,14 +2159,23 @@ export class OrderService implements OnApplicationBootstrap {
         ctx: RequestContext,
         { order, fromState, finalize }: AllowedCancelledTransition,
     ) {
-        const saved = await this.getOrderOrThrow(ctx, order.id);
+        const saved = await this.getOrderOrThrow(ctx, order.id, CANCELLATION_ORDER_RELATIONS);
         order.lines = saved.lines;
         order.shippingLines = saved.shippingLines;
         order.surcharges = saved.surcharges;
+        order.promotions = saved.promotions;
         order.subTotal = saved.subTotal;
         order.subTotalWithTax = saved.subTotalWithTax;
         order.shipping = saved.shipping;
         order.shippingWithTax = saved.shippingWithTax;
+        order.surchargeTotal = saved.surchargeTotal;
+        order.surchargeTotalWithTax = saved.surchargeTotalWithTax;
+        order.total = saved.total;
+        order.totalWithTax = saved.totalWithTax;
+        order.taxSummary = saved.taxSummary;
+        order.pricingStatus = saved.pricingStatus;
+        order.pricingMeta = saved.pricingMeta;
+        order.pricingProblems = saved.pricingProblems;
         await this.connection.getRepository(ctx, Order).save(order, { reload: false });
         await this.eventBus.publish(new OrderStateTransitionEvent(fromState, 'Cancelled', ctx, order));
         await finalize();

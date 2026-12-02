@@ -169,6 +169,7 @@ describe('OrderPricingRunner', () => {
                 shippingAddress: { countryCode: 'DE' },
                 billingAddress: {},
                 customFields: { note: 'a' },
+                promotions: [],
                 lines: [
                     new OrderLine({
                         id: 10,
@@ -244,6 +245,10 @@ describe('OrderPricingRunner', () => {
             ['surcharge description', o => (o.surcharges[0].description = 'other fee')],
             ['surcharge tax rate', o => (o.surcharges[0].taxLines = [{ description: 'VAT', taxRate: 7 }])],
             ['coupon codes', o => (o.couponCodes = ['SUMMER'])],
+            // Review of #6151, H1: a cancellation which loaded the Order without its Promotions
+            // reused the run of one with them, and wrote no Promotions back
+            ['applied promotions', o => (o.promotions = [promotion(1000)])],
+            ['applied promotions not loaded', o => ((o as Partial<Order>).promotions = undefined)],
             ['shipping address', o => (o.shippingAddress = { countryCode: 'AT' })],
             ['billing address', o => (o.billingAddress = { countryCode: 'AT' })],
             ['customer', o => (o.customerId = 4)],

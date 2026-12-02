@@ -223,6 +223,9 @@ export function orderPricingFingerprint(
             l.customFields,
         ]),
         couponCodes: order.couponCodes ?? [],
+        // The run writes the applied Promotions to the Order, so an Order loaded without them
+        // must not share a cached run with one that has them
+        appliedPromotionIds: order.promotions ? order.promotions.map(p => id(p.id)) : null,
         shippingLines: (order.shippingLines ?? []).map(s => [
             id(s.id),
             id(s.shippingMethodId),
