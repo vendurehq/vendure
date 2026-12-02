@@ -33,11 +33,13 @@ export class MutableRequestContext extends RequestContext {
     private mutatedScope: RequestContextScope | undefined;
 
     setChannel(channel: Channel, scope?: RequestContextScope) {
+        const sameChannel = idsAreEqual(channel.id, super.channel?.id);
         this.mutatedChannel = channel;
+        // As in copy(): a global context without a Store stays without one in its own Channel
         this.mutatedScope =
-            !scope && idsAreEqual(channel.id, super.channel?.id)
+            !scope && sameChannel
                 ? undefined
-                : RequestContext.scopeOf(channel, scope, false);
+                : RequestContext.scopeOf(channel, scope, sameChannel && super.isGlobal && !super.store);
     }
 
     get channel(): Channel {

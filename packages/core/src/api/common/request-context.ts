@@ -757,10 +757,12 @@ export class RequestContext {
         }
         const sameChannel = idsAreEqual(channel.id, this._channel?.id);
         const isGlobal = sameChannel ? this._isGlobal : RequestContext.isDefaultChannel(channel);
+        // A global context without a Store stays without one in its own Channel, even when it is
+        // given a scope whose fields are all undefined
         const newScope =
             !scope && sameChannel
                 ? { store: this._store, market: this._market, salesChannel: this._salesChannel }
-                : RequestContext.scopeOf(channel, scope, false);
+                : RequestContext.scopeOf(channel, scope, sameChannel && this._isGlobal && !this._store);
         return Object.assign(Object.create(Object.getPrototypeOf(this)), this, {
             _channel: channel,
             _store: newScope.store,

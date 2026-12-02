@@ -442,6 +442,20 @@ describe('RequestContext scope', () => {
             ).toBe(true);
         });
 
+        it('of a global context without a Store keeps no Store for an all-undefined scope', () => {
+            const ctx = globalCtx();
+            expect(ctx.store).toBeUndefined();
+            const copy = ctx.copy(defaultChannel(), {
+                store: undefined,
+                market: undefined,
+                salesChannel: undefined,
+            });
+            expect(copy.isGlobal).toBe(true);
+            expect(copy.store).toBeUndefined();
+            expect(copy.market).toBeUndefined();
+            expect(copy.salesChannel).toBeUndefined();
+        });
+
         it('with another Channel and no scope builds the scope from the Channel', () => {
             const ctx = createCtx(mirror('1'));
             const copy = ctx.copy(channel('2', LanguageCode.de));
@@ -566,6 +580,24 @@ describe('RequestContext scope', () => {
             expect(ctx.storeId).toBe('2');
             expect(ctx.marketId).toBe('2');
             expect(ctx.salesChannelId).toBe('2');
+        });
+
+        it('keeps a global context without a Store without one for an all-undefined scope', () => {
+            const ctx = new MutableRequestContext({
+                apiType: 'admin',
+                channel: defaultChannel(),
+                isGlobal: true,
+                isAuthorized: true,
+                authorizedAsOwnerOnly: false,
+            });
+            ctx.setChannel(ctx.channel, {
+                store: ctx.store,
+                market: ctx.market,
+                salesChannel: ctx.salesChannel,
+            });
+            expect(ctx.isGlobal).toBe(true);
+            expect(ctx.store).toBeUndefined();
+            expect(ctx.salesChannel).toBeUndefined();
         });
 
         it('is global for another Channel only if that is the default Channel', () => {
