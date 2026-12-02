@@ -447,7 +447,10 @@ export class ChannelService {
      * Returns the number of Stores. It is read for every context which names no Store (the
      * single-Store rule, see {@link RequestContextService}), so it is cached per process like the
      * Channel count. The cache is cleared whenever a Store is created or deleted, which while
-     * Channel still exists happens only when a Channel is created or deleted.
+     * Channel still exists happens only when a Channel is created or deleted, and after the startup
+     * check, which runs after the migrations and may repair the mirror. Another process (a worker,
+     * or another server instance) sees a new count when its own cache expires, after
+     * `entityOptions.channelCacheTtl`.
      *
      * Part of the v4 Channel redesign.
      *
@@ -457,6 +460,18 @@ export class ChannelService {
         return this.cached(ctx, this.storeCountCache, 'count', repository =>
             repository.manager.getRepository(Store).count(),
         );
+    }
+
+    /**
+     * Clears the cached Channels, Store mirrors and Store count, after Stores were written outside
+     * this service, as the startup check does when it repairs the mirror.
+     *
+     * Part of the v4 Channel redesign.
+     *
+     * @internal
+     */
+    clearStoreCaches() {
+        this.clearCache();
     }
 
     findAll(

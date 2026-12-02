@@ -35,6 +35,7 @@ import { compareIdsForLockOrder } from '../utils/stock-lock-order';
 export class RequestContextService {
     /** The deprecated default-Channel fallbacks which have been logged, so each is logged once. */
     private loggedFallbacks = new Set<'create' | 'request'>();
+    private loggedGlobalWithoutStore = false;
 
     /** @internal */
     constructor(
@@ -79,7 +80,9 @@ export class RequestContextService {
      * pass the Channel of the Store the work is for, or pass `isGlobal: true` for work on global
      * data. A context created with `isGlobal: true` has no Store, Market or SalesChannel when there
      * are several Stores, so `ctx.storeId` throws, and its language defaults to the
-     * `defaultLanguageCode` of the config.
+     * `defaultLanguageCode` of the config. So adding a second Store changes such a context: code
+     * which read its `storeId` with one Store throws once there are two. The first such context is
+     * logged, once.
      *
      * While Channel still exists, a global context is in the default Channel, so `isGlobal: true`
      * with any other Channel throws. `isGlobal: true` with the default Channel itself gives a
@@ -378,12 +381,25 @@ export class RequestContextService {
             const storeCount = await this.channelService.getStoreCount(ctx);
             if (1 < storeCount) {
                 if (explicitlyGlobal) {
+                    this.logGlobalWithoutStore();
                     return {};
                 }
                 this.logDefaultChannelFallback(source);
             }
         }
         return this.getStoreMirror(channel, ctx);
+    }
+
+    private logGlobalWithoutStore() {
+        if (this.loggedGlobalWithoutStore) {
+            return;
+        }
+        this.loggedGlobalWithoutStore = true;
+        Logger.info(
+            'A context created with isGlobal: true has no Store, because there are several Stores, so its ' +
+                'storeId, marketId and salesChannelId throw. With a single Store it had that Store. Pass a ' +
+                'channelOrToken for work in one Store. This is logged once.',
+        );
     }
 
     private logDefaultChannelFallback(source: 'create' | 'request') {

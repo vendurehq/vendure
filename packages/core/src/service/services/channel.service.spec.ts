@@ -360,6 +360,15 @@ describe('ChannelService cache', () => {
             expect(countQueries()).toHaveLength(2);
         });
 
+        it('counts again after clearStoreCaches(), as after the startup check repairs the mirror', async () => {
+            await service.getStoreCount();
+            committed.push(new Channel({ id: 4, code: 'fourth', token: 'fourth-token' }));
+            service.clearStoreCaches();
+
+            expect(await service.getStoreCount()).toBe(4);
+            expect(countQueries()).toHaveLength(2);
+        });
+
         it('counts again when a ChannelEvent is published', async () => {
             await service.getStoreCount();
             committed.push(new Channel({ id: 4, code: 'fourth', token: 'fourth-token' }));

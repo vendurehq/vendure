@@ -130,6 +130,8 @@ export class InitializerService {
         } finally {
             await queryRunner.release();
         }
+        // The check may have written Stores, and a migration before it may have too
+        this.channelService.clearStoreCaches();
     }
 
     /**

@@ -519,6 +519,17 @@ describe('RequestContextService', () => {
         });
 
         describe('with several Stores', () => {
+            it('create() with isGlobal has no Store, and says so once', async () => {
+                const info = vi.spyOn(Logger, 'info').mockImplementation(() => undefined);
+                const { service } = createService(fullMirror(), 2);
+                const ctx = await service.create({ apiType: 'admin', isGlobal: true });
+                await service.create({ apiType: 'admin', isGlobal: true });
+                expect(ctx.store).toBeUndefined();
+                expect(info).toHaveBeenCalledTimes(1);
+                expect(info.mock.calls[0][0]).toContain('channelOrToken');
+                expect(warn).not.toHaveBeenCalled();
+            });
+
             it('create() without a Channel falls back to the default Channel and logs it once', async () => {
                 const { service } = createService(fullMirror(), 2);
                 const first = await service.create({ apiType: 'admin' });
