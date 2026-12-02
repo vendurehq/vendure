@@ -373,6 +373,21 @@ function decideChannelId(read: ReadContext, name: Node): ChannelReadDecision {
             `${Hints.storeId} or ${Hints.marketId}`,
         );
     }
+    if (/\bdefaultChannel\b|getDefaultChannel|DEFAULT_CHANNEL_CODE/.test(read.statementText.slice(0, 400))) {
+        return flag(
+            'global',
+            'Compares with the default channel, which v4 removes: the global scope replaces it',
+            Hints.isGlobal,
+        );
+    }
+    const callName = lastName(read.calleeText);
+    if (QUERY_BUILDER_WHERE.has(callName) || QUERY_BUILDER_JOIN.test(callName)) {
+        return flag(
+            'unknown',
+            'Query builder condition on a channel join, in a query whose entity is not visible here',
+            `${Hints.storeId} if the joined entity is StoreAware`,
+        );
+    }
     if (
         /\.channels\b|channels:/.test(read.statementText.slice(0, 400)) ||
         /idsAreEqual/.test(read.calleeText)

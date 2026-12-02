@@ -562,6 +562,28 @@ connection.findOneInChannel(ctx, StockLevel, 1, ctx.channelId);
         expect(flagged).toBe(1);
     });
 
+    it('flags default channel comparisons and detached query builder conditions', () => {
+        const { text, flagged } = transform(`
+declare const defaultChannel: { id: number };
+declare const qb: { andWhere(condition: string, params: unknown): void };
+if (idsAreEqual(defaultChannel.id, ctx.channelId)) {
+    qb.andWhere('channel.id = :channelId', { channelId: ctx.channelId });
+}
+`);
+        expect(flagged).toBe(2);
+        expect(text).toContain(
+            todo(
+                'Compares with the default channel, which v4 removes: the global scope replaces it. Likely ctx.isGlobal.',
+            ) + '\nif (idsAreEqual',
+        );
+        expect(text).toContain(
+            todo(
+                'Query builder condition on a channel join, in a query whose entity is not visible here. ' +
+                    'Likely ctx.storeId if the joined entity is StoreAware.',
+            ) + '\n    qb.andWhere',
+        );
+    });
+
     it('does not call a read a membership test because of another ctx.channel read', () => {
         const { text, flagged } = transform(`
 const pair = { id: ctx.channelId, code: ctx.channel.code };
