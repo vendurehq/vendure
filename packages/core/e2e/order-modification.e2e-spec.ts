@@ -3874,6 +3874,50 @@ describe('Order modification', () => {
             });
         });
 
+        // #890 — after a quantity drop, a percentage order discount is that percentage of what is left
+        describe('a 10% order discount after a quantity drop', () => {
+            async function dropToOneUnit(freezePromotions?: boolean) {
+                const order = await createDiscountedOrderInModifyingState();
+                const { order: before } = await adminClient.query(getOrderWithModificationsDocument, {
+                    id: order.id,
+                });
+                const lineBefore = before!.lines[0];
+                const discountBefore = lineBefore.linePriceWithTax - lineBefore.proratedLinePriceWithTax;
+                // 10% of the two units
+                expect(Math.abs(discountBefore - lineBefore.linePriceWithTax * 0.1)).toBeLessThanOrEqual(1);
+
+                const { modifyOrder } = await modify(
+                    order.id,
+                    {
+                        adjustOrderLines: [{ orderLineId: lineBefore.id, quantity: 1 }],
+                        refunds: [{ paymentId: order.payments![0].id }],
+                    },
+                    freezePromotions,
+                );
+                orderWithModificationsGuard.assertSuccess(modifyOrder);
+
+                const line = modifyOrder.lines[0];
+                expect(line.quantity).toBe(1);
+                // 10% of the remaining unit, which is half the discount of the two units
+                const discount = line.linePriceWithTax - line.proratedLinePriceWithTax;
+                expect(Math.abs(discount - line.linePriceWithTax * 0.1)).toBeLessThanOrEqual(1);
+                expect(Math.abs(discount - discountBefore / 2)).toBeLessThanOrEqual(1);
+                // The refund is the removed unit at its discounted price
+                const refund = modifyOrder.payments![0].refunds[0].total;
+                expect(refund).toBe(before!.totalWithTax - modifyOrder.totalWithTax);
+                expect(refund).toBe(lineBefore.proratedLinePriceWithTax - line.proratedLinePriceWithTax);
+                expect(modifyOrder.totalWithTax).toBe(getOrderPaymentsTotalWithRefunds(modifyOrder));
+            }
+
+            it('is re-applied to the remaining unit by default', async () => {
+                await dropToOneUnit();
+            });
+
+            it('is scaled to the remaining unit with freezePromotions: true', async () => {
+                await dropToOneUnit(true);
+            });
+        });
+
         it('caps a frozen shipping discount at a cheaper shipping rate', async () => {
             const freeShippingPromoId = await createPromotion('Free shipping', [
                 { code: freeShipping.code, arguments: [] },
