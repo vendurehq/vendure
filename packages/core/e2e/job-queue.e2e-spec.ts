@@ -182,13 +182,23 @@ describe('JobQueue', () => {
             const response = await adminClient.fetch(restControllerUrl);
             const result = JSON.parse(await response.text());
 
-            expect(result.channelId).toBeDefined();
+            // The default Channel, the first row of the test database
+            expect(result.channelId).toBe(1);
             expect(result.storeId).toBe(result.channelId);
             expect(result.marketId).toBe(result.channelId);
             expect(result.salesChannelId).toBe(result.channelId);
             expect(result.storeCode).toBe('__default_channel__');
             expect(result.isGlobal).toBe(false);
             expect(result.languageCode).toBe('en');
+            // RequestContextService.deserialize() loads the full rows, which the job data leaves out
+            expect(result.poolCode).toBe('default');
+            expect(result.salesChannelToken).toBe(result.defaultChannelToken);
+            // The job data carries the pool id; a context from before the scope fields has none
+            if (route === 'ctx') {
+                expect(result.serializedPoolId).toBeDefined();
+            } else {
+                expect(result.serializedPoolId).toBeUndefined();
+            }
         });
     }
 

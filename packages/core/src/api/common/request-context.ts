@@ -38,11 +38,86 @@ export type SerializedRequestContext = {
      * none of them, and `deserialize()` then derives the scope from `_channel`. `_isGlobal` is
      * always written, so it marks the new shape.
      */
-    _store?: JsonCompatible<Store>;
-    _market?: JsonCompatible<Market>;
-    _salesChannel?: JsonCompatible<SalesChannel>;
+    _store?: SerializedStore;
+    _market?: SerializedMarket;
+    _salesChannel?: SerializedSalesChannel;
     _isGlobal?: boolean;
 };
+
+/**
+ * The columns of the Store, Market and SalesChannel which a serialized {@link RequestContext}
+ * carries: the ids and the scalar settings a worker reads. Custom fields, relations and the
+ * SalesChannel token are left out, because job data is readable over the Admin API.
+ * `RequestContextService.deserialize()` loads the full rows again.
+ */
+const SERIALIZED_SCOPE_COLUMNS = {
+    store: [
+        'id',
+        'code',
+        'poolId',
+        'defaultLanguageCode',
+        'globalCatalog',
+        'trackInventory',
+        'outOfStockThreshold',
+    ],
+    market: [
+        'id',
+        'storeId',
+        'code',
+        'currencyCode',
+        'defaultLanguageCode',
+        'availableLanguageCodes',
+        'pricesIncludeTax',
+        'taxCountryCode',
+        'defaultTaxZoneId',
+        'defaultShippingZoneId',
+    ],
+    salesChannel: ['id', 'storeId', 'code', 'defaultMarketId', 'assortment'],
+} as const satisfies {
+    store: ReadonlyArray<keyof Store>;
+    market: ReadonlyArray<keyof Market>;
+    salesChannel: ReadonlyArray<keyof SalesChannel>;
+};
+
+/**
+ * @description
+ * The Store columns in a {@link SerializedRequestContext}.
+ *
+ * @docsCategory request
+ * @since 4.0.0
+ */
+export type SerializedStore = JsonCompatible<Pick<Store, (typeof SERIALIZED_SCOPE_COLUMNS.store)[number]>>;
+
+/**
+ * @description
+ * The Market columns in a {@link SerializedRequestContext}.
+ *
+ * @docsCategory request
+ * @since 4.0.0
+ */
+export type SerializedMarket = JsonCompatible<Pick<Market, (typeof SERIALIZED_SCOPE_COLUMNS.market)[number]>>;
+
+/**
+ * @description
+ * The SalesChannel columns in a {@link SerializedRequestContext}.
+ *
+ * @docsCategory request
+ * @since 4.0.0
+ */
+export type SerializedSalesChannel = JsonCompatible<
+    Pick<SalesChannel, (typeof SERIALIZED_SCOPE_COLUMNS.salesChannel)[number]>
+>;
+
+function pickColumns<T extends object>(entity: T | undefined, columns: readonly string[]): any {
+    if (!entity) {
+        return undefined;
+    }
+    const result: Record<string, unknown> = {};
+    for (const column of columns) {
+        result[column] = (entity as Record<string, unknown>)[column];
+    }
+    return result;
+}
 
 /**
  * @description
@@ -280,25 +355,6 @@ export class RequestContext {
     }
 
     /**
-     * @description
-     * Creates an "empty" RequestContext object. This is only intended to be used
-     * when a service method must be called outside the normal request-response
-     * cycle, e.g. when programmatically populating data. Usually a better alternative
-     * is to use the {@link RequestContextService} `create()` method, which allows more control
-     * over the resulting RequestContext object.
-     *
-     * The `apiType` of `admin` is a placeholder, not a statement about a caller. A session created
-     * from such a context records the Shop API, see `SessionService.createNewAuthenticatedSession()`.
-     */
-    /**
-     * The language of a context which was not given one. A Store context reads its Store's default
-     * language. A global context should be given the default language of the config, which
-     * {@link RequestContextService} does; this class has no access to the config.
-     *
-     * While Channel still exists, a context without a Store falls back to the Channel's default
-     * language. Under the Channel mirror the two are the same.
-     */
-    /**
      * The given scope, or, when none of its fields is set, the scope built from the Channel's
      * columns. So a context built by hand from a Channel, as in tests and some plugins, has the
      * same Store, Market and SalesChannel ids as one from {@link RequestContextService}. A global
@@ -318,6 +374,14 @@ export class RequestContext {
         return storeMirrorFromChannel(channel);
     }
 
+    /**
+     * The language of a context which was not given one. A Store context reads its Store's default
+     * language. A global context should be given the default language of the config, which
+     * {@link RequestContextService} does; this class has no access to the config.
+     *
+     * While Channel still exists, a context without a Store falls back to the Channel's default
+     * language. Under the Channel mirror the two are the same.
+     */
     private static defaultLanguageCode(
         channel: Channel | undefined,
         store: Store | undefined,
@@ -326,6 +390,17 @@ export class RequestContext {
         return ((!isGlobal && store?.defaultLanguageCode) || channel?.defaultLanguageCode) as LanguageCode;
     }
 
+    /**
+     * @description
+     * Creates an "empty" RequestContext object. This is only intended to be used
+     * when a service method must be called outside the normal request-response
+     * cycle, e.g. when programmatically populating data. Usually a better alternative
+     * is to use the {@link RequestContextService} `create()` method, which allows more control
+     * over the resulting RequestContext object.
+     *
+     * The `apiType` of `admin` is a placeholder, not a statement about a caller. A session created
+     * from such a context records the Shop API, see `SessionService.createNewAuthenticatedSession()`.
+     */
     static empty(): RequestContext {
         return new RequestContext({
             apiType: 'admin',
@@ -339,6 +414,10 @@ export class RequestContext {
      * @description
      * Creates a new RequestContext object from a serialized object created by the
      * `serialize()` method.
+     *
+     * The Store, Market and SalesChannel are rebuilt from the serialized ids and scalar columns
+     * only, without custom fields, relations or the SalesChannel token, and the pool has only its
+     * id. Use `RequestContextService.deserialize()` to get the full rows.
      */
     static deserialize(ctxObject: SerializedRequestContext): RequestContext {
         return new RequestContext(RequestContext.deserializedOptions(ctxObject));
@@ -392,9 +471,10 @@ export class RequestContext {
         if (!hasScope) {
             return {};
         }
+        // Only the serialized columns: RequestContextService.deserialize() loads the full rows.
         const store = ctxObject._store && new Store(ctxObject._store);
-        if (store?.pool) {
-            store.pool = new CustomerPool(store.pool);
+        if (store?.poolId != null) {
+            store.pool = new CustomerPool({ id: store.poolId });
         }
         return {
             store,
@@ -508,9 +588,10 @@ export class RequestContext {
         const serializableThis = {
             _apiType: this._apiType,
             _channel: this._channel,
-            _store: this._store,
-            _market: this._market,
-            _salesChannel: this._salesChannel,
+            // Ids and scalar settings only, see SERIALIZED_SCOPE_COLUMNS
+            _store: pickColumns(this._store, SERIALIZED_SCOPE_COLUMNS.store),
+            _market: pickColumns(this._market, SERIALIZED_SCOPE_COLUMNS.market),
+            _salesChannel: pickColumns(this._salesChannel, SERIALIZED_SCOPE_COLUMNS.salesChannel),
             _isGlobal: this._isGlobal,
             _languageCode: this._languageCode,
             _acceptedLanguageCodes: this._acceptedLanguageCodes,
@@ -654,7 +735,9 @@ export class RequestContext {
     /**
      * @description
      * The id of {@link RequestContext.store}. Throws an error if the context has no Store, as
-     * Store-scoped work in a global context does.
+     * Store-scoped work in a global context does.     *
+     * Like `channelId`, it is `undefined` when the context's Channel has no id, as in
+     * {@link RequestContext.empty}, even though the type is `ID`.
      *
      * @since 4.0.0
      */
@@ -675,7 +758,9 @@ export class RequestContext {
 
     /**
      * @description
-     * The id of {@link RequestContext.market}. Throws an error if the context has no Market.
+     * The id of {@link RequestContext.market}. Throws an error if the context has no Market.     *
+     * Like `channelId`, it is `undefined` when the context's Channel has no id, as in
+     * {@link RequestContext.empty}, even though the type is `ID`.
      *
      * @since 4.0.0
      */
@@ -697,7 +782,9 @@ export class RequestContext {
     /**
      * @description
      * The id of {@link RequestContext.salesChannel}. Throws an error if the context has no
-     * SalesChannel.
+     * SalesChannel.     *
+     * Like `channelId`, it is `undefined` when the context's Channel has no id, as in
+     * {@link RequestContext.empty}, even though the type is `ID`.
      *
      * @since 4.0.0
      */

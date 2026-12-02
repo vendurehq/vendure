@@ -6,8 +6,12 @@ import { GraphQLResolveInfo } from 'graphql';
 import ms from 'ms';
 
 import { ApiType, getApiType } from '../../../api/common/get-api-type';
-import { RequestContext, RequestContextScope } from '../../../api/common/request-context';
-import { UserInputError } from '../../../common/error/errors';
+import {
+    RequestContext,
+    RequestContextScope,
+    SerializedRequestContext,
+} from '../../../api/common/request-context';
+import { InternalServerError, UserInputError } from '../../../common/error/errors';
 import { parseAcceptLanguage } from '../../../common/parse-accept-language';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
@@ -106,9 +110,7 @@ export class RequestContextService {
                 activeOrderId,
             };
         }
-        const scope: RequestContextScope = isGlobal
-            ? {}
-            : await this.channelService.getStoreMirror(undefined, channel.id);
+        const scope: RequestContextScope = isGlobal ? {} : await this.getStoreMirror(channel);
         return new RequestContext({
             req,
             apiType,
@@ -138,7 +140,7 @@ export class RequestContextService {
     ): Promise<RequestContext> {
         const channelToken = this.getChannelToken(req);
         const channel = await this.channelService.getChannelFromToken(channelToken);
-        const scope = await this.channelService.getStoreMirror(undefined, channel.id);
+        const scope = await this.getStoreMirror(channel);
         const apiType = getApiType(info);
 
         const hasOwnerPermission = !!requiredPermissions && requiredPermissions.includes(Permission.Owner);
@@ -161,6 +163,48 @@ export class RequestContextService {
             authorizedAsOwnerOnly,
             translationFn,
         });
+    }
+
+    /**
+     * @description
+     * Rebuilds a RequestContext from a serialized object created by `RequestContext.serialize()`,
+     * for example in a job queue worker, with the full Store, Market and SalesChannel rows. The
+     * serialized object holds only their ids and scalar columns, which is all that
+     * `RequestContext.deserialize()` gives. The rows come from the same per-process cache as a
+     * request's, so this queries the database at most once per Channel and cache period.
+     *
+     * A context serialized before v4.0 gets the rows of its Channel's mirror. A global context
+     * gets no scope.
+     *
+     * @since 4.0.0
+     */
+    async deserialize(serialized: SerializedRequestContext): Promise<RequestContext> {
+        const ctx = RequestContext.deserialize(serialized);
+        const scopeId = ctx.store?.id ?? ctx.channel?.id;
+        if (ctx.isGlobal || scopeId == null) {
+            return ctx;
+        }
+        const scope = await this.channelService.getStoreMirror(ctx, scopeId);
+        // A missing mirror keeps the serialized columns: the job still runs with the ids it had
+        return scope.store ? ctx.copy(ctx.channel, scope) : ctx;
+    }
+
+    /**
+     * The mirror of a Channel which is in the database. A Channel with an id but no mirror is a
+     * data error, which a fallback would hide.
+     */
+    private async getStoreMirror(channel: Channel): Promise<RequestContextScope> {
+        if (channel.id == null) {
+            return {};
+        }
+        const scope = await this.channelService.getStoreMirror(undefined, channel.id);
+        if (!scope.store || !scope.market || !scope.salesChannel) {
+            throw new InternalServerError('error.store-mirror-not-found', {
+                channelCode: channel.code,
+                channelId: String(channel.id),
+            });
+        }
+        return scope;
     }
 
     private getChannelToken(req: Request<any, any, any, { [key: string]: any }>): string {

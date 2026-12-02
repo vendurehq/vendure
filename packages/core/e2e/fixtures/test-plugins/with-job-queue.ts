@@ -54,7 +54,12 @@ class TestController implements OnModuleInit {
             name: 'test-ctx',
             process: async job => {
                 const ctx = RequestContext.deserialize(job.data.ctx);
+                const fullCtx = await this.requestContextService.deserialize(job.data.ctx);
                 return {
+                    serializedPoolId: ctx.pool?.id,
+                    poolCode: fullCtx.pool?.code,
+                    salesChannelToken: fullCtx.salesChannel?.token,
+                    defaultChannelToken: fullCtx.channel.token,
                     channelId: ctx.channelId,
                     storeId: ctx.storeId,
                     marketId: ctx.marketId,

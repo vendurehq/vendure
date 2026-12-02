@@ -240,6 +240,75 @@ describe('RequestContext scope', () => {
                     expect(result.isGlobal).toBe(true);
                 });
 
+                // Job data is readable over the Admin API (GHSA-32jm-mf7r-7qw5)
+                it('serializes only the ids and scalar columns of the scope', () => {
+                    const scope = mirror('1');
+                    Object.assign(scope.store, {
+                        globalCatalog: 'ALL',
+                        trackInventory: true,
+                        outOfStockThreshold: 0,
+                    });
+                    Object.assign(scope.market, {
+                        defaultLanguageCode: LanguageCode.en,
+                        availableLanguageCodes: [LanguageCode.en],
+                        pricesIncludeTax: true,
+                        taxCountryCode: 'DE',
+                        defaultShippingZoneId: zone.id,
+                    });
+                    Object.assign(scope.salesChannel, { defaultMarketId: '1', assortment: 'ALL_EXCEPT' });
+                    (scope.store as any).customFields = { secret: 'store-secret' };
+                    (scope.market as any).customFields = { secret: 'market-secret' };
+                    scope.market.defaultTaxZone = zone;
+                    scope.market.defaultTaxZoneId = zone.id;
+                    (scope.salesChannel as any).customFields = { secret: 'sc-secret' };
+                    const serialized = createCtx(scope).serialize();
+                    const json = JSON.stringify(serialized);
+                    const scopeJson = JSON.stringify([
+                        serialized._store,
+                        serialized._market,
+                        serialized._salesChannel,
+                    ]);
+
+                    expect(scopeJson).not.toContain('secret');
+                    expect(scopeJson).not.toContain('token-1');
+                    expect(Object.keys(serialized._store ?? {}).sort()).toEqual([
+                        'code',
+                        'defaultLanguageCode',
+                        'globalCatalog',
+                        'id',
+                        'outOfStockThreshold',
+                        'poolId',
+                        'trackInventory',
+                    ]);
+                    expect(Object.keys(serialized._market ?? {}).sort()).toEqual([
+                        'availableLanguageCodes',
+                        'code',
+                        'currencyCode',
+                        'defaultLanguageCode',
+                        'defaultShippingZoneId',
+                        'defaultTaxZoneId',
+                        'id',
+                        'pricesIncludeTax',
+                        'storeId',
+                        'taxCountryCode',
+                    ]);
+                    expect(Object.keys(serialized._salesChannel ?? {}).sort()).toEqual([
+                        'assortment',
+                        'code',
+                        'defaultMarketId',
+                        'id',
+                        'storeId',
+                    ]);
+
+                    const result = deserialize(JSON.parse(json));
+                    expect(result.market?.defaultTaxZoneId).toBe('Z1');
+                    expect(result.market?.defaultTaxZone).toBeUndefined();
+                    expect(result.salesChannel?.token).toBeUndefined();
+                    // The pool has its id only
+                    expect(result.pool).toBeInstanceOf(CustomerPool);
+                    expect(result.pool?.code).toBeUndefined();
+                });
+
                 it('keeps a context without a scope without one', () => {
                     const serialized = createCtx({ isGlobal: true }).serialize();
                     expect(serialized._store).toBeUndefined();
@@ -254,7 +323,9 @@ describe('RequestContext scope', () => {
                 // A job enqueued before the scope fields existed
                 it('derives the scope from the Channel of a context serialized without it', () => {
                     const serialized = JSON.parse(JSON.stringify(createCtx().serialize()));
-                    delete serialized._isGlobal;
+                    for (const key of ['_store', '_market', '_salesChannel', '_isGlobal']) {
+                        delete serialized[key];
+                    }
 
                     const result = deserialize(serialized);
                     expect(result.isGlobal).toBe(false);
