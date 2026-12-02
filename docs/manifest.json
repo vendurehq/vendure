@@ -313,7 +313,7 @@
               "title": "Breaking API Changes",
               "slug": "breaking-api-changes",
               "file": "docs/guides/developer-guide/migrating-from-v3/breaking-api-changes.mdx",
-              "lastModified": "2026-11-26T15:03:29+01:00"
+              "lastModified": "2026-12-02T10:26:38+01:00"
             },
             {
               "title": "Storefront Migration",
@@ -484,7 +484,7 @@
           "title": "Digital Products",
           "slug": "digital-products",
           "file": "docs/guides/how-to/digital-products/index.mdx",
-          "lastModified": "2026-02-12T16:47:03+01:00"
+          "lastModified": "2026-12-02T10:26:38+01:00"
         },
         {
           "title": "GitHub OAuth Authentication",
@@ -3862,7 +3862,7 @@
                   "title": "ShippingLineAssignmentStrategy",
                   "slug": "shipping-line-assignment-strategy",
                   "file": "docs/reference/typescript-api/shipping/shipping-line-assignment-strategy.mdx",
-                  "lastModified": "2026-01-28T14:49:21+01:00"
+                  "lastModified": "2026-12-02T10:26:38+01:00"
                 },
                 {
                   "title": "ShippingOptions",
