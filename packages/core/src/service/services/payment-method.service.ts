@@ -65,7 +65,7 @@ export class PaymentMethodService {
         relations: RelationPaths<PaymentMethod> = [],
     ): Promise<PaginatedList<PaymentMethod>> {
         return this.listQueryBuilder
-            .build(PaymentMethod, options, { ctx, relations, channelId: ctx.channelId })
+            .build(PaymentMethod, options, { ctx, relations, channelId: ctx.storeId })
             .getManyAndCount()
             .then(([methods, totalItems]) => {
                 const items = methods.map(m => this.translator.translate(m, ctx));
@@ -82,7 +82,7 @@ export class PaymentMethodService {
         relations: RelationPaths<PaymentMethod> = [],
     ): Promise<PaymentMethod | undefined> {
         return this.connection
-            .findOneInChannel(ctx, PaymentMethod, paymentMethodId, ctx.channelId, {
+            .findOneInChannel(ctx, PaymentMethod, paymentMethodId, ctx.storeId, {
                 relations,
             })
             .then(paymentMethod => {
@@ -119,7 +119,7 @@ export class PaymentMethodService {
         // provides the previously-stored (encrypted) handler/checker values, which are needed to
         // preserve `secret` args that were not re-entered by the caller.
         const existing = await this.connection.getEntityOrThrow(ctx, PaymentMethod, input.id, {
-            channelId: ctx.channelId,
+            channelId: ctx.storeId,
         });
         const updatedPaymentMethod = await this.translatableSaver.update({
             ctx,
@@ -175,7 +175,7 @@ export class PaymentMethodService {
     ): Promise<DeletionResponse> {
         const paymentMethod = await this.connection.getEntityOrThrow(ctx, PaymentMethod, paymentMethodId, {
             relations: ['channels'],
-            channelId: ctx.channelId,
+            channelId: ctx.storeId,
         });
         // TODO(v4-channels P3-7): the hard delete from the default Channel goes with its assignment rows when payment methods are Store-owned
         const defaultChannel = await this.channelService.getDefaultChannel(ctx);
@@ -208,6 +208,8 @@ export class PaymentMethodService {
         } else {
             // If not deleting from the default channel, we will not actually delete,
             // but will remove from the current channel
+            // TODO(v4-channels): Membership test against a channels relation: is the entity StoreAware, in
+            //   the CustomerPool, or something else? Likely ctx.storeId for a StoreAware entity.
             paymentMethod.channels = paymentMethod.channels.filter(c => !idsAreEqual(c.id, ctx.channelId));
             await this.connection.getRepository(ctx, PaymentMethod).save(paymentMethod);
             await this.eventBus.publish(
@@ -235,7 +237,7 @@ export class PaymentMethodService {
             ctx,
             PaymentMethod,
             input.paymentMethodIds,
-            ctx.channelId,
+            ctx.storeId,
             {},
         );
         for (const paymentMethod of paymentMethods) {
@@ -248,7 +250,7 @@ export class PaymentMethodService {
                 ctx,
                 PaymentMethod,
                 paymentMethods.map(method => method.id),
-                ctx.channelId,
+                ctx.storeId,
                 {},
             )
             .then(methods => methods.map(method => this.translator.translate(method, ctx)));
@@ -274,7 +276,7 @@ export class PaymentMethodService {
             ctx,
             PaymentMethod,
             input.paymentMethodIds,
-            ctx.channelId,
+            ctx.storeId,
             {},
         );
         for (const paymentMethod of paymentMethods) {
@@ -287,7 +289,7 @@ export class PaymentMethodService {
                 ctx,
                 PaymentMethod,
                 paymentMethods.map(method => method.id),
-                ctx.channelId,
+                ctx.storeId,
                 {},
             )
             .then(methods => methods.map(method => this.translator.translate(method, ctx)));
@@ -305,7 +307,7 @@ export class PaymentMethodService {
 
     async getEligiblePaymentMethods(ctx: RequestContext, order: Order): Promise<PaymentMethodQuote[]> {
         // `channels` is loaded in full: an eligibility checker may read it, e.g. in a multi-vendor setup.
-        const paymentMethods = await this.connection.findInChannel(ctx, PaymentMethod, ctx.channelId, {
+        const paymentMethods = await this.connection.findInChannel(ctx, PaymentMethod, ctx.storeId, {
             where: { enabled: true },
             relations: { channels: true },
         });
@@ -352,7 +354,7 @@ export class PaymentMethodService {
             .createQueryBuilder('method')
             .leftJoin('method.channels', 'channel')
             .where('method.code = :code', { code: method })
-            .andWhere('channel.id = :channelId', { channelId: ctx.channelId })
+            .andWhere('channel.id = :channelId', { channelId: ctx.storeId })
             .andWhere('method.enabled IS true')
             .getOne();
         if (!paymentMethod) {
@@ -367,7 +369,7 @@ export class PaymentMethodService {
 
     async getActivePaymentMethods(ctx: RequestContext): Promise<PaymentMethod[]> {
         const paymentMethods = await this.connection.getRepository(ctx, PaymentMethod).find({
-            where: { enabled: true, channels: { id: ctx.channelId } },
+            where: { enabled: true, channels: { id: ctx.storeId } },
             relations: { channels: true, customFields: true },
         });
         return paymentMethods.map(p => this.translator.translate(p, ctx));

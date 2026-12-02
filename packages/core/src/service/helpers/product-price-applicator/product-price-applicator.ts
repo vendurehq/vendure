@@ -84,6 +84,8 @@ export class ProductPriceApplicator {
         if (!channelPrice && throwIfNoPriceFound) {
             throw new InternalServerError('error.no-price-found-for-channel', {
                 variantId: variant.id,
+                // TODO(v4-channels): ctx.channel.code used as a key or label: the Store and the SalesChannel
+                //   each have their own code. Likely ctx.store.code.
                 channel: ctx.channel.code,
             });
         }
@@ -93,7 +95,8 @@ export class ProductPriceApplicator {
         );
         const activeTaxZone = await this.requestCache.get(
             ctx,
-            CacheKey.ActiveTaxZone_PPA(ctx.channelId, order?.id),
+            CacheKey.ActiveTaxZone_PPA(ctx.marketId, order?.id),
+            // TODO(v4-channels): phase 3, Market/Store argument
             () => taxZoneStrategy.determineTaxZone(ctx, zones, ctx.channel, order),
         );
         if (!activeTaxZone) {
@@ -103,6 +106,7 @@ export class ProductPriceApplicator {
         const countryCode = await resolveTaxCountryCode(
             taxZoneStrategy,
             ctx,
+            // TODO(v4-channels): phase 3, Market/Store argument
             ctx.channel,
             activeTaxZone,
             order,
@@ -155,9 +159,12 @@ export class ProductPriceApplicator {
      */
     private async ensureChannelPricesLoaded(ctx: RequestContext, variant: ProductVariant): Promise<void> {
         const loaded = variant.productVariantPrices ?? [];
+        // TODO(v4-channels): Membership test against a channels relation: is the entity StoreAware, in the
+        //   CustomerPool, or something else? Likely ctx.storeId for a StoreAware entity.
         if (loaded.some(price => idsAreEqual(price.channelId, ctx.channelId))) {
             return;
         }
+        // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
         const channelPrices = await this.getChannelPriceLoader(ctx, ctx.channelId).load(variant.id);
         // Keep the rows of other Channels: the search indexer prices one variant object in every
         // Channel of its Product in turn.

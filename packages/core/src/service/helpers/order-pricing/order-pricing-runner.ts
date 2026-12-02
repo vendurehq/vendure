@@ -420,8 +420,9 @@ export function orderPricingFingerprint(
         taxCountryCode: order.taxCountryCode ?? null,
         orderCurrencyCode: order.currencyCode ?? null,
         orderCustomFields: order.customFields,
+        // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
         channelId: String(ctx.channelId),
-        pricesIncludeTax: ctx.channel?.pricesIncludeTax ?? null,
+        pricesIncludeTax: ctx.market?.pricesIncludeTax ?? null,
         currencyCode: ctx.currencyCode,
         reason: run.reason,
         options: run.options,

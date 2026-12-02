@@ -90,12 +90,14 @@ export class OrderCalculator {
         const zones = await this.zoneService.getAllWithMembers(ctx);
         const zone = await this.requestContextCache.get(
             ctx,
-            CacheKey.ActiveTaxZone(ctx.channelId, order.id),
+            CacheKey.ActiveTaxZone(ctx.marketId, order.id),
+            // TODO(v4-channels): phase 3, Market/Store argument
             () => taxZoneStrategy.determineTaxZone(ctx, zones, ctx.channel, order),
         );
         if (!zone) {
             throw new InternalServerError('error.no-active-tax-zone');
         }
+        // TODO(v4-channels): phase 3, Market/Store argument
         const countryCode = await resolveTaxCountryCode(taxZoneStrategy, ctx, ctx.channel, zone, order);
         return { zone, countryCode };
     }
@@ -158,6 +160,7 @@ export class OrderCalculator {
         }
         const includedRate = await this.taxRateService.findIncludedTaxRate(
             ctx,
+            // TODO(v4-channels): phase 3, Market/Store argument
             ctx.channel,
             line.taxCategoryId,
         );

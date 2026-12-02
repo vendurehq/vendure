@@ -740,8 +740,8 @@ export class OrderModifier {
 
         if (input.updateShippingAddress || input.updateBillingAddress) {
             // The lines added above were priced with the tax Zone of the old addresses
-            this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx.channelId, order.id), undefined);
-            this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx.channelId, order.id), undefined);
+            this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx.marketId, order.id), undefined);
+            this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx.marketId, order.id), undefined);
         }
 
         if (input.couponCodes) {
@@ -957,7 +957,7 @@ export class OrderModifier {
                     order,
                     adjustments: [],
                     listPrice: 0,
-                    listPriceIncludesTax: ctx.channel.pricesIncludeTax,
+                    listPriceIncludesTax: ctx.market?.pricesIncludeTax,
                     taxLines: [],
                 });
                 if (order.shippingLines) {
@@ -1173,7 +1173,7 @@ export class OrderModifier {
             ctx,
             ProductVariant,
             productVariantId,
-            ctx.channelId,
+            ctx.storeId,
             {
                 relations: ['product', 'taxCategory'],
                 loadEagerRelations: false,

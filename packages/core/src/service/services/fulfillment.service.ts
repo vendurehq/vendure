@@ -206,6 +206,9 @@ export class FulfillmentService {
             const ownedByActiveChannel =
                 0 < orders.length &&
                 orders.every(order =>
+                    // TODO(v4-channels): Membership test against a channels relation: is the entity
+                    //   StoreAware, in the CustomerPool, or something else? Likely ctx.storeId for a
+                    //   StoreAware entity.
                     order.channels.some(channel => idsAreEqual(channel.id, txCtx.channelId)),
                 );
             if (!ownedByActiveChannel) {

@@ -154,6 +154,8 @@ export async function getOrdersFromLines(
             continue;
         }
         const order = line.order;
+        // TODO(v4-channels): Membership test against a channels relation: is the entity StoreAware, in the
+        //   CustomerPool, or something else? Likely ctx.storeId for a StoreAware entity.
         if (!order.channels.some(channel => idsAreEqual(channel.id, ctx.channelId))) {
             // Name the line, not the Order: the caller supplied the line id, and naming the Order
             // would confirm that an Order with that id exists in another Channel.
@@ -187,7 +189,7 @@ export async function assertOrderIsInChannel(
         .createQueryBuilder('order')
         .innerJoin('order.channels', 'channel')
         .where('order.id = :orderId', { orderId })
-        .andWhere('channel.id = :channelId', { channelId: ctx.channelId })
+        .andWhere('channel.id = :channelId', { channelId: ctx.storeId })
         .getExists();
     if (!orderIsInChannel) {
         throw new EntityNotFoundError(childEntityName, childEntityId);

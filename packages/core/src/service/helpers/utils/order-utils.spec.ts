@@ -159,7 +159,7 @@ const CHANNEL_A_ID = 2;
 const CHANNEL_B_ID = 3;
 
 function contextForChannel(channelId: ID): RequestContext {
-    return { channelId } as RequestContext;
+    return { channelId, storeId: channelId } as unknown as RequestContext;
 }
 
 /**
@@ -210,13 +210,7 @@ describe('assertOrderIsInChannel()', () => {
 
     it('constrains the query by both the Order id and the active Channel id', async () => {
         const { connection, params } = connectionReturning(true);
-        await assertOrderIsInChannel(
-            contextForChannel(DEFAULT_CHANNEL_ID),
-            connection,
-            10,
-            'Fulfillment',
-            5,
-        );
+        await assertOrderIsInChannel(contextForChannel(DEFAULT_CHANNEL_ID), connection, 10, 'Fulfillment', 5);
         expect(params).toEqual({ orderId: 10, channelId: DEFAULT_CHANNEL_ID });
     });
 
@@ -225,13 +219,7 @@ describe('assertOrderIsInChannel()', () => {
         for (const entityName of ['Payment', 'Refund', 'Fulfillment', 'OrderHistoryEntry']) {
             let error: any;
             try {
-                await assertOrderIsInChannel(
-                    contextForChannel(CHANNEL_A_ID),
-                    connection,
-                    10,
-                    entityName,
-                    99,
-                );
+                await assertOrderIsInChannel(contextForChannel(CHANNEL_A_ID), connection, 10, entityName, 99);
             } catch (e) {
                 error = e;
             }
