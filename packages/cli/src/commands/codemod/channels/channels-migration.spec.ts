@@ -40,7 +40,18 @@ export declare class ProductVariantPrice extends VendureEntity { channelId: ID }
 export declare class Order extends VendureEntity { channels: Channel[] }
 export declare class Customer extends VendureEntity { channels: Channel[] }
 export declare class Role extends VendureEntity { channels: Channel[] }
-export interface Repository<T> { find(options?: any): Promise<T[]>; findOne(options?: any): Promise<T | null> }
+export interface SelectQueryBuilder<T> {
+    leftJoin(property: string, alias: string): SelectQueryBuilder<T>;
+    where(condition: string, params?: any): SelectQueryBuilder<T>;
+    andWhere(condition: string, params?: any): SelectQueryBuilder<T>;
+    getMany(): Promise<T[]>;
+}
+export interface Repository<T> {
+    find(options?: any): Promise<T[]>;
+    findOne(options?: any): Promise<T | null>;
+    findOneBy(where: any): Promise<T | null>;
+    createQueryBuilder(alias: string): SelectQueryBuilder<T>;
+}
 export declare class TransactionalConnection {
     getRepository<T>(ctx: RequestContext, entity: new (...args: any[]) => T): Repository<T>;
     getEntityOrThrow<T>(ctx: RequestContext, entity: new (...args: any[]) => T, id: ID, options?: { channelId?: ID }): Promise<T>;
@@ -297,6 +308,71 @@ connection.findOneInChannel(mutable, Product, 1, mutable.channelId);
         expect(text).toContain('connection.findOneInChannel(mutable, Product, 1, mutable.storeId);');
     });
 
+    // Review finding 2: callee names are matched exactly, not by substring
+    it('does not rewrite calls that only contain a known name', () => {
+        const { text, rewritten, flagged } = transform(`
+declare function assignTaxZoneToChannel(channelId: unknown): void;
+declare function rebuild(entity: unknown, options: unknown): void;
+declare const otherBuilder: { build(entity: unknown, options: unknown): void };
+declare function determineTaxZoneLater(channel: unknown): void;
+assignTaxZoneToChannel(ctx.channelId);
+rebuild(Product, { channelId: ctx.channelId });
+otherBuilder.build(Product, { channelId: ctx.channelId });
+determineTaxZoneLater(ctx.channel);
+`);
+        expect(rewritten).toBe(0);
+        expect(flagged).toBe(4);
+        expect(text).toContain('\nassignTaxZoneToChannel(ctx.channelId);');
+        expect(text).toContain('\nrebuild(Product, { channelId: ctx.channelId });');
+        expect(text).toContain('\notherBuilder.build(Product, { channelId: ctx.channelId });');
+        expect(text).toContain('\ndetermineTaxZoneLater(ctx.channel);');
+    });
+
+    // Review finding 3: only filters on the queried entity itself are rewritten
+    it('rewrites root filters in find options and query builders', () => {
+        const { text, rewritten, flagged } = transform(`
+async function load() {
+    await connection.getRepository(ctx, Product).findOneBy({ channels: { id: ctx.channelId } });
+    await connection.getRepository(ctx, Order).findOne({ where: { id: 1, channels: { id: ctx.channelId } } });
+    await connection
+        .getRepository(ctx, Product)
+        .createQueryBuilder('product')
+        .leftJoin('product.channels', 'channel')
+        .where('channel.id = :channelId', { channelId: ctx.channelId })
+        .getMany();
+}
+`);
+        expect(rewritten).toBe(3);
+        expect(flagged).toBe(0);
+        expect(text.match(/ctx\.storeId/g)).toHaveLength(3);
+    });
+
+    it('flags filters on joined relations and other query builder conditions', () => {
+        const { text, rewritten, flagged } = transform(`
+async function load() {
+    await connection.getRepository(ctx, Order).find({ where: { customer: { channels: { id: ctx.channelId } } } });
+    await connection.getRepository(ctx, Order).find({ where: { id: ctx.channelId } });
+    await connection
+        .getRepository(ctx, Order)
+        .createQueryBuilder('order')
+        .leftJoin('order.customer', 'customer')
+        .leftJoin('customer.channels', 'channel')
+        .where('channel.id = :channelId', { channelId: ctx.channelId })
+        .getMany();
+    await connection.findOneInChannel(ctx, Product, 1, ctx.channelId === 1 ? 2 : 3);
+}
+`);
+        expect(rewritten).toBe(0);
+        expect(flagged).toBe(4);
+        expect(text).toContain(
+            todo(
+                'Query on Order, but the channel filter may be on a joined relation or a query builder condition. ' +
+                    'Likely ctx.storeId if the filter is on the Order itself.',
+            ),
+        );
+        expect(text).not.toContain('ctx.storeId,');
+    });
+
     it('flags pool, price and permission entities', () => {
         const { text, rewritten, flagged } = transform(`
 async function load() {
@@ -455,11 +531,9 @@ class Tenant extends MutableRequestContext {
         expect(text).not.toContain(FLAG_PREFIX);
     });
 
-    it('flags destructuring and writes', () => {
+    it('flags destructuring', () => {
         const { text, flagged } = transform(`
 const { channelId, languageCode } = ctx;
-declare const mutable: any;
-(ctx as any).channel = mutable;
 `);
         expect(flagged).toBe(1);
         expect(text).toContain(
@@ -468,6 +542,44 @@ declare const mutable: any;
                     'the code needs (ctx.storeId, ctx.marketId, ctx.salesChannelId).',
             ),
         );
+    });
+
+    // Review finding 1: a write must not be rewritten to `ctx.market?.x = ...`, which does not compile
+    it('flags writes instead of rewriting them', () => {
+        const { text, rewritten, flagged } = transform(`
+declare const mutable: RequestContext;
+declare const channel: any;
+mutable.channel = channel;
+ctx.channel.pricesIncludeTax = true;
+ctx.channel!.outOfStockThreshold += 1;
+ctx.channel.outOfStockThreshold++;
+--ctx.channel.outOfStockThreshold;
+delete ctx.channel.customFields.flag;
+const read = ctx.channel.pricesIncludeTax;
+`);
+        expect(rewritten).toBe(1);
+        expect(flagged).toBe(6);
+        const writeFlag = (target: string) =>
+            todo(
+                `Writes ${target}: the channel's fields move to the Store and the Market, which are optional on the ` +
+                    'RequestContext, so decide by hand where the write belongs.',
+            );
+        expect(text).toContain(writeFlag('mutable.channel') + '\nmutable.channel = channel;');
+        expect(text).toContain(
+            writeFlag('ctx.channel.pricesIncludeTax') + '\nctx.channel.pricesIncludeTax = true;',
+        );
+        expect(text).toContain(
+            writeFlag('ctx.channel!.outOfStockThreshold') + '\nctx.channel!.outOfStockThreshold += 1;',
+        );
+        expect(text).toContain(
+            writeFlag('ctx.channel.outOfStockThreshold') + '\nctx.channel.outOfStockThreshold++;',
+        );
+        expect(text).toContain('\n--ctx.channel.outOfStockThreshold;');
+        expect(text).toContain(
+            writeFlag('ctx.channel.customFields.flag') + '\ndelete ctx.channel.customFields.flag;',
+        );
+        expect(text).toContain('const read = ctx.market?.pricesIncludeTax;');
+        expect(text).not.toContain('ctx.market?.pricesIncludeTax =');
     });
 
     it('puts one comment per message above a line with several reads', () => {

@@ -25,7 +25,7 @@ export interface ChannelRead {
 }
 
 export interface ChannelsTransformResult {
-    /** Reads rewritten to a Store, Market or SalesChannel accessor */
+    /** Reads rewritten to a Store or Market accessor */
     rewritten: number;
     /** Reads left as they are and marked for review */
     flagged: number;
@@ -86,7 +86,8 @@ export async function channelsMigration(targetPath?: string) {
     let rewritten = 0;
     let flagged = 0;
     let comments = 0;
-    let filesChanged = 0;
+    let filesRewritten = 0;
+    let filesFlagged = 0;
     for (const sourceFile of sourceFiles) {
         const filePath = sourceFile.getFilePath();
         try {
@@ -94,8 +95,13 @@ export async function channelsMigration(targetPath?: string) {
             rewritten += result.rewritten;
             flagged += result.flagged;
             comments += result.comments;
+            if (result.rewritten > 0) {
+                filesRewritten++;
+            }
+            if (result.flagged > 0) {
+                filesFlagged++;
+            }
             if (result.rewritten + result.comments > 0) {
-                filesChanged++;
                 log.info(`Updated: ${filePath} (${result.rewritten} rewritten, ${result.comments} flagged)`);
             }
         } catch (e: unknown) {
@@ -115,9 +121,12 @@ export async function channelsMigration(targetPath?: string) {
     const saveSpinner = spinner();
     saveSpinner.start('Saving changes...');
     await project.save();
-    saveSpinner.stop(`Done! ${rewritten} reads rewritten across ${filesChanged} files`);
+    saveSpinner.stop(`Done! ${rewritten} reads rewritten across ${filesRewritten} files`);
     if (flagged > 0) {
-        log.warn(`${flagged} reads need a manual update. Search for "TODO(v4-channels)" to find them.`);
+        log.warn(
+            `${flagged} reads in ${filesFlagged} files need a manual update. ` +
+                'Search for "TODO(v4-channels)" to find them.',
+        );
     }
 }
 
@@ -139,10 +148,13 @@ export function transformSourceFile(sourceFile: SourceFile): ChannelsTransformRe
             reads.push({ line, property, action: 'skip', detail: 'RequestContext implementation' });
             continue;
         }
-        if (isWrite(access)) {
+        const written = getWrittenTarget(access);
+        if (written) {
             flags.push({
                 position: access.getStart(),
-                message: `Assigns ctx.${property}, which v4 removes.`,
+                message:
+                    `Writes ${written}: the channel's fields move to the Store and the Market, ` +
+                    'which are optional on the RequestContext, so decide by hand where the write belongs.',
             });
             reads.push({ line, property, action: 'flag', intent: 'unknown', detail: 'write' });
             continue;
@@ -240,13 +252,54 @@ function findChannelDestructuring(sourceFile: SourceFile) {
     });
 }
 
-function isWrite(access: PropertyAccessExpression): boolean {
-    const parent = access.getParent();
-    return (
-        Node.isBinaryExpression(parent) &&
-        parent.getLeft() === access &&
-        parent.getOperatorToken().getKind() === SyntaxKind.EqualsToken
-    );
+const ASSIGNMENT_OPERATORS = new Set([
+    SyntaxKind.EqualsToken,
+    SyntaxKind.PlusEqualsToken,
+    SyntaxKind.MinusEqualsToken,
+    SyntaxKind.AsteriskEqualsToken,
+    SyntaxKind.AsteriskAsteriskEqualsToken,
+    SyntaxKind.SlashEqualsToken,
+    SyntaxKind.PercentEqualsToken,
+    SyntaxKind.LessThanLessThanEqualsToken,
+    SyntaxKind.GreaterThanGreaterThanEqualsToken,
+    SyntaxKind.GreaterThanGreaterThanGreaterThanEqualsToken,
+    SyntaxKind.AmpersandEqualsToken,
+    SyntaxKind.BarEqualsToken,
+    SyntaxKind.CaretEqualsToken,
+    SyntaxKind.AmpersandAmpersandEqualsToken,
+    SyntaxKind.BarBarEqualsToken,
+    SyntaxKind.QuestionQuestionEqualsToken,
+]);
+
+/**
+ * Returns the written expression, such as `ctx.channel.pricesIncludeTax`, when the read or the
+ * field chain it starts is the target of an assignment, a compound assignment, `++`/`--` or
+ * `delete`. A rewrite to `ctx.market?.x = ...` would not compile, and where the value belongs
+ * needs a decision.
+ */
+function getWrittenTarget(access: PropertyAccessExpression): string | undefined {
+    // Climb the field chain: ctx.channel, ctx.channel.x, ctx.channel!.x.y
+    let target: Node = access;
+    for (
+        let next = target.getParent();
+        next &&
+        ((Node.isPropertyAccessExpression(next) && next.getExpression() === target) ||
+            (Node.isElementAccessExpression(next) && next.getExpression() === target) ||
+            Node.isNonNullExpression(next) ||
+            Node.isParenthesizedExpression(next));
+        next = target.getParent()
+    ) {
+        target = next;
+    }
+    const parent = target.getParent();
+    const isWrite =
+        (Node.isBinaryExpression(parent) &&
+            parent.getLeft() === target &&
+            ASSIGNMENT_OPERATORS.has(parent.getOperatorToken().getKind())) ||
+        ((Node.isPrefixUnaryExpression(parent) || Node.isPostfixUnaryExpression(parent)) &&
+            [SyntaxKind.PlusPlusToken, SyntaxKind.MinusMinusToken].includes(parent.getOperatorToken())) ||
+        Node.isDeleteExpression(parent);
+    return isWrite ? target.getText() : undefined;
 }
 
 function applyEdits(text: string, edits: TextEdit[]): string {
