@@ -9,26 +9,15 @@ import {
 import { roundMoney } from '../../../common/round-money';
 import { idsAreEqual } from '../../../common/utils';
 import {
+    CancelledOrderLine,
     OrderLinePriceResult,
     OrderPriceResult,
     ShippingLinePriceResult,
 } from '../../../config/order/order-pricing-strategy';
-import { CancellationLine } from '../../../entity/order-line-reference/cancellation-line.entity';
 import { Order } from '../../../entity/order/order.entity';
+import { CancellationLine } from '../../../entity/order-line-reference/cancellation-line.entity';
 
 import { OrderPriceSnapshot } from './order-price-snapshot';
-
-/**
- * @description
- * The units of one line that a cancellation removes.
- *
- * @docsCategory orders
- * @since 4.0.0
- */
-export interface CancelledOrderLine {
-    orderLineId: ID;
-    quantity: number;
-}
 
 /**
  * @description

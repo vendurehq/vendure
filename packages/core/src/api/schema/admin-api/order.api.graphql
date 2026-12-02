@@ -384,6 +384,19 @@ type CancelActiveOrderError implements ErrorResult {
     orderState: String!
 }
 
+"""
+Returned if a cancellation would raise the Order's totalWithTax or the value of one of its
+OrderLines, for example when an OrderPricingStrategy prices the remaining units at a worse
+price break. Nothing is cancelled. Use an Order modification instead.
+"""
+type CancellationWouldIncreaseTotalError implements ErrorResult {
+    errorCode: ErrorCode!
+    message: String!
+    part: String!
+    before: Money!
+    after: Money!
+}
+
 "Returned if an attempting to refund a Payment against OrderLines from a different Order"
 type PaymentOrderMismatchError implements ErrorResult {
     errorCode: ErrorCode!
@@ -547,6 +560,7 @@ union CancelOrderResult =
     | MultipleOrderError
     | CancelActiveOrderError
     | OrderStateTransitionError
+    | CancellationWouldIncreaseTotalError
 union RefundOrderResult =
     | Refund
     | QuantityTooGreatError

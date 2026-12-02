@@ -109,6 +109,18 @@ export interface OrderPricingInput {
     fingerprint: string;
 }
 
+/**
+ * @description
+ * The units of one line that a cancellation removes.
+ *
+ * @docsCategory orders
+ * @since 4.0.0
+ */
+export interface CancelledOrderLine {
+    orderLineId: ID;
+    quantity: number;
+}
+
 export interface OrderLinePriceResult {
     orderLineId: ID;
     linePrice: number;
@@ -218,4 +230,29 @@ export interface OrderPriceResult {
  */
 export interface OrderPricingStrategy extends InjectableStrategy {
     priceOrder(ctx: RequestContext, input: OrderPricingInput): Promise<OrderPriceResult>;
+
+    /**
+     * @description
+     * Optional. Prices a cancellation of a placed order, for example for tax caps, a maximum tax
+     * per document, refunds priced by a tax engine or an ERP's credit memo. It gets the stored
+     * parts of the order (`previous`) and the cancelled units, and returns the parts of the
+     * remaining order. Vendure stores the difference of each cancelled line as the value of the
+     * cancellation.
+     *
+     * Vendure checks the result as it checks a pricing run, and returns a
+     * `CancellationWouldIncreaseTotalError` when it raises the order's `totalWithTax` or the value
+     * of any line. Within one request, a cancellation is priced once. A thrown error leaves the
+     * order untouched.
+     *
+     * Without this method, Vendure keeps the paid value of each unit, with cumulative rounding, and
+     * calls nothing external. `priceOrder` is never called for a cancellation.
+     *
+     * `order` is a copy of the order with the quantities before the cancellation.
+     */
+    priceCancellation?(
+        ctx: RequestContext,
+        order: Order,
+        cancelledLines: CancelledOrderLine[],
+        previous: OrderPriceResult,
+    ): Promise<OrderPriceResult>;
 }

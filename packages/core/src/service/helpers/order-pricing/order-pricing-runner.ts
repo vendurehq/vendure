@@ -5,6 +5,7 @@ import { createHash } from 'crypto';
 import { RequestContext } from '../../../api/common/request-context';
 import { ConfigService } from '../../../config/config.service';
 import {
+    CancelledOrderLine,
     OrderPriceResult,
     OrderPricingOptions,
     OrderPricingReason,
@@ -13,6 +14,15 @@ import {
 import { Order } from '../../../entity/order/order.entity';
 import { Promotion } from '../../../entity/promotion/promotion.entity';
 
+import {
+    cancellationIncrease,
+    CancellationValue,
+    cancellationValues,
+    cancelOrderUnits,
+    readCancellationValue,
+    readStoredPriceResult,
+    STRATEGY_SURCHARGE_SOURCE,
+} from './order-cancellation';
 import {
     assembleOrderPriceSnapshot,
     OrderPriceSnapshot,
@@ -146,6 +156,170 @@ export class OrderPricingRunner {
         storeOrderPriceSnapshot(order, runResult.workingCopy, runResult.snapshot);
         return runResult;
     }
+
+    /**
+     * @description
+     * Prices a cancellation from the stored snapshot, without a pricing run: with the strategy's
+     * `priceCancellation` when it has one, otherwise with {@link cancelOrderUnits}. Throws an
+     * {@link OrderPricingValidationError} when the result breaks an invariant, and returns the
+     * `increase` when it would raise a total. Nothing is written to the Order.
+     *
+     * The Order needs its `lines` with their `cancellationLines`, `shippingLines`, `surcharges` and
+     * `promotions`. Within one request, the same cancellation of the same stored snapshot is priced
+     * once.
+     */
+    async priceCancellation(
+        ctx: RequestContext,
+        order: Order,
+        run: OrderCancellationRun,
+        strategy: OrderPricingStrategy = this.configService.orderOptions.orderPricingStrategy,
+    ): Promise<OrderCancellationPricing> {
+        const cache =
+            strategy === this.configService.orderOptions.orderPricingStrategy && order.id != null
+                ? requestCancellationCache(ctx)
+                : undefined;
+        if (!cache) {
+            return priceOrderCancellation(ctx, order, run, strategy);
+        }
+        const key = cancellationCacheKey(order, run);
+        let pricing = cache.get(key);
+        if (!pricing) {
+            pricing = priceOrderCancellation(ctx, order, run, strategy);
+            cache.set(key, pricing);
+            pricing.catch(() => cache.delete(key));
+        }
+        return copyCancellationPricing(await pricing);
+    }
+}
+
+/**
+ * @description
+ * A cancellation to price: the cancelled units, and whether the shipping is cancelled too.
+ */
+export interface OrderCancellationRun {
+    cancelled: CancelledOrderLine[];
+    cancelShipping: boolean;
+}
+
+/**
+ * @description
+ * A priced cancellation: the snapshots before and after it, and the value of each cancelled line.
+ * Or, when it would raise a total, the part it raises.
+ */
+export type OrderCancellationPricing =
+    | { previous: OrderPriceSnapshot; snapshot: OrderPriceSnapshot; values: CancellationValue[] }
+    | { increase: { part: string; before: number; after: number } };
+
+async function priceOrderCancellation(
+    ctx: RequestContext,
+    order: Order,
+    run: OrderCancellationRun,
+    strategy: OrderPricingStrategy,
+): Promise<OrderCancellationPricing> {
+    const lines = order.lines ?? [];
+    const stored = readStoredPriceResult(order);
+    const next = strategy.priceCancellation
+        ? await strategy.priceCancellation(
+              ctx,
+              createPricingWorkingCopy(order),
+              run.cancelled.map(c => ({ ...c })),
+              structuredClonePriceResult(stored),
+          )
+        : cancelOrderUnits(stored, {
+              quantities: new Map(lines.map(line => [String(line.id), line.quantity])),
+              cancelled: run.cancelled,
+              previousCancellations: lines.flatMap(line =>
+                  (line.cancellationLines ?? [])
+                      .map(readCancellationValue)
+                      .filter((value): value is CancellationValue => value != null),
+              ),
+              linesWithoutRecordedCancellations: lines
+                  .filter(line => (line.cancellationLines ?? []).some(row => !readCancellationValue(row)))
+                  .map(line => line.id),
+              cancelShipping: run.cancelShipping,
+              strategySurchargeIds: (order.surcharges ?? [])
+                  .filter(surcharge => surcharge.source === STRATEGY_SURCHARGE_SOURCE)
+                  .map(surcharge => surcharge.id),
+          });
+    const previous = assembleOrderPriceSnapshot(stored);
+    const snapshot = assembleOrderPriceSnapshot(next);
+    const violations = validateOrderPriceSnapshot(snapshot);
+    if (violations.length) {
+        throw new OrderPricingValidationError(violations);
+    }
+    const increase = cancellationIncrease(previous, snapshot);
+    if (increase) {
+        return { increase };
+    }
+    return { previous, snapshot, values: cancellationValues(previous, snapshot, run.cancelled) };
+}
+
+function structuredClonePriceResult(result: OrderPriceResult): OrderPriceResult {
+    const { promotions, ...parts } = result;
+    return { ...structuredClone(parts), promotions: [...promotions] };
+}
+
+function copyCancellationPricing(pricing: OrderCancellationPricing): OrderCancellationPricing {
+    if ('increase' in pricing) {
+        return { increase: { ...pricing.increase } };
+    }
+    const copySnapshot = ({ promotions, ...parts }: OrderPriceSnapshot): OrderPriceSnapshot => ({
+        ...structuredClone(parts),
+        promotions: [...promotions],
+    });
+    return {
+        previous: copySnapshot(pricing.previous),
+        snapshot: copySnapshot(pricing.snapshot),
+        values: structuredClone(pricing.values),
+    };
+}
+
+const cancellationCaches = new WeakMap<object, Map<string, Promise<OrderCancellationPricing>>>();
+
+/**
+ * The priced cancellations of the current request, held on the underlying request like the
+ * pricing cache. A failed pricing is removed, so a retry prices again.
+ */
+function requestCancellationCache(
+    ctx: RequestContext,
+): Map<string, Promise<OrderCancellationPricing>> | undefined {
+    const req = ctx.req as object | undefined;
+    if (!req) {
+        return undefined;
+    }
+    let cache = cancellationCaches.get(req);
+    if (!cache) {
+        cache = new Map();
+        cancellationCaches.set(req, cache);
+    }
+    return cache;
+}
+
+/**
+ * The stored snapshot, the quantities and earlier cancellations of the lines, and the
+ * cancellation itself.
+ */
+function cancellationCacheKey(order: Order, run: OrderCancellationRun): string {
+    const { promotions, ...stored } = readStoredPriceResult(order);
+    return createHash('sha256')
+        .update(
+            JSON.stringify({
+                order: String(order.id),
+                stored,
+                promotions: promotions.map(p => String(p.id)),
+                lines: (order.lines ?? []).map(line => [
+                    String(line.id),
+                    line.quantity,
+                    (line.cancellationLines ?? []).map(row => String(row.id)),
+                ]),
+                surcharges: (order.surcharges ?? []).map(surcharge => surcharge.source ?? null),
+                cancelled: [...run.cancelled]
+                    .map(c => [String(c.orderLineId), c.quantity] as const)
+                    .sort((a, b) => a[0].localeCompare(b[0]) || a[1] - b[1]),
+                cancelShipping: run.cancelShipping,
+            }),
+        )
+        .digest('hex');
 }
 
 /**

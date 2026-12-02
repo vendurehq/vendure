@@ -333,4 +333,124 @@ describe('OrderPricingRunner', () => {
         );
         expect(calls).toBe(2);
     });
+    describe('priceCancellation', () => {
+        function placedOrder() {
+            return new Order({
+                id: 7,
+                lines: [
+                    new OrderLine({
+                        id: 1,
+                        quantity: 3,
+                        linePrice: 300,
+                        linePriceWithTax: 360,
+                        unitPrice: 100,
+                        unitPriceWithTax: 120,
+                        discountedUnitPrice: 100,
+                        discountedUnitPriceWithTax: 120,
+                        proratedUnitPrice: 100,
+                        proratedUnitPriceWithTax: 120,
+                        adjustments: [],
+                        charges: [],
+                        taxLines: [{ description: 'VAT', taxRate: 20, amount: 60 }],
+                        cancellationLines: [],
+                    }),
+                ],
+                shippingLines: [],
+                surcharges: [],
+                promotions: [],
+            });
+        }
+        const cancelOne = { cancelled: [{ orderLineId: 1, quantity: 1 }], cancelShipping: false };
+
+        it('prices from the stored snapshot without calling priceOrder', async () => {
+            reset();
+            const pricing = await runner.priceCancellation(createContext({}), placedOrder(), cancelOne);
+            expect(calls).toBe(0);
+            expect('increase' in pricing).toBe(false);
+            if (!('increase' in pricing)) {
+                expect(pricing.snapshot.totalWithTax).toBe(240);
+                expect(pricing.values).toEqual([
+                    expect.objectContaining({ orderLineId: 1, quantity: 1, price: 100, priceWithTax: 120 }),
+                ]);
+            }
+        });
+
+        it("calls the strategy's priceCancellation once per request for the same cancellation", async () => {
+            let cancellationCalls = 0;
+            const cancellingStrategy: OrderPricingStrategy = {
+                ...strategy,
+                priceCancellation: (_ctx, _order, _cancelledLines, previous) => {
+                    cancellationCalls++;
+                    return Promise.resolve({
+                        ...previous,
+                        lines: previous.lines.map(l => ({
+                            ...l,
+                            linePrice: 200,
+                            linePriceWithTax: 240,
+                            taxLines: [{ description: 'VAT', taxRate: 20, amount: 40 }],
+                        })),
+                    });
+                },
+            };
+            const cancellingRunner = new OrderPricingRunner({
+                orderOptions: { orderPricingStrategy: cancellingStrategy },
+            } as unknown as ConfigService);
+            const ctx = createContext({});
+            const first = await cancellingRunner.priceCancellation(ctx, placedOrder(), cancelOne);
+            const second = await cancellingRunner.priceCancellation(ctx.copy(), placedOrder(), cancelOne);
+            expect(cancellationCalls).toBe(1);
+            expect(second).toEqual(first);
+            await cancellingRunner.priceCancellation(createContext({}), placedOrder(), cancelOne);
+            expect(cancellationCalls).toBe(2);
+        });
+
+        it('returns the increase when the result raises a line, and does not cache a thrown error', async () => {
+            let fail = true;
+            const raisingStrategy: OrderPricingStrategy = {
+                ...strategy,
+                priceCancellation: (_ctx, _order, _cancelledLines, previous) => {
+                    if (fail) {
+                        fail = false;
+                        return Promise.reject(new Error('ERP down'));
+                    }
+                    return Promise.resolve({
+                        ...previous,
+                        lines: previous.lines.map(l => ({
+                            ...l,
+                            linePrice: 400,
+                            linePriceWithTax: 480,
+                            taxLines: [{ description: 'VAT', taxRate: 20, amount: 80 }],
+                        })),
+                    });
+                },
+            };
+            const raisingRunner = new OrderPricingRunner({
+                orderOptions: { orderPricingStrategy: raisingStrategy },
+            } as unknown as ConfigService);
+            const ctx = createContext({});
+            await expect(raisingRunner.priceCancellation(ctx, placedOrder(), cancelOne)).rejects.toThrow(
+                'ERP down',
+            );
+            const pricing = await raisingRunner.priceCancellation(ctx, placedOrder(), cancelOne);
+            expect(pricing).toEqual({ increase: { part: 'Order', before: 360, after: 480 } });
+        });
+
+        it('throws an OrderPricingValidationError when the result breaks an invariant', async () => {
+            const brokenRunner = new OrderPricingRunner({
+                orderOptions: {
+                    orderPricingStrategy: {
+                        ...strategy,
+                        priceCancellation: (_ctx: any, _order: any, _cancelledLines: any, previous: any) =>
+                            Promise.resolve({
+                                ...previous,
+                                lines: previous.lines.map((l: any) => ({ ...l, linePrice: 100.5 })),
+                            }),
+                    },
+                },
+            } as unknown as ConfigService);
+            await expect(
+                brokenRunner.priceCancellation(createContext({}), placedOrder(), cancelOne),
+            ).rejects.toBeInstanceOf(OrderPricingValidationError);
+        });
+    });
 });

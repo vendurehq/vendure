@@ -11,6 +11,7 @@
         "core.buyer-price-quantity-must-be-positive",
         "core.cancel-active-order-error",
         "core.cancel-payment-error",
+        "core.cancellation-would-increase-total-error",
         "core.cannot-assign-legacy-customer-role",
         "core.cannot-delete-default-channel",
         "core.cannot-delete-own-administrator",
