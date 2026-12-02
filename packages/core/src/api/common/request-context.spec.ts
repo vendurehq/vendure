@@ -1,6 +1,7 @@
 import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { resetConfig, setConfig } from '../../config/config-helpers';
 import { CachedSession } from '../../config/session-cache/session-cache-strategy';
 import { Channel } from '../../entity/channel/channel.entity';
 import { Order } from '../../entity/order/order.entity';
@@ -184,6 +185,132 @@ describe('RequestContext', () => {
             expect(asJson).not.toContain('super-secret-token');
             expect(asJson).not.toContain('super-secret-cookie');
             expect(asJson).not.toContain('2d37187e9e8fc47807fe4f58ca');
+        });
+    });
+
+    describe('serialized Channel', () => {
+        beforeAll(async () => {
+            await setConfig({
+                customFields: {
+                    Channel: [
+                        { name: 'brandColor', type: 'string' },
+                        { name: 'shopUrl', type: 'string', readonly: true },
+                        { name: 'erpPassword', type: 'string', internal: true },
+                        { name: 'erpUsername', type: 'string', requiresPermission: ['UpdateSettings'] },
+                        { name: 'logo', type: 'relation', entity: Zone },
+                    ],
+                    Zone: [
+                        { name: 'region', type: 'string' },
+                        { name: 'taxAuthorityKey', type: 'string', internal: true },
+                    ],
+                },
+            });
+        });
+
+        afterAll(() => {
+            resetConfig();
+        });
+
+        function createContextWithCustomFields() {
+            const zone = new Zone({
+                id: '62626',
+                name: 'Europe',
+                customFields: { region: 'EU', taxAuthorityKey: 'zone-secret' },
+                members: [{ id: '1', code: 'DE' }],
+            });
+            const channel = new Channel({
+                id: '995859',
+                code: 'uk-store',
+                token: 'oiajwodij09au3r',
+                description: 'UK',
+                sellerId: '3',
+                defaultLanguageCode: LanguageCode.en,
+                availableLanguageCodes: [LanguageCode.en, LanguageCode.de],
+                defaultCurrencyCode: CurrencyCode.GBP,
+                availableCurrencyCodes: [CurrencyCode.GBP],
+                trackInventory: true,
+                outOfStockThreshold: 2,
+                pricesIncludeTax: true,
+                defaultTaxZone: zone,
+                defaultShippingZone: zone,
+                seller: { id: '3', name: 'Seller' },
+                customFields: {
+                    brandColor: '#ff0000',
+                    shopUrl: 'https://example.com',
+                    erpPassword: 'channel-secret',
+                    erpUsername: 'erp-user',
+                    logo: { id: '7' },
+                    notConfigured: 'stray',
+                },
+            });
+            return new RequestContext({
+                apiType: 'admin',
+                channel,
+                isAuthorized: true,
+                authorizedAsOwnerOnly: false,
+            });
+        }
+
+        it('keeps the columns and default zones a worker reads', () => {
+            const result = RequestContext.deserialize(createContextWithCustomFields().serialize());
+
+            expect(result.channel).toBeInstanceOf(Channel);
+            expect(result.channel).toMatchObject({
+                id: '995859',
+                code: 'uk-store',
+                token: 'oiajwodij09au3r',
+                description: 'UK',
+                sellerId: '3',
+                defaultLanguageCode: LanguageCode.en,
+                availableLanguageCodes: [LanguageCode.en, LanguageCode.de],
+                defaultCurrencyCode: CurrencyCode.GBP,
+                availableCurrencyCodes: [CurrencyCode.GBP],
+                trackInventory: true,
+                outOfStockThreshold: 2,
+                pricesIncludeTax: true,
+            });
+            expect(result.channel.defaultTaxZone).toEqual({
+                id: '62626',
+                name: 'Europe',
+                customFields: { region: 'EU' },
+            });
+            expect(result.channel.defaultShippingZone.id).toBe('62626');
+        });
+
+        it('keeps only the custom fields which are not internal, permission-restricted or relations', () => {
+            const serialized = createContextWithCustomFields().serialize();
+
+            expect(serialized._channel.customFields).toEqual({
+                brandColor: '#ff0000',
+                shopUrl: 'https://example.com',
+            });
+            expect(RequestContext.deserialize(serialized).channel.customFields).toEqual({
+                brandColor: '#ff0000',
+                shopUrl: 'https://example.com',
+            });
+        });
+
+        it('leaves out the restricted values and other relations', () => {
+            const asJson = JSON.stringify(createContextWithCustomFields().serialize());
+
+            expect(asJson).not.toContain('channel-secret');
+            expect(asJson).not.toContain('erp-user');
+            expect(asJson).not.toContain('zone-secret');
+            expect(asJson).not.toContain('stray');
+            expect(asJson).not.toContain('"members"');
+            expect(asJson).not.toContain('"seller"');
+            expect(asJson).not.toContain('"logo"');
+        });
+
+        it('MutableRequestContext round-trips the same Channel', () => {
+            const serialized = createContextWithCustomFields().serialize();
+            const result = MutableRequestContext.deserialize(serialized);
+
+            expect(result.channel.customFields).toEqual({
+                brandColor: '#ff0000',
+                shopUrl: 'https://example.com',
+            });
+            expect(result.channel.defaultTaxZone.id).toBe('62626');
         });
     });
 
@@ -376,7 +503,10 @@ describe('RequestContext', () => {
             ]);
             expect(ctx.userHasAllPermissions([Permission.ReadProduct, Permission.UpdateProduct])).toBe(false);
             expect(
-                ctx.userHasAllPermissions([Permission.ReadProduct, Permission.UpdateProduct], OTHER_CHANNEL_ID),
+                ctx.userHasAllPermissions(
+                    [Permission.ReadProduct, Permission.UpdateProduct],
+                    OTHER_CHANNEL_ID,
+                ),
             ).toBe(true);
         });
 
