@@ -135,8 +135,22 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
                 zoneIds.some(id => idsAreEqual(channel.defaultTaxZone?.id, id)) ||
                 (channel.taxCountryCode != null && countryCodes.includes(channel.taxCountryCode));
             if (targetsChannel) {
-                await this.searchIndexService.reindex(await this.channelContext(ctx, channel));
+                // One Channel which can't be reindexed doesn't stop the others
+                await this.reindexChannel(ctx, channel, 'a TaxRate change');
             }
+        }
+    }
+
+    /** Reindexes the Channel in its own Store, Market and SalesChannel, and logs a failure. */
+    private async reindexChannel(ctx: RequestContext, channel: Channel, reason: string): Promise<void> {
+        try {
+            await this.searchIndexService.reindex(await this.requestContextService.forChannel(ctx, channel));
+        } catch (e) {
+            Logger.error(
+                `Could not reindex Channel "${channel.code}" after ${reason}: ${e instanceof Error ? e.message : String(e)}`,
+                'DefaultSearchPlugin',
+                e instanceof Error ? e.stack : undefined,
+            );
         }
     }
 
@@ -149,11 +163,6 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
         private moduleRef: ModuleRef,
         private requestContextService: RequestContextService,
     ) {}
-
-    /** The context scoped to the given Channel and to its Store, Market and SalesChannel. */
-    private async channelContext(ctx: RequestContext, channel: Channel): Promise<RequestContext> {
-        return this.requestContextService.forChannel(ctx, channel);
-    }
 
     static init(options: DefaultSearchPluginInitOptions): Type<DefaultSearchPlugin> {
         this.options = this.withDefaults(options);
@@ -270,9 +279,7 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
             .ofType(ChannelStockSettingsEvent)
             // See the TaxRateEvent subscription above.
             .pipe(delay(1))
-            .subscribe(async event =>
-                this.searchIndexService.reindex(await this.channelContext(event.ctx, event.channel)),
-            );
+            .subscribe(event => this.reindexChannel(event.ctx, event.channel, 'a stock settings change'));
 
         // The tax country chooses the rate of prices with no shipping country, and the rate that
         // tax-inclusive prices include.
@@ -280,9 +287,7 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
             .ofType(ChannelTaxCountryEvent)
             // See the TaxRateEvent subscription above.
             .pipe(delay(1))
-            .subscribe(async event =>
-                this.searchIndexService.reindex(await this.channelContext(event.ctx, event.channel)),
-            );
+            .subscribe(event => this.reindexChannel(event.ctx, event.channel, 'a tax country change'));
 
         await this.initSearchStrategy();
     }

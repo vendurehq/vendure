@@ -34,6 +34,7 @@ export function createOrderFromLines(simpleLines: SimpleLine[]): Order {
 
 export function createRequestContext(options: { pricesIncludeTax: boolean }): RequestContext {
     const channel = new Channel({
+        id: 1,
         defaultTaxZone: zoneDefault,
         pricesIncludeTax: options.pricesIncludeTax,
     });

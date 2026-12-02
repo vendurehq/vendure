@@ -6,7 +6,11 @@ import { unique } from '@vendure/common/lib/unique';
 import { Observable } from 'rxjs';
 import { Equal, FindManyOptions, FindOptionsWhere, In, IsNull } from 'typeorm';
 
-import { RequestContext, SerializedRequestContext } from '../../../api/common/request-context';
+import {
+    RequestContext,
+    RequestContextScope,
+    SerializedRequestContext,
+} from '../../../api/common/request-context';
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
 import { AsyncQueue } from '../../../common/async-queue';
 import { Translatable, Translation } from '../../../common/types/locale-types';
@@ -265,10 +269,26 @@ export class IndexerController {
 
     /**
      * Switches the context to the Channel and to its Store, Market and SalesChannel. The mirror
-     * lookup is cached per process, so this does not query the database per call.
+     * lookup is cached per process, so this does not query the database per call. A loop over
+     * many rows passes `scopes`, so that each Channel's scope is looked up once.
      */
-    private async setChannel(ctx: MutableRequestContext, channel: Channel) {
-        const { store, market, salesChannel } = await this.requestContextService.forChannel(ctx, channel);
+    private async setChannel(
+        ctx: MutableRequestContext,
+        channel: Channel,
+        scopes?: Map<string, RequestContextScope>,
+    ) {
+        const key = String(channel.id);
+        let scope = scopes?.get(key);
+        if (!scope) {
+            const channelCtx = await this.requestContextService.forChannel(ctx, channel);
+            scope = {
+                store: channelCtx.store,
+                market: channelCtx.market,
+                salesChannel: channelCtx.salesChannel,
+            };
+            scopes?.set(key, scope);
+        }
+        const { store, market, salesChannel } = scope;
         // The index has a row per currency, and the loop over them sets the Channel's default
         // currency to the one of the row. The Market follows, so that `ctx.market.currencyCode`
         // agrees with `ctx.currencyCode`. The cached Market itself is not changed.
@@ -463,6 +483,8 @@ export class IndexerController {
 
         const originalChannel = ctx.channel;
         const originalScope = { store: ctx.store, market: ctx.market, salesChannel: ctx.salesChannel };
+        // The scope of each Channel, looked up once rather than per variant, language and currency
+        const channelScopes = new Map<string, RequestContextScope>();
         for (const variant of variants) {
             ctx.setChannel(originalChannel, originalScope);
             let product = productMap.get(variant.productId);
@@ -496,7 +518,7 @@ export class IndexerController {
 
                     for (const currencyCode of availableCurrencyCodes) {
                         const ch = new Channel({ ...channel, defaultCurrencyCode: currencyCode });
-                        await this.setChannel(ctx, ch);
+                        await this.setChannel(ctx, ch, channelScopes);
                         // Collection slugs are unique per channel, so only record the
                         // collections that belong to the channel of this index row.
                         const channelCollections = variant.collections.filter(c =>

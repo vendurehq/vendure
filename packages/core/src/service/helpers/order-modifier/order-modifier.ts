@@ -84,7 +84,6 @@ import {
 import { TranslatorService } from '../translator/translator.service';
 import { couponCodesMatch } from '../utils/coupon-codes-match';
 import { changesCouponCodes } from '../utils/modify-order-changes';
-import { getOrderChannelContext } from '../utils/order-channel-context';
 import { getOrdersFromLines, orderLinesAreAllCancelled } from '../utils/order-utils';
 import { patchEntity } from '../utils/patch-entity';
 import { saveSurchargePrices } from '../utils/save-surcharge-prices';
@@ -519,13 +518,7 @@ export class OrderModifier {
 
         // Saleable stock is judged in the Order's Channel, not the Administrator's, and the lock is
         // taken in the same Channel so it covers the variants the check treats as tracked.
-        const stockCtx = await getOrderChannelContext(
-            ctx,
-            this.connection,
-            this.channelService,
-            this.requestContextService,
-            order.id,
-        );
+        const stockCtx = await this.requestContextService.forOrder(ctx, order.id);
         await this.lockStockLevelsForModification(stockCtx, order, input);
 
         // The lowered quantities are priced together, against the Order as stored and before any

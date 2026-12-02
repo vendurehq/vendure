@@ -288,6 +288,19 @@ describe('ChannelService cache', () => {
             ]);
         });
 
+        // Only a load's own cache entry is dropped
+        it('keeps a cached mirror when a load inside a transaction finds it incomplete', async () => {
+            // The transaction has removed the rows, which are still committed
+            inTransaction = inTransaction.filter(c => c.id !== 2);
+
+            // A miss inside a transaction fills the cache from the pool in the background
+            expect((await service.getStoreMirror(transactionalContext(), 2)).store).toBeUndefined();
+            await backgroundLoads();
+            const queriesBefore = mirrorQueries().length;
+            expect((await service.getStoreMirror(undefined, 2)).store).toEqual({ id: 2, code: 'second' });
+            expect(mirrorQueries()).toHaveLength(queriesBefore);
+        });
+
         it('uses a cached mirror inside a transaction', async () => {
             await service.getStoreMirror(undefined, 2);
             await service.getStoreMirror(transactionalContext(), 2);

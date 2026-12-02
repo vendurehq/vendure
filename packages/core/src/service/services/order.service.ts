@@ -150,7 +150,6 @@ import {
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { couponCodesMatch } from '../helpers/utils/coupon-codes-match';
 import { isForeignKeyViolationError } from '../helpers/utils/db-errors';
-import { getOrderChannelContext } from '../helpers/utils/order-channel-context';
 import {
     assertOrderIsInChannel,
     getOrdersFromLines,
@@ -1957,13 +1956,7 @@ export class OrderService implements OnApplicationBootstrap {
             const lineInput = input.lines.find(l => idsAreEqual(l.orderLineId, line.id))!;
 
             // Judged in the Order's Channel, not the Channel of the Administrator fulfilling it.
-            const orderCtx = await getOrderChannelContext(
-                ctx,
-                this.connection,
-                this.channelService,
-                this.requestContextService,
-                line.order.id,
-            );
+            const orderCtx = await this.requestContextService.forOrder(ctx, line.order.id);
             const fulfillableStockLevel = await this.productVariantService.getFulfillableStockLevel(
                 orderCtx,
                 line.productVariant,
@@ -2709,13 +2702,7 @@ export class OrderService implements OnApplicationBootstrap {
         if (ctx.channel.code !== DEFAULT_CHANNEL_CODE) {
             return ctx;
         }
-        return getOrderChannelContext(
-            ctx,
-            this.connection,
-            this.channelService,
-            this.requestContextService,
-            orderId,
-        );
+        return this.requestContextService.forOrder(ctx, orderId);
     }
 
     /**

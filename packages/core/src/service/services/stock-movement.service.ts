@@ -15,8 +15,8 @@ import { Logger } from '../../config/logger/vendure-logger';
 import { ShippingCalculator } from '../../config/shipping-method/shipping-calculator';
 import { ShippingEligibilityChecker } from '../../config/shipping-method/shipping-eligibility-checker';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
+import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { ShippingMethod } from '../../entity/shipping-method/shipping-method.entity';
 import { StockLevel } from '../../entity/stock-level/stock-level.entity';
@@ -31,7 +31,6 @@ import { StockMovementEvent } from '../../event-bus/events/stock-movement-event'
 import { StockShortfall, StockShortfallEvent } from '../../event-bus/events/stock-shortfall-event';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
-import { getOrderChannelContext } from '../helpers/utils/order-channel-context';
 import { OrderLineStockLedger } from '../helpers/utils/order-line-stock-ledger';
 
 import { ChannelService } from './channel.service';
@@ -697,13 +696,7 @@ export class StockMovementService {
         const key = String(orderId);
         let orderCtx = cache.get(key);
         if (!orderCtx) {
-            orderCtx = await getOrderChannelContext(
-                ctx,
-                this.connection,
-                this.channelService,
-                this.requestContextService,
-                orderId,
-            );
+            orderCtx = await this.requestContextService.forOrder(ctx, orderId);
             cache.set(key, orderCtx);
         }
         return orderCtx;

@@ -186,6 +186,10 @@ export class LocalTrustService implements OnApplicationBootstrap, OnApplicationS
             req,
             apiType: 'admin',
             channel: base.channel,
+            // The full Store, Market and SalesChannel which create() loaded
+            store: base.store,
+            market: base.market,
+            salesChannel: base.salesChannel,
             session: base.session,
             languageCode: getLanguageCodeFromQuery(req),
             isAuthorized: true,

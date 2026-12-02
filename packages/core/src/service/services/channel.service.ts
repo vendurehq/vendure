@@ -424,19 +424,19 @@ export class ChannelService {
                 const salesChannel = await manager
                     .getRepository(SalesChannel)
                     .findOne({ where: { id: channelId } });
-                if (!store || !market || !salesChannel) {
-                    // Never cached: the rows may be written by a transaction which has not
-                    // committed yet, and a cached miss would hide them until the TTL runs out.
-                    // The entry was stored before this load resolved, so it can be dropped here.
-                    this.storeMirrorCache.delete(String(channelId));
-                }
                 return {
                     store: store ?? undefined,
                     market: market ?? undefined,
                     salesChannel: salesChannel ?? undefined,
                 };
             },
-            { maxSize: TOKEN_CACHE_SIZE },
+            {
+                maxSize: TOKEN_CACHE_SIZE,
+                // An incomplete mirror is never cached: its rows may be written by a transaction
+                // which has not committed yet, and a cached miss would hide them until the TTL
+                // runs out.
+                isCacheable: scope => !!(scope.store && scope.market && scope.salesChannel),
+            },
         );
     }
 
@@ -827,9 +827,14 @@ export class ChannelService {
         cache: Map<string, CacheEntry<T>>,
         key: string,
         load: (repository: Repository<Channel>) => Promise<T>,
-        options: { maxSize?: number; missCache?: Map<string, CacheEntry<T>> } = {},
+        options: {
+            maxSize?: number;
+            missCache?: Map<string, CacheEntry<T>>;
+            /** A loaded value for which this returns false is not kept in the cache. */
+            isCacheable?: (value: T) => boolean;
+        } = {},
     ): Promise<T> {
-        const { maxSize = Infinity, missCache } = options;
+        const { maxSize = Infinity, missCache, isCacheable } = options;
         const now = Date.now();
         const transactionManager: EntityManager | undefined = ctx && (ctx as any)[TRANSACTION_MANAGER_KEY];
         if (transactionManager) {
@@ -846,7 +851,7 @@ export class ChannelService {
             if (!cachedMiss || now >= cachedMiss.expires) {
                 // Fill the shared cache in the background, so that callers which only ever run
                 // inside a transaction do not query the database on every call
-                void this.fill(cache, key, load, now, maxSize, missCache);
+                void this.fill(cache, key, load, now, maxSize, missCache, isCacheable);
             }
             return load(transactionManager.getRepository(Channel));
         }
@@ -854,7 +859,7 @@ export class ChannelService {
         if (hit && now < hit.expires) {
             return hit.value;
         }
-        return this.fill(cache, key, load, now, maxSize, missCache);
+        return this.fill(cache, key, load, now, maxSize, missCache, isCacheable);
     }
 
     private fill<T>(
@@ -864,6 +869,7 @@ export class ChannelService {
         now: number,
         maxSize: number,
         missCache?: Map<string, CacheEntry<T>>,
+        isCacheable?: (value: T) => boolean,
     ): Promise<T> {
         cache.delete(key);
         missCache?.delete(key);
@@ -875,6 +881,11 @@ export class ChannelService {
         entry.value.then(
             result => {
                 entry.resolved = true;
+                // Only this load's own entry is dropped, never one a later load has stored
+                if (isCacheable && !isCacheable(result) && cache.get(key) === entry) {
+                    cache.delete(key);
+                    return;
+                }
                 if (missCache && result == null && cache.get(key) === entry) {
                     cache.delete(key);
                     this.setBounded(missCache, key, entry, MISS_CACHE_SIZE);

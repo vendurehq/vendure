@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
+import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { ID } from '@vendure/common/lib/shared-types';
 import { Request } from 'express';
 import { GraphQLResolveInfo } from 'graphql';
@@ -16,10 +17,13 @@ import { parseAcceptLanguage } from '../../../common/parse-accept-language';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { CachedSession, CachedSessionUser } from '../../../config/session-cache/session-cache-strategy';
+import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Channel } from '../../../entity/channel/channel.entity';
+import { Order } from '../../../entity/order/order.entity';
 import { User } from '../../../entity/user/user.entity';
 import { ChannelService } from '../../services/channel.service';
 import { RolePermissionResolver } from '../role-permission-resolver/role-permission-resolver';
+import { compareIdsForLockOrder } from '../utils/stock-lock-order';
 
 /**
  * @description
@@ -34,6 +38,7 @@ export class RequestContextService {
         private channelService: ChannelService,
         private configService: ConfigService,
         private rolePermissionResolver: RolePermissionResolver,
+        private connection: TransactionalConnection,
     ) {}
 
     /**
@@ -96,9 +101,11 @@ export class RequestContextService {
         if (channelOrToken instanceof Channel) {
             channel = channelOrToken;
         } else if (typeof channelOrToken === 'string') {
-            channel = await this.channelService.getChannelFromToken(channelOrToken);
+            channel = config.ctx
+                ? await this.channelService.getChannelFromToken(config.ctx, channelOrToken)
+                : await this.channelService.getChannelFromToken(channelOrToken);
         } else {
-            channel = await this.channelService.getDefaultChannel();
+            channel = await this.channelService.getDefaultChannel(config.ctx);
         }
         let session: CachedSession | undefined;
         if (user) {
@@ -185,7 +192,8 @@ export class RequestContextService {
      * The rows are those of the serialized Store's id, or for a context serialized before v4.0,
      * of its Channel's id, which the mirror shares. They come from the same per-process cache as a
      * request's, so this queries the database at most once per Channel and cache period. A global
-     * context gets no scope.
+     * context gets no scope. A Store without its Market or SalesChannel throws an error, as in
+     * `create()`: the mirror is complete after startup, so a missing row is a data error.
      *
      * The context keeps the language and currency it was serialized with. Since v4.0, that is the
      * currency of the request which enqueued the job; before, a worker ran in the Channel's
@@ -213,11 +221,10 @@ export class RequestContextService {
         if (ctx.isGlobal || scopeId == null) {
             return ctx;
         }
-        const scope = await this.channelService.getStoreMirror(ctx, scopeId);
-        if (!scope.store) {
-            // No mirror rows: the job keeps the ids and columns it was serialized with.
-            return ctx;
-        }
+        // TODO(v4-channels P11-2): this loads the Market and SalesChannel which mirror the Store,
+        // and ignores the serialized _market and _salesChannel ids, which are the same under the
+        // mirror. Once they can differ, load each by its own id; there are no loaders for that yet.
+        const scope = await this.getStoreMirror(ctx.channel, ctx, scopeId);
         // The full rows, in the language and currency the job was enqueued with
         return ctx.copy(ctx.channel, scope, { keepCurrencyAndLanguage: true }) as T;
     }
@@ -263,18 +270,63 @@ export class RequestContextService {
     }
 
     /**
-     * The mirror of a Channel which is in the database. A Channel with an id but no mirror is a
-     * data error, which a fallback would hide.
+     * @description
+     * Returns a copy of the context, scoped to the Channel the Order belongs to and to its Store,
+     * Market and SalesChannel, as {@link RequestContextService.forChannel} does. It keeps the
+     * transaction, user and session of the given context.
+     *
+     * Every Order is also assigned to the default Channel, so an Administrator working in the
+     * default Channel can settle, fulfil, modify or cancel Orders of any Channel. Stock decisions
+     * (which StockLocations apply, whether inventory is tracked) must follow the Order's own
+     * Channel, not the Channel of whoever triggers the action.
+     *
+     * The Order's Channel is its non-default Channel. If a plugin has assigned the Order to several
+     * non-default Channels, the one with the lowest id is used, so the choice is stable. The
+     * default Channel is used when it is the only one (e.g. a multivendor aggregate Order). The
+     * context itself is returned when it is already in that Channel, or the Order has no Channel.
+     *
+     * The Channel is taken from the ChannelService cache, so it is fully loaded (zones, seller,
+     * custom fields), just like `ctx.channel` of a normal request.
+     *
+     * @since 4.0.0
      */
-    private async getStoreMirror(channel: Channel, ctx?: RequestContext): Promise<RequestContextScope> {
-        if (channel.id == null) {
+    async forOrder<T extends RequestContext>(ctx: T, orderId: ID): Promise<T> {
+        const order = await this.connection.getRepository(ctx, Order).findOne({
+            where: { id: orderId },
+            relations: { channels: true },
+            loadEagerRelations: false,
+        });
+        if (!order?.channels?.length) {
+            return ctx;
+        }
+        const nonDefault = order.channels
+            .filter(c => c.code !== DEFAULT_CHANNEL_CODE)
+            .sort((a, b) => compareIdsForLockOrder(a.id, b.id));
+        const orderChannel = nonDefault[0] ?? order.channels.find(c => c.code === DEFAULT_CHANNEL_CODE);
+        if (!orderChannel || idsAreEqual(orderChannel.id, ctx.channelId)) {
+            return ctx;
+        }
+        const channel = await this.channelService.getChannelFromToken(ctx, orderChannel.token);
+        return this.forChannel(ctx, channel);
+    }
+
+    /**
+     * The mirror of a Channel which is in the database, by default the one with the Channel's id.
+     * A Channel with an id but no full mirror is a data error, which a fallback would hide.
+     */
+    private async getStoreMirror(
+        channel: Channel,
+        ctx?: RequestContext,
+        id: ID | undefined = channel.id,
+    ): Promise<RequestContextScope> {
+        if (id == null) {
             return {};
         }
-        const scope = await this.channelService.getStoreMirror(ctx, channel.id);
+        const scope = await this.channelService.getStoreMirror(ctx, id);
         if (!scope.store || !scope.market || !scope.salesChannel) {
             throw new InternalServerError('error.store-mirror-not-found', {
                 channelCode: channel.code,
-                channelId: String(channel.id),
+                channelId: String(id),
             });
         }
         return scope;

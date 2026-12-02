@@ -458,6 +458,16 @@ describe('RequestContext scope', () => {
             expect(ctx.isGlobal).toBe(true);
         });
 
+        it('of a global context keeps its language while it stays global', () => {
+            const ctx = createCtx({
+                channel: channel('1', LanguageCode.en),
+                isGlobal: true,
+                languageCode: LanguageCode.fr,
+            });
+            expect(ctx.copy(channel('1', LanguageCode.en)).languageCode).toBe(LanguageCode.fr);
+            expect(ctx.copy(channel('2', LanguageCode.de)).languageCode).toBe(LanguageCode.de);
+        });
+
         it('of a global context with its own Channel stays global, without a scope', () => {
             const copy = createCtx({ isGlobal: true }).copy(channel('1'));
             expect(copy.isGlobal).toBe(true);

@@ -18,8 +18,8 @@ import { Channel } from '../../entity/channel/channel.entity';
 import { CustomerPool } from '../../entity/customer-pool/customer-pool.entity';
 import { Market } from '../../entity/market/market.entity';
 import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
+import { storeMirrorFromChannel } from '../../entity/store/store-mirror-columns';
 import { Store } from '../../entity/store/store.entity';
-import { storeMirrorFromChannel } from '../../service/helpers/store-mirror/store-mirror';
 
 import { ApiType } from './get-api-type';
 import { getRequestId, getRequestIdOfRequest } from './request-id';
@@ -670,7 +670,8 @@ export class RequestContext {
      *
      * While Channel still exists, a global context is in the default Channel. So a copy for another
      * Channel is not global, and a copy for the default Channel stays global, and gets no scope
-     * unless one is given.
+     * unless one is given. A copy which stays global keeps its language, which for a context from
+     * `RequestContextService.create()` is the `defaultLanguageCode` of the config.
      *
      * With `{ keepCurrencyAndLanguage: true }`, the copy keeps this context's currency and
      * language. The copy's `market.currencyCode` is then the Market's, and may differ from the
@@ -716,7 +717,10 @@ export class RequestContext {
             ...(options?.keepCurrencyAndLanguage
                 ? {}
                 : {
-                      _languageCode: RequestContext.defaultLanguageCode(channel, newScope.store, isGlobal),
+                      // A global context has the config's default language, which this class can't read
+                      _languageCode: isGlobal
+                          ? this._languageCode
+                          : RequestContext.defaultLanguageCode(channel, newScope.store, false),
                       _currencyCode: channel.defaultCurrencyCode,
                   }),
         });
