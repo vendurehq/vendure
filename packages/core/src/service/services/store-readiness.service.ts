@@ -138,6 +138,7 @@ export class StoreReadinessService {
         for (const channel of await this.findChannelsToCheck(ctx, options.channelIds)) {
             const input: ChannelReadinessInput = {
                 ctx: await this.createChannelContext(ctx, channel),
+                // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
                 callerChannelId: ctx.channelId,
                 newContext: () => this.createChannelContext(ctx, channel),
                 channel,

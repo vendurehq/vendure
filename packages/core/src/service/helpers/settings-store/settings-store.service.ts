@@ -264,7 +264,11 @@ export class SettingsStoreService implements OnModuleInit {
         const scope = fieldConfig.scope;
         if (!scope || scope === SettingsStoreScopes.global) return SettingsStoreScopeType.GLOBAL;
         if (scope === SettingsStoreScopes.user) return SettingsStoreScopeType.USER;
+        // TODO(v4-channels): The settings store "channel" scope is replaced by "store", which throws in a
+        //   global context. Likely SettingsStoreScopes.store.
         if (scope === SettingsStoreScopes.channel) return SettingsStoreScopeType.CHANNEL;
+        // TODO(v4-channels): The settings store "userAndChannel" scope is replaced by "userAndStore", which
+        //   throws in a global context. Likely SettingsStoreScopes.userAndStore.
         if (scope === SettingsStoreScopes.userAndChannel) return SettingsStoreScopeType.USER_AND_CHANNEL;
         return SettingsStoreScopeType.CUSTOM;
     }

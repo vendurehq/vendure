@@ -154,6 +154,8 @@ export class CountryService {
             await repository.update(channel.id, { taxCountryCode: code });
             await writeStoreMirror(repository.manager, [channel.id]);
             await this.eventBus.publish(
+                // TODO(v4-channels): ChannelEvent is replaced by StoreEvent, MarketEvent, SalesChannelEvent
+                //   and CustomerPoolEvent. Likely StoreEvent.
                 new ChannelEvent(ctx, channel, 'updated', { id: channel.id, taxCountryCode: code }),
             );
         }
