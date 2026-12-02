@@ -3979,7 +3979,7 @@
                   "title": "BullMQJobQueueStrategy",
                   "slug": "bull-mqjob-queue-strategy",
                   "file": "docs/reference/core-plugins/job-queue-plugin/bull-mqjob-queue-strategy.mdx",
-                  "lastModified": "2026-10-15T13:00:14Z"
+                  "lastModified": "2026-12-02T20:30:39Z"
                 },
                 {
                   "title": "BullMQPluginOptions",
