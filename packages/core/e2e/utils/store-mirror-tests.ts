@@ -1,15 +1,24 @@
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
+    AdministratorService,
     Channel,
     ChannelService,
     CustomerPool,
+    GlobalSettingsService,
+    Logger,
     Market,
     migrateChannelsToStores,
     RequestContextService,
+    RoleService,
     SalesChannel,
+    SellerService,
+    ShippingMethodService,
+    StockLocationService,
     Store,
+    TaxRateService,
     TransactionalConnection,
+    ZoneService,
 } from '@vendure/core';
 import { ensureStoreMirrorInSync } from '@vendure/core/dist/migration-utils/v4_0_stores_mirror';
 import {
@@ -176,6 +185,35 @@ export function storeMirrorTests(env: { server: TestServer; adminClient: SimpleG
         });
         expect(inStore.isGlobal).toBe(false);
         expect(String(inStore.storeId)).toBe(String((await channelByCode('mirror-channel')).id));
+    });
+
+    it('the startup steps with several Stores do not use the deprecated fallback', async () => {
+        const app = env.server.app;
+        const requestContextService = app.get(RequestContextService);
+        // The fallback is logged once per process, and the test above has used it
+        (requestContextService as any).loggedFallbacks.clear();
+        const warn = vi.spyOn(Logger, 'warn');
+        const fallbackWarnings = () =>
+            warn.mock.calls.filter(([message]) => String(message).includes('fallback is deprecated'));
+        try {
+            // The steps of InitializerService.onModuleInit() which create a context
+            await app.get(ZoneService).initZones();
+            await app.get(GlobalSettingsService).initGlobalSettings();
+            await app.get(SellerService).initSellers();
+            await app.get(ChannelService).initChannels();
+            await app.get(RoleService).initRoles();
+            await app.get(AdministratorService).initAdministrators();
+            await app.get(ShippingMethodService).initShippingMethods();
+            await app.get(TaxRateService).initTaxRates();
+            await app.get(StockLocationService).initStockLocations();
+            expect(fallbackWarnings()).toEqual([]);
+
+            // The spy sees the warning when the fallback is used
+            await requestContextService.create({ apiType: 'admin' });
+            expect(fallbackWarnings().length).toBe(1);
+        } finally {
+            warn.mockRestore();
+        }
     });
 
     it('updateChannel updates the mirror', async () => {
