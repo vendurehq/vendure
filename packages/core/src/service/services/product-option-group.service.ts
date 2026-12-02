@@ -20,7 +20,6 @@ import { Instrument } from '../../common/instrument-decorator';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { Translated } from '../../common/types/locale-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
-import { applyOwnerFilter } from '../../connection/owner-filter';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { VendureFindOneOptions } from '../../connection/types';
 import { Channel } from '../../entity/channel/channel.entity';
@@ -151,10 +150,6 @@ export class ProductOptionGroupService {
                 channelId: ctx.storeId,
             })
             .where('product.deletedAt IS NULL');
-        const owners = getReadableOwners(ctx);
-        if (owners) {
-            applyOwnerFilter(qb, owners);
-        }
         return qb.getCount();
     }
 

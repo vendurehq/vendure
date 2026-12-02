@@ -2,6 +2,7 @@ import {
     CurrencyCode,
     DeletionResult,
     LanguageCode,
+    OwnerKind,
     Permission,
     SortOrder,
 } from '@vendure/common/lib/generated-types';
@@ -1155,6 +1156,8 @@ describe('ChannelAware Products and ProductVariants', () => {
                             description: '',
                         },
                     ],
+                    // Owned by the second channel's Store, so that its admin may delete it.
+                    owner: { kind: OwnerKind.STORE, storeId: 'T_2' },
                 },
             });
             // Two variants (via an option group), so removing one from a channel leaves the other —

@@ -24,7 +24,6 @@ import { ListQueryOptions } from '../../common/types/common-types';
 import { Translated } from '../../common/types/locale-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
-import { applyOwnerFilter } from '../../connection/owner-filter';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { VendureFindManyOptions, VendureFindOneOptions } from '../../connection/types';
 import { Channel } from '../../entity/channel/channel.entity';
@@ -45,7 +44,7 @@ import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access
 import { SlugValidator } from '../helpers/slug-validator/slug-validator';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
-import { getReadableOwners, isOwnedBySameOwnerOrGlobal, isReadableOwned } from '../helpers/utils/owner-scope';
+import { isOwnedBySameOwnerOrGlobal, isReadableOwned } from '../helpers/utils/owner-scope';
 
 import { AssetService } from './asset.service';
 import { ChannelService } from './channel.service';
@@ -120,7 +119,6 @@ export class ProductService {
             .build(Product, options, {
                 relations: effectiveRelations,
                 channelId: ctx.storeId,
-                owners: getReadableOwners(ctx),
                 where: { deletedAt: IsNull() },
                 ctx,
                 customPropertyMap,
@@ -157,7 +155,7 @@ export class ProductService {
                 deletedAt: IsNull(),
             },
         });
-        if (!product || !isReadableOwned(ctx, product)) {
+        if (!product) {
             return;
         }
         return this.translator.translate(product, ctx, ['facetValues', ['facetValues', 'facet']]);
@@ -179,10 +177,6 @@ export class ProductService {
             .andWhere('product.deletedAt IS NULL')
             .andWhere('product.id IN (:...ids)', { ids: productIds })
             .andWhere('channel.id = :channelId', { channelId: ctx.storeId });
-        const owners = getReadableOwners(ctx);
-        if (owners) {
-            applyOwnerFilter(qb, owners);
-        }
         return qb.getMany().then(products => {
             return products.map(product =>
                 this.translator.translate(product, ctx, ['facetValues', ['facetValues', 'facet']]),
@@ -195,7 +189,7 @@ export class ProductService {
      * Returns all Channels to which the Product is assigned.
      */
     async getProductChannels(ctx: RequestContext, productId: ID): Promise<Channel[]> {
-        const product = await this.getReadableProductOrThrow(ctx, productId, {
+        const product = await this.getProductInChannelOrThrow(ctx, productId, {
             relations: ['channels'],
         });
         return product.channels;
@@ -255,7 +249,7 @@ export class ProductService {
     }
 
     async update(ctx: RequestContext, input: UpdateProductInput): Promise<Translated<Product>> {
-        const product = await this.getReadableProductOrThrow(ctx, input.id, {
+        const product = await this.getProductInChannelOrThrow(ctx, input.id, {
             relations: ['facetValues', 'facetValues.channels'],
         });
         // Only the owner, or a global admin, may edit the base data. Others may set the per-Store values.
@@ -296,7 +290,7 @@ export class ProductService {
     }
 
     async softDelete(ctx: RequestContext, productId: ID): Promise<DeletionResponse> {
-        const product = await this.getReadableProductOrThrow(ctx, productId, {
+        const product = await this.getProductInChannelOrThrow(ctx, productId, {
             relationLoadStrategy: 'query',
             loadEagerRelations: false,
             relations: ['variants', 'optionGroups'],
@@ -348,7 +342,7 @@ export class ProductService {
             throw new ForbiddenError();
         }
         // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
-        const productsWithVariants = await this.findReadableByIds(ctx, input.productIds, {
+        const productsWithVariants = await this.findProductsInChannel(ctx, input.productIds, {
             relations: { variants: true, assets: true, optionGroups: { options: true } },
             relationLoadStrategy: 'query',
             loadEagerRelations: false,
@@ -356,7 +350,6 @@ export class ProductService {
         if (productsWithVariants.length === 0) {
             return [];
         }
-        await this.assertOwnersCanBeListedIn(ctx, productsWithVariants, input.channelId);
         const productIds = unique(productsWithVariants.map(p => p.id));
         await this.slugValidator.assertNoConflictsInChannel(
             ctx,
@@ -430,7 +423,7 @@ export class ProductService {
             throw new ForbiddenError();
         }
         // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
-        const productsWithVariants = await this.findReadableByIds(ctx, input.productIds, {
+        const productsWithVariants = await this.findProductsInChannel(ctx, input.productIds, {
             relations: { variants: true, optionGroups: { options: true } },
             relationLoadStrategy: 'query',
             loadEagerRelations: false,
@@ -580,7 +573,7 @@ export class ProductService {
     }
 
     private async getProductWithOptionGroups(ctx: RequestContext, productId: ID): Promise<Product> {
-        return this.getReadableProductOrThrow(ctx, productId, {
+        return this.getProductInChannelOrThrow(ctx, productId, {
             relationLoadStrategy: 'query',
             loadEagerRelations: false,
             where: { deletedAt: IsNull() },
@@ -589,10 +582,10 @@ export class ProductService {
     }
 
     /**
-     * Loads a Product which can be read in the context: one in the active Channel, with an owner
-     * the context can read.
+     * Loads a Product in the active Channel. Its owner does not limit reads: a Product's assignment
+     * decides where it is used, and its owner who may edit it.
      */
-    private async getReadableProductOrThrow(
+    private async getProductInChannelOrThrow(
         ctx: RequestContext,
         productId: ID,
         options: VendureFindOneOptions<Product> = {},
@@ -602,13 +595,10 @@ export class ProductService {
             ...options,
             channelId: ctx.storeId,
         });
-        if (!isReadableOwned(ctx, product)) {
-            throw new EntityNotFoundError('Product', productId);
-        }
         return product;
     }
 
-    private async findReadableByIds(
+    private async findProductsInChannel(
         ctx: RequestContext,
         productIds: ID[],
         options: VendureFindManyOptions<Product>,
@@ -621,30 +611,6 @@ export class ProductService {
             ctx.storeId,
             options,
         );
-        return products.filter(product => isReadableOwned(ctx, product));
-    }
-
-    /**
-     * A Store-owned Product is listed only in its own Store, and in the default Channel, which
-     * stands for the global scope while Channel exists.
-     */
-    private async assertOwnersCanBeListedIn(ctx: RequestContext, products: Product[], channelId: ID) {
-        // TODO(v4-channels P11-2): the default Channel check goes with Channel.
-        const defaultChannel = await this.channelService.getDefaultChannel(ctx);
-        if (idsAreEqual(channelId, defaultChannel.id)) {
-            return;
-        }
-        for (const product of products) {
-            if (product.ownerSellerId == null && product.ownerStoreId == null) {
-                continue;
-            }
-            // Under the shim, a Store has the id of the Channel it mirrors.
-            if (product.ownerStoreId == null || !idsAreEqual(product.ownerStoreId, channelId)) {
-                throw new UserInputError('error.owned-entity-cannot-be-listed-in-other-store', {
-                    entityType: 'Product',
-                    id: product.id,
-                });
-            }
-        }
+        return products;
     }
 }
