@@ -70,8 +70,6 @@ export function useSetupChecklist(open: boolean): SetupChecklistState {
         queryKey: ['storeReadiness', channelId],
         queryFn: () => api.query(storeReadinessDocument, { channelIds: [channelId!] }),
         enabled: canRead && !!channelId,
-        // A server without the query answers with a validation error. Retrying does not help.
-        retry: false,
         staleTime: query => (query.state.data?.storeReadiness.ready === false ? 0 : READY_REPORT_STALE_MS),
         // Never show the report of the Channel that was active before.
         placeholderData: undefined,
