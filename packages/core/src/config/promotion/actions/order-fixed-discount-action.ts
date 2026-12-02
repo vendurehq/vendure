@@ -13,7 +13,8 @@ export const orderFixedDiscount = new PromotionOrderAction({
         },
     },
     execute(ctx, order, args) {
-        const upperBound = ctx.market?.pricesIncludeTax ? order.subTotalWithTax : order.subTotal;
+        // TODO(v4-channels P3-1): pricesIncludeTax moves to the order's Market with every other read.
+        const upperBound = ctx.channel.pricesIncludeTax ? order.subTotalWithTax : order.subTotal;
         return -Math.min(args.discount, upperBound);
     },
     description: [{ languageCode: LanguageCode.en, value: 'Discount order by fixed amount' }],

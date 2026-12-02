@@ -195,6 +195,7 @@ export function createOrder(
                 quantity,
                 orderPlacedQuantity: 0,
                 listPrice,
+                // TODO(v4-channels P3-1): pricesIncludeTax moves to the order's Market with every other read.
                 listPriceIncludesTax: orderConfig.ctx.channel.pricesIncludeTax,
                 taxLines: [],
                 adjustments: [],
