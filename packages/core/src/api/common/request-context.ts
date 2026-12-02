@@ -12,11 +12,8 @@ import {
     TRANSACTION_MANAGER_KEY,
 } from '../../common/constants';
 import { idsAreEqual } from '../../common/utils';
-import { getConfig } from '../../config/config-helpers';
-import { CustomFieldConfig } from '../../config/custom-field/custom-field-types';
 import { CachedSession } from '../../config/session-cache/session-cache-strategy';
 import { Channel } from '../../entity/channel/channel.entity';
-import { Zone } from '../../entity/zone/zone.entity';
 
 import { ApiType } from './get-api-type';
 
@@ -374,7 +371,7 @@ export class RequestContext {
         // fields a worker reads; never copy the instance (GHSA-32jm-mf7r-7qw5).
         const serializableThis = {
             _apiType: this._apiType,
-            _channel: RequestContext.serializableChannel(this._channel),
+            _channel: this._channel,
             _languageCode: this._languageCode,
             _acceptedLanguageCodes: this._acceptedLanguageCodes,
             _isAuthorized: this._isAuthorized,
@@ -382,70 +379,6 @@ export class RequestContext {
             _session: this._session && RequestContext.serializableSession(this._session),
         };
         return JSON.parse(JSON.stringify(serializableThis));
-    }
-
-    /**
-     * The same rule as `serialize()`, applied to the Channel: its columns, its default zones, and
-     * only those custom fields which every administrator may read. Custom fields which are
-     * `internal`, have `requiresPermission` set, or are relations, are left out, as are the
-     * Channel's other relations. A worker which needs them loads the Channel by `ctx.channelId`.
-     */
-    private static serializableChannel(channel: Channel | undefined): Partial<Channel> | undefined {
-        if (!channel) {
-            return channel;
-        }
-        return {
-            id: channel.id,
-            createdAt: channel.createdAt,
-            updatedAt: channel.updatedAt,
-            code: channel.code,
-            token: channel.token,
-            description: channel.description,
-            sellerId: channel.sellerId,
-            defaultLanguageCode: channel.defaultLanguageCode,
-            availableLanguageCodes: channel.availableLanguageCodes,
-            defaultCurrencyCode: channel.defaultCurrencyCode,
-            availableCurrencyCodes: channel.availableCurrencyCodes,
-            trackInventory: channel.trackInventory,
-            outOfStockThreshold: channel.outOfStockThreshold,
-            pricesIncludeTax: channel.pricesIncludeTax,
-            defaultTaxZone: RequestContext.serializableZone(channel.defaultTaxZone),
-            defaultShippingZone: RequestContext.serializableZone(channel.defaultShippingZone),
-            customFields: RequestContext.readableCustomFields(channel.customFields, 'Channel'),
-        };
-    }
-
-    private static serializableZone(zone: Zone | undefined): Zone | undefined {
-        if (!zone) {
-            return zone;
-        }
-        return {
-            id: zone.id,
-            createdAt: zone.createdAt,
-            updatedAt: zone.updatedAt,
-            name: zone.name,
-            customFields: RequestContext.readableCustomFields(zone.customFields, 'Zone'),
-        } as Zone;
-    }
-
-    /**
-     * Without a loaded config, no custom field is known to be readable, so none is kept.
-     */
-    private static readableCustomFields(values: object | undefined, entityName: 'Channel' | 'Zone'): any {
-        if (!values) {
-            return values;
-        }
-        const config: CustomFieldConfig[] = getConfig()?.customFields?.[entityName] ?? [];
-        const result: Record<string, unknown> = {};
-        for (const field of config) {
-            if (field.internal || field.requiresPermission != null || field.type === 'relation') {
-                continue;
-            }
-            if (Object.prototype.hasOwnProperty.call(values, field.name)) {
-                result[field.name] = (values as Record<string, unknown>)[field.name];
-            }
-        }
-        return result;
     }
 
     /**

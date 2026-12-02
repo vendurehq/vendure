@@ -103,14 +103,21 @@ function hasToJSON(value: unknown): value is { toJSON: () => unknown } {
  * A serialized RequestContext written by versions before the session token was excluded
  * from `serialize()` still holds the token and the raw request. The resolver prunes the
  * top-level `ctx`, and this covers a context stored under any other key.
+ *
+ * Its `_channel` is cut down to the identifying fields, as the resolver does for the
+ * top-level `ctx`, because the full Channel can carry custom fields which are restricted
+ * by permission or internal.
  */
 function withoutRequestCredentials(value: unknown): unknown {
     if (!isObject(value) || !('_apiType' in value) || !('_channel' in value) || !('_languageCode' in value)) {
         return value;
     }
     const { _req, ...rest } = value as Record<string, any>;
+    const channel = rest._channel;
     const session = rest._session;
-    return isObject(session)
-        ? { ...rest, _session: omit(session as Record<string, unknown>, ['token']) }
-        : rest;
+    return {
+        ...rest,
+        _channel: isObject(channel) ? pick(channel as Record<string, unknown>, ['id', 'code', 'token']) : {},
+        ...(isObject(session) ? { _session: omit(session as Record<string, unknown>, ['token']) } : {}),
+    };
 }

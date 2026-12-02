@@ -350,6 +350,108 @@ describe('JobEntityResolver', () => {
             expect(await resolver.data(job)).toEqual({ foo: 'bar' });
         });
 
+        describe('nested contexts', () => {
+            const prunedChannel = { id: 1, code: '__default_channel__', token: 'channel-token' };
+
+            function customJob(data: any) {
+                return new Job({ queueName: 'custom-queue', state: JobState.COMPLETED, data });
+            }
+
+            it('prunes the _channel of a context nested in an object', async () => {
+                const data: any = await resolver.data(
+                    customJob({ payload: { event: { ctx: serializedCtx() } } }),
+                );
+
+                expect(data.payload.event.ctx._channel).toEqual(prunedChannel);
+                expect(data.payload.event.ctx._languageCode).toBe('en');
+                expect(JSON.stringify(data)).not.toContain('channel-secret');
+                expect(JSON.stringify(data)).not.toContain('Europe');
+            });
+
+            it('prunes the _channel of a context inside an array', async () => {
+                const data: any = await resolver.data(
+                    customJob({ events: [{ ctx: serializedCtx() }, serializedCtx()] }),
+                );
+
+                expect(data.events[0].ctx._channel).toEqual(prunedChannel);
+                expect(data.events[1]._channel).toEqual(prunedChannel);
+                expect(JSON.stringify(data)).not.toContain('channel-secret');
+            });
+
+            it('prunes every context when the data holds several', async () => {
+                const data: any = await resolver.data(
+                    customJob({
+                        ctx: serializedCtx(),
+                        source: { ctx: serializedCtx() },
+                        target: serializedCtx(),
+                    }),
+                );
+
+                expect(data.ctx._channel).toEqual(prunedChannel);
+                expect(data.source.ctx._channel).toEqual(prunedChannel);
+                expect(data.target._channel).toEqual(prunedChannel);
+                expect(JSON.stringify(data)).not.toContain('channel-secret');
+            });
+
+            it('leaves an object with a _channel key alone when it is not a serialized context', async () => {
+                const payload = {
+                    _channel: { id: 2, code: 'uk', description: 'UK store', customFields: { colour: 'red' } },
+                    note: 'not a context',
+                };
+
+                const data: any = await resolver.data(customJob({ payload }));
+
+                expect(data.payload).toEqual(payload);
+            });
+
+            it('keeps the top-level ctx shape unchanged', async () => {
+                const data: any = await resolver.data(customJob({ ctx: serializedCtx() }));
+
+                expect(data.ctx).toEqual({
+                    _apiType: 'shop',
+                    _languageCode: 'en',
+                    _isAuthorized: false,
+                    _authorizedAsOwnerOnly: false,
+                    _channel: prunedChannel,
+                    _session: { id: 1, user: { id: 1, identifier: 'superadmin' } },
+                });
+            });
+
+            // Job already caps the depth of its data, but a JobQueueStrategy may hand out
+            // a Job-like object, so the resolver applies its own limit too.
+            it('replaces a context nested below the depth limit', async () => {
+                let nested: any = { ctx: serializedCtx() };
+                for (let i = 0; i < 12; i++) {
+                    nested = { child: nested };
+                }
+
+                const data: any = await resolver.data({ data: nested } as Job);
+
+                expect(JSON.stringify(data)).not.toContain('channel-secret');
+                expect(JSON.stringify(data)).toContain('[redacted]');
+            });
+
+            it('handles a cycle that runs through a context', async () => {
+                const ctx: any = serializedCtx();
+                const payload: any = { ctx };
+                ctx._channel.owner = payload;
+
+                const data: any = await resolver.data(customJob({ payload }));
+
+                expect(data.payload.ctx._channel).toEqual(prunedChannel);
+            });
+
+            it('does not mutate a nested context', async () => {
+                const job = customJob({ payload: { ctx: serializedCtx() } });
+
+                await resolver.data(job);
+
+                expect(job.data.payload.ctx._channel.customFields).toEqual({
+                    internalNotes: 'channel-secret',
+                });
+            });
+        });
+
         it('tolerates job data being null', async () => {
             const job = new Job({ queueName: 'test', state: JobState.COMPLETED, data: null as any });
 
