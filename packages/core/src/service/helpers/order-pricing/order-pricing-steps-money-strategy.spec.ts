@@ -37,11 +37,16 @@ describe('distributeOrderDiscount() with a MoneyStrategy that rounds each unit',
         });
     }
 
-    async function distribute(lines: OrderLine[], amount: number) {
+    async function distribute(lines: OrderLine[], amount: number, weights?: number[]) {
         const reported: number[] = [];
         const deps = {
             configService: {
-                orderOptions: { orderLineDiscountDistributionStrategy: { getWeight: () => 1 } },
+                orderOptions: {
+                    orderLineDiscountDistributionStrategy: {
+                        getWeight: (_ctx: RequestContext, line: OrderLine) =>
+                            weights ? weights[lines.indexOf(line)] : 1,
+                    },
+                },
             } as unknown as ConfigService,
             convertEveryPromotionAmount: true,
             onOrderLevelDiscount: (_: string, placed: number) => reported.push(placed),
@@ -77,6 +82,61 @@ describe('distributeOrderDiscount() with a MoneyStrategy that rounds each unit',
         expect(shares).toEqual([-99, -99]);
         expect(steps).toEqual(shares);
         expect(reported).toEqual([-198]);
+    });
+
+    it('places the same amount whatever the order of the lines', async () => {
+        // -100 each. A line of 3 units stores -99; the cents left go to the next line, and what is
+        // left after the last line is offered again from the first, so the line of 1 unit takes
+        // them wherever it is
+        for (const [quantities, expected] of [
+            [
+                [3, 3, 1],
+                [-99, -99, -102],
+            ],
+            [
+                [3, 1, 3],
+                [-99, -102, -99],
+            ],
+            [
+                [1, 3, 3],
+                [-102, -99, -99],
+            ],
+        ]) {
+            const { shares, steps, reported } = await distribute(
+                quantities.map(quantity => netLine(1000, quantity)),
+                -300,
+            );
+            expect(shares, quantities.join()).toEqual(expected);
+            expect(steps).toEqual(shares);
+            expect(reported).toEqual([-300]);
+        }
+    });
+
+    it('gives a carried cent to no line beyond its prorated price', async () => {
+        // The middle line can take only its 50, so the cents carried to it go on to the last
+        // line. The last cent can't be stored on a line of 3 units.
+        const { shares, steps, reported } = await distribute(
+            [netLine(1000, 3), netLine(50, 1), netLine(1000, 3)],
+            -3000,
+            [1, 5, 1],
+        );
+        expect(shares).toEqual([-1473, -50, -1476]);
+        expect(steps).toEqual(shares);
+        expect(reported).toEqual([-2999]);
+    });
+
+    it('finds the storable share of a line with a large quantity quickly', async () => {
+        // 1,500,000 each can't be stored on 2,000,000 units, so the first line stores 0 and the
+        // second line takes one unit of 2,000,000 cents of the 3,000,000 carried to it
+        const start = Date.now();
+        const { shares, steps, reported } = await distribute(
+            [netLine(1000, 2_000_000), netLine(1000, 2_000_000)],
+            -3_000_000,
+        );
+        expect(Date.now() - start).toBeLessThan(500);
+        expect(shares).toEqual([0, -2_000_000]);
+        expect(steps).toEqual(shares);
+        expect(reported).toEqual([-2_000_000]);
     });
 
     it('carries the cents a line cannot store to the next line', async () => {

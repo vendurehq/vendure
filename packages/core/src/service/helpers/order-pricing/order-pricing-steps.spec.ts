@@ -352,6 +352,24 @@ describe('distributeOrderDiscount()', () => {
         expect(reported).toEqual([-1000]);
     });
 
+    it('limits a fully cancelled net line by its list price with tax in a gross Channel', async () => {
+        // -2400 gross: 600 / 1800. The cancelled unit cost 1200 with tax, so 1200 stay with it and
+        // the other 600 go to the first line: -1200 gross = -1000 net
+        const cancelled = netLine(1000);
+        cancelled.quantity = 0;
+        cancelled.orderPlacedQuantity = 1;
+        cancelled.proratedLinePrice = 0;
+        cancelled.proratedLinePriceWithTax = 0;
+        const { shares, reported } = await distribute(
+            [netLine(5000), cancelled],
+            byPlacedQuantity([1, 3]),
+            -2400,
+            true,
+        );
+        expect(shares).toEqual([-1000, 0]);
+        expect(reported).toEqual([-1000]);
+    });
+
     it('gives nothing to a line that weighs 0', async () => {
         const { shares, reported } = await distribute([netLine(1000), netLine(1000)], [1, 0], -1500);
         expect(shares).toEqual([-1000, 0]);

@@ -27,6 +27,25 @@ export interface OrderLinePricingInput {
     quotedQuantity?: number | null;
 }
 
+/**
+ * The pricing input of an order line, with the given adjustments in place of its own.
+ */
+export function pricingInputOf(
+    line: Omit<OrderLinePricingInput, 'adjustments' | 'v3PlacedQuantityBasis'>,
+    adjustments: Adjustment[],
+): OrderLinePricingInput {
+    return {
+        listPrice: line.listPrice,
+        listPriceIncludesTax: line.listPriceIncludesTax,
+        quantity: line.quantity,
+        orderPlacedQuantity: line.orderPlacedQuantity,
+        adjustments,
+        taxLines: line.taxLines,
+        quotedLinePrice: line.quotedLinePrice,
+        quotedQuantity: line.quotedQuantity,
+    };
+}
+
 export interface ShippingLinePricingInput {
     listPrice: number;
     listPriceIncludesTax: boolean;

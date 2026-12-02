@@ -7,7 +7,7 @@ import {
     hasCancelledUnits,
     lineWithTaxBasis,
     orderLinePrice,
-    OrderLinePricingInput,
+    pricingInputOf,
 } from '../../../common/order-pricing/price-arithmetic';
 import { roundMoney } from '../../../common/round-money';
 import { grossPriceOf, netPriceOf } from '../../../common/tax-utils';
@@ -228,12 +228,12 @@ export async function distributeOrderDiscount(
         adjustment.amount,
         ctx.channel.pricesIncludeTax,
     );
-    storableShares(order.lines, shares);
+    const storedShares = storableShares(order.lines, shares);
     let sharedAmount = 0;
     order.lines.forEach((line, i) => {
-        sharedAmount += shares[i];
+        sharedAmount += storedShares[i];
         line.addAdjustment({
-            amount: shares[i],
+            amount: storedShares[i],
             adjustmentSource: adjustment.adjustmentSource,
             description: adjustment.description,
             type: AdjustmentType.DISTRIBUTED_ORDER_PROMOTION,
@@ -243,69 +243,86 @@ export async function distributeOrderDiscount(
 }
 
 /**
- * Turns each negative share into the amount its line can store, carrying the cents it can't store
- * to the next line that shares the discount. Cents that no line can store are left out, so the
- * shares add up to the discount placed.
+ * The shares as their lines can store them. Each negative share becomes the amount its line can
+ * store, and the cents it can't store go to the next line that shares the discount. What is left
+ * after the last line is offered again from the first, until no line can store more. Cents that no
+ * line can store are left out, so the shares add up to the discount placed.
  */
-function storableShares(lines: OrderLine[], shares: number[]): void {
+function storableShares(lines: OrderLine[], shares: number[]): number[] {
+    const result = [...shares];
+    const sharing = lines.map((_, i) => i).filter(i => shares[i] < 0);
     let carry = 0;
-    lines.forEach((line, i) => {
-        if (0 <= shares[i]) {
-            return;
+    let first = true;
+    // Each pass after the first stores at least a cent, or ends the loop
+    while (first || carry < 0) {
+        const carryBefore = carry;
+        for (const i of sharing) {
+            const wanted = Math.max((first ? shares[i] : result[i]) + carry, lineRoom(lines[i]));
+            const stored = storableShare(lines[i], wanted);
+            carry = (first ? shares[i] : result[i]) + carry - stored;
+            result[i] = stored;
         }
-        const room = -(line.listPriceIncludesTax ? line.proratedLinePriceWithTax : line.proratedLinePrice);
-        const wanted = Math.max(shares[i] + carry, Math.min(0, room));
-        const stored = storableShare(line, wanted);
-        carry = shares[i] + carry - stored;
-        shares[i] = stored;
-    });
+        if (!first && carry === carryBefore) {
+            break;
+        }
+        first = false;
+    }
+    return result;
+}
+
+/**
+ * A line's room for a discount: its prorated price in its own price basis, as a negative amount.
+ */
+function lineRoom(line: OrderLine): number {
+    return Math.min(0, -(line.listPriceIncludesTax ? line.proratedLinePriceWithTax : line.proratedLinePrice));
 }
 
 /**
  * The part of `share` (a negative amount in the line's price basis) that the line can store. A
  * share is stored as the step it makes in the line's prorated price, which the MoneyStrategy
  * rounds: a strategy that rounds each unit, for example, makes that price a multiple of the
- * quantity. So the share is the largest such step that isn't more than `share`.
+ * quantity. So the result is the most negative step `s` with `share <= s <= 0`.
+ *
+ * The step never falls as the amount rises towards 0, so a binary search over the amounts from
+ * `share` to 0 finds it in a few tries. With the default MoneyStrategy, the step of `share` is
+ * `share`.
  */
 function storableShare(line: OrderLine, share: number): number {
     const withTax = !!line.listPriceIncludesTax;
-    const input: OrderLinePricingInput = {
-        listPrice: line.listPrice,
-        listPriceIncludesTax: line.listPriceIncludesTax,
-        quantity: line.quantity,
-        orderPlacedQuantity: line.orderPlacedQuantity,
-        adjustments: line.adjustments ?? [],
-        taxLines: line.taxLines,
-        quotedLinePrice: line.quotedLinePrice,
-        quotedQuantity: line.quotedQuantity,
-    };
-    const before = orderLinePrice(input, withTax, line.quantity, 'all');
+    const adjustments = line.adjustments ?? [];
+    const before = orderLinePrice(pricingInputOf(line, adjustments), withTax, line.quantity, 'all');
     const step = (amount: number) =>
         orderLinePrice(
-            {
-                ...input,
-                adjustments: [
-                    ...input.adjustments,
-                    {
-                        adjustmentSource: '',
-                        description: '',
-                        type: AdjustmentType.DISTRIBUTED_ORDER_PROMOTION,
-                        amount,
-                    },
-                ],
-            },
+            pricingInputOf(line, [
+                ...adjustments,
+                {
+                    adjustmentSource: '',
+                    description: '',
+                    type: AdjustmentType.DISTRIBUTED_ORDER_PROMOTION,
+                    amount,
+                },
+            ]),
             withTax,
             line.quantity,
             'all',
         ) - before;
-    // With the default MoneyStrategy the first amount is stored as it is
-    for (let amount = Math.round(share); amount < 0; amount++) {
-        const stored = step(amount);
-        if (share <= stored && stored <= 0) {
-            return stored;
+    let low = Math.round(share);
+    const first = step(low);
+    if (share <= first) {
+        return first;
+    }
+    // The step of `low` is more than `share`, the step of 0 is 0: find the lowest amount whose
+    // step is not more than `share`
+    let high = 0;
+    while (high - low > 1) {
+        const middle = Math.floor((low + high) / 2);
+        if (share <= step(middle)) {
+            high = middle;
+        } else {
+            low = middle;
         }
     }
-    return 0;
+    return step(high);
 }
 
 /**
@@ -328,9 +345,7 @@ function shareOrderDiscount(
         );
     }
     // A discount is negative, so each line's room is its prorated price as a negative amount.
-    const room = lines.map(line =>
-        Math.min(0, -(line.listPriceIncludesTax ? line.proratedLinePriceWithTax : line.proratedLinePrice)),
-    );
+    const room = lines.map(lineRoom);
     const placedInChannelBasis = lines.map(() => 0);
     const shares = lines.map(() => 0);
     // As in prorate(), lines that all weigh 0 share the discount equally. Otherwise a line that
