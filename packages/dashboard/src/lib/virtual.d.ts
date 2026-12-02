@@ -10,6 +10,8 @@ declare module 'virtual:plugin-translations' {
 
     // Keyed by locale with `-` replaced by `_`, as emitted by `translationsPlugin`.
     const translations: Record<string, Messages>;
+    // The ids whose entry in `translations` is the source text, because no plugin translates them.
+    export const untranslated: Record<string, string[]>;
     export default translations;
 }
 

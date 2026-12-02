@@ -5,6 +5,7 @@ import { defineConfig, esmExternalRequirePlugin, Plugin } from 'vite';
 
 import { dashboardBundleExternals } from './vite/lib-externals.js';
 import { linguiBabelPlugin } from './vite/vite-plugin-lingui-babel.js';
+import { untranslatedMessagesPlugin } from './vite/vite-plugin-untranslated-messages.js';
 
 /**
  * Builds the pre-built dashboard bundle in `dist/bundle` (`npm run build:lib`), which projects
@@ -62,6 +63,7 @@ export default defineConfig({
         linguiBabelPlugin(),
         react(),
         lingui(),
+        untranslatedMessagesPlugin({ packageRoot: import.meta.dirname }),
         // Marks the externals and rewrites bundled CommonJS `require()` calls of them
         // (e.g. use-sync-external-store's `require('react')`) into ESM imports. Without it
         // they stay runtime `require()` calls, which throw in the browser.

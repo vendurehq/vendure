@@ -28,6 +28,7 @@ import { DashboardThemeOptions, themeVariablesPlugin } from './vite-plugin-theme
 import { transformIndexHtmlPlugin } from './vite-plugin-transform-index.js';
 import { translationsPlugin } from './vite-plugin-translations.js';
 import { uiConfigPlugin, UiConfigPluginOptions } from './vite-plugin-ui-config.js';
+import { untranslatedMessagesPlugin } from './vite-plugin-untranslated-messages.js';
 
 /**
  * @description
@@ -294,9 +295,13 @@ export function createDashboardPlugins(
                 // Filter out the macro error reporter added in @lingui/vite-plugin 5.9+.
                 // It throws on resolveId before our custom linguiBabelPlugin can transform
                 // the macros away in its transform hook.
-                return (Array.isArray(linguiPlugins) ? linguiPlugins : [linguiPlugins]).filter(
-                    (p: any) => p?.name !== 'vite-plugin-lingui-report-macro-error',
-                );
+                return [
+                    ...(Array.isArray(linguiPlugins) ? linguiPlugins : [linguiPlugins]).filter(
+                        (p: any) => p?.name !== 'vite-plugin-lingui-report-macro-error',
+                    ),
+                    // The bundle's catalogs were compiled when it was built
+                    mode === 'source' && untranslatedMessagesPlugin({ packageRoot }),
+                ];
             },
         },
         {
