@@ -193,18 +193,12 @@ export async function distributeOrderDiscount(
     );
     let sharedAmount = 0;
     order.lines.forEach((line, i) => {
-        const shareOfAmount = shares[i];
-        const itemWeights = Array.from({
-            length: line.quantity,
-        }).map(() => line.unitPrice);
-        const itemDistribution = prorate(itemWeights, shareOfAmount);
-        sharedAmount += shareOfAmount;
+        sharedAmount += shares[i];
         line.addAdjustment({
-            amount: shareOfAmount,
+            amount: shares[i],
             adjustmentSource: adjustment.adjustmentSource,
             description: adjustment.description,
             type: AdjustmentType.DISTRIBUTED_ORDER_PROMOTION,
-            data: { itemDistribution },
         });
     });
     deps.onOrderLevelDiscount?.(adjustment.adjustmentSource, sharedAmount);

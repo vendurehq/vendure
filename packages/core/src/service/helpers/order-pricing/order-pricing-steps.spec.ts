@@ -109,6 +109,15 @@ describe('distributeOrderDiscount()', () => {
         expect(reported).toEqual([-400]);
     });
 
+    it('stores each share as a line total, without a split per unit', async () => {
+        const line = netLine(1000);
+        line.quantity = 4;
+        await distribute([line], [1], -400);
+        expect(line.adjustments).toHaveLength(1);
+        expect(line.adjustments[0].amount).toBe(-400);
+        expect(line.adjustments[0].data?.itemDistribution).toBeUndefined();
+    });
+
     it('gives the part a capped line cannot take to the other lines, so the full discount is placed', async () => {
         // A weight of 9 asks the first line to take 1350 of 1500, but its prorated price is 1000
         const { shares, reported } = await distribute([netLine(1000), netLine(1000)], [9, 1], -1500);
