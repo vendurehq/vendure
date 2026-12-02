@@ -28,7 +28,8 @@ name: Nigel PR review
 # - Output that looks like it contains a credential is neither uploaded nor published.
 #
 # The Claude token and the ai-stack clone are still on the agent's runner. Read rules deny
-# /proc, /etc and the clone, but those rules are best effort, not a sandbox.
+# the clone, the runner's own files and system paths such as /proc and /etc, but those
+# rules are best effort, not a sandbox. The agent can read the rest of the runner.
 #
 # The agent gets the job token directly, so the workflow needs no OIDC exchange and can
 # review a PR that edits this file. Keep all of this when you port changes from the shared
@@ -275,7 +276,7 @@ jobs:
             --setting-sources user
             --json-schema '{"type":"object","properties":{"body":{"type":"string"},"comments":{"type":"array","items":{"type":"object","properties":{"path":{"type":"string"},"line":{"type":"integer"},"side":{"type":"string","enum":["LEFT","RIGHT"]},"body":{"type":"string"}},"required":["path","line","body"]}}},"required":["body","comments"]}'
             --disallowedTools
-            "Bash,Write,Edit,NotebookEdit,WebFetch,WebSearch,Read(//proc/**),Read(//etc/**),Read(/${{ runner.temp }}/ai-stack/**)"
+            "Bash,Write,Edit,NotebookEdit,WebFetch,WebSearch,Read(//proc/**),Read(//etc/**),Read(//run/**),Read(//var/**),Read(//home/runner/actions-runner/**),Read(/${{ runner.temp }}/ai-stack/**),Read(/${{ runner.temp }}/_runner_file_commands/**)"
             --allowedTools
             "Agent,Glob,Grep,Read,TodoWrite"
 
@@ -296,8 +297,11 @@ jobs:
             exit 1
           fi
           # Anyone can download an artifact from a public repo, so check before the upload.
-          # The check reads decoded strings, so a JSON escape cannot hide a match.
-          if jq -r '.. | strings' <<<"${REVIEW_JSON}" | grep -Eq -e "${CREDENTIAL_PATTERN}"; then
+          # The check reads decoded strings, so a JSON escape cannot hide a match. It reads them
+          # from a variable: in a pipeline, `grep -q` can exit early and `pipefail` would then
+          # report the match as a failure of `jq`, which reads as no match.
+          strings=$(jq -r '.. | strings' <<<"${REVIEW_JSON}")
+          if grep -Eq -e "${CREDENTIAL_PATTERN}" <<<"${strings}"; then
             echo "::error::The review output looks like it contains a credential; it was not uploaded"
             exit 1
           fi
@@ -368,8 +372,10 @@ jobs:
             echo "::error::Nigel did not write a valid review file"
             exit 1
           fi
-          # The check reads decoded strings, so a JSON escape cannot hide a match.
-          if jq -r '.. | strings' "${review_file}" | grep -Eq -e "${CREDENTIAL_PATTERN}"; then
+          # The check reads decoded strings, so a JSON escape cannot hide a match. It reads them
+          # from a variable, because `grep -q` in a pipeline can make `pipefail` hide a match.
+          strings=$(jq -r '.. | strings' "${review_file}")
+          if grep -Eq -e "${CREDENTIAL_PATTERN}" <<<"${strings}"; then
             echo "::error::The review output looks like it contains a credential; it was not published"
             exit 1
           fi
