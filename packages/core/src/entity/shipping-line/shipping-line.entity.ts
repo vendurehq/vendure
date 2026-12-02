@@ -32,12 +32,12 @@ export class ShippingLine extends VendureEntity implements HasCustomFields {
         super(input);
     }
 
-    @EntityId()
+    @EntityId({ nullable: true })
     shippingMethodId: ID | null;
 
     @Index()
     @ManyToOne(type => ShippingMethod)
-    shippingMethod: ShippingMethod;
+    shippingMethod: ShippingMethod | null;
 
     @Index()
     @ManyToOne(type => Order, order => order.shippingLines, { onDelete: 'CASCADE' })

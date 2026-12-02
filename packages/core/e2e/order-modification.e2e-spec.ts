@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import {
+    AdjustmentType,
     ErrorCode,
     ErrorResult,
     GlobalFlag,
@@ -18,13 +19,16 @@ import {
     minimumOrderAmount,
     Order,
     OrderItemPriceCalculationStrategy,
+    OrderLine,
     orderPercentageDiscount,
     PriceCalculationResult,
     productsPercentageDiscount,
     ProductVariant,
     RequestContext,
     ShippingCalculator,
+    ShippingLine,
     StockLevelService,
+    TransactionalConnection,
 } from '@vendure/core';
 import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
 import path from 'path';
@@ -293,6 +297,7 @@ export class TestOrderItemPriceCalculationStrategy implements OrderItemPriceCalc
 const SHIPPING_GB = 500;
 const SHIPPING_US = 1000;
 const SHIPPING_OTHER = 750;
+const IMPORTED_SHIPPING_DISCOUNT = 250;
 const testCalculator = new ShippingCalculator({
     code: 'test-calculator',
     description: [{ languageCode: LanguageCode.en, value: 'Has metadata' }],
@@ -2021,6 +2026,94 @@ describe('Order modification', () => {
             orderGuard.assertSuccess(transitionOrderToState);
 
             expect(transitionOrderToState.state).toBe('PaymentSettled');
+        });
+    });
+
+    // OSS-1819: the shipping of an order imported from another platform has no ShippingMethod
+    describe('a shipping line without a shipping method', () => {
+        const orderShippingDocument = adminGraphql(`
+            query OrderShippingWithoutMethod($id: ID!) {
+                order(id: $id) {
+                    id
+                    shipping
+                    shippingWithTax
+                    totalWithTax
+                    shippingLines {
+                        id
+                        priceWithTax
+                        discountedPriceWithTax
+                        shippingMethod {
+                            id
+                        }
+                    }
+                }
+            }
+        `);
+        let importedOrderId: string;
+        let before: ResultOf<typeof orderShippingDocument>['order'];
+
+        beforeAll(async () => {
+            const placed = await createOrderAndCheckout([{ productVariantId: 'T_1', quantity: 1 }]);
+            importedOrderId = placed.id;
+            const connection = server.app.get(TransactionalConnection).rawConnection;
+            const order = await connection.getRepository(Order).findOneOrFail({
+                where: { code: placed.code },
+                relations: { lines: true, shippingLines: true },
+            });
+            // Detach the order lines and the ShippingMethod, and store a discount the other
+            // platform gave on the shipping
+            await connection
+                .getRepository(OrderLine)
+                .createQueryBuilder('line')
+                .update({ shippingLineId: () => 'NULL' })
+                .whereInIds(order.lines.map(l => l.id))
+                .execute();
+            for (const shippingLine of order.shippingLines) {
+                await connection.getRepository(ShippingLine).update(shippingLine.id, {
+                    shippingMethodId: null,
+                    adjustments: [
+                        {
+                            adjustmentSource: 'IMPORTED',
+                            type: AdjustmentType.OTHER,
+                            description: 'Imported shipping discount',
+                            amount: -IMPORTED_SHIPPING_DISCOUNT,
+                        },
+                    ],
+                });
+            }
+            // The stored shipping totals with the discount, which applies to the gross listPrice
+            const shippingWithTax = order.shippingWithTax - IMPORTED_SHIPPING_DISCOUNT;
+            await connection.getRepository(Order).update(order.id, {
+                shipping: Math.round((order.shipping * shippingWithTax) / order.shippingWithTax),
+                shippingWithTax,
+            });
+            ({ order: before } = await adminClient.query(orderShippingDocument, { id: importedOrderId }));
+        });
+
+        it('reads as a null shippingMethod', () => {
+            expect(before!.shippingLines.map(sl => sl.shippingMethod)).toEqual([null]);
+            expect(before!.shippingLines.map(sl => sl.discountedPriceWithTax)).toEqual([
+                SHIPPING_OTHER - IMPORTED_SHIPPING_DISCOUNT,
+            ]);
+            expect(before!.shippingWithTax).toBe(SHIPPING_OTHER - IMPORTED_SHIPPING_DISCOUNT);
+        });
+
+        it('keeps its stored price and adjustments when the order is modified', async () => {
+            await adminTransitionOrderToState(importedOrderId, 'Modifying');
+            const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                input: {
+                    dryRun: false,
+                    orderId: importedOrderId,
+                    updateShippingAddress: { countryCode: 'GB' },
+                    // Re-tests the promotions, which must leave the stored adjustments alone
+                    options: { recalculateShipping: true, freezePromotions: false },
+                },
+            });
+            orderWithModificationsGuard.assertSuccess(modifyOrder);
+            expect(modifyOrder.totalWithTax).toBe(before!.totalWithTax);
+
+            const { order: after } = await adminClient.query(orderShippingDocument, { id: importedOrderId });
+            expect(after).toEqual(before);
         });
     });
 
