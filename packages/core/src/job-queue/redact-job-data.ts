@@ -49,6 +49,8 @@ const MAX_DEPTH = 10;
  *   presigned URL.
  * - Values with a `toJSON()` method (Date, Buffer, entities) are converted first, as
  *   `JSON.stringify` would do.
+ * - Every serialized RequestContext, at any depth, is pruned with
+ *   {@link pruneSerializedRequestContext}.
  * - Objects nested deeper than 10 levels, and circular references, are replaced as a whole.
  */
 export function redactJobData(value: unknown): any {
@@ -56,15 +58,19 @@ export function redactJobData(value: unknown): any {
 }
 
 function redact(input: unknown, depth: number, ancestors: WeakSet<object>): any {
-    const value = withoutRequestCredentials(hasToJSON(input) ? input.toJSON() : input);
-    if (value === null || typeof value !== 'object') {
-        return value;
+    const source = hasToJSON(input) ? input.toJSON() : input;
+    if (source === null || typeof source !== 'object') {
+        return source;
     }
-    if (MAX_DEPTH < depth || ancestors.has(value)) {
+    if (MAX_DEPTH < depth || ancestors.has(source)) {
         return REDACTED_JOB_DATA_VALUE;
     }
+    // Pruning returns a new object, so the source is tracked as well, or a cycle back to a
+    // serialized context would only stop at the depth limit.
+    const value = pruneSerializedRequestContext(source) as object;
     // Only the objects on the current path are tracked, so a value referenced from two
     // places is still output twice, as JSON.stringify would.
+    ancestors.add(source);
     ancestors.add(value);
     let output: unknown;
     if (Array.isArray(value)) {
@@ -91,6 +97,7 @@ function redact(input: unknown, depth: number, ancestors: WeakSet<object>): any 
         }
         output = result;
     }
+    ancestors.delete(source);
     ancestors.delete(value);
     return output;
 }
@@ -100,24 +107,36 @@ function hasToJSON(value: unknown): value is { toJSON: () => unknown } {
 }
 
 /**
- * A serialized RequestContext written by versions before the session token was excluded
- * from `serialize()` still holds the token and the raw request. The resolver prunes the
- * top-level `ctx`, and this covers a context stored under any other key.
+ * @description
+ * Returns the Admin API shape of a serialized RequestContext, and any other value unchanged. A
+ * value is a serialized context when it has `_apiType`, `_channel` and `_languageCode`, so other
+ * data with a `_channel` key is left as it is. The input is never mutated.
  *
- * Its `_channel` is cut down to the identifying fields, as the resolver does for the
- * top-level `ctx`, because the full Channel can carry custom fields which are restricted
- * by permission or internal.
+ * The context keeps `_apiType`, `_languageCode`, `_isAuthorized` and `_authorizedAsOwnerOnly`.
+ * `_channel` keeps `id`, `code` and `token`, because the full Channel can carry custom fields
+ * which are restricted by permission or internal. `_session` loses its `token` and its user's
+ * `channelPermissions`. Everything else, including the raw request which contexts serialized
+ * by older versions still hold, is dropped.
  */
-function withoutRequestCredentials(value: unknown): unknown {
-    if (!isObject(value) || !('_apiType' in value) || !('_channel' in value) || !('_languageCode' in value)) {
+export function pruneSerializedRequestContext(value: unknown): unknown {
+    if (!isSerializedRequestContext(value)) {
         return value;
     }
-    const { _req, ...rest } = value as Record<string, any>;
-    const channel = rest._channel;
-    const session = rest._session;
+    const channel = value._channel;
+    const session = value._session;
+    const user = isObject(session) ? (session as Record<string, unknown>).user : undefined;
     return {
-        ...rest,
+        ...pick(value, ['_apiType', '_languageCode', '_authorizedAsOwnerOnly', '_isAuthorized']),
         _channel: isObject(channel) ? pick(channel as Record<string, unknown>, ['id', 'code', 'token']) : {},
-        ...(isObject(session) ? { _session: omit(session as Record<string, unknown>, ['token']) } : {}),
+        _session: isObject(session)
+            ? {
+                  ...omit(session as Record<string, unknown>, ['token']),
+                  user: isObject(user) ? omit(user as Record<string, unknown>, ['channelPermissions']) : {},
+              }
+            : {},
     };
+}
+
+function isSerializedRequestContext(value: unknown): value is Record<string, unknown> {
+    return isObject(value) && '_apiType' in value && '_channel' in value && '_languageCode' in value;
 }

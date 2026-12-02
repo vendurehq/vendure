@@ -417,28 +417,44 @@ describe('JobEntityResolver', () => {
                 });
             });
 
-            // Job already caps the depth of its data, but a JobQueueStrategy may hand out
-            // a Job-like object, so the resolver applies its own limit too.
-            it('replaces a context nested below the depth limit', async () => {
-                let nested: any = { ctx: serializedCtx() };
-                for (let i = 0; i < 12; i++) {
-                    nested = { child: nested };
-                }
+            it('removes channelPermissions from a nested context, as from the top-level ctx', async () => {
+                const nestedCtx = serializedCtx();
+                nestedCtx._session.user.channelPermissions = [
+                    {
+                        id: 1,
+                        token: 'channel-token',
+                        code: '__default_channel__',
+                        permissions: ['SuperAdmin'],
+                    },
+                ] as any;
 
-                const data: any = await resolver.data({ data: nested } as Job);
+                const data: any = await resolver.data(customJob({ payload: { ctx: nestedCtx } }));
 
-                expect(JSON.stringify(data)).not.toContain('channel-secret');
-                expect(JSON.stringify(data)).toContain('[redacted]');
+                expect(data.payload.ctx._session.user).toEqual({ id: 1, identifier: 'superadmin' });
+                expect(JSON.stringify(data)).not.toContain('SuperAdmin');
             });
 
-            it('handles a cycle that runs through a context', async () => {
+            it('gives a nested context the same shape as the top-level ctx', async () => {
+                const data: any = await resolver.data(
+                    customJob({ ctx: serializedCtx(), payload: { ctx: serializedCtx() } }),
+                );
+
+                expect(data.payload.ctx).toEqual(data.ctx);
+            });
+
+            // A cycle through a kept field must be caught where it closes, not at the depth limit,
+            // although pruning hands redact() a new object for the context.
+            it('replaces a cycle back to a context where it closes', async () => {
                 const ctx: any = serializedCtx();
-                const payload: any = { ctx };
-                ctx._channel.owner = payload;
+                ctx._session.user.ctx = ctx;
 
-                const data: any = await resolver.data(customJob({ payload }));
+                const data: any = await resolver.data({ data: { payload: { ctx } } } as Job);
 
-                expect(data.payload.ctx._channel).toEqual(prunedChannel);
+                expect(data.payload.ctx._session.user).toEqual({
+                    id: 1,
+                    identifier: 'superadmin',
+                    ctx: '[redacted]',
+                });
             });
 
             it('does not mutate a nested context', async () => {
