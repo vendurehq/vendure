@@ -16,7 +16,9 @@ export interface OrderLinePricingInput {
     orderPlacedQuantity?: number;
     /**
      * Reads the adjustments of a v3 row, whose order-level shares are stored for the placed
-     * quantity. See `quantityBasisFor()`.
+     * quantity. See `quantityBasisFor()`. No v4 code path sets it: it is set by the specs that
+     * compare these functions with the v3 arithmetic, and is kept for the v3 to v4 data migration,
+     * which converts stored v3 rows.
      */
     v3PlacedQuantityBasis?: boolean;
     adjustments: Adjustment[];

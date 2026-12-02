@@ -596,7 +596,7 @@ export class OrderModifier {
                         },
                     ];
                     await this.cancelOrderByOrderLines(ctx, { orderId: order.id }, cancelLinesInput);
-                    // cancelOrderByOrderLines() rescales the stored PROMOTION adjustments, but on its
+                    // cancelOrderByOrderLines() rescales every stored adjustment, but on its
                     // own copy of the line. This copy is saved below, so it must be rescaled too:
                     // frozen Promotions do not recompute them.
                     orderLine.setQuantityRescalingAdjustments(quantity);

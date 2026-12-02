@@ -131,7 +131,7 @@ describe('Order pricing snapshot', () => {
                 expect(snapshot).toEqual(snapshots[0]);
             }
             expect(snapshots[0].pricingStatus).toBe('final');
-            expect(snapshots[0].lines[0].adjustments.length).toBeGreaterThan(0);
+            expect(snapshots[0].lines[0].adjustments).toHaveLength(1);
         });
 
         it('leaves a consistent snapshot after two concurrent cart mutations', async () => {
