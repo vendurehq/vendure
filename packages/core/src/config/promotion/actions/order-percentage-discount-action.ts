@@ -15,6 +15,7 @@ export const orderPercentageDiscount = new PromotionOrderAction({
         },
     },
     execute(ctx, order, args) {
+        // TODO(v4-channels P3-2): pricesIncludeTax moves to the order's Market with every other order-path read.
         const orderTotal = ctx.channel.pricesIncludeTax ? order.subTotalWithTax : order.subTotal;
         return -orderTotal * (args.discount / 100);
     },

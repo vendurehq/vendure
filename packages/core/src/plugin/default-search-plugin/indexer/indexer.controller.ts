@@ -103,11 +103,14 @@ export class IndexerController {
         return asyncObservable(async observer => {
             const ctx = await this.deserializeContext(rawContext);
             const timeStart = Date.now();
+            // TODO(v4-channels P7-2): the reindex job loads the Channel when its ctx has none; the indexer will reindex per Store, with prices per Market.
             const channel = ctx.channel ?? (await this.loadChannel(ctx, ctx.channelId));
             const { count } = await this.getSearchIndexQueryBuilder(ctx, { channels: [channel], take: 1 });
+            // TODO(v4-channels P7-2): the reindex log is labelled with the channel code.
             Logger.verbose(`Reindexing ${count} variants for channel ${ctx.channel.code}`, workerLoggerCtx);
             const batches = Math.ceil(count / BATCH_SIZE);
 
+            // TODO(v4-channels P7-1): SearchIndexItem rows are keyed by channelId; the normalised index keys them by Store. Likely ctx.storeId.
             await this.connection.getRepository(ctx, SearchIndexItem).delete({ channelId: ctx.channelId });
             Logger.verbose('Deleted existing index items', workerLoggerCtx);
 
@@ -180,11 +183,13 @@ export class IndexerController {
 
     async updateProduct(data: UpdateProductMessageData): Promise<boolean> {
         const ctx = await this.deserializeContext(data.ctx);
+        // TODO(v4-channels P7-2): reindexes the product for the job's channel; the indexer will update the Store's rows.
         return this.updateProductInChannel(ctx, data.productId, ctx.channelId);
     }
 
     async updateVariants(data: UpdateVariantMessageData): Promise<boolean> {
         const ctx = await this.deserializeContext(data.ctx);
+        // TODO(v4-channels P7-2): reindexes the variants for the job's channel; the indexer will update the Store's rows.
         return this.updateVariantsInChannel(ctx, data.variantIds, ctx.channelId);
     }
 
@@ -333,6 +338,7 @@ export class IndexerController {
                 await this.saveSyntheticVariant(ctx, product);
             } else {
                 const variantsInCurrentChannel = updatedVariants.filter(
+                    // TODO(v4-channels P7-2): only variants assigned to this channel are indexed; this becomes the variant's Listing in the Store.
                     v => !!v.channels.find(c => idsAreEqual(c.id, ctx.channelId)),
                 );
 
@@ -481,6 +487,7 @@ export class IndexerController {
             ),
         ]);
 
+        // TODO(v4-channels P7-2): the indexer loop re-scopes the ctx to each channel of a variant; it will iterate the Stores and their Markets.
         const originalChannel = ctx.channel;
         const originalScope = { store: ctx.store, market: ctx.market, salesChannel: ctx.salesChannel };
         // The scope of each Channel, looked up once rather than per variant, language and currency
@@ -489,12 +496,14 @@ export class IndexerController {
             ctx.setChannel(originalChannel, originalScope);
             let product = productMap.get(variant.productId);
             if (!product) {
+                // TODO(v4-channels P7-2): loads the product in this channel; the indexer will load it in the Store.
                 product = await this.getProductInChannelQueryBuilder(ctx, variant.productId, ctx.channel);
                 if (!product) {
                     throw new Error('Product not found for variant!');
                 }
                 productMap.set(variant.productId, product);
             }
+            // TODO(v4-channels P7-1): the indexed languages come from the Channel; they will come from the Markets of the Store.
             const availableLanguageCodes = unique(ctx.channel.availableLanguageCodes);
             for (const languageCode of availableLanguageCodes) {
                 const productTranslation = this.getTranslation(product, languageCode);
@@ -530,6 +539,7 @@ export class IndexerController {
 
                         await this.productPriceApplicator.applyChannelPriceAndTax(variant, ctx);
                         const item = new SearchIndexItem({
+                            // TODO(v4-channels P7-1): SearchIndexItem rows are keyed by channelId; the normalised index keys them by Store. Likely ctx.storeId.
                             channelId: ctx.channelId,
                             languageCode,
                             currencyCode,
@@ -575,6 +585,7 @@ export class IndexerController {
                                 0 < (await this.productVariantService.getSaleableStockLevel(ctx, variant));
                             const productInStock = await this.requestContextCache.get(
                                 ctx,
+                                // TODO(v4-channels P3-6): the stock cache key is per channel; once stock resolves from Store, Market and SalesChannel it needs all three.
                                 `productVariantsStock-${variant.productId}-${ctx.channelId}`,
                                 () =>
                                     this.connection
@@ -614,6 +625,7 @@ export class IndexerController {
     private async saveSyntheticVariant(ctx: RequestContext, product: Product) {
         const productTranslation = this.getTranslation(product, ctx.languageCode);
         const item = new SearchIndexItem({
+            // TODO(v4-channels P7-1): SearchIndexItem rows are keyed by channelId; the normalised index keys them by Store. Likely ctx.storeId.
             channelId: ctx.channelId,
             currencyCode: ctx.currencyCode,
             languageCode: ctx.languageCode,
@@ -633,6 +645,7 @@ export class IndexerController {
             productVariantAssetId: null,
             productPreview: product.featuredAsset?.preview ?? '',
             productVariantPreview: '',
+            // TODO(v4-channels P7-1): channelIds lists the channels the item is available in; the normalised index replaces it with the item's Store assignments.
             channelIds: [ctx.channelId.toString()],
             facetIds: product.facetValues?.map(fv => fv.facet.id.toString()) ?? [],
             facetValueIds: product.facetValues?.map(fv => fv.id.toString()) ?? [],

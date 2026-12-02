@@ -134,6 +134,7 @@ export class ProductVariantEntityResolver {
         if (productVariant.facetValues?.[0]?.channels) {
             // Loaded with the variant, with all their Channels.
             facetValues = (productVariant.facetValues as Array<Translated<FacetValue>>).filter(fv =>
+                // TODO(v4-channels P1-1): FacetValues are filtered by channel membership; with owners, a Store sees its own and the global FacetValues.
                 fv.channels.some(c => idsAreEqual(c.id, ctx.channelId)),
             );
         } else {
@@ -219,6 +220,7 @@ export class ProductVariantAdminEntityResolver {
     @ResolveField()
     async channels(@Ctx() ctx: RequestContext, @Parent() productVariant: ProductVariant): Promise<Channel[]> {
         const channels = await this.productVariantService.getProductVariantChannels(ctx, productVariant.id);
+        // TODO(v4-channels P1-3): filters the variant's channels to this channel; variant assignments become Listings.
         return channels.filter(channel => (ctx.isGlobal ? true : idsAreEqual(channel.id, ctx.channelId)));
     }
 
@@ -237,6 +239,7 @@ export class ProductVariantAdminEntityResolver {
     ): Promise<ProductVariantPrice[]> {
         if (productVariant.productVariantPrices) {
             return productVariant.productVariantPrices.filter(pvp =>
+                // TODO(v4-channels P2-4): selects the ProductVariantPrice of this channel; prices become base price-list entries that apply per Market.
                 idsAreEqual(pvp.channelId, ctx.channelId),
             );
         }

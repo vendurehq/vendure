@@ -19,6 +19,7 @@ export const buyXGetYFreeAction = new PromotionItemAction({
         const freeItemsPerLine = state.buy_x_get_y_free.freeItemsPerLine;
         const freeQuantity = freeItemsPerLine[orderLine.id];
         if (freeQuantity) {
+            // TODO(v4-channels P3-2): pricesIncludeTax moves to the order's Market with every other order-path read.
             const unitPrice = orderLine.getUnitPriceForPromotion(ctx.channel.pricesIncludeTax);
             return -unitPrice * (freeQuantity / orderLine.quantity);
         }
