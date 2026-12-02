@@ -484,7 +484,21 @@ describe('DefaultOrderPricingStrategy', () => {
             expect(snapshot.lines[0].taxLines).toEqual(vat(610));
         });
 
-        // A line that a modification added and that was then fully cancelled
+        // OSS-1822: a cancellation stores 0 for a line with no units left.
+        it('keeps 0 for a placed line that was cancelled to no units', async () => {
+            for (const pricesIncludeTax of [false, true]) {
+                const ctx = createRequestContext({ pricesIncludeTax });
+                setTax(undefined, erp({ 1: 9 }).strategy);
+                const order = await placedOrder(ctx, [0], pricesIncludeTax ? 1200 : 1000);
+                order.lines[0].quantity = 0;
+                storeValues(order);
+                const { snapshot } = await runner.priceOrder(ctx, order, { ...run([]), priceLines: false });
+                expect(snapshot.lines[0].taxLines).toEqual(vat(0));
+                expect(snapshot.lines[0].proratedLinePriceWithTax).toBe(0);
+            }
+        });
+
+        // A line with no units left whose stored values are still those of its former units
         it('gives a placed line with no units left the new answer', async () => {
             for (const pricesIncludeTax of [false, true]) {
                 const ctx = createRequestContext({ pricesIncludeTax });

@@ -141,10 +141,10 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
                 !input.changedLineIds.some(id => idsAreEqual(id, line.id))
             ) {
                 // The stored tax is what the line was paid with while the line still has the
-                // value it was stored with: a cancellation stores the remaining units' share. A
-                // line whose quantity or price changed without being listed, and a line with no
-                // units left, take the new answer.
-                if (line.quantity > 0 && line.taxLines.every(t => t.amount != null) && hasStoredValue(line)) {
+                // value it was stored with: a cancellation stores the remaining units' share, and
+                // 0 for a line with no units left. A line whose quantity or price changed without
+                // being listed takes the new answer.
+                if (line.taxLines.every(t => t.amount != null) && hasStoredValue(line)) {
                     paidTaxLines.set(line, {
                         taxLines: paidAmounts(line.taxLines),
                         charges: (line.charges ?? [])
