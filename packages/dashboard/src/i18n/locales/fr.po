@@ -7665,7 +7665,7 @@ msgstr "Exécution..."
 
 #: src/lib/components/layout/language-dialog.tsx
 msgid "Select a locale"
-msgstr "Sélectionnez des paramètres régionaux"
+msgstr "Sélectionnez une locale"
 
 #: src/app/routes/_authenticated/_collections/collections.tsx
 #: src/lib/components/data-input/default-relation-input.tsx

@@ -7665,7 +7665,7 @@ msgstr "Виконання..."
 
 #: src/lib/components/layout/language-dialog.tsx
 msgid "Select a locale"
-msgstr "Виберіть регіональні налаштування"
+msgstr "Виберіть локаль"
 
 #: src/app/routes/_authenticated/_collections/collections.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
