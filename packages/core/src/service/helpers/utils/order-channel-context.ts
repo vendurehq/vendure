@@ -6,6 +6,7 @@ import { idsAreEqual } from '../../../common/utils';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Order } from '../../../entity/order/order.entity';
 import type { ChannelService } from '../../services/channel.service';
+import type { RequestContextService } from '../request-context/request-context.service';
 
 import { compareIdsForLockOrder } from './stock-lock-order';
 
@@ -32,6 +33,7 @@ export async function getOrderChannelContext(
     ctx: RequestContext,
     connection: TransactionalConnection,
     channelService: ChannelService,
+    requestContextService: RequestContextService,
     orderId: ID,
 ): Promise<RequestContext> {
     const order = await connection.getRepository(ctx, Order).findOne({
@@ -50,5 +52,5 @@ export async function getOrderChannelContext(
         return ctx;
     }
     const channel = await channelService.getChannelFromToken(ctx, orderChannel.token);
-    return ctx.copy(channel, await channelService.getStoreMirror(ctx, channel.id));
+    return requestContextService.forChannel(ctx, channel);
 }

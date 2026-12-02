@@ -7,6 +7,8 @@ import { CustomerPool } from '../../../entity/customer-pool/customer-pool.entity
 import { Market } from '../../../entity/market/market.entity';
 import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
 import { Store } from '../../../entity/store/store.entity';
+import { Zone } from '../../../entity/zone/zone.entity';
+import { MutableRequestContext } from '../../../plugin/default-search-plugin/indexer/mutable-request-context';
 
 import { RequestContextService } from './request-context.service';
 
@@ -30,7 +32,14 @@ function fullMirror(): Required<RequestContextScope> {
             poolId: 'P1',
             customFields: { brand: 'acme' },
         }),
-        market: new Market({ id: '1', storeId: '1', code: 'channel-1', currencyCode: CurrencyCode.EUR }),
+        market: new Market({
+            id: '1',
+            storeId: '1',
+            code: 'channel-1',
+            currencyCode: CurrencyCode.EUR,
+            defaultTaxZone: new Zone({ id: 'Z1', name: 'Europe' }),
+            defaultTaxZoneId: 'Z1',
+        }),
         salesChannel: new SalesChannel({ id: '1', storeId: '1', code: 'channel-1', token: 'token-1' }),
     };
 }
@@ -150,11 +159,128 @@ describe('RequestContextService', () => {
             expect(ctx.salesChannel?.token).toBeUndefined();
         });
 
+        // One loader for both shapes, so both get the same relations
+        it('loads the same Market relations for both shapes', async () => {
+            const { service } = createService(fullMirror());
+            const newShape = await service.deserialize(serialized());
+            const oldData = serialized();
+            for (const key of ['_store', '_market', '_salesChannel', '_isGlobal']) {
+                delete oldData[key];
+            }
+            const oldShape = await service.deserialize(oldData);
+            expect(newShape.market?.defaultTaxZone?.name).toBe('Europe');
+            expect(oldShape.market?.defaultTaxZone?.name).toBe('Europe');
+        });
+
+        it('returns an instance of the given context type', async () => {
+            const { service } = createService(fullMirror());
+            const ctx = await service.deserialize(serialized(), MutableRequestContext);
+            expect(ctx).toBeInstanceOf(MutableRequestContext);
+            expect(ctx.store?.customFields).toEqual({ brand: 'acme' });
+        });
+
         it('gives a global context no scope', async () => {
             const { service, channelService } = createService(fullMirror());
             const ctx = await service.deserialize(serialized({ isGlobal: true, store: undefined }));
             expect(ctx.store).toBeUndefined();
             expect(channelService.getStoreMirror).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('forChannel()', () => {
+        const sellerChannel = new Channel({
+            id: '2',
+            code: 'seller',
+            token: 'seller-token',
+            defaultLanguageCode: LanguageCode.de,
+            defaultCurrencyCode: CurrencyCode.GBP,
+        });
+
+        function sellerMirror(): Required<RequestContextScope> {
+            return {
+                store: new Store({
+                    id: '2',
+                    code: 'seller',
+                    pool: new CustomerPool({ id: 'P1', code: 'default' }),
+                }),
+                market: new Market({ id: '2', storeId: '2', code: 'seller', currencyCode: CurrencyCode.GBP }),
+                salesChannel: new SalesChannel({
+                    id: '2',
+                    storeId: '2',
+                    code: 'seller',
+                    token: 'seller-token',
+                }),
+            };
+        }
+
+        function buyerCtx(options: Partial<ConstructorParameters<typeof RequestContext>[0]> = {}) {
+            return new RequestContext({
+                apiType: 'shop',
+                channel,
+                ...fullMirror(),
+                languageCode: LanguageCode.fr,
+                currencyCode: CurrencyCode.USD,
+                isAuthorized: true,
+                authorizedAsOwnerOnly: false,
+                ...options,
+            });
+        }
+
+        it('re-scopes to the Channel with its full rows, through the caller context', async () => {
+            const { service, channelService } = createService(sellerMirror());
+            const ctx = buyerCtx();
+            const result = await service.forChannel(ctx, sellerChannel);
+            expect(channelService.getStoreMirror).toHaveBeenCalledWith(ctx, '2');
+            expect(result.channelId).toBe('2');
+            expect(result.storeId).toBe('2');
+            expect(result.salesChannel?.token).toBe('seller-token');
+            expect(result.pool?.code).toBe('default');
+            expect(result.currencyCode).toBe(CurrencyCode.GBP);
+            expect(result.languageCode).toBe(LanguageCode.de);
+            expect(ctx.storeId).toBe('1');
+        });
+
+        it('keeps the currency and language when asked', async () => {
+            const { service } = createService(sellerMirror());
+            const result = await service.forChannel(buyerCtx(), sellerChannel, {
+                keepCurrencyAndLanguage: true,
+            });
+            expect(result.storeId).toBe('2');
+            expect(result.currencyCode).toBe(CurrencyCode.USD);
+            expect(result.languageCode).toBe(LanguageCode.fr);
+        });
+
+        it('throws when the Channel has no mirror', async () => {
+            const { service } = createService({});
+            await expect(service.forChannel(buyerCtx(), sellerChannel)).rejects.toThrow(
+                'error.store-mirror-not-found',
+            );
+        });
+
+        it('keeps a global context global, without a scope', async () => {
+            const { service, channelService } = createService(sellerMirror());
+            const result = await service.forChannel(buyerCtx({ isGlobal: true }), sellerChannel);
+            expect(result.isGlobal).toBe(true);
+            expect(result.store).toBeUndefined();
+            expect(channelService.getStoreMirror).not.toHaveBeenCalled();
+        });
+
+        // A MutableRequestContext's setChannel() must not override the Channel it is copied to
+        it('re-scopes a MutableRequestContext which was switched to another Channel', async () => {
+            const { service } = createService(sellerMirror());
+            const ctx = new MutableRequestContext({
+                apiType: 'admin',
+                channel,
+                ...fullMirror(),
+                isAuthorized: true,
+                authorizedAsOwnerOnly: false,
+            });
+            ctx.setChannel(new Channel({ id: '3', code: 'other' }));
+            const result = await service.forChannel(ctx, sellerChannel);
+            expect(result).toBeInstanceOf(MutableRequestContext);
+            expect(result.channelId).toBe('2');
+            expect(result.storeId).toBe('2');
+            expect(ctx.channelId).toBe('3');
         });
     });
 });

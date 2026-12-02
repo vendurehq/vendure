@@ -657,27 +657,27 @@ export class RequestContext {
      * mutations to the copy itself will not affect the original, but deep mutations
      * (e.g. copy.channel.code = 'new') *will* also affect the original.
      *
-     * Passing a `channel` re-scopes the copy to it, switching language and currency
-     * to the channel's defaults so downstream logic runs in the target channel. Pass the
-     * channel's `scope` too (see `ChannelService.getStoreMirror()`), so that the copy's Store,
-     * Market and SalesChannel match it. Without one, the copy keeps the current scope if the
-     * channel is the current one, and otherwise builds the scope from the channel's columns, as
-     * the constructor does (none in a global context). An empty `scope` gets the same fallback.
+     * Passing a `channel` re-scopes the copy to it, switching language and currency to the
+     * channel's defaults. This is the low-level API: to re-scope to another Channel, use
+     * `RequestContextService.forChannel()`, which loads the Channel's Store, Market and
+     * SalesChannel (with their custom fields and the Store's pool) through the context's
+     * transaction.
      *
-     * Pass `{ keepCurrencyAndLanguage: true }` to keep this context's currency and language. This
-     * is the supported way for a plugin to re-scope a context to a seller's Channel, for example to
-     * create a seller's order from an aggregate order, which must keep the buyer's currency and
-     * language. The copy's `market.currencyCode` is then the seller Market's, and may differ from
-     * the copy's `currencyCode`.
+     * The `scope` gives the copy's Store, Market and SalesChannel. Without one, the copy keeps the
+     * current scope if the channel is the current one, and otherwise builds the scope from the
+     * channel's columns, as the constructor does: the same ids, but no custom fields and no pool.
+     * An empty `scope` gets the same fallback. A global context gets no scope.
+     *
+     * With `{ keepCurrencyAndLanguage: true }`, the copy keeps this context's currency and
+     * language. The copy's `market.currencyCode` is then the Market's, and may differ from the
+     * copy's `currencyCode`.
      *
      * @example
      * ```ts
-     * const sellerChannel = await channelService.getChannelFromToken(ctx, sellerChannelToken);
-     * const sellerCtx = ctx.copy(
-     *     sellerChannel,
-     *     await channelService.getStoreMirror(ctx, sellerChannel.id),
-     *     { keepCurrencyAndLanguage: true },
-     * );
+     * // Prefer RequestContextService.forChannel(), which loads the full scope:
+     * const sellerCtx = await requestContextService.forChannel(ctx, sellerChannel, {
+     *     keepCurrencyAndLanguage: true,
+     * });
      * ```
      */
     copy(

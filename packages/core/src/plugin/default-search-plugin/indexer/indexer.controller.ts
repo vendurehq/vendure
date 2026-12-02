@@ -29,7 +29,7 @@ import { ChannelAssignmentService } from '../../../service/helpers/channel-assig
 import { isEnabledInChannel } from '../../../service/helpers/channel-enabled-checker/channel-enabled-checker';
 import { EntityHydrator } from '../../../service/helpers/entity-hydrator/entity-hydrator.service';
 import { ProductPriceApplicator } from '../../../service/helpers/product-price-applicator/product-price-applicator';
-import { ChannelService } from '../../../service/services/channel.service';
+import { RequestContextService } from '../../../service/helpers/request-context/request-context.service';
 import { ProductVariantService } from '../../../service/services/product-variant.service';
 import { PLUGIN_INIT_OPTIONS } from '../constants';
 import { SearchIndexItem } from '../entities/search-index-item.entity';
@@ -90,15 +90,14 @@ export class IndexerController {
         private requestContextCache: RequestContextCacheService,
         private productVariantService: ProductVariantService,
         private channelAssignmentService: ChannelAssignmentService,
-        private channelService: ChannelService,
+        private requestContextService: RequestContextService,
         @Inject(PLUGIN_INIT_OPTIONS) private options: DefaultSearchPluginInitOptions,
     ) {}
 
     reindex(job: Job<UpdateIndexQueueJobData>): Observable<ReindexMessageResponse> {
         const { ctx: rawContext } = job.data;
-        const ctx = MutableRequestContext.deserialize(rawContext);
         return asyncObservable(async observer => {
-            await this.loadFullScope(ctx);
+            const ctx = await this.deserializeContext(rawContext);
             const timeStart = Date.now();
             const channel = ctx.channel ?? (await this.loadChannel(ctx, ctx.channelId));
             const { count } = await this.getSearchIndexQueryBuilder(ctx, { channels: [channel], take: 1 });
@@ -137,10 +136,8 @@ export class IndexerController {
 
     updateVariantsById(job: Job<UpdateVariantsByIdJobData>): Observable<ReindexMessageResponse> {
         const { ctx: rawContext, ids } = job.data;
-        const ctx = MutableRequestContext.deserialize(rawContext);
-
         return asyncObservable(async observer => {
-            await this.loadFullScope(ctx);
+            const ctx = await this.deserializeContext(rawContext);
             const timeStart = Date.now();
             if (ids.length) {
                 const batches = Math.ceil(ids.length / BATCH_SIZE);
@@ -271,39 +268,23 @@ export class IndexerController {
      * lookup is cached per process, so this does not query the database per call.
      */
     private async setChannel(ctx: MutableRequestContext, channel: Channel) {
-        const scope = await this.channelService.getStoreMirror(ctx, channel.id);
-        const { market } = scope;
+        const { store, market, salesChannel } = await this.requestContextService.forChannel(ctx, channel);
         // The index has a row per currency, and the loop over them sets the Channel's default
         // currency to the one of the row. The Market follows, so that `ctx.market.currencyCode`
         // agrees with `ctx.currencyCode`. The cached Market itself is not changed.
-        if (market && channel.defaultCurrencyCode && market.currencyCode !== channel.defaultCurrencyCode) {
-            ctx.setChannel(channel, {
-                ...scope,
-                market: new Market({ ...market, currencyCode: channel.defaultCurrencyCode }),
-            });
-        } else {
-            ctx.setChannel(channel, scope);
-        }
+        const rowMarket =
+            market && channel.defaultCurrencyCode && market.currencyCode !== channel.defaultCurrencyCode
+                ? new Market({ ...market, currencyCode: channel.defaultCurrencyCode })
+                : market;
+        ctx.setChannel(channel, { store, market: rowMarket, salesChannel });
     }
 
     /**
-     * A serialized context holds only the ids and scalar columns of its Store, Market and
-     * SalesChannel. This loads the full rows, from the per-process cache.
+     * The worker's context, with the full Store, Market and SalesChannel rows. The job data holds
+     * only their ids and scalar columns.
      */
-    private async loadFullScope(ctx: MutableRequestContext) {
-        if (ctx.isGlobal || ctx.channel?.id == null) {
-            return;
-        }
-        const scope = await this.channelService.getStoreMirror(ctx, ctx.channel.id);
-        if (scope.store) {
-            ctx.setChannel(ctx.channel, scope);
-        }
-    }
-
-    private async deserializeContext(raw: SerializedRequestContext): Promise<MutableRequestContext> {
-        const ctx = MutableRequestContext.deserialize(raw);
-        await this.loadFullScope(ctx);
-        return ctx;
+    private deserializeContext(raw: SerializedRequestContext): Promise<MutableRequestContext> {
+        return this.requestContextService.deserialize(raw, MutableRequestContext);
     }
 
     private async updateProductInChannel(

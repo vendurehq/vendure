@@ -23,7 +23,7 @@ import { ProductVariantChannelEvent } from '../../event-bus/events/product-varia
 import { ProductVariantEvent } from '../../event-bus/events/product-variant-event';
 import { TaxRateEvent } from '../../event-bus/events/tax-rate-event';
 import { JobQueueService } from '../../job-queue/job-queue.service';
-import { ChannelService } from '../../service/services/channel.service';
+import { RequestContextService } from '../../service/helpers/request-context/request-context.service';
 import { PluginCommonModule } from '../plugin-common.module';
 import { VendurePlugin } from '../vendure-plugin';
 
@@ -147,12 +147,12 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
         private searchIndexService: SearchIndexService,
         private jobQueueService: JobQueueService,
         private moduleRef: ModuleRef,
-        private channelService: ChannelService,
+        private requestContextService: RequestContextService,
     ) {}
 
     /** The context scoped to the given Channel and to its Store, Market and SalesChannel. */
     private async channelContext(ctx: RequestContext, channel: Channel): Promise<RequestContext> {
-        return ctx.copy(channel, await this.channelService.getStoreMirror(ctx, channel.id));
+        return this.requestContextService.forChannel(ctx, channel);
     }
 
     static init(options: DefaultSearchPluginInitOptions): Type<DefaultSearchPlugin> {

@@ -63,7 +63,10 @@ export class RequestContextService {
      *
      * The context is scoped to the Store, Market and SalesChannel which mirror its Channel. Pass
      * `isGlobal: true` for work on global data: the context then has no Store, Market or
-     * SalesChannel, and its language defaults to the `defaultLanguageCode` of the config.
+     * SalesChannel, and its language defaults to the `defaultLanguageCode` of the config. Its
+     * currency still defaults to the Channel's default currency: the config has no default
+     * currency, and a global context has no Market whose currency it could take. Pass
+     * `currencyCode` to set another.
      *
      * @since 1.5.0
      */
@@ -174,26 +177,82 @@ export class RequestContextService {
     /**
      * @description
      * Rebuilds a RequestContext from a serialized object created by `RequestContext.serialize()`,
-     * for example in a job queue worker, with the full Store, Market and SalesChannel rows. The
-     * serialized object holds only their ids and scalar columns, which is all that
-     * `RequestContext.deserialize()` gives. The rows come from the same per-process cache as a
-     * request's, so this queries the database at most once per Channel and cache period.
+     * for example in a job queue worker. This is the way for a worker to get its context: it has
+     * the full Store, Market and SalesChannel rows, with their custom fields, the Market's zones
+     * and the Store's pool. The serialized object holds only their ids and scalar columns, which
+     * is all that the static `RequestContext.deserialize()` gives.
      *
-     * A context serialized before v4.0 gets the rows of its Channel's mirror. A global context
-     * gets no scope.
+     * The rows are those of the serialized Store's id, or for a context serialized before v4.0,
+     * of its Channel's id, which the mirror shares. They come from the same per-process cache as a
+     * request's, so this queries the database at most once per Channel and cache period. A global
+     * context gets no scope.
+     *
+     * The context keeps the language and currency it was serialized with. Since v4.0, that is the
+     * currency of the request which enqueued the job; before, a worker ran in the Channel's
+     * default currency.
+     *
+     * Pass `MutableRequestContext` (or another subclass with a static `deserialize()`) as
+     * `contextType` to get an instance of it.
+     *
+     * @example
+     * ```ts
+     * process: async job => {
+     *     const ctx = await this.requestContextService.deserialize(job.data.ctx);
+     *     // ...
+     * }
+     * ```
      *
      * @since 4.0.0
      */
-    async deserialize(serialized: SerializedRequestContext): Promise<RequestContext> {
-        const ctx = RequestContext.deserialize(serialized);
+    async deserialize<T extends RequestContext = RequestContext>(
+        serialized: SerializedRequestContext,
+        contextType: { deserialize(serialized: SerializedRequestContext): T } = RequestContext as any,
+    ): Promise<T> {
+        const ctx = contextType.deserialize(serialized);
         const scopeId = ctx.store?.id ?? ctx.channel?.id;
         if (ctx.isGlobal || scopeId == null) {
             return ctx;
         }
         const scope = await this.channelService.getStoreMirror(ctx, scopeId);
-        // A missing mirror keeps the serialized columns: the job still runs with the ids it had
-        // The job runs in the language and currency it was enqueued in, not the Channel defaults
-        return scope.store ? ctx.copy(ctx.channel, scope, { keepCurrencyAndLanguage: true }) : ctx;
+        if (!scope.store) {
+            // No mirror rows: the job keeps the ids and columns it was serialized with.
+            return ctx;
+        }
+        // The full rows, in the language and currency the job was enqueued with
+        return ctx.copy(ctx.channel, scope, { keepCurrencyAndLanguage: true }) as T;
+    }
+
+    /**
+     * @description
+     * Returns a copy of the context, scoped to the given Channel and to its Store, Market and
+     * SalesChannel. This is the way to re-scope a context to another Channel, for example to act
+     * on an Order in its own Channel, or to create a seller's Order from an aggregate Order.
+     *
+     * The Store, Market and SalesChannel are loaded through the context's transaction, so a
+     * Channel created or changed in it is found. A Channel with an id but no Store, Market or
+     * SalesChannel throws an error. A global context stays global and gets no scope.
+     *
+     * By default the copy switches to the Channel's default language and currency. Pass
+     * `{ keepCurrencyAndLanguage: true }` to keep the context's own, as a seller's Order must keep
+     * the buyer's currency.
+     *
+     * @example
+     * ```ts
+     * const sellerChannel = await channelService.getChannelFromToken(ctx, sellerChannelToken);
+     * const sellerCtx = await requestContextService.forChannel(ctx, sellerChannel, {
+     *     keepCurrencyAndLanguage: true,
+     * });
+     * ```
+     *
+     * @since 4.0.0
+     */
+    async forChannel<T extends RequestContext>(
+        ctx: T,
+        channel: Channel,
+        options?: { keepCurrencyAndLanguage?: boolean },
+    ): Promise<T> {
+        const scope = ctx.isGlobal ? {} : await this.getStoreMirror(channel, ctx);
+        return ctx.copy(channel, scope, options) as T;
     }
 
     /**

@@ -64,6 +64,7 @@ import { TranslatorService } from '../helpers/translator/translator.service';
 import { patchEntity } from '../helpers/utils/patch-entity';
 import { samplesEach } from '../helpers/utils/samples-each';
 
+import { RequestContextService } from '../helpers/request-context/request-context.service';
 import { AssetService } from './asset.service';
 import { BuyerIdentityService } from './buyer-identity.service';
 import { ChannelService } from './channel.service';
@@ -168,6 +169,7 @@ export class ProductVariantService {
         private slugValidator: SlugValidator,
         private buyerIdentityService: BuyerIdentityService,
         private channelEnabledChecker: ChannelEnabledChecker,
+        private requestContextService: RequestContextService,
     ) {}
 
     async findAll(
@@ -462,7 +464,7 @@ export class ProductVariantService {
             // Tracked if the variant/Channel says so, or if any of its StockLevels overrides that
             // to tracked: the same rule the stock lock uses.
             const tracked = await this.stockLevelService.getTrackedVariantIds(
-                ctx.copy(channel, await this.channelService.getStoreMirror(ctx, channel.id)),
+                await this.requestContextService.forChannel(ctx, channel),
                 [variant.id],
             );
             if (tracked.length) {

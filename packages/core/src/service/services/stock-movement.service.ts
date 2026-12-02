@@ -15,8 +15,8 @@ import { Logger } from '../../config/logger/vendure-logger';
 import { ShippingCalculator } from '../../config/shipping-method/shipping-calculator';
 import { ShippingEligibilityChecker } from '../../config/shipping-method/shipping-eligibility-checker';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { Order } from '../../entity/order/order.entity';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
+import { Order } from '../../entity/order/order.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { ShippingMethod } from '../../entity/shipping-method/shipping-method.entity';
 import { StockLevel } from '../../entity/stock-level/stock-level.entity';
@@ -33,6 +33,7 @@ import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-build
 import { getOrderChannelContext } from '../helpers/utils/order-channel-context';
 import { OrderLineStockLedger } from '../helpers/utils/order-line-stock-ledger';
 
+import { RequestContextService } from '../helpers/request-context/request-context.service';
 import { ChannelService } from './channel.service';
 import { StockLevelService } from './stock-level.service';
 import { StockLocationService } from './stock-location.service';
@@ -59,6 +60,7 @@ export class StockMovementService {
         private stockLevelService: StockLevelService,
         private eventBus: EventBus,
         private stockLocationService: StockLocationService,
+        private requestContextService: RequestContextService,
     ) {}
 
     /**
@@ -695,7 +697,13 @@ export class StockMovementService {
         const key = String(orderId);
         let orderCtx = cache.get(key);
         if (!orderCtx) {
-            orderCtx = await getOrderChannelContext(ctx, this.connection, this.channelService, orderId);
+            orderCtx = await getOrderChannelContext(
+                ctx,
+                this.connection,
+                this.channelService,
+                this.requestContextService,
+                orderId,
+            );
             cache.set(key, orderCtx);
         }
         return orderCtx;

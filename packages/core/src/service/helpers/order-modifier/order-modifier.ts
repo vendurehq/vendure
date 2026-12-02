@@ -74,6 +74,7 @@ import { CustomFieldRelationService } from '../custom-field-relation/custom-fiel
 import { CANCELLATION_ORDER_RELATIONS } from '../order-pricing/order-cancellation';
 import { storeOrderPriceSnapshot } from '../order-pricing/order-price-snapshot';
 import { OrderCancellationPricing, OrderPricingRunner } from '../order-pricing/order-pricing-runner';
+import { RequestContextService } from '../request-context/request-context.service';
 import {
     SelectedShippingLine,
     ShippingCalculator,
@@ -140,6 +141,7 @@ export class OrderModifier {
         private stockLevelService: StockLevelService,
         private channelService: ChannelService,
         private requestCache: RequestContextCacheService,
+        private requestContextService: RequestContextService,
     ) {}
 
     /**
@@ -517,7 +519,13 @@ export class OrderModifier {
 
         // Saleable stock is judged in the Order's Channel, not the Administrator's, and the lock is
         // taken in the same Channel so it covers the variants the check treats as tracked.
-        const stockCtx = await getOrderChannelContext(ctx, this.connection, this.channelService, order.id);
+        const stockCtx = await getOrderChannelContext(
+            ctx,
+            this.connection,
+            this.channelService,
+            this.requestContextService,
+            order.id,
+        );
         await this.lockStockLevelsForModification(stockCtx, order, input);
 
         // The lowered quantities are priced together, against the Order as stored and before any

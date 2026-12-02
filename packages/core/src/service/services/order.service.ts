@@ -160,6 +160,7 @@ import { REFUND_ORDER_RELATIONS } from '../helpers/utils/refund-order-relations'
 import { saveSurchargePrices } from '../helpers/utils/save-surcharge-prices';
 import { compareIdsForLockOrder } from '../helpers/utils/stock-lock-order';
 
+import { RequestContextService } from '../helpers/request-context/request-context.service';
 import { ChannelService } from './channel.service';
 import { CountryService } from './country.service';
 import { CustomerService } from './customer.service';
@@ -238,6 +239,7 @@ export class OrderService implements OnApplicationBootstrap {
         private translator: TranslatorService,
         private stockLevelService: StockLevelService,
         private channelEnabledChecker: ChannelEnabledChecker,
+        private requestContextService: RequestContextService,
     ) {}
 
     /** @internal */
@@ -1959,6 +1961,7 @@ export class OrderService implements OnApplicationBootstrap {
                 ctx,
                 this.connection,
                 this.channelService,
+                this.requestContextService,
                 line.order.id,
             );
             const fulfillableStockLevel = await this.productVariantService.getFulfillableStockLevel(
@@ -2706,7 +2709,13 @@ export class OrderService implements OnApplicationBootstrap {
         if (ctx.channel.code !== DEFAULT_CHANNEL_CODE) {
             return ctx;
         }
-        return getOrderChannelContext(ctx, this.connection, this.channelService, orderId);
+        return getOrderChannelContext(
+            ctx,
+            this.connection,
+            this.channelService,
+            this.requestContextService,
+            orderId,
+        );
     }
 
     /**
@@ -3021,7 +3030,7 @@ export class OrderService implements OnApplicationBootstrap {
             }
             // Scope to the affected channel so applyPriceAdjustments uses its
             // promotions/taxes/currency, not those of the triggering channel.
-            const orderCtx = ctx.copy(channel, await this.channelService.getStoreMirror(ctx, channel.id));
+            const orderCtx = await this.requestContextService.forChannel(ctx, channel);
 
             const affectedOrders = await this.connection
                 .getRepository(orderCtx, Order)

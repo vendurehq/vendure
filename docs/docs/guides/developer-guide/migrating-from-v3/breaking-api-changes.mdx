@@ -155,6 +155,12 @@ Tax amounts now come only from `TaxLineCalculationStrategy.calculateOrderTaxLine
 - **A placed order keeps the paid tax of its unchanged order lines** unless `recalculateTax` is set. Shipping lines and surcharges take the new answer on every price calculation; in v3.9 they were asked again only when their price changed. See [Placed orders keep what was paid](/core-concepts/taxes/#placed-orders-keep-what-was-paid) for the cases that take the new answer.
 - In a custom `OrderPricingStrategy`, use the new `reconcileGrossAmounts()` to spread a line's tax over its discounts and charges.
 
+## Job workers and RequestContext
+
+- **Job workers now run in the currency of the request that enqueued the job.** `RequestContext.serialize()` writes the context's currency, and a worker's context keeps it. In v3 a worker ran in the Channel's default currency. A job enqueued before the upgrade still runs in the Channel's default currency.
+- **Rebuild a worker's context with `RequestContextService.deserialize()`.** It returns the context with its Store, Market and SalesChannel. The static `RequestContext.deserialize()` still works, but its Store, Market and SalesChannel have only their ids and settings: no custom fields, no relations, and no SalesChannel token. The job data holds only those, to keep it minimal.
+- **Re-scope a context to another Channel with `RequestContextService.forChannel(ctx, channel)`**, rather than `ctx.copy(channel)`. It loads the Channel's Store, Market and SalesChannel through the context's transaction. Pass `{ keepCurrencyAndLanguage: true }` to keep the context's currency and language, for example to create a seller's Order from an aggregate Order.
+
 ## Changed defaults
 
 Some defaults which were kept for compatibility during v3 have changed. Set the old value to keep the v3 behaviour.

@@ -63,6 +63,19 @@ export class MutableRequestContext extends RequestContext {
         return this.mutatedScope ? this.mutatedScope.salesChannel : super.salesChannel;
     }
 
+    /**
+     * A copy re-scoped to a `channel` is scoped to it, not to a Channel set with `setChannel()`
+     * on this context, which would otherwise override it.
+     */
+    copy(...args: Parameters<RequestContext['copy']>): RequestContext {
+        const copy = super.copy(...args) as MutableRequestContext;
+        if (args[0]) {
+            copy.mutatedChannel = undefined;
+            copy.mutatedScope = undefined;
+        }
+        return copy;
+    }
+
     static deserialize(ctxObject: SerializedRequestContext): MutableRequestContext {
         return new MutableRequestContext(MutableRequestContext.deserializedOptions(ctxObject));
     }
