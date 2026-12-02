@@ -258,7 +258,7 @@ A charge of a line that has its own tax, such as a deposit at a different rate, 
 
 #### Placed orders keep what was paid
 
-On a placed order, a line whose quantity and adjustments did not change keeps the tax that was paid, even if the external system would answer differently today. To replace the amounts, for example after a change of address, use the `recalculateTax` option of `modifyOrder`, with `dryRun` first to see the result. In a cart, every line takes the external system's latest answer.
+On a placed order, a line that still has the quantity it was placed with, and whose discounts did not change, keeps the tax that was paid, even if the external system would answer differently today. A line whose quantity changed, for example by a partial cancellation, takes the external system's new answer. To replace the amounts, for example after a change of address, use the `recalculateTax` option of `modifyOrder`, with `dryRun` first to see the result. In a cart, every line takes the external system's latest answer.
 
 #### Promotions see the rate
 

@@ -403,11 +403,24 @@ describe('DefaultOrderPricingStrategy', () => {
             const ctx = createRequestContext({ pricesIncludeTax: false });
             setTax(undefined, erp({ 1: 610, 2: 610 }).strategy);
             const order = await placedOrder(ctx, [605, 605]);
-            const { snapshot } = await runner.priceOrder(ctx, order, { ...run([]), changedLineIds: [2], priceLines: false });
+            const { snapshot } = await runner.priceOrder(ctx, order, {
+                ...run([]),
+                changedLineIds: [2],
+                priceLines: false,
+            });
             expect(snapshot.lines[0].taxLines).toEqual(vat(605));
             expect(snapshot.lines[0].proratedLinePriceWithTax).toBe(3605);
             // The changed line takes the new answer.
             expect(snapshot.lines[1].proratedLinePriceWithTax).toBe(3610);
+        });
+
+        it('asks again about a placed line whose quantity moved, as after a partial cancellation', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            setTax(undefined, erp({ 1: 402 }).strategy);
+            const order = await placedOrder(ctx, [605]);
+            order.lines[0].quantity = 2;
+            const { snapshot } = await runner.priceOrder(ctx, order, { ...run([]), priceLines: false });
+            expect(snapshot.lines[0].taxLines).toEqual(vat(402));
         });
 
         it('replaces the amounts of a placed order when asked to recalculate tax', async () => {

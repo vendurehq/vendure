@@ -29,9 +29,11 @@ import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order
  * Stands in for an ERP that calculates the tax itself and rounds it its own way. It adds one minor
  * unit to the tax that the rate gives, so the tests can tell its amount from Vendure's own result.
  *
- * It answers for the whole Order in one call, and `calculate()` gives the rates.
+ * It answers for the whole Order in one call, and `calculate()` gives the rates. `extra` sets how
+ * much it adds, so a test can change its answer.
  */
 class ErpTaxLineCalculationStrategy implements TaxLineCalculationStrategy {
+    extra = 1;
     private rates = new DefaultTaxLineCalculationStrategy();
 
     calculate(...args: Parameters<TaxLineCalculationStrategy['calculate']>) {
@@ -46,7 +48,7 @@ class ErpTaxLineCalculationStrategy implements TaxLineCalculationStrategy {
             taxLines.map(t => ({
                 description: t.description,
                 taxRate: t.taxRate,
-                amount: Math.round((base * t.taxRate) / 100) + 1,
+                amount: Math.round((base * t.taxRate) / 100) + this.extra,
             }));
         return {
             lines: order.lines.map(line => ({
@@ -154,10 +156,11 @@ const orderTaxesDocument = adminGraphql(`
 
 // OSS-1507: a TaxLineCalculationStrategy can return the absolute tax of a line
 describe('OrderLine tax amounts from a TaxLineCalculationStrategy', () => {
+    const erp = new ErpTaxLineCalculationStrategy();
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
             paymentOptions: { paymentMethodHandlers: [singleStageRefundablePaymentMethod] },
-            taxOptions: { taxLineCalculationStrategy: new ErpTaxLineCalculationStrategy() },
+            taxOptions: { taxLineCalculationStrategy: erp },
         }),
     );
 
@@ -305,5 +308,88 @@ describe('OrderLine tax amounts from a TaxLineCalculationStrategy', () => {
             line.proratedLinePriceWithTax - line.proratedLinePrice,
         );
         expect(order.surchargeTotalWithTax - order.surchargeTotal).toBe(201);
+    });
+
+    // OSS-1822: a placed order keeps the tax that was paid on an unchanged line
+    describe('a placed order when the ERP answers differently', () => {
+        let placedOrderId: string;
+        let keptLineId: string;
+        let changedLineId: string;
+
+        const linesOf = async () => {
+            const { order } = await adminClient.query(orderTaxesDocument, { id: placedOrderId });
+            if (!order) throw new Error('Expected an order');
+            const byId = (id: string) => {
+                const line = order.lines.find(l => l.id === id);
+                if (!line) throw new Error(`Expected line ${id}`);
+                return line;
+            };
+            return { kept: byId(keptLineId), changed: byId(changedLineId) };
+        };
+        const rateTaxPlus = (line: { proratedLinePrice: number }, extra: number) =>
+            Math.round((line.proratedLinePrice * 20) / 100) + extra;
+
+        beforeAll(async () => {
+            await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
+            await shopClient.query(addItemDocument, { productVariantId: 'T_1', quantity: 1 });
+            await shopClient.query(addItemDocument, { productVariantId: 'T_2', quantity: 1 });
+            const { activeOrder } = await shopClient.query(activeOrderTaxesDocument);
+            if (!activeOrder) throw new Error('Expected an active order');
+            [keptLineId, changedLineId] = activeOrder.lines.map(l => l.id);
+            await proceedToArrangingPayment(shopClient, 0);
+            const order = await addPaymentToOrder(shopClient, singleStageRefundablePaymentMethod);
+            placedOrderId = order.id;
+            await adminClient.query(adminTransitionToStateDocument, {
+                id: placedOrderId,
+                state: 'Modifying',
+            });
+        });
+
+        afterAll(() => {
+            erp.extra = 1;
+        });
+
+        it('keeps the paid amount of an unchanged line and asks again about a changed one', async () => {
+            const before = await linesOf();
+            expect(before.kept.taxLines[0].amount).toBe(rateTaxPlus(before.kept, 1));
+            erp.extra = 5;
+            const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                input: {
+                    orderId: placedOrderId,
+                    dryRun: false,
+                    adjustOrderLines: [{ orderLineId: changedLineId, quantity: 2 }],
+                },
+            });
+            expect((modifyOrder as { message?: string }).message).toBeUndefined();
+            const after = await linesOf();
+            expect(after.kept.taxLines[0].amount).toBe(before.kept.taxLines[0].amount);
+            expect(after.changed.taxLines[0].amount).toBe(rateTaxPlus(after.changed, 5));
+        });
+
+        it('takes the new answer for every line with recalculateTax', async () => {
+            erp.extra = 7;
+            const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                input: {
+                    orderId: placedOrderId,
+                    dryRun: false,
+                    options: { recalculateTax: true },
+                    // A change, so that the modification is not empty.
+                    surcharges: [
+                        {
+                            description: 'Gift wrap',
+                            sku: 'gift-wrap',
+                            price: 300,
+                            priceIncludesTax: false,
+                            taxRate: 20,
+                            taxDescription: 'VAT',
+                        },
+                    ],
+                },
+            });
+            expect((modifyOrder as { message?: string }).message).toBeUndefined();
+            const after = await linesOf();
+            expect(after.kept.taxLines[0].amount).toBe(rateTaxPlus(after.kept, 7));
+            expect(after.changed.taxLines[0].amount).toBe(rateTaxPlus(after.changed, 7));
+        });
     });
 });

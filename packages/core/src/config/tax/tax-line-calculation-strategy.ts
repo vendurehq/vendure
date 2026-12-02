@@ -32,8 +32,9 @@ import { TaxRate } from '../../entity/tax-rate/tax-rate.entity';
  * the net plus the tax; a part priced gross keeps its gross values and its net values move. The
  * tax is spread over a line's price, discounts and charges with {@link reconcileGrossAmounts}.
  *
- * A placed Order keeps the tax that was paid on an OrderLine whose quantity and adjustments did
- * not change, even when the result differs, unless the price calculation sets `recalculateTax`.
+ * A placed Order keeps the tax that was paid on an OrderLine that still has the quantity it was
+ * placed with and whose adjustments did not change, even when the result differs, unless the
+ * price calculation sets `recalculateTax`.
  *
  * @example
  * ```ts

@@ -122,7 +122,8 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         // changed. A cart takes the current rates on every line.
         const keepPaidRates = !!order.orderPlacedAt && options.recalculateTax !== true && !taxTargetChanged;
         // The tax that an unchanged line of a placed order was paid with. With tax amounts from
-        // calculateOrderTaxLines, the line keeps it while its adjustments stay the same.
+        // calculateOrderTaxLines, the line keeps it while its quantity and adjustments stay the
+        // same.
         const paidTaxLines = new Map<OrderLine, { taxLines: SnapshotTaxLine[]; key: string }>();
         for (const line of order.lines) {
             if (
@@ -130,7 +131,14 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
                 line.taxLines?.length &&
                 !input.changedLineIds.some(id => idsAreEqual(id, line.id))
             ) {
-                if (line.taxLines.every(t => t.amount != null)) {
+                // A line whose quantity moved since the order was placed may have been paid for
+                // other units: a cancellation prices the order with fewer units without naming the
+                // line as changed. Such a line takes the new answer. (OSS-1820 prices cancellations
+                // from the snapshot; the paid quantity can then be compared directly.)
+                if (
+                    line.quantity === line.orderPlacedQuantity &&
+                    line.taxLines.every(t => t.amount != null)
+                ) {
                     paidTaxLines.set(line, {
                         taxLines: paidAmounts(line.taxLines),
                         key: pricedStateKey(line),
