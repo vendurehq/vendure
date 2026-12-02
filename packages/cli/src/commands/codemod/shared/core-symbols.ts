@@ -1,0 +1,33 @@
+import { Symbol as MorphSymbol, Node, Type } from 'ts-morph';
+
+const VENDURE_CORE_PATH = /[\\/](@vendure[\\/]core|packages[\\/]core[\\/]src)[\\/]/;
+
+/**
+ * True if the symbol is declared in `@vendure/core`, either the published package or the core
+ * source in the Vendure repository. A project's own class with a core name is not matched.
+ */
+export function isDeclaredInCore(symbol: MorphSymbol | undefined): boolean {
+    return !!symbol
+        ?.getDeclarations()
+        .some(declaration => VENDURE_CORE_PATH.test(declaration.getSourceFile().getFilePath()));
+}
+
+/**
+ * Returns the name of the class or type if it is declared in `@vendure/core`.
+ */
+export function getCoreSymbolName(type: Type): string | undefined {
+    const nonNullable = type.getNonNullableType();
+    const symbol = nonNullable.getSymbol() ?? nonNullable.getAliasSymbol();
+    return symbol && isDeclaredInCore(symbol) ? symbol.getName() : undefined;
+}
+
+/**
+ * True if the identifier refers to a symbol declared in `@vendure/core`, following imports.
+ */
+export function isCoreSymbol(node: Node): boolean {
+    let symbol = node.getSymbol();
+    if (symbol?.isAlias()) {
+        symbol = symbol.getAliasedSymbol() ?? symbol;
+    }
+    return isDeclaredInCore(symbol);
+}

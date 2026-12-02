@@ -1,14 +1,14 @@
 import { Node, SourceFile, SyntaxKind, Type } from 'ts-morph';
 
+import { getCoreSymbolName } from '../../shared/core-symbols.js';
+import { FlagCollector } from '../../shared/flag-collector.js';
 import {
     getCoreEntityName,
-    getCoreSymbolName,
     isRemovedRelation,
     messageForRemovedRelation,
     Messages,
     REMOVED_METHODS,
 } from '../core-entities.js';
-import { FlagCollector } from '../flags.js';
 
 const JOIN_METHOD = /^(left|inner)Join(AndSelect|AndMapOne|AndMapMany)?$/;
 const REMOVED_TABLE = /user_roles_role|role_channels_channel/;
