@@ -1070,11 +1070,16 @@ export class OrderModifier {
         existingCustomFields?: { [key: string]: any },
     ): Promise<boolean> {
         const customFieldDefs = this.configService.customFields.OrderLine;
+        const relationDefs = customFieldDefs.filter(d => d.type === 'relation');
+        if (!(await this.customFieldRelationsAreEqual(ctx, orderLine, relationDefs, inputCustomFields))) {
+            return false;
+        }
+        const valueDefs = customFieldDefs.filter(d => d.type !== 'relation');
         if (inputCustomFields == null && typeof existingCustomFields === 'object') {
             // A null value for an OrderLine customFields input is the equivalent
             // of every property of an existing customFields object being null
             // or equal to the defaultValue
-            for (const def of customFieldDefs) {
+            for (const def of valueDefs) {
                 if (this.isServerSetCustomField(def)) {
                     continue;
                 }
@@ -1093,26 +1098,10 @@ export class OrderModifier {
             return true;
         }
 
-        const customFieldRelations = customFieldDefs.filter(d => d.type === 'relation');
-        let lineWithCustomFieldRelations: OrderLine | undefined;
-        if (customFieldRelations.length) {
-            // for relation types, we need to actually query the DB and check if there is an
-            // existing entity assigned.
-            lineWithCustomFieldRelations = await this.connection
-                .getRepository(ctx, OrderLine)
-                .findOne({
-                    where: { id: orderLine.id },
-                    relations: findOptionsArrayToObject<OrderLine>(
-                        customFieldRelations.map(r => `customFields.${r.name}`),
-                    ),
-                })
-                .then(result => result ?? undefined);
-        }
-
-        for (const def of customFieldDefs) {
+        for (const def of valueDefs) {
             const key = def.name;
             const existingValue = this.coerceValue(def, existingCustomFields);
-            if (def.type !== 'relation' && existingValue !== undefined) {
+            if (existingValue !== undefined) {
                 if (this.isServerSetCustomField(def) && inputCustomFields?.[key] === undefined) {
                     continue;
                 }
@@ -1124,25 +1113,41 @@ export class OrderModifier {
                 if (!valuesMatch && !undefinedMatchesNull && !defaultValueMatch) {
                     return false;
                 }
-            } else if (def.type === 'relation') {
-                const inputId = getGraphQlInputName(def);
-                const inputValue = inputCustomFields?.[inputId];
-                // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-                const existingRelation = (lineWithCustomFieldRelations!.customFields as any)[key];
-                if (inputValue) {
-                    const customFieldNotEqual = def.list
-                        ? JSON.stringify((inputValue as ID[]).sort()) !==
-                          JSON.stringify(
-                              existingRelation?.map((relation: VendureEntity) => relation.id).sort(),
-                          )
-                        : inputValue !== existingRelation?.id;
-                    if (customFieldNotEqual) {
-                        return false;
-                    }
-                }
             }
         }
         return true;
+    }
+
+    /**
+     * A relation which the input does not specify is empty on the new line, so it only matches a line
+     * on which that relation is also empty. This includes readonly and internal relations.
+     */
+    private async customFieldRelationsAreEqual(
+        ctx: RequestContext,
+        orderLine: OrderLine,
+        relationDefs: CustomFieldConfig[],
+        inputCustomFields: { [key: string]: any } | null | undefined,
+    ): Promise<boolean> {
+        if (!relationDefs.length) {
+            return true;
+        }
+        // The relations are not loaded on the OrderLine, so they have to be queried.
+        const lineWithRelations = await this.connection.getRepository(ctx, OrderLine).findOne({
+            where: { id: orderLine.id },
+            relations: findOptionsArrayToObject<OrderLine>(relationDefs.map(r => `customFields.${r.name}`)),
+        });
+        return relationDefs.every(def => {
+            const inputValue = inputCustomFields?.[getGraphQlInputName(def)];
+            const existingRelation = (lineWithRelations?.customFields as any)?.[def.name];
+            if (def.list) {
+                const inputIds: ID[] = [...(inputValue ?? [])].sort();
+                const existingIds: ID[] = (existingRelation ?? [])
+                    .map((relation: VendureEntity) => relation.id)
+                    .sort();
+                return JSON.stringify(inputIds) === JSON.stringify(existingIds);
+            }
+            return (inputValue ?? null) === (existingRelation?.id ?? null);
+        });
     }
 
     /**
