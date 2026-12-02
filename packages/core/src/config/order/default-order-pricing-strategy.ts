@@ -25,6 +25,7 @@ import {
     reconcileGrossAmounts,
     spreadTaxOverLevels,
 } from '../../common/order-pricing/reconcile-gross-amounts';
+import { storedLineValues } from '../../common/order-pricing/stored-line-values';
 import { roundMoney } from '../../common/round-money';
 import { StoredTaxLine, sumTaxAmounts, withoutTaxAmounts } from '../../common/tax-utils';
 import { idsAreEqual } from '../../common/utils';
@@ -139,10 +140,11 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
                 line.taxLines?.length &&
                 !input.changedLineIds.some(id => idsAreEqual(id, line.id))
             ) {
-                // The stored line is what its current units were paid with: a cancellation stores
-                // the remaining units' share, and a modification lists every line whose quantity
-                // it changes. A line with no units left takes the new answer.
-                if (line.quantity > 0 && line.taxLines.every(t => t.amount != null)) {
+                // The stored tax is what the line was paid with while the line still has the
+                // value it was stored with: a cancellation stores the remaining units' share. A
+                // line whose quantity or price changed without being listed, and a line with no
+                // units left, take the new answer.
+                if (line.quantity > 0 && line.taxLines.every(t => t.amount != null) && hasStoredValue(line)) {
                     paidTaxLines.set(line, {
                         taxLines: paidAmounts(line.taxLines),
                         charges: (line.charges ?? [])
@@ -774,6 +776,18 @@ function paidAmounts(taxLines: StoredTaxLine[]): SnapshotTaxLine[] {
         ...withoutTaxAmounts([taxLine])[0],
         amount: taxLine.amount as number,
     }));
+}
+
+/** Whether the line's prorated value on the kept side of its price is the one it was stored with. */
+function hasStoredValue(line: OrderLine): boolean {
+    const stored = storedLineValues(line);
+    if (!stored) {
+        return false;
+    }
+    const v = orderLinePriceValues(line);
+    return line.listPriceIncludesTax
+        ? v.proratedLinePriceWithTax === stored.proratedLinePriceWithTax
+        : v.proratedLinePrice === stored.proratedLinePrice;
 }
 
 /** What the tax of a line depends on, apart from its rates: its quantity, its prorated value and its charges. */

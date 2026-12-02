@@ -13,6 +13,7 @@ import { EventBus } from '../../event-bus/event-bus';
 import { ListQueryBuilder } from '../../service/helpers/list-query-builder/list-query-builder';
 import { OrderCalculator } from '../../service/helpers/order-calculator/order-calculator';
 import { OrderPricingRunner } from '../../service/helpers/order-pricing/order-pricing-runner';
+import { createPricingWorkingCopy } from '../../service/helpers/order-pricing/order-pricing-working-copy';
 import { ShippingCalculator } from '../../service/helpers/shipping-calculator/shipping-calculator';
 import { ProductVariantService } from '../../service/services/product-variant.service';
 import { ShippingMethodService } from '../../service/services/shipping-method.service';
@@ -347,6 +348,16 @@ describe('DefaultOrderPricingStrategy', () => {
                 line.orderPlacedQuantity = line.quantity;
                 line.taxLines = vat(paidTax[i]);
             });
+            return storeValues(order);
+        }
+
+        /** Sets the stored prorated values of each line, as storing the priced order does. */
+        function storeValues(order: Order) {
+            const copy = createPricingWorkingCopy(order);
+            order.lines.forEach((line, i) => {
+                line.proratedLinePrice = copy.lines[i].proratedLinePrice;
+                line.proratedLinePriceWithTax = copy.lines[i].proratedLinePriceWithTax;
+            });
             return order;
         }
 
@@ -422,6 +433,7 @@ describe('DefaultOrderPricingStrategy', () => {
                 setTax(undefined, erp({ 1: 402 }).strategy);
                 const order = await placedOrder(ctx, [403], pricesIncludeTax ? 1200 : 1000);
                 order.lines[0].quantity = 2;
+                storeValues(order);
                 const { snapshot } = await runner.priceOrder(ctx, order, { ...run([]), priceLines: false });
                 expect(snapshot.lines[0].taxLines).toEqual(vat(403));
                 expect(snapshot.lines[0].proratedLinePriceWithTax - snapshot.lines[0].proratedLinePrice).toBe(
@@ -430,14 +442,46 @@ describe('DefaultOrderPricingStrategy', () => {
             }
         });
 
-        // A line that a modification added or raised keeps orderPlacedQuantity from placement.
+        // A line that a modification added has orderPlacedQuantity 0, and a line that it raised keeps
+        // the quantity it was placed with.
         it('keeps the paid amount of a placed line with more units than were placed', async () => {
+            for (const pricesIncludeTax of [false, true]) {
+                for (const orderPlacedQuantity of [0, 2]) {
+                    const ctx = createRequestContext({ pricesIncludeTax });
+                    setTax(undefined, erp({ 1: 610 }).strategy);
+                    const order = await placedOrder(ctx, [605], pricesIncludeTax ? 1200 : 1000);
+                    order.lines[0].orderPlacedQuantity = orderPlacedQuantity;
+                    const { snapshot } = await runner.priceOrder(ctx, order, {
+                        ...run([]),
+                        priceLines: false,
+                    });
+                    expect(snapshot.lines[0].taxLines).toEqual(vat(605));
+                    expect(
+                        snapshot.lines[0].proratedLinePriceWithTax - snapshot.lines[0].proratedLinePrice,
+                    ).toBe(605);
+                }
+            }
+        });
+
+        // OSS-1822: changedLineIds may leave a line out, so the stored value decides.
+        it('asks again about a placed line whose quantity changed without being listed as changed', async () => {
+            for (const pricesIncludeTax of [false, true]) {
+                const ctx = createRequestContext({ pricesIncludeTax });
+                setTax(undefined, erp({ 1: 402 }).strategy);
+                const order = await placedOrder(ctx, [605], pricesIncludeTax ? 1200 : 1000);
+                order.lines[0].quantity = 2;
+                const { snapshot } = await runner.priceOrder(ctx, order, { ...run([]), priceLines: false });
+                expect(snapshot.lines[0].taxLines).toEqual(vat(402));
+            }
+        });
+
+        it('asks again about a placed line that was never stored', async () => {
             const ctx = createRequestContext({ pricesIncludeTax: false });
             setTax(undefined, erp({ 1: 610 }).strategy);
             const order = await placedOrder(ctx, [605]);
-            order.lines[0].orderPlacedQuantity = 0;
+            order.lines[0].proratedLinePrice = undefined as unknown as number;
             const { snapshot } = await runner.priceOrder(ctx, order, { ...run([]), priceLines: false });
-            expect(snapshot.lines[0].taxLines).toEqual(vat(605));
+            expect(snapshot.lines[0].taxLines).toEqual(vat(610));
         });
 
         // A line that a modification added and that was then fully cancelled
@@ -483,7 +527,7 @@ describe('DefaultOrderPricingStrategy', () => {
                 const order = await placedOrder(ctx, [605, 605], listPrice);
                 order.lines.forEach((line, i) => (line.adjustments = workingCopy.lines[i].adjustments));
                 setTax(undefined, erp({ 1: 610, 2: 610 }).strategy);
-                return order;
+                return storeValues(order);
             }
 
             it('keeps the paid tax when the promotion gives the line the same share', async () => {

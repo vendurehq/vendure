@@ -270,6 +270,10 @@ export interface OrderPricingStrategy extends InjectableStrategy {
      * calls nothing external. `priceOrder` is never called for a cancellation, and
      * `priceCancellation` is called once per cancellation.
      *
+     * The tax lines returned for a line with units left are the paid tax of those units. When the
+     * tax amounts come from `TaxLineCalculationStrategy.calculateOrderTaxLines()`, later price
+     * calculations of the placed order keep them while the line is unchanged.
+     *
      * `order` is a working copy of the order with the quantities before the cancellation. Its price
      * fields are computed for pricing, so read the paid values from `previous`. It has its `lines`
      * with their `productVariant`, its `shippingLines` with their `shippingMethod`, its
