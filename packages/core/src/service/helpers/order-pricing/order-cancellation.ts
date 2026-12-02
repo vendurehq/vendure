@@ -1,6 +1,7 @@
-import { AdjustmentType } from '@vendure/common/lib/generated-types';
+import { AdjustmentType, TaxLine } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
+import { RelationPaths } from '../../../api/decorators/relations.decorator';
 import {
     PricedAdjustment,
     PricedCharge,
@@ -14,6 +15,7 @@ import {
     OrderPriceResult,
     ShippingLinePriceResult,
 } from '../../../config/order/order-pricing-strategy';
+import { StoredAdjustment } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
 
 import { OrderPriceSnapshot } from './order-price-snapshot';
@@ -36,6 +38,21 @@ export interface CancellationValue {
     /** The prorated gross of the cancelled units. */
     priceWithTax: number;
 }
+
+/**
+ * @description
+ * The relations of an Order that a cancellation is priced from. A strategy's `priceCancellation`
+ * gets an Order with these relations, for a partial and a full cancellation alike.
+ */
+export const CANCELLATION_ORDER_RELATIONS: RelationPaths<Order> = [
+    'lines',
+    'lines.productVariant',
+    'shippingLines',
+    'shippingLines.shippingMethod',
+    'surcharges',
+    'customer',
+    'promotions',
+];
 
 /**
  * @description
@@ -89,6 +106,7 @@ export function readStoredPriceResult(order: Order): OrderPriceResult {
         })),
         promotions: order.promotions ?? [],
         status: order.pricingStatus ?? 'final',
+        ...(order.pricingProblems?.length ? { problems: order.pricingProblems } : {}),
         ...(order.pricingMeta ? { meta: order.pricingMeta } : {}),
     };
 }
@@ -111,7 +129,9 @@ export interface CancelOrderUnitsInput {
  * the difference, so any sequence of cancellations adds up to exactly what was paid.
  *
  * `cancelShipping` adds a `CANCEL_ORDER` discount that takes each shipping line to 0. The
- * strategy's own surcharges stay as paid until the last line is cancelled, then go to 0.
+ * strategy's own surcharges stay as paid until the last line is cancelled, then go to 0. The
+ * pricing problems are kept. The tax summary is grouped again from the tax lines, because the
+ * stored summary no longer matches them.
  */
 export function cancelOrderUnits(previous: OrderPriceResult, input: CancelOrderUnitsInput): OrderPriceResult {
     const remaining = new Map(input.quantities);
@@ -261,7 +281,16 @@ function scaleLine(line: OrderLinePriceResult, quantity: number, remaining: numb
         ...c,
         amount: net.steps[adjustmentCount + i],
         amountWithTax: gross.steps[adjustmentCount + i],
-        ...(c.taxLines ? { taxLines: scaleTaxLines(c.taxLines, scale) } : {}),
+        // A charge's tax lines add up to its own gross minus net
+        ...(c.taxLines
+            ? {
+                  taxLines: scaleTaxLines(
+                      c.taxLines,
+                      scale,
+                      gross.steps[adjustmentCount + i] - net.steps[adjustmentCount + i],
+                  ),
+              }
+            : {}),
     }));
     const chargeTax = sumBy(charges, c => sumBy(c.taxLines ?? [], t => t.amount));
     const taxLines = scaleTaxLines(line.taxLines, scale, gross.total - net.total - chargeTax);
@@ -356,7 +385,7 @@ function sumQuantity(items: Array<{ quantity: number }>) {
     return items.reduce((total, item) => total + item.quantity, 0);
 }
 
-function toPricedAdjustment(adjustment: any): PricedAdjustment {
+function toPricedAdjustment(adjustment: StoredAdjustment | PricedAdjustment): PricedAdjustment {
     return {
         adjustmentSource: adjustment.adjustmentSource,
         type: adjustment.type,
@@ -367,7 +396,10 @@ function toPricedAdjustment(adjustment: any): PricedAdjustment {
     };
 }
 
-function toSnapshotTaxLine(taxLine: any): SnapshotTaxLine {
+/** A tax line as stored: rows written before 4.0 have no `taxBase`. */
+type StoredTaxLine = TaxLine & Partial<Pick<SnapshotTaxLine, 'taxBase' | 'code'>>;
+
+function toSnapshotTaxLine(taxLine: StoredTaxLine | SnapshotTaxLine): SnapshotTaxLine {
     return {
         description: taxLine.description,
         taxRate: taxLine.taxRate,

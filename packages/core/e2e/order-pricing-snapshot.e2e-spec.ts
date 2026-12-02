@@ -333,6 +333,76 @@ describe('Order pricing snapshot', () => {
             }
         });
 
+        it("lets a strategy's priceCancellation cancel the shipping, with the same relations as a full cancellation", async () => {
+            const placed = await placeOrder([{ variantId: 'T_2', quantity: 2 }]);
+            const before = await loadOrder(placed.id);
+            const received: any[] = [];
+            (strategy as any).priceCancellation = (
+                _ctx: any,
+                order: any,
+                cancellation: any,
+                previous: any,
+            ) => {
+                received.push({
+                    cancellation,
+                    sku: order.lines[0].productVariant?.sku,
+                    customerId: order.customer?.id,
+                    shippingMethodCode: order.shippingLines[0].shippingMethod?.code,
+                });
+                return Promise.resolve({
+                    ...previous,
+                    lines: previous.lines.map((l: any) => ({
+                        ...l,
+                        linePrice: l.linePrice / 2,
+                        linePriceWithTax: l.linePriceWithTax / 2,
+                        adjustments: [],
+                        taxLines: l.taxLines.map((t: any) => ({ ...t, amount: t.amount / 2 })),
+                    })),
+                    shippingLines: cancellation.cancelShipping
+                        ? previous.shippingLines.map((sl: any) => ({
+                              ...sl,
+                              discounts: [
+                                  {
+                                      adjustmentSource: 'ERP_CREDIT',
+                                      type: 'OTHER',
+                                      description: 'shipping credit',
+                                      amount: -sl.price,
+                                      amountWithTax: -sl.priceWithTax,
+                                  },
+                              ],
+                              taxLines: sl.taxLines.map((t: any) => ({ ...t, amount: 0 })),
+                          }))
+                        : previous.shippingLines,
+                });
+            };
+            try {
+                const { cancelOrder } = await adminClient.query(cancelOrderWithErrorDocument, {
+                    input: {
+                        orderId: placed.id,
+                        lines: [{ orderLineId: placed.lines[0].id, quantity: 1 }],
+                        cancelShipping: true,
+                    },
+                });
+                expect(cancelOrder).toMatchObject({ id: placed.id });
+            } finally {
+                delete (strategy as any).priceCancellation;
+            }
+            expect(received).toHaveLength(1);
+            expect(received[0].cancellation).toEqual({
+                lines: [{ orderLineId: before.lines[0].id, quantity: 1 }],
+                cancelShipping: true,
+            });
+            expect(received[0].sku).toBeDefined();
+            expect(received[0].customerId).toBeDefined();
+            expect(received[0].shippingMethodCode).toBeDefined();
+            const after = await loadOrder(placed.id);
+            expect(after.shippingWithTax).toBe(0);
+            expect(after.shippingLines[0].adjustments.at(-1)).toMatchObject({
+                adjustmentSource: 'ERP_CREDIT',
+            });
+            expect(after.totalWithTax).toBe(before.lines[0].proratedLinePriceWithTax / 2);
+        });
+
         it('values a cancellation after modifyOrder repriced the line from the line as it is stored', async () => {
             const placed = await placeOrder([{ variantId: 'T_1', quantity: 3 }]);
             const orderLineId = placed.lines[0].id;

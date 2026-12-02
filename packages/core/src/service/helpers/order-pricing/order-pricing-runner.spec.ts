@@ -379,8 +379,8 @@ describe('OrderPricingRunner', () => {
             const received: any[] = [];
             const cancellingStrategy: OrderPricingStrategy = {
                 ...strategy,
-                priceCancellation: (_ctx, order, cancelledLines, previous) => {
-                    received.push({ quantity: order.lines[0].quantity, cancelledLines, previous });
+                priceCancellation: (_ctx, order, cancellation, previous) => {
+                    received.push({ quantity: order.lines[0].quantity, cancellation, previous });
                     return Promise.resolve({
                         ...previous,
                         lines: previous.lines.map(l => ({
@@ -404,7 +404,10 @@ describe('OrderPricingRunner', () => {
             expect(calls).toBe(0);
             expect(received).toHaveLength(1);
             expect(received[0].quantity).toBe(3);
-            expect(received[0].cancelledLines).toEqual([{ orderLineId: 1, quantity: 1 }]);
+            expect(received[0].cancellation).toEqual({
+                lines: [{ orderLineId: 1, quantity: 1 }],
+                cancelShipping: false,
+            });
             expect(received[0].previous.lines[0].linePrice).toBe(300);
             expect(pricing).toMatchObject({
                 values: [{ orderLineId: 1, quantity: 1, price: 110, priceWithTax: 132 }],
@@ -458,6 +461,74 @@ describe('OrderPricingRunner', () => {
             await expect(
                 brokenRunner.priceCancellation(createContext({}), placedOrder(), cancelOne),
             ).rejects.toBeInstanceOf(OrderPricingValidationError);
+        });
+
+        function runnerWith(priceCancellation: OrderPricingStrategy['priceCancellation']) {
+            return new OrderPricingRunner({
+                orderOptions: { orderPricingStrategy: { ...strategy, priceCancellation } },
+            } as unknown as ConfigService);
+        }
+
+        function withShipping(order: Order) {
+            order.shippingLines = [
+                new ShippingLine({
+                    id: 5,
+                    price: 500,
+                    priceWithTax: 600,
+                    adjustments: [],
+                    taxLines: [{ description: 'VAT', taxRate: 20, amount: 100 }],
+                }),
+            ];
+            return order;
+        }
+
+        it('refuses a result that keeps the price of a cancelled shipping line', async () => {
+            const ignoring = runnerWith((_ctx, _order, _cancellation, previous) => Promise.resolve(previous));
+            await expect(
+                ignoring.priceCancellation(createContext({}), withShipping(placedOrder()), {
+                    cancelled: [],
+                    cancelShipping: true,
+                }),
+            ).rejects.toThrow('ShippingLine:5 is not cancelled');
+        });
+
+        it('refuses a result that lacks a part of the Order', async () => {
+            const omitting = runnerWith((_ctx, _order, _cancellation, previous) =>
+                Promise.resolve({ ...previous, lines: [] }),
+            );
+            await expect(
+                omitting.priceCancellation(createContext({}), placedOrder(), cancelOne),
+            ).rejects.toThrow('OrderLine:1 is missing');
+        });
+
+        it('checks the order-level discounts of a result without the cancelled units', async () => {
+            const discounted = placedOrder();
+            discounted.lines[0].adjustments = [
+                {
+                    adjustmentSource: 'PROMOTION:1',
+                    type: AdjustmentType.DISTRIBUTED_ORDER_PROMOTION,
+                    description: '30 off',
+                    amount: -30,
+                    amountWithTax: -36,
+                    data: {},
+                } as any,
+            ];
+            discounted.lines[0].taxLines = [{ description: 'VAT', taxRate: 20, amount: 54 }];
+            const keepingDiscount = runnerWith((_ctx, _order, _cancellation, previous) =>
+                Promise.resolve({
+                    ...previous,
+                    orderLevelDiscounts: [{ adjustmentSource: 'PROMOTION:1', amount: -30 }],
+                    lines: previous.lines.map(l => ({
+                        ...l,
+                        linePrice: 200,
+                        linePriceWithTax: 240,
+                        adjustments: l.adjustments.map(a => ({ ...a, amount: -20, amountWithTax: -24 })),
+                        taxLines: [{ description: 'VAT', taxRate: 20, amount: 36 }],
+                    })),
+                }),
+            );
+            const pricing = await keepingDiscount.priceCancellation(createContext({}), discounted, cancelOne);
+            expect('increase' in pricing).toBe(false);
         });
     });
 });

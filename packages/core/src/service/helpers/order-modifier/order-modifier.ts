@@ -71,6 +71,7 @@ import { PromotionService } from '../../services/promotion.service';
 import { StockLevelReadOptions, StockLevelService } from '../../services/stock-level.service';
 import { StockMovementService } from '../../services/stock-movement.service';
 import { CustomFieldRelationService } from '../custom-field-relation/custom-field-relation.service';
+import { CANCELLATION_ORDER_RELATIONS } from '../order-pricing/order-cancellation';
 import { storeOrderPriceSnapshot } from '../order-pricing/order-price-snapshot';
 import { OrderCancellationPricing, OrderPricingRunner } from '../order-pricing/order-pricing-runner';
 import {
@@ -324,9 +325,8 @@ export class OrderModifier {
         if (order.active) {
             return new CancelActiveOrderError({ orderState: order.state });
         }
-        // The promotions are loaded because the stored snapshot keeps them
         const fullOrder = await this.connection.getEntityOrThrow(ctx, Order, order.id, {
-            relations: ['lines', 'surcharges', 'shippingLines', 'shippingLines.shippingMethod', 'promotions'],
+            relations: CANCELLATION_ORDER_RELATIONS,
         });
 
         const allocatedLines: OrderLineInput[] = [];
@@ -604,9 +604,13 @@ export class OrderModifier {
                         { orderId: order.id },
                         cancelLinesInput,
                     );
+                    // A thrown error rolls the modification's transaction back
+                    if (cancelResult instanceof CancellationWouldIncreaseTotalError) {
+                        throw new UserInputError('errorResult.CANCELLATION_WOULD_INCREASE_TOTAL_ERROR');
+                    }
                     if (isGraphQlErrorResult(cancelResult)) {
-                        // The modification's transaction is rolled back
-                        throw new InternalServerError(`errorResult.${String(cancelResult.errorCode)}`);
+                        // The quantities were checked above, so this is a bug
+                        throw new InternalServerError(cancelResult.message);
                     }
                     // cancelOrderByOrderLines() stores the reduced line on its own copy of the
                     // line. This copy is saved below, so its adjustments are rescaled too: frozen

@@ -3,6 +3,8 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { createHash } from 'crypto';
 
 import { RequestContext } from '../../../api/common/request-context';
+import { InternalServerError } from '../../../common/error/errors';
+import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import {
     CancelledOrderLine,
@@ -11,6 +13,7 @@ import {
     OrderPricingReason,
     OrderPricingStrategy,
 } from '../../../config/order/order-pricing-strategy';
+import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { Promotion } from '../../../entity/promotion/promotion.entity';
 
@@ -185,24 +188,45 @@ async function priceOrderCancellation(
     request: OrderCancellationRequest,
     strategy: OrderPricingStrategy,
 ): Promise<OrderCancellationPricing> {
+    const lines = order.lines ?? [];
     const stored = readStoredPriceResult(order);
     const next = strategy.priceCancellation
         ? await strategy.priceCancellation(
               ctx,
               createPricingWorkingCopy(order),
-              request.cancelled.map(c => ({ ...c })),
+              { lines: request.cancelled.map(c => ({ ...c })), cancelShipping: request.cancelShipping },
               structuredClonePriceResult(stored),
           )
         : cancelOrderUnits(stored, {
-              quantities: new Map((order.lines ?? []).map(line => [String(line.id), line.quantity])),
+              quantities: new Map(lines.map(line => [String(line.id), line.quantity])),
               cancelled: request.cancelled,
               cancelShipping: request.cancelShipping,
               strategySurchargeIds: (order.surcharges ?? [])
                   .filter(surcharge => surcharge.source === STRATEGY_SURCHARGE_SOURCE)
                   .map(surcharge => surcharge.id),
           });
-    const previous = assembleOrderPriceSnapshot(stored);
-    const snapshot = assembleOrderPriceSnapshot(next);
+    const problems = cancellationResultProblems(stored, next, request);
+    if (problems.length) {
+        throw new InternalServerError(
+            `The cancellation of Order ${String(order.id)} was priced wrongly: ${problems.join('; ')}`,
+        );
+    }
+    // I6 skips the discounts shared with lines that have fewer units than were placed
+    const remaining = (line: OrderLine) =>
+        line.quantity -
+        request.cancelled
+            .filter(c => idsAreEqual(c.orderLineId, line.id))
+            .reduce((total, c) => total + c.quantity, 0);
+    const placed = (line: OrderLine) => Math.max(line.orderPlacedQuantity ?? 0, line.quantity);
+    const grossPricedLineIds = lines.filter(line => line.listPriceIncludesTax).map(line => line.id);
+    const previous = assembleOrderPriceSnapshot(stored, {
+        reducedLineIds: lines.filter(line => placed(line) > line.quantity).map(line => line.id),
+        grossPricedLineIds,
+    });
+    const snapshot = assembleOrderPriceSnapshot(next, {
+        reducedLineIds: lines.filter(line => placed(line) > remaining(line)).map(line => line.id),
+        grossPricedLineIds,
+    });
     const violations = validateOrderPriceSnapshot(snapshot);
     if (violations.length) {
         throw new OrderPricingValidationError(violations);
@@ -212,6 +236,55 @@ async function priceOrderCancellation(
         return { increase };
     }
     return { previous, snapshot, values: cancellationValues(previous, snapshot, request.cancelled) };
+}
+
+/**
+ * The ways a priced cancellation doesn't fit the Order: a part that is missing or added, or a
+ * cancelled shipping line that keeps a price.
+ */
+function cancellationResultProblems(
+    stored: OrderPriceResult,
+    next: OrderPriceResult,
+    request: OrderCancellationRequest,
+): string[] {
+    const sameParts = (kind: string, before: Array<ID | undefined>, after: Array<ID | undefined>) => {
+        const missing = before.filter(id => !after.some(other => idsAreEqual(other, id)));
+        const added = after.filter(id => !before.some(other => idsAreEqual(other, id)));
+        return [
+            ...missing.map(id => `${kind}:${String(id)} is missing`),
+            ...added.map(id => `${kind}:${String(id)} is not a part of the Order`),
+        ];
+    };
+    const problems = [
+        ...sameParts(
+            'OrderLine',
+            stored.lines.map(l => l.orderLineId),
+            next.lines.map(l => l.orderLineId),
+        ),
+        ...sameParts(
+            'ShippingLine',
+            stored.shippingLines.map(l => l.shippingLineId),
+            next.shippingLines.map(l => l.shippingLineId),
+        ),
+        ...sameParts(
+            'Surcharge',
+            stored.surcharges.map(l => l.surchargeId),
+            next.surcharges.map(l => l.surchargeId),
+        ),
+    ];
+    if (request.cancelShipping) {
+        for (const shippingLine of next.shippingLines) {
+            const discount = (pick: (d: { amount: number; amountWithTax: number }) => number) =>
+                shippingLine.discounts.reduce((total, d) => total + pick(d), 0);
+            if (
+                shippingLine.price + discount(d => d.amount) !== 0 ||
+                shippingLine.priceWithTax + discount(d => d.amountWithTax) !== 0
+            ) {
+                problems.push(`ShippingLine:${String(shippingLine.shippingLineId)} is not cancelled`);
+            }
+        }
+    }
+    return problems;
 }
 
 function structuredClonePriceResult(result: OrderPriceResult): OrderPriceResult {

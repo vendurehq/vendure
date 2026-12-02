@@ -342,4 +342,31 @@ describe('cancelOrderUnits', () => {
         expect(validateOrderPriceSnapshot(assembleOrderPriceSnapshot(stored))).toEqual([]);
         expect(fullyCancelled.adjustments[0].amount).toBe(-100);
     });
+    it('cancels a line without tax lines that has a taxed charge', () => {
+        const start = order([
+            line({
+                linePrice: 100,
+                linePriceWithTax: 100,
+                taxLines: [],
+                charges: [
+                    {
+                        adjustmentSource: 'DEPOSIT',
+                        description: 'deposit',
+                        amount: 33,
+                        amountWithTax: 40,
+                        taxLines: [vat(7)],
+                    },
+                ],
+            }),
+        ]);
+        const next = cancelOrderUnits(start, {
+            quantities: new Map([['1', 3]]),
+            cancelled: [{ orderLineId: 1, quantity: 2 }],
+            cancelShipping: false,
+        });
+        const snapshot = assembleOrderPriceSnapshot(next);
+        expect(validateOrderPriceSnapshot(snapshot)).toEqual([]);
+        const charge = next.lines[0].charges[0];
+        expect(charge.taxLines?.[0].amount).toBe(charge.amountWithTax - charge.amount);
+    });
 });

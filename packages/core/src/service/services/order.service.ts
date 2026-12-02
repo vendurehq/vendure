@@ -134,6 +134,7 @@ import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-build
 import { ApplyPriceAdjustmentsOptions } from '../helpers/order-calculator/order-calculator';
 import { OrderMerger } from '../helpers/order-merger/order-merger';
 import { OrderModifier } from '../helpers/order-modifier/order-modifier';
+import { CANCELLATION_ORDER_RELATIONS } from '../helpers/order-pricing/order-cancellation';
 import { storeOrderPriceSnapshot } from '../helpers/order-pricing/order-price-snapshot';
 import { OrderCancellationPricing, OrderPricingRunner } from '../helpers/order-pricing/order-pricing-runner';
 import { OrderState } from '../helpers/order-state-machine/order-state';
@@ -202,19 +203,6 @@ class RollbackWithResult extends Error {
  * making every concurrent write overwrite the one before it.
  */
 const READ_COMMITTED_LOCK: LockRowOptions = { requireReadCommitted: true };
-
-/**
- * The relations of an Order which a cancellation reads. The Promotions are part of the stored
- * snapshot, which the cancellation is priced from.
- */
-const CANCELLATION_ORDER_RELATIONS: RelationPaths<Order> = [
-    'lines',
-    'lines.productVariant',
-    'shippingLines',
-    'surcharges',
-    'customer',
-    'promotions',
-];
 
 /**
  * @description

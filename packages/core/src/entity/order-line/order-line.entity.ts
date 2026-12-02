@@ -498,7 +498,12 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
  * An adjustment as stored on a line or shipping line: `amount` is net and `amountWithTax` gross.
  * In a pricing working copy `amountWithTax` is absent and `amount` is in the basis of `listPrice`.
  */
-type StoredAdjustment = Adjustment & Partial<Pick<PricedAdjustment, 'amountWithTax'>>;
+/**
+ * @description
+ * An adjustment as stored on an OrderLine or ShippingLine. Rows written before 4.0 have no
+ * `amountWithTax`.
+ */
+export type StoredAdjustment = Adjustment & Partial<Pick<PricedAdjustment, 'amountWithTax'>>;
 
 /**
  * @description
