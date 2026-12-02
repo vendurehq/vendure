@@ -1,4 +1,3 @@
-/* eslint-disable */
 // The v3 price arithmetic: a verbatim copy of the 3.9 price getters of OrderLine, ShippingLine and
 // Surcharge (origin/major before OSS-1816), without the entity decorators. The v4 order pricing
 // backfill (OSS-1833) reads v3 orders with it, so it must not change: a stored v3 order is worth
