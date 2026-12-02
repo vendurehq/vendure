@@ -11,7 +11,7 @@ import {
 import { useParams, useRouter } from '@tanstack/react-router';
 import { ResultOf, VariablesOf } from 'gql.tada';
 import { DocumentNode } from 'graphql';
-import { FormEvent, useMemo } from 'react';
+import { FormEvent, useMemo, useRef } from 'react';
 import { UseFormReturn } from 'react-hook-form';
 
 import { NEW_ENTITY_PATH } from '../../constants.js';
@@ -401,6 +401,11 @@ export function useDetailPage<
     });
 
     const document = isNew ? (createDocument ?? updateDocument) : updateDocument;
+    // Synchronous in-flight guard: `submitHandler` awaits `form.trigger()` before it calls
+    // `onSubmit`, so a double-click can queue a second submission while the first is still
+    // validating, before `isPending` has a chance to disable the button. The flag stays set
+    // until the mutation settles, which also covers the gap before React re-renders.
+    const submitInFlight = useRef(false);
     const { form, submitHandler } = useGeneratedForm({
         document,
         varName: 'input',
@@ -410,12 +415,21 @@ export function useDetailPage<
         setValues: setValuesForUpdate,
         startingValues,
         onSubmit(values: any, meta?: GeneratedFormSubmitMeta) {
+            if (submitInFlight.current) {
+                return;
+            }
+            submitInFlight.current = true;
+            const releaseSubmit = () => {
+                submitInFlight.current = false;
+            };
             const filteredValues = removeReadonlyAndLocalizedCustomFields(values, customFieldConfig || []);
 
             if (isNew) {
                 const finalInput = transformCreateInput?.(filteredValues) ?? filteredValues;
                 const variables = { input: finalInput } as VariablesOf<C>;
-                createMutation.mutate(transformCreateVariables?.(variables) ?? variables);
+                createMutation.mutate(transformCreateVariables?.(variables) ?? variables, {
+                    onSettled: releaseSubmit,
+                });
             } else {
                 // When the page opts in via `sendOnlyChangedFields`, send only the fields the user
                 // actually changed (plus non-nullable fields, which `changedFields` always
@@ -427,7 +441,7 @@ export function useDetailPage<
                     !sendOnlyChangedFields,
                 );
                 const finalInput = transformUpdateInput?.(prunedValues) ?? prunedValues;
-                updateMutation.mutate({ input: finalInput });
+                updateMutation.mutate({ input: finalInput }, { onSettled: releaseSubmit });
             }
         },
     });
@@ -443,7 +457,7 @@ export function useDetailPage<
         form: form as any,
         submitHandler,
         entity,
-        isPending: updateMutation.isPending || detailQuery?.isPending,
+        isPending: createMutation.isPending || updateMutation.isPending || detailQuery?.isPending,
         refreshEntity: detailQuery.refetch,
         resetForm,
     };
