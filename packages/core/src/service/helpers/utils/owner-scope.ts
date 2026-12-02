@@ -14,18 +14,27 @@ export interface OwnerColumnValues {
 }
 
 /**
+ * True if the context reads the entities of every owner: a global context on the Admin API. A Shop
+ * API request in the default Channel is the default Store's shop, so it does not.
+ */
+function readsEveryOwner(ctx: RequestContext): boolean {
+    return ctx.isGlobal && ctx.apiType !== 'shop';
+}
+
+/**
  * @description
- * The owners whose entities can be read in the context: every owner in a global context
+ * The owners whose entities can be read in the context: every owner in a global Admin API context
  * (`undefined`, so no owner filter is applied), and otherwise the global entities and those of the
- * context's Store.
+ * context's Store, if it has one.
  *
  * @internal
  */
 export function getReadableOwners(ctx: RequestContext): EntityOwner[] | undefined {
-    if (ctx.isGlobal) {
+    if (readsEveryOwner(ctx)) {
         return undefined;
     }
-    return [{ kind: 'global' }, { kind: 'store', storeId: ctx.storeId }];
+    const storeId = ctx.store?.id;
+    return storeId == null ? [{ kind: 'global' }] : [{ kind: 'global' }, { kind: 'store', storeId }];
 }
 
 /**
@@ -79,13 +88,17 @@ export function toOwnerResult(entity: Owned): { kind: 'GLOBAL' | 'STORE'; storeI
  * @internal
  */
 export function isReadableOwned(ctx: RequestContext, entity: Owned): boolean {
-    if (ctx.isGlobal) {
+    if (readsEveryOwner(ctx)) {
         return true;
     }
     if (entity.ownerSellerId != null) {
         return false;
     }
-    return entity.ownerStoreId == null || idsAreEqual(entity.ownerStoreId, ctx.storeId);
+    if (entity.ownerStoreId == null) {
+        return true;
+    }
+    const storeId = ctx.store?.id;
+    return storeId != null && idsAreEqual(entity.ownerStoreId, storeId);
 }
 
 /**
