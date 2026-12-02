@@ -391,5 +391,35 @@ describe('OrderLine tax amounts from a TaxLineCalculationStrategy', () => {
             expect(after.kept.taxLines[0].amount).toBe(rateTaxPlus(after.kept, 7));
             expect(after.changed.taxLines[0].amount).toBe(rateTaxPlus(after.changed, 7));
         });
+
+        // Review of #6170, finding 1
+        it('gives a line that a modification added the new answer when it is cancelled', async () => {
+            const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                input: {
+                    orderId: placedOrderId,
+                    dryRun: false,
+                    addItems: [{ productVariantId: 'T_3', quantity: 1 }],
+                },
+            });
+            expect((modifyOrder as { message?: string }).message).toBeUndefined();
+            const { order: modified } = await adminClient.query(orderTaxesDocument, { id: placedOrderId });
+            if (!modified) throw new Error('Expected an order');
+            const added = modified.lines.find(l => l.id !== keptLineId && l.id !== changedLineId);
+            if (!added) throw new Error('Expected the added line');
+            expect(added.taxLines[0].amount).toBeGreaterThan(0);
+
+            const { cancelOrder } = await adminClient.query(cancelOrderDocument, {
+                input: { orderId: placedOrderId, lines: [{ orderLineId: added.id, quantity: 1 }] },
+            });
+            expect((cancelOrder as { message?: string }).message).toBeUndefined();
+            const { order } = await adminClient.query(orderTaxesDocument, { id: placedOrderId });
+            if (!order) throw new Error('Expected an order');
+            const cancelled = order.lines.find(l => l.id === added.id);
+            expect(cancelled?.quantity).toBe(0);
+            // No units left: the rate gives 0 and the ERP adds its extra, rather than the tax paid
+            // for the unit.
+            expect(cancelled?.taxLines[0].amount).toBe(erp.extra);
+            expect(cancelled?.taxLines[0].amount).not.toBe(added.taxLines[0].amount);
+        });
     });
 });
