@@ -210,6 +210,14 @@ describe('reconcileGrossAmounts()', () => {
         ).toThrow(/charge fee is not on OrderLine T_1/);
     });
 
+    it('throws for a charge whose tax lines are listed twice', () => {
+        const withFee = line({ ...netLine, charges: [charge('fee', 100, 100)] });
+        const fee = { adjustmentSource: 'fee', taxLines: [erpTax(7, 7)] };
+        expect(() =>
+            reconcileGrossAmounts(withFee, [erpTax(171)], { quantity: 4, basis: 'net', charges: [fee, fee] }),
+        ).toThrow(/a charge of OrderLine T_1 has tax lines more than once/);
+    });
+
     it('keeps the gross of a gross line charge with its own tax lines', () => {
         const withFee = line({
             linePrice: 1000,

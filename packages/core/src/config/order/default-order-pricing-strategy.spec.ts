@@ -1,6 +1,6 @@
 import { Test } from '@nestjs/testing';
 import { AdjustmentType, LanguageCode } from '@vendure/common/lib/generated-types';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RequestContextCacheService } from '../../cache/request-context-cache.service';
@@ -28,6 +28,7 @@ import {
 import { ensureConfigLoaded } from '../config-helpers';
 import { ConfigService } from '../config.service';
 import { MockConfigService } from '../config.service.mock';
+import { Logger } from '../logger/vendure-logger';
 import { PromotionItemAction, PromotionOrderAction } from '../promotion/promotion-action';
 import { PromotionCondition } from '../promotion/promotion-condition';
 import { DefaultOrderTaxCalculationStrategy } from '../tax/default-order-tax-calculation-strategy';
@@ -603,6 +604,51 @@ describe('DefaultOrderPricingStrategy', () => {
                 expect(second.snapshot.promotions.length).toBe(1);
                 expect(second.snapshot.totalWithTax).toBe(first.snapshot.totalWithTax);
             }
+        });
+    });
+
+    // A 3.9 strategy set its tax amounts from calculate(); v4 ignores them
+    describe('tax amounts from calculate()', () => {
+        class AmountsFromCalculate extends DefaultTaxLineCalculationStrategy {
+            calculate(args: Parameters<DefaultTaxLineCalculationStrategy['calculate']>[0]) {
+                return super.calculate(args).map(t => ({ ...t, amount: 605 }));
+            }
+        }
+
+        afterEach(() => {
+            vi.restoreAllMocks();
+        });
+
+        it('ignores them and warns once per strategy that it should use calculateOrderTaxLines', async () => {
+            const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            setTax(undefined, new AmountsFromCalculate());
+            for (let i = 0; i < 2; i++) {
+                const { snapshot } = await runner.priceOrder(
+                    ctx,
+                    testOrder(ctx, [{ listPrice: 1000, quantity: 3 }]),
+                    run([]),
+                );
+                expect(snapshot.lines[0].taxLines.map(t => t.amount)).toEqual([600]);
+            }
+            const warnings = warn.mock.calls.filter(([message]) => /calculateOrderTaxLines/.test(message));
+            expect(warnings.length).toBe(1);
+            expect(warnings[0][0]).toMatch(/^AmountsFromCalculate\.calculate\(\) returns tax amounts/);
+        });
+
+        it('does not warn when the strategy implements calculateOrderTaxLines', async () => {
+            const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            const strategy = new AmountsFromCalculate();
+            (strategy as any).calculateOrderTaxLines = (c: RequestContext, o: Order) =>
+                Promise.resolve({
+                    lines: o.lines.map(l => ({ orderLineId: l.id, taxLines: vat(605) })),
+                    shippingLines: o.shippingLines.map(sl => ({ shippingLineId: sl.id, taxLines: vat(100) })),
+                    surcharges: [],
+                });
+            setTax(undefined, strategy);
+            await runner.priceOrder(ctx, testOrder(ctx, [{ listPrice: 1000, quantity: 3 }]), run([]));
+            expect(warn.mock.calls.some(([message]) => /calculateOrderTaxLines/.test(message))).toBe(false);
         });
     });
 

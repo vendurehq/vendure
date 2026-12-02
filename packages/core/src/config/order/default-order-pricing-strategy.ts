@@ -32,6 +32,7 @@ import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
 import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
 import { Surcharge } from '../../entity/surcharge/surcharge.entity';
+import { Logger } from '../logger/vendure-logger';
 import { OrderLevelTaxCalculationStrategy } from '../tax/order-level-tax-calculation-strategy';
 import { OrderTaxLinesResult } from '../tax/tax-line-calculation-strategy';
 
@@ -166,6 +167,9 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
                 order,
                 orderLine: line,
             });
+            if (!taxLineCalculationStrategy.calculateOrderTaxLines) {
+                warnIfAmountsIgnored(taxLineCalculationStrategy, taxLines);
+            }
             line.taxLines = withoutTaxAmounts(taxLines);
         }
         for (const item of [...(order.shippingLines ?? []), ...(order.surcharges ?? [])]) {
@@ -463,6 +467,8 @@ type PricedPart = OrderLine | ShippingLine | Surcharge;
  * Tax amounts for an order line. `charges` is set only for tax from `calculateOrderTaxLines`: it
  * holds the tax lines of the charges with their own tax, and without it the line's charges are
  * left out.
+ *
+ * @internal
  */
 export interface LineTax {
     taxLines: SnapshotTaxLine[];
@@ -747,6 +753,25 @@ export function priceSurchargeFromRates(
         priceWithTax,
         taxLines,
     };
+}
+
+const loggerCtx = 'DefaultOrderPricingStrategy';
+const warnedStrategies = new WeakSet<object>();
+
+/**
+ * Warns once per strategy when `calculate()` returns tax amounts: they are ignored, and the tax
+ * comes from the rates. In 3.9 a strategy set its tax amounts this way.
+ */
+function warnIfAmountsIgnored(strategy: object, taxLines: TaxLine[]) {
+    if (warnedStrategies.has(strategy) || !taxLines.some(t => t.amount != null)) {
+        return;
+    }
+    warnedStrategies.add(strategy);
+    Logger.warn(
+        `${strategy.constructor.name}.calculate() returns tax amounts, which are ignored: the tax ` +
+            'comes from the rates. Return the amounts from calculateOrderTaxLines() instead.',
+        loggerCtx,
+    );
 }
 
 /** The stored tax lines with their amounts. The caller has checked that each has one. */

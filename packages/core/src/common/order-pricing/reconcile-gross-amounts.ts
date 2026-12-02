@@ -27,7 +27,8 @@ export interface ReconcileGrossAmountsOptions {
     basis: 'net' | 'gross';
     /**
      * The tax lines of each charge that is taxed on its own rather than like its line, matched by
-     * `adjustmentSource`. Their amounts are not part of the line's `taxLines`.
+     * `adjustmentSource`. Their amounts are not part of the line's `taxLines`. A charge that is not
+     * on the line, or is listed twice, throws.
      */
     charges?: ChargeTaxLines[];
 }
@@ -77,6 +78,11 @@ export function reconcileGrossAmounts(
 ): OrderLinePriceResult {
     const { quantity, basis } = options;
     const ownTaxLines = new Map((options.charges ?? []).map(c => [c.adjustmentSource, c.taxLines]));
+    if (ownTaxLines.size !== (options.charges ?? []).length) {
+        throw new InternalServerError(
+            `a charge of OrderLine ${String(line.orderLineId)} has tax lines more than once`,
+        );
+    }
     for (const source of ownTaxLines.keys()) {
         if (!line.charges.some(c => c.adjustmentSource === source)) {
             throw new InternalServerError(`charge ${source} is not on OrderLine ${String(line.orderLineId)}`);
