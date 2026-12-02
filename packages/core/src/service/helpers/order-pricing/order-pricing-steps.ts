@@ -1,5 +1,5 @@
 import { filterAsync } from '@vendure/common/lib/filter-async';
-import { AdjustmentType } from '@vendure/common/lib/generated-types';
+import { Adjustment, AdjustmentType } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../../api/common/request-context';
@@ -10,7 +10,7 @@ import { ConfigService } from '../../../config/config.service';
 import { ShippingCalculationResult } from '../../../config/shipping-method/shipping-calculator';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
-import { Promotion } from '../../../entity/promotion/promotion.entity';
+import { Promotion, PromotionState } from '../../../entity/promotion/promotion.entity';
 import { ShippingLine } from '../../../entity/shipping-line/shipping-line.entity';
 import { ShippingMethodService } from '../../services/shipping-method.service';
 import { prorate } from '../order-calculator/prorate';
@@ -131,7 +131,7 @@ export async function applyOrderPromotions(
     order: Order,
     promotions: Promotion[],
 ): Promise<void> {
-    const orderHasDistributedPromotions = !!order.discounts.find(
+    const orderHasDistributedPromotions = order.discounts.some(
         adjustment => adjustment.type === AdjustmentType.DISTRIBUTED_ORDER_PROMOTION,
     );
     if (orderHasDistributedPromotions) {
@@ -146,53 +146,58 @@ export async function applyOrderPromotions(
 
     deps.recalculateTotals(order);
     const applicableOrderPromotions = await filterAsync(promotions, p => p.test(ctx, order).then(Boolean));
-    if (applicableOrderPromotions.length) {
-        for (const promotion of applicableOrderPromotions) {
-            // re-test the promotion on each iteration, since the order total
-            // may be modified by a previously-applied promotion
-            const applicableOrState = await promotion.test(ctx, order);
-            if (applicableOrState) {
-                const state = typeof applicableOrState === 'object' ? applicableOrState : undefined;
-                const adjustment = await promotion.apply(ctx, { order }, state);
-                if (adjustment && adjustment.amount !== 0) {
-                    const amount = adjustment.amount;
-                    let sharedAmount = 0;
-                    const { orderLineDiscountDistributionStrategy } = deps.configService.orderOptions;
-                    const weights = await Promise.all(
-                        order.lines.map(line =>
-                            orderLineDiscountDistributionStrategy.getWeight(ctx, line, order),
-                        ),
-                    );
-                    const distribution = prorate(weights, amount);
-                    order.lines.forEach((line, i) => {
-                        const shareOfAmount = adjustmentAmount(
-                            deps,
-                            line,
-                            distribution[i],
-                            ctx.channel.pricesIncludeTax,
-                        );
-                        const itemWeights = Array.from({
-                            length: line.quantity,
-                        }).map(() => line.unitPrice);
-                        const itemDistribution = prorate(itemWeights, shareOfAmount);
-                        sharedAmount += shareOfAmount;
-                        line.addAdjustment({
-                            amount: shareOfAmount,
-                            adjustmentSource: adjustment.adjustmentSource,
-                            description: adjustment.description,
-                            type: AdjustmentType.DISTRIBUTED_ORDER_PROMOTION,
-                            data: { itemDistribution },
-                        });
-                    });
-                    deps.onOrderLevelDiscount?.(adjustment.adjustmentSource, sharedAmount);
-                    deps.recalculateTotals(order);
-                }
-                addPromotion(order, promotion);
-            }
-        }
-        deps.recalculateTotals(order);
+    if (!applicableOrderPromotions.length) {
+        return;
     }
-    return;
+    for (const promotion of applicableOrderPromotions) {
+        // re-test the promotion on each iteration, since the order total
+        // may be modified by a previously-applied promotion
+        const applicableOrState = await promotion.test(ctx, order);
+        if (applicableOrState) {
+            const state = typeof applicableOrState === 'object' ? applicableOrState : undefined;
+            const adjustment = await promotion.apply(ctx, { order }, state);
+            if (adjustment && adjustment.amount !== 0) {
+                await distributeOrderDiscount(deps, ctx, order, adjustment);
+                deps.recalculateTotals(order);
+            }
+            addPromotion(order, promotion);
+        }
+    }
+    deps.recalculateTotals(order);
+}
+
+/**
+ * Splits an order-level discount over the order lines by the weights of the
+ * OrderLineDiscountDistributionStrategy, and adds each share to its line.
+ */
+async function distributeOrderDiscount(
+    deps: OrderPricingStepDeps,
+    ctx: RequestContext,
+    order: Order,
+    adjustment: Adjustment,
+): Promise<void> {
+    const { orderLineDiscountDistributionStrategy } = deps.configService.orderOptions;
+    const weights = await Promise.all(
+        order.lines.map(async line => orderLineDiscountDistributionStrategy.getWeight(ctx, line, order)),
+    );
+    const distribution = prorate(weights, adjustment.amount);
+    let sharedAmount = 0;
+    order.lines.forEach((line, i) => {
+        const shareOfAmount = adjustmentAmount(deps, line, distribution[i], ctx.channel.pricesIncludeTax);
+        const itemWeights = Array.from({
+            length: line.quantity,
+        }).map(() => line.unitPrice);
+        const itemDistribution = prorate(itemWeights, shareOfAmount);
+        sharedAmount += shareOfAmount;
+        line.addAdjustment({
+            amount: shareOfAmount,
+            adjustmentSource: adjustment.adjustmentSource,
+            description: adjustment.description,
+            type: AdjustmentType.DISTRIBUTED_ORDER_PROMOTION,
+            data: { itemDistribution },
+        });
+    });
+    deps.onOrderLevelDiscount?.(adjustment.adjustmentSource, sharedAmount);
 }
 
 export async function applyShippingPromotions(
@@ -205,28 +210,31 @@ export async function applyShippingPromotions(
     // and no promotion applies to it.
     const pricedShippingLines = order.shippingLines.filter(line => line.shippingMethodId != null);
     const applicableOrderPromotions = await filterAsync(promotions, p => p.test(ctx, order).then(Boolean));
-    if (applicableOrderPromotions.length) {
-        pricedShippingLines.forEach(line => line.clearAdjustments());
-        for (const promotion of applicableOrderPromotions) {
-            // re-test the promotion on each iteration, since the order total
-            // may be modified by a previously-applied promotion
-            const applicableOrState = await promotion.test(ctx, order);
-            if (applicableOrState) {
-                const state = typeof applicableOrState === 'object' ? applicableOrState : undefined;
-                for (const shippingLine of pricedShippingLines) {
-                    const adjustment = await promotion.apply(ctx, { shippingLine, order }, state);
-                    if (adjustment && adjustment.amount !== 0) {
-                        shippingLine.addAdjustment(adjustment);
-                    }
-                }
-                addPromotion(order, promotion);
-            }
+    // Without an applicable promotion, the adjustments assigned earlier are removed.
+    pricedShippingLines.forEach(line => line.clearAdjustments());
+    for (const promotion of applicableOrderPromotions) {
+        // re-test the promotion on each iteration, since the order total
+        // may be modified by a previously-applied promotion
+        const applicableOrState = await promotion.test(ctx, order);
+        if (applicableOrState) {
+            const state = typeof applicableOrState === 'object' ? applicableOrState : undefined;
+            await applyPromotionToShippingLines(ctx, order, promotion, pricedShippingLines, state);
+            addPromotion(order, promotion);
         }
-    } else {
-        // If there is no applicable promotion for shipping,
-        // we should remove already assigned adjustment from shipping lines.
-        for (const shippingLine of pricedShippingLines) {
-            shippingLine.clearAdjustments();
+    }
+}
+
+async function applyPromotionToShippingLines(
+    ctx: RequestContext,
+    order: Order,
+    promotion: Promotion,
+    shippingLines: ShippingLine[],
+    state: PromotionState | undefined,
+): Promise<void> {
+    for (const shippingLine of shippingLines) {
+        const adjustment = await promotion.apply(ctx, { shippingLine, order }, state);
+        if (adjustment && adjustment.amount !== 0) {
+            shippingLine.addAdjustment(adjustment);
         }
     }
 }
