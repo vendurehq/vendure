@@ -16,6 +16,7 @@ import {
 import { LoadingState } from '@/vdb/components/ui/state-views.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
+import { plural } from '@lingui/core/macro';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
 
 import { getDetailQueryOptions } from '@/vdb/framework/page/use-detail-page.js';
@@ -74,7 +75,17 @@ export function AssignFacetValuesDialog({
     const { mutate, isPending } = useMutation({
         mutationFn,
         onSuccess: () => {
-            toast.success(t`Successfully updated facet values for ${entityIdsLength} ${entityType}`);
+            toast.success(
+                entityType === 'products'
+                    ? plural(entityIdsLength, {
+                          one: 'Successfully updated facet values for # product',
+                          other: 'Successfully updated facet values for # products',
+                      })
+                    : plural(entityIdsLength, {
+                          one: 'Successfully updated facet values for # variant',
+                          other: 'Successfully updated facet values for # variants',
+                      }),
+            );
             onSuccess?.();
             onOpenChange(false);
             // Reset state
@@ -87,13 +98,23 @@ export function AssignFacetValuesDialog({
             });
         },
         onError: () => {
-            toast.error(`Failed to update facet values for ${entityIdsLength} ${entityType}`);
+            toast.error(
+                entityType === 'products'
+                    ? plural(entityIdsLength, {
+                          one: 'Failed to update facet values for # product',
+                          other: 'Failed to update facet values for # products',
+                      })
+                    : plural(entityIdsLength, {
+                          one: 'Failed to update facet values for # variant',
+                          other: 'Failed to update facet values for # variants',
+                      }),
+            );
         },
     });
 
     const handleAssign = () => {
         if (selectedValues.length === 0 && !facetValuesRemoved) {
-            toast.error('Please select at least one facet value or make changes to existing ones');
+            toast.error(t`Please select at least one facet value or make changes to existing ones`);
             return;
         }
 
