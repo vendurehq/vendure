@@ -656,9 +656,10 @@ describe('McpToolSerializerService', () => {
         cart.code = 'T_1';
         cart.lines = [];
         cart.shippingLines = [];
-        // totalWithTax is a getter over these two, so the fixture sets what it reads.
+        // totalWithTax is a stored column, so the fixture sets it directly.
         cart.subTotalWithTax = 25199;
         cart.shippingWithTax = 0;
+        cart.totalWithTax = 25199;
 
         const serialized: any = service.orderOrError(
             new InsufficientStockError({ order: cart, quantityAvailable: 3 }),

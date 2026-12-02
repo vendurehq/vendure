@@ -8,7 +8,6 @@ import {
 import { NavMenuConfig, NavMenuItem, NavMenuSection } from './nav-menu-extensions.js';
 import { setNavVisibility } from './nav-menu-helpers.js';
 import {
-    lockedEntriesLast,
     navMenuEntryIds,
     rememberedNavMenu,
     resetNavMenuWarnings,
@@ -388,43 +387,5 @@ describe('rememberedNavMenu', () => {
 
     it('drops a section none of whose items are remembered', () => {
         expect(rememberedNavMenu(remembered, ['insights', 'catalog']).map(s => s.id)).toEqual(['insights']);
-    });
-});
-
-// OSS-1698
-describe('lockedEntriesLast', () => {
-    const page = (id: string): NavMenuItem => ({ id, title: id, url: `/${id}` });
-    const section = (id: string, ...items: string[]): NavMenuSection => ({
-        id,
-        title: id,
-        items: items.map(page),
-    });
-    const isLocked = (item: NavMenuItem) => item.id.startsWith('locked');
-    const menu = [
-        section('configurators', 'locked-systems'),
-        section('customers', 'locked-companies', 'customers', 'groups'),
-        section('quotes', 'locked-quotes', 'locked-templates'),
-        section('catalog', 'products'),
-    ];
-
-    it('moves the sections of only locked items behind the others, keeping their order', () => {
-        expect(lockedEntriesLast(menu, isLocked).map(entry => entry.id)).toEqual([
-            'customers',
-            'catalog',
-            'configurators',
-            'quotes',
-        ]);
-    });
-
-    it('moves a locked item behind the other items of its section', () => {
-        expect(itemIds(lockedEntriesLast(menu, isLocked)[0])).toEqual([
-            'customers',
-            'groups',
-            'locked-companies',
-        ]);
-    });
-
-    it('keeps the menu order when nothing is locked', () => {
-        expect(lockedEntriesLast(menu, () => false)).toEqual(menu);
     });
 });

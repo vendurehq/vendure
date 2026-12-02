@@ -29,8 +29,14 @@ class Surcharge extends VendureEntity {
     @Index()
     @ManyToOne(type => OrderModification, orderModification => orderModification.surcharges)
     orderModification: OrderModification;
-    price: number
-    priceWithTax: number
+    @Column({ type: 'varchar', default: 'surcharge' })
+    type: SurchargeType;
+    @Column({ type: 'varchar', nullable: true })
+    source: string | null;
+    @Money({ default: 0 })
+    price: number;
+    @Money({ default: 0 })
+    priceWithTax: number;
     taxRate: number
 }
 ```
@@ -75,16 +81,27 @@ class Surcharge extends VendureEntity {
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/order-modification#ordermodification'>OrderModification</a>`}   />
 
 
+### type
+
+<MemberInfo kind="property" type={`SurchargeType`}  since="4.0.0"  />
+
+What the Surcharge is for. `surcharge` is the default; an [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy) can
+use its own types, such as `rounding` or `fee`.
+### source
+
+<MemberInfo kind="property" type={`string | null`}  since="4.0.0"  />
+
+Who added the Surcharge.
 ### price
 
 <MemberInfo kind="property" type={`number`}   />
 
-
+The price of the Surcharge, excluding tax.
 ### priceWithTax
 
 <MemberInfo kind="property" type={`number`}   />
 
-
+The price of the Surcharge, including tax.
 ### taxRate
 
 <MemberInfo kind="property" type={`number`}   />

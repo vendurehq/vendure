@@ -42,8 +42,10 @@ Do them in this order. Use the context from `context.md`.
    - `Plugin "<name>" is not compatible with this version of Vendure`: go to
      `version-mismatch.md`.
 8. **Production install.** When dev dependencies were pruned, `@vendure/cli`
-   is not installed. Then `vendure start` fails. Start the compiled entry
-   files with `node`, or make `@vendure/cli` a production dependency.
+   and `@vendure/core` are not installed. The compiled entry files fail
+   without `@vendure/core`, and `vendure start` fails without either package.
+   For a self-hosted install, make `@vendure/core` a production dependency,
+   and `@vendure/cli` too if you use `vendure start`.
 9. **Worker.** The worker runs `bootstrapWorker(config)` and then
    `startJobQueue()` with the same config as the server. Check that the
    worker process runs, that it uses the same config, and that the job queue

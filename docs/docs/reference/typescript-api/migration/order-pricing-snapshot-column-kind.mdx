@@ -1,0 +1,12 @@
+---
+title: "OrderPricingSnapshotColumnKind"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_order_pricing_snapshot_columns.ts" sourceLine="12" packageName="@vendure/core" since="4.0.0" />
+
+The kind of an order pricing snapshot column. `money` columns use the column options of the
+configured MoneyStrategy, `json` columns are `simple-json`, and `varchar` columns hold a string.
+
+```ts title="Signature"
+type OrderPricingSnapshotColumnKind = 'money' | 'json' | 'varchar'
+```

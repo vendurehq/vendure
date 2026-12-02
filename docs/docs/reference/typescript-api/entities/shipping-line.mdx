@@ -11,11 +11,11 @@ applied, and the resulting tax on the shipping method.
 ```ts title="Signature"
 class ShippingLine extends VendureEntity implements HasCustomFields {
     constructor(input?: DeepPartial<ShippingLine>)
-    @EntityId()
+    @EntityId({ nullable: true })
     shippingMethodId: ID | null;
     @Index()
     @ManyToOne(type => ShippingMethod)
-    shippingMethod: ShippingMethod;
+    shippingMethod: ShippingMethod | null;
     @Index()
     @ManyToOne(type => Order, order => order.shippingLines, { onDelete: 'CASCADE' })
     order: Order;
@@ -35,12 +35,19 @@ class ShippingLine extends VendureEntity implements HasCustomFields {
     orderLines: OrderLine[];
     @Column(type => CustomShippingLineFields)
     customFields: CustomShippingLineFields;
-    price: number
-    priceWithTax: number
-    discountedPrice: number
-    discountedPriceWithTax: number
+    @Money({ default: 0 })
+    price: number;
+    @Money({ default: 0 })
+    priceWithTax: number;
+    @Money({ default: 0 })
+    discountedPrice: number;
+    @Money({ default: 0 })
+    discountedPriceWithTax: number;
+    @Column('simple-json')
+    charges: PricedCharge[];
     taxRate: number
     discounts: Discount[]
+    setEmptyCharges() => ;
     addAdjustment(adjustment: Adjustment) => ;
     clearAdjustments() => ;
 }
@@ -61,7 +68,7 @@ class ShippingLine extends VendureEntity implements HasCustomFields {
 
 ### shippingMethod
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/shipping-method#shippingmethod'>ShippingMethod</a>`}   />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/shipping-method#shippingmethod'>ShippingMethod</a> | null`}   />
 
 
 ### order
@@ -116,22 +123,27 @@ the option can be shown, e.g. in order confirmations, without calling the calcul
 
 <MemberInfo kind="property" type={`number`}   />
 
-
+The price of the shipping, excluding tax and discounts.
 ### priceWithTax
 
 <MemberInfo kind="property" type={`number`}   />
 
-
+The price of the shipping, including tax but excluding discounts.
 ### discountedPrice
 
 <MemberInfo kind="property" type={`number`}   />
 
-
+The price of the shipping including its discounts, excluding tax.
 ### discountedPriceWithTax
 
 <MemberInfo kind="property" type={`number`}   />
 
+The price of the shipping including its discounts and tax.
+### charges
 
+<MemberInfo kind="property" type={`PricedCharge[]`}  since="4.0.0"  />
+
+Positive amounts on the shipping that are not part of its price.
 ### taxRate
 
 <MemberInfo kind="property" type={`number`}   />
@@ -140,6 +152,11 @@ the option can be shown, e.g. in order confirmations, without calling the calcul
 ### discounts
 
 <MemberInfo kind="property" type={`Discount[]`}   />
+
+
+### setEmptyCharges
+
+<MemberInfo kind="method" type={`() => `}   />
 
 
 ### addAdjustment

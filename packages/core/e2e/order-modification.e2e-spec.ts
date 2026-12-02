@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import {
+    AdjustmentType,
     ErrorCode,
     ErrorResult,
     GlobalFlag,
@@ -18,13 +19,16 @@ import {
     minimumOrderAmount,
     Order,
     OrderItemPriceCalculationStrategy,
+    OrderLine,
     orderPercentageDiscount,
     PriceCalculationResult,
     productsPercentageDiscount,
     ProductVariant,
     RequestContext,
     ShippingCalculator,
+    ShippingLine,
     StockLevelService,
+    TransactionalConnection,
 } from '@vendure/core';
 import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
 import path from 'path';
@@ -66,6 +70,7 @@ import {
     updateChannelDocument,
     updateProductVariantsDocument,
     updatePromotionDocument,
+    updateTaxRateDocument,
 } from './graphql/shared-definitions';
 import {
     applyCouponCodeDocument,
@@ -293,6 +298,7 @@ export class TestOrderItemPriceCalculationStrategy implements OrderItemPriceCalc
 const SHIPPING_GB = 500;
 const SHIPPING_US = 1000;
 const SHIPPING_OTHER = 750;
+const IMPORTED_SHIPPING_DISCOUNT = 250;
 const testCalculator = new ShippingCalculator({
     code: 'test-calculator',
     description: [{ languageCode: LanguageCode.en, value: 'Has metadata' }],
@@ -1866,10 +1872,11 @@ describe('Order modification', () => {
             });
             orderWithModificationsGuard.assertSuccess(modifyOrder);
 
-            expect(modifyOrder.totalWithTax).toBe(
-                originalTotalWithTax - order.lines[0].proratedUnitPriceWithTax,
-            );
-            expect(modifyOrder.payments![0].refunds[0].total).toBe(order.lines[0].proratedUnitPriceWithTax);
+            // The $5 off is applied again to the modified Order, and the remaining unit gets all of
+            // it: a stored discount is a total for the line's current quantity. So the refund is the
+            // removed unit's undiscounted price.
+            expect(modifyOrder.totalWithTax).toBe(originalTotalWithTax - order.lines[0].unitPriceWithTax);
+            expect(modifyOrder.payments![0].refunds[0].total).toBe(order.lines[0].unitPriceWithTax);
             expect(modifyOrder.totalWithTax).toBe(getOrderPaymentsTotalWithRefunds(modifyOrder));
         });
 
@@ -2021,6 +2028,173 @@ describe('Order modification', () => {
             orderGuard.assertSuccess(transitionOrderToState);
 
             expect(transitionOrderToState.state).toBe('PaymentSettled');
+        });
+    });
+
+    // OSS-1819: the shipping of an order imported from another platform has no ShippingMethod
+    describe('a shipping line without a shipping method', () => {
+        const orderShippingDocument = adminGraphql(`
+            query OrderShippingWithoutMethod($id: ID!) {
+                order(id: $id) {
+                    id
+                    shipping
+                    shippingWithTax
+                    totalWithTax
+                    shippingLines {
+                        id
+                        priceWithTax
+                        discountedPriceWithTax
+                        shippingMethod {
+                            id
+                        }
+                    }
+                }
+            }
+        `);
+        let importedOrderId: string;
+        let before: ResultOf<typeof orderShippingDocument>['order'];
+
+        beforeAll(async () => {
+            const placed = await createOrderAndCheckout([{ productVariantId: 'T_1', quantity: 1 }]);
+            importedOrderId = placed.id;
+            const connection = server.app.get(TransactionalConnection).rawConnection;
+            const order = await connection.getRepository(Order).findOneOrFail({
+                where: { code: placed.code },
+                relations: { lines: true, shippingLines: true },
+            });
+            // Detach the order lines and the ShippingMethod, and store a discount the other
+            // platform gave on the shipping
+            await connection
+                .getRepository(OrderLine)
+                .createQueryBuilder('line')
+                .update({ shippingLineId: () => 'NULL' })
+                .whereInIds(order.lines.map(l => l.id))
+                .execute();
+            // The stored prices with the discount, which applies to the gross listPrice
+            const shippingWithTax = order.shippingWithTax - IMPORTED_SHIPPING_DISCOUNT;
+            const shipping = Math.round((order.shipping * shippingWithTax) / order.shippingWithTax);
+            for (const shippingLine of order.shippingLines) {
+                await connection.getRepository(ShippingLine).update(shippingLine.id, {
+                    shippingMethodId: null,
+                    adjustments: [
+                        {
+                            adjustmentSource: 'IMPORTED',
+                            type: AdjustmentType.OTHER,
+                            description: 'Imported shipping discount',
+                            amount: -IMPORTED_SHIPPING_DISCOUNT,
+                        },
+                    ],
+                    discountedPrice: shipping,
+                    discountedPriceWithTax: shippingWithTax,
+                });
+            }
+            await connection.getRepository(Order).update(order.id, {
+                shipping,
+                shippingWithTax,
+                total: order.total - (order.shipping - shipping),
+                totalWithTax: order.totalWithTax - IMPORTED_SHIPPING_DISCOUNT,
+            });
+            ({ order: before } = await adminClient.query(orderShippingDocument, { id: importedOrderId }));
+        });
+
+        it('reads as a null shippingMethod', () => {
+            expect(before!.shippingLines.map(sl => sl.shippingMethod)).toEqual([null]);
+            expect(before!.shippingLines.map(sl => sl.discountedPriceWithTax)).toEqual([
+                SHIPPING_OTHER - IMPORTED_SHIPPING_DISCOUNT,
+            ]);
+            expect(before!.shippingWithTax).toBe(SHIPPING_OTHER - IMPORTED_SHIPPING_DISCOUNT);
+        });
+
+        it('keeps its stored price and adjustments when the order is modified', async () => {
+            await adminTransitionOrderToState(importedOrderId, 'Modifying');
+            const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                input: {
+                    dryRun: false,
+                    orderId: importedOrderId,
+                    updateShippingAddress: { countryCode: 'GB' },
+                    // Re-tests the promotions, which must leave the stored adjustments alone
+                    options: { recalculateShipping: true, freezePromotions: false },
+                },
+            });
+            orderWithModificationsGuard.assertSuccess(modifyOrder);
+            expect(modifyOrder.totalWithTax).toBe(before!.totalWithTax);
+
+            const { order: after } = await adminClient.query(orderShippingDocument, { id: importedOrderId });
+            expect(after).toEqual(before);
+        });
+    });
+
+    // Review of #6151, M3: a modification keeps the tax rates the order was paid with, unless
+    // recalculateTax is set
+    describe('tax rates of a placed order', () => {
+        const modifyOrderTaxRatesDocument = adminGraphql(`
+            mutation ModifyOrderTaxRates($input: ModifyOrderInput!) {
+                modifyOrder(input: $input) {
+                    __typename
+                    ... on Order {
+                        id
+                        lines {
+                            id
+                            taxRate
+                        }
+                    }
+                    ... on ErrorResult {
+                        errorCode
+                        message
+                    }
+                }
+            }
+        `);
+        const taxRatesDocument = adminGraphql(`
+            query TaxRatesForModification {
+                taxRates(options: { take: 100 }) {
+                    items {
+                        id
+                        name
+                        value
+                    }
+                }
+            }
+        `);
+        let placedOrderId: string;
+        let paidRate: number;
+
+        async function dryRunWithSurcharge(recalculateTax?: boolean) {
+            const { modifyOrder } = await adminClient.query(modifyOrderTaxRatesDocument, {
+                input: {
+                    dryRun: true,
+                    orderId: placedOrderId,
+                    surcharges: [{ description: 'fee', sku: 'FEE', price: 100, priceIncludesTax: true }],
+                    options: recalculateTax == null ? undefined : { recalculateTax },
+                },
+            });
+            if (modifyOrder.__typename !== 'Order') {
+                throw new Error(`modifyOrder failed: ${JSON.stringify(modifyOrder)}`);
+            }
+            return modifyOrder.lines.map(l => l.taxRate);
+        }
+
+        beforeAll(async () => {
+            const placed = await createOrderAndCheckout([{ productVariantId: 'T_1', quantity: 1 }]);
+            placedOrderId = placed.id;
+            await adminTransitionOrderToState(placedOrderId, 'Modifying');
+        });
+
+        it('keeps the paid rates after a rate change, and re-rates with recalculateTax', async () => {
+            const { taxRates } = await adminClient.query(taxRatesDocument);
+            const { order } = await adminClient.query(getOrderDocument, { id: placedOrderId });
+            const [paidTaxLine] = order!.lines[0].taxLines;
+            paidRate = paidTaxLine.taxRate;
+            const rate = taxRates.items.find(r => r.name === paidTaxLine.description)!;
+            expect(rate.value).toBe(paidRate);
+            await adminClient.query(updateTaxRateDocument, { input: { id: rate.id, value: paidRate + 5 } });
+            try {
+                expect(await dryRunWithSurcharge()).toEqual([paidRate]);
+                expect(await dryRunWithSurcharge(false)).toEqual([paidRate]);
+                expect(await dryRunWithSurcharge(true)).toEqual([paidRate + 5]);
+            } finally {
+                await adminClient.query(updateTaxRateDocument, { input: { id: rate.id, value: paidRate } });
+            }
         });
     });
 

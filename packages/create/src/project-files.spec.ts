@@ -46,12 +46,29 @@ describe('getServerPackageJson()', () => {
         expect(pkg.vendure).toEqual({ cli: { plugins: ['@vendure/cloud'] } });
         expect(pkg.dependencies).toMatchObject({
             '@vendure/cloud': CLOUD_PACKAGE_RANGE,
-            '@vendure/core': '4.0.0',
             '@vendure/mcp-plugin': '4.0.0',
         });
         expect(pkg.devDependencies).toMatchObject({ '@vendure/cli': '4.0.0', '@vendure/dashboard': '4.0.0' });
         // No database driver for SQLite, MySQL or a self-hosted start script.
         expect(JSON.stringify(pkg)).not.toMatch(/better-sqlite3|mysql2|dotenv|index-worker|start:/);
+    });
+
+    it('declares @vendure/core under devDependencies only, which Vendure Cloud requires', () => {
+        for (const [packageManager, isRoot] of [
+            ['npm', true],
+            ['pnpm', true],
+            ['npm', false],
+        ] as const) {
+            const pkg = getServerPackageJson({
+                ...serverInput,
+                packageManager,
+                isRoot,
+                scenario: { name: 'demo', package: '@example/scenario-demo', version: '1.2.3' },
+                features: [{ name: 'b2b', description: '', dependencies: { '@example/b2b': '2.0.0' } }],
+            }) as any;
+            expect(pkg.devDependencies['@vendure/core']).toBe('4.0.0');
+            expect(pkg.dependencies['@vendure/core']).toBeUndefined();
+        }
     });
 
     it('pins the @vendure/cloud range', () => {

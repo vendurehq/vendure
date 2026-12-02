@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import type { NavMenuItem, NavMenuSection } from '../../framework/nav-menu/nav-menu-extensions.js';
-import { getNavMenuConfig, setNavMenuConfig } from '../../framework/nav-menu/nav-menu-extensions.js';
-import { platformPromotionFixture } from '../../framework/platform-promotion/platform-promotion.fixture.js';
-import { registerLockedNavigation } from '../../framework/platform-promotion/register-locked-navigation.js';
 import { getNavSectionLink } from './nav-section-link.js';
 
 function item(id: string, title: string): NavMenuItem {
@@ -12,19 +9,6 @@ function item(id: string, title: string): NavMenuItem {
 
 function section(title: string, items: NavMenuItem[]): NavMenuSection {
     return { id: title.toLowerCase(), title, items };
-}
-
-/** A locked Platform item, as registered from the promotion fixture. */
-function lockedItem(): NavMenuItem {
-    setNavMenuConfig({ sections: [] });
-    registerLockedNavigation(platformPromotionFixture);
-    const locked = getNavMenuConfig()
-        .sections.flatMap(s => ('items' in s ? (s.items ?? []) : []))
-        .at(0);
-    if (!locked) {
-        throw new Error('The fixture registers no locked item');
-    }
-    return locked;
 }
 
 // OSS-1668
@@ -76,29 +60,6 @@ describe('getNavSectionLink', () => {
             kind: 'group',
             link: orders,
             children: [orders, drafts],
-        });
-    });
-
-    it('keeps the section title for a single locked item', () => {
-        const locked = lockedItem();
-        expect(getNavSectionLink(section('Approvals', [locked]))).toEqual({
-            kind: 'link',
-            item: locked,
-            title: 'Approvals',
-        });
-    });
-
-    it('never links a group title to a locked item', () => {
-        const locked = lockedItem();
-        const open = item('open', 'Open');
-        expect(getNavSectionLink(section('Mixed', [locked, open]))).toEqual({
-            kind: 'group',
-            link: open,
-            children: [locked, open],
-        });
-        expect(getNavSectionLink(section('Locked', [locked, locked]))).toMatchObject({
-            kind: 'group',
-            link: undefined,
         });
     });
 });

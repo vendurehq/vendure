@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { ManualPaymentInput, RefundOrderInput } from '@vendure/common/lib/generated-types';
+import { ManualPaymentInput, OrderLineInput, RefundOrderInput } from '@vendure/common/lib/generated-types';
 import { DEFAULT_REFUND_DESTINATION_CODE } from '@vendure/common/lib/shared-constants';
 import { DeepPartial, ID, JsonCompatible } from '@vendure/common/lib/shared-types';
 import { summate } from '@vendure/common/lib/shared-utils';
+import { In, Not } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { InternalServerError, UserInputError } from '../../common/error/errors';
@@ -24,6 +25,7 @@ import { RefundDestinationStrategy } from '../../config/payment/refund-destinati
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Fulfillment } from '../../entity/fulfillment/fulfillment.entity';
 import { RefundLine } from '../../entity/order-line-reference/refund-line.entity';
+import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
 import { PaymentMethod } from '../../entity/payment-method/payment-method.entity';
 import { Payment } from '../../entity/payment/payment.entity';
@@ -35,6 +37,7 @@ import { PaymentState } from '../helpers/payment-state-machine/payment-state';
 import { PaymentStateMachine } from '../helpers/payment-state-machine/payment-state-machine';
 import { RefundState } from '../helpers/refund-state-machine/refund-state';
 import { RefundStateMachine } from '../helpers/refund-state-machine/refund-state-machine';
+import { getLineRefundAmount } from '../helpers/utils/get-line-refund-amount';
 import { assertOrderIsInChannel } from '../helpers/utils/order-utils';
 import { REFUND_ORDER_RELATIONS } from '../helpers/utils/refund-order-relations';
 
@@ -727,6 +730,44 @@ export class PaymentService {
     private getPaymentRefundTotal(payment: Payment): number {
         const nonFailedRefunds = payment.refunds?.filter(refund => refund.state !== 'Failed') ?? [];
         return summate(nonFailedRefunds, 'total');
+    }
+
+    /** @internal */
+    async getRefundLineTotal(
+        ctx: RequestContext,
+        inputs: OrderLineInput[],
+        includeUnplacedLines = false,
+    ): Promise<number> {
+        const quantities = new Map<string, number>();
+        for (const input of inputs) {
+            const id = String(input.orderLineId);
+            quantities.set(id, (quantities.get(id) ?? 0) + input.quantity);
+        }
+        const lines = await this.connection.getRepository(ctx, OrderLine).find({
+            where: { id: In(inputs.map(input => input.orderLineId)) },
+            relations: { cancellationLines: true },
+        });
+        // Lines are refunded from their stored prices, less what earlier refunds already returned.
+        const refundableIds = lines
+            .filter(line => line.getRefundPriceParts().length > 0)
+            .map(line => line.id);
+        const previousRefunds = refundableIds.length
+            ? await this.connection.getRepository(ctx, RefundLine).find({
+                  where: { orderLineId: In(refundableIds), refund: { state: Not('Failed') } },
+              })
+            : [];
+        let total = 0;
+        for (const line of lines) {
+            if (includeUnplacedLines || line.orderPlacedQuantity > 0) {
+                const refunded = previousRefunds.filter(refund => idsAreEqual(refund.orderLineId, line.id));
+                total += getLineRefundAmount(
+                    line,
+                    quantities.get(String(line.id)) ?? 0,
+                    summate(refunded, 'quantity'),
+                );
+            }
+        }
+        return total;
     }
 
     /**

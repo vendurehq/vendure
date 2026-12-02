@@ -1,4 +1,3 @@
-import { createPlatformPromotionState } from '@/vdb/framework/platform-promotion/platform-promotion.fixture.js';
 import { setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import React from 'react';
@@ -72,24 +71,18 @@ vi.mock('@/vdb/hooks/use-user-settings.js', () => ({
     }),
 }));
 
-// All locked Platform items are hidden: the Dashboard opt-out, or License Guard without a report.
-vi.mock('@/vdb/hooks/use-platform-promotion.js', () => ({
-    usePlatformPromotion: () => createPlatformPromotionState([], true),
-    getPlatformPromotion: () => createPlatformPromotionState([], true),
-}));
-
 const i18n = setupI18n({ locale: 'en', messages: { en: {} } });
 
 describe('NavUser', () => {
-    // OSS-891: the Platform opt-out hides the locked items, but not the "Plans" entry.
-    it('keeps the "Plans" entry when all locked Platform items are hidden', () => {
+    // OSS-1841: the user menu links to no Vendure plans or pricing page.
+    it('has no "Plans" entry', () => {
         const markup = renderToStaticMarkup(
             <I18nProvider i18n={i18n}>
                 <NavUser />
             </I18nProvider>,
         );
-        expect(markup).toContain('aria-label="Plans"');
-        expect(markup).toContain('href="https://vendure.io/pricing?utm_source=vendure-dashboard"');
+        expect(markup).not.toContain('Plans');
+        expect(markup).not.toContain('vendure.io/pricing');
     });
 
     it.each([

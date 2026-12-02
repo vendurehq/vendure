@@ -29,6 +29,7 @@ interface OrderModificationSummaryProps {
     }>;
     onNoteChange?: (note: string) => void;
     onRecalculateShippingChange?: (recalculate: boolean) => void;
+    onRecalculateTaxChange?: (recalculate: boolean) => void;
 }
 
 interface LineAdjustment {
@@ -47,7 +48,13 @@ export function OrderModificationSummary({
     eligibleShippingMethods,
     onNoteChange,
     onRecalculateShippingChange,
+    onRecalculateTaxChange,
 }: Readonly<OrderModificationSummaryProps>) {
+    // Only orders whose tax came as absolute amounts from a tax strategy, such as an ERP, can have
+    // their paid tax replaced.
+    const hasTaxAmounts = originalOrder.lines.some(line =>
+        line.taxLines?.some(taxLine => taxLine.amount != null),
+    );
     // Map by line id for quick lookup
     const originalLineMap = new Map(originalOrder.lines.map(line => [line.id, line]));
 
@@ -271,14 +278,25 @@ export function OrderModificationSummary({
                     id="recalculate-shipping"
                     disabled={hasNoModifications}
                     checked={modifyOrderInput.options?.recalculateShipping ?? true}
-                    onCheckedChange={checked =>
-                        onRecalculateShippingChange?.(!!checked)
-                    }
+                    onCheckedChange={checked => onRecalculateShippingChange?.(!!checked)}
                 />
                 <FieldLabel htmlFor="recalculate-shipping">
                     <Trans>Recalculate shipping</Trans>
                 </FieldLabel>
             </Field>
+            {hasTaxAmounts && (
+                <Field orientation="horizontal" className="mt-2" data-testid="recalculate-tax-field">
+                    <Checkbox
+                        id="recalculate-tax"
+                        disabled={hasNoModifications}
+                        checked={modifyOrderInput.options?.recalculateTax ?? false}
+                        onCheckedChange={checked => onRecalculateTaxChange?.(!!checked)}
+                    />
+                    <FieldLabel htmlFor="recalculate-tax">
+                        <Trans>Recalculate tax, replacing the tax that was paid</Trans>
+                    </FieldLabel>
+                </Field>
+            )}
             <div className="mb-4 mt-4">
                 <div className="font-medium mb-2">
                     <Trans>Note</Trans>

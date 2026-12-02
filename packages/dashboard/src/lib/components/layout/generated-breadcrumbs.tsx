@@ -1,4 +1,3 @@
-import { LockedNavIcon } from '@/vdb/components/platform-promotion/platform-promo.js';
 import {
     Breadcrumb,
     BreadcrumbEllipsis,
@@ -13,9 +12,6 @@ import { Skeleton } from '@/vdb/components/ui/skeleton.js';
 import { NEW_ENTITY_PATH } from '@/vdb/constants.js';
 import type { NavMenuItem, NavMenuSection } from '@/vdb/framework/nav-menu/nav-menu-extensions.js';
 import { getNavMenuConfig } from '@/vdb/framework/nav-menu/nav-menu-extensions.js';
-import { getLockedCapability } from '@/vdb/framework/platform-promotion/locked-capabilities.js';
-import { getLockedNavItemCapability } from '@/vdb/framework/platform-promotion/register-locked-navigation.js';
-import { usePlatformPromotion } from '@/vdb/hooks/use-platform-promotion.js';
 import { cn } from '@/vdb/lib/utils.js';
 import { useLingui } from '@lingui/react';
 import { Trans } from '@lingui/react/macro';
@@ -86,14 +82,6 @@ function LoadingCrumb() {
             </span>
         </>
     );
-}
-
-/** The lock of a locked Platform page, as in the sidebar. */
-function LockedPageIcon({ item }: Readonly<{ item: NavMenuItem }>) {
-    const state = usePlatformPromotion();
-    const capability = getLockedNavItemCapability(item);
-    const promotion = capability ? getLockedCapability(state, capability) : undefined;
-    return promotion ? <LockedNavIcon promotion={promotion} /> : null;
 }
 
 export function GeneratedBreadcrumbs() {
@@ -338,9 +326,6 @@ export function GeneratedBreadcrumbs() {
                                             value: page.id,
                                             label: translateSectionTitle(page.title),
                                             render: <Link to={page.url} />,
-                                            detail: getLockedNavItemCapability(page) ? (
-                                                <LockedPageIcon item={page} />
-                                            ) : undefined,
                                         }))}
                                         open={menuOpenPath === currentPath}
                                         onOpenChange={open => setMenuOpenPath(open ? currentPath : undefined)}

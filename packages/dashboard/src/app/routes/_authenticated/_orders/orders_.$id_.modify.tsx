@@ -72,7 +72,7 @@ function ModifyOrder() {
     const { form, submitHandler, entity } = useDetailPage({
         pageId,
         queryDocument: addCustomFields(orderDetailDocument, {
-            includeNestedFragments: ['OrderLine', 'Fulfillment'],
+            includeNestedFragments: ['OrderLine', 'Fulfillment', 'OrderAddress'],
         }),
         setValuesForUpdate: entity => {
             return {
@@ -128,6 +128,7 @@ function ModifyOrder() {
         addSurcharge,
         setNote,
         setRecalculateShipping,
+        setRecalculateTax,
         hasModifications,
     } = useModifyOrder(entity);
 
@@ -286,6 +287,7 @@ function ModifyOrder() {
                         }
                         onNoteChange={setNote}
                         onRecalculateShippingChange={setRecalculateShipping}
+                        onRecalculateTaxChange={setRecalculateTax}
                     />
                     <div className="mt-4 flex justify-end">
                         <Button

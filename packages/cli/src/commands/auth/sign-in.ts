@@ -35,6 +35,12 @@ export async function signInWithDevice(
             }
             ctx.progress('Waiting for approval...');
         },
+        onRateLimited: seconds => {
+            ctx.notice(
+                'info',
+                `Vendure Console is rate-limiting requests. Trying again in ${seconds} ${seconds === 1 ? 'second' : 'seconds'}...`,
+            );
+        },
     });
     // A later `auth wait` must not finish an older code and replace this login.
     clearPendingLogin(options);

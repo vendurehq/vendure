@@ -101,7 +101,6 @@ export function viteConfigPlugin({
                     'virtual:admin-api-schema',
                     'virtual:dashboard-extensions',
                     'virtual:plugin-translations',
-                    'virtual:vendure-platform-promotion',
                     // @vendure-io/ui ships source. Vite only pre-bundles its `.ts` subpaths
                     // (`lib/*`, `hooks/*`) and serves the `.tsx` components as they are. A
                     // pre-bundled `@vendure-io/ui/lib/base-ui` then carries its own copy of

@@ -1,4 +1,3 @@
-import { LockedTierLabel } from '@/vdb/components/platform-promotion/platform-promo.js';
 import {
     Command,
     CommandDialog,
@@ -7,7 +6,6 @@ import {
     CommandGroup,
     CommandInput,
     CommandItem,
-    CommandItemDetail,
     CommandItemLabel,
     CommandList,
     CommandShortcut,
@@ -21,11 +19,8 @@ import {
     NavMenuItem,
     NavMenuSection,
 } from '@/vdb/framework/nav-menu/nav-menu-extensions.js';
-import { getLockedCapability } from '@/vdb/framework/platform-promotion/locked-capabilities.js';
-import { getLockedNavItemCapability } from '@/vdb/framework/platform-promotion/register-locked-navigation.js';
 import { useOpenCommandPalette } from '@/vdb/hooks/use-open-command-palette.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
-import { usePlatformPromotion } from '@/vdb/hooks/use-platform-promotion.js';
 import { CommandPaletteContext } from '@/vdb/providers/command-palette-context.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
@@ -140,21 +135,6 @@ export function CommandPaletteTrigger(
     );
 }
 
-/**
- * The plan a locked Platform page needs, as the sidebar marks it. The row still opens the
- * page, which explains the plan, as a click in the sidebar does.
- */
-function LockedDetail({ item }: Readonly<{ item: CommandPaletteItem }>) {
-    const state = usePlatformPromotion();
-    const capability = item.source ? getLockedNavItemCapability(item.source) : undefined;
-    const promotion = capability ? getLockedCapability(state, capability) : undefined;
-    return promotion ? (
-        <CommandItemDetail>
-            <LockedTierLabel promotion={promotion} />
-        </CommandItemDetail>
-    ) : null;
-}
-
 function CommandPaletteBody({ onDone }: Readonly<{ onDone: () => void }>) {
     const { t, i18n } = useLingui();
     const navigate = useNavigate();
@@ -168,7 +148,6 @@ function CommandPaletteBody({ onDone }: Readonly<{ onDone: () => void }>) {
                 extensionItems: extensionsLoaded ? getCommandPaletteItems() : [],
                 hasPermissions,
                 sectionTitles: new Map(sections.map(section => [section.id, section.title])),
-                isLocked: item => !!getLockedNavItemCapability(item),
             }),
         [resolved, extensionsLoaded, hasPermissions, sections],
     );
@@ -238,7 +217,6 @@ function CommandPaletteBody({ onDone }: Readonly<{ onDone: () => void }>) {
                             >
                                 {item.icon ? <item.icon /> : null}
                                 <CommandItemLabel>{i18n.t(item.title)}</CommandItemLabel>
-                                <LockedDetail item={item} />
                                 {item.shortcut ? (
                                     <CommandShortcut aria-hidden>
                                         G {item.shortcut.toUpperCase()}

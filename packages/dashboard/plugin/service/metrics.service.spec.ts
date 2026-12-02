@@ -84,8 +84,13 @@ describe('Dashboard MetricsService', () => {
             `TO_CHAR(order.orderPlacedAt AT TIME ZONE 'UTC', 'YYYY-MM-DD')`,
             'date',
         );
+        // totalWithTax includes the surcharges, which subTotalWithTax does not
         expect(queryBuilder.addSelect).toHaveBeenCalledWith(
-            'COALESCE(ROUND(AVG(order.subTotalWithTax + order.shippingWithTax)), 0)',
+            'COALESCE(SUM(order.totalWithTax), 0)',
+            'orderTotal',
+        );
+        expect(queryBuilder.addSelect).toHaveBeenCalledWith(
+            'COALESCE(ROUND(AVG(order.totalWithTax)), 0)',
             'averageOrderValue',
         );
         expect(queryBuilder.groupBy).toHaveBeenCalledWith(

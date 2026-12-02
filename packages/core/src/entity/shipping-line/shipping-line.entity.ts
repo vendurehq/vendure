@@ -1,17 +1,17 @@
 import { Adjustment, Discount, TaxLine } from '@vendure/common/lib/generated-types';
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { summate } from '@vendure/common/lib/shared-utils';
-import { Column, Entity, Index, ManyToOne, OneToMany } from 'typeorm';
+import { BeforeInsert, Column, Entity, Index, ManyToOne, OneToMany } from 'typeorm';
 
 import { Calculated } from '../../common/calculated-decorator';
-import { roundMoney } from '../../common/round-money';
-import { grossPriceOf, netPriceOf } from '../../common/tax-utils';
+import { PricedCharge } from '../../common/order-pricing/order-price-snapshot-types';
+import { shippingLineTaxableTotal } from '../../common/order-pricing/price-arithmetic';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
 import { CustomShippingLineFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';
 import { Money } from '../money.decorator';
-import { OrderLine } from '../order-line/order-line.entity';
+import { groupDiscounts, OrderLine } from '../order-line/order-line.entity';
 import { Order } from '../order/order.entity';
 import { ShippingMethod } from '../shipping-method/shipping-method.entity';
 
@@ -29,12 +29,12 @@ export class ShippingLine extends VendureEntity implements HasCustomFields {
         super(input);
     }
 
-    @EntityId()
+    @EntityId({ nullable: true })
     shippingMethodId: ID | null;
 
     @Index()
     @ManyToOne(type => ShippingMethod)
-    shippingMethod: ShippingMethod;
+    shippingMethod: ShippingMethod | null;
 
     @Index()
     @ManyToOne(type => Order, order => order.shippingLines, { onDelete: 'CASCADE' })
@@ -79,56 +79,56 @@ export class ShippingLine extends VendureEntity implements HasCustomFields {
     @Column(type => CustomShippingLineFields)
     customFields: CustomShippingLineFields;
 
-    @Calculated()
-    get price(): number {
-        return this.listPriceIncludesTax ? netPriceOf(this.listPrice, this.taxRate) : this.listPrice;
-    }
+    /**
+     * @description
+     * The price of the shipping, excluding tax and discounts.
+     */
+    @Money({ default: 0 })
+    price: number;
 
-    @Calculated()
-    get priceWithTax(): number {
-        return roundMoney(
-            this.listPriceIncludesTax ? this.listPrice : grossPriceOf(this.listPrice, this.taxRate),
-        );
-    }
+    /**
+     * @description
+     * The price of the shipping, including tax but excluding discounts.
+     */
+    @Money({ default: 0 })
+    priceWithTax: number;
 
-    @Calculated()
-    get discountedPrice(): number {
-        const result = this.listPrice + this.getAdjustmentsTotal();
-        return roundMoney(this.listPriceIncludesTax ? netPriceOf(result, this.taxRate) : result);
-    }
+    /**
+     * @description
+     * The price of the shipping including its discounts, excluding tax.
+     */
+    @Money({ default: 0 })
+    discountedPrice: number;
 
-    @Calculated()
-    get discountedPriceWithTax(): number {
-        const result = this.listPrice + this.getAdjustmentsTotal();
-        return roundMoney(this.listPriceIncludesTax ? result : grossPriceOf(result, this.taxRate));
-    }
+    /**
+     * @description
+     * The price of the shipping including its discounts and tax.
+     */
+    @Money({ default: 0 })
+    discountedPriceWithTax: number;
+
+    /**
+     * @description
+     * Positive amounts on the shipping that are not part of its price.
+     *
+     * @since 4.0.0
+     */
+    @Column('simple-json')
+    charges: PricedCharge[];
 
     @Calculated()
     get taxRate(): number {
-        return summate(this.taxLines, 'taxRate');
+        return summate(this.taxLines ?? [], 'taxRate');
     }
 
     @Calculated()
     get discounts(): Discount[] {
-        return (
-            this.adjustments?.map(adjustment => {
-                const amount = roundMoney(
-                    this.listPriceIncludesTax
-                        ? netPriceOf(adjustment.amount, this.taxRate)
-                        : adjustment.amount,
-                );
-                const amountWithTax = roundMoney(
-                    this.listPriceIncludesTax
-                        ? adjustment.amount
-                        : grossPriceOf(adjustment.amount, this.taxRate),
-                );
-                return {
-                    ...(adjustment as Omit<Adjustment, '__typename'>),
-                    amount,
-                    amountWithTax,
-                };
-            }) ?? []
-        );
+        return groupDiscounts(this.adjustments);
+    }
+
+    @BeforeInsert()
+    protected setEmptyCharges() {
+        this.charges = this.charges ?? [];
     }
 
     addAdjustment(adjustment: Adjustment) {
@@ -141,9 +141,12 @@ export class ShippingLine extends VendureEntity implements HasCustomFields {
 
     /**
      * @description
-     * The total of all price adjustments. Will typically be a negative number due to discounts.
+     * The discounted price in the tax basis of `listPrice`. This is the value that the `amount` of
+     * a {@link TaxLine} is a share of.
+     *
+     * @internal
      */
-    private getAdjustmentsTotal(): number {
-        return summate(this.adjustments, 'amount');
+    getTaxableTotal(): number {
+        return shippingLineTaxableTotal(this);
     }
 }

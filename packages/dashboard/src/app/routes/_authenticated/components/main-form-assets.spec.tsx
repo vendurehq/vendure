@@ -12,12 +12,6 @@ import { AssetsBlockAnchor, MainFormAssets } from './main-form-assets.js';
 
 const hasPermissionsMock = vi.hoisted(() => vi.fn((_perms: string[]) => true));
 
-vi.mock('@/vdb/hooks/use-platform-promotion.js', async () => {
-    const { createPlatformPromotionState } = await import(
-        '@/vdb/framework/platform-promotion/platform-promotion.fixture.js'
-    );
-    return { usePlatformPromotion: () => createPlatformPromotionState([], true) };
-});
 vi.mock('@/vdb/hooks/use-mobile.js', () => ({ useIsMobile: () => false }));
 vi.mock('@/vdb/hooks/use-permissions.js', () => ({
     usePermissions: () => ({ hasPermissions: hasPermissionsMock }),

@@ -3,7 +3,6 @@ import {
     DashboardCommandPaletteItemDefinition,
 } from '@/vdb/framework/extension-api/types/command-palette.js';
 import { NavMenuItem, NavMenuSection } from '@/vdb/framework/nav-menu/nav-menu-extensions.js';
-import { movedToEnd } from '@/vdb/framework/nav-menu/resolve-nav-menu.js';
 import type { LucideIcon } from 'lucide-react';
 import { buildShortcutMap } from './navigation-shortcuts.js';
 
@@ -24,11 +23,6 @@ export interface CommandPaletteItem {
     keywords?: string[];
     /** The second key of the `G` navigation chord, when the page has a valid one. */
     shortcut?: string;
-    /**
-     * The nav menu item the row comes from, for lookups keyed by the item, such as a lock.
-     * Unset for an extension entry.
-     */
-    source?: NavMenuItem;
 }
 
 export interface CommandPaletteGroup {
@@ -50,8 +44,6 @@ export interface CommandPaletteExtensionOptions {
      * is a section the administrator cannot see still gets that section's heading.
      */
     sectionTitles?: ReadonlyMap<string, string>;
-    /** Whether the page of a nav menu item is shown as locked. */
-    isLocked?: (item: NavMenuItem) => boolean;
 }
 
 /**
@@ -60,17 +52,11 @@ export interface CommandPaletteExtensionOptions {
  * when the `G` chord accepts it, so the hint never names a key that does nothing.
  *
  * Extension entries the administrator has the permissions for are then added: see
- * {@link addExtensionItems}. Locked pages come last: after the other rows of their group,
- * and a group of only locked pages after all other groups.
+ * {@link addExtensionItems}.
  */
 export function buildCommandPaletteGroups(
     resolved: Array<NavMenuSection | NavMenuItem>,
-    {
-        extensionItems = [],
-        hasPermissions = () => true,
-        sectionTitles,
-        isLocked = () => false,
-    }: CommandPaletteExtensionOptions = {},
+    { extensionItems = [], hasPermissions = () => true, sectionTitles }: CommandPaletteExtensionOptions = {},
 ): CommandPaletteGroup[] {
     const groups = buildNavGroups(resolved);
     const permitted = extensionItems.filter(item => {
@@ -81,12 +67,7 @@ export function buildCommandPaletteGroups(
             Array.isArray(item.requiresPermission) ? item.requiresPermission : [item.requiresPermission],
         );
     });
-    const isLockedRow = (row: CommandPaletteItem) => !!row.source && isLocked(row.source);
-    const rows = addExtensionItems(groups, permitted, sectionTitles).map(group => ({
-        ...group,
-        items: movedToEnd(group.items, isLockedRow),
-    }));
-    return movedToEnd(rows, group => group.items.every(isLockedRow));
+    return addExtensionItems(groups, permitted, sectionTitles);
 }
 
 /** Sorts by `order` ascending, entries without one last, then by title. */
@@ -167,7 +148,6 @@ function buildNavGroups(resolved: Array<NavMenuSection | NavMenuItem>): CommandP
                     url: entry.url,
                     icon: entry.icon,
                     shortcut: shortcutOf(entry),
-                    source: entry,
                 });
             }
             continue;
@@ -179,7 +159,6 @@ function buildNavGroups(resolved: Array<NavMenuSection | NavMenuItem>): CommandP
             icon: item.icon ?? entry.icon,
             sectionTitle: entry.title,
             shortcut: shortcutOf(item),
-            source: item,
         }));
         if (items.length > 0) {
             sections.push({ id: entry.id, title: entry.title, items });

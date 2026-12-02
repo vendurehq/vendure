@@ -31,6 +31,14 @@ type Adjustment {
 type TaxLine {
     description: String!
     taxRate: Float!
+    """
+    The tax of the whole item (OrderLine, ShippingLine or Surcharge) for this TaxLine. The amounts
+    of an item's tax lines add up to its price with tax minus its price without tax. `taxRate` is
+    the nominal rate, for display. Null only on a tax line that was never priced.
+    """
+    amount: Money
+    "The tax code of an ERP or tax engine, if it sets one. The tax summary groups by it."
+    code: String
 }
 
 type ConfigArg {
@@ -60,7 +68,6 @@ type ConfigurableOperationDefinition {
     args: [ConfigArgDefinition!]!
     description: String!
 }
-
 
 type DeletionResponse {
     result: DeletionResult!
@@ -295,7 +302,7 @@ type PaymentMethodQuote {
 }
 
 union UpdateOrderItemsResult =
-      Order
+    | Order
     | OrderModificationError
     | OrderLimitError
     | NegativeQuantityError
@@ -304,9 +311,8 @@ union UpdateOrderItemsResult =
 
 union RemoveOrderItemsResult = Order | OrderModificationError | OrderInterceptorError
 union SetOrderShippingMethodResult =
-      Order
+    | Order
     | OrderModificationError
     | IneligibleShippingMethodError
     | NoActiveOrderError
 union ApplyCouponCodeResult = Order | CouponCodeExpiredError | CouponCodeInvalidError | CouponCodeLimitError
-

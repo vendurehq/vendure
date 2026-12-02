@@ -11,11 +11,9 @@ import { abortIfNonInteractive, withInteractiveTimeout } from '../../utilities/u
 
 import { addApiExtensionDefinition } from './api-extension/add-api-extension.command.js';
 import { addCodegenDefinition } from './codegen/add-codegen.command.js';
-import { addCommandDef } from './command.js';
 import { addDashboardDefinition } from './dashboard/add-dashboard.command.js';
 import { addEntityDefinition } from './entity/add-entity.command.js';
 import { addJobQueueDefinition } from './job-queue/add-job-queue.command.js';
-import { addPlatform } from './platform/add-platform.js';
 import { addPluginDefinition } from './plugin/create-new-plugin.command.js';
 import { addServiceDefinition } from './service/add-service.command.js';
 
@@ -43,7 +41,7 @@ const pluginFeatures = [
     feature('Project: Codegen', addCodegenDefinition),
 ];
 
-/** The `vendure add` subcommands the menu offers, after the Platform entry. */
+/** The `vendure add` subcommands the menu offers. */
 const menuFeatures = [pluginFeature, ...pluginFeatures];
 
 function label(menuFeature: MenuFeature): string {
@@ -51,8 +49,6 @@ function label(menuFeature: MenuFeature): string {
 }
 
 export interface AddOptions {
-    /** Link to Vendure Console, start the Platform trial and install Platform */
-    platform?: boolean;
     /** Create a new plugin with the given name */
     plugin?: string;
     /** Add a new entity class with the given name */
@@ -166,14 +162,10 @@ export function commandForFlags(
 
 /**
  * `vendure add` with a flag runs the subcommand the flag stands for. Without one, it shows the
- * menu. Every entry except the Platform one runs a `vendure add` subcommand through the command
- * host, which asks for what is missing.
+ * menu. Every entry runs a `vendure add` subcommand through the command host, which asks for what
+ * is missing.
  */
 export async function addCommand(options: AddOptions = {}): Promise<number> {
-    if (options.platform) {
-        await addPlatform();
-        return 0;
-    }
     const command = commandForFlags(options);
     if (command) {
         return (await runCoreCommand(command.path, command.input)).exitCode;
@@ -196,15 +188,10 @@ async function handleInteractiveMode(options: AddOptions): Promise<number> {
     console.log(`\n`);
     intro(pc.blue("✨ Let's add a new feature to your Vendure project!"));
 
-    const platformOption = addCommandDef.options?.find(option => option.long === '--platform');
     const featureType = await withInteractiveTimeout(() =>
         select({
             message: 'Which feature would you like to add?',
-            options: [
-                // First, so it is the default entry of the menu.
-                { value: 'add-platform', label: platformOption?.description ?? 'Vendure Platform features' },
-                ...menuFeatures.map(f => ({ value: f.value, label: label(f) })),
-            ],
+            options: menuFeatures.map(f => ({ value: f.value, label: label(f) })),
         }),
     );
     if (isCancel(featureType)) {
@@ -212,11 +199,6 @@ async function handleInteractiveMode(options: AddOptions): Promise<number> {
         return 0;
     }
     try {
-        if (featureType === 'add-platform') {
-            await addPlatform();
-            outro('✅ Done!');
-            return 0;
-        }
         const chosen = menuFeatures.find(f => f.value === featureType);
         if (!chosen) {
             throw new Error(`Could not find command with id "${String(featureType)}"`);

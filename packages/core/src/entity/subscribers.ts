@@ -1,6 +1,7 @@
 import { EntitySubscriberInterface, EventSubscriber, InsertEvent } from 'typeorm';
 
-import { CalculatedColumnDefinition, CALCULATED_PROPERTIES } from '../common/calculated-decorator';
+import { CALCULATED_PROPERTIES, CalculatedColumnDefinition } from '../common/calculated-decorator';
+import { PricingWorkingCopySubscriber } from '../service/helpers/order-pricing/order-pricing-working-copy';
 
 interface EntityPrototype {
     [CALCULATED_PROPERTIES]: CalculatedColumnDefinition[];
@@ -57,4 +58,5 @@ export class CalculatedPropertySubscriber implements EntitySubscriberInterface {
  */
 export const coreSubscribersMap = {
     CalculatedPropertySubscriber,
+    PricingWorkingCopySubscriber,
 };

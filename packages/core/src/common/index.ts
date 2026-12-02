@@ -11,6 +11,8 @@ export * from './finite-state-machine/validate-transition-definition';
 export * from './generate-public-id';
 export * from './injector';
 export * from './instrument-decorator';
+export * from './order-pricing/order-price-snapshot-types';
+export { applyRateBasedPrices } from './order-pricing/price-arithmetic';
 export * from './permission-definition';
 export * from './round-money';
 export * from './self-refreshing-cache';

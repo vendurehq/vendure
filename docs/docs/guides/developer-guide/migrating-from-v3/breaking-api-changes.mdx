@@ -118,6 +118,10 @@ A ShippingMethod can now offer several priced [shipping options](/core-concepts/
 - **`OrderService.setShippingMethod()` and `OrderModifier.setShippingMethods()`** accept a `ShippingMethodSelectionInput` as well as an ID for each entry. An empty list is refused.
 - **`OrderModifier.setShippingMethods()`** returns a `SetShippingMethodsResult` with the `order` and a `selectionKept()` function rather than the Order itself. As before, it does not price the ShippingLines: recalculate the Order afterwards, then pass its ShippingLines to `selectionKept()` to find out whether a selected option was refused. `OrderService.setShippingMethod()` does both.
 - **`ShippingLine`** has two new nullable columns, `shippingOptionCode` and `shippingOptionName`. The generated migration adds them.
+- **A ShippingLine can have no ShippingMethod**, such as the shipping of an order imported from another platform. Its price and adjustments are fixed: recalculating the Order keeps them, and shipping promotions do not apply to it. Code which reads the ShippingMethod of a ShippingLine must handle `null`:
+  - The GraphQL field `ShippingLine.shippingMethod` is nullable. Generated TypeScript types change accordingly.
+  - The entity property `ShippingLine.shippingMethod` has the type `ShippingMethod | null`, for example in a `ShippingLineAssignmentStrategy`: write `shippingLine.shippingMethod?.customFields`.
+  - The `shippingMethodId` column of the `shipping_line` table is nullable. The generated migration changes it.
 
 ## Tax rates
 

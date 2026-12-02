@@ -230,8 +230,6 @@ The CLI will guide you through the process of adding new functionality to your p
 The `add` command is much more than a simple file generator. It is able to
 analyze your project source code to deeply understand and correctly update your project files.
 
-The first entry, "Vendure Platform features (B2B, advanced search, ...), free trial", links the project to Vendure Console with `vendure console link`, opens the free trial page of the Console Project in your browser, and then runs `npx @vendure-platform/create@latest add` to install the Vendure Platform packages. You can cancel at each step. The CLI makes no network call before you select this entry. `npx vendure add --platform` starts the same flow, and needs an interactive terminal.
-
 ### Non-Interactive Mode
 
 Each feature is its own subcommand, so you can run it from a script or an agent:
@@ -279,7 +277,6 @@ subcommands above.
 
 | Flag | Long Form                  | Description                        | Example                                                                  |
 | ---- | -------------------------- | ---------------------------------- | ------------------------------------------------------------------------ |
-|      | `--platform`               | Start the Platform trial flow      | `vendure add --platform`                                                 |
 | `-p` | `--plugin <n>`             | Create a new plugin                | `vendure add -p MyPlugin`                                                |
 | `-e` | `--entity <n>`             | Add a new entity to a plugin       | `vendure add -e MyEntity --selected-plugin MyPlugin`                     |
 | `-s` | `--service <n>`            | Add a new service to a plugin      | `vendure add -s MyService --selected-plugin MyPlugin`                    |
@@ -568,9 +565,9 @@ again, so you can run it again. Without `--timeout` it waits for the rest of the
 tool. Only one `vendure auth wait` polls at a time: another one waits for it and then reports the same login.
 
 The pending login is stored in `auth-pending.json` next to `auth.json`, readable only by your user. A new
-`vendure auth login --json` replaces it, and `vendure auth logout` removes it. A stored login stays until the new one
-is approved. When no login is pending, or its code has expired or was denied, `vendure auth wait` returns an error whose
-fix is `vendure auth login --json`.
+`vendure auth login --json` replaces it. `vendure auth wait` removes it once the login is stored, and
+`vendure auth logout` removes it too. A stored login stays until the new one is approved. When no login is pending,
+or its code has expired or was denied, `vendure auth wait` returns an error whose fix is `vendure auth login --json`.
 
 Nobody is asked which organization to use either. The CLI keeps the organization chosen in the browser, names it, and
 shows the `vendure auth login --organization` command to pick another. If Vendure Console cannot name the organization,
@@ -590,6 +587,11 @@ npx vendure auth login --organization "Bromley Art Supplies"
 The CLI looks the organization up in Vendure Console after you sign in. It refuses a name that more than one of your
 organizations share, and lists their Account identifiers so you can pick one. To change organization later, run
 `vendure auth login --organization` again.
+
+When Vendure Console answers that lookup with HTTP 429 (too many requests), the CLI waits for the time its
+`Retry-After` header names, up to one minute, and asks once more. If the lookup, or the switch to the organization, is
+still refused, the CLI keeps the login you approved in the browser, scoped to the organization chosen there, and says
+when the limit resets. You do not need a new code for it.
 
 ### Checking and ending the login
 
@@ -1555,8 +1557,47 @@ await writeCommandManifest('./dist', '@acme/vendure-cli', '1.0.0', commands, { c
 - **TypeScript files the config points at:** once a resolver returns a config, the CLI loads `.env` and registers
   ts-node for the project, so the files the config names, such as `.ts` migrations, load whether or not the resolver
   called `ctx.loadModule`.
-- **`vendure add plugin`** edits the config file, so it still needs a `VendureConfig` in the source. When it finds
-  none, its `add.vendure-config-not-found` error names the project or the packages that have a config resolver.
+- **`vendure add plugin`** edits the source, so a resolved config is no use to it. It needs a plugin list in the
+  source: one that a package describes (see below), or the `plugins` of a `VendureConfig`. When it finds neither,
+  its `add.vendure-config-not-found` error names the project or the packages that have a config resolver.
+
+#### Describing where the config's plugins are
+
+When a package's kind of config lists plugins in a call of its own, such as
+`defineShopExtension({ id: 'store', plugins: [...] })`, the package can tell `vendure add plugin` where the list is.
+Pass the description to the build step:
+
+```ts title="scripts/build-manifest.ts"
+await writeCommandManifest('./dist', '@acme/vendure-cli', '1.0.0', commands, {
+    configResolver,
+    pluginLists: [
+        {
+            function: 'defineShopExtension',
+            modules: ['@acme/shop'],
+            property: 'plugins',
+            idProperty: 'id',
+            defaultId: 'store',
+        },
+    ],
+});
+```
+
+- **The manifest** records the descriptions as `pluginLists`. The CLI reads them and runs no code of the package.
+- **Matching:** `vendure add plugin` looks for calls to `function` that the file imports from one of `modules`,
+  by name, under another name, or through a namespace import. It adds the new plugin to the array literal of
+  `property` in the call's first argument, and imports the plugin in that file.
+- **Which call:** a single call is used whatever its id. With several, the CLI picks the one whose `idProperty` is
+  `defaultId`, written as a string literal. With no such call, or more than one, it stops.
+- **Order:** the descriptions of the packages the project enables come first, then those enabled for the whole
+  machine, each in the order they are listed. The first description that matches a call is used, even when the
+  source also declares a `VendureConfig`. When none matches, the CLI adds the plugin to the `VendureConfig` in the
+  source. `--config` limits the search to that one file: the file at that path from the working directory, or else
+  the one source file whose path ends with it at a folder boundary. When several files match, the command stops. A described call in that file still comes before a
+  `VendureConfig` in it.
+- **Errors:** a match the CLI cannot edit safely, such as a `plugins` that is not an array literal, a first argument
+  that is not an object literal, several calls with no default, or a `VendureConfig` with no `plugins` array, ends
+  the command with
+  `add.plugin-list-not-editable`. The error names the file and line, and nothing is written.
 
 #### A config resolver in the project
 
