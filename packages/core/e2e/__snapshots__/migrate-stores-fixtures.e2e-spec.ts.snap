@@ -246,11 +246,11 @@ exports[`v3 multi-channel fixtures > 'regions' > has the expected data in each c
     ],
     "prices": [
       "LAMP CHF 9600",
-      "LAMP EUR 6000",
+      "LAMP EUR 7200",
       "MUG CHF 1200",
-      "MUG EUR 750",
+      "MUG EUR 900",
       "TSHIRT CHF 2400",
-      "TSHIRT EUR 1500",
+      "TSHIRT EUR 1800",
     ],
     "pricesIncludeTax": true,
     "products": [

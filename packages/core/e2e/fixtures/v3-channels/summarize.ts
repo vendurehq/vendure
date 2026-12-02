@@ -78,7 +78,7 @@ export async function summarizeChannels(server: TestServer): Promise<Record<stri
     for (const channel of channels) {
         const inChannel = (entity: { channels: Channel[] }) => entity.channels.some(c => c.id === channel.id);
         const code = channel.code === DEFAULT_CHANNEL_CODE ? DEFAULT : channel.code;
-        const adminUserIds = assignments.filter(a => a.channel.id === channel.id).map(a => a.user.id);
+        const assignedUserIds = assignments.filter(a => a.channel.id === channel.id).map(a => a.user.id);
         result[code] = {
             currencies: [...channel.availableCurrencyCodes].sort(),
             pricesIncludeTax: channel.pricesIncludeTax,
@@ -105,7 +105,7 @@ export async function summarizeChannels(server: TestServer): Promise<Record<stri
                 .map(p => p.translations[0].name)
                 .sort(),
             admins: administrators
-                .filter(a => adminUserIds.includes(a.user.id))
+                .filter(a => assignedUserIds.includes(a.user.id))
                 .map(a => a.firstName)
                 .sort(),
             apiKeys: apiKeys
@@ -113,7 +113,7 @@ export async function summarizeChannels(server: TestServer): Promise<Record<stri
                 .map(k => k.translations[0].name)
                 .sort(),
             apiKeyAssignments: apiKeys
-                .filter(k => adminUserIds.includes(k.user.id))
+                .filter(k => assignedUserIds.includes(k.user.id))
                 .map(k => k.translations[0].name)
                 .sort(),
             settings: settings

@@ -8,7 +8,7 @@ export const getFixtureProductsDocument = graphql(`
                 slug
                 variants {
                     id
-                    price
+                    priceWithTax
                 }
             }
         }

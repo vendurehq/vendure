@@ -21,7 +21,7 @@ export const singleShop: FixtureDefinition = {
     admins: [{ name: 'orders', permissions: orderAdmin, channels: [DEFAULT] }],
     apiKeys: [{ name: 'integration', permissions: catalogAdmin, channels: [DEFAULT] }],
     customers: [{ emailAddress: 'ann@example.com', channel: DEFAULT }],
-    customerGroups: [{ name: 'VIP', members: ['ann@example.com'] }],
+    customerGroups: [{ name: 'VIP', members: [{ channel: DEFAULT, emailAddress: 'ann@example.com' }] }],
     collections: [{ name: 'featured', channels: [DEFAULT] }],
     promotions: [{ name: 'welcome', channels: [DEFAULT] }],
     orders: [{ channel: DEFAULT, emailAddress: 'ann@example.com', products: ['mug'] }],
@@ -141,7 +141,7 @@ export const multivendor: FixtureDefinition = {
         { channel: 'bobs-parts', products: ['mug', 'tshirt'] },
         { channel: 'alices-wares', products: ['poster'], priceFactor: 1.2 },
     ],
-    // alice (created by the plugin) and "alice-support" hold roles on the "Seller + Store" Channel
+    // alice (created by the plugin) and "alice-support" hold roles on "alices-wares"
     admins: [
         { name: 'operator', permissions: orderAdmin, channels: [DEFAULT] },
         { name: 'alice-support', permissions: orderAdmin, channels: ['alices-wares'] },
@@ -183,8 +183,8 @@ export const tenants: FixtureDefinition = {
         { name: 'acme-admin', permissions: orderAdmin, channels: ['acme'] },
         { name: 'globex-admin', permissions: orderAdmin, channels: ['globex'] },
     ],
-    // The same email address is a different Customer on each tenant
     apiKeys: [{ name: 'integration', permissions: catalogAdmin, channels: ['acme'] }],
+    // The same email address is a different Customer on each tenant
     customers: [
         { emailAddress: 'ann@example.com', channel: 'acme' },
         { emailAddress: 'ann@example.com', channel: 'globex' },
@@ -228,9 +228,9 @@ export const b2bSegments: FixtureDefinition = {
         { emailAddress: 'builder@example.com', channel: 'trade' },
     ],
     customerGroups: [
-        { name: 'Wholesalers', members: ['wholesale@example.com'] },
-        { name: 'Schools', members: ['school@example.com'] },
-        { name: 'Tradespeople', members: ['builder@example.com'] },
+        { name: 'Wholesalers', members: [{ channel: 'wholesale', emailAddress: 'wholesale@example.com' }] },
+        { name: 'Schools', members: [{ channel: 'education', emailAddress: 'school@example.com' }] },
+        { name: 'Tradespeople', members: [{ channel: 'trade', emailAddress: 'builder@example.com' }] },
     ],
     collections: [{ name: 'featured', channels: ['wholesale', 'education'] }],
     promotions: [{ name: 'bulk', channels: ['wholesale'] }],

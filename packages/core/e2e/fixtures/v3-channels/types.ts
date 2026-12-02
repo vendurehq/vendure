@@ -11,12 +11,18 @@ export interface FixtureChannel {
     code: string;
     /** Defaults to the currency of the default Channel (USD). */
     currencyCode?: CurrencyCode;
-    /** Further currencies, each with its own variant prices, as a factor of the USD price. */
+    /**
+     * Further currencies, each with its own variant prices, as a factor of the gross (tax
+     * included) price in the default Channel. `priceFactor` does not apply to them.
+     */
     extraCurrencies?: Partial<Record<CurrencyCode, number>>;
     /** The name of the tax and shipping zone. Defaults to "Europe". */
     zone?: string;
     products: ProductSlug[];
-    /** The price in this Channel, as a factor of the default Channel price. */
+    /**
+     * The price in this Channel's default currency, as a factor of the gross (tax included)
+     * price in the default Channel, if the Channel has `pricesIncludeTax: true`.
+     */
     priceFactor?: number;
 }
 
@@ -44,7 +50,7 @@ export interface FixtureDefinition {
     apiKeys?: Array<{ name: string; permissions: Permission[]; channels: string[] }>;
     /** Customers are created through the Admin API with the Channel token. Password: "test". */
     customers?: Array<{ emailAddress: string; channel: string }>;
-    customerGroups?: Array<{ name: string; members: string[] }>;
+    customerGroups?: Array<{ name: string; members: Array<{ channel: string; emailAddress: string }> }>;
     collections?: Array<{ name: string; channels: string[] }>;
     promotions?: Array<{ name: string; channels: string[] }>;
     /** Each order is placed and paid through the Shop API. */

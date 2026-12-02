@@ -124,8 +124,9 @@ async function buildFixture(
 
     for (const c of (await fixture.setup?.({ adminClient, shopClient })) ?? []) {
         channels[c.code] = { id: c.id, token: c.token };
-        await adminClient.asSuperAdmin();
     }
+    // setup() may change the session of the client
+    await adminClient.asSuperAdmin();
 
     for (const c of fixture.channels ?? []) {
         const currencyCode = c.currencyCode ?? CurrencyCode.USD;
@@ -140,6 +141,8 @@ async function buildFixture(
                 defaultLanguageCode: LanguageCode.en,
                 defaultCurrencyCode: currencyCode,
                 availableCurrencyCodes: [currencyCode, ...extraCurrencies.map(([code]) => code)],
+                // Unlike the default Channel, so that a migration has to handle both settings.
+                // Their prices are then gross prices.
                 pricesIncludeTax: true,
                 defaultShippingZoneId: zoneId(c.zone ?? 'Europe'),
                 defaultTaxZoneId: zoneId(c.zone ?? 'Europe'),
@@ -175,7 +178,7 @@ async function buildFixture(
                             prices: [
                                 {
                                     currencyCode: currencyCode as CurrencyCode,
-                                    price: Math.round(v.price * factor),
+                                    price: Math.round(v.priceWithTax * factor),
                                 },
                             ],
                         })),
@@ -257,9 +260,16 @@ async function buildFixture(
         await adminClient.query(createCustomerGroupDocument, {
             input: {
                 name,
-                customerIds: members.map(emailAddress => {
-                    const key = Object.keys(customerIds).find(k => k.endsWith(`/${emailAddress}`));
-                    return customerIds[key!];
+                customerIds: members.map(({ channel: code, emailAddress }) => {
+                    const matches = (fixture.customers ?? []).filter(
+                        c => c.channel === code && c.emailAddress === emailAddress,
+                    );
+                    if (matches.length !== 1) {
+                        throw new Error(
+                            `Expected one customer ${emailAddress} on channel ${code}, found ${matches.length}`,
+                        );
+                    }
+                    return customerIds[`${code}/${emailAddress}`];
                 }),
             },
         });
@@ -353,13 +363,12 @@ async function buildFixture(
             input: { streetLine1: '1 Test Street', countryCode: 'AT' },
         });
         const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
+        const shippingMethod = eligibleShippingMethods.find(m => m.code === `${code}-shipping`);
+        if (!shippingMethod) {
+            throw new Error(`The shipping method ${code}-shipping is not eligible for the order`);
+        }
         await shopClient.query(setShippingMethodDocument, {
-            id: [
-                (
-                    eligibleShippingMethods.find(m => m.code === `${code}-shipping`) ??
-                    eligibleShippingMethods[0]
-                ).id,
-            ],
+            id: [shippingMethod.id],
         });
         await shopClient.query(transitionToStateDocument, { state: 'ArrangingPayment' });
         const { addPaymentToOrder } = await shopClient.query(addPaymentDocument, {
