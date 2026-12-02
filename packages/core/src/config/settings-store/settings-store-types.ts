@@ -188,6 +188,7 @@ export const SettingsStoreScopes = {
      * @description
      * Channel-specific scoping - separate values per channel.
      */
+    // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
     channel: ({ ctx }: { ctx: RequestContext }): string => `channel:${ctx.channelId || 'unknown'}`,
 
     /**
@@ -195,6 +196,7 @@ export const SettingsStoreScopes = {
      * User and channel specific scoping - separate values per user per channel.
      */
     userAndChannel: ({ ctx }: { ctx: RequestContext }): string =>
+        // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
         `user:${ctx.activeUserId || ''}:channel:${ctx.channelId || ''}`,
 };
 

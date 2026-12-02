@@ -51,7 +51,7 @@ export const productDuplicator = new EntityDuplicator({
     },
     async duplicate({ ctx, id, args }) {
         const product = await connection.getEntityOrThrow(ctx, Product, id, {
-            channelId: ctx.channelId,
+            channelId: ctx.storeId,
             relations: {
                 featuredAsset: true,
                 assets: true,
@@ -92,7 +92,7 @@ export const productDuplicator = new EntityDuplicator({
                     // A Product can be assigned to a channel without all of its variants
                     // being assigned too, so the variants are scoped to the active channel
                     // as well as the parent Product.
-                    channels: { id: ctx.channelId },
+                    channels: { id: ctx.storeId },
                 },
                 relations: {
                     options: {
@@ -122,6 +122,9 @@ export const productDuplicator = new EntityDuplicator({
                 // Since we share option groups, variants reference the same option IDs
                 const optionIds = variant.options.map(o => o.id);
                 const price =
+                    // TODO(v4-channels): Membership test against a channels relation: is the entity
+                    //     StoreAware, in the CustomerPool, or something else? Likely ctx.storeId for a
+                    //     StoreAware entity.
                     variant.productVariantPrices.find(p => idsAreEqual(p.channelId, ctx.channelId))?.price ??
                     variant.productVariantPrices[0]?.price;
                 return {

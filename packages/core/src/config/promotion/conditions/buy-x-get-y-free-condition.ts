@@ -54,7 +54,11 @@ export const buyXGetYFreeCondition = new PromotionCondition({
         const quantity = Math.floor(matches / args.amountX);
         if (!quantity || !freeItemCandidates.length) return false;
         const freeLines = freeItemCandidates.sort((a, b) => {
+            // TODO(v4-channels): phase 3, pricesIncludeTax moves to ctx.market?.pricesIncludeTax, which the
+            //     non-optional parameter cannot take yet
             const unitPriceA = a.getUnitPriceForPromotion(ctx.channel.pricesIncludeTax);
+            // TODO(v4-channels): phase 3, pricesIncludeTax moves to ctx.market?.pricesIncludeTax, which the
+            //     non-optional parameter cannot take yet
             const unitPriceB = b.getUnitPriceForPromotion(ctx.channel.pricesIncludeTax);
             if (unitPriceA < unitPriceB) return -1;
             if (unitPriceA > unitPriceB) return 1;

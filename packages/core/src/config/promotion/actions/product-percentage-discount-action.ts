@@ -26,6 +26,8 @@ export const productsPercentageDiscount = new PromotionItemAction({
     },
     execute(ctx, orderLine, args) {
         if (lineContainsIds(args.productVariantIds, orderLine)) {
+            // TODO(v4-channels): phase 3, pricesIncludeTax moves to ctx.market?.pricesIncludeTax, which the
+            //     non-optional parameter cannot take yet
             const unitPrice = orderLine.getUnitPriceForPromotion(ctx.channel.pricesIncludeTax);
             return -unitPrice * (args.discount / 100);
         }

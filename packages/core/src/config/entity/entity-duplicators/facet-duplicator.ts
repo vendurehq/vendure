@@ -48,7 +48,7 @@ export const facetDuplicator = new EntityDuplicator({
     },
     async duplicate({ ctx, id, args }) {
         const facet = await connection.getEntityOrThrow(ctx, Facet, id, {
-            channelId: ctx.channelId,
+            channelId: ctx.storeId,
         });
         const translations: FacetTranslationInput[] = facet.translations.map(translation => {
             return {
@@ -72,7 +72,7 @@ export const facetDuplicator = new EntityDuplicator({
             const facetValues = await connection.getRepository(ctx, FacetValue).find({
                 where: {
                     facet: { id: facet.id },
-                    channels: { id: ctx.channelId },
+                    channels: { id: ctx.storeId },
                 },
             });
             for (const value of facetValues) {

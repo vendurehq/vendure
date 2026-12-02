@@ -41,12 +41,13 @@ export class DefaultProductVariantPriceCalculationStrategy implements ProductVar
         let price = inputPrice;
         let priceIncludesTax = false;
 
-        if (ctx.channel.pricesIncludeTax) {
+        if (ctx.market?.pricesIncludeTax) {
+            // TODO(v4-channels): phase 3, Market/Store argument
             const includedRate = await this.taxRateService.findIncludedTaxRate(ctx, ctx.channel, taxCategory);
             const keepsGrossPrice =
                 taxRate && includedRate
                     ? this.isSameTax(taxRate, includedRate)
-                    : idsAreEqual(activeTaxZone.id, ctx.channel.defaultTaxZone.id);
+                    : idsAreEqual(activeTaxZone.id, ctx.market?.defaultTaxZone?.id);
             if (keepsGrossPrice) {
                 priceIncludesTax = true;
             } else if (includedRate) {

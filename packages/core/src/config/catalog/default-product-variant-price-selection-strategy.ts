@@ -16,6 +16,8 @@ import { ProductVariantPriceSelectionStrategy } from './product-variant-price-se
  */
 export class DefaultProductVariantPriceSelectionStrategy implements ProductVariantPriceSelectionStrategy {
     selectPrice(ctx: RequestContext, prices: ProductVariantPrice[]) {
+        // TODO(v4-channels): Membership test against a channels relation: is the entity StoreAware, in the
+        //     CustomerPool, or something else? Likely ctx.storeId for a StoreAware entity.
         const pricesInChannel = prices.filter(p => idsAreEqual(p.channelId, ctx.channelId));
         const priceInCurrency = pricesInChannel.find(p => p.currencyCode === ctx.currencyCode);
         return priceInCurrency;

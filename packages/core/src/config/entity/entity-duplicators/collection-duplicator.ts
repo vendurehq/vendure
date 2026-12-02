@@ -38,7 +38,7 @@ export const collectionDuplicator = new EntityDuplicator({
     },
     async duplicate({ ctx, id }) {
         const collection = await connection.getEntityOrThrow(ctx, Collection, id, {
-            channelId: ctx.channelId,
+            channelId: ctx.storeId,
             relations: {
                 featuredAsset: true,
                 assets: true,

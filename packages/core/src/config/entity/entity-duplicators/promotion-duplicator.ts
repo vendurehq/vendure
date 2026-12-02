@@ -39,7 +39,7 @@ export const promotionDuplicator = new EntityDuplicator({
     },
     async duplicate({ ctx, id }) {
         const promotion = await connection.getEntityOrThrow(ctx, Promotion, id, {
-            channelId: ctx.channelId,
+            channelId: ctx.storeId,
         });
         const translations: PromotionTranslationInput[] = promotion.translations.map(translation => {
             return {

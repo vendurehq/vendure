@@ -66,6 +66,9 @@ export class MultiChannelStockLocationStrategy extends BaseStockLocationStrategy
         // StockLocationEvent, so we also need to invalidate the cache on ChangeChannelEvents
         // which relate to StockLocations.
         this.eventBus
+            // TODO(v4-channels): ChangeChannelEvent is replaced by StoreAssignmentEvent for StoreAware
+            //     entities such as StockLocation; ShippingMethod changes fire a ShippingMethodEvent. Likely
+            //     StoreAssignmentEvent.
             .ofType(ChangeChannelEvent)
             .pipe(filter(event => event.entityType === StockLocation))
             .subscribe(({ entity }) => this.invalidateChannelIdCache(entity.id));
@@ -146,6 +149,7 @@ export class MultiChannelStockLocationStrategy extends BaseStockLocationStrategy
         stockLevel: StockLevel,
     ): Promise<boolean> {
         const channelIds = await this.getChannelIdsForStockLocation(ctx, stockLevel.stockLocationId);
+        // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
         return channelIds.includes(ctx.channelId);
     }
 
