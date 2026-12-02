@@ -266,6 +266,9 @@ const DIFFERENCE_PARTS: Record<V3BackfillDifferenceKind, { type: string; descrip
         },
     };
 
+/** The SKUs of the surcharges that hold a difference. A redo of an Order deletes them first. */
+export const V3_BACKFILL_SURCHARGE_SKUS: readonly string[] = Object.values(DIFFERENCE_PARTS).map(p => p.sku);
+
 /**
  * The tax lines of a part whose tax is `tax`. v3.9's stored amounts are kept when they add up to
  * it, which they do on the prorated value; otherwise the tax is split over the rates.
