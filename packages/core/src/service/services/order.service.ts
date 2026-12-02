@@ -526,8 +526,14 @@ export class OrderService implements OnApplicationBootstrap {
      * @description
      * Returns any Order associated with the specified User's Customer account
      * that is still in the `active` state.
+     *
+     * An active Order belongs to a Store, so a context with no Store (a global context when there
+     * are several Stores) has no active Order, and this returns `undefined`.
      */
     async getActiveOrderForUser(ctx: RequestContext, userId: ID): Promise<Order | undefined> {
+        if (!ctx.store) {
+            return undefined;
+        }
         const customer = await this.customerService.findOneByUserId(ctx, userId);
         if (customer) {
             const activeOrder = await this.connection
