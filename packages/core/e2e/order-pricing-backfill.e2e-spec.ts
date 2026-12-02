@@ -1,0 +1,393 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+import {
+    backfillOrderPricingSnapshot,
+    EntityMetadataModifier,
+    HistoryEntry,
+    IMPORTED_ORDER_DIFFERENCE,
+    mergeConfig,
+    Order,
+    OrderLine,
+    OrderPricingBackfillOptions,
+    previewOrderPricingBackfill,
+    ShippingLine,
+    TransactionalConnection,
+} from '@vendure/core';
+import { createTestEnvironment } from '@vendure/testing';
+import path from 'path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { CancellationLine } from '../src/entity/order-line-reference/cancellation-line.entity';
+
+import { initialData } from '../../../e2e-common/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
+
+import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
+import { cancelOrderDocument } from './graphql/shared-definitions';
+import { addItemToOrderDocument } from './graphql/shop-definitions';
+import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
+
+/**
+ * The v4 migration adds the snapshot columns nullable, runs the backfill, then sets NOT NULL. In
+ * this test the order totals stay nullable, so an order can look like one the backfill hasn't
+ * reached.
+ */
+const nullableOrderTotals: EntityMetadataModifier = metadata => {
+    for (const column of metadata.columns) {
+        if (column.target === Order && ['total', 'totalWithTax'].includes(column.propertyName)) {
+            column.options.nullable = true;
+        }
+    }
+};
+
+// OSS-1833: the database side of the v4 order pricing backfill. The per-order arithmetic is
+// covered by v4_0_order_pricing_backfill_order.spec.ts.
+describe('Order pricing backfill', () => {
+    const { server, shopClient, adminClient } = createTestEnvironment(
+        mergeConfig(testConfig(), {
+            paymentOptions: { paymentMethodHandlers: [testSuccessfulPaymentMethod] },
+            customFields: { Order: [{ name: 'isLegacyOrder', type: 'boolean', defaultValue: false }] },
+            entityOptions: { metadataModifiers: [nullableOrderTotals] },
+        }),
+    );
+    let connection: TransactionalConnection;
+
+    beforeAll(async () => {
+        await server.init({
+            initialData: {
+                ...initialData,
+                paymentMethods: [
+                    {
+                        name: testSuccessfulPaymentMethod.code,
+                        handler: { code: testSuccessfulPaymentMethod.code, arguments: [] },
+                    },
+                ],
+            },
+            productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-full.csv'),
+            customerCount: 1,
+        });
+        connection = server.app.get(TransactionalConnection);
+        await adminClient.asSuperAdmin();
+    }, TEST_SETUP_TIMEOUT_MS);
+
+    afterAll(async () => {
+        await server.destroy();
+    });
+
+    const repo = <T extends object>(entity: new (...args: any[]) => T) =>
+        connection.rawConnection.getRepository(entity);
+    // CancellationLine is not exported from @vendure/core.
+    const cancellationRepo = () =>
+        connection.rawConnection.getRepository<CancellationLine>('CancellationLine');
+
+    async function placeOrder(quantity = 2) {
+        await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
+        await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity });
+        await proceedToArrangingPayment(shopClient);
+        const order: any = await addPaymentToOrder(shopClient, testSuccessfulPaymentMethod);
+        expect(order.state).toBe('PaymentSettled');
+        return loadOrder(order.id.replace('T_', ''));
+    }
+
+    function loadOrder(id: string | number) {
+        return repo(Order).findOneOrFail({
+            where: { id },
+            relations: { lines: true, shippingLines: true, surcharges: true },
+        });
+    }
+
+    function cancellationRows(orderLineId: string | number) {
+        return cancellationRepo().find({
+            where: { orderLineId },
+            order: { createdAt: 'ASC', id: 'ASC' },
+        });
+    }
+
+    /** Makes the order look like a v3 order the backfill hasn't reached: no stored `total`. */
+    async function clearSnapshot(id: string | number, changes: Record<string, unknown> = {}) {
+        await repo(Order).update(id, { total: null as any, totalWithTax: null as any, ...changes });
+    }
+
+    async function withQueryRunner<T>(fn: (qr: any) => Promise<T>) {
+        const queryRunner = connection.rawConnection.createQueryRunner();
+        try {
+            return await fn(queryRunner);
+        } finally {
+            await queryRunner.release();
+        }
+    }
+
+    function backfill(options: OrderPricingBackfillOptions = {}) {
+        return withQueryRunner(qr => backfillOrderPricingSnapshot(qr, { v38RescaleRan: true, ...options }));
+    }
+
+    /** Removes the shipping line, as an import from another platform left the order. */
+    async function removeShippingLines(order: Order) {
+        await repo(OrderLine).update(
+            order.lines.map(l => l.id as number),
+            { shippingLine: null as any },
+        );
+        await repo(ShippingLine).delete(order.shippingLines.map(line => line.id as number));
+    }
+
+    it('writes the snapshot of a v3 order with its stored totals', async () => {
+        const placed = await placeOrder();
+        await clearSnapshot(placed.id);
+
+        const result = await backfill();
+
+        expect([result.orders, result.importedOrders, result.differenceOrders]).toEqual([1, 0, []]);
+        const after = await loadOrder(placed.id);
+        expect([after.subTotal, after.subTotalWithTax, after.total, after.totalWithTax]).toEqual([
+            placed.subTotal,
+            placed.subTotalWithTax,
+            placed.total,
+            placed.totalWithTax,
+        ]);
+        expect(after.pricingMeta).toEqual({ source: 'v3-backfill' });
+        expect(after.pricingStatus).toBe('final');
+        expect(after.lines[0].proratedLinePriceWithTax).toBe(placed.lines[0].proratedLinePriceWithTax);
+    });
+
+    it('creates the CancellationLine of units cancelled before v3.9, older than the later rows', async () => {
+        const placed = await placeOrder(3);
+        const lineId = placed.lines[0].id;
+        await adminClient.query(cancelOrderDocument, {
+            input: {
+                orderId: `T_${String(placed.id)}`,
+                lines: [{ orderLineId: `T_${String(lineId)}`, quantity: 1 }],
+            },
+        });
+        const [v4Row] = await cancellationRows(lineId);
+        expect(v4Row.quantity).toBe(1);
+        // The 3.8 shape: the line was reduced, and no CancellationLine row was written.
+        await cancellationRepo().delete(v4Row.id);
+        const cancelled = await loadOrder(placed.id);
+        await clearSnapshot(placed.id);
+
+        const result = await backfill();
+
+        expect([result.orders, result.cancellationLinesCreated]).toEqual([1, 1]);
+        const [created] = await cancellationRows(lineId);
+        expect([created.quantity, created.price, created.priceWithTax]).toEqual([
+            1,
+            v4Row.price,
+            v4Row.priceWithTax,
+        ]);
+        expect([created.linePrice, created.linePriceWithTax]).toEqual([
+            v4Row.linePrice,
+            v4Row.linePriceWithTax,
+        ]);
+        const history = await repo(HistoryEntry).findOneOrFail({
+            where: { type: 'ORDER_CANCELLATION' as any },
+            order: { createdAt: 'DESC' },
+        });
+        expect(created.createdAt.getTime()).toBe(history.createdAt.getTime());
+        const after = await loadOrder(placed.id);
+        expect([after.total, after.totalWithTax]).toEqual([cancelled.total, cancelled.totalWithTax]);
+    });
+
+    it('converts a v3.9 CancellationLine row, and creates the older one before it', async () => {
+        const placed = await placeOrder(4);
+        const lineId = placed.lines[0].id;
+        const orderId = `T_${String(placed.id)}`;
+        const cancel = () =>
+            adminClient.query(cancelOrderDocument, {
+                input: { orderId, lines: [{ orderLineId: `T_${String(lineId)}`, quantity: 1 }] },
+            });
+        await cancel();
+        await cancel();
+        const [first, second] = await cancellationRows(lineId);
+        // The first cancellation predates v3.9; the second has only its v3.9 values.
+        await cancellationRepo().delete(first.id);
+        await cancellationRepo().update(second.id, {
+            linePrice: null,
+            linePriceWithTax: null,
+            adjustments: null,
+            charges: null,
+            taxLines: null,
+        });
+        await clearSnapshot(placed.id);
+
+        const result = await backfill();
+
+        expect([result.cancellationLinesConverted, result.cancellationLinesCreated]).toEqual([1, 1]);
+        expect(result.cancellationMismatches).toBe(0);
+        const rows = await cancellationRows(lineId);
+        expect(rows.map(r => r.id)).toEqual([rows[0].id, second.id]);
+        expect(rows[0].createdAt.getTime()).toBeLessThan(second.createdAt.getTime());
+        expect(rows.map(r => [r.quantity, r.priceWithTax, r.linePriceWithTax])).toEqual([
+            [1, first.priceWithTax, first.linePriceWithTax],
+            [1, second.priceWithTax, second.linePriceWithTax],
+        ]);
+        expect(rows[1].taxLines).toEqual(second.taxLines);
+    });
+
+    it('creates a shipping line with no method for an imported order with a stored shipping and no shipping line', async () => {
+        const placed = await placeOrder();
+        await removeShippingLines(placed);
+        await clearSnapshot(placed.id);
+
+        const result = await backfill();
+
+        expect([result.orders, result.importedOrders, result.importedShippingLines]).toEqual([1, 1, 1]);
+        expect(result.differenceOrders).toEqual([]);
+        const after = await loadOrder(placed.id);
+        expect(after.shippingLines.length).toBe(1);
+        const [sl] = after.shippingLines;
+        expect(sl.shippingMethodId).toBeNull();
+        expect([sl.price, sl.priceWithTax]).toEqual([placed.shipping, placed.shippingWithTax]);
+        expect(after.pricingMeta).toEqual({ source: 'v3-import' });
+        expect([after.shipping, after.total, after.totalWithTax]).toEqual([
+            placed.shipping,
+            placed.total,
+            placed.totalWithTax,
+        ]);
+    });
+
+    it('marks an order imported through the option, and keeps its difference in an intent surcharge', async () => {
+        const placed = await placeOrder();
+        // The old platform's totals included something the lines don't show.
+        await clearSnapshot(placed.id, {
+            subTotal: placed.subTotal + 350,
+            subTotalWithTax: placed.subTotalWithTax + 420,
+            customFields: { isLegacyOrder: true },
+        });
+
+        const result = await backfill({
+            isImportedOrder: order => order.customFields.isLegacyOrder === true,
+        });
+
+        expect([result.importedOrders, result.importedShippingLines]).toEqual([1, 0]);
+        expect(result.differenceSurcharges).toEqual({ rounding: 0, difference: 0, imported: 1 });
+        const after = await loadOrder(placed.id);
+        expect(after.surcharges.length).toBe(1);
+        const { description, source, type, price, priceWithTax } = after.surcharges[0];
+        expect({ description, source, type, price, priceWithTax }).toEqual({
+            description: IMPORTED_ORDER_DIFFERENCE,
+            source: 'intent',
+            type: 'surcharge',
+            price: 350,
+            priceWithTax: 420,
+        });
+        expect(after.pricingMeta).toEqual({ source: 'v3-import' });
+        expect([after.total, after.totalWithTax]).toEqual([placed.total + 350, placed.totalWithTax + 420]);
+    });
+
+    it('lists the orders whose stored values break an invariant in the preview, and writes nothing', async () => {
+        const placed = await placeOrder();
+        // A negative line, which v3 stored for some orders.
+        await repo(OrderLine).update(placed.lines[0].id, { listPrice: -5000 });
+        await clearSnapshot(placed.id);
+
+        const preview = await withQueryRunner(qr => previewOrderPricingBackfill(qr, { v38RescaleRan: true }));
+
+        expect(preview.ordersToBackfill).toBe(1);
+        expect(preview.sample.orders).toBe(1);
+        expect(preview.result.violationOrders).toEqual([
+            { orderId: placed.id, violations: [expect.stringMatching(/^I7 OrderLine/)] },
+        ]);
+        expect(preview.result.differenceOrders.map(d => [d.orderId, d.kind])).toEqual([
+            [placed.id, 'difference'],
+        ]);
+        const untouched = await loadOrder(placed.id);
+        expect([untouched.total, untouched.surcharges.length]).toEqual([null, 0]);
+
+        // The backfill writes it as it is, and counts it.
+        const result = await backfill();
+        expect(result.violationOrders.map(v => v.orderId)).toEqual([placed.id]);
+        expect((await loadOrder(placed.id)).total).toBe(placed.total);
+    });
+
+    it('continues with the orders that are left after an interrupted run', async () => {
+        const a = await placeOrder();
+        const b = await placeOrder();
+        await clearSnapshot(a.id);
+        await clearSnapshot(b.id);
+
+        await expect(
+            backfill({
+                chunkSize: 1,
+                workers: 1,
+                log: () => {
+                    throw new Error('interrupted');
+                },
+            }),
+        ).rejects.toThrow('interrupted');
+        const done = [await loadOrder(a.id), await loadOrder(b.id)].filter(o => o.total != null);
+        expect(done.length).toBe(1);
+
+        const result = await backfill({ chunkSize: 1 });
+        expect(result.orders).toBe(1);
+        expect((await loadOrder(a.id)).total).toBe(a.total);
+        expect((await loadOrder(b.id)).total).toBe(b.total);
+    });
+
+    it('backfills again the orders changed since the v4 upgrade plugin’s high-water mark', async () => {
+        const unchanged = await placeOrder();
+        const changed = await placeOrder();
+        const mark = new Date(Date.now() + 60_000);
+        // An order backfilled on 3.x and changed afterwards: its staged shipping price is stale.
+        await repo(Order).update(changed.id, { updatedAt: new Date(mark.getTime() + 1000) });
+        await repo(ShippingLine).update(changed.shippingLines[0].id, { priceWithTax: 1 });
+        const qr = connection.rawConnection.createQueryRunner();
+        const esc = (n: string) => connection.rawConnection.driver.escape(n);
+        await qr.query(
+            `CREATE TABLE ${esc('v4_upgrade_state')} (${esc('key')} varchar(255) PRIMARY KEY, ${esc('value')} text NOT NULL)`,
+        );
+        const p = (i: number) => connection.rawConnection.driver.createParameter('p', i);
+        await qr.query(
+            `INSERT INTO ${esc('v4_upgrade_state')} (${esc('key')}, ${esc('value')}) VALUES (${p(0)}, ${p(1)})`,
+            ['orderPricingBackfill', JSON.stringify({ highWaterMark: mark.toISOString() })],
+        );
+        try {
+            const preview = await previewOrderPricingBackfill(qr, { v38RescaleRan: true });
+            expect(preview.ordersToBackfill).toBe(1);
+
+            const result = await backfill();
+            expect([result.ordersChangedSinceMark, result.orders]).toEqual([1, 1]);
+            const after = await loadOrder(changed.id);
+            expect(after.shippingLines[0].priceWithTax).toBe(changed.shippingLines[0].priceWithTax);
+            expect(after.totalWithTax).toBe(changed.totalWithTax);
+            expect((await loadOrder(unchanged.id)).updatedAt.getTime()).toBeLessThan(mark.getTime());
+
+            // A second run doesn't redo them: the state row records that they were redone.
+            const again = await backfill();
+            expect([again.ordersChangedSinceMark, again.orders]).toEqual([0, 0]);
+        } finally {
+            await qr.query(`DROP TABLE ${esc('v4_upgrade_state')}`);
+            await qr.release();
+        }
+    });
+
+    it('stops when lines were partly cancelled before 3.8 and the rescale is not confirmed', async () => {
+        const placed = await placeOrder(3);
+        const line = placed.lines[0];
+        await adminClient.query(cancelOrderDocument, {
+            input: {
+                orderId: `T_${String(placed.id)}`,
+                lines: [{ orderLineId: `T_${String(line.id)}`, quantity: 1 }],
+            },
+        });
+        await repo(OrderLine).update(line.id, {
+            adjustments: [
+                {
+                    adjustmentSource: 'PROMOTION:1',
+                    type: 'PROMOTION' as any,
+                    description: 'promotion',
+                    amount: -100,
+                },
+            ],
+        });
+        const entries = await repo(HistoryEntry).find({ where: { type: 'ORDER_CANCELLATION' as any } });
+        await repo(HistoryEntry).update(
+            entries.map(e => e.id as number),
+            { createdAt: new Date('2020-01-01T00:00:00Z') },
+        );
+        await clearSnapshot(placed.id);
+
+        await expect(withQueryRunner(qr => backfillOrderPricingSnapshot(qr))).rejects.toThrow(
+            /partly cancelled before Vendure 3\.8/,
+        );
+        expect((await loadOrder(placed.id)).total).toBeNull();
+        expect((await backfill()).orders).toBe(1);
+    });
+});
