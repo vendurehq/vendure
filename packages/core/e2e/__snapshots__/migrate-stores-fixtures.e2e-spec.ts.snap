@@ -1,0 +1,713 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`v3 multi-channel fixtures > 'b2b_segments' > has the expected data in each channel 1`] = `
+{
+  "default": {
+    "admins": [
+      "Super",
+      "sales",
+    ],
+    "apiKeyAssignments": [],
+    "apiKeys": [
+      "integration",
+    ],
+    "collections": [
+      "Plants",
+      "featured",
+    ],
+    "currencies": [
+      "USD",
+    ],
+    "customers": [
+      "builder@example.com global Tradespeople",
+      "retail@example.com global",
+      "school@example.com global Schools",
+      "wholesale@example.com global Wholesalers",
+    ],
+    "orders": [
+      "Regular PaymentSettled",
+      "Regular PaymentSettled",
+      "Regular PaymentSettled",
+    ],
+    "prices": [
+      "LAMP USD 4000",
+      "MUG USD 500",
+      "POSTER USD 2000",
+      "TSHIRT USD 1000",
+    ],
+    "pricesIncludeTax": false,
+    "products": [
+      "lamp",
+      "mug",
+      "poster",
+      "tshirt",
+    ],
+    "promotions": [
+      "bulk",
+    ],
+    "seller": "Default Seller",
+    "settings": [
+      "fixture.tableFilters {"channel":"default"}",
+      "fixture.theme "default-theme"",
+    ],
+    "stockLocations": [
+      "Default Stock Location",
+      "Wholesale Warehouse",
+    ],
+    "taxZone": "Europe",
+  },
+  "education": {
+    "admins": [],
+    "apiKeyAssignments": [],
+    "apiKeys": [],
+    "collections": [
+      "featured",
+    ],
+    "currencies": [
+      "USD",
+    ],
+    "customers": [
+      "school@example.com global Schools",
+    ],
+    "orders": [
+      "Regular PaymentSettled",
+    ],
+    "prices": [
+      "LAMP USD 4320",
+      "MUG USD 540",
+      "POSTER USD 2160",
+      "TSHIRT USD 1080",
+    ],
+    "pricesIncludeTax": true,
+    "products": [
+      "lamp",
+      "mug",
+      "poster",
+      "tshirt",
+    ],
+    "promotions": [],
+    "seller": "Default Seller",
+    "settings": [
+      "fixture.tableFilters {"channel":"education"}",
+      "fixture.theme "education-theme"",
+    ],
+    "stockLocations": [],
+    "taxZone": "Europe",
+  },
+  "trade": {
+    "admins": [
+      "key-accounts",
+    ],
+    "apiKeyAssignments": [],
+    "apiKeys": [],
+    "collections": [],
+    "currencies": [
+      "USD",
+    ],
+    "customers": [
+      "builder@example.com global Tradespeople",
+    ],
+    "orders": [
+      "Regular PaymentSettled",
+    ],
+    "prices": [
+      "LAMP USD 3840",
+      "POSTER USD 1920",
+    ],
+    "pricesIncludeTax": true,
+    "products": [
+      "lamp",
+      "poster",
+    ],
+    "promotions": [],
+    "seller": "Default Seller",
+    "settings": [
+      "fixture.tableFilters {"channel":"trade"}",
+      "fixture.theme "trade-theme"",
+    ],
+    "stockLocations": [
+      "Wholesale Warehouse",
+    ],
+    "taxZone": "Europe",
+  },
+  "wholesale": {
+    "admins": [
+      "key-accounts",
+    ],
+    "apiKeyAssignments": [
+      "integration",
+    ],
+    "apiKeys": [
+      "integration",
+    ],
+    "collections": [
+      "featured",
+    ],
+    "currencies": [
+      "USD",
+    ],
+    "customers": [
+      "wholesale@example.com global Wholesalers",
+    ],
+    "orders": [
+      "Regular PaymentSettled",
+    ],
+    "prices": [
+      "LAMP USD 3360",
+      "MUG USD 420",
+      "POSTER USD 1680",
+      "TSHIRT USD 840",
+    ],
+    "pricesIncludeTax": true,
+    "products": [
+      "lamp",
+      "mug",
+      "poster",
+      "tshirt",
+    ],
+    "promotions": [
+      "bulk",
+    ],
+    "seller": "Default Seller",
+    "settings": [
+      "fixture.tableFilters {"channel":"wholesale"}",
+      "fixture.theme "wholesale-theme"",
+    ],
+    "stockLocations": [
+      "Wholesale Warehouse",
+    ],
+    "taxZone": "Europe",
+  },
+}
+`;
+
+exports[`v3 multi-channel fixtures > 'regions' > has the expected data in each channel 1`] = `
+{
+  "at": {
+    "admins": [
+      "dach",
+    ],
+    "apiKeyAssignments": [],
+    "apiKeys": [],
+    "collections": [
+      "featured",
+    ],
+    "currencies": [
+      "EUR",
+    ],
+    "customers": [],
+    "orders": [],
+    "prices": [
+      "MUG EUR 660",
+      "POSTER EUR 2640",
+      "TSHIRT EUR 1320",
+    ],
+    "pricesIncludeTax": true,
+    "products": [
+      "mug",
+      "poster",
+      "tshirt",
+    ],
+    "promotions": [
+      "welcome",
+    ],
+    "seller": "Default Seller",
+    "settings": [
+      "fixture.tableFilters {"channel":"at"}",
+      "fixture.theme "at-theme"",
+    ],
+    "stockLocations": [
+      "EU Warehouse",
+    ],
+    "taxZone": "Europe",
+  },
+  "ch": {
+    "admins": [
+      "dach",
+    ],
+    "apiKeyAssignments": [
+      "integration",
+    ],
+    "apiKeys": [
+      "integration",
+    ],
+    "collections": [
+      "featured",
+    ],
+    "currencies": [
+      "CHF",
+      "EUR",
+    ],
+    "customers": [
+      "ben@example.com global",
+    ],
+    "orders": [
+      "Regular PaymentSettled",
+    ],
+    "prices": [
+      "LAMP CHF 9600",
+      "LAMP EUR 6000",
+      "MUG CHF 1200",
+      "MUG EUR 750",
+      "TSHIRT CHF 2400",
+      "TSHIRT EUR 1500",
+    ],
+    "pricesIncludeTax": true,
+    "products": [
+      "lamp",
+      "mug",
+      "tshirt",
+    ],
+    "promotions": [
+      "welcome",
+    ],
+    "seller": "Default Seller",
+    "settings": [
+      "fixture.tableFilters {"channel":"ch"}",
+      "fixture.theme "ch-theme"",
+    ],
+    "stockLocations": [
+      "Swiss Warehouse",
+    ],
+    "taxZone": "Switzerland",
+  },
+  "de": {
+    "admins": [
+      "dach",
+    ],
+    "apiKeyAssignments": [],
+    "apiKeys": [],
+    "collections": [
+      "featured",
+    ],
+    "currencies": [
+      "EUR",
+    ],
+    "customers": [
+      "ann@example.com global",
+    ],
+    "orders": [
+      "Regular PaymentSettled",
+    ],
+    "prices": [
+      "MUG EUR 600",
+      "POSTER EUR 2400",
+      "TSHIRT EUR 1200",
+    ],
+    "pricesIncludeTax": true,
+    "products": [
+      "mug",
+      "poster",
+      "tshirt",
+    ],
+    "promotions": [
+      "welcome",
+    ],
+    "seller": "Default Seller",
+    "settings": [
+      "fixture.tableFilters {"channel":"de"}",
+      "fixture.theme "de-theme"",
+    ],
+    "stockLocations": [
+      "EU Warehouse",
+    ],
+    "taxZone": "Germany",
+  },
+  "default": {
+    "admins": [
+      "Super",
+      "head-office",
+    ],
+    "apiKeyAssignments": [],
+    "apiKeys": [
+      "integration",
+    ],
+    "collections": [
+      "Plants",
+      "featured",
+    ],
+    "currencies": [
+      "USD",
+    ],
+    "customers": [
+      "ann@example.com global",
+      "ben@example.com global",
+    ],
+    "orders": [
+      "Regular PaymentSettled",
+      "Regular PaymentSettled",
+    ],
+    "prices": [
+      "LAMP USD 4000",
+      "MUG USD 500",
+      "POSTER USD 2000",
+      "TSHIRT USD 1000",
+    ],
+    "pricesIncludeTax": false,
+    "products": [
+      "lamp",
+      "mug",
+      "poster",
+      "tshirt",
+    ],
+    "promotions": [
+      "welcome",
+    ],
+    "seller": "Default Seller",
+    "settings": [
+      "fixture.tableFilters {"channel":"default"}",
+      "fixture.theme "default-theme"",
+    ],
+    "stockLocations": [
+      "Default Stock Location",
+      "EU Warehouse",
+      "Swiss Warehouse",
+    ],
+    "taxZone": "Europe",
+  },
+}
+`;
+
+exports[`v3 multi-channel fixtures > 'single_shop' > has the expected data in each channel 1`] = `
+{
+  "default": {
+    "admins": [
+      "Super",
+      "orders",
+    ],
+    "apiKeyAssignments": [
+      "integration",
+    ],
+    "apiKeys": [
+      "integration",
+    ],
+    "collections": [
+      "Plants",
+      "featured",
+    ],
+    "currencies": [
+      "USD",
+    ],
+    "customers": [
+      "ann@example.com global VIP",
+    ],
+    "orders": [
+      "Regular PaymentSettled",
+    ],
+    "prices": [
+      "LAMP USD 4000",
+      "MUG USD 500",
+      "POSTER USD 2000",
+      "TSHIRT USD 1000",
+    ],
+    "pricesIncludeTax": false,
+    "products": [
+      "lamp",
+      "mug",
+      "poster",
+      "tshirt",
+    ],
+    "promotions": [
+      "welcome",
+    ],
+    "seller": "Default Seller",
+    "settings": [
+      "fixture.tableFilters {"channel":"default"}",
+      "fixture.theme "default-theme"",
+    ],
+    "stockLocations": [
+      "Default Stock Location",
+      "Second Warehouse",
+    ],
+    "taxZone": "Europe",
+  },
+}
+`;
+
+exports[`v3 multi-channel fixtures > 'tenants' > has the expected data in each channel 1`] = `
+{
+  "acme": {
+    "admins": [
+      "acme-admin",
+    ],
+    "apiKeyAssignments": [
+      "integration",
+    ],
+    "apiKeys": [
+      "integration",
+    ],
+    "collections": [
+      "acme-picks",
+    ],
+    "currencies": [
+      "USD",
+    ],
+    "customers": [
+      "ann@example.com channel:2",
+    ],
+    "orders": [
+      "Regular PaymentSettled",
+    ],
+    "prices": [
+      "MUG USD 600",
+      "TSHIRT USD 1200",
+    ],
+    "pricesIncludeTax": true,
+    "products": [
+      "mug",
+      "tshirt",
+    ],
+    "promotions": [
+      "acme-sale",
+    ],
+    "seller": "Default Seller",
+    "settings": [
+      "fixture.tableFilters {"channel":"acme"}",
+      "fixture.theme "acme-theme"",
+    ],
+    "stockLocations": [
+      "Acme Warehouse",
+    ],
+    "taxZone": "Europe",
+  },
+  "default": {
+    "admins": [
+      "Super",
+      "platform",
+    ],
+    "apiKeyAssignments": [],
+    "apiKeys": [
+      "integration",
+    ],
+    "collections": [
+      "Plants",
+      "acme-picks",
+      "globex-picks",
+    ],
+    "currencies": [
+      "USD",
+    ],
+    "customers": [
+      "ann@example.com channel:2",
+      "ann@example.com channel:3",
+    ],
+    "orders": [
+      "Regular PaymentSettled",
+      "Regular PaymentSettled",
+    ],
+    "prices": [
+      "LAMP USD 4000",
+      "MUG USD 500",
+      "POSTER USD 2000",
+      "TSHIRT USD 1000",
+    ],
+    "pricesIncludeTax": false,
+    "products": [
+      "lamp",
+      "mug",
+      "poster",
+      "tshirt",
+    ],
+    "promotions": [
+      "acme-sale",
+      "globex-sale",
+    ],
+    "seller": "Default Seller",
+    "settings": [
+      "fixture.tableFilters {"channel":"default"}",
+      "fixture.theme "default-theme"",
+    ],
+    "stockLocations": [
+      "Acme Warehouse",
+      "Default Stock Location",
+      "Globex Warehouse",
+    ],
+    "taxZone": "Europe",
+  },
+  "globex": {
+    "admins": [
+      "globex-admin",
+    ],
+    "apiKeyAssignments": [],
+    "apiKeys": [],
+    "collections": [
+      "globex-picks",
+    ],
+    "currencies": [
+      "USD",
+    ],
+    "customers": [
+      "ann@example.com channel:3",
+    ],
+    "orders": [
+      "Regular PaymentSettled",
+    ],
+    "prices": [
+      "LAMP USD 7200",
+      "POSTER USD 3600",
+    ],
+    "pricesIncludeTax": true,
+    "products": [
+      "lamp",
+      "poster",
+    ],
+    "promotions": [
+      "globex-sale",
+    ],
+    "seller": "Default Seller",
+    "settings": [
+      "fixture.tableFilters {"channel":"globex"}",
+      "fixture.theme "globex-theme"",
+    ],
+    "stockLocations": [
+      "Globex Warehouse",
+    ],
+    "taxZone": "Europe",
+  },
+}
+`;
+
+exports[`v3 multi-channel fixtures > 'touchpoints' > has the expected data in each channel 1`] = `
+{
+  "app": {
+    "admins": [
+      "support",
+    ],
+    "apiKeyAssignments": [
+      "integration",
+    ],
+    "apiKeys": [
+      "integration",
+    ],
+    "collections": [
+      "featured",
+    ],
+    "currencies": [
+      "USD",
+    ],
+    "customers": [
+      "ann@example.com global",
+    ],
+    "orders": [
+      "Regular PaymentSettled",
+    ],
+    "prices": [
+      "MUG USD 600",
+      "POSTER USD 2400",
+      "TSHIRT USD 1200",
+    ],
+    "pricesIncludeTax": true,
+    "products": [
+      "mug",
+      "poster",
+      "tshirt",
+    ],
+    "promotions": [
+      "welcome",
+    ],
+    "seller": "Default Seller",
+    "settings": [
+      "fixture.tableFilters {"channel":"app"}",
+      "fixture.theme "app-theme"",
+    ],
+    "stockLocations": [
+      "App Pickup Point",
+      "Shared Warehouse",
+    ],
+    "taxZone": "Europe",
+  },
+  "default": {
+    "admins": [
+      "Super",
+      "manager",
+    ],
+    "apiKeyAssignments": [],
+    "apiKeys": [
+      "integration",
+    ],
+    "collections": [
+      "Plants",
+      "featured",
+    ],
+    "currencies": [
+      "USD",
+    ],
+    "customers": [
+      "ann@example.com global",
+    ],
+    "orders": [
+      "Regular PaymentSettled",
+      "Regular PaymentSettled",
+    ],
+    "prices": [
+      "LAMP USD 4000",
+      "MUG USD 500",
+      "POSTER USD 2000",
+      "TSHIRT USD 1000",
+    ],
+    "pricesIncludeTax": false,
+    "products": [
+      "lamp",
+      "mug",
+      "poster",
+      "tshirt",
+    ],
+    "promotions": [
+      "welcome",
+    ],
+    "seller": "Default Seller",
+    "settings": [
+      "fixture.tableFilters {"channel":"default"}",
+      "fixture.theme "default-theme"",
+    ],
+    "stockLocations": [
+      "App Pickup Point",
+      "Default Stock Location",
+      "Shared Warehouse",
+    ],
+    "taxZone": "Europe",
+  },
+  "web": {
+    "admins": [
+      "support",
+    ],
+    "apiKeyAssignments": [],
+    "apiKeys": [],
+    "collections": [
+      "featured",
+    ],
+    "currencies": [
+      "USD",
+    ],
+    "customers": [
+      "ann@example.com global",
+    ],
+    "orders": [
+      "Regular PaymentSettled",
+    ],
+    "prices": [
+      "MUG USD 600",
+      "POSTER USD 2400",
+      "TSHIRT USD 1200",
+    ],
+    "pricesIncludeTax": true,
+    "products": [
+      "mug",
+      "poster",
+      "tshirt",
+    ],
+    "promotions": [
+      "welcome",
+    ],
+    "seller": "Default Seller",
+    "settings": [
+      "fixture.tableFilters {"channel":"web"}",
+      "fixture.theme "web-theme"",
+    ],
+    "stockLocations": [
+      "Shared Warehouse",
+    ],
+    "taxZone": "Europe",
+  },
+}
+`;

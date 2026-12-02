@@ -1,0 +1,5 @@
+name   , slug   , description , assets , facets , optionGroups , optionValues , sku    , price , taxCategory , stockOnHand , trackInventory , variantAssets , variantFacets
+Mug    , mug    , Mug         ,        ,        ,              ,              , MUG    , 5.00  , standard    , 100         , false          ,               ,
+Tshirt , tshirt , Tshirt      ,        ,        ,              ,              , TSHIRT , 10.00 , standard    , 100         , false          ,               ,
+Poster , poster , Poster      ,        ,        ,              ,              , POSTER , 20.00 , standard    , 100         , false          ,               ,
+Lamp   , lamp   , Lamp        ,        ,        ,              ,              , LAMP   , 40.00 , standard    , 100         , false          ,               ,

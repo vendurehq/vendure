@@ -1,0 +1,68 @@
+import { CurrencyCode, Permission } from '@vendure/common/lib/generated-types';
+import { VendureConfig } from '@vendure/core';
+import { SimpleGraphQLClient, TestEnvironment } from '@vendure/testing';
+
+/** Stands for the default Channel wherever a fixture refers to a Channel by its code. */
+export const DEFAULT = 'default';
+
+export type ProductSlug = 'mug' | 'tshirt' | 'poster' | 'lamp';
+
+export interface FixtureChannel {
+    code: string;
+    /** Defaults to the currency of the default Channel (USD). */
+    currencyCode?: CurrencyCode;
+    /** Further currencies, each with its own variant prices, as a factor of the USD price. */
+    extraCurrencies?: Partial<Record<CurrencyCode, number>>;
+    /** The name of the tax and shipping zone. Defaults to "Europe". */
+    zone?: string;
+    products: ProductSlug[];
+    /** The price in this Channel, as a factor of the default Channel price. */
+    priceFactor?: number;
+}
+
+export interface FixtureDefinition {
+    /** Also the name of the test database, so keep it short. */
+    name: string;
+    description: string;
+    /** Config overrides on top of the e2e test config. */
+    config?: Partial<VendureConfig>;
+    /**
+     * Creates Channels which cannot be declared in `channels`, such as the Channels that a
+     * plugin creates. Returns them so that the declarations below can refer to them by code.
+     */
+    setup?: (clients: FixtureClients) => Promise<Array<{ id: string; code: string; token: string }>>;
+    channels?: FixtureChannel[];
+    /** Assigns products to Channels which were created by `setup`. */
+    productAssignments?: Array<{ channel: string; products: ProductSlug[]; priceFactor?: number }>;
+    stockLocations?: Array<{ name: string; channels: string[] }>;
+    /** One Administrator per entry, with one Role granted on each of the Channels. */
+    admins?: Array<{ name: string; permissions: Permission[]; channels: string[] }>;
+    /**
+     * One API key per entry, with one Role granted on each of the Channels. It is created on
+     * the first of them, so it is a member of that Channel and the default Channel.
+     */
+    apiKeys?: Array<{ name: string; permissions: Permission[]; channels: string[] }>;
+    /** Customers are created through the Admin API with the Channel token. Password: "test". */
+    customers?: Array<{ emailAddress: string; channel: string }>;
+    customerGroups?: Array<{ name: string; members: string[] }>;
+    collections?: Array<{ name: string; channels: string[] }>;
+    promotions?: Array<{ name: string; channels: string[] }>;
+    /** Each order is placed and paid through the Shop API. */
+    orders?: Array<{
+        channel: string;
+        emailAddress: string;
+        products: ProductSlug[];
+        /** Defaults to a payment method which is created in the Channel. */
+        paymentMethod?: string;
+    }>;
+}
+
+export interface FixtureClients {
+    adminClient: SimpleGraphQLClient;
+    shopClient: SimpleGraphQLClient;
+}
+
+export type LoadedFixture = TestEnvironment & {
+    /** The id and token of every Channel of the fixture, keyed by code ({@link DEFAULT} included). */
+    channels: Record<string, { id: string; token: string }>;
+};

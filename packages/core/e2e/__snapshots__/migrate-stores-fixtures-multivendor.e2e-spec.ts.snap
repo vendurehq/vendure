@@ -1,0 +1,135 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`v3 multivendor fixture > 'multivendor' > has the expected data in each channel 1`] = `
+{
+  "alices-wares": {
+    "admins": [
+      "alice",
+      "alice-support",
+    ],
+    "apiKeyAssignments": [
+      "integration",
+    ],
+    "apiKeys": [
+      "integration",
+    ],
+    "collections": [],
+    "currencies": [
+      "USD",
+    ],
+    "customers": [
+      "ann@example.com global",
+    ],
+    "orders": [
+      "Aggregate PaymentSettled",
+      "Seller PaymentSettled",
+      "Seller PaymentSettled",
+    ],
+    "prices": [
+      "POSTER USD 2400",
+    ],
+    "pricesIncludeTax": false,
+    "products": [
+      "poster",
+    ],
+    "promotions": [],
+    "seller": "Alice's Wares",
+    "settings": [
+      "fixture.tableFilters {"channel":"alices-wares"}",
+      "fixture.theme "alices-wares-theme"",
+    ],
+    "stockLocations": [
+      "Alice's Wares Warehouse",
+    ],
+    "taxZone": "Europe",
+  },
+  "bobs-parts": {
+    "admins": [
+      "bob",
+    ],
+    "apiKeyAssignments": [],
+    "apiKeys": [],
+    "collections": [],
+    "currencies": [
+      "USD",
+    ],
+    "customers": [],
+    "orders": [
+      "Seller PaymentSettled",
+    ],
+    "prices": [
+      "MUG USD 500",
+      "TSHIRT USD 1000",
+    ],
+    "pricesIncludeTax": false,
+    "products": [
+      "mug",
+      "tshirt",
+    ],
+    "promotions": [],
+    "seller": "Bob's Parts",
+    "settings": [
+      "fixture.tableFilters {"channel":"bobs-parts"}",
+      "fixture.theme "bobs-parts-theme"",
+    ],
+    "stockLocations": [
+      "Bob's Parts Warehouse",
+    ],
+    "taxZone": "Europe",
+  },
+  "default": {
+    "admins": [
+      "Super",
+      "operator",
+    ],
+    "apiKeyAssignments": [],
+    "apiKeys": [
+      "integration",
+    ],
+    "collections": [
+      "Plants",
+      "featured",
+    ],
+    "currencies": [
+      "USD",
+    ],
+    "customers": [
+      "ann@example.com global",
+    ],
+    "orders": [
+      "Aggregate PaymentSettled",
+      "Aggregate PaymentSettled",
+      "Seller PaymentSettled",
+      "Seller PaymentSettled",
+      "Seller PaymentSettled",
+    ],
+    "prices": [
+      "LAMP USD 4000",
+      "MUG USD 500",
+      "POSTER USD 2000",
+      "TSHIRT USD 1000",
+    ],
+    "pricesIncludeTax": false,
+    "products": [
+      "lamp",
+      "mug",
+      "poster",
+      "tshirt",
+    ],
+    "promotions": [
+      "welcome",
+    ],
+    "seller": "Default Seller",
+    "settings": [
+      "fixture.tableFilters {"channel":"default"}",
+      "fixture.theme "default-theme"",
+    ],
+    "stockLocations": [
+      "Alice's Wares Warehouse",
+      "Bob's Parts Warehouse",
+      "Default Stock Location",
+    ],
+    "taxZone": "Europe",
+  },
+}
+`;

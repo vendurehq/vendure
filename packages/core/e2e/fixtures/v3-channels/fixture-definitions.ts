@@ -1,0 +1,62 @@
+import { graphql } from '../../graphql/graphql-admin';
+
+export const getFixtureProductsDocument = graphql(`
+    query GetFixtureProducts {
+        products {
+            items {
+                id
+                slug
+                variants {
+                    id
+                    price
+                }
+            }
+        }
+    }
+`);
+
+export const getFixtureZonesDocument = graphql(`
+    query GetFixtureZones {
+        zones {
+            items {
+                id
+                name
+            }
+        }
+    }
+`);
+
+export const createPaymentMethodDocument = graphql(`
+    mutation CreateFixturePaymentMethod($input: CreatePaymentMethodInput!) {
+        createPaymentMethod(input: $input) {
+            id
+        }
+    }
+`);
+
+export const getPaymentMethodsDocument = graphql(`
+    query GetFixturePaymentMethods {
+        paymentMethods {
+            items {
+                id
+                code
+            }
+        }
+    }
+`);
+
+export const assignPaymentMethodsDocument = graphql(`
+    mutation AssignFixturePaymentMethods($input: AssignPaymentMethodsToChannelInput!) {
+        assignPaymentMethodsToChannel(input: $input) {
+            id
+        }
+    }
+`);
+
+export const createFixtureApiKeyDocument = graphql(`
+    mutation CreateFixtureApiKey($input: CreateApiKeyInput!) {
+        createApiKey(input: $input) {
+            entityId
+        }
+    }
+`);

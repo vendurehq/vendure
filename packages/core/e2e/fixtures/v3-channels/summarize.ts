@@ -1,0 +1,134 @@
+import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
+import {
+    Administrator,
+    ApiKey,
+    Channel,
+    Collection,
+    Customer,
+    Order,
+    Product,
+    ProductVariantPrice,
+    Promotion,
+    RoleAssignment,
+    SettingsStoreEntry,
+    StockLocation,
+    TransactionalConnection,
+} from '@vendure/core';
+import { TestServer } from '@vendure/testing';
+import { FindOptionsRelations } from 'typeorm';
+
+import { DEFAULT } from './types';
+
+export interface ChannelSummary {
+    currencies: string[];
+    pricesIncludeTax: boolean;
+    taxZone: string;
+    seller: string;
+    products: string[];
+    /** `SKU currency price` */
+    prices: string[];
+    stockLocations: string[];
+    collections: string[];
+    promotions: string[];
+    /** Administrators with a role assignment on the Channel */
+    admins: string[];
+    /** The API keys which are members of the Channel */
+    apiKeys: string[];
+    /** API keys with a role assignment on the Channel */
+    apiKeyAssignments: string[];
+    /** `key value` of the settings entries whose scope names the Channel */
+    settings: string[];
+    /** `email identityScope groups` */
+    customers: string[];
+    /** `type state` */
+    orders: string[];
+}
+
+/**
+ * Reads the Channel-scoped data of a loaded fixture from the database, keyed by Channel code.
+ * The default Channel lists everything of the other Channels too, as in v3.
+ */
+export async function summarizeChannels(server: TestServer): Promise<Record<string, ChannelSummary>> {
+    const connection = server.app.get(TransactionalConnection).rawConnection;
+    const channels = await connection
+        .getRepository(Channel)
+        .find({ relations: { seller: true, defaultTaxZone: true } });
+    const find = <T extends object>(
+        entity: new (...args: any[]) => T,
+        ...relations: Array<keyof T & string>
+    ) =>
+        connection.getRepository<T>(entity).find({
+            relations: Object.fromEntries(relations.map(r => [r, true])) as FindOptionsRelations<T>,
+        });
+
+    const products = await find(Product, 'channels', 'translations');
+    const prices = await find(ProductVariantPrice, 'variant');
+    const stockLocations = await find(StockLocation, 'channels');
+    const collections = await find(Collection, 'channels', 'translations');
+    const promotions = await find(Promotion, 'channels', 'translations');
+    const assignments = await find(RoleAssignment, 'user', 'channel');
+    const administrators = await find(Administrator, 'user');
+    const customers = await find(Customer, 'channels', 'groups');
+    const orders = await find(Order, 'channels');
+
+    const apiKeys = await find(ApiKey, 'channels', 'translations', 'user');
+    const settings = await find(SettingsStoreEntry);
+
+    const result: Record<string, ChannelSummary> = {};
+    for (const channel of channels) {
+        const inChannel = (entity: { channels: Channel[] }) => entity.channels.some(c => c.id === channel.id);
+        const code = channel.code === DEFAULT_CHANNEL_CODE ? DEFAULT : channel.code;
+        const adminUserIds = assignments.filter(a => a.channel.id === channel.id).map(a => a.user.id);
+        result[code] = {
+            currencies: [...channel.availableCurrencyCodes].sort(),
+            pricesIncludeTax: channel.pricesIncludeTax,
+            taxZone: channel.defaultTaxZone?.name ?? '',
+            seller: channel.seller?.name ?? '',
+            products: products
+                .filter(inChannel)
+                .map(p => p.translations[0].slug)
+                .sort(),
+            prices: prices
+                .filter(p => p.channelId === channel.id)
+                .map(p => `${p.variant.sku} ${p.currencyCode} ${p.price}`)
+                .sort(),
+            stockLocations: stockLocations
+                .filter(inChannel)
+                .map(l => l.name)
+                .sort(),
+            collections: collections
+                .filter(c => !c.isRoot && inChannel(c))
+                .map(c => c.translations[0].name)
+                .sort(),
+            promotions: promotions
+                .filter(inChannel)
+                .map(p => p.translations[0].name)
+                .sort(),
+            admins: administrators
+                .filter(a => adminUserIds.includes(a.user.id))
+                .map(a => a.firstName)
+                .sort(),
+            apiKeys: apiKeys
+                .filter(inChannel)
+                .map(k => k.translations[0].name)
+                .sort(),
+            apiKeyAssignments: apiKeys
+                .filter(k => adminUserIds.includes(k.user.id))
+                .map(k => k.translations[0].name)
+                .sort(),
+            settings: settings
+                .filter(e => e.scope?.endsWith(`channel:${channel.id}`))
+                .map(e => `${e.key} ${JSON.stringify(e.value)}`)
+                .sort(),
+            customers: customers
+                .filter(inChannel)
+                .map(c => [c.emailAddress, c.identityScope, ...c.groups.map(g => g.name).sort()].join(' '))
+                .sort(),
+            orders: orders
+                .filter(inChannel)
+                .map(o => `${o.type} ${o.state}`)
+                .sort(),
+        };
+    }
+    return result;
+}
