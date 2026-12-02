@@ -13,8 +13,14 @@ name: Nigel PR review
 # another review. Add the `nigel-review` label to request one.
 #
 # Only PRs from a branch in this repo, whose author has write access, are reviewed.
-# Fork PRs and bot PRs are skipped. The job holds secrets and a checkout of the private
-# ai-stack repo, so do NOT change the trigger to `pull_request_target`.
+# Fork PRs and bot PRs are skipped. The review job holds secrets and a checkout of the
+# private ai-stack repo, so do NOT change the trigger to `pull_request_target`.
+#
+# Unlike the shared workflow, this one is split into two jobs. The `review` job runs the
+# agent with a read-only token. The `publish` job takes the agent's output as data and
+# posts it with a write token. The agent never holds a credential that can write to this
+# repo. The agent gets the job token directly, so the workflow needs no OIDC exchange and
+# can review a PR that edits this file.
 
 on:
   pull_request:
@@ -29,17 +35,17 @@ concurrency:
     }}
   cancel-in-progress: true
 
-permissions:
-  contents: read
-  pull-requests: write
-  issues: write
-  # Review with Nigel exchanges OIDC for a Claude GitHub app token.
-  id-token: write
+# Each job declares the permissions it needs.
+permissions: {}
 
 env:
   REVIEW_MARKER: '<!-- nigel-pr-review -->'
   FINDING_MARKER: '<!-- nigel-pr-finding -->'
-  RUN_MARKER: '<!-- nigel-run:${{ github.run_id }} -->'
+  # The attempt number keeps a re-run from matching the review its earlier attempt published.
+  RUN_MARKER: '<!-- nigel-run:${{ github.run_id }}-${{ github.run_attempt }} -->'
+  # The publish job posts with the job token. Anyone can quote a marker on a public PR, so
+  # every lookup also checks this author.
+  REVIEW_AUTHOR: 'github-actions[bot]'
   SPEND_MARKER: '<!-- nigel-token-spend -->'
   SPEND_END_MARKER: '<!-- /nigel-token-spend -->'
   SPEND_DATA_PREFIX: '<!-- nigel-token-spend-data:'
@@ -47,7 +53,7 @@ env:
   # Reads slurped review pages. Returns the marked summary if it is the only one and ends with this run's footer.
   # Returns null otherwise.
   CURRENT_REVIEW_FILTER: >-
-    [.[][] | select((.body // "") | contains(env.REVIEW_MARKER))]
+    [.[][] | select(.user.login == env.REVIEW_AUTHOR and ((.body // "") | contains(env.REVIEW_MARKER)))]
     | if length == 1 and (.[0].body | endswith(env.REVIEW_MARKER + "\n" + env.RUN_MARKER))
     then .[0] else null end
 
@@ -61,8 +67,17 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository &&
       (github.event.action != 'labeled' || github.event.label.name == 'nigel-review')
     runs-on: ubuntu-24.04
-    # Retain Console's 20-minute and 40-turn caps to bound unattended review work.
-    timeout-minutes: 20
+    # Read-only. The agent runs in this job and can read the workspace and the job token.
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+      checks: read
+      statuses: read
+    # The agent step has a 17-minute cap and a 40-turn cap. The rest is for setup and upload.
+    timeout-minutes: 25
+    outputs:
+      should-review: ${{ steps.eligibility.outputs.should-review }}
     steps:
       - name: Check whether Nigel should review
         id: eligibility
@@ -76,9 +91,13 @@ jobs:
           # Core team members are the people with write access to this repo. The
           # `author_association` field is not used: it can report CONTRIBUTOR for a
           # member whose organization membership is private.
+          # A failed lookup fails the job. The publish job then reports the missing review.
           permission=$(gh api \
             "repos/${GITHUB_REPOSITORY}/collaborators/${PR_AUTHOR}/permission" \
-            --jq '.permission' 2>/dev/null) || permission=none
+            --jq '.permission') || {
+              echo "::error::Could not look up repository access for ${PR_AUTHOR}"
+              exit 1
+            }
           case "${permission}" in
             admin|maintain|write) ;;
             *)
@@ -91,7 +110,8 @@ jobs:
           review_count=$(gh api \
             "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/reviews" \
             --paginate \
-            | jq -r --arg marker "$REVIEW_MARKER" '.[] | select((.body // "") | contains($marker)) | .id' \
+            | jq -r --arg marker "$REVIEW_MARKER" --arg author "$REVIEW_AUTHOR" \
+              '.[] | select(.user.login == $author and ((.body // "") | contains($marker))) | .id' \
             | sed '/^$/d' | wc -l | tr -d ' ')
 
           if [[ "${FORCE_REVIEW}" == "true" || "${review_count}" -eq 0 ]]; then
@@ -106,28 +126,11 @@ jobs:
         with:
           # The agent can read the workspace. Keep the job token out of .git/config.
           persist-credentials: false
-          # The PR merge commit and its parents are enough for the caller-file diff.
+          # The PR merge commit and its parents let the agent diff the change locally.
           fetch-depth: 2
 
-      # The Review with Nigel action validates the caller on the default branch during its OIDC exchange.
-      - name: Check whether this PR edits the Nigel workflow
-        if: steps.eligibility.outputs.should-review == 'true'
-        id: self-edit
-        env:
-          CALLER_WORKFLOW_REF: ${{ github.workflow_ref }}
-        shell: bash
-        run: |
-          workflow_path="${CALLER_WORKFLOW_REF#"${GITHUB_REPOSITORY}/"}"
-          workflow_path="${workflow_path%%@refs/*}"
-          if git diff --quiet HEAD^1 HEAD -- "${workflow_path}"; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::PR edits ${workflow_path}; Nigel cannot run until it is merged"
-          fi
-
       - name: Create AI stack token
-        if: steps.self-edit.outputs.run == 'true'
+        if: steps.eligibility.outputs.should-review == 'true'
         id: ai-stack-token
         uses: actions/create-github-app-token@v3.2.0
         with:
@@ -142,7 +145,7 @@ jobs:
       # private marketplace here with the app token and give Claude a local
       # path instead of a URL.
       - name: Clone AI stack marketplace
-        if: steps.self-edit.outputs.run == 'true'
+        if: steps.eligibility.outputs.should-review == 'true'
         env:
           AI_STACK_TOKEN: ${{ steps.ai-stack-token.outputs.token }}
         shell: bash
@@ -163,14 +166,17 @@ jobs:
             https://github.com/vendurehq/ai-stack.git
 
       - name: Review with Nigel
-        if: steps.self-edit.outputs.run == 'true'
+        if: steps.eligibility.outputs.should-review == 'true'
         id: nigel
-        # A step timeout fails the step instead of cancelling the job, so the review status still posts.
         timeout-minutes: 17
         # Opus 5.5 requires Claude Code 2.1.280 or newer. The action installs its own pinned version.
         uses: anthropics/claude-code-action@9ca9355b36297178e28d37c799d1c9c8a28e6507 # main (untagged), Claude Code 2.1.280
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # The action writes its GitHub token into the workspace git config, where the agent
+          # can read it. Without this input it exchanges OIDC for a Claude app token that can
+          # write to the repo. Give it this job's read-only token instead.
+          github_token: ${{ github.token }}
           plugin_marketplaces: ${{ runner.temp }}/ai-stack
           plugins: nigel@ai-stack
           prompt: |
@@ -221,17 +227,74 @@ jobs:
             --allowedTools
             "Agent,Glob,Grep,Read,Write,WebFetch,WebSearch,TodoWrite,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git status:*),Bash(git branch:*)"
 
+      - name: Collect review output
+        if: steps.eligibility.outputs.should-review == 'true'
+        env:
+          EXECUTION_FILE: ${{ steps.nigel.outputs.execution_file }}
+        shell: bash
+        run: |
+          out_dir="${RUNNER_TEMP}/nigel-output"
+          mkdir -p "${out_dir}"
+          if [[ ! -f "${RUNNER_TEMP}/nigel-review.json" ]]; then
+            echo "::error::Nigel did not write a review file"
+            exit 1
+          fi
+          cp "${RUNNER_TEMP}/nigel-review.json" "${out_dir}/review.json"
+
+          # v1 writes an array of SDK messages; result.usage uses snake_case fields.
+          # The init message carries the model that Claude Code resolved from --model.
+          # Only these numbers leave the job. The execution log stays on the runner.
+          jq -ce '
+            (map(select(.type == "system" and .subtype == "init")) | first | .model) as $model
+            | map(select(.type == "result")) | last
+            | {model: $model, input: .usage.input_tokens, cached: .usage.cache_read_input_tokens,
+               cache_write: .usage.cache_creation_input_tokens, output: .usage.output_tokens,
+               cost: .total_cost_usd}
+          ' "${EXECUTION_FILE}" > "${out_dir}/usage.json" || {
+            echo "::warning::Could not read usage from the Claude execution log"
+            rm -f "${out_dir}/usage.json"
+          }
+
+      - name: Upload review output
+        if: steps.eligibility.outputs.should-review == 'true'
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: nigel-review
+          path: ${{ runner.temp }}/nigel-output/
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
+  publish:
+    name: publish
+    needs: review
+    # Also runs after a failed or cancelled review, to report the missing review and remove the label.
+    if: always() && needs.review.result != 'skipped'
+    runs-on: ubuntu-24.04
+    permissions:
+      pull-requests: write
+      issues: write
+    timeout-minutes: 5
+    steps:
+      - name: Download review output
+        if: needs.review.result == 'success' && needs.review.outputs.should-review == 'true'
+        uses: actions/download-artifact@v8.0.1
+        with:
+          name: nigel-review
+          path: ${{ runner.temp }}/nigel-output
+
       # The workflow publishes the review once, so token spend is part of the first post and the review has one author.
       - name: Publish Nigel review
-        if: steps.self-edit.outputs.run == 'true'
+        if: needs.review.result == 'success' && needs.review.outputs.should-review == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          EXECUTION_FILE: ${{ steps.nigel.outputs.execution_file }}
         shell: bash
         run: |
-          review_file="${RUNNER_TEMP}/nigel-review.json"
+          # Both files come from the review job. Treat them as data and validate them.
+          review_file="${RUNNER_TEMP}/nigel-output/review.json"
+          usage_file="${RUNNER_TEMP}/nigel-output/usage.json"
           jq -e '
             (.body | type == "string" and length > 0)
             and ((.comments // []) | type == "array")
@@ -241,30 +304,18 @@ jobs:
             exit 1
           }
 
-          # v1 writes an array of SDK messages; result.usage uses snake_case fields.
-          # The init message carries the model that Claude Code resolved from --model.
           spend=''
-          if usage=$(jq -ce '
-            map(select(.type == "result")) | last
-            | {input: .usage.input_tokens, cached: .usage.cache_read_input_tokens,
-               cache_write: .usage.cache_creation_input_tokens, output: .usage.output_tokens,
-               cost: .total_cost_usd}
-            | if all(.[]; type == "number" and . >= 0) then .
-              else error("missing or invalid result usage/cost") end
-          ' "${EXECUTION_FILE}") \
-            && model=$(jq -er '
-              map(select(.type == "system" and .subtype == "init")) | first
-              | .model | select(type == "string" and length > 0)
-            ' "${EXECUTION_FILE}"); then
+          if [[ -f "${usage_file}" ]] && usage=$(jq -ce '
+            select((.model | type == "string" and test("^[A-Za-z0-9._:\\[\\]-]+$"))
+              and ([.input, .cached, .cache_write, .output, .cost] | all(type == "number" and . >= 0)))
+          ' "${usage_file}"); then
+            model=$(jq -r '.model' <<<"$usage")
             input=$(jq -r '.input' <<<"$usage")
             cached=$(jq -r '.cached' <<<"$usage")
             cache_write=$(jq -r '.cache_write' <<<"$usage")
             output=$(jq -r '.output' <<<"$usage")
             cost_line=$(printf 'Estimated cost: $%.2f' "$(jq -r '.cost' <<<"$usage")")
-            data_json=$(jq -c --arg model "$model" '{
-              model: $model, input, cached, cache_write, output,
-              cost_usd: .cost
-            }' <<<"$usage")
+            data_json=$(jq -c '{model, input, cached, cache_write, output, cost_usd: .cost}' <<<"$usage")
 
             spend=$(printf '%s\n' \
               "$SPEND_MARKER" \
@@ -297,7 +348,8 @@ jobs:
 
           reviews_url="repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/reviews"
           existing_id=$(gh api "${reviews_url}" --paginate \
-            | jq -rs --arg marker "$REVIEW_MARKER" '[.[][] | select((.body // "") | contains($marker))] | last | .id // empty')
+            | jq -rs --arg marker "$REVIEW_MARKER" --arg author "$REVIEW_AUTHOR" \
+              '[.[][] | select(.user.login == $author and ((.body // "") | contains($marker)))] | last | .id // empty')
 
           if [[ -z "${existing_id}" ]]; then
             if ! gh api --method POST "${reviews_url}" --input "${payload_file}" >/dev/null; then
@@ -311,7 +363,8 @@ jobs:
             jq '{body}' "${payload_file}" > "${payload_file}.body"
             gh api --method PUT "${reviews_url}/${existing_id}" --input "${payload_file}.body" >/dev/null
             gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/comments" --paginate \
-              | jq -rs --arg marker "$FINDING_MARKER" '.[][] | select((.body // "") | contains($marker)) | .id' \
+              | jq -rs --arg marker "$FINDING_MARKER" --arg author "$REVIEW_AUTHOR" \
+                '.[][] | select(.user.login == $author and ((.body // "") | contains($marker))) | .id' \
               | while IFS= read -r comment_id; do
                   gh api --method DELETE "repos/${GITHUB_REPOSITORY}/pulls/comments/${comment_id}" >/dev/null
                 done
@@ -328,7 +381,7 @@ jobs:
           fi
 
       - name: Verify Nigel review was published
-        if: steps.self-edit.outputs.run == 'true'
+        if: needs.review.result == 'success' && needs.review.outputs.should-review == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -349,9 +402,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          SHOULD_REVIEW: ${{ steps.eligibility.outputs.should-review }}
-          SELF_EDIT_RUN: ${{ steps.self-edit.outputs.run }}
-          JOB_STATUS: ${{ job.status }}
+          SHOULD_REVIEW: ${{ needs.review.outputs.should-review }}
+          REVIEW_RESULT: ${{ needs.review.result }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         shell: bash
         run: |
@@ -363,7 +415,7 @@ jobs:
             | jq -s "(${CURRENT_REVIEW_FILTER}) != null")
           comment_id=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" --paginate \
             | jq -rs --arg marker "$STATUS_MARKER" '
-              [.[][] | select(.user.login == "github-actions[bot]" and ((.body // "") | startswith($marker)))]
+              [.[][] | select(.user.login == env.REVIEW_AUTHOR and ((.body // "") | startswith($marker)))]
               | last | .id // empty')
 
           commit="\`${HEAD_SHA:0:7}\`"
@@ -372,9 +424,7 @@ jobs:
             body=$(printf '%s\n%s' "$STATUS_MARKER" \
               "Nigel published a review for commit ${commit} in [this run](${RUN_URL}).")
           else
-            if [[ "${SELF_EDIT_RUN}" == "false" ]]; then
-              next='This pull request changes its Nigel caller workflow. Merge that change before you request a review.'
-            elif [[ "${JOB_STATUS}" == "cancelled" ]]; then
+            if [[ "${REVIEW_RESULT}" == "cancelled" ]]; then
               # A newer run in the concurrency group cancels this one and writes its own status.
               next="This run was cancelled. If no newer Nigel run is in progress, add the \`nigel-review\` label to request a review."
             else
