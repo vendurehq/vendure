@@ -2,7 +2,7 @@ import { TaxLine } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
-import { SnapshotTaxLine } from '../../common/order-pricing/order-price-snapshot-types';
+import { ChargeTaxLines, SnapshotTaxLine } from '../../common/order-pricing/order-price-snapshot-types';
 import { InjectableStrategy } from '../../common/types/injectable-strategy';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
@@ -113,7 +113,7 @@ export interface OrderTaxLinesResult {
     lines: Array<{
         orderLineId: ID;
         taxLines: SnapshotTaxLine[];
-        charges?: Array<{ adjustmentSource: string; taxLines: SnapshotTaxLine[] }>;
+        charges?: ChargeTaxLines[];
     }>;
     shippingLines: Array<{ shippingLineId: ID; taxLines: SnapshotTaxLine[] }>;
     surcharges: Array<{ surchargeId: ID; taxLines: SnapshotTaxLine[] }>;

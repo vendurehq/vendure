@@ -1,8 +1,10 @@
 import { AdjustmentType } from '@vendure/common/lib/generated-types';
 import type { OrderLinePriceResult } from '../../config/order/order-pricing-strategy';
-import type { PricedCharge, SnapshotTaxLine } from './order-price-snapshot-types';
+import type { ChargeTaxLines, PricedCharge, SnapshotTaxLine } from './order-price-snapshot-types';
 
+import { InternalServerError } from '../error/errors';
 import { roundMoney } from '../round-money';
+import { sumTaxAmounts } from '../tax-utils';
 
 /**
  * @description
@@ -27,7 +29,7 @@ export interface ReconcileGrossAmountsOptions {
      * The tax lines of each charge that is taxed on its own rather than like its line, matched by
      * `adjustmentSource`. Their amounts are not part of the line's `taxLines`.
      */
-    charges?: Array<{ adjustmentSource: string; taxLines: SnapshotTaxLine[] }>;
+    charges?: ChargeTaxLines[];
 }
 
 /**
@@ -74,6 +76,11 @@ export function reconcileGrossAmounts(
 ): OrderLinePriceResult {
     const { quantity, basis } = options;
     const ownTaxLines = new Map((options.charges ?? []).map(c => [c.adjustmentSource, c.taxLines]));
+    for (const source of ownTaxLines.keys()) {
+        if (!line.charges.some(c => c.adjustmentSource === source)) {
+            throw new InternalServerError(`charge ${source} is not on OrderLine ${String(line.orderLineId)}`);
+        }
+    }
     const spreadCharges = line.charges.filter(c => !ownTaxLines.has(c.adjustmentSource));
     const steps: Array<{ amount: number; amountWithTax: number }> = [...line.adjustments, ...spreadCharges];
     const rateNet = [line.linePrice];
@@ -82,7 +89,12 @@ export function reconcileGrossAmounts(
         rateNet.push(rateNet[i] + step.amount);
         rateGross.push(rateGross[i] + step.amountWithTax);
     });
-    const { net, gross } = spreadTaxOverLevels(rateNet, rateGross, sumTax(taxLines), basis === 'gross');
+    const { net, gross } = spreadTaxOverLevels(
+        rateNet,
+        rateGross,
+        sumTaxAmounts(taxLines),
+        basis === 'gross',
+    );
 
     const adjustments = line.adjustments.map((adjustment, i) => ({
         ...adjustment,
@@ -93,7 +105,7 @@ export function reconcileGrossAmounts(
     const charges: PricedCharge[] = line.charges.map(charge => {
         const own = ownTaxLines.get(charge.adjustmentSource);
         if (own) {
-            const tax = sumTax(own);
+            const tax = sumTaxAmounts(own);
             return basis === 'gross'
                 ? { ...charge, amount: charge.amountWithTax - tax, taxLines: own }
                 : { ...charge, amountWithTax: charge.amount + tax, taxLines: own };
@@ -102,15 +114,16 @@ export function reconcileGrossAmounts(
         return { ...charge, amount: net[k + 1] - net[k], amountWithTax: gross[k + 1] - gross[k] };
     });
 
-    const last = net.length - 1;
-    const ownChargeTax = sumTax([...ownTaxLines.values()].flat());
+    // The display unit prices leave the charges out, as the rate arithmetic does: the prorated
+    // unit tax is the tax after the adjustments, before the charges. OSS-1825 decides how the unit
+    // prices show a charge.
+    const proratedLevel = line.adjustments.length;
     const promotionLevel = line.adjustments.filter(a => a.type === AdjustmentType.PROMOTION).length;
     const levelTax = [
         gross[0] - net[0],
         gross[promotionLevel] - net[promotionLevel],
-        gross[last] - net[last],
+        gross[proratedLevel] - net[proratedLevel],
     ];
-    levelTax[2] += ownChargeTax;
     // The display unit prices of the side that moved follow the line totals.
     const moved = (keptUnit: number, tax: number) =>
         basis === 'gross' ? keptUnit - roundMoney(tax / quantity) : keptUnit + roundMoney(tax / quantity);
@@ -163,8 +176,4 @@ export function spreadTaxOverLevels(
     return keepGross
         ? { net: rateGross.map((g, i) => g - taxes[i]), gross: rateGross }
         : { net: rateNet, gross: rateNet.map((n, i) => n + taxes[i]) };
-}
-
-function sumTax(taxLines: SnapshotTaxLine[]): number {
-    return taxLines.reduce((total, t) => total + t.amount, 0);
 }
