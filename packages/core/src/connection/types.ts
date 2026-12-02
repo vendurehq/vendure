@@ -87,3 +87,16 @@ export interface GetEntityOrThrowOptions<T = any> extends VendureFindOneOptions<
      */
     includeSoftDeleted?: boolean;
 }
+
+/**
+ * @description
+ * An owner of an {@link Owned} entity, used to limit queries to entities with given owners:
+ * entities owned globally (both owner columns null), by a Store, or by a Seller.
+ *
+ * @docsCategory data-access
+ * @since 4.0.0
+ */
+export type EntityOwner =
+    | { kind: 'global' }
+    | { kind: 'store'; storeId: ID }
+    | { kind: 'seller'; sellerId: ID };

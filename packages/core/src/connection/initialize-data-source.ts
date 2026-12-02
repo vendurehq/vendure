@@ -8,13 +8,15 @@ import {
     findTimestamptzColumnsDeclaredAsTimestamp,
 } from '../migration-utils/v4_0_timestamptz';
 
+import { alignOwnerMetadata, createMissingOwnerChecks } from './owner-metadata';
 import { getDriverTimezone, isMysqlDatabase, isPostgresDatabase, isUtcTimezone } from './timezone-utils';
 
 /**
  * @description
  * Creates and initializes a TypeORM DataSource, like `new DataSource(options).initialize()`, but
- * applies {@link alignChannelAssignmentMetadata} after the entity metadata is built and before
- * migrations and schema synchronization run.
+ * applies {@link alignChannelAssignmentMetadata} and {@link alignOwnerMetadata} after the entity
+ * metadata is built and before migrations and schema synchronization run. After schema
+ * synchronization it adds the owner checks which TypeORM does not create on MySQL and MariaDB.
  *
  * It keeps TypeORM's behaviour otherwise: `dropSchema` runs during initialization, then
  * `migrationsRun`, then `synchronize`, and the DataSource is destroyed if any of them fails.
@@ -25,6 +27,7 @@ export async function initializeDataSource(options: DataSourceOptions): Promise<
     await dataSource.initialize();
     try {
         alignChannelAssignmentMetadata(dataSource);
+        alignOwnerMetadata(dataSource);
         // Restore the configured values, which other code reads from the DataSource
         Object.assign(dataSource.options, {
             synchronize: options.synchronize,
@@ -37,6 +40,7 @@ export async function initializeDataSource(options: DataSourceOptions): Promise<
             await assertDateColumnTypesMatch(dataSource);
             await assertEntityIdColumnsReady(dataSource);
             await dataSource.synchronize();
+            await createMissingOwnerChecks(dataSource);
         }
     } catch (e) {
         if (dataSource.isInitialized) {

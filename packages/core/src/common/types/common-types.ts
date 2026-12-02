@@ -1,8 +1,10 @@
 import { LogicalOperator } from '@vendure/common/lib/generated-types';
-import { Type } from '@vendure/common/lib/shared-types';
+import { ID, Type } from '@vendure/common/lib/shared-types';
 
 import { VendureEntity } from '../../entity/base/base.entity';
 import { Channel } from '../../entity/channel/channel.entity';
+import { Seller } from '../../entity/seller/seller.entity';
+import { Store } from '../../entity/store/store.entity';
 import { Tag } from '../../entity/tag/tag.entity';
 
 import { LocaleString } from './locale-types';
@@ -16,6 +18,27 @@ import { LocaleString } from './locale-types';
  */
 export interface ChannelAware {
     channels: Channel[];
+}
+
+/**
+ * @description
+ * Entities which have an owner implement this interface. The owner decides who may edit the
+ * entity: a Store, a Seller, or, when both are null, nobody in particular, which means the entity
+ * is owned globally. At most one of the two is set.
+ *
+ * The columns are declared with the {@link OwnerColumns} decorator, and queries can be limited to
+ * owners with {@link TransactionalConnection}`.findOneOwnedBy()` and the `owners` option of the
+ * {@link ListQueryBuilder}.
+ *
+ * @docsCategory entities
+ * @docsPage interfaces
+ * @since 4.0.0
+ */
+export interface Owned {
+    ownerStoreId: ID | null;
+    ownerStore?: Store | null;
+    ownerSellerId: ID | null;
+    ownerSeller?: Seller | null;
 }
 
 /**

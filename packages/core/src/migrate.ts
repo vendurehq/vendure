@@ -5,6 +5,7 @@ import path from 'path';
 import pc from 'picocolors';
 import { DataSource, DataSourceOptions, EntityMetadata, MigrationExecutor } from 'typeorm';
 import { MysqlDriver } from 'typeorm/driver/mysql/MysqlDriver';
+import { SqlInMemory } from 'typeorm/driver/SqlInMemory';
 import { camelCase } from 'typeorm/util/StringUtils';
 
 import { preBootstrapConfig } from './bootstrap';
@@ -12,6 +13,7 @@ import { resetConfig } from './config/config-helpers';
 import { VendureConfig } from './config/vendure-config';
 import { getDatabaseType } from './connection/database-type';
 import { initializeDataSource } from './connection/initialize-data-source';
+import { getMissingOwnerCheckQueries } from './connection/owner-metadata';
 import { Product } from './entity/product/product.entity';
 import {
     DEFAULT_TRANSLATION_TABLE_COLUMN_NAMES,
@@ -149,6 +151,18 @@ export async function runMigrations(
     return migrationsRan;
 }
 
+/**
+ * The schema changes TypeORM's schema builder finds, plus the owner checks which TypeORM does not
+ * create on MySQL and MariaDB (see `getMissingOwnerCheckQueries()`).
+ */
+async function logSchemaChanges(connection: DataSource): Promise<SqlInMemory> {
+    const sqlInMemory = await connection.driver.createSchemaBuilder().log();
+    const ownerChecks = await getMissingOwnerCheckQueries(connection);
+    sqlInMemory.upQueries.push(...ownerChecks.upQueries);
+    sqlInMemory.downQueries.push(...ownerChecks.downQueries);
+    return sqlInMemory;
+}
+
 async function checkMigrationStatus(connection: DataSource, report: (d: MigrationDiagnostic) => void) {
     // Against a database with no tables at all the schema builder reports the entire schema as
     // pending, which is what a project looks like before it has been set up. That is not drift,
@@ -161,7 +175,7 @@ async function checkMigrationStatus(connection: DataSource, report: (d: Migratio
     if (!(await hasBeenSetUp(connection))) {
         return;
     }
-    const builderLog = await connection.driver.createSchemaBuilder().log();
+    const builderLog = await logSchemaChanges(connection);
     if (builderLog.upQueries.length) {
         report({
             code: 'schema-out-of-sync',
@@ -293,7 +307,7 @@ export async function generateMigration(
     try {
         // TODO: This can hopefully be simplified if/when TypeORM exposes this CLI command directly.
         // See https://github.com/typeorm/typeorm/issues/4494
-        const sqlInMemory = await connection.driver.createSchemaBuilder().log();
+        const sqlInMemory = await logSchemaChanges(connection);
         // mysql escapes identifiers with backticks, so its migration query strings are wrapped in
         // double quotes; every other driver uses template-literal backticks.
         const isMysql = connection.driver instanceof MysqlDriver;
