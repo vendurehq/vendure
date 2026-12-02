@@ -113,6 +113,7 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
             process: async job => {
                 const ctx = await this.requestContextService.create({
                     apiType: 'admin',
+                    isGlobal: true,
                 });
                 const result = await this.cleanExpiredSessions(ctx, job.data.batchSize);
                 return {

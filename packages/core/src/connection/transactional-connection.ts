@@ -24,7 +24,7 @@ import {
     TRANSACTION_NO_RETRY_KEY,
 } from '../common/constants';
 import { EntityNotFoundError } from '../common/error/errors';
-import { ChannelAware, SoftDeletable } from '../common/types/common-types';
+import { ChannelAware, Owned, SoftDeletable } from '../common/types/common-types';
 import { EntityAccessControlStrategy } from '../config/auth/entity-access-control-strategy';
 import { ConfigService } from '../config/config.service';
 import { isChannelScopedCustomField } from '../config/custom-field/custom-field-types';
@@ -42,10 +42,11 @@ import { joinTreeRelationsDynamically } from '../service/helpers/utils/tree-rela
 import { getDatabaseType } from './database-type';
 import { findOptionsArrayToObject } from './find-options-array-to-object';
 import { findOptionsObjectToArray } from './find-options-object-to-array';
+import { applyOwnerFilter } from './owner-filter';
 import { isPostgresDatabase } from './timezone-utils';
 import { toTypeOrmFindOptions } from './to-typeorm-find-options';
 import { TransactionWrapper } from './transaction-wrapper';
-import { GetEntityOrThrowOptions, VendureFindManyOptions, VendureFindOneOptions } from './types';
+import { EntityOwner, GetEntityOrThrowOptions, VendureFindManyOptions, VendureFindOneOptions } from './types';
 
 /**
  * The databases on which `lockRow()` takes a lock. SQLite and sql.js support no row locks, and run
@@ -516,7 +517,19 @@ export class TransactionalConnection {
         options: GetEntityOrThrowOptions = {},
     ): Promise<T> {
         let entity: T | undefined;
-        if (options.channelId != null) {
+        if (options.owners) {
+            if (options.channelId != null) {
+                throw new Error('getEntityOrThrow() takes either owners or channelId, not both');
+            }
+            const { owners, ...optionsWithoutOwners } = options;
+            entity = await this.findOneOwnedBy(
+                ctx,
+                entityType as Type<T & Owned>,
+                id,
+                owners,
+                optionsWithoutOwners,
+            );
+        } else if (options.channelId != null) {
             const { channelId, ...optionsWithoutChannelId } = options;
             entity = await this.findOneInChannel(
                 ctx,
@@ -561,7 +574,7 @@ export class TransactionalConnection {
         options: VendureFindOneOptions<T> = {},
     ) {
         const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
-        this.setChannelQueryFindOptions(qb, entity, options);
+        this.setScopedQueryFindOptions(qb, entity, options);
 
         qb.leftJoin('entity.channels', '__channel')
             .andWhere('entity.id = :id', { id })
@@ -588,7 +601,7 @@ export class TransactionalConnection {
         options: VendureFindManyOptions<T> = {},
     ): Promise<T[]> {
         const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
-        this.setChannelQueryFindOptions(qb, entity, options);
+        this.setScopedQueryFindOptions(qb, entity, options);
         qb.innerJoin('entity.channels', '__channel', '__channel.id = :__findInChannelId', {
             __findInChannelId: channelId,
         });
@@ -614,7 +627,7 @@ export class TransactionalConnection {
         }
 
         const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
-        this.setChannelQueryFindOptions(qb, entity, options);
+        this.setScopedQueryFindOptions(qb, entity, options);
 
         qb.leftJoin('entity.channels', 'channel')
             .andWhere('entity.id IN (:...ids)', { ids })
@@ -624,11 +637,52 @@ export class TransactionalConnection {
     }
 
     /**
-     * Sets the find options of the `*InChannel()` queries. Relations of the 'collection' tree are
+     * @description
+     * Like the TypeOrm `Repository.findOne()` method, but limits the result to an {@link Owned}
+     * entity with one of the given owners. For example, the owners a Store admin may edit could be
+     * `[{ kind: 'global' }, { kind: 'store', storeId }]`. No owners find nothing.
+     *
+     * @since 4.0.0
+     */
+    findOneOwnedBy<T extends Owned & VendureEntity>(
+        ctx: RequestContext,
+        entity: Type<T>,
+        id: ID,
+        owners: readonly EntityOwner[],
+        options: VendureFindOneOptions<T> = {},
+    ): Promise<T | undefined> {
+        const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
+        this.setScopedQueryFindOptions(qb, entity, options);
+        qb.andWhere('entity.id = :id', { id });
+        applyOwnerFilter(qb, owners, 'entity');
+        return qb.getOne().then(result => result ?? undefined);
+    }
+
+    /**
+     * @description
+     * Like the TypeOrm `Repository.find()` method, but limits the results to {@link Owned}
+     * entities with any of the given owners. No owners find nothing.
+     *
+     * @since 4.0.0
+     */
+    findOwnedBy<T extends Owned & VendureEntity>(
+        ctx: RequestContext,
+        entity: Type<T>,
+        owners: readonly EntityOwner[],
+        options: VendureFindManyOptions<T> = {},
+    ): Promise<T[]> {
+        const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
+        this.setScopedQueryFindOptions(qb, entity, options);
+        applyOwnerFilter(qb, owners, 'entity');
+        return qb.getMany();
+    }
+
+    /**
+     * Sets the find options of the `*InChannel()` and `*OwnedBy()` queries. Relations of the 'collection' tree are
      * joined separately, so that they are not joined twice, and the other relations are loaded with
      * separate queries (`relationLoadStrategy: 'query'`) for performance.
      */
-    private setChannelQueryFindOptions<T extends ObjectLiteral>(
+    private setScopedQueryFindOptions<T extends ObjectLiteral>(
         qb: SelectQueryBuilder<T>,
         entity: Type<T>,
         options: VendureFindManyOptions<T>,
@@ -783,6 +837,7 @@ function wrapWithChannelCustomFields<Entity extends ObjectLiteral>(
     ctx: RequestContext,
     channelScopedEntities: Set<unknown>,
 ): Repository<Entity> {
+    // TODO(v4-channels P1-4): channel-scoped custom field values are keyed by channel; scope 'store' keys them by Store. Likely ctx.storeId.
     const joinsAssignment = channelScopedEntities.has(repo.metadata.target) && ctx.channelId != null;
     return new Proxy(repo, {
         get(obj, prop, receiver) {
@@ -885,6 +940,7 @@ function joinChannelAssignment(
     const mainAlias = qb.expressionMap.mainAlias;
     if (
         !mainAlias?.hasMetadata ||
+        // TODO(v4-channels P1-4): channel-scoped custom field values are keyed by channel; scope 'store' keys them by Store. Likely ctx.storeId.
         ctx.channelId == null ||
         qb.expressionMap.lockMode ||
         // A lock given in the find options of setFindOptions() is only applied when the query runs
@@ -914,6 +970,7 @@ function joinChannelAssignment(
         assignmentTarget,
         alias,
         `${alias}.${options.entityProperty}Id = ${mainAlias.name}.id AND ${alias}.channelId = :${alias}ChannelId`,
+        // TODO(v4-channels P1-4): channel-scoped custom field values are keyed by channel; scope 'store' keys them by Store. Likely ctx.storeId.
         { [`${alias}ChannelId`]: ctx.channelId },
     );
 }

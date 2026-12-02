@@ -1,0 +1,6 @@
+name   , slug   , description , assets                            , facets           , optionGroups , optionValues , sku      , price , taxCategory , stockOnHand , trackInventory , variantAssets , variantFacets
+Mug    , mug    , Mug         , derick-david-409858-unsplash.jpg , category:kitchen ,              ,              , MUG      , 5.00  , standard    , 100         , false          ,               ,
+Tshirt , tshirt , Tshirt      ,                                  , category:apparel , size         , Small        , TSHIRT   , 10.00 , standard    , 100         , false          ,               ,
+       ,        ,             ,                                  ,                  ,              , Large        , TSHIRT-L , 12.00 , standard    , 100         , false          ,               ,
+Poster , poster , Poster      ,                                  , category:decor   ,              ,              , POSTER   , 20.00 , standard    , 100         , false          ,               ,
+Lamp   , lamp   , Lamp        ,                                  , category:decor   ,              ,              , LAMP     , 40.00 , standard    , 100         , false          ,               ,

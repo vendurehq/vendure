@@ -14,6 +14,7 @@ import {
     PaymentMethodService,
     PaymentService,
     RequestContext,
+    RequestContextService,
     SplitOrderContents,
     Surcharge,
     TransactionalConnection,
@@ -35,6 +36,7 @@ export class MultivendorSellerStrategy implements OrderSellerStrategy {
     private paymentMethodService: PaymentMethodService;
     private connection: TransactionalConnection;
     private orderService: OrderService;
+    private requestContextService: RequestContextService;
     private options: MultivendorPluginOptions;
 
     init(injector: Injector) {
@@ -44,6 +46,7 @@ export class MultivendorSellerStrategy implements OrderSellerStrategy {
         this.paymentMethodService = injector.get(PaymentMethodService);
         this.connection = injector.get(TransactionalConnection);
         this.orderService = injector.get(OrderService);
+        this.requestContextService = injector.get(RequestContextService);
         this.options = injector.get(MULTIVENDOR_PLUGIN_OPTIONS);
     }
 
@@ -113,15 +116,16 @@ export class MultivendorSellerStrategy implements OrderSellerStrategy {
             // Price adjustments must be applied in the seller Channel's context, otherwise
             // Promotions are resolved from the aggregate Order's Channel and leak into this
             // seller Order. `ctx` is copied so that everything else (including the current
-            // transaction) is carried over. The Channel on `sellerOrder.channels` is a stub
-            // carrying only an id, so it is re-fetched here to get the defaultTaxZone needed
-            // to calculate the Order.
+            // transaction, the currency and the language) is carried over. The Channel on
+            // `sellerOrder.channels` is a stub carrying only an id, so it is re-fetched here to
+            // get the defaultTaxZone needed to calculate the Order.
             const fullSellerChannel = await this.channelService.findOne(ctx, sellerChannel.id);
             if (!fullSellerChannel) {
                 throw new InternalServerError(`Could not load Channel ${sellerChannel.id as string}`);
             }
-            const sellerCtx = ctx.copy();
-            (sellerCtx as any)._channel = fullSellerChannel;
+            const sellerCtx = await this.requestContextService.forChannel(ctx, fullSellerChannel, {
+                keepCurrencyAndLanguage: true,
+            });
             // ShippingLine prices are not recalculated: they were already calculated on the
             // aggregate Order, and ShippingMethod resolution is Channel-scoped, so a method which
             // is not assigned to the seller Channel would be dropped from the seller Order.

@@ -26,6 +26,8 @@ import { ConfigService, CustomFields, Logger } from '../../../config';
 import { TransactionalConnection } from '../../../connection';
 import { findOptionsArrayToObject } from '../../../connection/find-options-array-to-object';
 import { getDataSource } from '../../../connection/get-data-source';
+import { applyOwnerFilter } from '../../../connection/owner-filter';
+import { EntityOwner } from '../../../connection/types';
 import { VendureEntity } from '../../../entity';
 import {
     ChannelAssignmentService,
@@ -70,6 +72,15 @@ interface ChannelAssignmentJoin {
 export type ExtendedListQueryOptions<T extends VendureEntity> = {
     relations?: string[];
     channelId?: ID;
+    /**
+     * @description
+     * Limits the list to {@link Owned} entities with any of the given owners, e.g.
+     * `[{ kind: 'global' }, { kind: 'store', storeId }]`. An empty array matches nothing. Only use
+     * it with entities declared with {@link OwnerColumns}.
+     *
+     * @since 4.0.0
+     */
+    owners?: readonly EntityOwner[];
     where?: FindOptionsWhere<T>;
     orderBy?: FindOneOptions<T>['order'];
     /**
@@ -393,6 +404,10 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
                     }
                 }),
             );
+        }
+
+        if (extendedOptions.owners) {
+            applyOwnerFilter(qb, extendedOptions.owners);
         }
 
         if (extendedOptions.channelId) {

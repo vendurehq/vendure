@@ -7,10 +7,12 @@ import {
     SortOrder,
 } from '@vendure/common/lib/generated-types';
 import { pick } from '@vendure/common/lib/pick';
+import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
     ChannelStockSettingsEvent,
     DefaultJobQueuePlugin,
     DefaultSearchPlugin,
+    EntityHydrator,
     EventBus,
     facetValueCollectionFilter,
     mergeConfig,
@@ -24,7 +26,7 @@ import {
     SimpleGraphQLClient,
 } from '@vendure/testing';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
@@ -941,6 +943,45 @@ describe('Default search plugin', () => {
                 await awaitRunningJobs(adminClient);
                 subscription.unsubscribe();
             }
+        });
+    });
+
+    // A reindex job enqueued in the default Channel has a global context, which still gets the
+    // full Store, Market and SalesChannel rows rather than only their serialized columns
+    describe('reindex job from the default Channel', () => {
+        it('runs with the full rows of the default Channel Store', async () => {
+            await awaitRunningJobs(adminClient);
+            // The indexer hydrates each variant with the job's context before it switches the
+            // context to each of the variant's Channels
+            const entityHydrator = server.app.get(EntityHydrator);
+            const seen: Array<Record<string, unknown>> = [];
+            const hydrate = entityHydrator.hydrate.bind(entityHydrator);
+            const spy = vi
+                .spyOn(entityHydrator, 'hydrate')
+                .mockImplementation((ctx: any, target: any, options: any) => {
+                    seen.push({
+                        isGlobal: ctx.isGlobal,
+                        storeCode: ctx.store?.code,
+                        poolCode: ctx.pool?.code,
+                        salesChannelToken: ctx.salesChannel?.token,
+                    });
+                    return hydrate(ctx, target, options);
+                });
+            try {
+                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                await adminClient.query(reindexDocument);
+                await awaitRunningJobs(adminClient);
+            } finally {
+                spy.mockRestore();
+            }
+
+            expect(seen.length).toBeGreaterThan(0);
+            expect(seen[0]).toEqual({
+                isGlobal: true,
+                storeCode: DEFAULT_CHANNEL_CODE,
+                poolCode: 'default',
+                salesChannelToken: E2E_DEFAULT_CHANNEL_TOKEN,
+            });
         });
     });
 

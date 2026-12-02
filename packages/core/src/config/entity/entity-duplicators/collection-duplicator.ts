@@ -38,7 +38,8 @@ export const collectionDuplicator = new EntityDuplicator({
     },
     async duplicate({ ctx, id }) {
         const collection = await connection.getEntityOrThrow(ctx, Collection, id, {
-            channelId: ctx.channelId,
+            // TODO(v4-channels P1-2): compares a Store id with Channel rows; valid only while Store id = Channel id.
+            channelId: ctx.storeId,
             relations: {
                 featuredAsset: true,
                 assets: true,

@@ -58,6 +58,7 @@ import { ChannelEnabledChecker } from '../helpers/channel-enabled-checker/channe
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { ProductPriceApplicator } from '../helpers/product-price-applicator/product-price-applicator';
+import { RequestContextService } from '../helpers/request-context/request-context.service';
 import { SlugValidator } from '../helpers/slug-validator/slug-validator';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
@@ -168,6 +169,7 @@ export class ProductVariantService {
         private slugValidator: SlugValidator,
         private buyerIdentityService: BuyerIdentityService,
         private channelEnabledChecker: ChannelEnabledChecker,
+        private requestContextService: RequestContextService,
     ) {}
 
     async findAll(
@@ -461,9 +463,10 @@ export class ProductVariantService {
             const channel = await this.channelService.getChannelFromToken(ctx, token);
             // Tracked if the variant/Channel says so, or if any of its StockLevels overrides that
             // to tracked: the same rule the stock lock uses.
-            const tracked = await this.stockLevelService.getTrackedVariantIds(ctx.copy(channel), [
-                variant.id,
-            ]);
+            const tracked = await this.stockLevelService.getTrackedVariantIds(
+                await this.requestContextService.forChannel(ctx, channel),
+                [variant.id],
+            );
             if (tracked.length) {
                 thresholds.push(resolveOutOfStockThreshold(variant, channel));
             }
@@ -599,6 +602,7 @@ export class ProductVariantService {
 
         const defaultChannel = await this.channelService.getDefaultChannel(ctx);
         await this.createOrUpdateProductVariantPrice(ctx, createdVariant.id, input.price, ctx.channelId);
+        // TODO(v4-channels P2-4): the default Channel's price row goes when prices move to price lists
         if (!idsAreEqual(ctx.channelId, defaultChannel.id)) {
             // When creating a ProductVariant _not_ in the default Channel, we still need to
             // create a ProductVariantPrice for it in the default Channel, otherwise errors will

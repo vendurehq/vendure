@@ -457,6 +457,7 @@ export type CustomFields = {
     Fulfillment?: CustomFieldConfig[];
     GlobalSettings?: CustomFieldConfig[];
     HistoryEntry?: CustomFieldConfig[];
+    Market?: CustomFieldConfig[];
     Order?: CustomFieldConfig[];
     OrderLine?: CustomFieldConfig[];
     Payment?: CustomFieldConfig[];
@@ -470,6 +471,7 @@ export type CustomFields = {
     Refund?: CustomFieldConfig[];
     Region?: CustomFieldConfig[];
     Role?: CustomFieldConfig[];
+    SalesChannel?: CustomFieldConfig[];
     Seller?: CustomFieldConfig[];
     Session?: CustomFieldConfig[];
     ShippingLine?: CustomFieldConfig[];
@@ -477,6 +479,7 @@ export type CustomFields = {
     StockLevel?: CustomFieldConfig[];
     StockLocation?: CustomFieldConfig[];
     StockMovement?: CustomFieldConfig[];
+    Store?: CustomFieldConfig[];
     TaxCategory?: CustomFieldConfig[];
     TaxRate?: CustomFieldConfig[];
     User?: CustomFieldConfig[];

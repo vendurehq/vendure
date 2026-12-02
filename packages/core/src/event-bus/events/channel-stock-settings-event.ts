@@ -13,6 +13,7 @@ import { VendureEvent } from '../vendure-event';
  */
 export type ChannelStockSetting = 'trackInventory' | 'outOfStockThreshold';
 
+// TODO(v4-channels P3-6): this event becomes StoreStockSettingsEvent; the Store already has trackInventory and outOfStockThreshold.
 /**
  * @description
  * This event is fired when the `trackInventory` or `outOfStockThreshold` setting of a

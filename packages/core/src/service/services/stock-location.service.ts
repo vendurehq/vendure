@@ -365,6 +365,8 @@ export class StockLocationService {
     private async ensureDefaultStockLocationExists() {
         const ctx = await this.requestContextService.create({
             apiType: 'admin',
+            // TODO(v4-channels P3-6): the default StockLocation is assigned to the default Channel; it gets an owner when stock locations are resolved by owner
+            channelOrToken: await this.channelService.getDefaultChannel(),
         });
         const stockLocations = await this.connection.getRepository(ctx, StockLocation).find({
             relations: {

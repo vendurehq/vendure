@@ -186,6 +186,10 @@ export class LocalTrustService implements OnApplicationBootstrap, OnApplicationS
             req,
             apiType: 'admin',
             channel: base.channel,
+            // The full Store, Market and SalesChannel which create() loaded
+            store: base.store,
+            market: base.market,
+            salesChannel: base.salesChannel,
             session: base.session,
             languageCode: getLanguageCodeFromQuery(req),
             isAuthorized: true,
@@ -253,7 +257,7 @@ export class LocalTrustService implements OnApplicationBootstrap, OnApplicationS
 
     private async createAdminApiSession(): Promise<string> {
         const user = await this.getSuperadmin();
-        const ctx = await this.requestContextService.create({ apiType: 'admin' });
+        const ctx = await this.requestContextService.create({ apiType: 'admin', isGlobal: true });
         const session = await this.sessionService.createNewAuthenticatedSession(
             ctx,
             user,
@@ -270,7 +274,7 @@ export class LocalTrustService implements OnApplicationBootstrap, OnApplicationS
      */
     private async deleteLeftoverSessions(): Promise<void> {
         try {
-            const ctx = await this.requestContextService.create({ apiType: 'admin' });
+            const ctx = await this.requestContextService.create({ apiType: 'admin', isGlobal: true });
             const leftovers = await this.connection
                 .getRepository(ctx, AuthenticatedSession)
                 .find({ where: { authenticationStrategy: LOCAL_TRUST_SESSION_STRATEGY } });
@@ -285,7 +289,7 @@ export class LocalTrustService implements OnApplicationBootstrap, OnApplicationS
     }
 
     private async deleteSession(token: string): Promise<void> {
-        const ctx = await this.requestContextService.create({ apiType: 'admin' });
+        const ctx = await this.requestContextService.create({ apiType: 'admin', isGlobal: true });
         await this.connection.getRepository(ctx, Session).delete({ token });
         await deleteCachedVendureSession(this.configService, token);
     }
@@ -295,7 +299,7 @@ export class LocalTrustService implements OnApplicationBootstrap, OnApplicationS
             return this.superadmin;
         }
         const { identifier } = this.configService.authOptions.superadminCredentials;
-        const ctx = await this.requestContextService.create({ apiType: 'admin' });
+        const ctx = await this.requestContextService.create({ apiType: 'admin', isGlobal: true });
         // Permissions are resolved from the user id each time a context is created, so they stay current.
         const user = await this.connection.getRepository(ctx, User).findOne({ where: { identifier } });
         if (!user || user.deletedAt) {

@@ -5,6 +5,11 @@
 export const API_PORT = 3000;
 export const ADMIN_API_PATH = 'admin-api';
 export const SHOP_API_PATH = 'shop-api';
+/**
+ * @deprecated Part of the v4 Channel redesign: there is no default Channel code in v4. Test
+ * `ctx.isGlobal` instead of comparing a Channel's code with this. It stays exported while the
+ * default Channel still exists.
+ */
 export const DEFAULT_CHANNEL_CODE = '__default_channel__';
 export const SUPER_ADMIN_ROLE_CODE = '__super_admin_role__';
 export const SUPER_ADMIN_ROLE_DESCRIPTION = 'SuperAdmin';

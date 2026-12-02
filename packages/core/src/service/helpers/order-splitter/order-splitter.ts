@@ -13,6 +13,7 @@ import { Order } from '../../../entity/order/order.entity';
 import { ShippingLine } from '../../../entity/shipping-line/shipping-line.entity';
 import { ChannelService } from '../../services/channel.service';
 import { OrderService } from '../../services/order.service';
+import { RequestContextService } from '../request-context/request-context.service';
 
 @Injectable()
 export class OrderSplitter {
@@ -21,6 +22,7 @@ export class OrderSplitter {
         private configService: ConfigService,
         private channelService: ChannelService,
         private orderService: OrderService,
+        private requestContextService: RequestContextService,
     ) {}
 
     async createSellerOrders(ctx: RequestContext, order: Order): Promise<Order[]> {
@@ -125,9 +127,7 @@ export class OrderSplitter {
         if (!sellerChannel) {
             throw new InternalServerError(`Could not load Channel ${channelId as string}`);
         }
-        const sellerCtx = ctx.copy();
-        (sellerCtx as any)._channel = sellerChannel;
-        return sellerCtx;
+        return this.requestContextService.forChannel(ctx, sellerChannel, { keepCurrencyAndLanguage: true });
     }
 
     private async duplicateOrderLine(ctx: RequestContext, line: OrderLine): Promise<OrderLine> {

@@ -418,16 +418,21 @@ export class McpOauthService {
             await this.grantSessions.revokeGrant(adminCtx, grant);
             throw new UnauthorizedException('Channel no longer exists');
         }
-        const ctx = new RequestContext({
-            apiType,
+        // With the full Store, Market and SalesChannel of the Channel, in the requested language
+        const ctx = await this.requestContextService.forChannel(
+            new RequestContext({
+                apiType,
+                channel,
+                languageCode: getLanguageCodeFromQuery(req),
+                session: vendureSession,
+                isAuthorized: true,
+                authorizedAsOwnerOnly: false,
+                req,
+                translationFn: req?.t,
+            }),
             channel,
-            languageCode: getLanguageCodeFromQuery(req),
-            session: vendureSession,
-            isAuthorized: true,
-            authorizedAsOwnerOnly: false,
-            req,
-            translationFn: req?.t,
-        });
+            { keepCurrencyAndLanguage: true },
+        );
         this.touchGrantActivity(adminCtx, grant);
         return { ctx, grant };
     }
@@ -783,7 +788,7 @@ export class McpOauthService {
     }
 
     private createAdminCtx(): Promise<RequestContext> {
-        return this.requestContextService.create({ apiType: 'admin' });
+        return this.requestContextService.create({ apiType: 'admin', isGlobal: true });
     }
 
     /** Expects the Vendure server's own origin, since Vendure serves the admin consent page itself. */
