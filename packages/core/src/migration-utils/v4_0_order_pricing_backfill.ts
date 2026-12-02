@@ -160,9 +160,10 @@ export interface OrderPricingBackfillResult {
     /**
      * @description
      * The cancellations stored with the same time as the Order's last modification, where only
-     * their times could tell which came first: the modification's ORDER_MODIFIED history entry,
-     * or (for a v3.9 row) its OrderModificationLines, are missing. They are taken as made after
-     * it, with the value of their units.
+     * their times could tell which came first: its ORDER_MODIFIED history entry is missing (for
+     * the history entries), or it has no OrderModificationLines, as when it changed only the
+     * shipping or a surcharge (for the v3.9 rows). They are taken as made after it, with the value
+     * of their units. Each cancellation counts once.
      */
     ambiguousCancellationTimes: number;
     /**
@@ -287,6 +288,16 @@ function emptyResult(): OrderPricingBackfillResult {
     };
 }
 
+const groupBy = <T>(rows: T[], key: (row: T) => string): Map<string, T[]> => {
+    const groups = new Map<string, T[]>();
+    for (const row of rows) {
+        const group = groups.get(key(row)) ?? [];
+        group.push(row);
+        groups.set(key(row), group);
+    }
+    return groups;
+};
+
 /** The row with the highest ID. */
 const newest = <T extends { id: ID }>(rows: T[]): T | undefined =>
     rows.reduce<T | undefined>((a, b) => (!a || Number(b.id) > Number(a.id) ? b : a), undefined);
@@ -297,9 +308,17 @@ const increment = (record: Record<string, number>, key: string) => (record[key] 
  * The last OrderModification of an Order, and what places a cancellation before or after it.
  * v3's `modifyOrder()` cancels a reduced line (a v3.9 row and a history entry) and then saves an
  * OrderModificationLine for it, all before the OrderModification and its ORDER_MODIFIED history
- * entry, in one transaction. So IDs order them the same way on every database: the v3.9 rows
- * against the modification's lines (both in `order_line_reference`), and the history entries
- * against its ORDER_MODIFIED entry. Only when those are missing are times compared.
+ * entry, in one transaction. So IDs order them the same way on every database:
+ *
+ * - a history entry against the ORDER_MODIFIED entry;
+ * - a v3.9 row against the modification's first OrderModificationLine (both in
+ *   `order_line_reference`). A row stored with an earlier time than the modification is before
+ *   it whatever its ID: a row that an earlier backfill created has a new ID and the time of its
+ *   history entry.
+ *
+ * Times are compared only when those records are missing: for the entries without the
+ * ORDER_MODIFIED entry, and for the rows of a modification with no lines (one that changed only
+ * the shipping or a surcharge), even when its entries are ordered by ID.
  */
 interface LastModification {
     id: number;
@@ -308,7 +327,10 @@ interface LastModification {
     entryId?: number;
     /** Its first OrderModificationLine. */
     firstLineId?: number;
-    /** Its own cancellations: of the lines it reduced, made in its transaction. They come with it. */
+    /**
+     * Its own cancellations: of the lines it reduced, made in its transaction, so after the
+     * previous modification and after the Order entered `Modifying`. They come with it.
+     */
     ownRows: Set<string>;
     ownEntries: Set<string>;
 }
@@ -378,7 +400,7 @@ class ChunkRunner {
         ids: ID[],
         cancellations: any[],
         cancellationEntries: any[],
-        modifiedEntries: any[],
+        entries: { modified: any[]; modifying: any[] },
     ): Promise<Map<string, LastModification>> {
         const { t } = this;
         const m = t.modification;
@@ -388,87 +410,102 @@ class ChunkRunner {
              WHERE ${t.col(m, 'order')} IN (${this.inList(ids, params)})`,
             params,
         );
-        const last = new Map<string, LastModification>();
-        for (const r of modifications) {
-            if (Number(r.id) > (last.get(String(r.order))?.id ?? -Infinity)) {
-                last.set(String(r.order), {
-                    id: Number(r.id),
-                    at: t.date(m, 'createdAt', r.createdAt),
-                    ownRows: new Set(),
-                    ownEntries: new Set(),
-                });
-            }
+        if (!modifications.length) {
+            return new Map();
         }
-        if (!last.size) {
-            return last;
-        }
-        const byId = new Map([...last.values()].map(modification => [String(modification.id), modification]));
-        for (const entry of modifiedEntries) {
-            const data = json<{ modificationId?: ID }>(entry.data);
-            const modification = last.get(String(entry.order));
-            if (
-                modification &&
-                data?.modificationId != null &&
-                String(data.modificationId) === String(modification.id)
-            ) {
-                modification.entryId = Number(entry.id);
-            }
-        }
+        modifications.sort((a, b) => Number(a.id) - Number(b.id));
         const ml = t.modificationLine;
         const lineParams: unknown[] = [ml.discriminatorValue];
         const modificationLines: any[] = await this.qr.query(
             `SELECT ${['id', 'orderLine', 'quantity', 'modification'].map(p => `${t.col(ml, p)} AS ${t.esc(p)}`).join(', ')}
              FROM ${t.table(ml)}
              WHERE ${t.discriminator(ml)} = ${t.param(0)}
-               AND ${t.col(ml, 'modification')} IN (${this.inList([...byId.keys()], lineParams)})`,
+               AND ${t.col(ml, 'modification')} IN (${this.inList(
+                   modifications.map(r => r.id),
+                   lineParams,
+               )})`,
             lineParams,
         );
         modificationLines.sort((a, b) => Number(a.id) - Number(b.id));
-        for (const line of modificationLines) {
-            const modification = byId.get(String(line.modification));
-            if (!modification) {
-                continue;
+        const linesOf = groupBy(modificationLines, l => String(l.modification));
+        const entryOf = new Map<string, number>();
+        for (const entry of entries.modified) {
+            const modificationId = json<{ modificationId?: ID }>(entry.data)?.modificationId;
+            if (modificationId != null) {
+                entryOf.set(String(modificationId), Number(entry.id));
             }
-            modification.firstLineId ??= Number(line.id);
         }
-        // A reduced line's own cancellation is the newest one of the line before its
-        // OrderModificationLine (the row) or before the ORDER_MODIFIED entry (the history entry),
-        // of the quantity it removed. Matched newest first, each cancellation once.
-        for (const line of [...modificationLines].reverse()) {
-            const modification = byId.get(String(line.modification));
-            const quantity = -Number(line.quantity);
-            if (!modification || quantity <= 0) {
-                continue;
-            }
-            const row = newest(
-                cancellations.filter(
-                    c => String(c.orderLine) === String(line.orderLine) && Number(c.id) < Number(line.id),
-                ),
-            );
-            if (row && Number(row.quantity) === quantity) {
-                modification.ownRows.add(String(row.id));
-            }
+        const last = new Map<string, LastModification>();
+        for (const [order, ofOrder] of groupBy(modifications, r => String(r.order))) {
+            const r = ofOrder[ofOrder.length - 1];
+            const previous = ofOrder.length > 1 ? ofOrder[ofOrder.length - 2] : undefined;
+            const lines = linesOf.get(String(r.id)) ?? [];
+            const modification: LastModification = {
+                id: Number(r.id),
+                at: t.date(m, 'createdAt', r.createdAt),
+                entryId: entryOf.get(String(r.id)),
+                firstLineId: lines.length ? Number(lines[0].id) : undefined,
+                ownRows: new Set(),
+                ownEntries: new Set(),
+            };
+            last.set(order, modification);
+            // Its transaction began after the previous modification, and its entries after the
+            // Order entered `Modifying`.
+            const previousLines = previous ? (linesOf.get(String(previous.id)) ?? []) : [];
+            const rowsFrom = previousLines.length
+                ? Number(previousLines[previousLines.length - 1].id)
+                : -Infinity;
             const entryId = modification.entryId;
-            if (entryId == null) {
-                continue;
-            }
-            const entry = newest(
-                cancellationEntries.filter(e => {
-                    const lines = json<{ lines?: Array<{ orderLineId: ID; quantity: number }> }>(
-                        e.data,
-                    )?.lines;
-                    return (
-                        Number(e.id) < entryId &&
-                        last.get(String(e.order)) === modification &&
-                        !modification.ownEntries.has(String(e.id)) &&
-                        lines?.length === 1 &&
-                        String(lines[0].orderLineId) === String(line.orderLine) &&
-                        Number(lines[0].quantity) === quantity
-                    );
-                }),
+            const entriesFrom = Math.max(
+                previous ? (entryOf.get(String(previous.id)) ?? -Infinity) : -Infinity,
+                ...entries.modifying
+                    .filter(e => String(e.order) === order && entryId != null && Number(e.id) < entryId)
+                    .map(e => Number(e.id)),
             );
-            if (entry) {
-                modification.ownEntries.add(String(entry.id));
+            // A reduced line's own cancellation is its newest row before the line's
+            // OrderModificationLine, and its newest entry before the ORDER_MODIFIED entry, of
+            // the quantity the line lost. An added item's OrderModificationLine can be negative
+            // too (v3 stores the quantity added minus the line's), with no cancellation of its
+            // own: with the entries there, a line whose entry isn't found has none.
+            for (const line of [...lines].reverse()) {
+                const quantity = -Number(line.quantity);
+                if (quantity <= 0) {
+                    continue;
+                }
+                if (entryId != null) {
+                    const entry = newest(
+                        cancellationEntries.filter(e => {
+                            const cancelled = json<{
+                                lines?: Array<{ orderLineId: ID; quantity: number }>;
+                            }>(e.data)?.lines;
+                            return (
+                                String(e.order) === order &&
+                                Number(e.id) > entriesFrom &&
+                                Number(e.id) < entryId &&
+                                !modification.ownEntries.has(String(e.id)) &&
+                                cancelled?.length === 1 &&
+                                String(cancelled[0].orderLineId) === String(line.orderLine) &&
+                                Number(cancelled[0].quantity) === quantity
+                            );
+                        }),
+                    );
+                    if (!entry) {
+                        continue;
+                    }
+                    modification.ownEntries.add(String(entry.id));
+                }
+                const row = newest(
+                    cancellations.filter(
+                        c =>
+                            String(c.orderLine) === String(line.orderLine) &&
+                            Number(c.id) > rowsFrom &&
+                            Number(c.id) < Number(line.id) &&
+                            !modification.ownRows.has(String(c.id)),
+                    ),
+                );
+                if (row && Number(row.quantity) === quantity) {
+                    modification.ownRows.add(String(row.id));
+                }
             }
         }
         return last;
@@ -524,29 +561,33 @@ class ChunkRunner {
         const historyParams: unknown[] = [
             HistoryEntryType.ORDER_CANCELLATION,
             HistoryEntryType.ORDER_MODIFIED,
+            HistoryEntryType.ORDER_STATE_TRANSITION,
         ];
+        // The transitions into `Modifying` bound a modification's own cancellations from below.
         const history: any[] = await this.qr.query(
             `SELECT ${this.select(h, ['id', 'order', 'type', 'createdAt', 'data'])} FROM ${t.table(h)}
-             WHERE ${t.col(h, 'type')} IN (${t.param(0)}, ${t.param(1)})
+             WHERE (${t.col(h, 'type')} IN (${t.param(0)}, ${t.param(1)})
+                 OR (${t.col(h, 'type')} = ${t.param(2)} AND ${t.col(h, 'data')} LIKE '%"to":"Modifying"%'))
                AND ${t.col(h, 'order')} IN (${this.inList(ids, historyParams)})`,
             historyParams,
         );
-        const historyRows = history.filter(e => e.type === HistoryEntryType.ORDER_CANCELLATION);
-        const lastModification = await this.lastModifications(
-            ids,
-            cancellations,
-            historyRows,
-            history.filter(e => e.type === HistoryEntryType.ORDER_MODIFIED),
-        );
-        // Cancellations whose time is the modification's, where only times could order them.
-        // Keyed by time, so a cancellation's entry and its rows count once.
+        const ofType = (type: HistoryEntryType) => history.filter(e => e.type === type);
+        const historyRows = ofType(HistoryEntryType.ORDER_CANCELLATION);
+        const lastModification = await this.lastModifications(ids, cancellations, historyRows, {
+            modified: ofType(HistoryEntryType.ORDER_MODIFIED),
+            modifying: ofType(HistoryEntryType.ORDER_STATE_TRANSITION).filter(
+                e => json<{ to?: string }>(e.data)?.to === 'Modifying',
+            ),
+        });
+        // The cancellations whose time is the modification's, where only times could order
+        // them, by entry, or by row where the entries are ordered by ID: each counts once.
         const ambiguous = new Set<string>();
-        const timeBefore = (orderId: ID, modification: LastModification, at: Date | undefined) => {
+        const timeBefore = (modification: LastModification, at: Date | undefined, key?: string) => {
             if (!modification.at) {
                 return true;
             }
-            if (at && at.getTime() === modification.at.getTime()) {
-                ambiguous.add(`${String(orderId)}:${at.getTime()}`);
+            if (key && at && at.getTime() === modification.at.getTime()) {
+                ambiguous.add(key);
             }
             return !at || at.getTime() < modification.at.getTime();
         };
@@ -556,9 +597,18 @@ class ChunkRunner {
             if (!modification || modification.ownRows.has(String(row.id))) {
                 return false;
             }
-            return modification.firstLineId != null
-                ? Number(row.id) < modification.firstLineId
-                : timeBefore(orderId, modification, at);
+            if (at && modification.at && at.getTime() < modification.at.getTime()) {
+                return true;
+            }
+            if (modification.firstLineId != null) {
+                return Number(row.id) < modification.firstLineId;
+            }
+            // When the entries are ordered by time too, the entry counts the cancellation.
+            return timeBefore(
+                modification,
+                at,
+                modification.entryId != null ? `row:${String(row.id)}` : undefined,
+            );
         };
         const entryBefore = (entry: any, at: Date | undefined) => {
             const modification = lastModification.get(String(entry.order));
@@ -567,7 +617,7 @@ class ChunkRunner {
             }
             return modification.entryId != null
                 ? Number(entry.id) < modification.entryId
-                : timeBefore(entry.order, modification, at);
+                : timeBefore(modification, at, `entry:${String(entry.id)}`);
         };
 
         const byOrder = new Map<string, OrderInput>();

@@ -233,9 +233,10 @@ describe('Order pricing backfill', () => {
 
     /**
      * Cancels 1 of 5 units, modifies the line to 3 (which cancels 1 more, with its own v3.9 row),
-     * then cancels 1 more. The first cancellation is made to predate v3.9: its row is deleted.
+     * then cancels 1 more. Unless `keepFirstRow`, the first cancellation is made to predate v3.9:
+     * its row is deleted.
      */
-    async function modifiedLine() {
+    async function modifiedLine({ keepFirstRow = false } = {}) {
         const placed = await placeOrder(5);
         const lineId = placed.lines[0].id;
         const orderId = `T_${String(placed.id)}`;
@@ -266,10 +267,17 @@ describe('Order pricing backfill', () => {
         expect((settled.transitionOrderToState as any).errorCode).toBeUndefined();
         await cancel();
         const [firstRow, modificationRow, afterModification] = await cancellationRows(lineId);
-        await cancellationRepo().delete(firstRow.id);
+        if (!keepFirstRow) {
+            await cancellationRepo().delete(firstRow.id);
+        }
+        const [, , firstEntry] = await repo(HistoryEntry).find({
+            where: { type: 'ORDER_CANCELLATION' as any },
+            order: { id: 'DESC' },
+            take: 3,
+        });
         const stored = await loadOrder(placed.id);
         await clearSnapshot(placed.id);
-        return { placed, lineId, modificationRow, afterModification, stored };
+        return { placed, lineId, firstRow, modificationRow, afterModification, firstEntry, stored };
     }
 
     async function expectModifiedLineBackfilled(
@@ -280,13 +288,18 @@ describe('Order pricing backfill', () => {
         // The modification's reduction is a cancellation too, with its own v3.9 row.
         expect([result.cancellationLinesCreated, result.cancellationLinesConverted]).toEqual([1, 2]);
         expect([result.unvaluedCancellations, result.cancellationsWithoutHistory]).toEqual([1, 0]);
+        expect(result.cancellationMismatches).toBe(0);
         const rows = await cancellationRows(line.lineId);
         expect(rows.map(r => [r.quantity, r.price, r.priceWithTax])).toEqual([
             [1, 0, 0],
             [1, line.modificationRow.price, line.modificationRow.priceWithTax],
             [1, line.afterModification.price, line.afterModification.priceWithTax],
         ]);
-        expect(rows[0].createdAt.getTime()).toBeLessThan(rows[1].createdAt.getTime());
+        // The created row takes the time of its history entry, or 1 ms before the line's first row.
+        const firstEntry = await repo(HistoryEntry).findOneByOrFail({ id: line.firstEntry.id });
+        expect(rows[0].createdAt.getTime()).toBe(
+            Math.min(firstEntry.createdAt.getTime(), rows[1].createdAt.getTime() - 1),
+        );
         const after = await loadOrder(line.placed.id);
         expect([after.total, after.totalWithTax]).toEqual([line.stored.total, line.stored.totalWithTax]);
     }
@@ -301,6 +314,100 @@ describe('Order pricing backfill', () => {
 
         await expectModifiedLineBackfilled(line, result);
         expect(result.ambiguousCancellationTimes).toBe(0);
+    });
+
+    // OSS-1833: a v3.9 row from before the modification keeps its stored value.
+    it('keeps the value of a v3.9 row from before a modification', async () => {
+        const line = await modifiedLine({ keepFirstRow: true });
+
+        const result = await backfill();
+
+        expect([result.cancellationLinesCreated, result.cancellationLinesConverted]).toEqual([0, 3]);
+        expect([result.unvaluedCancellations, result.cancellationMismatches]).toEqual([0, 0]);
+        const rows = await cancellationRows(line.lineId);
+        expect(rows.map(r => [r.id, r.price, r.priceWithTax])).toEqual(
+            [line.firstRow, line.modificationRow, line.afterModification].map(r => [
+                r.id,
+                r.price,
+                r.priceWithTax,
+            ]),
+        );
+        const after = await loadOrder(line.placed.id);
+        expect([after.total, after.totalWithTax]).toEqual([line.stored.total, line.stored.totalWithTax]);
+    });
+
+    // OSS-1833: a redo (high-water mark) reads back the row the first run created, which is newer
+    // than the modification by ID but not by time, and comes to the same values.
+    it('backfills a modified order again with the CancellationLine row it created', async () => {
+        const line = await modifiedLine();
+        const first = await backfill();
+        const firstRows = await cancellationRows(line.lineId);
+        expect(firstRows.length).toBe(3);
+        // A redo needs the v3 values the first run overwrote.
+        for (const l of line.stored.lines) {
+            await repo(OrderLine).update(l.id, { adjustments: l.adjustments, taxLines: l.taxLines });
+        }
+        for (const sl of line.stored.shippingLines) {
+            await repo(ShippingLine).update(sl.id, { adjustments: sl.adjustments, taxLines: sl.taxLines });
+        }
+        const { subTotal, subTotalWithTax, shipping, shippingWithTax } = line.stored;
+        await clearSnapshot(line.placed.id, { subTotal, subTotalWithTax, shipping, shippingWithTax });
+
+        const redo = await backfill();
+
+        expect([redo.cancellationLinesCreated, redo.cancellationLinesConverted]).toEqual([0, 3]);
+        expect([first.cancellationMismatches, redo.cancellationMismatches]).toEqual([0, 0]);
+        const rows = await cancellationRows(line.lineId);
+        const values = (r: CancellationLine) => [
+            r.id,
+            r.quantity,
+            r.price,
+            r.priceWithTax,
+            r.createdAt.getTime(),
+        ];
+        expect(rows.map(values)).toEqual(firstRows.map(values));
+        const after = await loadOrder(line.placed.id);
+        expect([after.total, after.totalWithTax]).toEqual([line.stored.total, line.stored.totalWithTax]);
+    });
+
+    // OSS-1833: v3's modifyOrder() stores an added item's OrderModificationLine with the quantity
+    // added minus the line's quantity, so adding 1 to a line of 3 stores -2. A cancellation of 2
+    // before the modification is not its own.
+    it('does not take a cancellation as a modification’s own from an added item', async () => {
+        const placed = await placeOrder(5);
+        const lineId = placed.lines[0].id;
+        const orderId = `T_${String(placed.id)}`;
+        await adminClient.query(cancelOrderDocument, {
+            input: { orderId, lines: [{ orderLineId: `T_${String(lineId)}`, quantity: 2 }] },
+        });
+        const [row] = await cancellationRows(lineId);
+        const modifying = await adminClient.query(adminTransitionToStateDocument, {
+            id: orderId,
+            state: 'Modifying',
+        });
+        expect((modifying.transitionOrderToState as any).state).toBe('Modifying');
+        const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+            input: { dryRun: false, orderId, addItems: [{ productVariantId: 'T_1', quantity: 1 }] },
+        });
+        expect((modifyOrder as any).errorCode).toBeUndefined();
+        const lines = await connection.rawConnection
+            .getRepository<{ quantity: number }>('OrderModificationLine')
+            .find({ where: { orderLineId: lineId } as any });
+        expect(lines.map(l => l.quantity)).toEqual([-2]);
+        // A new price since the cancellation, so a replay of it would not give its stored value.
+        await repo(OrderLine).update(lineId, { listPrice: placed.lines[0].listPrice + 100 });
+        const stored = await loadOrder(placed.id);
+        expect(stored.lines.map(l => l.quantity)).toEqual([4]);
+        await clearSnapshot(placed.id);
+
+        const result = await backfill();
+
+        // Before the modification, so its stored value is kept, not compared with a replay.
+        expect([result.cancellationLinesConverted, result.cancellationMismatches]).toEqual([1, 0]);
+        const [after] = await cancellationRows(lineId);
+        expect([after.id, after.price, after.priceWithTax]).toEqual([row.id, row.price, row.priceWithTax]);
+        const order = await loadOrder(placed.id);
+        expect([order.total, order.totalWithTax]).toEqual([stored.total, stored.totalWithTax]);
     });
 
     // OSS-1833: without the ORDER_MODIFIED entry and the OrderModificationLines, only times order
