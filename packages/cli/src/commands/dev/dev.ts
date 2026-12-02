@@ -13,7 +13,6 @@ import {
     signalToExitCode,
     writePrefixedLines,
 } from '../../shared/cli-process-utils.js';
-import { showConsoleHintIfUnlinked } from '../../shared/console-hint.js';
 import { resolveCoreProjectDirectory } from '../../utilities/monorepo-utils.js';
 
 import { DevChildMonitor, DevRun, DEVSERVER_DETACHED_ENV_VAR } from './dev-run.js';
@@ -134,8 +133,6 @@ export async function runDev(
         const runsServer = processes.some(processDefinition => processDefinition.target === 'server');
 
         validateProjectFiles(projectDir, processes);
-        // Once per process start. File-watcher restarts happen inside startDevProcess.
-        showConsoleHintIfUnlinked(projectDir, message => io.info(message));
 
         // A run started by `vendure devserver start` writes to a file, not a terminal, and the dev
         // log already holds its processes' output.

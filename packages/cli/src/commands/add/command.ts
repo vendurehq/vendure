@@ -12,11 +12,6 @@ export const addCommandDef: CliCommandDefinition = {
             required: false,
         },
         {
-            long: '--platform',
-            description: 'Vendure Platform features (B2B, advanced search, ...), free trial',
-            required: false,
-        },
-        {
             short: '-p',
             long: '--plugin <name>',
             description: 'Create a new plugin with the specified name. Same as `vendure add plugin`',

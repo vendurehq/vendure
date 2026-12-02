@@ -63,7 +63,6 @@ import {
 } from './plugin/plugin-metadata';
 import { getPluginStartupMessages } from './plugin/plugin-utils';
 import { setProcessContext } from './process-context/process-context';
-import { logStartupBanner } from './startup-banner';
 import { isTelemetryDisabled } from './telemetry/helpers/is-telemetry-disabled.helper';
 import { VENDURE_VERSION } from './version';
 import { VendureWorker } from './worker/vendure-worker';
@@ -289,7 +288,6 @@ async function startServer(
     app.enableShutdownHooks();
     const serverUrls = getServerUrls(config);
     logWelcomeMessage(config, serverUrls);
-    logStartupBanner('server');
     writeReadyEvent('server', { admin: serverUrls.admin, shop: serverUrls.shop }, serverUrls.routes);
     await app.get(EventBus).publish(new BootstrappedEvent());
     return app;
@@ -362,7 +360,6 @@ async function startWorker(
     await checkDatabaseTimezone(workerApp.get<DataSource>(getConnectionToken()), config);
     await checkBinaryLogFormat(workerApp.get<DataSource>(getConnectionToken()), config);
     Logger.info('Vendure Worker is ready');
-    logStartupBanner('worker');
     writeReadyEvent('worker');
     await workerApp.get(EventBus).publish(new BootstrappedEvent());
     return new VendureWorker(workerApp);
