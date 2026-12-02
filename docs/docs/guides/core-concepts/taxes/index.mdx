@@ -252,7 +252,7 @@ export class ErpTaxLineCalculationStrategy implements TaxLineCalculationStrategy
 
 `calculate()` returns the rates only. Vendure uses them for promotions and shipping, and ignores an `amount` on them. `calculateOrderTaxLines()` is the only source of tax amounts. Vendure calls it once per price calculation, after promotions and shipping, with every order line, shipping line and surcharge. That includes every cart change and every cancellation, so cache the external system's answer, for example per order and its contents, and ask again only when the order changed. It must return each of them exactly once; a part that is missing, repeated or not on the Order makes the calculation throw.
 
-Each `amount` is the tax of the part's final value, as an integer in minor units. A part priced net keeps its net values and its gross values are the net plus the tax. A part priced gross keeps its gross values and its net values move. Vendure spreads a line's tax over its price, its discounts and its charges with `reconcileGrossAmounts()`, so the gross values of the discounts add up to the cent. The `taxRate` remains the rate that the line displays.
+Each `amount` is the tax of the part's final value, as an integer in minor units. A part priced net keeps its net values and its gross values are the net plus the tax. A part priced gross keeps its gross values and its net values move. Vendure spreads a line's tax over its price, its discounts and its charges, so the gross values of the discounts add up to the cent. If you write your own OrderPricingStrategy, [`reconcileGrossAmounts()`](/reference/typescript-api/orders/reconcile-gross-amounts/) does the same. The `taxRate` remains the rate that the line displays.
 
 A charge of a line that has its own tax, such as a deposit at a different rate, is listed by its `adjustmentSource` in the line's `charges`, with its own tax lines. Its tax is not part of the line's `taxLines`.
 
@@ -271,7 +271,9 @@ Promotions and their conditions judge the order on the tax that the rates give, 
 
 #### When the external system is unavailable
 
-If your strategy cannot reach the external system, throw an error from `calculateOrderTaxLines()`. The operation that priced the order then fails.
+`calculateOrderTaxLines()` runs on every price calculation: cart changes, checkout, order modifications and cancellations. If it throws, the operation fails, so while the external system is down an administrator can't modify or cancel an order either.
+
+A strategy can fall back to the rates instead: return each part's tax from its rate, for example `Math.round(line.proratedLinePrice * taxRate / 100)` for a net-priced line. On a placed order, the unchanged lines keep the tax that was paid whatever the strategy returns, so the fallback only affects the parts that take a new answer, listed above. To keep customers from paying an estimated tax, remember in your strategy that it fell back, and refuse the transition to `ArrangingPayment` in a custom [OrderProcess](/reference/typescript-api/orders/order-process/) until the external system answers again.
 
 ## Calculating tax on shipping
 

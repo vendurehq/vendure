@@ -144,7 +144,7 @@ Tax amounts now come only from `TaxLineCalculationStrategy.calculateOrderTaxLine
 
 - **`calculateShippingLineTaxLines()` and `calculateSurchargeTaxLines()`** are removed from `TaxLineCalculationStrategy`, together with `CalculateShippingLineTaxLinesArgs` and `CalculateSurchargeTaxLinesArgs`. Return the tax of every shipping line and surcharge from `calculateOrderTaxLines()`.
 - **An `amount` returned from `calculate()` is ignored.** `calculate()` gives the rates. Return the amounts of every order line, shipping line, surcharge and charge from `calculateOrderTaxLines()`.
-- A placed order keeps the paid tax of its unchanged lines unless `recalculateTax` is set.
+- **A placed order keeps the paid tax of its unchanged order lines** unless `recalculateTax` is set. Shipping lines and surcharges take the new answer on every price calculation; in v3.9 they were asked again only when their price changed. See [Placed orders keep what was paid](/core-concepts/taxes/#placed-orders-keep-what-was-paid) for the cases that take the new answer.
 - In a custom `OrderPricingStrategy`, use the new `reconcileGrossAmounts()` to spread a line's tax over its discounts and charges.
 
 ## Changed defaults
