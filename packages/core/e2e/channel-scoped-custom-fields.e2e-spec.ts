@@ -1055,8 +1055,8 @@ describe('Channel-scoped custom fields (#490)', () => {
         );
 
         // Saving it again without changes does not write the assignment row. Only the calls for
-        // Product count: the first save queued a job which applies the collection filters, and the
-        // worker in this process may save a Collection meanwhile.
+        // Product count: background work which earlier tests started, such as the worker in this
+        // process applying collection filters, may save a Collection meanwhile.
         const service = server.app.get(ChannelAssignmentService);
         const getMetadata = vi.spyOn(service, 'getMetadataOrThrow');
         try {
