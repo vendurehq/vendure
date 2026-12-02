@@ -3882,6 +3882,7 @@ describe('Order modification', () => {
             async function dropToOneUnit(
                 freezePromotions: boolean | undefined,
                 expectedDiscount: (linePrice: number, discountBefore: number) => number,
+                beforeModify?: () => Promise<unknown>,
             ) {
                 const order = await createDiscountedOrderInModifyingState();
                 const { order: before } = await adminClient.query(getOrderWithModificationsDocument, {
@@ -3891,6 +3892,7 @@ describe('Order modification', () => {
                 const discountBefore = -before!.discounts[0].amount;
                 // 10% of the two units
                 expect(discountBefore).toBe(-Math.round(-lineBefore.linePrice * 0.1));
+                await beforeModify?.();
 
                 const { modifyOrder } = await modify(
                     order.id,
@@ -3921,8 +3923,13 @@ describe('Order modification', () => {
             });
 
             it('is scaled to the remaining unit with freezePromotions: true', async () => {
-                // Half the discount of the two units
-                await dropToOneUnit(true, (_, discountBefore) => -Math.round(-discountBefore / 2));
+                // Half the discount of the two units. The condition no longer passes, so a re-test
+                // would remove the discount: only the scaled stored discount gives this amount.
+                await dropToOneUnit(
+                    true,
+                    (_, discountBefore) => -Math.round(-discountBefore / 2),
+                    () => makeConditionFail(promoId),
+                );
             });
         });
 
