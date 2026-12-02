@@ -25,6 +25,11 @@ export interface EffectiveStockSettings {
     displayedThreshold: number;
     /** Whether the threshold input is disabled because the variant inherits the Channel's value. */
     thresholdDisabled: boolean;
+    /**
+     * The threshold that applies to the variant: the Channel's while inheriting, else the
+     * variant's own. Undefined while the Channel's value is still loading.
+     */
+    effectiveThreshold: number | undefined;
 }
 
 /**
@@ -44,5 +49,34 @@ export function resolveEffectiveStockSettings(input: EffectiveStockSettingsInput
             ? (input.channelOutOfStockThreshold ?? 0)
             : (input.outOfStockThreshold ?? 0),
         thresholdDisabled: input.useGlobalOutOfStockThreshold,
+        effectiveThreshold: input.useGlobalOutOfStockThreshold
+            ? (input.channelOutOfStockThreshold ?? undefined)
+            : Number.isFinite(input.outOfStockThreshold)
+              ? (input.outOfStockThreshold as number)
+              : 0,
     };
+}
+
+export interface SaleableStockInput {
+    stockOnHand: number | null | undefined;
+    stockAllocated: number;
+    /** The threshold from `effectiveThreshold`; undefined while it loads. */
+    threshold: number | undefined;
+    /** Whether inventory is tracked at the location; undefined while it loads. */
+    tracked: boolean | undefined;
+}
+
+/**
+ * The units of a stock level that can still be sold: on hand, minus allocated, minus the
+ * out-of-stock threshold. `null` when the location does not track inventory, as there is no
+ * limit then. Undefined while the Channel's settings that decide it are still loading.
+ */
+export function getSaleableStock(input: SaleableStockInput): number | null | undefined {
+    if (input.tracked === false) {
+        return null;
+    }
+    if (input.tracked === undefined || input.threshold === undefined) {
+        return undefined;
+    }
+    return (input.stockOnHand ?? 0) - input.stockAllocated - input.threshold;
 }

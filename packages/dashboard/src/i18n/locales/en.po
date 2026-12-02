@@ -311,6 +311,10 @@ msgstr "Storefronts"
 msgid "Draft order completed"
 msgstr "Draft order completed"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Tracking at {stockLocationName}"
+msgstr "Tracking at {stockLocationName}"
+
 #. placeholder {0}: currentInterval?.label
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Auto refresh: {0}"
@@ -599,6 +603,10 @@ msgstr "Successfully created customer"
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 msgid "{cancellableCount, plural, one {Cancel {cancellableCount} job?} other {Cancel {cancellableCount} jobs?}}"
 msgstr "{cancellableCount, plural, one {Cancel {cancellableCount} job?} other {Cancel {cancellableCount} jobs?}}"
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Track inventory"
+msgstr "Track inventory"
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 #: src/lib/providers/format-messages.ts
@@ -1428,6 +1436,8 @@ msgstr "Refresh data"
 msgid "Add widget"
 msgstr "Add widget"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "Custom"
 msgstr "Custom"
@@ -1468,6 +1478,10 @@ msgstr "Revenue"
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 msgid "Failed to update zone"
 msgstr "Failed to update zone"
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Saleable"
+msgstr "Saleable"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -1605,6 +1619,7 @@ msgstr "Successfully created collection"
 
 #: src/app/routes/_authenticated/_orders/components/add-surcharge-form.tsx
 #: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
@@ -2312,6 +2327,14 @@ msgstr "Sample Formatting"
 msgid "New option"
 msgstr "New option"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "excl. tax"
+msgstr "excl. tax"
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "incl. tax"
+msgstr "incl. tax"
+
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Usage limit"
 msgstr "Usage limit"
@@ -2368,8 +2391,8 @@ msgid "Failed to unset billing address for order: {0}"
 msgstr "Failed to unset billing address for order: {0}"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "When enabled, this variant uses the out-of-stock threshold set on the channel instead of its own value."
-msgstr "When enabled, this variant uses the out-of-stock threshold set on the channel instead of its own value."
+#~ msgid "When enabled, this variant uses the out-of-stock threshold set on the channel instead of its own value."
+#~ msgstr "When enabled, this variant uses the out-of-stock threshold set on the channel instead of its own value."
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Customer details updated"
@@ -2627,6 +2650,10 @@ msgstr "Refund required"
 #: src/lib/providers/format-messages.ts
 msgid "{label} marked. Press Backspace again to remove it."
 msgstr "{label} marked. Press Backspace again to remove it."
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "On hand"
+msgstr "On hand"
 
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
@@ -3737,8 +3764,8 @@ msgid "More views"
 msgstr "More views"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
-msgid "(incl. {taxRate}% tax)"
-msgstr "(incl. {taxRate}% tax)"
+#~ msgid "(incl. {taxRate}% tax)"
+#~ msgstr "(incl. {taxRate}% tax)"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Edit the selected image properties"
@@ -5085,8 +5112,8 @@ msgid "The address appears here once the customer or an admin adds it to the ord
 msgstr "The address appears here once the customer or an admin adds it to the order."
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Use the channel's out-of-stock threshold"
-msgstr "Use the channel's out-of-stock threshold"
+#~ msgid "Use the channel's out-of-stock threshold"
+#~ msgstr "Use the channel's out-of-stock threshold"
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
@@ -5532,7 +5559,6 @@ msgstr "Note updated successfully"
 msgid "Failed to settle refund"
 msgstr "Failed to settle refund"
 
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 msgid "Stock level"
 msgstr "Stock level"
@@ -6081,8 +6107,8 @@ msgid "Failed to create zone"
 msgstr "Failed to create zone"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Stock levels"
-msgstr "Stock levels"
+#~ msgid "Stock levels"
+#~ msgstr "Stock levels"
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Failed to update API key"
@@ -6312,6 +6338,7 @@ msgid "New seller"
 msgstr "New seller"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/lib/components/data-input/relation-selector.tsx
 #: src/lib/components/layout/generated-breadcrumbs.tsx
@@ -6553,6 +6580,10 @@ msgstr "This shipping method's eligibility checker conditions are not met for th
 msgid "Add coupon code"
 msgstr "Add coupon code"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "On hand at {stockLocationName}"
+msgstr "On hand at {stockLocationName}"
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Coupon code set for order"
 msgstr "Coupon code set for order"
@@ -6632,8 +6663,8 @@ msgid "Summary of modifications"
 msgstr "Summary of modifications"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Track inventory at this location"
-msgstr "Track inventory at this location"
+#~ msgid "Track inventory at this location"
+#~ msgstr "Track inventory at this location"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -6678,6 +6709,10 @@ msgstr "Every 60 seconds"
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Failed to update customer group"
 msgstr "Failed to update customer group"
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Not tracked"
+msgstr "Not tracked"
 
 #: src/app/routes/_authenticated/index.tsx
 msgid "Remove widget"
@@ -6733,6 +6768,10 @@ msgstr "Failed to update order"
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Choose a new password for your account"
 msgstr "Choose a new password for your account"
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Channel default ({channelOutOfStockThreshold})"
+msgstr "Channel default ({channelOutOfStockThreshold})"
 
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Failed to create stock location"
@@ -7060,6 +7099,10 @@ msgstr "Stock Locations"
 msgid "Failed to update variant"
 msgstr "Failed to update variant"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Channel default"
+msgstr "Channel default"
+
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/providers/format-messages.ts
 #: src/lib/providers/format-messages.ts
@@ -7270,6 +7313,10 @@ msgstr "Please wait"
 #~ msgid "Failed to assign {entityIdsLength} {entityType} to channel"
 #~ msgstr "Failed to assign {entityIdsLength} {entityType} to channel"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Stock by location"
+msgstr "Stock by location"
+
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Default Language"
 msgstr "Default Language"
@@ -7380,6 +7427,10 @@ msgstr "Add Option"
 msgid "Save option group"
 msgstr "Save option group"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Tracking"
+msgstr "Tracking"
+
 #: src/app/routes/_authenticated/_products/components/create-product-variants-dialog.tsx
 #~ msgid "Create {createCount} variants"
 #~ msgstr "Create {createCount} variants"
@@ -7389,8 +7440,8 @@ msgid "Click \"Run Test\" to test this shipping method."
 msgstr "Click \"Run Test\" to test this shipping method."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
-msgid "Gross price"
-msgstr "Gross price"
+#~ msgid "Gross price"
+#~ msgstr "Gross price"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "Successfully updated administrator"
@@ -7975,6 +8026,10 @@ msgstr "Strikethrough"
 #~ msgid "Uploaded {0} assets"
 #~ msgstr "Uploaded {0} assets"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Location"
+msgstr "Location"
+
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
@@ -8182,6 +8237,10 @@ msgstr "View job data"
 msgid "Move to the top level"
 msgstr "Move to the top level"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Negative values allow backorders."
+msgstr "Negative values allow backorders."
+
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 #: src/lib/components/shared/channel-selector.tsx
 #: src/lib/providers/format-messages.ts
@@ -8224,8 +8283,8 @@ msgid "Error message"
 msgstr "Error message"
 
 #: src/app/routes/_authenticated/_product-variants/components/add-stock-location-dropdown.tsx
-msgid "Add stock level for another location"
-msgstr "Add stock level for another location"
+#~ msgid "Add stock level for another location"
+#~ msgstr "Add stock level for another location"
 
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 msgid "Delete Address"
@@ -8317,8 +8376,8 @@ msgid "greater than or equal"
 msgstr "greater than or equal"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Sets the stock level at which this variant is considered to be out of stock. Using a negative value enables backorder support."
-msgstr "Sets the stock level at which this variant is considered to be out of stock. Using a negative value enables backorder support."
+#~ msgid "Sets the stock level at which this variant is considered to be out of stock. Using a negative value enables backorder support."
+#~ msgstr "Sets the stock level at which this variant is considered to be out of stock. Using a negative value enables backorder support."
 
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Keep original discounts"
@@ -8336,6 +8395,10 @@ msgstr "Upload cancelled"
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Saving..."
 msgstr "Saving..."
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
+msgid "<0/> including {taxRate}% tax"
+msgstr "<0/> including {taxRate}% tax"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
@@ -8629,6 +8692,10 @@ msgstr "Actions for {rowLabel}"
 msgid "Show {title} pages"
 msgstr "Show {title} pages"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Custom out-of-stock threshold"
+msgstr "Custom out-of-stock threshold"
+
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 msgid "Create variants for the option combinations that don't exist yet. Combinations that already exist are shown for context and can't be edited."
 msgstr "Create variants for the option combinations that don't exist yet. Combinations that already exist are shown for context and can't be edited."
@@ -8664,6 +8731,10 @@ msgstr "Out-of-stock threshold"
 #: src/lib/components/shared/assigned-channels.tsx
 #~ msgid "Successfully removed product from channel"
 #~ msgstr "Successfully removed product from channel"
+
+#: src/app/routes/_authenticated/_product-variants/components/add-stock-location-dropdown.tsx
+msgid "Add location"
+msgstr "Add location"
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "Failed to update value"

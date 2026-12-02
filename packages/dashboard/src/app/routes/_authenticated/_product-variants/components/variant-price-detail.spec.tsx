@@ -18,8 +18,26 @@ vi.mock('@/vdb/components/data-display/money.js', () => ({
 
 vi.mock('@lingui/react', () => ({
     useLingui: () => ({ _: (d: { message?: string; id: string }) => d.message ?? d.id }),
-    Trans: ({ message, id, values }: { message?: string; id: string; values?: Record<string, unknown> }) => (
-        <>{(message ?? id).replace(/\{(\w+)\}/g, (_, key: string) => String(values?.[key]))}</>
+    Trans: ({
+        message,
+        id,
+        values,
+        components,
+    }: {
+        message?: string;
+        id: string;
+        values?: Record<string, unknown>;
+        components?: Record<string, React.ReactElement>;
+    }) => (
+        <>
+            {(message ?? id)
+                .replace(/\{(\w+)\}/g, (_, key: string) => String(values?.[key]))
+                .split(/(<\d+\/>)/)
+                .map((part, i) => {
+                    const index = /^<(\d+)\/>$/.exec(part)?.[1];
+                    return index === undefined ? part : <span key={i}>{components?.[index]}</span>;
+                })}
+        </>
     ),
 }));
 
@@ -45,14 +63,13 @@ function render(taxRates?: typeof rates, priceIncludesTax = false) {
     );
 }
 
-// OSS-1512 — the gross price read "incl. 0% tax" and the net price until the tax rates loaded
+// OSS-1512, OSS-1611 — the gross price read "incl. 0% tax" and the net price until the tax rates loaded
 describe('VariantPriceDetail', () => {
     it('shows skeletons, not 0% tax and the net price, while the tax rates load', () => {
         const markup = render();
 
         expect(markup).not.toContain('0% tax');
         expect(markup).not.toContain('money:');
-        expect(markup).toContain('data-slot="tax-rate-skeleton"');
         expect(markup).toContain('data-slot="gross-price-skeleton"');
     });
 
@@ -67,8 +84,8 @@ describe('VariantPriceDetail', () => {
     it('shows the rate and the gross price once the tax rates have loaded', () => {
         const markup = render(rates);
 
-        expect(markup).toContain('(incl. 20% tax)');
         expect(markup).toContain('money:1200');
+        expect(markup).toContain('including 20% tax');
         expect(markup).not.toContain('skeleton');
     });
 

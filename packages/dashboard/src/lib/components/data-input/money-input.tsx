@@ -1,5 +1,5 @@
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { AffixedInput } from './affixed-input.js';
 import { formatMoneyInputValue, getMoneyInputStep } from './money-input-utils.js';
 
@@ -11,6 +11,14 @@ import { useServerConfig } from '@/vdb/hooks/use-server-config.js';
 
 export interface MoneyInputProps extends DashboardFormComponentProps {
     currency?: string;
+    /**
+     * @description
+     * Text at the end of the input, after the currency symbol when the locale puts the symbol
+     * there. For example, whether the amount includes tax.
+     *
+     * @since 4.0.0
+     */
+    suffix?: ReactNode;
 }
 
 /**
@@ -22,7 +30,7 @@ export interface MoneyInputProps extends DashboardFormComponentProps {
  * @docsPage MoneyInput
  */
 export function MoneyInput(props: Readonly<MoneyInputProps>) {
-    const { value, onChange, currency, ...rest } = props;
+    const { value, onChange, currency, suffix, ...rest } = props;
     const { activeChannel } = useChannel();
     const activeCurrency = currency ?? activeChannel?.defaultCurrencyCode;
     const readOnly = isFieldDisabled(props.disabled, props.fieldDef);
@@ -127,7 +135,17 @@ export function MoneyInput(props: Readonly<MoneyInputProps>) {
             step={step}
             min="0"
             prefix={shouldPrefix ? currencySymbol : undefined}
-            suffix={!shouldPrefix ? currencySymbol : undefined}
+            suffix={
+                shouldPrefix ? (
+                    suffix
+                ) : suffix ? (
+                    <>
+                        {currencySymbol} {suffix}
+                    </>
+                ) : (
+                    currencySymbol
+                )
+            }
         />
     );
 }
