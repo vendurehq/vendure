@@ -129,7 +129,10 @@ describe('RequestContext', () => {
                 '_isAuthorized',
                 '_isGlobal',
                 '_languageCode',
+                '_market',
+                '_salesChannel',
                 '_session',
+                '_store',
             ]);
         });
 

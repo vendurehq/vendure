@@ -263,13 +263,14 @@ export class RequestContext {
         this._req = req;
         this._apiType = apiType;
         this._channel = channel;
-        this._store = options.store;
-        this._market = options.market;
-        this._salesChannel = options.salesChannel;
         this._isGlobal = options.isGlobal ?? false;
+        const scope = RequestContext.scopeOf(channel, options, this._isGlobal);
+        this._store = scope.store;
+        this._market = scope.market;
+        this._salesChannel = scope.salesChannel;
         this._session = session;
         this._languageCode =
-            languageCode || RequestContext.defaultLanguageCode(channel, options.store, this._isGlobal);
+            languageCode || RequestContext.defaultLanguageCode(channel, scope.store, this._isGlobal);
         this._acceptedLanguageCodes = options.acceptedLanguageCodes ?? [];
         this._currencyCode = currencyCode || (channel && channel.defaultCurrencyCode);
         this._isAuthorized = options.isAuthorized;
@@ -297,6 +298,26 @@ export class RequestContext {
      * While Channel still exists, a context without a Store falls back to the Channel's default
      * language. Under the Channel mirror the two are the same.
      */
+    /**
+     * The given scope, or, when none of its fields is set, the scope built from the Channel's
+     * columns. So a context built by hand from a Channel, as in tests and some plugins, has the
+     * same Store, Market and SalesChannel ids as one from {@link RequestContextService}. A global
+     * context, and a Channel without an id, as in `RequestContext.empty()`, get no scope.
+     */
+    protected static scopeOf(
+        channel: Channel | undefined,
+        scope: RequestContextScope | undefined,
+        isGlobal: boolean,
+    ): RequestContextScope {
+        if (scope?.store || scope?.market || scope?.salesChannel) {
+            return { store: scope.store, market: scope.market, salesChannel: scope.salesChannel };
+        }
+        if (isGlobal || channel?.id == null) {
+            return {};
+        }
+        return storeMirrorFromChannel(channel);
+    }
+
     private static defaultLanguageCode(
         channel: Channel | undefined,
         store: Store | undefined,
@@ -353,9 +374,9 @@ export class RequestContext {
     }
 
     /**
-     * A context serialized before v4.0 has no scope fields. Its scope is then derived from its
-     * Channel, which gives the same ids and mirrored columns as the Channel's mirror rows, but no
-     * custom fields and no pool.
+     * A context serialized before v4.0 has no scope fields. The constructor then builds its scope
+     * from its Channel, which gives the same ids and mirrored columns as the Channel's mirror
+     * rows, but no custom fields and no pool.
      */
     private static deserializedScope(
         ctxObject: SerializedRequestContext,
@@ -369,7 +390,7 @@ export class RequestContext {
             '_market' in ctxObject ||
             '_salesChannel' in ctxObject;
         if (!hasScope) {
-            return channel.id != null ? storeMirrorFromChannel(channel) : {};
+            return {};
         }
         const store = ctxObject._store && new Store(ctxObject._store);
         if (store?.pool) {
@@ -549,21 +570,23 @@ export class RequestContext {
      * to the channel's defaults so downstream logic runs in the target channel. Pass the
      * channel's `scope` too (see `ChannelService.getStoreMirror()`), so that the copy's Store,
      * Market and SalesChannel match it. Without one, the copy keeps the current scope if the
-     * channel is the current one, and otherwise has no Store, Market or SalesChannel, so
-     * `storeId` and the other id accessors throw rather than return the old scope.
+     * channel is the current one, and otherwise builds the scope from the channel's columns, as
+     * the constructor does (none in a global context).
      */
     copy(channel?: Channel, scope?: RequestContextScope): RequestContext {
         if (!channel) {
             return Object.assign(Object.create(Object.getPrototypeOf(this)), this);
         }
-        const keepScope = !scope && idsAreEqual(channel.id, this._channel?.id);
-        const store = keepScope ? this._store : scope?.store;
+        const newScope =
+            !scope && idsAreEqual(channel.id, this._channel?.id)
+                ? { store: this._store, market: this._market, salesChannel: this._salesChannel }
+                : RequestContext.scopeOf(channel, scope, this._isGlobal);
         return Object.assign(Object.create(Object.getPrototypeOf(this)), this, {
             _channel: channel,
-            _store: store,
-            _market: keepScope ? this._market : scope?.market,
-            _salesChannel: keepScope ? this._salesChannel : scope?.salesChannel,
-            _languageCode: RequestContext.defaultLanguageCode(channel, store, this._isGlobal),
+            _store: newScope.store,
+            _market: newScope.market,
+            _salesChannel: newScope.salesChannel,
+            _languageCode: RequestContext.defaultLanguageCode(channel, newScope.store, this._isGlobal),
             _currencyCode: channel.defaultCurrencyCode,
         });
     }

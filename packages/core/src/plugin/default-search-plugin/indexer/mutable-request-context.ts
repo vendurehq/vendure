@@ -21,7 +21,8 @@ import { Store } from '../../../entity/store/store.entity';
  *
  * The Store, Market and SalesChannel follow the Channel: `setChannel()` takes the Channel's
  * mirror as its `scope`. Without one, the context keeps its own scope while the Channel is the
- * original one, and has no Store, Market or SalesChannel for any other Channel.
+ * original one, and builds the scope from the columns of any other Channel, as the
+ * RequestContext constructor does.
  */
 export class MutableRequestContext extends RequestContext {
     constructor(options: ConstructorParameters<typeof RequestContext>[0]) {
@@ -32,7 +33,10 @@ export class MutableRequestContext extends RequestContext {
 
     setChannel(channel: Channel, scope?: RequestContextScope) {
         this.mutatedChannel = channel;
-        this.mutatedScope = scope;
+        this.mutatedScope =
+            !scope && idsAreEqual(channel.id, super.channel?.id)
+                ? undefined
+                : RequestContext.scopeOf(channel, scope, this.isGlobal);
     }
 
     get channel(): Channel {
@@ -48,25 +52,18 @@ export class MutableRequestContext extends RequestContext {
     }
 
     get store(): Store | undefined {
-        return this.keepsOwnScope() ? super.store : this.mutatedScope?.store;
+        return this.mutatedScope ? this.mutatedScope.store : super.store;
     }
 
     get market(): Market | undefined {
-        return this.keepsOwnScope() ? super.market : this.mutatedScope?.market;
+        return this.mutatedScope ? this.mutatedScope.market : super.market;
     }
 
     get salesChannel(): SalesChannel | undefined {
-        return this.keepsOwnScope() ? super.salesChannel : this.mutatedScope?.salesChannel;
+        return this.mutatedScope ? this.mutatedScope.salesChannel : super.salesChannel;
     }
 
     static deserialize(ctxObject: SerializedRequestContext): MutableRequestContext {
         return new MutableRequestContext(MutableRequestContext.deserializedOptions(ctxObject));
-    }
-
-    private keepsOwnScope(): boolean {
-        return (
-            !this.mutatedChannel ||
-            (!this.mutatedScope && idsAreEqual(this.mutatedChannel.id, super.channel?.id))
-        );
     }
 }
