@@ -153,6 +153,33 @@ describe('order price snapshot', () => {
         ).toEqual(['I6']);
     });
 
+    it('I6: on a cancellation, the remaining and cancelled shares add up to the shares before', () => {
+        const share = (amount: number, amountWithTax: number) => ({
+            adjustmentSource: 'PROMOTION:2',
+            type: AdjustmentType.DISTRIBUTED_ORDER_PROMOTION,
+            description: 'order',
+            amount,
+            amountWithTax,
+        });
+        const previous = assembleOrderPriceSnapshot(
+            result({ lines: [line({ adjustments: [share(-100, -119)], taxLines: vat(450) })] }),
+        );
+        const snapshot = assembleOrderPriceSnapshot(
+            result({ lines: [line({ adjustments: [share(-60, -71)], taxLines: vat(458) })] }),
+        );
+        const i6 = (cancelled: ReturnType<typeof share>) =>
+            validateOrderPriceSnapshot(snapshot, {
+                previous,
+                cancelledLines: [{ orderLineId: 1, adjustments: [cancelled] }],
+            })
+                .filter(v => v.invariant === 'I6')
+                .map(v => v.message);
+        expect(i6(share(-40, -48))).toEqual([]);
+        expect(i6(share(-30, -36))).toEqual([
+            'remaining shares -60/-71 + cancelled shares -30/-36 != shares before -100/-119',
+        ]);
+    });
+
     it('I7: rejects a negative prorated line and a negative order total', () => {
         const adjustments = [
             {

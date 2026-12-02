@@ -27,6 +27,26 @@ export interface OrderLinePricingInput {
     quotedQuantity?: number | null;
 }
 
+/**
+ * The pricing input of an order line, with the given adjustments in place of its own, and
+ * without `v3PlacedQuantityBasis`.
+ */
+export function pricingInputOf(
+    line: Omit<OrderLinePricingInput, 'adjustments' | 'v3PlacedQuantityBasis'>,
+    adjustments: Adjustment[],
+): OrderLinePricingInput {
+    return {
+        listPrice: line.listPrice,
+        listPriceIncludesTax: line.listPriceIncludesTax,
+        quantity: line.quantity,
+        orderPlacedQuantity: line.orderPlacedQuantity,
+        adjustments,
+        taxLines: line.taxLines,
+        quotedLinePrice: line.quotedLinePrice,
+        quotedQuantity: line.quotedQuantity,
+    };
+}
+
 export interface ShippingLinePricingInput {
     listPrice: number;
     listPriceIncludesTax: boolean;
@@ -105,6 +125,16 @@ export function lineWithTaxBasis(line: OrderLinePricingInput, amount: number, wi
     }
     const taxRate = taxRateOf(line.taxLines);
     return withTax ? grossPriceOf(amount, taxRate) : netPriceOf(amount, taxRate);
+}
+
+/**
+ * Whether the line has fewer units than were placed. The order discount step keeps the part of
+ * such a line's share that belongs to its cancelled units with them.
+ */
+export function hasCancelledUnits(
+    line: Pick<OrderLinePricingInput, 'orderPlacedQuantity' | 'quantity'>,
+): boolean {
+    return (line.orderPlacedQuantity ?? 0) > line.quantity;
 }
 
 /**
@@ -248,7 +278,8 @@ export function orderLineUnitPriceForPromotion(line: OrderLinePricingInput, with
     if (quote) {
         return lineWithTaxBasis(line, quote.price / quote.quantity, withTax);
     }
-    return orderLinePrice(line, withTax, 1);
+    // Not rounded, so a percentage discount on the unit matches the same discount on the line.
+    return lineWithTaxBasis(line, line.listPrice, withTax);
 }
 
 export function orderLineUnitPriceChangeSinceAdded(

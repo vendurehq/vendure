@@ -63,10 +63,6 @@ export interface OrderPriceSnapshot {
      */
     orderLevelDiscounts?: OrderLevelDiscount[];
     /**
-     * Lines with fewer units than were placed. I6 skips the discounts they share.
-     */
-    reducedLineIds?: ID[];
-    /**
      * Lines whose list price includes tax. I6 counts each share in its line's price basis.
      */
     grossPricedLineIds?: ID[];
@@ -99,7 +95,7 @@ const sumTax = (taxLines: SnapshotTaxLine[] | undefined) => sumTaxAmounts(taxLin
 
 export function assembleOrderPriceSnapshot(
     result: OrderPriceResult,
-    order?: { reducedLineIds?: ID[]; grossPricedLineIds?: ID[] },
+    order?: { grossPricedLineIds?: ID[] },
 ): OrderPriceSnapshot {
     const lines: OrderLineSnapshot[] = result.lines.map(line => {
         const promotion = line.adjustments.filter(a => a.type === AdjustmentType.PROMOTION);
@@ -148,7 +144,6 @@ export function assembleOrderPriceSnapshot(
         problems: result.problems,
         promotions: result.promotions,
         orderLevelDiscounts: result.orderLevelDiscounts,
-        reducedLineIds: order?.reducedLineIds,
         grossPricedLineIds: order?.grossPricedLineIds,
     };
     snapshot.taxSummary = result.taxSummary ?? groupTaxSummary(snapshot);
@@ -201,7 +196,19 @@ export function groupTaxSummary(
  * Checks the invariants I1 to I7. Returns the violations; an empty list means
  * the snapshot can be stored.
  */
-export function validateOrderPriceSnapshot(snapshot: OrderPriceSnapshot): OrderPricingViolation[] {
+/**
+ * A cancellation that a snapshot was priced for: the snapshot before it, and the adjustments that
+ * the cancelled units of each line take with them (stored on the CancellationLine).
+ */
+export interface SnapshotCancellation {
+    previous: OrderPriceSnapshot;
+    cancelledLines: Array<{ orderLineId: ID; adjustments: PricedAdjustment[] }>;
+}
+
+export function validateOrderPriceSnapshot(
+    snapshot: OrderPriceSnapshot,
+    cancellation?: SnapshotCancellation,
+): OrderPricingViolation[] {
     const violations: OrderPricingViolation[] = [];
     const fail = (invariant: OrderPricingViolation['invariant'], part: string, message: string) =>
         violations.push({ invariant, part, message });
@@ -310,18 +317,17 @@ export function validateOrderPriceSnapshot(snapshot: OrderPriceSnapshot): OrderP
             `tax summary ${summaryTax} != totalWithTax - total ${snapshot.totalWithTax - snapshot.total}`,
         );
     }
-    // I6. A line with fewer units than were placed holds only its remaining units' share: since
-    // #5127 the share of the cancelled units sits with them. v4 stores that on the CancellationLine
-    // (OSS-1820). Until then, a discount shared with such a line isn't checked.
-    const reducedLines = new Set((snapshot.reducedLineIds ?? []).map(id => String(id)));
+    // I6. The stored shares of each order-level discount add up to the amount reported for it, in
+    // the Channel's or the lines' price basis. That catches a share stored in the wrong basis or
+    // lost on the way to storage. It doesn't check how much of the promotion's amount was placed:
+    // a line takes at most its prorated price, so the placed amount can be less, and the unit
+    // tests of the step cover that rule.
+    // A line with fewer units than were placed holds only its remaining units' share; the share of
+    // the cancelled units sits with them. So the reported amount is what the lines hold: a pricing
+    // run reports the shares it placed, and a cancellation's result reports the discount left on
+    // the remaining lines.
+    const grossLines = new Set((snapshot.grossPricedLineIds ?? []).map(id => String(id)));
     for (const discount of snapshot.orderLevelDiscounts ?? []) {
-        const holders = snapshot.lines.filter(l =>
-            l.adjustments.some(a => a.adjustmentSource === discount.adjustmentSource),
-        );
-        if (holders.some(l => reducedLines.has(String(l.orderLineId)))) {
-            continue;
-        }
-        const grossLines = new Set((snapshot.grossPricedLineIds ?? []).map(id => String(id)));
         const shares = snapshot.lines.flatMap(l =>
             l.adjustments
                 .filter(
@@ -343,10 +349,58 @@ export function validateOrderPriceSnapshot(snapshot: OrderPriceSnapshot): OrderP
             );
         }
     }
+    if (cancellation) {
+        checkCancelledShares(snapshot, cancellation, fail);
+    }
     if (snapshot.totalWithTax < 0) {
         fail('I7', 'Order', `totalWithTax is negative (${snapshot.totalWithTax})`);
     }
     return violations;
+}
+
+/**
+ * I6 for a cancellation: the shares of each order-level discount on the remaining lines, plus the
+ * shares that the cancelled units take with them, add up to the shares before the cancellation,
+ * net and gross. The shares of the cancelled units are what the cancelled lines lost, so this
+ * catches a share that a cancellation's result changes on a line without cancelled units, or
+ * adds for a discount that the order didn't have.
+ */
+function checkCancelledShares(
+    snapshot: OrderPriceSnapshot,
+    cancellation: SnapshotCancellation,
+    fail: (invariant: OrderPricingViolation['invariant'], part: string, message: string) => void,
+) {
+    const sharesOf = (lines: Array<{ adjustments: PricedAdjustment[] }>, source: string) => {
+        const shares = lines.flatMap(l =>
+            l.adjustments.filter(
+                a => a.adjustmentSource === source && a.type === AdjustmentType.DISTRIBUTED_ORDER_PROMOTION,
+            ),
+        );
+        return { net: sum(shares.map(a => a.amount)), gross: sum(shares.map(a => a.amountWithTax)) };
+    };
+    const sources = new Set(
+        [...cancellation.previous.lines, ...snapshot.lines].flatMap(l =>
+            l.adjustments
+                .filter(a => a.type === AdjustmentType.DISTRIBUTED_ORDER_PROMOTION)
+                .map(a => a.adjustmentSource),
+        ),
+    );
+    for (const source of sources) {
+        const before = sharesOf(cancellation.previous.lines, source);
+        const remaining = sharesOf(snapshot.lines, source);
+        const cancelled = sharesOf(cancellation.cancelledLines, source);
+        if (
+            remaining.net + cancelled.net !== before.net ||
+            remaining.gross + cancelled.gross !== before.gross
+        ) {
+            fail(
+                'I6',
+                source,
+                `remaining shares ${remaining.net}/${remaining.gross} + cancelled shares ` +
+                    `${cancelled.net}/${cancelled.gross} != shares before ${before.net}/${before.gross}`,
+            );
+        }
+    }
 }
 
 /**
