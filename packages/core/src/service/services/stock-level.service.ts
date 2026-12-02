@@ -214,6 +214,7 @@ export class StockLevelService {
         return resolveTrackInventory({
             stockLevel: stockLevel?.trackInventory,
             variant: productVariant.trackInventory,
+            // TODO(v4-channels): phase 3, Market/Store argument
             channel: ctx.channel.trackInventory,
         });
     }
@@ -335,7 +336,7 @@ export class StockLevelService {
             .where('stockLevel.productVariantId IN (:...productVariantIds)', {
                 productVariantIds: this.uniqueIds(ids),
             })
-            .andWhere('channel.id = :channelId', { channelId: ctx.channelId })
+            .andWhere('channel.id = :channelId', { channelId: ctx.storeId })
             // An IN (...) query gives no row order guarantee, so sort to keep the order of
             // `stockLevels` stable for API clients.
             .orderBy('stockLevel.stockLocationId', 'ASC')
