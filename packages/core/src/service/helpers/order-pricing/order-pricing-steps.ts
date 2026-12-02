@@ -177,7 +177,8 @@ export async function applyOrderPromotions(
  * take more. On a line with fewer units than were placed, the part of its share that the weights
  * give its cancelled units stays with them, so a strategy that weights lines by their placed
  * quantity keeps the shares of the other lines stable. That part is the line's weight minus its
- * weight as if no units had been cancelled.
+ * weight as if no units had been cancelled, and at most what the cancelled units could take at
+ * the line's prorated price per unit.
  *
  * A positive amount is split by the weights with no cap and stored as it is, so that the snapshot
  * check (I3) rejects it: adjustments are discounts, and positive amounts are line charges. The sum
@@ -206,7 +207,10 @@ export async function distributeOrderDiscount(
         line.orderPlacedQuantity = line.quantity;
         try {
             const weight = await orderLineDiscountDistributionStrategy.getWeight(ctx, line, order);
-            cancelledWeights[i] = Math.min(weights[i], Math.max(0, weights[i] - weight));
+            // A weight that isn't a number counts as no cancelled part
+            cancelledWeights[i] = Number.isFinite(weight)
+                ? Math.min(weights[i], Math.max(0, weights[i] - weight))
+                : 0;
         } finally {
             line.orderPlacedQuantity = orderPlacedQuantity;
         }
@@ -277,12 +281,19 @@ function shareOrderDiscount(
             const inLineBasis = adjustmentAmount(deps, lines[i], inChannelBasis, includesTax);
             if (inLineBasis <= room[i]) {
                 // The line takes only its prorated price; the rest of its share goes to the others,
-                // except the part that the weights give its cancelled units. That part stays with
-                // them (OSS-1820 will store it on the CancellationLine).
+                // except the part that the weights give its cancelled units, up to what those units
+                // could take at the line's price per unit. That part stays with them (OSS-1820 will
+                // store it on the CancellationLine).
                 shares[i] = room[i];
                 const taken = amountInChannelBasis(deps, lines[i], room[i], includesTax);
                 const cancelledPart = roundMoney((inChannelBasis * cancelledWeights[i]) / lineWeights[i]);
-                placedInChannelBasis[i] = taken + Math.max(inChannelBasis - taken, cancelledPart);
+                const { quantity, orderPlacedQuantity } = lines[i];
+                const cancelledRoom =
+                    0 < quantity
+                        ? roundMoney((taken / quantity) * ((orderPlacedQuantity ?? quantity) - quantity))
+                        : -Infinity;
+                const kept = Math.max(inChannelBasis - taken, cancelledPart, cancelledRoom);
+                placedInChannelBasis[i] = taken + kept;
                 filled.push(i);
             } else {
                 shares[i] = inLineBasis;

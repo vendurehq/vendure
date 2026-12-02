@@ -18,7 +18,8 @@ import { Order } from '../../entity/order/order.entity';
  * price. The part of its share that the weight gives its cancelled units is not given to the other
  * lines: it stays with those units. To find that part, `getWeight()` is called a second time for
  * the line, with `orderPlacedQuantity` set to its current `quantity`, and the difference between
- * the two weights is the cancelled units' part. So a strategy that weights by the placed quantity
+ * the two weights is the cancelled units' part, up to what the cancelled units could take at the
+ * line's prorated price per unit. So a strategy that weights by the placed quantity
  * keeps the shares of the other lines stable, and with a weight of the current price, such as the
  * default, nothing is kept.
  *
@@ -68,6 +69,13 @@ export interface OrderLineDiscountDistributionStrategy extends InjectableStrateg
      * The `order` argument provides the full Order context (e.g. the other lines, the
      * originally-placed quantities, the order state), allowing a custom strategy to weight a line
      * relative to the rest of the order rather than in isolation.
+     *
+     * For a line with fewer units than were placed, this is called a second time for the same line,
+     * with `orderPlacedQuantity` set to the line's current `quantity`, to find the part of the weight
+     * that belongs to the cancelled units. Compute the weight from the line passed in on each call:
+     * a strategy that caches weights by line or order returns the same weight twice, so no part is
+     * kept for the cancelled units and the other lines' shares change. A weight from the second call
+     * that isn't a finite number counts as no cancelled part.
      */
     getWeight(ctx: RequestContext, line: OrderLine, order: Order): number | Promise<number>;
 }

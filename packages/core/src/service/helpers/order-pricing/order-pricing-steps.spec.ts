@@ -182,6 +182,72 @@ describe('distributeOrderDiscount()', () => {
         expect(reported).toEqual([-3100]);
     });
 
+    it('keeps no more with the cancelled units than they could take, so the other shares stay stable', async () => {
+        // Before the cancellation: 2000 / 5500 of 7500
+        const placed = netLine(2000);
+        placed.quantity = 2;
+        const before = await distribute([placed, netLine(10000)], byPlacedQuantity([1000, 3000]), -7500);
+        expect(before.shares).toEqual([-2000, -5500]);
+
+        // One unit of the first line is cancelled. It is asked for 3000: it takes its 1000, and
+        // its cancelled unit's part (1500) is more than the unit could take (1000). So 1000 stays
+        // with the cancelled unit, and the rest goes to the other line, whose share doesn't move.
+        const { shares, reported } = await distribute(
+            [partlyCancelledLine(1000), netLine(10000)],
+            byPlacedQuantity([1000, 3000]),
+            -7500,
+        );
+        expect(shares).toEqual([-1000, -5500]);
+        expect(reported).toEqual([-6500]);
+        // The order's net total doesn't go up: 12000 - 7500 before, 11000 - 6500 after
+        expect(11000 + reported[0]).toBe(12000 + before.reported[0]);
+    });
+
+    it('keeps only the cut-off part with the cancelled units when it is smaller than their part', async () => {
+        // The first line is asked for 1600 and takes 1000: its cut-off part (600) is less than its
+        // cancelled unit's part (800), so 600 stays with that unit. The second line is capped at
+        // 100. The third line takes the rest: 2000 + 300.
+        const { shares, reported } = await distribute(
+            [partlyCancelledLine(1000), netLine(100), netLine(10000)],
+            byPlacedQuantity([1000, 500, 2500]),
+            -4000,
+        );
+        expect(shares).toEqual([-1000, -100, -2300]);
+        expect(reported).toEqual([-3400]);
+    });
+
+    it('restores the placed quantity of a line with cancelled units after the second weight', async () => {
+        const line = partlyCancelledLine(1000);
+        await distribute([line, netLine(3000)], byPlacedQuantity([1000, 3000]), -1000);
+        expect(line.orderPlacedQuantity).toBe(2);
+
+        const failing = partlyCancelledLine(1000);
+        const failOnSecondCall = (l: OrderLine) => {
+            if (l === failing && l.orderPlacedQuantity === l.quantity) {
+                throw new Error('weight failed');
+            }
+            return 1000;
+        };
+        await expect(distribute([failing, netLine(3000)], failOnSecondCall, -1000)).rejects.toThrow(
+            'weight failed',
+        );
+        expect(failing.orderPlacedQuantity).toBe(2);
+    });
+
+    it('counts a second weight that is not a number as no cancelled part', async () => {
+        const reduced = partlyCancelledLine(1000);
+        const weightsWithNaN = (l: OrderLine, index: number) =>
+            l === reduced && l.orderPlacedQuantity === l.quantity ? NaN : [9000, 1000, 1000][index];
+        const { shares, reported } = await distribute(
+            [reduced, netLine(3000), netLine(3000)],
+            weightsWithNaN,
+            -4000,
+        );
+        expect(shares[0]).toBe(-1000);
+        expect(shares.reduce((total, share) => total + share, 0)).toBe(-4000);
+        expect(reported).toEqual([-4000]);
+    });
+
     it('gives the other lines what a line with cancelled units cannot take when its weight has no cancelled part', async () => {
         // Gross weights 1200 / 1000 ask the first line for 1091 of a 100% discount, more than its
         // net 1000. The weight is its current price, so none of it belongs to the cancelled unit:
