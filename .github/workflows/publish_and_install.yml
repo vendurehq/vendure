@@ -22,10 +22,6 @@ on:
             - 'bun.lock'
             - 'bunfig.toml'
 
-env:
-    # CI never fetches the Platform catalog from api.vendure.io. The Dashboard build and the release checks of `bun run release:version` use the committed snapshot.
-    VENDURE_DASHBOARD_SKIP_PLATFORM_CATALOG_FETCH: 'true'
-
 defaults:
     run:
         shell: bash

@@ -27,7 +27,6 @@ import { releaseVersion } from 'nx/release';
 const releaseSteps = [
     'bun install',
     'bun run check-imports',
-    'bun run --cwd packages/common generate-platform-promotion-snapshot',
     'bun run build',
     'bun run check-core-type-defs',
     'bun run generate-changelog',
@@ -40,7 +39,6 @@ const stageSteps = [
     'git add CHANGELOG*',
     'git add */version.ts',
     'git add bun.lock',
-    'git add packages/common/src/platform-promotion-snapshot.ts',
 ];
 
 const repoRoot = path.join(__dirname, '..');
