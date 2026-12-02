@@ -235,21 +235,69 @@ export function storeMirrorTests(env: { server: TestServer; adminClient: SimpleG
         await expectNoDrift();
     });
 
-    it('the startup check refuses drift without synchronize, and writes the rows with it', async () => {
+    it('the startup check writes drifted rows of individual Channels and warns', async () => {
         const channel = await channelByCode('mirror-channel-renamed');
         await dataSource().getRepository(Store).update(channel.id, { code: 'drifted' });
+        const warn = vi.fn();
+        const queryRunner = dataSource().createQueryRunner();
+        try {
+            await ensureStoreMirrorInSync(queryRunner, { synchronize: false, warn });
+        } finally {
+            await queryRunner.release();
+        }
+        expect(warn).toHaveBeenCalledTimes(1);
+        expect(warn.mock.calls[0][0]).toContain(`Channel(s) ${String(channel.id)}`);
+        expect(warn.mock.calls[0][0]).toContain('code is "drifted", expected "mirror-channel-renamed"');
+        await expectNoDrift();
+    });
+
+    async function deleteAllMirrorRows() {
+        for (const entity of [SalesChannel, Market, Store]) {
+            await dataSource().getRepository(entity).createQueryBuilder().delete().execute();
+        }
+    }
+
+    it('the startup check refuses a database which was never mirrored, unless synchronize is on', async () => {
+        await deleteAllMirrorRows();
         const queryRunner = dataSource().createQueryRunner();
         try {
             await expect(
                 ensureStoreMirrorInSync(queryRunner, { synchronize: false, warn: () => undefined }),
-            ).rejects.toThrow(
-                /Store .* code is "drifted", expected "mirror-channel-renamed"[\s\S]*migrateChannelsToStores\(\)/,
-            );
+            ).rejects.toThrow(/No Stores, Markets or SalesChannels[\s\S]*migrateChannelsToStores\(\)/);
             await ensureStoreMirrorInSync(queryRunner, { synchronize: true, warn: () => undefined });
         } finally {
             await queryRunner.release();
         }
         await expectNoDrift();
+    });
+
+    // A server and a worker are separate processes, which can't share an in-memory sqljs database.
+    it.skipIf(!process.env.DB || process.env.DB === 'sqljs')(
+        'the startup checks of a server and a worker which start together both succeed',
+        async () => {
+            await deleteAllMirrorRows();
+            const queryRunners = [dataSource().createQueryRunner(), dataSource().createQueryRunner()];
+            try {
+                await Promise.all(
+                    queryRunners.map(queryRunner =>
+                        ensureStoreMirrorInSync(queryRunner, { synchronize: true, warn: () => undefined }),
+                    ),
+                );
+            } finally {
+                await Promise.all(queryRunners.map(queryRunner => queryRunner.release()));
+            }
+            await expectNoDrift();
+        },
+    );
+
+    it('migrateChannelsToStores writes nothing when the mirror matches', async () => {
+        const queryRunner = dataSource().createQueryRunner();
+        try {
+            const result = await migrateChannelsToStores(queryRunner);
+            expect(result).toEqual({ created: 0, updated: 0, orphaned: [] });
+        } finally {
+            await queryRunner.release();
+        }
     });
 
     it('deleteChannel deletes the mirror', async () => {

@@ -83,11 +83,13 @@ export interface StoreMirrorWriteResult {
 
 /**
  * Writes the Store, Market and SalesChannel of each given Channel (every Channel if no ids are
- * given): a missing row is inserted with the Channel's primary key, and an existing row has its
- * mirrored columns set from the Channel. A new Store goes on the default CustomerPool, which is
- * created if needed. An existing Store keeps its pool.
+ * given): a missing row is inserted with the Channel's primary key, and an existing row whose
+ * mirrored columns differ from the Channel has those columns set. Rows which already match are
+ * not written. A new Store goes on the default CustomerPool, which is created if needed. An
+ * existing Store keeps its pool.
  *
- * The rows are written with the TypeORM entities, so the schema must match them.
+ * Only the mirrored columns are read and written, so a schema with columns which the entities
+ * don't know yet, or lack, does not matter.
  *
  * @internal
  */
@@ -105,17 +107,19 @@ export async function writeStoreMirror(
     // Store first, then Market, then SalesChannel, for the foreign keys between them.
     for (const entityName of ['Store', 'Market', 'SalesChannel'] as const) {
         const entity = mirrorEntities[entityName];
-        const existing = new Set(
-            (await manager.getRepository(entity).find({ where: { id: In(ids) }, select: { id: true } })).map(
-                row => String(row.id),
-            ),
-        );
+        const rowsById = await loadMirrorRows(manager, entityName, ids);
         const toInsert: Array<Record<string, unknown>> = [];
         for (const channel of channels) {
             const values = mirrorValues(entityName, channel);
-            if (existing.has(String(channel.id))) {
-                await manager.getRepository(entity).update(channel.id, values);
-                result.updated++;
+            const row = rowsById.get(String(channel.id));
+            if (row) {
+                const changed = differingFields(values, row);
+                if (changed.length) {
+                    await manager
+                        .getRepository(entity)
+                        .update(channel.id, Object.fromEntries(changed.map(field => [field, values[field]])));
+                    result.updated++;
+                }
             } else {
                 if (entityName === 'Store') {
                     poolId ??= (await getOrCreateDefaultPool(manager)).id;
@@ -153,37 +157,43 @@ export async function findStoreMirrorDrift(manager: EntityManager): Promise<Stor
     const channelIds = new Set(channels.map(c => String(c.id)));
     const drift: StoreMirrorDrift[] = [];
     for (const entityName of ['Store', 'Market', 'SalesChannel'] as const) {
-        const rows = (await manager.getRepository(mirrorEntities[entityName]).find()) as unknown as Array<
-            Record<string, unknown> & { id: ID; code: string }
-        >;
-        const rowsById = new Map(rows.map(row => [String(row.id), row]));
+        const rowsById = await loadMirrorRows(manager, entityName);
         for (const channel of channels) {
             const row = rowsById.get(String(channel.id));
             if (!row) {
                 drift.push({ entity: entityName, id: channel.id, code: channel.code, kind: 'missing' });
                 continue;
             }
-            for (const [field, expected] of Object.entries(mirrorValues(entityName, channel))) {
-                if (normalize(row[field]) !== normalize(expected)) {
-                    drift.push({
-                        entity: entityName,
-                        id: channel.id,
-                        code: channel.code,
-                        kind: 'different',
-                        field,
-                        expected,
-                        found: row[field],
-                    });
-                }
+            const values = mirrorValues(entityName, channel);
+            for (const field of differingFields(values, row)) {
+                drift.push({
+                    entity: entityName,
+                    id: channel.id,
+                    code: channel.code,
+                    kind: 'different',
+                    field,
+                    expected: values[field],
+                    found: row[field],
+                });
             }
         }
-        for (const row of rows) {
+        for (const row of rowsById.values()) {
             if (!channelIds.has(String(row.id))) {
                 drift.push({ entity: entityName, id: row.id, code: row.code, kind: 'orphaned' });
             }
         }
     }
     return drift;
+}
+
+/**
+ * Returns true if no Store has been written yet, i.e. if the mirror has never been written to
+ * this database.
+ *
+ * @internal
+ */
+export async function isStoreMirrorEmpty(manager: EntityManager): Promise<boolean> {
+    return (await manager.getRepository(Store).count({ select: { id: true } })) === 0;
 }
 
 /**
@@ -216,16 +226,53 @@ function mirrorValues(entityName: MirrorEntityName, channel: Channel): Record<st
 }
 
 async function loadChannels(manager: EntityManager, ids?: ID[]): Promise<Channel[]> {
+    // Only the columns the mirror reads are selected, so that a column added by a later
+    // migration (such as a custom field) can't break the query on an older schema.
     return manager.getRepository(Channel).find({
         where: ids ? { id: In(ids) } : {},
-        // Only the zone ids are mirrored, so the zones are not joined.
-        loadRelationIds: { relations: ['defaultTaxZone', 'defaultShippingZone'] },
+        select: {
+            id: true,
+            code: true,
+            token: true,
+            defaultLanguageCode: true,
+            availableLanguageCodes: true,
+            defaultCurrencyCode: true,
+            pricesIncludeTax: true,
+            taxCountryCode: true,
+            trackInventory: true,
+            outOfStockThreshold: true,
+            defaultTaxZone: { id: true },
+            defaultShippingZone: { id: true },
+        },
+        relations: { defaultTaxZone: true, defaultShippingZone: true },
         order: { id: 'ASC' },
     });
 }
 
+type MirrorRow = Record<string, unknown> & { id: ID; code: string };
+
+/** Loads the id and the mirrored columns of the rows of one mirror entity, by id. */
+async function loadMirrorRows(
+    manager: EntityManager,
+    entityName: MirrorEntityName,
+    ids?: ID[],
+): Promise<Map<string, MirrorRow>> {
+    const select = Object.fromEntries(
+        ['id', ...Object.keys(mirroredColumns[entityName])].map(field => [field, true]),
+    );
+    const rows = (await manager.getRepository(mirrorEntities[entityName]).find({
+        where: ids ? { id: In(ids) } : {},
+        select,
+    })) as unknown as MirrorRow[];
+    return new Map(rows.map(row => [String(row.id), row]));
+}
+
+function differingFields(values: Record<string, unknown>, row: Record<string, unknown>): string[] {
+    return Object.keys(values).filter(field => normalize(row[field]) !== normalize(values[field]));
+}
+
 function zoneId(zone: unknown): ID | null {
-    // With loadRelationIds, the relation property holds the id itself.
+    // The zone is loaded with its id only. A bare id is accepted too.
     if (zone == null) {
         return null;
     }

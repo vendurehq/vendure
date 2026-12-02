@@ -58,8 +58,10 @@ export class InitializerService {
         await this.zoneService.initZones();
         await this.globalSettingsService.initGlobalSettings();
         await this.sellerService.initSellers();
-        await this.channelService.initChannels();
+        // Before initChannels(), which mirrors the default Channel when it creates it or changes
+        // its token: that would hide a database on which the helper has never run.
         await this.ensureStoreMirrorInSync();
+        await this.channelService.initChannels();
         await this.roleService.initRoles();
         await this.administratorService.initAdministrators();
         await this.shippingMethodService.initShippingMethods();
@@ -114,9 +116,9 @@ export class InitializerService {
     }
 
     /**
-     * Refuses to start while a Channel's Store, Market or SalesChannel is missing or differs from
-     * the Channel (see ensureStoreMirrorInSync). With synchronize enabled, the rows are written
-     * instead. Runs after initChannels(), which mirrors a newly created default Channel.
+     * Refuses to start on a database whose Channels have never been mirrored into Stores, Markets
+     * and SalesChannels, unless synchronize is enabled. Writes the rows of individual Channels which
+     * are missing or differ, and logs a warning (see ensureStoreMirrorInSync).
      */
     private async ensureStoreMirrorInSync() {
         const queryRunner = this.connection.rawConnection.createQueryRunner();

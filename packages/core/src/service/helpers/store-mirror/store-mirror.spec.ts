@@ -130,6 +130,14 @@ describe('store mirror', () => {
         expect(await findStoreMirrorDrift(dataSource.manager)).toEqual([]);
     });
 
+    it('writes nothing when the mirror already matches', async () => {
+        await saveChannel('a');
+        await saveChannel('b');
+        await writeStoreMirror(dataSource.manager);
+
+        expect(await writeStoreMirror(dataSource.manager)).toEqual({ created: 0, updated: 0 });
+    });
+
     it('deletes the mirror of a Channel, and reports rows without a Channel', async () => {
         const a = await saveChannel('a');
         const b = await saveChannel('b');

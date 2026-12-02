@@ -4,6 +4,7 @@ import { QueryRunner } from 'typeorm';
 import {
     findStoreMirrorDrift,
     formatStoreMirrorDrift,
+    isStoreMirrorEmpty,
     StoreMirrorDrift,
     writeStoreMirror,
 } from '../service/helpers/store-mirror/store-mirror';
@@ -40,8 +41,10 @@ export interface ChannelsToStoresMigrationResult {
  * Call it from your v4 migration, after the generated statements, which create the tables, and
  * after the other data-migration helpers, which set Channel values that it copies (such as
  * `trackInventory`).
- * Vendure v4 refuses to start while a Channel's rows are missing or differ from it. The helper
- * can be run again: it only writes what differs.
+ *
+ * Vendure v4 refuses to start until it has run. After that, Vendure writes any rows which are
+ * missing or differ from their Channel on startup, and logs a warning. The helper can be run
+ * again: it only writes what differs.
  *
  * @example
  * ```ts
@@ -74,9 +77,18 @@ export async function migrateChannelsToStores(
 
 /**
  * Checks that every Channel has its Store, Market and SalesChannel, with the Channel's values.
- * With `synchronize` there is no migration to call the helper from, so the rows are written here
- * instead. Otherwise any difference is an error, which names the helper to call. Orphaned rows
- * are only logged.
+ *
+ * - If no Store exists yet, the helper has never run. Without `synchronize` that is an error,
+ *   which names the helper to call. With `synchronize` there is no migration to call it from, so
+ *   the rows are written here instead.
+ * - Missing or different rows of individual Channels are written, and logged as a warning which
+ *   lists the Channels. They are expected during a rolling deployment, where v3 servers still
+ *   write Channels, and when code writes a Channel without the ChannelService.
+ * - Rows without a Channel are only logged.
+ *
+ * The rows are written in one transaction. The server and the worker may start at the same time
+ * and both write the same rows: the one which loses gets a unique violation or a write conflict,
+ * re-checks, and writes again only if the other has not written everything.
  *
  * @internal
  */
@@ -84,7 +96,8 @@ export async function ensureStoreMirrorInSync(
     queryRunner: QueryRunner,
     options: { synchronize: boolean; warn: (message: string) => void },
 ): Promise<void> {
-    const drift = await findStoreMirrorDrift(queryRunner.manager);
+    const manager = queryRunner.manager;
+    const drift = await findStoreMirrorDrift(manager);
     const orphaned = drift.filter(d => d.kind === 'orphaned');
     const outOfSync = drift.filter(d => d.kind !== 'orphaned');
     if (orphaned.length) {
@@ -95,14 +108,52 @@ export async function ensureStoreMirrorInSync(
     if (!outOfSync.length) {
         return;
     }
-    if (options.synchronize) {
-        await writeStoreMirror(queryRunner.manager);
-        return;
+    if ((await isStoreMirrorEmpty(manager)) && !options.synchronize) {
+        throw new Error(
+            'No Stores, Markets or SalesChannels have been written for the Channels yet. Call ' +
+                'migrateChannelsToStores() from a migration. See ' +
+                'https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/database-migration#stores-markets-and-saleschannels',
+        );
     }
-    throw new Error(
-        'The Stores, Markets and SalesChannels do not match the Channels:\n' +
-            formatStoreMirrorDrift(outOfSync) +
-            '\nCall migrateChannelsToStores() from a migration. See ' +
-            'https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/database-migration',
+    const channelIds = unique(outOfSync.map(d => String(d.id)));
+    const write = () =>
+        queryRunner.connection.transaction(transactionManager => writeStoreMirror(transactionManager));
+    try {
+        await write();
+    } catch (e) {
+        if (!isWriteConflict(e)) {
+            throw e;
+        }
+        // Another process wrote the same rows first. Its rows are committed now, so writing again
+        // only fills in what it did not write, if anything.
+        const remaining = (await findStoreMirrorDrift(manager)).filter(d => d.kind !== 'orphaned');
+        if (remaining.length) {
+            await write();
+        }
+    }
+    options.warn(
+        `Wrote the Store, Market or SalesChannel of Channel(s) ${channelIds.join(', ')}, which were ` +
+            `missing or differed from the Channel:\n${formatStoreMirrorDrift(outOfSync)}`,
+    );
+}
+
+function unique<T>(values: T[]): T[] {
+    return Array.from(new Set(values));
+}
+
+/**
+ * The errors with which a database rejects a transaction which raced another one writing the same
+ * rows: a unique violation (Postgres, MySQL and MariaDB, SQLite), a deadlock (Postgres, MySQL and
+ * MariaDB), and MariaDB's "Record has changed since last read" under snapshot isolation.
+ */
+function isWriteConflict(e: unknown): boolean {
+    const error = e as { message?: string; driverError?: unknown };
+    const driverError = (error?.driverError ?? error) as { code?: string; errno?: number };
+    return (
+        ['23505', '40P01', '40001', 'ER_DUP_ENTRY', 'ER_LOCK_DEADLOCK', 'ER_CHECKREAD'].includes(
+            driverError?.code ?? '',
+        ) ||
+        [1062, 1213, 1020].includes(driverError?.errno ?? 0) ||
+        /UNIQUE constraint failed|duplicate key/i.test(error?.message ?? '')
     );
 }
