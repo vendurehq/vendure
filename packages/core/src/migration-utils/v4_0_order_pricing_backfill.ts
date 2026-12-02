@@ -63,7 +63,7 @@ export interface OrderPricingBackfillOptions {
      * database. It rescaled the item promotions of lines that were partly cancelled before 3.8;
      * when it didn't run, the backfill rescales them as it would have. Such a line looks the same
      * either way, so when the database has one, the backfill stops unless this is set, to `true`
-     * or `false`.
+     * or `false`. On a database that never ran 3.8, it is taken as `false`.
      */
     v38RescaleRan?: boolean;
     /**
@@ -672,14 +672,15 @@ async function assertRescaleRan(qr: QueryRunner, t: BackfillTables, options: Run
     }
     const l = (p: string) => `ol.${t.col(t.line, p)}`;
     const h = (p: string) => `h.${t.col(t.history, p)}`;
-    // `pricingUpdatedAt` is set by the first pricing run on 3.8 or later, so the earliest one
-    // tells when the shop moved to 3.8. Without it, every cancellation counts.
-    const hasPricingUpdatedAt = await t.hasColumn(t.order, 'pricingUpdatedAt');
-    const [cutoff] = hasPricingUpdatedAt
-        ? await qr.query(
-              `SELECT MIN(${t.col(t.order, 'pricingUpdatedAt')}) AS ${t.esc('cutoff')} FROM ${t.table(t.order)}`,
-          )
-        : [{ cutoff: null }];
+    // `pricingUpdatedAt` came with v3.8, and the first pricing run on 3.8 or later sets it, so the
+    // earliest one tells when the shop moved to 3.8. Without the column, the shop never ran 3.8,
+    // so the migration didn't run either, and the backfill replays it.
+    if (!(await t.hasColumn(t.order, 'pricingUpdatedAt'))) {
+        return;
+    }
+    const [cutoff] = await qr.query(
+        `SELECT MIN(${t.col(t.order, 'pricingUpdatedAt')}) AS ${t.esc('cutoff')} FROM ${t.table(t.order)}`,
+    );
     const params: unknown[] = [HistoryEntryType.ORDER_CANCELLATION];
     // The cutoff comes back from the database in its own format, so it binds as it is.
     const before =
@@ -1053,7 +1054,10 @@ export async function backfillOrderPricingSnapshot(
             `${result.importedOrders} imported (${result.importedShippingLines} shipping line(s) created), ` +
             `${d.rounding} "${V3_MIGRATION_ROUNDING}", ${d.difference} "${V3_MIGRATION_DIFFERENCE}" and ` +
             `${d.imported} "${IMPORTED_ORDER_DIFFERENCE}" surcharge(s), ` +
-            `${result.cancellationLinesCreated} CancellationLine row(s) created, ` +
+            `${result.cancellationLinesCreated} CancellationLine row(s) created ` +
+            `(${result.cancellationMismatches} mismatched, ${result.clampedCancellations} clamped, ` +
+            `${result.estimatedCancellations} estimated, ${result.unvaluedCancellations} unvalued), ` +
+            `${result.estimatedMigrationLines} line(s) with an estimated v3.8 migration, ` +
             `${result.violationOrders.length} order(s) with an invariant violation.`,
     );
     return result;
