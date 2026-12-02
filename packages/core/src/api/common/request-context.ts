@@ -652,9 +652,36 @@ export class RequestContext {
      * channel's `scope` too (see `ChannelService.getStoreMirror()`), so that the copy's Store,
      * Market and SalesChannel match it. Without one, the copy keeps the current scope if the
      * channel is the current one, and otherwise builds the scope from the channel's columns, as
-     * the constructor does (none in a global context).
+     * the constructor does (none in a global context). An empty `scope` gets the same fallback.
+     *
+     * Pass `{ keepCurrencyAndLanguage: true }` to keep this context's currency and language. This
+     * is the supported way for a plugin to re-scope a context to a seller's Channel, for example to
+     * create a seller's order from an aggregate order, which must keep the buyer's currency and
+     * language. The copy's `market.currencyCode` is then the seller Market's, and may differ from
+     * the copy's `currencyCode`.
+     *
+     * @example
+     * ```ts
+     * const sellerChannel = await channelService.getChannelFromToken(ctx, sellerChannelToken);
+     * const sellerCtx = ctx.copy(
+     *     sellerChannel,
+     *     await channelService.getStoreMirror(ctx, sellerChannel.id),
+     *     { keepCurrencyAndLanguage: true },
+     * );
+     * ```
      */
-    copy(channel?: Channel, scope?: RequestContextScope): RequestContext {
+    copy(
+        channel?: Channel,
+        scope?: RequestContextScope,
+        options?: {
+            /**
+             * @description
+             * Keeps the currency and language of this context, rather than switching them to the
+             * defaults of the channel. Since 4.0.0.
+             */
+            keepCurrencyAndLanguage?: boolean;
+        },
+    ): RequestContext {
         if (!channel) {
             return Object.assign(Object.create(Object.getPrototypeOf(this)), this);
         }
@@ -667,8 +694,16 @@ export class RequestContext {
             _store: newScope.store,
             _market: newScope.market,
             _salesChannel: newScope.salesChannel,
-            _languageCode: RequestContext.defaultLanguageCode(channel, newScope.store, this._isGlobal),
-            _currencyCode: channel.defaultCurrencyCode,
+            ...(options?.keepCurrencyAndLanguage
+                ? {}
+                : {
+                      _languageCode: RequestContext.defaultLanguageCode(
+                          channel,
+                          newScope.store,
+                          this._isGlobal,
+                      ),
+                      _currencyCode: channel.defaultCurrencyCode,
+                  }),
         });
     }
 

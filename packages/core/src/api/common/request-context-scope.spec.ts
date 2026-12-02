@@ -379,6 +379,61 @@ describe('RequestContext scope', () => {
             expect(copy.languageCode).toBe(LanguageCode.de);
         });
 
+        describe('keepCurrencyAndLanguage', () => {
+            function buyerCtx() {
+                return createCtx({
+                    channel: channel('1', LanguageCode.en),
+                    ...mirror('1', LanguageCode.en),
+                    languageCode: LanguageCode.ja,
+                    currencyCode: CurrencyCode.JPY,
+                });
+            }
+
+            it('re-scopes to the Channel and its scope but keeps the currency and language', () => {
+                const sellerChannel = channel('2', LanguageCode.de);
+                const copy = buyerCtx().copy(sellerChannel, mirror('2', LanguageCode.de), {
+                    keepCurrencyAndLanguage: true,
+                });
+                expect(copy.channelId).toBe('2');
+                expect(copy.storeId).toBe('2');
+                expect(copy.marketId).toBe('2');
+                expect(copy.salesChannelId).toBe('2');
+                expect(copy.currencyCode).toBe(CurrencyCode.JPY);
+                expect(copy.languageCode).toBe(LanguageCode.ja);
+            });
+
+            it('builds the scope from the Channel when the scope is empty', () => {
+                const copy = buyerCtx().copy(channel('2'), {}, { keepCurrencyAndLanguage: true });
+                expect(copy.storeId).toBe('2');
+                expect(copy.marketId).toBe('2');
+                expect(copy.currencyCode).toBe(CurrencyCode.JPY);
+            });
+
+            it('builds the scope from the Channel when the scope is missing', () => {
+                const copy = buyerCtx().copy(channel('2'), undefined, { keepCurrencyAndLanguage: true });
+                expect(copy.storeId).toBe('2');
+                expect(copy.languageCode).toBe(LanguageCode.ja);
+            });
+
+            it('switches the currency and language without the option', () => {
+                const copy = buyerCtx().copy(channel('2', LanguageCode.de), mirror('2', LanguageCode.de));
+                expect(copy.currencyCode).toBe(CurrencyCode.EUR);
+                expect(copy.languageCode).toBe(LanguageCode.de);
+            });
+
+            it('leaves the original unchanged', () => {
+                const ctx = buyerCtx();
+                ctx.copy(channel('2'), mirror('2'), { keepCurrencyAndLanguage: true });
+                expect(ctx.storeId).toBe('1');
+                expect(ctx.channelId).toBe('1');
+            });
+        });
+
+        it('with an empty scope builds the scope from the Channel', () => {
+            const copy = createCtx(mirror('1')).copy(channel('2'), {});
+            expect(copy.storeId).toBe('2');
+        });
+
         it('of a global context with another Channel and no scope has no scope', () => {
             const ctx = createCtx({ isGlobal: true });
             const copy = ctx.copy(channel('2'));
