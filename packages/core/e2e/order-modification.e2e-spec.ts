@@ -70,6 +70,7 @@ import {
     updateChannelDocument,
     updateProductVariantsDocument,
     updatePromotionDocument,
+    updateTaxRateDocument,
 } from './graphql/shared-definitions';
 import {
     applyCouponCodeDocument,
@@ -1871,10 +1872,11 @@ describe('Order modification', () => {
             });
             orderWithModificationsGuard.assertSuccess(modifyOrder);
 
-            expect(modifyOrder.totalWithTax).toBe(
-                originalTotalWithTax - order.lines[0].proratedUnitPriceWithTax,
-            );
-            expect(modifyOrder.payments![0].refunds[0].total).toBe(order.lines[0].proratedUnitPriceWithTax);
+            // The $5 off is applied again to the modified Order, and the remaining unit gets all of
+            // it: a stored discount is a total for the line's current quantity. So the refund is the
+            // removed unit's undiscounted price.
+            expect(modifyOrder.totalWithTax).toBe(originalTotalWithTax - order.lines[0].unitPriceWithTax);
+            expect(modifyOrder.payments![0].refunds[0].total).toBe(order.lines[0].unitPriceWithTax);
             expect(modifyOrder.totalWithTax).toBe(getOrderPaymentsTotalWithRefunds(modifyOrder));
         });
 
@@ -2068,6 +2070,9 @@ describe('Order modification', () => {
                 .update({ shippingLineId: () => 'NULL' })
                 .whereInIds(order.lines.map(l => l.id))
                 .execute();
+            // The stored prices with the discount, which applies to the gross listPrice
+            const shippingWithTax = order.shippingWithTax - IMPORTED_SHIPPING_DISCOUNT;
+            const shipping = Math.round((order.shipping * shippingWithTax) / order.shippingWithTax);
             for (const shippingLine of order.shippingLines) {
                 await connection.getRepository(ShippingLine).update(shippingLine.id, {
                     shippingMethodId: null,
@@ -2079,13 +2084,15 @@ describe('Order modification', () => {
                             amount: -IMPORTED_SHIPPING_DISCOUNT,
                         },
                     ],
+                    discountedPrice: shipping,
+                    discountedPriceWithTax: shippingWithTax,
                 });
             }
-            // The stored shipping totals with the discount, which applies to the gross listPrice
-            const shippingWithTax = order.shippingWithTax - IMPORTED_SHIPPING_DISCOUNT;
             await connection.getRepository(Order).update(order.id, {
-                shipping: Math.round((order.shipping * shippingWithTax) / order.shippingWithTax),
+                shipping,
                 shippingWithTax,
+                total: order.total - (order.shipping - shipping),
+                totalWithTax: order.totalWithTax - IMPORTED_SHIPPING_DISCOUNT,
             });
             ({ order: before } = await adminClient.query(orderShippingDocument, { id: importedOrderId }));
         });
@@ -2114,6 +2121,80 @@ describe('Order modification', () => {
 
             const { order: after } = await adminClient.query(orderShippingDocument, { id: importedOrderId });
             expect(after).toEqual(before);
+        });
+    });
+
+    // Review of #6151, M3: a modification keeps the tax rates the order was paid with, unless
+    // recalculateTax is set
+    describe('tax rates of a placed order', () => {
+        const modifyOrderTaxRatesDocument = adminGraphql(`
+            mutation ModifyOrderTaxRates($input: ModifyOrderInput!) {
+                modifyOrder(input: $input) {
+                    __typename
+                    ... on Order {
+                        id
+                        lines {
+                            id
+                            taxRate
+                        }
+                    }
+                    ... on ErrorResult {
+                        errorCode
+                        message
+                    }
+                }
+            }
+        `);
+        const taxRatesDocument = adminGraphql(`
+            query TaxRatesForModification {
+                taxRates(options: { take: 100 }) {
+                    items {
+                        id
+                        name
+                        value
+                    }
+                }
+            }
+        `);
+        let placedOrderId: string;
+        let paidRate: number;
+
+        async function dryRunWithSurcharge(recalculateTax?: boolean) {
+            const { modifyOrder } = await adminClient.query(modifyOrderTaxRatesDocument, {
+                input: {
+                    dryRun: true,
+                    orderId: placedOrderId,
+                    surcharges: [{ description: 'fee', sku: 'FEE', price: 100, priceIncludesTax: true }],
+                    options: recalculateTax == null ? undefined : { recalculateTax },
+                },
+            });
+            if (modifyOrder.__typename !== 'Order') {
+                throw new Error(`modifyOrder failed: ${JSON.stringify(modifyOrder)}`);
+            }
+            return modifyOrder.lines.map(l => l.taxRate);
+        }
+
+        beforeAll(async () => {
+            const placed = await createOrderAndCheckout([{ productVariantId: 'T_1', quantity: 1 }]);
+            placedOrderId = placed.id;
+            await adminTransitionOrderToState(placedOrderId, 'Modifying');
+        });
+
+        it('keeps the paid rates after a rate change, and re-rates with recalculateTax', async () => {
+            const { taxRates } = await adminClient.query(taxRatesDocument);
+            const { order } = await adminClient.query(getOrderDocument, { id: placedOrderId });
+            const [paidTaxLine] = order!.lines[0].taxLines;
+            paidRate = paidTaxLine.taxRate;
+            const rate = taxRates.items.find(r => r.name === paidTaxLine.description)!;
+            expect(rate.value).toBe(paidRate);
+            await adminClient.query(updateTaxRateDocument, { input: { id: rate.id, value: paidRate + 5 } });
+            try {
+                expect(await dryRunWithSurcharge()).toEqual([paidRate]);
+                expect(await dryRunWithSurcharge(false)).toEqual([paidRate]);
+                expect(await dryRunWithSurcharge(true)).toEqual([paidRate + 5]);
+            } finally {
+                await adminClient.query(updateTaxRateDocument, { input: { id: rate.id, value: paidRate } });
+            }
         });
     });
 

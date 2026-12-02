@@ -153,6 +153,14 @@ export async function generateResolvers(
             },
         },
         Region: regionResolveType,
+        PriceAdjustment: {
+            __resolveType: priceAdjustmentResolveType,
+        },
+        // The Order stores the status in lowercase
+        OrderPricingStatus: {
+            ESTIMATE: 'estimate',
+            FINAL: 'final',
+        },
     };
 
     const customFieldResolvers = generateCustomFieldResolvers(
@@ -469,4 +477,11 @@ function isStructType(input: CustomFieldConfig): input is StructCustomFieldConfi
 
 function isTranslatable(input: unknown): input is Translatable {
     return typeof input === 'object' && input != null && input.hasOwnProperty('translations');
+}
+
+/**
+ * Resolves a PriceAdjustment: a Discount has an AdjustmentType, a Charge doesn't.
+ */
+export function priceAdjustmentResolveType(value: { type?: unknown }): 'Discount' | 'Charge' {
+    return value.type != null ? 'Discount' : 'Charge';
 }

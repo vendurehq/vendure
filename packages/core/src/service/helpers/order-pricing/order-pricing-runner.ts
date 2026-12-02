@@ -17,6 +17,7 @@ import {
     assembleOrderPriceSnapshot,
     OrderPriceSnapshot,
     OrderPricingValidationError,
+    storeOrderPriceSnapshot,
     validateOrderPriceSnapshot,
 } from './order-price-snapshot';
 import { createPricingWorkingCopy } from './order-pricing-working-copy';
@@ -32,9 +33,28 @@ export interface OrderPricingRun {
     workingCopy?: Order;
     changedLineIds: ID[];
     shippingSelectionChanged?: boolean;
+    /**
+     * `false` when the caller has set the list prices of the lines already.
+     */
+    priceLines?: boolean;
     reason: OrderPricingReason;
     options: OrderPricingOptions;
     promotions: Promotion[];
+}
+
+/**
+ * @description
+ * The run that prices an Order again after some of its units were cancelled: only the quantities
+ * changed, so the line prices, the promotions, the shipping and the paid tax rates are kept.
+ */
+export function cancellationPricingRun(): OrderPricingRun {
+    return {
+        changedLineIds: [],
+        priceLines: false,
+        reason: 'recalculation',
+        options: { freezePromotions: true, recalculateShipping: false },
+        promotions: [],
+    };
 }
 
 /**
@@ -56,9 +76,9 @@ export interface OrderPricingRunResult {
  * Within one request, an Order is priced once per fingerprint: a second run with the same inputs
  * returns a copy of the first result. A run with its own working copy is never cached.
  *
- * It doesn't store the snapshot.
+ * `priceOrder()` doesn't change the Order. `priceAndStore()` writes the result to it, for the
+ * caller to save.
  */
-// Nothing calls the runner yet: OSS-1819 switches the callers and stores the snapshot.
 @Injectable()
 export class OrderPricingRunner {
     constructor(private configService: ConfigService) {}
@@ -87,6 +107,7 @@ export class OrderPricingRunner {
             order: workingCopy,
             changedLineIds: run.changedLineIds,
             shippingSelectionChanged: run.shippingSelectionChanged,
+            priceLines: run.priceLines,
             reason: run.reason,
             options: run.options,
             promotions: run.promotions,
@@ -107,6 +128,22 @@ export class OrderPricingRunner {
         if (cache) {
             cache.set(cacheKey, copyRunResult(runResult));
         }
+        return runResult;
+    }
+
+    /**
+     * @description
+     * Prices the Order and writes the result to it and its parts: the inputs the steps changed
+     * (line prices, tax target, currency, chosen shipping) and the snapshot. The caller saves them.
+     */
+    async priceAndStore(
+        ctx: RequestContext,
+        order: Order,
+        run: OrderPricingRun,
+        strategy?: OrderPricingStrategy,
+    ): Promise<OrderPricingRunResult> {
+        const runResult = await this.priceOrder(ctx, order, run, strategy);
+        storeOrderPriceSnapshot(order, runResult.workingCopy, runResult.snapshot);
         return runResult;
     }
 }
@@ -160,7 +197,7 @@ export function orderPricingFingerprint(
     order: Order,
     run: Pick<
         OrderPricingRun,
-        'reason' | 'options' | 'changedLineIds' | 'shippingSelectionChanged' | 'promotions'
+        'reason' | 'options' | 'changedLineIds' | 'shippingSelectionChanged' | 'priceLines' | 'promotions'
     >,
 ): string {
     const adjustments = (items: Array<{ adjustmentSource: string; type: string; amount: number }> = []) =>
@@ -186,6 +223,9 @@ export function orderPricingFingerprint(
             l.customFields,
         ]),
         couponCodes: order.couponCodes ?? [],
+        // The run writes the applied Promotions to the Order, so an Order loaded without them
+        // must not share a cached run with one that has them
+        appliedPromotionIds: order.promotions ? order.promotions.map(p => id(p.id)) : null,
         shippingLines: (order.shippingLines ?? []).map(s => [
             id(s.id),
             id(s.shippingMethodId),
@@ -219,6 +259,7 @@ export function orderPricingFingerprint(
         options: run.options,
         changedLineIds: (run.changedLineIds ?? []).map(String),
         shippingSelectionChanged: run.shippingSelectionChanged ?? false,
+        priceLines: run.priceLines !== false,
         promotions: (run.promotions ?? []).map(p => [id(p.id), p.updatedAt?.valueOf() ?? null]),
     };
     return createHash('sha256').update(JSON.stringify(intent)).digest('hex');

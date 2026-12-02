@@ -1,12 +1,18 @@
 import { AdjustmentType } from '@vendure/common/lib/generated-types';
 import { describe, expect, it } from 'vitest';
 
+import { InternalServerError } from '../../../common/error/errors';
 import { largestRemainder, splitTax } from '../../../config/order/default-order-pricing-strategy';
 import { OrderLinePriceResult, OrderPriceResult } from '../../../config/order/order-pricing-strategy';
+import { OrderLine } from '../../../entity/order-line/order-line.entity';
+import { Order } from '../../../entity/order/order.entity';
+import { ShippingLine } from '../../../entity/shipping-line/shipping-line.entity';
+import { Surcharge } from '../../../entity/surcharge/surcharge.entity';
 
 import {
     assembleOrderPriceSnapshot,
     OrderPricingValidationError,
+    storeOrderPriceSnapshot,
     validateOrderPriceSnapshot,
 } from './order-price-snapshot';
 
@@ -199,5 +205,118 @@ describe('largestRemainder() and splitTax()', () => {
                 7,
             ).map(t => t.amount),
         ).toEqual([4, 3]);
+    });
+});
+
+describe('storeOrderPriceSnapshot()', () => {
+    function order(ids = true) {
+        return new Order({
+            id: ids ? 1 : undefined,
+            lines: [
+                new OrderLine({
+                    id: ids ? 1 : undefined,
+                    quantity: 2,
+                    listPrice: 1235,
+                    listPriceIncludesTax: false,
+                    adjustments: [],
+                    taxLines: [],
+                }),
+            ],
+            shippingLines: [
+                new ShippingLine({
+                    id: ids ? 1 : undefined,
+                    listPrice: 500,
+                    listPriceIncludesTax: false,
+                    adjustments: [],
+                    taxLines: [],
+                }),
+            ],
+            surcharges: [
+                new Surcharge({
+                    id: ids ? 1 : undefined,
+                    sku: 'FEE',
+                    description: 'fee',
+                    listPrice: 100,
+                    listPriceIncludesTax: false,
+                    taxLines: [],
+                }),
+            ],
+            promotions: [],
+        });
+    }
+    const snapshotOf = (r: OrderPriceResult) => assembleOrderPriceSnapshot(r);
+
+    it('stores the parts matched by ID', () => {
+        const o = order();
+        storeOrderPriceSnapshot(o, order(), snapshotOf(result()));
+        expect(o.lines[0].linePrice).toBe(2470);
+        expect(o.lines[0].adjustments.map(a => a.amount)).toEqual([-247]);
+        expect(o.shippingLines[0].priceWithTax).toBe(595);
+        expect(o.surcharges[0].priceWithTax).toBe(119);
+        expect(o.totalWithTax).toBe(2939 - 294 + 595 + 119);
+    });
+
+    it('matches the parts of a mock Order, which have no IDs, by position', () => {
+        const o = order(false);
+        const r = result({
+            lines: [line({ orderLineId: undefined })],
+            shippingLines: [
+                {
+                    shippingLineId: undefined,
+                    price: 500,
+                    priceWithTax: 595,
+                    discounts: [],
+                    taxLines: vat(95),
+                },
+            ],
+            surcharges: [{ ...result().surcharges[0], surchargeId: undefined }],
+        });
+        storeOrderPriceSnapshot(o, order(false), snapshotOf(r));
+        expect(o.lines[0].linePrice).toBe(2470);
+        expect(o.shippingLines[0].priceWithTax).toBe(595);
+        expect(o.surcharges[0].priceWithTax).toBe(119);
+    });
+
+    // Review of #6151, M2
+    it('keeps the adjustments of a fully cancelled line', () => {
+        const o = order();
+        const kept = {
+            adjustmentSource: 'PROMOTION:1',
+            type: AdjustmentType.PROMOTION,
+            description: '10% off',
+            amount: -247,
+            amountWithTax: -294,
+        };
+        o.lines[0].quantity = 0;
+        o.lines[0].adjustments = [kept];
+        const cancelled = line({
+            linePrice: 0,
+            linePriceWithTax: 0,
+            adjustments: [{ ...kept, amount: 0, amountWithTax: 0 }],
+            taxLines: vat(0),
+        });
+        storeOrderPriceSnapshot(o, order(), snapshotOf(result({ lines: [cancelled] })));
+        expect(o.lines[0].adjustments).toEqual([kept]);
+        expect(o.lines[0].linePrice).toBe(0);
+        expect(o.lines[0].discounts).toEqual([]);
+    });
+
+    // Review of #6151, M4
+    it('throws, writing nothing, on a part without an ID which the persisted Order lacks', () => {
+        const o = order();
+        const added = { ...result().surcharges[0], surchargeId: undefined, sku: 'ADDED', price: 300 };
+        const r = result({ surcharges: [...result().surcharges, added] });
+        expect(() => storeOrderPriceSnapshot(o, order(), snapshotOf(r))).toThrow(
+            'the pricing result has parts the Order lacks: Surcharge:ADDED',
+        );
+        expect(o.lines[0].linePrice).toBeUndefined();
+        expect(o.totalWithTax).toBeUndefined();
+    });
+
+    it('does not match a part without an ID to a saved part at its position', () => {
+        const o = order();
+        const r = result({ surcharges: [{ ...result().surcharges[0], surchargeId: undefined, price: 0 }] });
+        expect(() => storeOrderPriceSnapshot(o, order(), snapshotOf(r))).toThrow(InternalServerError);
+        expect(o.surcharges[0].price).toBeUndefined();
     });
 });

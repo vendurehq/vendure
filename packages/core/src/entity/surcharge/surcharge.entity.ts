@@ -4,7 +4,7 @@ import { summate } from '@vendure/common/lib/shared-utils';
 import { Column, Entity, Index, ManyToOne } from 'typeorm';
 
 import { Calculated } from '../../common/calculated-decorator';
-import { surchargePriceValues } from '../../common/order-pricing/price-arithmetic';
+import { SurchargeType } from '../../common/order-pricing/order-price-snapshot-types';
 import { roundMoney } from '../../common/round-money';
 import { VendureEntity } from '../base/base.entity';
 import { Money } from '../money.decorator';
@@ -55,15 +55,38 @@ export class Surcharge extends VendureEntity {
     @ManyToOne(type => OrderModification, orderModification => orderModification.surcharges)
     orderModification: OrderModification;
 
-    @Calculated()
-    get price(): number {
-        return surchargePriceValues(this).price;
-    }
+    /**
+     * @description
+     * What the Surcharge is for. `surcharge` is the default; an {@link OrderPricingStrategy} can
+     * use its own types, such as `rounding` or `fee`.
+     *
+     * @since 4.0.0
+     */
+    @Column({ type: 'varchar', default: 'surcharge' })
+    type: SurchargeType;
 
-    @Calculated()
-    get priceWithTax(): number {
-        return surchargePriceValues(this).priceWithTax;
-    }
+    /**
+     * @description
+     * Who added the Surcharge.
+     *
+     * @since 4.0.0
+     */
+    @Column({ type: 'varchar', nullable: true })
+    source: string | null;
+
+    /**
+     * @description
+     * The price of the Surcharge, excluding tax.
+     */
+    @Money({ default: 0 })
+    price: number;
+
+    /**
+     * @description
+     * The price of the Surcharge, including tax.
+     */
+    @Money({ default: 0 })
+    priceWithTax: number;
 
     /**
      * @description
@@ -78,6 +101,6 @@ export class Surcharge extends VendureEntity {
 
     @Calculated()
     get taxRate(): number {
-        return summate(this.taxLines, 'taxRate');
+        return summate(this.taxLines ?? [], 'taxRate');
     }
 }

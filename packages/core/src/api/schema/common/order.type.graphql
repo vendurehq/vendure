@@ -43,22 +43,35 @@ type Order implements Node {
     discounts which have been prorated (proportionally distributed) amongst the items of each OrderLine.
     To get a total of all OrderLines which does not account for prorated discounts, use the
     sum of `OrderLine.discountedLinePrice` values.
+
+    It does not include the Surcharges: see `surchargeTotal`.
     """
     subTotal: Money!
     "Same as subTotal, but inclusive of tax"
     subTotalWithTax: Money!
+    "The total of the Surcharges"
+    surchargeTotal: Money!
+    "Same as surchargeTotal, but inclusive of tax"
+    surchargeTotalWithTax: Money!
     currencyCode: CurrencyCode!
     shippingLines: [ShippingLine!]!
     shipping: Money!
     shippingWithTax: Money!
     """
-    Equal to subTotal plus shipping
+    Equal to subTotal plus surchargeTotal plus shipping
     """
     total: Money!
     """
-    The final payable amount. Equal to subTotalWithTax plus shippingWithTax
+    The final payable amount. Equal to subTotalWithTax plus surchargeTotalWithTax plus shippingWithTax
     """
     totalWithTax: Money!
+    "The charges on the OrderLines and ShippingLines, such as deposits or eco fees"
+    charges: [Charge!]!
+    """
+    `ESTIMATE` while the prices may still change, for example while an external price service is
+    unavailable, and `FINAL` once they are settled.
+    """
+    pricingStatus: OrderPricingStatus!
     """
     A summary of the taxes being applied to this Order
     """
@@ -79,6 +92,34 @@ type OrderTaxSummary {
     taxBase: Money!
     "The total tax being applied to the Order at this taxRate"
     taxTotal: Money!
+    "The tax code of an ERP or tax engine, if it sets one"
+    code: String
+}
+
+enum OrderPricingStatus {
+    ESTIMATE
+    FINAL
+}
+
+"Money added to or taken off a part of the Order. Discount and Charge implement it."
+interface PriceAdjustment {
+    adjustmentSource: String!
+    description: String!
+    amount: Money!
+    amountWithTax: Money!
+}
+
+"""
+A positive amount on an OrderLine or ShippingLine that is not part of its price, such as a
+deposit or an eco fee. It counts towards the prorated price of the line.
+"""
+type Charge implements PriceAdjustment {
+    adjustmentSource: String!
+    description: String!
+    amount: Money!
+    amountWithTax: Money!
+    "The tax of the charge, when it is taxed apart from its line"
+    taxLines: [TaxLine!]
 }
 
 type OrderAddress {
@@ -111,6 +152,7 @@ type ShippingLine {
     discountedPrice: Money!
     discountedPriceWithTax: Money!
     discounts: [Discount!]!
+    charges: [Charge!]!
     "The code of the chosen ShippingOption, as returned by the ShippingCalculator. Null when the calculator returns a single result without a code."
     shippingOptionCode: String
     "The name of the chosen ShippingOption, as returned by the ShippingCalculator the last time the ShippingLine was priced"
@@ -118,7 +160,7 @@ type ShippingLine {
     taxLines: [TaxLine!]!
 }
 
-type Discount {
+type Discount implements PriceAdjustment {
     adjustmentSource: String!
     type: AdjustmentType!
     description: String!
@@ -191,6 +233,7 @@ type OrderLine implements Node {
     "The total tax on this line"
     lineTax: Money!
     discounts: [Discount!]!
+    charges: [Charge!]!
     taxLines: [TaxLine!]!
     order: Order!
     fulfillmentLines: [FulfillmentLine!]
@@ -266,6 +309,8 @@ type Surcharge implements Node {
     updatedAt: DateTime!
     description: String!
     sku: String
+    "`surcharge` by default, or a type that an OrderPricingStrategy sets, such as `rounding` or `fee`"
+    type: String!
     taxLines: [TaxLine!]!
     price: Money!
     priceWithTax: Money!

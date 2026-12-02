@@ -140,19 +140,19 @@ describe('Country tax rates', () => {
         expect(await taxRateFor('CH')).toBe(22);
     });
 
-    it('editing a rate does not re-tax the lines an update did not touch', async () => {
+    it('editing a rate re-taxes every line of a cart', async () => {
         expect(await taxRateFor('DE')).toBe(19);
         const { taxRates } = await adminClient.query(getTaxRatesListDocument);
         const de = taxRates.items.find(r => r.name === 'DE')!;
         await adminClient.query(updateTaxRateDocument, { input: { id: de.id, value: 25 } });
         try {
-            // Adding a line recalculates the Order, but only the new line gets the new rate.
+            // Adding a line prices the cart again, and a cart takes the current rates on every line.
             await shopClient.query(addItemToOrderDocument, {
                 productVariantId: secondVariantId,
                 quantity: 1,
             });
             const { activeOrder } = await shopClient.query(getActiveOrderWithPriceDataDocument);
-            expect(activeOrder!.lines.map(l => l.taxRate).sort((a, b) => a - b)).toEqual([19, 25]);
+            expect(activeOrder!.lines.map(l => l.taxRate).sort((a, b) => a - b)).toEqual([25, 25]);
         } finally {
             await adminClient.query(updateTaxRateDocument, { input: { id: de.id, value: 19 } });
         }

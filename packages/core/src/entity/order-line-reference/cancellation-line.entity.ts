@@ -1,6 +1,8 @@
+import { Adjustment } from '@vendure/common/lib/generated-types';
 import { DeepPartial } from '@vendure/common/lib/shared-types';
-import { ChildEntity } from 'typeorm';
+import { ChildEntity, Column } from 'typeorm';
 
+import { PricedCharge, SnapshotTaxLine } from '../../common/order-pricing/order-price-snapshot-types';
 import { Money } from '../money.decorator';
 
 import { OrderLineReference } from './order-line-reference.entity';
@@ -28,4 +30,49 @@ export class CancellationLine extends OrderLineReference {
 
     @Money({ nullable: true })
     priceWithTax: number;
+
+    /**
+     * @description
+     * The net value of the cancelled units, including their discounts and charges.
+     *
+     * @since 4.0.0
+     */
+    @Money({ nullable: true })
+    linePrice: number | null;
+
+    /**
+     * @description
+     * The gross value of the cancelled units, including their discounts and charges.
+     *
+     * @since 4.0.0
+     */
+    @Money({ nullable: true })
+    linePriceWithTax: number | null;
+
+    /**
+     * @description
+     * The share of the line's adjustments that the cancelled units took with them.
+     *
+     * @since 4.0.0
+     */
+    @Column('simple-json', { nullable: true })
+    adjustments: Adjustment[] | null;
+
+    /**
+     * @description
+     * The share of the line's charges that the cancelled units took with them.
+     *
+     * @since 4.0.0
+     */
+    @Column('simple-json', { nullable: true })
+    charges: PricedCharge[] | null;
+
+    /**
+     * @description
+     * The tax of the cancelled units.
+     *
+     * @since 4.0.0
+     */
+    @Column('simple-json', { nullable: true })
+    taxLines: SnapshotTaxLine[] | null;
 }

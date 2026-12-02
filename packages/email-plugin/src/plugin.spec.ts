@@ -237,7 +237,7 @@ describe('EmailPlugin', () => {
                 .setFrom('"test from" <noreply@test.com>')
                 .setRecipient(() => 'test@test.com')
                 .setSubject('Hello')
-                .setTemplateVars(event => ({ order: new Order({ subTotal: 123 }) }));
+                .setTemplateVars(event => ({ order: new Order({ subTotal: 123, total: 123 }) }));
 
             await initPluginWithHandlers([handler]);
 
@@ -885,6 +885,25 @@ describe('EmailPlugin', () => {
             await pause();
 
             expect(onSend.mock.calls[0][0].subject).toBe(`Order confirmation for #${order.code as string}`);
+        });
+
+        // Review of #6151, L2: the sub-total no longer includes the surcharges
+        it('lists the surcharges between the sub-total and the total', async () => {
+            const orderWithSurcharge = {
+                ...order,
+                currencyCode: 'USD',
+                subTotalWithTax: 1000,
+                totalWithTax: 1250,
+                shippingLines: [],
+                surcharges: [{ description: 'Card fee', priceWithTax: 250 }],
+            };
+            await eventBus.publish(
+                new OrderStateTransitionEvent('ArrangingPayment', 'PaymentSettled', ctx, orderWithSurcharge),
+            );
+            await pause();
+
+            const body: string = onSend.mock.calls[0][0].body;
+            expect(body).toMatch(/Sub-total:[\s\S]*Card fee:[\s\S]*\$2\.50[\s\S]*Total:/);
         });
 
         it('supports BCC address', async () => {

@@ -1,8 +1,8 @@
 /* eslint-disable no-console */
 /**
- * The cost of a pricing run, v3 (`OrderCalculator.applyPriceAdjustments`) against v4 (the
- * `OrderPricingRunner` with `DefaultOrderPricingStrategy`: working copy, six steps, snapshot and
- * invariant checks), on the same order. The baseline for OSS-1838.
+ * The cost of a pricing run of the `OrderPricingRunner` with `DefaultOrderPricingStrategy`
+ * (working copy, six steps, snapshot and invariant checks), on its own (`priceOrder`) and with the
+ * snapshot written to the order (`priceAndStore`). The baseline for OSS-1838.
  *
  * Each order has an item and an order promotion, 2 shipping lines and a surcharge, with mocked
  * services. It runs under core's `bench` target, not `test`:
@@ -136,14 +136,14 @@ function createBenchOrder(ctx: RequestContext, lineCount: number): Order {
     return order;
 }
 
-describe('order pricing run: v3 against v4', () => {
-    let orderCalculator: OrderCalculator;
+describe('order pricing run', () => {
     let runner: OrderPricingRunner;
 
     beforeAll(async () => {
         await ensureConfigLoaded();
         const module = await Test.createTestingModule({
             providers: [
+                // The default strategy reads the tax target helpers from it.
                 OrderCalculator,
                 OrderPricingRunner,
                 RequestContextCacheService,
@@ -168,7 +168,6 @@ describe('order pricing run: v3 against v4', () => {
                 { provide: ZoneService, useValue: { getAllWithMembers: () => [] } },
             ],
         }).compile();
-        orderCalculator = module.get(OrderCalculator);
         runner = module.get(OrderPricingRunner);
         const config = module.get<ConfigService, MockConfigService>(ConfigService);
         config.taxOptions = {
@@ -185,32 +184,29 @@ describe('order pricing run: v3 against v4', () => {
         const promotions = createPromotions();
         const results: Record<string, unknown> = {};
         for (const size of SIZES) {
-            // No request, so the runner's request cache is off and every v4 run prices.
+            // No request, so the runner's request cache is off and every run prices.
             const ctx = createRequestContext({ pricesIncludeTax: false });
             const order = createBenchOrder(ctx, size);
+            const run = { changedLineIds: [], reason: 'cart' as const, options: {}, promotions };
             // Warm up, and leave the order priced, with adjustments and tax lines, as a stored order is.
             for (let i = 0; i < 20; i++) {
-                await orderCalculator.applyPriceAdjustments(ctx, order, promotions);
+                await runner.priceAndStore(ctx, order, run);
             }
-            const run = { changedLineIds: [], reason: 'cart' as const, options: {}, promotions };
-            for (let i = 0; i < 20; i++) {
-                await runner.priceOrder(ctx, order, run);
-            }
-            const v3: number[] = [];
-            const v4: number[] = [];
+            const price: number[] = [];
+            const priceAndStore: number[] = [];
             for (let i = 0; i < ITERATIONS; i++) {
                 let start = performance.now();
-                await orderCalculator.applyPriceAdjustments(ctx, order, promotions);
-                v3.push(performance.now() - start);
-                start = performance.now();
                 const { snapshot } = await runner.priceOrder(ctx, order, run);
-                v4.push(performance.now() - start);
+                price.push(performance.now() - start);
+                start = performance.now();
+                await runner.priceAndStore(ctx, order, run);
+                priceAndStore.push(performance.now() - start);
                 if (i === 0) {
-                    // The default pipeline gives v3's numbers.
+                    // Pricing the stored order again gives its stored numbers.
                     expect(snapshot.totalWithTax).toBe(order.totalWithTax);
                 }
             }
-            results[`${size} lines`] = { v3: stats(v3), v4: stats(v4) };
+            results[`${size} lines`] = { priceOrder: stats(price), priceAndStore: stats(priceAndStore) };
         }
         if (process.env.BENCH_OUT) {
             writeFileSync(process.env.BENCH_OUT, JSON.stringify(results, null, 2));

@@ -1,11 +1,5 @@
 import { CurrencyCode, LanguageCode, OrderType } from '@vendure/common/lib/generated-types';
-import {
-    ChannelService,
-    mergeConfig,
-    Order,
-    RequestContext,
-    TransactionalConnection,
-} from '@vendure/core';
+import { ChannelService, mergeConfig, Order, RequestContext, TransactionalConnection } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -50,7 +44,8 @@ describe('Dashboard order metrics', () => {
             .save([
                 createOrder('metrics-1', channel, new Date(2026, 6, 15, 12), 1000, 200),
                 createOrder('metrics-2', channel, new Date(2026, 6, 15, 14), 3000, 0),
-                createOrder('metrics-3', channel, new Date(2026, 6, 16, 12), 500, 100),
+                // With a surcharge, which counts towards the order total
+                createOrder('metrics-3', channel, new Date(2026, 6, 16, 12), 500, 100, 50),
             ]);
     }, TEST_SETUP_TIMEOUT_MS);
 
@@ -78,15 +73,15 @@ describe('Dashboard order metrics', () => {
         expect(result.find(metric => metric.type === DashboardMetricType.OrderTotal)?.entries).toEqual([
             expect.objectContaining({ value: 0 }),
             expect.objectContaining({ value: 4200 }),
-            expect.objectContaining({ value: 600 }),
+            expect.objectContaining({ value: 650 }),
         ]);
-        expect(
-            result.find(metric => metric.type === DashboardMetricType.AverageOrderValue)?.entries,
-        ).toEqual([
-            expect.objectContaining({ value: 0 }),
-            expect.objectContaining({ value: 2100 }),
-            expect.objectContaining({ value: 600 }),
-        ]);
+        expect(result.find(metric => metric.type === DashboardMetricType.AverageOrderValue)?.entries).toEqual(
+            [
+                expect.objectContaining({ value: 0 }),
+                expect.objectContaining({ value: 2100 }),
+                expect.objectContaining({ value: 650 }),
+            ],
+        );
     });
 });
 
@@ -96,6 +91,7 @@ function createOrder(
     orderPlacedAt: Date,
     subTotalWithTax: number,
     shippingWithTax: number,
+    surchargeWithTax = 0,
 ): Order {
     return new Order({
         active: false,
@@ -112,6 +108,10 @@ function createOrder(
         state: 'PaymentSettled',
         subTotal: subTotalWithTax,
         subTotalWithTax,
+        surchargeTotal: surchargeWithTax,
+        surchargeTotalWithTax: surchargeWithTax,
+        total: subTotalWithTax + shippingWithTax + surchargeWithTax,
+        totalWithTax: subTotalWithTax + shippingWithTax + surchargeWithTax,
         type: OrderType.Regular,
     });
 }
