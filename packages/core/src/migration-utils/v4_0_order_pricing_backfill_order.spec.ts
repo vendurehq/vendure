@@ -65,12 +65,15 @@ function surcharge(input: Partial<V3SurchargeRow> = {}): V3SurchargeRow {
 }
 
 /** The order as v3 stored it: its totals come from the v3 getters, as v3 wrote them. */
-function v3Order(parts: Omit<V3OrderRows, 'order'>): V3OrderRows {
+function v3Order(
+    parts: Omit<V3OrderRows, 'order' | 'cancellationLines'> & Partial<Pick<V3OrderRows, 'cancellationLines'>>,
+): V3OrderRows {
     const lines = parts.lines.map(l => new V3OrderLine(l));
     const shipping = parts.shippingLines.map(s => new V3ShippingLine(s));
     const surcharges = parts.surcharges.map(s => new V3Surcharge(s));
     const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
     return {
+        cancellationLines: [],
         ...parts,
         order: {
             id: nextId++,
@@ -83,7 +86,7 @@ function v3Order(parts: Omit<V3OrderRows, 'order'>): V3OrderRows {
     };
 }
 
-const fixtures: Record<string, () => Omit<V3OrderRows, 'order'>> = {
+const fixtures: Record<string, () => Omit<V3OrderRows, 'order' | 'cancellationLines'>> = {
     'net-priced line': () => ({ lines: [line()], shippingLines: [shippingLine()], surcharges: [] }),
     'gross-priced line with an odd price': () => ({
         lines: [line({ listPrice: 1999, initialListPrice: 1999, listPriceIncludesTax: true, quantity: 3 })],
@@ -278,17 +281,137 @@ describe('backfillV3Order()', () => {
         });
     });
 
-    it('writes every snapshot column of the order, its lines, shipping lines and surcharges', () => {
-        const values = v4ColumnValues(backfillV3Order(v3Order(fixtures['surcharges, net and gross']())));
+    it('writes every snapshot column of the order, its lines, shipping lines, surcharges and cancellations', () => {
+        const parts = fixtures['surcharges, net and gross']();
+        parts.lines[0].quantity = 1;
+        const values = v4ColumnValues(backfillV3Order(v3Order(parts)));
         const written: Record<string, string[]> = {
             Order: Object.keys(values.order),
             OrderLine: Object.keys(values.lines[0]),
             ShippingLine: Object.keys(values.shippingLines[0]),
             Surcharge: Object.keys(values.surcharges[0]),
+            CancellationLine: Object.keys(values.cancellationLines[0]),
         };
         const missing = V4_ORDER_PRICING_SNAPSHOT_COLUMNS.filter(
-            c => written[c.entity] && !written[c.entity].includes(c.name),
+            c => !written[c.entity]?.includes(c.name),
         ).map(c => `${c.entity}.${c.name}`);
         expect(missing).toEqual([]);
+    });
+});
+
+describe('backfillV3Order() cancellations', () => {
+    beforeAll(async () => {
+        await ensureConfigLoaded();
+    });
+
+    /**
+     * A line placed with 3 units, an item promotion of -300 and an order promotion share of -301,
+     * then partly cancelled to `quantity` before v3.9: the 3.8 rescale left the item promotion as
+     * the total for the remaining units, and the order promotion share stayed on the placed basis.
+     */
+    function cancelledLine(quantity: number, input: Partial<V3OrderLineRow> = {}) {
+        const placedAdjustments = [
+            adj(AdjustmentType.PROMOTION, -300),
+            adj(AdjustmentType.DISTRIBUTED_ORDER_PROMOTION, -301),
+        ];
+        const placed = line({
+            quantity: 3,
+            orderPlacedQuantity: 3,
+            adjustments: placedAdjustments,
+            ...input,
+        });
+        const paid = new V3OrderLine(placed).proratedLinePriceWithTax;
+        const row = {
+            ...placed,
+            quantity,
+            adjustments:
+                quantity > 0
+                    ? [adj(AdjustmentType.PROMOTION, (-300 * quantity) / 3), placedAdjustments[1]]
+                    : placedAdjustments,
+        };
+        return { row, paid };
+    }
+
+    function refundable(rows: V3OrderRows) {
+        const result = backfillV3Order(rows);
+        const cancelled = result.cancellationLines.reduce((total, c) => total + c.priceWithTax, 0);
+        return { result, total: cancelled + result.snapshot.lines[0].proratedLinePriceWithTax };
+    }
+
+    it('creates a row for units cancelled before v3.9, worth what was paid for them', () => {
+        const { row, paid } = cancelledLine(1);
+        const { result, total } = refundable(v3Order({ lines: [row], shippingLines: [], surcharges: [] }));
+        expect(result.cancellationLines).toHaveLength(1);
+        expect(result.cancellationLines[0]).toMatchObject({ orderLineId: row.id, quantity: 2 });
+        expect(result.cancellationLines[0].id).toBeUndefined();
+        expect(total).toBe(paid);
+    });
+
+    it('gives a fully cancelled line one row with its whole value', () => {
+        const { row, paid } = cancelledLine(0);
+        const { result } = refundable(v3Order({ lines: [row], shippingLines: [], surcharges: [] }));
+        expect(result.cancellationLines).toHaveLength(1);
+        expect(result.cancellationLines[0].quantity).toBe(3);
+        expect(result.cancellationLines[0].priceWithTax).toBe(paid);
+    });
+
+    it('gives each row parts that add up to its value', () => {
+        const { row } = cancelledLine(1, {
+            listPriceIncludesTax: true,
+            listPrice: 1999,
+            taxLines: [vat(7), vat(12)],
+        });
+        const [c] = backfillV3Order(
+            v3Order({ lines: [row], shippingLines: [], surcharges: [] }),
+        ).cancellationLines;
+        const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+        expect(c.linePrice + sum(c.adjustments.map(a => a.amount))).toBe(c.price);
+        expect(c.linePriceWithTax + sum(c.adjustments.map(a => a.amountWithTax))).toBe(c.priceWithTax);
+        expect(sum(c.taxLines.map(t => t.amount))).toBe(c.priceWithTax - c.price);
+        expect(c.charges).toEqual([]);
+    });
+
+    it('converts v3.9 rows, and puts older cancelled units in a new row before them', () => {
+        const { row, paid } = cancelledLine(1);
+        const rows = v3Order({ lines: [row], shippingLines: [], surcharges: [] });
+        const exact = backfillV3Order(rows).cancellationLines[0];
+        rows.cancellationLines = [
+            { id: 70, orderLineId: row.id, quantity: 1, price: null, priceWithTax: null },
+        ];
+        const { result, total } = refundable(rows);
+        expect(result.cancellationLines.map(c => [c.id, c.quantity])).toEqual([
+            [undefined, 1],
+            [70, 1],
+        ]);
+        expect(result.cancellationLines[0].priceWithTax + result.cancellationLines[1].priceWithTax).toBe(
+            exact.priceWithTax,
+        );
+        expect(total).toBe(paid);
+        expect(result.cancellationMismatches).toBe(0);
+    });
+
+    it('counts v3.9 rows whose stored value differs from the value of their units', () => {
+        const { row } = cancelledLine(1);
+        const rows = v3Order({ lines: [row], shippingLines: [], surcharges: [] });
+        const exact = backfillV3Order(rows).cancellationLines[0];
+        rows.cancellationLines = [
+            {
+                id: 71,
+                orderLineId: row.id,
+                quantity: 2,
+                price: exact.price,
+                priceWithTax: exact.priceWithTax,
+            },
+        ];
+        expect(backfillV3Order(rows).cancellationMismatches).toBe(0);
+        rows.cancellationLines[0].priceWithTax = exact.priceWithTax + 1;
+        const result = backfillV3Order(rows);
+        expect(result.cancellationMismatches).toBe(1);
+        expect(result.cancellationLines[0]).toMatchObject({ id: 71, priceWithTax: exact.priceWithTax });
+    });
+
+    it('gives a line with no cancelled units no row', () => {
+        const rows = v3Order(fixtures['net-priced line']());
+        expect(backfillV3Order(rows).cancellationLines).toEqual([]);
     });
 });
