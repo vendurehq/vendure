@@ -7,7 +7,7 @@ import { QueryRunner } from 'typeorm';
 
 import { getDataSource } from '../connection/get-data-source';
 
-import { escTable } from './v4_0_role_assignments';
+import { escTable, qualifiedTableName } from './v4_0_role_assignments';
 import { findCatalogAssignmentTable } from './v4_0_stores_catalog';
 
 /**
@@ -46,7 +46,10 @@ import { findCatalogAssignmentTable } from './v4_0_stores_catalog';
  * @docsCategory migration
  */
 export async function migrateProductOptionGroupData(queryRunner: QueryRunner): Promise<void> {
-    const hasProductId = await queryRunner.hasColumn('product_option_group', 'productId');
+    const hasProductId = await queryRunner.hasColumn(
+        qualifiedTableName(queryRunner, 'product_option_group'),
+        'productId',
+    );
     if (!hasProductId) {
         console.log(
             'The productId column on product_option_group does not exist. ' +
@@ -56,6 +59,8 @@ export async function migrateProductOptionGroupData(queryRunner: QueryRunner): P
     }
 
     const esc = (name: string) => getDataSource(queryRunner).driver.escape(name);
+    // Tables with the entityPrefix and, on Postgres, the schema of the connection options
+    const tbl = (name: string) => escTable(queryRunner, qualifiedTableName(queryRunner, name));
     // The v3 product_channels_channel table, or its v4 replacement keyed by Store, where each Store
     // has the id of its Channel
     const productAssignments = await findCatalogAssignmentTable(queryRunner, 'product');
@@ -64,54 +69,54 @@ export async function migrateProductOptionGroupData(queryRunner: QueryRunner): P
 
     // 1. Populate Product <-> ProductOptionGroup join table from existing FK
     await queryRunner.query(
-        `INSERT INTO ${esc('product_option_groups_product_option_group')} (${esc('productId')}, ${esc('productOptionGroupId')})
-         SELECT ${esc('productId')}, ${esc('id')} FROM ${esc('product_option_group')} pog
+        `INSERT INTO ${tbl('product_option_groups_product_option_group')} (${esc('productId')}, ${esc('productOptionGroupId')})
+         SELECT ${esc('productId')}, ${esc('id')} FROM ${tbl('product_option_group')} pog
          WHERE pog.${esc('productId')} IS NOT NULL
          AND NOT EXISTS (
-             SELECT 1 FROM ${esc('product_option_groups_product_option_group')} j
+             SELECT 1 FROM ${tbl('product_option_groups_product_option_group')} j
              WHERE j.${esc('productId')} = pog.${esc('productId')} AND j.${esc('productOptionGroupId')} = pog.${esc('id')}
          )`,
     );
 
     // 2. Populate ProductOptionGroup channel assignments (inherit from parent product's channels)
     await queryRunner.query(
-        `INSERT INTO ${esc('product_option_group_channels_channel')} (${esc('productOptionGroupId')}, ${esc('channelId')})
+        `INSERT INTO ${tbl('product_option_group_channels_channel')} (${esc('productOptionGroupId')}, ${esc('channelId')})
          SELECT DISTINCT pog.${esc('id')}, pc.${productChannelId}
-         FROM ${esc('product_option_group')} pog
+         FROM ${tbl('product_option_group')} pog
          INNER JOIN ${productChannels} pc ON pc.${esc('productId')} = pog.${esc('productId')}
          WHERE pog.${esc('productId')} IS NOT NULL
          AND NOT EXISTS (
-             SELECT 1 FROM ${esc('product_option_group_channels_channel')} j
+             SELECT 1 FROM ${tbl('product_option_group_channels_channel')} j
              WHERE j.${esc('productOptionGroupId')} = pog.${esc('id')} AND j.${esc('channelId')} = pc.${productChannelId}
          )`,
     );
 
     // 3. Populate ProductOption channel assignments (inherit from parent group's channels)
     await queryRunner.query(
-        `INSERT INTO ${esc('product_option_channels_channel')} (${esc('productOptionId')}, ${esc('channelId')})
+        `INSERT INTO ${tbl('product_option_channels_channel')} (${esc('productOptionId')}, ${esc('channelId')})
          SELECT DISTINCT po.${esc('id')}, pogc.${esc('channelId')}
-         FROM ${esc('product_option')} po
-         INNER JOIN ${esc('product_option_group_channels_channel')} pogc ON pogc.${esc('productOptionGroupId')} = po.${esc('groupId')}
+         FROM ${tbl('product_option')} po
+         INNER JOIN ${tbl('product_option_group_channels_channel')} pogc ON pogc.${esc('productOptionGroupId')} = po.${esc('groupId')}
          WHERE NOT EXISTS (
-             SELECT 1 FROM ${esc('product_option_channels_channel')} j
+             SELECT 1 FROM ${tbl('product_option_channels_channel')} j
              WHERE j.${esc('productOptionId')} = po.${esc('id')} AND j.${esc('channelId')} = pogc.${esc('channelId')}
          )`,
     );
 
     // 4. Handle orphaned option groups (NULL productId) — assign to default channel
     await queryRunner.query(
-        `INSERT INTO ${esc('product_option_group_channels_channel')} (${esc('productOptionGroupId')}, ${esc('channelId')})
-         SELECT pog.${esc('id')}, (SELECT ${esc('id')} FROM ${esc('channel')} WHERE ${esc('code')} = '__default_channel__')
-         FROM ${esc('product_option_group')} pog
-         WHERE pog.${esc('id')} NOT IN (SELECT ${esc('productOptionGroupId')} FROM ${esc('product_option_group_channels_channel')})`,
+        `INSERT INTO ${tbl('product_option_group_channels_channel')} (${esc('productOptionGroupId')}, ${esc('channelId')})
+         SELECT pog.${esc('id')}, (SELECT ${esc('id')} FROM ${tbl('channel')} WHERE ${esc('code')} = '__default_channel__')
+         FROM ${tbl('product_option_group')} pog
+         WHERE pog.${esc('id')} NOT IN (SELECT ${esc('productOptionGroupId')} FROM ${tbl('product_option_group_channels_channel')})`,
     );
 
     // 5. Handle orphaned options — assign to default channel
     await queryRunner.query(
-        `INSERT INTO ${esc('product_option_channels_channel')} (${esc('productOptionId')}, ${esc('channelId')})
-         SELECT po.${esc('id')}, (SELECT ${esc('id')} FROM ${esc('channel')} WHERE ${esc('code')} = '__default_channel__')
-         FROM ${esc('product_option')} po
-         WHERE po.${esc('id')} NOT IN (SELECT ${esc('productOptionId')} FROM ${esc('product_option_channels_channel')})`,
+        `INSERT INTO ${tbl('product_option_channels_channel')} (${esc('productOptionId')}, ${esc('channelId')})
+         SELECT po.${esc('id')}, (SELECT ${esc('id')} FROM ${tbl('channel')} WHERE ${esc('code')} = '__default_channel__')
+         FROM ${tbl('product_option')} po
+         WHERE po.${esc('id')} NOT IN (SELECT ${esc('productOptionId')} FROM ${tbl('product_option_channels_channel')})`,
     );
 
     console.log('Successfully migrated ProductOptionGroup data to new join tables.');

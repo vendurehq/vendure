@@ -4,7 +4,7 @@ import { QueryRunner } from 'typeorm';
 
 import { getDataSource } from '../connection/get-data-source';
 
-import { escTable } from './v4_0_role_assignments';
+import { escTable, qualifiedTableName } from './v4_0_role_assignments';
 import { findCatalogAssignmentTable } from './v4_0_stores_catalog';
 
 /**
@@ -50,7 +50,8 @@ export interface SlugConflict {
 export async function findSlugConflicts(queryRunner: QueryRunner): Promise<SlugConflict[]> {
     const esc = (name: string) => getDataSource(queryRunner).driver.escape(name);
     const defaultRows: Array<{ id: string | number }> = await queryRunner.query(
-        `SELECT ${esc('id')} FROM ${esc('channel')} WHERE ${esc('code')} = '${DEFAULT_CHANNEL_CODE}'`,
+        `SELECT ${esc('id')} FROM ${escTable(queryRunner, qualifiedTableName(queryRunner, 'channel'))}
+         WHERE ${esc('code')} = '${DEFAULT_CHANNEL_CODE}'`,
     );
     if (!defaultRows.length) {
         return [];
@@ -96,21 +97,20 @@ function readSlugRows(
     assignments: { table: string; scopeIdColumn: string },
 ): Promise<SlugRow[]> {
     const esc = (name: string) => getDataSource(queryRunner).driver.escape(name);
-    const t = esc(`${base}_translation`);
-    const b = esc(base);
+    // Tables with the entityPrefix and, on Postgres, the schema of the connection options
+    const tbl = (name: string) => escTable(queryRunner, qualifiedTableName(queryRunner, name));
     // Each Store has the id of its Channel, so a Store id finds the Channel's code
-    const j = escTable(queryRunner, assignments.table);
     const scopeId = esc(assignments.scopeIdColumn);
-    const notDeleted = softDelete ? `AND ${b}.${esc('deletedAt')} IS NULL` : '';
+    const notDeleted = softDelete ? `AND b.${esc('deletedAt')} IS NULL` : '';
     return queryRunner.query(
-        `SELECT ${b}.${esc('id')} AS ${esc('id')}, ${j}.${scopeId} AS ${esc('channelId')},
+        `SELECT b.${esc('id')} AS ${esc('id')}, j.${scopeId} AS ${esc('channelId')},
                 c.${esc('code')} AS ${esc('channelCode')},
-                ${t}.${esc('languageCode')} AS ${esc('languageCode')}, ${t}.${esc('slug')} AS ${esc('slug')}
-         FROM ${t}
-         INNER JOIN ${b} ON ${b}.${esc('id')} = ${t}.${esc('baseId')}
-         INNER JOIN ${j} ON ${j}.${esc(`${base}Id`)} = ${b}.${esc('id')}
-         INNER JOIN ${esc('channel')} c ON c.${esc('id')} = ${j}.${scopeId}
-         WHERE ${t}.${esc('slug')} IS NOT NULL ${notDeleted}`,
+                t.${esc('languageCode')} AS ${esc('languageCode')}, t.${esc('slug')} AS ${esc('slug')}
+         FROM ${tbl(`${base}_translation`)} t
+         INNER JOIN ${tbl(base)} b ON b.${esc('id')} = t.${esc('baseId')}
+         INNER JOIN ${escTable(queryRunner, assignments.table)} j ON j.${esc(`${base}Id`)} = b.${esc('id')}
+         INNER JOIN ${tbl('channel')} c ON c.${esc('id')} = j.${scopeId}
+         WHERE t.${esc('slug')} IS NOT NULL ${notDeleted}`,
     );
 }
 

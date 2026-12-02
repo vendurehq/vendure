@@ -17,8 +17,10 @@ import {
  * entity is assigned to the Channel, plus any data that belongs to the entity *in that Channel*.
  *
  * Every {@link ChannelAware} entity has a `channels` many-to-many relation. Its junction table
- * (e.g. `asset_channels_channel`) is owned by a channel assignment entity (e.g. `AssetChannel`),
- * so per-channel columns can be added to the junction table without a separate table. The
+ * (e.g. `asset_channels_channel`) is owned by an assignment entity: a channel assignment entity
+ * (e.g. `AssetChannel`), or a Store assignment entity (see {@link StoreAssignment}, e.g.
+ * `ProductStore`). So per-channel columns can be added to the junction table without a separate
+ * table. The
  * `channels` relation stays as it is, so all the ChannelAware machinery
  * (`ChannelService.assignToChannels()`, `findOneInChannel()`, the ListQueryBuilder `channelId`
  * option) keeps working.

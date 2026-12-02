@@ -163,9 +163,7 @@ export class InitializerService {
 
     /**
      * Warns while pre-v4 tables which v4 has migrated from still exist: they are kept for v3
-     * servers during a rolling deployment, and should be removed once none is running. Until
-     * then, the v3 Product and Collection assignments are copied again when they are removed, which
-     * restores the ones a v4 server has removed since.
+     * servers during a rolling deployment, and should be removed once none is running.
      */
     private async warnAboutLegacyTables() {
         const queryRunner = this.connection.rawConnection.createQueryRunner();
@@ -184,8 +182,14 @@ export class InitializerService {
             if (tables.length) {
                 Logger.warn(
                     `The pre-v4 tables ${tables.join(', ')} still exist. Once no v3 server or worker is ` +
-                        `running, call ${helpers.join(' and ')} from a migration. See ` +
-                        'https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/' +
+                        `running, call ${helpers.join(' and ')} from a migration. ` +
+                        (catalogTables.length
+                            ? 'removeLegacyCatalogAssignmentTables() copies the Product and Collection ' +
+                              'assignments of Channels which v3 servers created, lists the other ' +
+                              'assignments which only the v3 tables hold as not applied, and drops the ' +
+                              'tables. '
+                            : '') +
+                        'See https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/' +
                         'database-migration#removing-the-legacy-tables',
                 );
             }

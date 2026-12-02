@@ -30,7 +30,7 @@ import {
  * Describes how a ChannelAware entity's channel assignment rows are stored.
  */
 export interface ChannelAssignmentMetadata {
-    /** The channel assignment entity, e.g. `ProductStore` */
+    /** The assignment entity: a channel assignment entity, or a Store assignment entity such as `ProductStore` */
     target: Type<AnyAssignment>;
     /** The property holding the owning entity's id, e.g. `productId` */
     entityIdProperty: string;

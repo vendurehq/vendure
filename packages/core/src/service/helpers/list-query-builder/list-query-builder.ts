@@ -54,7 +54,7 @@ let existsSubqueryCounter = 0;
 const CHANNEL_ASSIGNMENT_ALIAS = 'lqb__channelAssignment';
 
 interface ChannelAssignmentJoin {
-    /** The channel assignment entity, e.g. `ProductStore` */
+    /** The assignment entity: a channel assignment entity, or a Store assignment entity such as `ProductStore` */
     target: Type<any>;
     /** The property holding the owning entity's id, e.g. `productId` */
     ownerColumn: string;

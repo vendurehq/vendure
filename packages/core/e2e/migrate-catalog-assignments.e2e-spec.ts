@@ -228,32 +228,74 @@ describe('migrateCatalogAssignmentsToStores()', () => {
         },
     );
 
-    it('removeLegacyCatalogAssignmentTables() copies what v3 servers wrote, then drops the v3 tables', async () => {
+    /** Inserts a Channel with raw SQL, as a v3 server would: it has no Store yet. */
+    async function insertV3Channel(code: string): Promise<string> {
+        const cols = [
+            'code',
+            'token',
+            'defaultLanguageCode',
+            'defaultCurrencyCode',
+            'pricesIncludeTax',
+            'trackInventory',
+            'outOfStockThreshold',
+        ]
+            .map(esc)
+            .join(', ');
+        await queryRunner.query(
+            `INSERT INTO ${esc('channel')} (${cols}) VALUES ('${code}', '${code}', 'en', 'USD', FALSE, TRUE, 0)`,
+        );
+        const rows: Array<{ id: string | number }> = await queryRunner.query(
+            `SELECT ${esc('id')} FROM ${esc('channel')} WHERE ${esc('code')} = '${code}'`,
+        );
+        return String(rows[0].id);
+    }
+
+    it('removeLegacyCatalogAssignmentTables() copies the rows of new Channels only, and lists the others', async () => {
         const productRows = await readProductRows();
-        // Channel C has no assignments
-        const newProductId = 1;
+        expect(productRows).toContainEqual({ entityId: '1', storeId: storeB(), enabled: false });
         expect(productRows.some(r => r.storeId === storeC())).toBe(false);
         await rewindToV3Tables();
         await migrateCatalogAssignmentsToStores(queryRunner);
-        // A v3 server assigns the product to Channel C after the upgrade
-        await insertV3ProductRow(newProductId, storeC());
+        // A v4 server removes the product from Channel B
+        await queryRunner.query(
+            `DELETE FROM ${esc('product_store')} WHERE ${esc('productId')} = 1 AND ${esc('storeId')} = ${storeB()}`,
+        );
+        // A v3 server assigns it to Channel C, which has a Store
+        await insertV3ProductRow(1, storeC());
+        // A v3 server creates Channel D, which has no Store yet, and assigns the product to it
+        const channelDId = await insertV3Channel('mig-catalog-d');
+        await insertV3ProductRow(1, channelDId);
 
         const result = await removeLegacyCatalogAssignmentTables(queryRunner);
 
-        expect(result).toMatchObject({ products: 1, collections: 0, skipped: 0 });
-        expect(await readProductRows()).toEqual(
-            expect.arrayContaining([{ entityId: String(newProductId), storeId: storeC(), enabled: true }]),
-        );
+        expect(result.products).toBe(1);
+        expect(result.collections).toBe(0);
+        expect(result.notApplied).toEqual([
+            { entity: 'Product', entityId: '1', channelId: storeB() },
+            { entity: 'Product', entityId: '1', channelId: storeC() },
+        ]);
+        const rows = await readProductRows();
+        // The removal on v4 is kept, the assignment to Channel C is not applied
+        expect(rows.some(r => r.storeId === storeB() || r.storeId === storeC())).toBe(false);
+        expect(rows).toContainEqual({ entityId: '1', storeId: channelDId, enabled: true });
         expect(await queryRunner.hasTable('product_channels_channel')).toBe(false);
         expect(await queryRunner.hasTable('collection_channels_channel')).toBe(false);
-        // Clean up the extra assignment
+
+        // Restore the assignments of the earlier tests
         await queryRunner.query(
-            `DELETE FROM ${esc('product_store')} WHERE ${esc('productId')} = ${newProductId} AND ${esc('storeId')} = ${storeC()}`,
+            `DELETE FROM ${esc('product_store')} WHERE ${esc('storeId')} = ${channelDId}`,
         );
+        await queryRunner.query(
+            `INSERT INTO ${esc('product_store')} (${esc('productId')}, ${esc('storeId')}, ${esc('enabled')})
+             VALUES (1, ${storeB()}, FALSE)`,
+        );
+        expect(await readProductRows()).toEqual(productRows);
     });
 
     it('removeLegacyCatalogAssignmentTables() keeps the v3 tables while rows cannot be copied', async () => {
+        const productRows = await readProductRows();
         await rewindToV3Tables();
+        await migrateCatalogAssignmentsToStores(queryRunner);
         await insertV3ProductRow(1, 999);
 
         await expect(removeLegacyCatalogAssignmentTables(queryRunner)).rejects.toThrow(
@@ -262,7 +304,21 @@ describe('migrateCatalogAssignmentsToStores()', () => {
 
         expect(await queryRunner.hasTable('product_channels_channel')).toBe(true);
         expect(await queryRunner.hasTable('collection_channels_channel')).toBe(true);
-        // The other rows were copied
-        expect((await readProductRows()).length).toBeGreaterThan(0);
+        expect(await readProductRows()).toEqual(productRows);
+    });
+
+    it('removeLegacyCatalogAssignmentTables() drops the tables when nothing is left to copy', async () => {
+        const productRows = await readProductRows();
+        await rewindToV3Tables();
+        await migrateCatalogAssignmentsToStores(queryRunner);
+
+        expect(await removeLegacyCatalogAssignmentTables(queryRunner)).toEqual({
+            products: 0,
+            collections: 0,
+            notApplied: [],
+        });
+
+        expect(await queryRunner.hasTable('product_channels_channel')).toBe(false);
+        expect(await readProductRows()).toEqual(productRows);
     });
 });

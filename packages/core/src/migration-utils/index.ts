@@ -29,6 +29,7 @@ export {
 export { SlugConflict, findSlugConflicts, formatSlugConflicts } from './v4_0_slug_conflicts';
 export {
     CatalogAssignmentsMigrationResult,
+    LegacyCatalogAssignmentRemovalResult,
     migrateCatalogAssignmentsToStores,
     removeLegacyCatalogAssignmentTables,
 } from './v4_0_stores_catalog';

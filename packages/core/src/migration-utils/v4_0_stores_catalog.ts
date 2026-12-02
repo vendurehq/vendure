@@ -59,9 +59,11 @@ const catalogEntities: CatalogEntity[] = ['product', 'collection'];
  *
  * This helper copies the rows which are not in the new tables yet, with any other column that
  * both tables have. It needs the Stores, so call it after {@link migrateChannelsToStores}. It
- * leaves the v3 tables in place for v3 servers, and can be run again. Rows of a Channel which has
- * no Store are skipped: they are counted in the result and logged with the Channel ids. Run
- * `migrateChannelsToStores()` and then this helper again to copy them.
+ * leaves the v3 tables in place for v3 servers, and can be run again. A second run copies every
+ * row which the v4 tables lack, so it also restores the assignments which v4 servers removed in
+ * between. Rows of a Channel which has no Store are skipped: they are counted in the result and
+ * logged with the Channel ids. Run `migrateChannelsToStores()` and then this helper again to copy
+ * them, before v4 servers change any assignments.
  *
  * Once no v3 server is running, drop the v3 tables with {@link removeLegacyCatalogAssignmentTables}.
  *
@@ -107,14 +109,43 @@ export async function migrateCatalogAssignmentsToStores(
 
 /**
  * @description
- * Drops the v3 `product_channels_channel` and `collection_channels_channel` tables, once no v3
- * server or worker is running. It first writes the Stores of any Channel a v3 server created with
- * {@link migrateChannelsToStores}, and copies the assignments v3 servers made since the upgrade
- * with {@link migrateCatalogAssignmentsToStores}. It refuses to drop the tables while any row
- * could still not be copied, so that no assignment is lost.
+ * The result of {@link removeLegacyCatalogAssignmentTables}.
  *
- * The copy only adds missing rows, so an assignment which a v4 server removed while the v3 table
- * still held it is restored.
+ * @docsCategory migration
+ * @since 4.0.0
+ */
+export interface LegacyCatalogAssignmentRemovalResult {
+    /** The number of `product_store` rows written, for Channels which had no Store before. */
+    products: number;
+    /** The number of `collection_store` rows written, for Channels which had no Store before. */
+    collections: number;
+    /**
+     * The assignments which the v3 tables held and the v4 tables do not, and which were not
+     * copied. Each was either removed on a v4 server, or made on a v3 server after the upgrade.
+     */
+    notApplied: Array<{ entity: 'Product' | 'Collection'; entityId: string; channelId: string }>;
+}
+
+/**
+ * @description
+ * Drops the v3 `product_channels_channel` and `collection_channels_channel` tables, once no v3
+ * server or worker is running. Call it from a migration after the upgrade: in the v4 migration
+ * itself if every v3 server was stopped first, or in a later one after a rolling deployment.
+ *
+ * Before it drops the tables, it brings over what it can tell was made on v3 servers since
+ * {@link migrateCatalogAssignmentsToStores} ran:
+ *
+ * - The assignments to Channels which had no Store until now, such as one that a v3 server
+ *   created. It writes their Stores with {@link migrateChannelsToStores} and copies their rows. A
+ *   v4 server can't have assigned anything to such a Channel, nor removed anything from it, so
+ *   their rows are new.
+ * - Any other assignment which the v3 tables hold and the v4 tables do not was either removed on
+ *   a v4 server, or made on a v3 server after the upgrade. The helper cannot tell which, so it
+ *   does not copy it. It lists these as "not applied" in its result and its log. Assign the ones
+ *   still needed again with `assignProductsToChannel` or `assignCollectionsToChannel`.
+ *
+ * It refuses to drop the tables while any row of a Channel without a Store is left, so that no
+ * assignment is lost.
  *
  * @example
  * ```ts
@@ -132,17 +163,48 @@ export async function migrateCatalogAssignmentsToStores(
  */
 export async function removeLegacyCatalogAssignmentTables(
     queryRunner: QueryRunner,
-): Promise<CatalogAssignmentsMigrationResult> {
-    await migrateChannelsToStores(queryRunner);
-    const result = await migrateCatalogAssignmentsToStores(queryRunner);
-    if (result.skipped) {
+): Promise<LegacyCatalogAssignmentRemovalResult> {
+    const channelsWithoutStore = Array.from(
+        new Set(
+            [
+                ...(await findRowsWithoutStore(queryRunner, catalogAssignmentTables.product)),
+                ...(await findRowsWithoutStore(queryRunner, catalogAssignmentTables.collection)),
+            ].map(row => row.channelId),
+        ),
+    );
+    if (channelsWithoutStore.length) {
+        await migrateChannelsToStores(queryRunner);
+    }
+    const products = await copyLegacyRows(queryRunner, catalogAssignmentTables.product, channelsWithoutStore);
+    const collections = await copyLegacyRows(
+        queryRunner,
+        catalogAssignmentTables.collection,
+        channelsWithoutStore,
+    );
+    const stillWithoutStore = [
+        ...(await findRowsWithoutStore(queryRunner, catalogAssignmentTables.product)),
+        ...(await findRowsWithoutStore(queryRunner, catalogAssignmentTables.collection)),
+    ];
+    if (stillWithoutStore.length) {
+        const count = stillWithoutStore.reduce((total, row) => total + row.count, 0);
+        const channelIds = Array.from(new Set(stillWithoutStore.map(row => row.channelId))).sort();
         throw new Error(
-            `[v4 stores] ${result.skipped} Product or Collection assignment(s) of Channel(s) ` +
-                `${result.skippedChannelIds.join(', ')} could not be copied, because their Channel has no ` +
-                'Store. The v3 tables were not dropped. Delete those rows, or fix the Channels and run ' +
+            `[v4 stores] ${count} Product or Collection assignment(s) of Channel(s) ` +
+                `${channelIds.join(', ')} could not be copied, because their Channel has no Store. The v3 ` +
+                'tables were not dropped. Delete those rows, or fix the Channels and run ' +
                 'migrateChannelsToStores() again.',
         );
     }
+    const notApplied: LegacyCatalogAssignmentRemovalResult['notApplied'] = [
+        ...(await findMissingRows(queryRunner, catalogAssignmentTables.product)).map(row => ({
+            entity: 'Product' as const,
+            ...row,
+        })),
+        ...(await findMissingRows(queryRunner, catalogAssignmentTables.collection)).map(row => ({
+            entity: 'Collection' as const,
+            ...row,
+        })),
+    ];
     const dropped: string[] = [];
     for (const entity of catalogEntities) {
         const legacyTable = qualifiedTableName(queryRunner, catalogAssignmentTables[entity].legacyTable);
@@ -151,8 +213,19 @@ export async function removeLegacyCatalogAssignmentTables(
             dropped.push(legacyTable);
         }
     }
-    console.log(`[v4 stores] Dropped ${dropped.length ? dropped.join(' and ') : 'no tables'}.`);
-    return result;
+    console.log(
+        `[v4 stores] Copied ${products.copied} Product and ${collections.copied} Collection assignment(s) of ` +
+            `Channels which had no Store. Dropped ${dropped.length ? dropped.join(' and ') : 'no tables'}.`,
+    );
+    if (notApplied.length) {
+        console.log(
+            `[v4 stores] Not applied: ${notApplied.length} assignment(s) which the v3 tables held and the v4 ` +
+                'tables do not. Each was either removed on a v4 server or made on a v3 server after the ' +
+                'upgrade. Assign the ones still needed again:\n' +
+                notApplied.map(a => `  ${a.entity} ${a.entityId} in Channel ${a.channelId}`).join('\n'),
+        );
+    }
+    return { products: products.copied, collections: collections.copied, notApplied };
 }
 
 /**
@@ -270,14 +343,19 @@ async function hasRows(queryRunner: QueryRunner, table: string): Promise<boolean
     return rows.length > 0;
 }
 
+/**
+ * Copies the v3 rows which are missing from the v4 table, of every Channel which has a Store, or
+ * only of the given Channels.
+ */
 async function copyLegacyRows(
     queryRunner: QueryRunner,
     config: CatalogAssignmentTable,
+    onlyChannelIds?: string[],
 ): Promise<{ copied: number }> {
     const esc = (name: string) => queryRunner.connection.driver.escape(name);
     const table = qualifiedTableName(queryRunner, config.table);
     const legacyTable = qualifiedTableName(queryRunner, config.legacyTable);
-    if (!(await queryRunner.hasTable(legacyTable))) {
+    if (!(await queryRunner.hasTable(legacyTable)) || onlyChannelIds?.length === 0) {
         return { copied: 0 };
     }
     const legacyColumns = new Set((await queryRunner.getTable(legacyTable))?.columns.map(c => c.name));
@@ -298,6 +376,7 @@ async function copyLegacyRows(
         `INSERT INTO ${target} (${insertColumns})
          SELECT ${selectColumns} FROM ${source} l
          WHERE EXISTS (SELECT 1 FROM ${store} s WHERE s.${esc('id')} = l.${esc('channelId')})
+         ${onlyChannelIds ? `AND l.${esc('channelId')} IN (${onlyChannelIds.map(idLiteral).join(', ')})` : ''}
          AND NOT EXISTS (
              SELECT 1 FROM ${target} t
              WHERE t.${entityId} = l.${entityId} AND t.${esc('storeId')} = l.${esc('channelId')}
@@ -326,6 +405,37 @@ async function findRowsWithoutStore(
          GROUP BY l.${esc('channelId')}`,
     );
     return rows.map(row => ({ channelId: String(row.channelId), count: Number(row.count) }));
+}
+
+/**
+ * The v3 rows which the v4 table does not have.
+ */
+async function findMissingRows(
+    queryRunner: QueryRunner,
+    config: CatalogAssignmentTable,
+): Promise<Array<{ entityId: string; channelId: string }>> {
+    const esc = (name: string) => queryRunner.connection.driver.escape(name);
+    const legacyTable = qualifiedTableName(queryRunner, config.legacyTable);
+    if (!(await queryRunner.hasTable(legacyTable))) {
+        return [];
+    }
+    const target = escTable(queryRunner, qualifiedTableName(queryRunner, config.table));
+    const entityId = esc(config.entityIdColumn);
+    const rows: Array<{ entityId: string | number; channelId: string | number }> = await queryRunner.query(
+        `SELECT l.${entityId} AS ${esc('entityId')}, l.${esc('channelId')} AS ${esc('channelId')}
+         FROM ${escTable(queryRunner, legacyTable)} l
+         WHERE NOT EXISTS (
+             SELECT 1 FROM ${target} t
+             WHERE t.${entityId} = l.${entityId} AND t.${esc('storeId')} = l.${esc('channelId')}
+         )
+         ORDER BY l.${esc('channelId')}, l.${entityId}`,
+    );
+    return rows.map(row => ({ entityId: String(row.entityId), channelId: String(row.channelId) }));
+}
+
+/** A Channel id read from the database, as an SQL literal. */
+function idLiteral(id: string): string {
+    return `'${id.replace(/'/g, "''")}'`;
 }
 
 async function countRows(queryRunner: QueryRunner, escapedTable: string): Promise<number> {
