@@ -837,6 +837,7 @@ function wrapWithChannelCustomFields<Entity extends ObjectLiteral>(
     ctx: RequestContext,
     channelScopedEntities: Set<unknown>,
 ): Repository<Entity> {
+    // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
     const joinsAssignment = channelScopedEntities.has(repo.metadata.target) && ctx.channelId != null;
     return new Proxy(repo, {
         get(obj, prop, receiver) {
@@ -939,6 +940,7 @@ function joinChannelAssignment(
     const mainAlias = qb.expressionMap.mainAlias;
     if (
         !mainAlias?.hasMetadata ||
+        // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
         ctx.channelId == null ||
         qb.expressionMap.lockMode ||
         // A lock given in the find options of setFindOptions() is only applied when the query runs
@@ -968,6 +970,7 @@ function joinChannelAssignment(
         assignmentTarget,
         alias,
         `${alias}.${options.entityProperty}Id = ${mainAlias.name}.id AND ${alias}.channelId = :${alias}ChannelId`,
+        // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
         { [`${alias}ChannelId`]: ctx.channelId },
     );
 }

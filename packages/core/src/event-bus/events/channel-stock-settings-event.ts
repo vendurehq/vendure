@@ -5,6 +5,7 @@ import { VendureEvent } from '../vendure-event';
 /**
  * @description
  * The Channel settings which decide which of its ProductVariants are in stock, as reported by
+ // TODO(v4-channels): ChannelStockSettingsEvent is renamed. Likely StoreStockSettingsEvent.
  * {@link ChannelStockSettingsEvent}.
  *
  * @docsCategory events

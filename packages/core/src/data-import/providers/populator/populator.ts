@@ -100,6 +100,8 @@ export class Populator {
             Logger.error(e, 'populator', e.stack);
         }
         try {
+            // TODO(v4-channels): Passes the whole Channel on: does the callee need the Store, the Market or
+            //     the SalesChannel?
             await this.setChannelDefaults(zoneMap, data, ctx.channel);
         } catch (e: any) {
             Logger.error('Could not set channel defaults');
