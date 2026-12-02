@@ -1,5 +1,4 @@
 import { Money } from '@/vdb/components/data-display/money.js';
-import { Field, FieldLabel } from '@/vdb/components/ui/field.js';
 import { Skeleton } from '@/vdb/components/ui/skeleton.js';
 import { api } from '@/vdb/graphql/api.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
@@ -49,8 +48,8 @@ export function VariantPriceDetail({
         queryFn: () => api.query(taxRatesDocument, { options: { take: 999, skip: 0 } }),
     });
 
-    // The rate is unknown until the tax rates and the Channel have loaded. Until then the rate
-    // and the gross price show as skeletons, not as 0% and the net price. If the tax rates
+    // The rate is unknown until the tax rates and the Channel have loaded. Until then the line
+    // shows as a skeleton, not as 0% and the net price. If the tax rates
     // cannot load, the rate falls back to 0%, as the stock labels fall back to their plain text.
     const taxRate = getTaxRate(
         taxRatesData?.taxRates.items ?? (isError ? [] : undefined),
@@ -64,36 +63,21 @@ export function VariantPriceDetail({
               ? (price ?? 0)
               : Math.round((price ?? 0) * ((100 + taxRate) / 100));
 
+    if (grossPrice === undefined) {
+        return (
+            <>
+                <Skeleton
+                    data-slot="gross-price-skeleton"
+                    className="inline-block h-[0.8lh] w-40 align-middle"
+                    aria-hidden="true"
+                />
+                <span className="sr-only">{t`Loading…`}</span>
+            </>
+        );
+    }
     return (
-        <Field>
-            <FieldLabel>
-                <Trans>Gross price</Trans>{' '}
-                <span className="text-muted-foreground">
-                    {taxRate === undefined ? (
-                        <Skeleton
-                            data-slot="tax-rate-skeleton"
-                            className="inline-block h-[0.8lh] w-20 align-middle"
-                            aria-hidden="true"
-                        />
-                    ) : (
-                        <Trans>(incl. {taxRate}% tax)</Trans>
-                    )}
-                </span>
-            </FieldLabel>
-            <div className="text-sm pt-1.5">
-                {grossPrice === undefined ? (
-                    <>
-                        <Skeleton
-                            data-slot="gross-price-skeleton"
-                            className="inline-block h-[1lh] w-20 align-top"
-                            aria-hidden="true"
-                        />
-                        <span className="sr-only">{t`Loading…`}</span>
-                    </>
-                ) : (
-                    <Money value={grossPrice} currency={currencyCode} />
-                )}
-            </div>
-        </Field>
+        <Trans>
+            <Money value={grossPrice} currency={currencyCode} /> including {taxRate}% tax
+        </Trans>
     );
 }
