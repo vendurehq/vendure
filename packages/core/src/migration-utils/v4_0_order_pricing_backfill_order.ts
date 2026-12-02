@@ -25,12 +25,7 @@ import { V3OrderLine, V3ShippingLine, V3Surcharge } from './v4_0_order_pricing_v
 // plugin (OSS-1836) can run the same arithmetic on a 3.x database.
 
 /**
- * @description
  * The stored v3 values of an Order that the backfill reads.
- *
- * @docsCategory migration
- * @docsPage backfillOrderPricingSnapshot
- * @since 4.0.0
  */
 export interface V3OrderRow {
     id: ID;
@@ -42,13 +37,8 @@ export interface V3OrderRow {
 }
 
 /**
- * @description
  * The stored v3 values of an OrderLine that the backfill reads. `quotedLinePrice` and
  * `quotedQuantity` exist from v3.9 and are `null` before.
- *
- * @docsCategory migration
- * @docsPage backfillOrderPricingSnapshot
- * @since 4.0.0
  */
 export interface V3OrderLineRow {
     id: ID;
@@ -64,12 +54,7 @@ export interface V3OrderLineRow {
 }
 
 /**
- * @description
  * The stored v3 values of a ShippingLine that the backfill reads.
- *
- * @docsCategory migration
- * @docsPage backfillOrderPricingSnapshot
- * @since 4.0.0
  */
 export interface V3ShippingLineRow {
     id: ID;
@@ -80,12 +65,7 @@ export interface V3ShippingLineRow {
 }
 
 /**
- * @description
  * The stored v3 values of a Surcharge that the backfill reads.
- *
- * @docsCategory migration
- * @docsPage backfillOrderPricingSnapshot
- * @since 4.0.0
  */
 export interface V3SurchargeRow {
     id: ID;
@@ -97,13 +77,8 @@ export interface V3SurchargeRow {
 }
 
 /**
- * @description
  * A v3.9 `CancellationLine`: its quantity and, when v3.9 wrote them, its net and gross. Before
  * v3.9 a cancellation has no row.
- *
- * @docsCategory migration
- * @docsPage backfillOrderPricingSnapshot
- * @since 4.0.0
  */
 export interface V3CancellationLineRow {
     id: ID;
@@ -114,12 +89,7 @@ export interface V3CancellationLineRow {
 }
 
 /**
- * @description
  * The stored rows of one v3 Order.
- *
- * @docsCategory migration
- * @docsPage backfillOrderPricingSnapshot
- * @since 4.0.0
  */
 export interface V3OrderRows {
     order: V3OrderRow;
@@ -128,29 +98,46 @@ export interface V3OrderRows {
     surcharges: V3SurchargeRow[];
     /** The v3.9 `CancellationLine` rows of the order's lines. Empty before v3.9. */
     cancellationLines: V3CancellationLineRow[];
+    /**
+     * Whether the order was imported from another platform. Without it, an order with a stored
+     * `shipping` and no shipping line counts as imported.
+     */
+    imported?: boolean;
 }
 
 /**
- * @description
+ * The kind of the surcharge that holds a difference between the parts of a v3 Order and its
+ * stored totals:
+ *
+ * - `rounding`: "v3 migration rounding", up to 1 minor unit per tax line
+ * - `difference`: "v3 migration difference", a larger difference on an Order that wasn't imported
+ * - `imported`: "Imported order difference", any difference on an imported Order
+ */
+export type V3BackfillDifferenceKind = 'rounding' | 'difference' | 'imported';
+
+/**
+ * A difference between the parts of a v3 Order and its stored totals. The backfill adds it to
+ * the Order as a surcharge, so the totals stay as they were paid.
+ */
+export interface V3BackfillDifference {
+    kind: V3BackfillDifferenceKind;
+    price: number;
+    priceWithTax: number;
+    /** Which stored totals differ: the lines with the surcharges, the shipping, or both. */
+    cause: 'lines' | 'shipping' | 'both';
+}
+
+/**
  * The values of a `CancellationLine` after the backfill. A row without an `id` is new: it holds
  * cancelled units that have no row, because they were cancelled before v3.9. It is older than
  * the line's other rows.
- *
- * @docsCategory migration
- * @docsPage backfillOrderPricingSnapshot
- * @since 4.0.0
  */
 export interface V4CancellationLineBackfill extends CancellationValue {
     id?: ID;
 }
 
 /**
- * @description
  * The values of an OrderLine that v4 stores and the {@link OrderPriceSnapshot} doesn't hold.
- *
- * @docsCategory migration
- * @docsPage backfillOrderPricingSnapshot
- * @since 4.0.0
  */
 export interface V4OrderLineBackfill {
     orderLineId: ID;
@@ -164,12 +151,7 @@ export interface V4OrderLineBackfill {
 }
 
 /**
- * @description
  * The v4 values of one v3 Order.
- *
- * @docsCategory migration
- * @docsPage backfillOrderPricingSnapshot
- * @since 4.0.0
  */
 export interface V4OrderBackfill {
     snapshot: OrderPriceSnapshot;
@@ -180,12 +162,45 @@ export interface V4OrderBackfill {
      * cancelled units. They get the value of the units.
      */
     cancellationMismatches: number;
+    imported: boolean;
+    /**
+     * The shipping line to create for an imported Order that has none, from its stored `shipping`
+     * and `shippingWithTax`. It has no ShippingMethod, and it is in the snapshot with the ID
+     * `'imported'`.
+     */
+    importedShippingLine?: ShippingLinePriceResult;
+    /** The difference from v3's stored totals, which the snapshot holds as a surcharge. */
+    difference?: V3BackfillDifference;
     /** The invariants the snapshot breaks, as `<invariant> <part>`. Empty for a good snapshot. */
     violations: string[];
 }
 
 /** The meta of a backfilled Order. */
 export const V3_BACKFILL_META = { source: 'v3-backfill' };
+/** The meta of a backfilled imported Order. */
+export const V3_IMPORT_META = { source: 'v3-import' };
+export const V3_MIGRATION_ROUNDING = 'v3 migration rounding';
+export const V3_MIGRATION_DIFFERENCE = 'v3 migration difference';
+export const IMPORTED_ORDER_DIFFERENCE = 'Imported order difference';
+/** A difference up to this, in minor units per tax line, is rounding. */
+export const V3_ROUNDING_PER_TAX_LINE = 1;
+/** The placeholder ID of the shipping line the backfill creates. The row gets its ID on insert. */
+export const IMPORTED_SHIPPING_LINE_ID = 'imported';
+
+const DIFFERENCE_PARTS: Record<V3BackfillDifferenceKind, { type: string; description: string; sku: string }> =
+    {
+        rounding: { type: 'rounding', description: V3_MIGRATION_ROUNDING, sku: 'V3_MIGRATION_ROUNDING' },
+        difference: {
+            type: 'surcharge',
+            description: V3_MIGRATION_DIFFERENCE,
+            sku: 'V3_MIGRATION_DIFFERENCE',
+        },
+        imported: {
+            type: 'surcharge',
+            description: IMPORTED_ORDER_DIFFERENCE,
+            sku: 'IMPORTED_ORDER_DIFFERENCE',
+        },
+    };
 
 /** The stored tax lines with their amounts when v3.9 wrote them, or as rates only. */
 function v3TaxLines(taxLines: TaxLine[] | null): TaxLine[] {
@@ -428,25 +443,128 @@ function v3CancellationLines(
     return { values, mismatches };
 }
 
+/** A shipping line with no method, from an imported order's stored `shipping` and `shippingWithTax`. */
+function importedShippingLine(order: V3OrderRow): ShippingLinePriceResult {
+    const tax = order.shippingWithTax - order.shipping;
+    return {
+        shippingLineId: IMPORTED_SHIPPING_LINE_ID,
+        price: order.shipping,
+        priceWithTax: order.shippingWithTax,
+        discounts: [],
+        taxLines:
+            tax !== 0
+                ? [
+                      {
+                          description: 'Imported shipping tax',
+                          taxRate: order.shipping ? Math.round((tax / order.shipping) * 10000) / 100 : 0,
+                          amount: tax,
+                          // With its base, the amount stands, so a later pricing run keeps the
+                          // stored gross instead of deriving it from the rounded rate.
+                          taxBase: order.shipping,
+                      },
+                  ]
+                : [],
+    };
+}
+
+function countTaxLines(snapshot: OrderPriceSnapshot): number {
+    return (
+        snapshot.lines.reduce((t, l) => t + l.taxLines.length, 0) +
+        snapshot.shippingLines.reduce((t, sl) => t + sl.taxLines.length, 0) +
+        snapshot.surcharges.reduce((t, sc) => t + sc.taxLines.length, 0)
+    );
+}
+
+/** The difference between the parts and v3's stored totals, if there is one. */
+function v3Difference(
+    order: V3OrderRow,
+    snapshot: OrderPriceSnapshot,
+    imported: boolean,
+): V3BackfillDifference | undefined {
+    const price = order.subTotal + order.shipping - snapshot.total;
+    const priceWithTax = order.subTotalWithTax + order.shippingWithTax - snapshot.totalWithTax;
+    if (price === 0 && priceWithTax === 0) {
+        return undefined;
+    }
+    const shippingDiffers =
+        order.shipping !== snapshot.shipping || order.shippingWithTax !== snapshot.shippingWithTax;
+    const linesDiffer =
+        order.subTotal !== snapshot.subTotal + snapshot.surchargeTotal ||
+        order.subTotalWithTax !== snapshot.subTotalWithTax + snapshot.surchargeTotalWithTax;
+    const limit = V3_ROUNDING_PER_TAX_LINE * Math.max(1, countTaxLines(snapshot));
+    return {
+        kind: imported
+            ? 'imported'
+            : Math.max(Math.abs(price), Math.abs(priceWithTax)) <= limit
+              ? 'rounding'
+              : 'difference',
+        price,
+        priceWithTax,
+        cause: shippingDiffers && linesDiffer ? 'both' : shippingDiffers ? 'shipping' : 'lines',
+    };
+}
+
+/** The surcharge that holds a difference. It is `intent`, so a later pricing run keeps it. */
+function differenceSurcharge(difference: V3BackfillDifference): SurchargePriceResult & { source: string } {
+    const part = DIFFERENCE_PARTS[difference.kind];
+    const tax = difference.priceWithTax - difference.price;
+    return {
+        source: 'intent',
+        type: part.type,
+        description: part.description,
+        sku: part.sku,
+        price: difference.price,
+        priceWithTax: difference.priceWithTax,
+        // With its base, the tax amount stands in a later pricing run, as the rate is 0.
+        taxLines:
+            tax !== 0
+                ? [{ description: part.description, taxRate: 0, amount: tax, taxBase: difference.price }]
+                : [],
+    };
+}
+
 /**
  * The v4 values of one v3 Order, from its stored rows, with v3's arithmetic and no strategy.
+ *
+ * An imported Order that has no shipping line gets one with no ShippingMethod, from its stored
+ * `shipping` and `shippingWithTax`. When the parts don't add up to v3's stored totals, the
+ * difference goes into a surcharge, so the totals stay as they were paid.
  */
 export function backfillV3Order(rows: V3OrderRows): V4OrderBackfill {
+    const { order } = rows;
+    const storedShipping = order.shipping !== 0 || order.shippingWithTax !== 0;
+    const imported = rows.imported ?? (rows.shippingLines.length === 0 && storedShipping);
     const priced = rows.lines.map(v3OrderLinePrice);
-    const snapshot = assembleOrderPriceSnapshot(
-        {
-            lines: priced.map(p => p.result),
-            shippingLines: rows.shippingLines.map(v3ShippingLinePrice),
-            surcharges: rows.surcharges.map(v3SurchargePrice),
-            promotions: [],
-            status: 'final',
-            meta: { ...V3_BACKFILL_META },
-        },
-        {
-            reducedLineIds: rows.lines.filter(l => l.quantity < l.orderPlacedQuantity).map(l => l.id),
-            grossPricedLineIds: rows.lines.filter(l => l.listPriceIncludesTax).map(l => l.id),
-        },
-    );
+    const shippingLines = rows.shippingLines.map(v3ShippingLinePrice);
+    const createdShippingLine =
+        imported && rows.shippingLines.length === 0 && storedShipping
+            ? importedShippingLine(order)
+            : undefined;
+    if (createdShippingLine) {
+        shippingLines.push(createdShippingLine);
+    }
+    const surcharges: SurchargePriceResult[] = rows.surcharges.map(v3SurchargePrice);
+    const assemble = () =>
+        assembleOrderPriceSnapshot(
+            {
+                lines: priced.map(p => p.result),
+                shippingLines,
+                surcharges,
+                promotions: [],
+                status: 'final',
+                meta: { ...(imported ? V3_IMPORT_META : V3_BACKFILL_META) },
+            },
+            {
+                reducedLineIds: rows.lines.filter(l => l.quantity < l.orderPlacedQuantity).map(l => l.id),
+                grossPricedLineIds: rows.lines.filter(l => l.listPriceIncludesTax).map(l => l.id),
+            },
+        );
+    let snapshot = assemble();
+    const difference = v3Difference(order, snapshot, imported);
+    if (difference) {
+        surcharges.push(differenceSurcharge(difference));
+        snapshot = assemble();
+    }
     const cancellations = rows.lines.map((row, i) =>
         v3CancellationLines(
             row,
@@ -459,6 +577,9 @@ export function backfillV3Order(rows: V3OrderRows): V4OrderBackfill {
         lines: priced.map(p => p.line),
         cancellationLines: cancellations.flatMap(c => c.values),
         cancellationMismatches: cancellations.reduce((total, c) => total + c.mismatches, 0),
+        imported,
+        importedShippingLine: createdShippingLine,
+        difference,
         violations: snapshotViolations(snapshot),
     };
 }
@@ -473,14 +594,9 @@ function snapshotViolations(snapshot: OrderPriceSnapshot): string[] {
 }
 
 /**
- * @description
  * The column values that the backfill writes for one Order, by property name: the v4 snapshot
  * columns, and the v3 columns whose meaning v4 changes (the order totals, and the adjustments
  * and tax lines of each part).
- *
- * @docsCategory migration
- * @docsPage backfillOrderPricingSnapshot
- * @since 4.0.0
  */
 export interface V4OrderColumnValues {
     order: Record<string, unknown>;
@@ -531,6 +647,10 @@ export function v4ColumnValues(backfill: V4OrderBackfill): V4OrderColumnValues {
         })),
         shippingLines: snapshot.shippingLines.map(ss => ({
             id: ss.shippingLineId,
+            // The shipping line of an imported Order is new, with no ShippingMethod.
+            ...(ss.shippingLineId === IMPORTED_SHIPPING_LINE_ID
+                ? { shippingMethodId: null, listPrice: ss.price, listPriceIncludesTax: false }
+                : {}),
             price: ss.price,
             priceWithTax: ss.priceWithTax,
             discountedPrice: ss.discountedPrice,
@@ -541,6 +661,15 @@ export function v4ColumnValues(backfill: V4OrderBackfill): V4OrderColumnValues {
         })),
         surcharges: snapshot.surcharges.map(sur => ({
             id: sur.surchargeId,
+            // A new surcharge (a difference) also needs its intent: net, at its price.
+            ...(sur.surchargeId == null
+                ? {
+                      description: sur.description,
+                      sku: sur.sku,
+                      listPrice: sur.price,
+                      listPriceIncludesTax: false,
+                  }
+                : {}),
             type: sur.type,
             source: (sur as { source?: string }).source ?? 'intent',
             price: sur.price,

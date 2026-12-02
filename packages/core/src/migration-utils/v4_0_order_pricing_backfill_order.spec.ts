@@ -7,6 +7,10 @@ import { OrderLine } from '../entity/order-line/order-line.entity';
 
 import {
     backfillV3Order,
+    IMPORTED_ORDER_DIFFERENCE,
+    IMPORTED_SHIPPING_LINE_ID,
+    V3_MIGRATION_DIFFERENCE,
+    V3_MIGRATION_ROUNDING,
     V3OrderLineRow,
     V3OrderRows,
     V3ShippingLineRow,
@@ -413,5 +417,119 @@ describe('backfillV3Order() cancellations', () => {
     it('gives a line with no cancelled units no row', () => {
         const rows = v3Order(fixtures['net-priced line']());
         expect(backfillV3Order(rows).cancellationLines).toEqual([]);
+    });
+});
+
+describe('backfillV3Order() differences and imported orders', () => {
+    beforeAll(async () => {
+        await ensureConfigLoaded();
+    });
+
+    function withStored(change: Partial<V3OrderRows['order']>, parts = fixtures['net-priced line']()) {
+        const rows = v3Order(parts);
+        Object.assign(rows.order, change);
+        return rows;
+    }
+
+    function expectStoredTotals(rows: V3OrderRows) {
+        const { snapshot } = backfillV3Order(rows);
+        expect(snapshot.total).toBe(rows.order.subTotal + rows.order.shipping);
+        expect(snapshot.totalWithTax).toBe(rows.order.subTotalWithTax + rows.order.shippingWithTax);
+    }
+
+    it('adds no surcharge when the parts add up', () => {
+        const result = backfillV3Order(v3Order(fixtures['item and order promotions']()));
+        expect(result.difference).toBeUndefined();
+        expect(result.snapshot.surcharges).toEqual([]);
+    });
+
+    it('holds a difference of 1 per tax line as v3 migration rounding', () => {
+        const rows = withStored({});
+        rows.order.subTotalWithTax += 1;
+        const result = backfillV3Order(rows);
+        expect(result.difference).toEqual({ kind: 'rounding', price: 0, priceWithTax: 1, cause: 'lines' });
+        expect(result.snapshot.surcharges[0]).toMatchObject({
+            type: 'rounding',
+            source: 'intent',
+            description: V3_MIGRATION_ROUNDING,
+            price: 0,
+            priceWithTax: 1,
+        });
+        expectStoredTotals(rows);
+        expect(result.violations).toEqual([]);
+    });
+
+    it('allows more rounding on an order with more tax lines', () => {
+        const rows = withStored({});
+        rows.order.subTotalWithTax += 2;
+        expect(backfillV3Order(rows).difference?.kind).toBe('rounding');
+        const one = withStored({}, { lines: [line()], shippingLines: [], surcharges: [] });
+        one.order.subTotalWithTax += 2;
+        expect(backfillV3Order(one).difference?.kind).toBe('difference');
+    });
+
+    it('holds a larger difference as v3 migration difference', () => {
+        const rows = withStored({});
+        rows.order.subTotal += 50;
+        rows.order.subTotalWithTax += 60;
+        const result = backfillV3Order(rows);
+        expect(result.difference).toMatchObject({ kind: 'difference', price: 50, priceWithTax: 60 });
+        expect(result.snapshot.surcharges[0]).toMatchObject({
+            type: 'surcharge',
+            description: V3_MIGRATION_DIFFERENCE,
+            taxLines: [{ taxRate: 0, amount: 10, taxBase: 50 }],
+        });
+        expectStoredTotals(rows);
+        expect(result.violations).toEqual([]);
+    });
+
+    it('gives a new difference surcharge the values to insert it with', () => {
+        const rows = withStored({});
+        rows.order.subTotal += 50;
+        const [created] = v4ColumnValues(backfillV3Order(rows)).surcharges;
+        expect(created).toMatchObject({ id: undefined, sku: 'V3_MIGRATION_DIFFERENCE', listPrice: 50 });
+        expect(created.listPriceIncludesTax).toBe(false);
+    });
+
+    it('gives an imported order without a shipping line one with no method', () => {
+        const rows = v3Order({ lines: [line()], shippingLines: [], surcharges: [] });
+        Object.assign(rows.order, { shipping: 500, shippingWithTax: 600 });
+        const result = backfillV3Order(rows);
+        expect(result.imported).toBe(true);
+        expect(result.importedShippingLine).toMatchObject({
+            shippingLineId: IMPORTED_SHIPPING_LINE_ID,
+            price: 500,
+            priceWithTax: 600,
+            taxLines: [{ taxRate: 20, amount: 100, taxBase: 500 }],
+        });
+        expect(result.snapshot.meta).toEqual({ source: 'v3-import' });
+        expect(result.difference).toBeUndefined();
+        expectStoredTotals(rows);
+        expect(v4ColumnValues(result).shippingLines[0]).toMatchObject({
+            id: IMPORTED_SHIPPING_LINE_ID,
+            shippingMethodId: null,
+            listPrice: 500,
+            listPriceIncludesTax: false,
+        });
+    });
+
+    it('holds any difference of an imported order as an imported order difference', () => {
+        const rows = withStored({}, { lines: [line()], shippingLines: [], surcharges: [] });
+        rows.imported = true;
+        rows.order.subTotal += 1;
+        const result = backfillV3Order(rows);
+        expect(result.difference?.kind).toBe('imported');
+        expect(result.snapshot.surcharges[0].description).toBe(IMPORTED_ORDER_DIFFERENCE);
+        expectStoredTotals(rows);
+    });
+
+    it('treats a missing shipping line as a difference when the order is not imported', () => {
+        const rows = v3Order({ lines: [line()], shippingLines: [], surcharges: [] });
+        Object.assign(rows.order, { shipping: 500, shippingWithTax: 600 });
+        rows.imported = false;
+        const result = backfillV3Order(rows);
+        expect(result.importedShippingLine).toBeUndefined();
+        expect(result.difference).toMatchObject({ kind: 'difference', cause: 'shipping' });
+        expectStoredTotals(rows);
     });
 });
