@@ -85,11 +85,8 @@ export class MetricsService {
             .createQueryBuilder('order')
             .select(dateExpression, 'date')
             .addSelect('COUNT(order.id)', 'orderCount')
-            .addSelect('COALESCE(SUM(order.subTotalWithTax + order.shippingWithTax), 0)', 'orderTotal')
-            .addSelect(
-                'COALESCE(ROUND(AVG(order.subTotalWithTax + order.shippingWithTax)), 0)',
-                'averageOrderValue',
-            )
+            .addSelect('COALESCE(SUM(order.totalWithTax), 0)', 'orderTotal')
+            .addSelect('COALESCE(ROUND(AVG(order.totalWithTax)), 0)', 'averageOrderValue')
             .innerJoin('order.channels', 'orderChannel')
             .where('orderChannel.id = :channelId', { channelId: ctx.channelId })
             .andWhere('order.orderPlacedAt >= :startDate', { startDate: startDate.toISOString() })
