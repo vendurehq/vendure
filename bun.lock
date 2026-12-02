@@ -656,8 +656,10 @@
       "name": "@vendure/v4-upgrade-plugin",
       "version": "3.8.2",
       "devDependencies": {
+        "@types/semver": "^7.5.8",
         "@vendure/common": "3.8.2",
         "@vendure/core": "3.8.2",
+        "semver": "^7.6.0",
       },
       "peerDependencies": {
         "@vendure/core": ">=3.7.0 <4.0.0-0",

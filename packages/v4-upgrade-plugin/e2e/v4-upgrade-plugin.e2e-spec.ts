@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
-import { mergeConfig, TransactionalConnection } from '@vendure/core';
+import { manualFulfillmentHandler, mergeConfig, TransactionalConnection } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import path from 'node:path';
 import { DataSource } from 'typeorm';
@@ -11,6 +11,7 @@ import { testSuccessfulPaymentMethod } from '../../core/e2e/fixtures/test-paymen
 import {
     adminTransitionToStateDocument,
     cancelOrderDocument,
+    createFulfillmentDocument,
     getOrderDocument,
     getOrderListDocument,
     modifyOrderDocument,
@@ -227,6 +228,21 @@ describe('V4UpgradePlugin', () => {
                 input: { orderId: ids.larger, lines: [{ orderLineId: lineId, quantity: 1 }] },
             });
             expect((cancelOrder as any).id).toBe(ids.larger);
+
+            // A fulfillment writes an `order_line_reference` row on every 3.x version.
+            const { addFulfillmentToOrder } = await adminClient.query(createFulfillmentDocument, {
+                input: {
+                    lines: [{ orderLineId: order!.lines.find(l => l.quantity === 1)!.id, quantity: 1 }],
+                    handler: {
+                        code: manualFulfillmentHandler.code,
+                        arguments: [
+                            { name: 'method', value: 'Test' },
+                            { name: 'trackingCode', value: 'V4' },
+                        ],
+                    },
+                },
+            });
+            expect((addFulfillmentToOrder as any).id).toBeDefined();
         }, TEST_SETUP_TIMEOUT_MS);
 
         it('computes the totals as before', async () => {
@@ -271,10 +287,7 @@ describe('V4UpgradePlugin', () => {
                     );
                 }
                 const rows: Array<Record<string, unknown>> = await qb.getRawMany();
-                // Before 3.9, a cancellation writes no `order_line_reference` row.
-                if (entity !== 'OrderLineReference') {
-                    expect(rows.length, entity).toBeGreaterThan(0);
-                }
+                expect(rows.length, entity).toBeGreaterThan(0);
                 for (const row of rows) {
                     const set = listed.filter((c, k) => row[`c${k}`] !== null).map(c => c.propertyName);
                     expect(set, entity).toEqual([]);

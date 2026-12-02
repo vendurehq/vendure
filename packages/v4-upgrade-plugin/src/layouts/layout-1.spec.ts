@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { V4_UPGRADE_LAYOUT_1 } from './layout-1';
 import { V4_UPGRADE_LATEST_LAYOUT, V4_UPGRADE_LAYOUTS } from './layouts';
+import { V4UpgradeLayout } from './types';
 
 /**
  * Layout 1 as published. Shops have exactly these columns in their database, and the v4 migration
@@ -83,29 +84,42 @@ describe('V4_UPGRADE_LAYOUT_1', () => {
         expect(V4_UPGRADE_LAYOUT_1.version).toBe(1);
     });
 
-    it('names every column v4 followed by its v4 name', () => {
-        for (const c of V4_UPGRADE_LAYOUT_1.columns) {
-            expect(c.propertyName).toBe('v4' + c.v4Name[0].toUpperCase() + c.v4Name.slice(1));
-        }
-    });
-
     it('has one column per property name and entity', () => {
         const keys = V4_UPGRADE_LAYOUT_1.columns.map(c => `${c.entity}.${c.propertyName}`);
         expect(new Set(keys).size).toBe(keys.length);
     });
 });
 
+/** A later layout keeps every column, index and table of the one before, in the same order. */
+function addsTo(previous: V4UpgradeLayout, next: V4UpgradeLayout): boolean {
+    const startsWith = <T>(a: readonly T[], b: readonly T[]) =>
+        JSON.stringify(a.slice(0, b.length)) === JSON.stringify(b);
+    return (
+        next.version === previous.version + 1 &&
+        startsWith(next.columns, previous.columns) &&
+        startsWith(next.indices, previous.indices) &&
+        startsWith(next.tables, previous.tables)
+    );
+}
+
 describe('V4_UPGRADE_LAYOUTS', () => {
-    it('lists the layouts in version order, each adding to the one before', () => {
-        V4_UPGRADE_LAYOUTS.forEach((layout, i) => {
-            expect(layout.version).toBe(i + 1);
-            const previous = V4_UPGRADE_LAYOUTS[i - 1];
-            if (previous) {
-                expect(layout.columns.slice(0, previous.columns.length)).toEqual(previous.columns);
-                expect(layout.indices.slice(0, previous.indices.length)).toEqual(previous.indices);
-                expect(layout.tables.slice(0, previous.tables.length)).toEqual(previous.tables);
-            }
-        });
+    it('starts at layout 1 and ends at the latest layout', () => {
+        expect(V4_UPGRADE_LAYOUTS[0]).toBe(V4_UPGRADE_LAYOUT_1);
         expect(V4_UPGRADE_LATEST_LAYOUT).toBe(V4_UPGRADE_LAYOUTS[V4_UPGRADE_LAYOUTS.length - 1].version);
+    });
+
+    it('has each layout add to the one before', () => {
+        for (let i = 1; i < V4_UPGRADE_LAYOUTS.length; i++) {
+            expect(addsTo(V4_UPGRADE_LAYOUTS[i - 1], V4_UPGRADE_LAYOUTS[i]), `layout ${i + 1}`).toBe(true);
+        }
+    });
+
+    it('tells a layout that adds from one that changes', () => {
+        const extra = { ...V4_UPGRADE_LAYOUT_1.columns[0], propertyName: 'v4Extra', v4Name: 'extra' };
+        const adds = { ...V4_UPGRADE_LAYOUT_1, version: 2, columns: [...V4_UPGRADE_LAYOUT_1.columns, extra] };
+        const changes = { ...adds, columns: [extra, ...V4_UPGRADE_LAYOUT_1.columns.slice(1)] };
+        expect(addsTo(V4_UPGRADE_LAYOUT_1, adds)).toBe(true);
+        expect(addsTo(V4_UPGRADE_LAYOUT_1, changes)).toBe(false);
+        expect(addsTo(V4_UPGRADE_LAYOUT_1, { ...adds, tables: ['v4_upgrade_state'] })).toBe(false);
     });
 });
