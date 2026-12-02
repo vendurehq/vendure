@@ -58,13 +58,13 @@ import { ChannelEnabledChecker } from '../helpers/channel-enabled-checker/channe
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { ProductPriceApplicator } from '../helpers/product-price-applicator/product-price-applicator';
+import { RequestContextService } from '../helpers/request-context/request-context.service';
 import { SlugValidator } from '../helpers/slug-validator/slug-validator';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { patchEntity } from '../helpers/utils/patch-entity';
 import { samplesEach } from '../helpers/utils/samples-each';
 
-import { RequestContextService } from '../helpers/request-context/request-context.service';
 import { AssetService } from './asset.service';
 import { BuyerIdentityService } from './buyer-identity.service';
 import { ChannelService } from './channel.service';

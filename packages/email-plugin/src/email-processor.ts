@@ -27,6 +27,7 @@ import {
 export class EmailProcessor {
     protected emailSender: EmailSender;
     protected generator: EmailGenerator;
+    private requestContextService: RequestContextService;
 
     constructor(
         @Inject(EMAIL_PLUGIN_OPTIONS) protected options: InitializedEmailPluginOptions,
@@ -35,6 +36,7 @@ export class EmailProcessor {
     ) {}
 
     async init() {
+        this.requestContextService = this.moduleRef.get(RequestContextService, { strict: false });
         this.emailSender = this.options.emailSender ? this.options.emailSender : new NodemailerEmailSender();
         if (this.options.emailGenerator) {
             // The EmailPlugin has already called init() on a configured generator.
@@ -58,7 +60,11 @@ export class EmailProcessor {
 
     async process(data: IntermediateEmailDetails) {
         // With the full Store, Market and SalesChannel, which the job data leaves out
-        const ctx = await this.moduleRef.get(RequestContextService, { strict: false }).deserialize(data.ctx);
+        // Resolved in init(); looked up here only if a subclass overrides init() without calling it
+        if (!this.requestContextService) {
+            this.requestContextService = this.moduleRef.get(RequestContextService, { strict: false });
+        }
+        const ctx = await this.requestContextService.deserialize(data.ctx);
         let emailDetails: EmailDetails = {} as any;
         try {
             const bodySource = await this.options.templateLoader.loadTemplate(

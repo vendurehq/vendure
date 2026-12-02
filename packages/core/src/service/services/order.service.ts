@@ -142,6 +142,7 @@ import { OrderStateMachine } from '../helpers/order-state-machine/order-state-ma
 import { PaymentState } from '../helpers/payment-state-machine/payment-state';
 import { RefundState } from '../helpers/refund-state-machine/refund-state';
 import { RefundStateMachine } from '../helpers/refund-state-machine/refund-state-machine';
+import { RequestContextService } from '../helpers/request-context/request-context.service';
 import {
     ShippingCalculator,
     toShippingMethodQuote,
@@ -160,7 +161,6 @@ import { REFUND_ORDER_RELATIONS } from '../helpers/utils/refund-order-relations'
 import { saveSurchargePrices } from '../helpers/utils/save-surcharge-prices';
 import { compareIdsForLockOrder } from '../helpers/utils/stock-lock-order';
 
-import { RequestContextService } from '../helpers/request-context/request-context.service';
 import { ChannelService } from './channel.service';
 import { CountryService } from './country.service';
 import { CustomerService } from './customer.service';

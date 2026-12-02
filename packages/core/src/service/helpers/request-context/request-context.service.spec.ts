@@ -159,15 +159,26 @@ describe('RequestContextService', () => {
             expect(ctx.salesChannel?.token).toBeUndefined();
         });
 
-        // One loader for both shapes, so both get the same relations
-        it('loads the same Market relations for both shapes', async () => {
-            const { service } = createService(fullMirror());
-            const newShape = await service.deserialize(serialized());
+        // One loader for both shapes, with one id rule: the serialized Store's id, or for a
+        // context serialized before v4.0, the Channel's. Both get the Market with its relations.
+        it('loads the mirror of the serialized Store, or of the Channel for the old shape', async () => {
+            const { service, channelService } = createService(fullMirror());
+            // A Store id unlike the Channel's, so the test sees which one is requested
+            const newShape = await service.deserialize(
+                serialized({
+                    store: new Store({ id: '5', code: 'store-5', defaultLanguageCode: LanguageCode.en }),
+                }),
+            );
             const oldData = serialized();
             for (const key of ['_store', '_market', '_salesChannel', '_isGlobal']) {
                 delete oldData[key];
             }
             const oldShape = await service.deserialize(oldData);
+
+            expect(channelService.getStoreMirror.mock.calls.map(call => (call as unknown[])[1])).toEqual([
+                '5',
+                '1',
+            ]);
             expect(newShape.market?.defaultTaxZone?.name).toBe('Europe');
             expect(oldShape.market?.defaultTaxZone?.name).toBe('Europe');
         });

@@ -30,10 +30,10 @@ import { EventBus } from '../../event-bus/event-bus';
 import { StockMovementEvent } from '../../event-bus/events/stock-movement-event';
 import { StockShortfall, StockShortfallEvent } from '../../event-bus/events/stock-shortfall-event';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
+import { RequestContextService } from '../helpers/request-context/request-context.service';
 import { getOrderChannelContext } from '../helpers/utils/order-channel-context';
 import { OrderLineStockLedger } from '../helpers/utils/order-line-stock-ledger';
 
-import { RequestContextService } from '../helpers/request-context/request-context.service';
 import { ChannelService } from './channel.service';
 import { StockLevelService } from './stock-level.service';
 import { StockLocationService } from './stock-location.service';
