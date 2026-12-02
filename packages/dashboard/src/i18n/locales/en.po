@@ -4393,6 +4393,7 @@ msgstr "Color 1"
 
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/lib/framework/layout-engine/page-layout.tsx
+#: src/lib/framework/layout-engine/page-layout.tsx
 msgid "More actions"
 msgstr "More actions"
 

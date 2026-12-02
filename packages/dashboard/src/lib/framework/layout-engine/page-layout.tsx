@@ -833,7 +833,7 @@ function PageActionBarMenu({
         // Until the permissions load, the button holds its place, as an ActionBarItem does.
         return (
             <span className="contents invisible" aria-hidden inert>
-                <Button variant="ghost" size="icon">
+                <Button variant="ghost" size="icon" aria-label={t`More actions`}>
                     <MoreHorizontalIcon />
                 </Button>
             </span>
