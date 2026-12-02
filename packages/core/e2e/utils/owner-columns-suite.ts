@@ -17,7 +17,6 @@ import { DataSource } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { TEST_SETUP_TIMEOUT_MS } from '../../../../e2e-common/test-config';
-
 import { TestListingThing, TestOwnedThing } from '../fixtures/test-plugins/owner-columns-test-plugin';
 import { createChannelDocument } from '../graphql/shared-definitions';
 
@@ -100,7 +99,10 @@ export function describeOwnerColumnsSuite(options: {
             'finds and adds a missing owner check on MySQL and MariaDB',
             async () => {
                 const metadata = dataSource.getMetadata(TestOwnedThing);
-                const check = metadata.checks[0];
+                const check = metadata.checks.find(c => c.expression.includes('ownerStoreId'));
+                if (!check) {
+                    throw new Error('TestOwnedThing has no owner check');
+                }
                 const escape = (name: string) => dataSource.driver.escape(name);
                 await dataSource.query(
                     `ALTER TABLE ${escape(metadata.tableName)} DROP CONSTRAINT ${escape(check.name)}`,
@@ -113,6 +115,11 @@ export function describeOwnerColumnsSuite(options: {
 
                 await createMissingOwnerChecks(dataSource);
                 expect((await getMissingOwnerCheckQueries(dataSource)).upQueries).toEqual([]);
+
+                // The down query (DROP CHECK on MySQL, DROP CONSTRAINT on MariaDB) drops it again
+                await dataSource.query(missing.downQueries[0].query);
+                expect((await getMissingOwnerCheckQueries(dataSource)).upQueries).toHaveLength(1);
+                await createMissingOwnerChecks(dataSource);
             },
         );
 
@@ -204,6 +211,11 @@ export function describeOwnerColumnsSuite(options: {
                 expect(await dataSource.getRepository(TestListingThing).countBy({ itemCode: 'item-1' })).toBe(
                     4,
                 );
+            });
+
+            it('the Seller relation rejects a Seller which does not exist', async () => {
+                const missingId = uuid ? '00000000-0000-4000-8000-000000000098' : 99998;
+                await expect(saveListing('item-2', storeA, missingId)).rejects.toThrow(/foreign key/i);
             });
         });
 

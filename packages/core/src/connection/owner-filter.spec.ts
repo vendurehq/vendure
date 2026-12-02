@@ -40,6 +40,7 @@ describe('buildOwnerCondition()', () => {
     it('names the parameters after the alias, so two filters in one query do not clash', () => {
         const a = buildOwnerCondition('a', [{ kind: 'store', storeId: 1 }]);
         const b = buildOwnerCondition('b', [{ kind: 'store', storeId: 2 }]);
-        expect(Object.keys(a.parameters)).not.toEqual(Object.keys(b.parameters));
+        expect(Object.keys(a.parameters)).toEqual(['a__ownerStoreIds']);
+        expect(Object.keys(b.parameters)).toEqual(['b__ownerStoreIds']);
     });
 });
