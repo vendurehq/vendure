@@ -250,7 +250,7 @@ export class ErpTaxLineCalculationStrategy implements TaxLineCalculationStrategy
 }
 ```
 
-`calculate()` returns the rates only. Vendure uses them for promotions and shipping, and ignores an `amount` on them. `calculateOrderTaxLines()` is the only source of tax amounts. Vendure calls it once per price calculation, after promotions and shipping, with every order line, shipping line and surcharge. It must return each of them exactly once; a part that is missing, repeated or not on the Order makes the calculation throw.
+`calculate()` returns the rates only. Vendure uses them for promotions and shipping, and ignores an `amount` on them. `calculateOrderTaxLines()` is the only source of tax amounts. Vendure calls it once per price calculation, after promotions and shipping, with every order line, shipping line and surcharge. That includes every cart change and every cancellation, so cache the external system's answer, for example per order and its contents, and ask again only when the order changed. It must return each of them exactly once; a part that is missing, repeated or not on the Order makes the calculation throw.
 
 Each `amount` is the tax of the part's final value, as an integer in minor units. A part priced net keeps its net values and its gross values are the net plus the tax. A part priced gross keeps its gross values and its net values move. Vendure spreads a line's tax over its price, its discounts and its charges with `reconcileGrossAmounts()`, so the gross values of the discounts add up to the cent. The `taxRate` remains the rate that the line displays.
 
@@ -258,7 +258,7 @@ A charge of a line that has its own tax, such as a deposit at a different rate, 
 
 #### Placed orders keep what was paid
 
-On a placed order, an order line keeps the tax that was paid, even if the external system would answer differently today, while it still has the quantity it was placed with and its discounts and charges did not change. In a cart, every line takes the external system's latest answer. A placed order takes the new answer instead:
+On a placed order, an order line keeps the tax that was paid, even if the external system would answer differently today, while it still has the quantity it was placed with and its discounted value and charges did not change. In a cart, every line takes the external system's latest answer. A placed order takes the new answer instead:
 
 - for a line whose quantity changed since the order was placed: a line added or raised by a modification, or a line after a partial cancellation;
 - for every shipping line and surcharge, on every price calculation;

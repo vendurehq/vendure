@@ -32,6 +32,14 @@ export interface PricedAdjustment {
  * A positive amount on a line that isn't part of its price, such as a deposit or an eco fee.
  * Stored alongside `linePrice`, not inside it.
  */
+export interface PricedCharge {
+    adjustmentSource: string;
+    description: string;
+    amount: number;
+    amountWithTax: number;
+    taxLines?: SnapshotTaxLine[];
+}
+
 /**
  * @description
  * The tax lines of a charge that is taxed on its own rather than like its line, matched to the
@@ -42,14 +50,6 @@ export interface PricedAdjustment {
 export interface ChargeTaxLines {
     adjustmentSource: string;
     taxLines: SnapshotTaxLine[];
-}
-
-export interface PricedCharge {
-    adjustmentSource: string;
-    description: string;
-    amount: number;
-    amountWithTax: number;
-    taxLines?: SnapshotTaxLine[];
 }
 
 export type OrderPricingStatus = 'estimate' | 'final';

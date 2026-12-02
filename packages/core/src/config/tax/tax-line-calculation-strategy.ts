@@ -33,11 +33,14 @@ import { TaxRate } from '../../entity/tax-rate/tax-rate.entity';
  * tax is spread over a line's price, discounts and charges with {@link reconcileGrossAmounts}.
  *
  * A placed Order keeps the tax that was paid on an OrderLine, even when the result differs, while
- * the line still has the quantity it was placed with and its adjustments and charges did not
- * change. A placed Order takes the result instead for a line whose quantity changed since it was
- * placed (added or raised by a modification, or partially cancelled), for every ShippingLine and
- * Surcharge, and for every line when the tax zone or tax country changes or the price calculation
- * sets `recalculateTax`.
+ * the line still has the quantity it was placed with and its discounted value and charges did not
+ * change. A placed Order takes the result instead:
+ *
+ * * for a line whose quantity changed since the Order was placed: a line added or raised by a
+ *   modification, or a line after a partial cancellation;
+ * * for every ShippingLine and Surcharge, on every price calculation;
+ * * for every line when the tax zone or tax country of the Order changes;
+ * * for every line when the price calculation sets `recalculateTax`.
  *
  * @example
  * ```ts
@@ -94,6 +97,10 @@ export interface TaxLineCalculationStrategy extends InjectableStrategy {
      * tax lines. A result with a part missing, repeated or not on the Order throws. It gets the
      * pricing working copy, after promotions and shipping. When it isn't implemented, the amounts
      * are computed from the rates.
+     *
+     * Vendure calls it on every price calculation, which includes every cart change and every
+     * cancellation. A strategy that asks an external system should cache the answer, for example
+     * per Order and its contents, so that it asks only when the Order changed.
      *
      * @since 4.0.0
      */

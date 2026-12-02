@@ -53,8 +53,9 @@ export interface ReconcileGrossAmountsOptions {
  * them. The display unit prices of the side that moves follow the line totals; the kept side's unit
  * prices are unchanged.
  *
- * Use it only for tax amounts that do not come from the line's rates. Amounts derived from the
- * rates already add up, and reconciling them would only move rounding.
+ * Use it for tax amounts that differ from the line's own rate tax, such as amounts from an ERP or
+ * a tax that is rounded once for a group of lines. The rate tax of a single line already adds up,
+ * and reconciling it would only move rounding.
  *
  * @example
  * ```ts
