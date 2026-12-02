@@ -149,6 +149,12 @@ export interface OrderPricingBackfillResult {
      * Order that was never modified. The units are taken as cancelled before v3.8.
      */
     cancellationsWithoutHistory: number;
+    /**
+     * @description
+     * The cancellations stored with the same time as the Order's last modification, so which
+     * came first is unknown. They are taken as made after it, with the value of their units.
+     */
+    ambiguousCancellationTimes: number;
     importedOrders: number;
     /** The shipping lines with no ShippingMethod created for imported orders. */
     importedShippingLines: number;
@@ -242,6 +248,7 @@ function emptyResult(): OrderPricingBackfillResult {
         estimatedCancellations: 0,
         estimatedMigrationLines: 0,
         cancellationsWithoutHistory: 0,
+        ambiguousCancellationTimes: 0,
         importedOrders: 0,
         importedShippingLines: 0,
         differenceSurcharges: { rounding: 0, difference: 0, imported: 0 },
@@ -382,6 +389,10 @@ class ChunkRunner {
         );
         const before = (orderId: ID, at: Date | undefined) => {
             const modifiedAt = lastModification.get(String(orderId));
+            if (modifiedAt && at && at.getTime() === modifiedAt.getTime()) {
+                // A database that stores times to the second can't tell which came first.
+                this.result.ambiguousCancellationTimes++;
+            }
             return !!modifiedAt && (!at || at.getTime() < modifiedAt.getTime());
         };
 
@@ -961,6 +972,7 @@ function mergeResults(results: OrderPricingBackfillResult[]): OrderPricingBackfi
         'estimatedCancellations',
         'estimatedMigrationLines',
         'cancellationsWithoutHistory',
+        'ambiguousCancellationTimes',
         'importedOrders',
         'importedShippingLines',
     ] as const;

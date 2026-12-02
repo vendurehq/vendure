@@ -7,6 +7,7 @@ import {
     Order,
     OrderLine,
     OrderPricingBackfillOptions,
+    Payment,
     previewOrderPricingBackfill,
     ShippingLine,
     TransactionalConnection,
@@ -20,7 +21,11 @@ import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
-import { cancelOrderDocument } from './graphql/shared-definitions';
+import {
+    adminTransitionToStateDocument,
+    cancelOrderDocument,
+    modifyOrderDocument,
+} from './graphql/shared-definitions';
 import { addItemToOrderDocument } from './graphql/shop-definitions';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
 
@@ -218,6 +223,71 @@ describe('Order pricing backfill', () => {
             [1, second.priceWithTax, second.linePriceWithTax],
         ]);
         expect(rows[1].taxLines).toEqual(second.taxLines);
+    });
+
+    // OSS-1833: a cancellation before a modification has no stored value, so it is worth 0 and
+    // counted; the v3.9 row after the modification keeps its value.
+    it('values the cancellations of a modified line by when they happened', async () => {
+        const placed = await placeOrder(5);
+        const lineId = placed.lines[0].id;
+        const orderId = `T_${String(placed.id)}`;
+        const cancel = () =>
+            adminClient.query(cancelOrderDocument, {
+                input: { orderId, lines: [{ orderLineId: `T_${String(lineId)}`, quantity: 1 }] },
+            });
+        await cancel();
+        const payment = await repo(Payment).findOneOrFail({ where: { order: { id: placed.id } } });
+        const modifying = await adminClient.query(adminTransitionToStateDocument, {
+            id: orderId,
+            state: 'Modifying',
+        });
+        expect((modifying.transitionOrderToState as any).state).toBe('Modifying');
+        const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+            input: {
+                dryRun: false,
+                orderId,
+                adjustOrderLines: [{ orderLineId: `T_${String(lineId)}`, quantity: 3 }],
+                refund: { paymentId: `T_${String(payment.id)}` },
+            },
+        });
+        expect((modifyOrder as any).errorCode).toBeUndefined();
+        const settled = await adminClient.query(adminTransitionToStateDocument, {
+            id: orderId,
+            state: 'PaymentSettled',
+        });
+        expect((settled.transitionOrderToState as any).errorCode).toBeUndefined();
+        await cancel();
+        const [beforeModification, modificationRow, afterModification] = await cancellationRows(lineId);
+        // The first cancellation predates v3.9: no row. SQLite stores these times to the second,
+        // so it gets a time clearly before the modification.
+        const [firstEntry] = await repo(HistoryEntry).find({
+            where: { type: 'ORDER_CANCELLATION' as any },
+            order: { createdAt: 'DESC', id: 'DESC' },
+            skip: 2,
+            take: 1,
+        });
+        await repo(HistoryEntry).update(firstEntry.id, {
+            createdAt: new Date(beforeModification.createdAt.getTime() - 60_000),
+        });
+        await cancellationRepo().delete(beforeModification.id);
+        const stored = await loadOrder(placed.id);
+        await clearSnapshot(placed.id);
+
+        const result = await backfill();
+
+        expect(result.orders).toBe(1);
+        // The modification's reduction is a cancellation too, with its own v3.9 row.
+        expect([result.cancellationLinesCreated, result.cancellationLinesConverted]).toEqual([1, 2]);
+        expect([result.unvaluedCancellations, result.cancellationsWithoutHistory]).toEqual([1, 0]);
+        const rows = await cancellationRows(lineId);
+        expect(rows.map(r => [r.quantity, r.price, r.priceWithTax])).toEqual([
+            [1, 0, 0],
+            [1, modificationRow.price, modificationRow.priceWithTax],
+            [1, afterModification.price, afterModification.priceWithTax],
+        ]);
+        expect(rows[0].createdAt.getTime()).toBeLessThan(modificationRow.createdAt.getTime());
+        const after = await loadOrder(placed.id);
+        expect([after.total, after.totalWithTax]).toEqual([stored.total, stored.totalWithTax]);
     });
 
     it('creates a shipping line with no method for an imported order with a stored shipping and no shipping line', async () => {
