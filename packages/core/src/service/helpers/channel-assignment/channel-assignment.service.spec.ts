@@ -145,7 +145,7 @@ describe('validateChannelAssignmentMetadata()', () => {
     it('rejects an unsynchronized junction without an assignment entity', async () => {
         const metadatas = await metadataFor([OrphanThing]);
         expect(() => validateChannelAssignmentMetadata(metadatas, registry)).toThrow(
-            /"orphan_thing_channels_channel" of OrphanThing must be owned by a channel assignment entity/,
+            /"orphan_thing_channels_channel" of OrphanThing must be owned by an assignment entity/,
         );
     });
 

@@ -892,7 +892,7 @@ How the values behave:
 
 Channel-scoped fields are supported on the ChannelAware entities, such as `Product`, `ProductVariant`,
 `Collection`, `Customer`, `Asset`, `Facet`, `FacetValue`, `Promotion`, `ShippingMethod`, `PaymentMethod` and
-`StockLocation`. Each field is a column of the entity's row in its `channels` junction table (e.g. `ProductChannel`),
+`StockLocation`. Each field is a column of the entity's row in its `channels` junction table (e.g. `ProductStore`),
 in the same way as an ordinary custom field is a column of the entity's own table, so they can be filtered and sorted
 like other custom fields. A `list: true` relation has a junction table of its own, as it does on any entity.
 A `unique` channel-scoped field is unique within each Channel: the same value can be used in different Channels. A

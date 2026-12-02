@@ -157,7 +157,8 @@ function declareAssignmentEntity(
 ) {
     const proto = target.prototype;
     const { entityProperty } = options;
-    const scopeProperty = scope === 'store' ? 'store' : 'channel';
+    // The relation to the Channel or the Store, and its `channelId` or `storeId` key column
+    const scopeProperty = scope;
     // The key columns get the type of the primary keys they reference, as the columns TypeORM
     // creates for a junction table do (see alignChannelAssignmentMetadata() for the length).
     EntityId({ primary: true })(proto, `${entityProperty}Id`);

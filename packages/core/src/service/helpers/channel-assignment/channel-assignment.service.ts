@@ -933,7 +933,8 @@ export function validateChannelAssignmentMetadata(
         ) {
             throw new InternalServerError(
                 `The "channels" junction table "${junction.tableName}" of ${metadata.name} must be owned ` +
-                    `by a channel assignment entity declared with @ChannelAssignmentEntity, with the primary columns ${expected.join(', ')}` +
+                    'by an assignment entity declared with @ChannelAssignmentEntity or @StoreAssignmentEntity, ' +
+                    `with the primary columns ${expected.join(', ')}` +
                     (assignment ? `; found "${assignment.tableName}" with ${actual?.join(', ') ?? ''}` : ''),
             );
         }

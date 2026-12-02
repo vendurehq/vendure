@@ -1,7 +1,10 @@
 /* eslint-disable no-console */
 import { QueryRunner } from 'typeorm';
 
+import { isWriteConflict } from '../service/helpers/store-mirror/store-mirror';
+
 import { escTable, qualifiedTableName } from './v4_0_role_assignments';
+import { migrateChannelsToStores } from './v4_0_stores_mirror';
 
 /**
  * @description
@@ -15,7 +18,16 @@ export interface CatalogAssignmentsMigrationResult {
     products: number;
     /** The number of `collection_store` rows written. */
     collections: number;
+    /**
+     * The number of v3 rows which were not copied because their Channel has no Store, such as one
+     * which a v3 server created after `migrateChannelsToStores()` ran.
+     */
+    skipped: number;
+    /** The ids of the Channels whose rows were skipped. */
+    skippedChannelIds: string[];
 }
+
+type CatalogEntity = 'product' | 'collection';
 
 interface CatalogAssignmentTable {
     /** The table of the Store assignment entity, e.g. `product_store` */
@@ -25,10 +37,16 @@ interface CatalogAssignmentTable {
     entityIdColumn: string;
 }
 
-const catalogAssignmentTables: CatalogAssignmentTable[] = [
-    { table: 'product_store', legacyTable: 'product_channels_channel', entityIdColumn: 'productId' },
-    { table: 'collection_store', legacyTable: 'collection_channels_channel', entityIdColumn: 'collectionId' },
-];
+const catalogAssignmentTables: Record<CatalogEntity, CatalogAssignmentTable> = {
+    product: { table: 'product_store', legacyTable: 'product_channels_channel', entityIdColumn: 'productId' },
+    collection: {
+        table: 'collection_store',
+        legacyTable: 'collection_channels_channel',
+        entityIdColumn: 'collectionId',
+    },
+};
+
+const catalogEntities: CatalogEntity[] = ['product', 'collection'];
 
 /**
  * @description
@@ -42,7 +60,10 @@ const catalogAssignmentTables: CatalogAssignmentTable[] = [
  * This helper copies the rows which are not in the new tables yet, with any other column that
  * both tables have. It needs the Stores, so call it after {@link migrateChannelsToStores}. It
  * leaves the v3 tables in place for v3 servers, and can be run again. Rows of a Channel which has
- * no Store are skipped.
+ * no Store are skipped: they are counted in the result and logged with the Channel ids. Run
+ * `migrateChannelsToStores()` and then this helper again to copy them.
+ *
+ * Once no v3 server is running, drop the v3 tables with {@link removeLegacyCatalogAssignmentTables}.
  *
  * @example
  * ```ts
@@ -63,14 +84,92 @@ const catalogAssignmentTables: CatalogAssignmentTable[] = [
 export async function migrateCatalogAssignmentsToStores(
     queryRunner: QueryRunner,
 ): Promise<CatalogAssignmentsMigrationResult> {
-    const [products, collections] = [
-        await copyLegacyRows(queryRunner, catalogAssignmentTables[0]),
-        await copyLegacyRows(queryRunner, catalogAssignmentTables[1]),
+    const products = await copyLegacyRows(queryRunner, catalogAssignmentTables.product);
+    const collections = await copyLegacyRows(queryRunner, catalogAssignmentTables.collection);
+    const skippedRows = [
+        ...(await findRowsWithoutStore(queryRunner, catalogAssignmentTables.product)),
+        ...(await findRowsWithoutStore(queryRunner, catalogAssignmentTables.collection)),
     ];
+    const skipped = skippedRows.reduce((total, row) => total + row.count, 0);
+    const skippedChannelIds = Array.from(new Set(skippedRows.map(row => row.channelId))).sort();
     console.log(
-        `[v4 stores] Copied ${products} Product and ${collections} Collection assignment(s) to their Stores.`,
+        `[v4 stores] Copied ${products.copied} Product and ${collections.copied} Collection assignment(s) to their Stores.`,
     );
-    return { products, collections };
+    if (skipped) {
+        console.log(
+            `[v4 stores] Skipped ${skipped} assignment(s) of Channel(s) ${skippedChannelIds.join(', ')}, which ` +
+                'have no Store. Run migrateChannelsToStores() and then migrateCatalogAssignmentsToStores() ' +
+                'again to copy them.',
+        );
+    }
+    return { products: products.copied, collections: collections.copied, skipped, skippedChannelIds };
+}
+
+/**
+ * @description
+ * Drops the v3 `product_channels_channel` and `collection_channels_channel` tables, once no v3
+ * server or worker is running. It first writes the Stores of any Channel a v3 server created with
+ * {@link migrateChannelsToStores}, and copies the assignments v3 servers made since the upgrade
+ * with {@link migrateCatalogAssignmentsToStores}. It refuses to drop the tables while any row
+ * could still not be copied, so that no assignment is lost.
+ *
+ * The copy only adds missing rows, so an assignment which a v4 server removed while the v3 table
+ * still held it is restored.
+ *
+ * @example
+ * ```ts
+ * import { removeLegacyCatalogAssignmentTables } from '\@vendure/core';
+ *
+ * export class RemoveLegacyTables implements MigrationInterface {
+ *     public async up(queryRunner: QueryRunner): Promise<any> {
+ *         await removeLegacyCatalogAssignmentTables(queryRunner);
+ *     }
+ * }
+ * ```
+ *
+ * @docsCategory migration
+ * @since 4.0.0
+ */
+export async function removeLegacyCatalogAssignmentTables(
+    queryRunner: QueryRunner,
+): Promise<CatalogAssignmentsMigrationResult> {
+    await migrateChannelsToStores(queryRunner);
+    const result = await migrateCatalogAssignmentsToStores(queryRunner);
+    if (result.skipped) {
+        throw new Error(
+            `[v4 stores] ${result.skipped} Product or Collection assignment(s) of Channel(s) ` +
+                `${result.skippedChannelIds.join(', ')} could not be copied, because their Channel has no ` +
+                'Store. The v3 tables were not dropped. Delete those rows, or fix the Channels and run ' +
+                'migrateChannelsToStores() again.',
+        );
+    }
+    const dropped: string[] = [];
+    for (const entity of catalogEntities) {
+        const legacyTable = qualifiedTableName(queryRunner, catalogAssignmentTables[entity].legacyTable);
+        if (await queryRunner.hasTable(legacyTable)) {
+            await queryRunner.dropTable(legacyTable);
+            dropped.push(legacyTable);
+        }
+    }
+    console.log(`[v4 stores] Dropped ${dropped.length ? dropped.join(' and ') : 'no tables'}.`);
+    return result;
+}
+
+/**
+ * @description
+ * Returns the v3 Product and Collection assignment tables which still exist.
+ *
+ * @internal
+ */
+export async function findLegacyCatalogAssignmentTables(queryRunner: QueryRunner): Promise<string[]> {
+    const found: string[] = [];
+    for (const entity of catalogEntities) {
+        const legacyTable = qualifiedTableName(queryRunner, catalogAssignmentTables[entity].legacyTable);
+        if (await queryRunner.hasTable(legacyTable)) {
+            found.push(legacyTable);
+        }
+    }
+    return found;
 }
 
 /**
@@ -87,12 +186,7 @@ export async function ensureCatalogAssignmentsMigrated(
     queryRunner: QueryRunner,
     options: { synchronize: boolean },
 ): Promise<CatalogAssignmentsMigrationResult | undefined> {
-    const pending: string[] = [];
-    for (const table of catalogAssignmentTables) {
-        if (await needsCopy(queryRunner, table)) {
-            pending.push(qualifiedTableName(queryRunner, table.legacyTable));
-        }
-    }
+    const pending = await findPendingLegacyTables(queryRunner);
     if (!pending.length) {
         return;
     }
@@ -103,9 +197,37 @@ export async function ensureCatalogAssignmentsMigrated(
                 'https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/database-migration#product-and-collection-assignments',
         );
     }
-    return queryRunner.connection.transaction(manager =>
-        migrateCatalogAssignmentsToStores(manager.queryRunner ?? queryRunner),
-    );
+    // The server and the worker bootstrap at the same time. The process which copies second fails
+    // on a duplicate key, or on MySQL and MariaDB is picked as a deadlock victim, possibly before
+    // the other has committed. It then checks again, and copies again if rows are still missing.
+    const maxAttempts = 3;
+    for (let attempt = 1; ; attempt++) {
+        await queryRunner.startTransaction();
+        try {
+            const result = await migrateCatalogAssignmentsToStores(queryRunner);
+            await queryRunner.commitTransaction();
+            return result;
+        } catch (e: unknown) {
+            await queryRunner.rollbackTransaction();
+            if (!(await findPendingLegacyTables(queryRunner)).length) {
+                return;
+            }
+            if (!isWriteConflict(e) || attempt >= maxAttempts) {
+                throw e;
+            }
+        }
+    }
+}
+
+async function findPendingLegacyTables(queryRunner: QueryRunner): Promise<string[]> {
+    const pending: string[] = [];
+    for (const entity of catalogEntities) {
+        const config = catalogAssignmentTables[entity];
+        if (await needsCopy(queryRunner, config)) {
+            pending.push(qualifiedTableName(queryRunner, config.legacyTable));
+        }
+    }
+    return pending;
 }
 
 /**
@@ -118,9 +240,9 @@ export async function ensureCatalogAssignmentsMigrated(
  */
 export async function findCatalogAssignmentTable(
     queryRunner: QueryRunner,
-    entity: 'product' | 'collection',
+    entity: CatalogEntity,
 ): Promise<{ table: string; scopeIdColumn: 'channelId' | 'storeId' }> {
-    const config = catalogAssignmentTables[entity === 'product' ? 0 : 1];
+    const config = catalogAssignmentTables[entity];
     const table = qualifiedTableName(queryRunner, config.table);
     const legacyTable = qualifiedTableName(queryRunner, config.legacyTable);
     if (
@@ -148,12 +270,15 @@ async function hasRows(queryRunner: QueryRunner, table: string): Promise<boolean
     return rows.length > 0;
 }
 
-async function copyLegacyRows(queryRunner: QueryRunner, config: CatalogAssignmentTable): Promise<number> {
+async function copyLegacyRows(
+    queryRunner: QueryRunner,
+    config: CatalogAssignmentTable,
+): Promise<{ copied: number }> {
     const esc = (name: string) => queryRunner.connection.driver.escape(name);
     const table = qualifiedTableName(queryRunner, config.table);
     const legacyTable = qualifiedTableName(queryRunner, config.legacyTable);
     if (!(await queryRunner.hasTable(legacyTable))) {
-        return 0;
+        return { copied: 0 };
     }
     const legacyColumns = new Set((await queryRunner.getTable(legacyTable))?.columns.map(c => c.name));
     // The key columns, then any other column both tables have, such as `enabled` and custom fields
@@ -178,7 +303,29 @@ async function copyLegacyRows(queryRunner: QueryRunner, config: CatalogAssignmen
              WHERE t.${entityId} = l.${entityId} AND t.${esc('storeId')} = l.${esc('channelId')}
          )`,
     );
-    return (await countRows(queryRunner, target)) - before;
+    return { copied: (await countRows(queryRunner, target)) - before };
+}
+
+/**
+ * The v3 rows of Channels without a Store, which the copy skips, counted per Channel.
+ */
+async function findRowsWithoutStore(
+    queryRunner: QueryRunner,
+    config: CatalogAssignmentTable,
+): Promise<Array<{ channelId: string; count: number }>> {
+    const esc = (name: string) => queryRunner.connection.driver.escape(name);
+    const legacyTable = qualifiedTableName(queryRunner, config.legacyTable);
+    if (!(await queryRunner.hasTable(legacyTable))) {
+        return [];
+    }
+    const store = escTable(queryRunner, qualifiedTableName(queryRunner, 'store'));
+    const rows: Array<{ channelId: string | number; count: string | number }> = await queryRunner.query(
+        `SELECT l.${esc('channelId')} AS ${esc('channelId')}, COUNT(*) AS ${esc('count')}
+         FROM ${escTable(queryRunner, legacyTable)} l
+         WHERE NOT EXISTS (SELECT 1 FROM ${store} s WHERE s.${esc('id')} = l.${esc('channelId')})
+         GROUP BY l.${esc('channelId')}`,
+    );
+    return rows.map(row => ({ channelId: String(row.channelId), count: Number(row.count) }));
 }
 
 async function countRows(queryRunner: QueryRunner, escapedTable: string): Promise<number> {

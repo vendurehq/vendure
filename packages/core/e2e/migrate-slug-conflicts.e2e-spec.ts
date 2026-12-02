@@ -11,6 +11,10 @@ import { findSlugConflicts, formatSlugConflicts } from '../src/migration-utils/v
 
 import { graphql } from './graphql/graphql-admin';
 import { createChannelDocument } from './graphql/shared-definitions';
+import {
+    restoreCatalogAssignmentsFromV3Tables,
+    rewindCatalogAssignmentsToV3Tables,
+} from './utils/catalog-assignments-v3';
 
 // OSS-1000 — before v4 the slug check only looked at the active channel and assigning to a
 // channel did not check slugs, so existing data can hold per-channel duplicates. There is no
@@ -186,5 +190,24 @@ describe('findSlugConflicts()', () => {
                 input: { channelId: channelIds['mig-b'], productIds: [another.id] },
             }),
         ).rejects.toThrow(/dup/);
+    });
+
+    // On a database being migrated, the assignments are still in the v3 tables
+    it('reads the v3 assignment tables while the v4 tables are empty', async () => {
+        const queryRunner = connection().createQueryRunner();
+        try {
+            const summarize = (conflicts: Awaited<ReturnType<typeof findSlugConflicts>>) =>
+                conflicts.map(c => `${c.entity}:${c.channelCode}:${c.slug}:${c.entityIds.join(',')}`).sort();
+            const inV4Tables = summarize(await findSlugConflicts(queryRunner));
+            expect(inV4Tables.length).toBe(3);
+            await rewindCatalogAssignmentsToV3Tables(queryRunner);
+            try {
+                expect(summarize(await findSlugConflicts(queryRunner))).toEqual(inV4Tables);
+            } finally {
+                await restoreCatalogAssignmentsFromV3Tables(queryRunner);
+            }
+        } finally {
+            await queryRunner.release();
+        }
     });
 });

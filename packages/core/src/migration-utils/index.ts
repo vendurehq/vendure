@@ -30,6 +30,7 @@ export { SlugConflict, findSlugConflicts, formatSlugConflicts } from './v4_0_slu
 export {
     CatalogAssignmentsMigrationResult,
     migrateCatalogAssignmentsToStores,
+    removeLegacyCatalogAssignmentTables,
 } from './v4_0_stores_catalog';
 export {
     ChannelsToStoresMigrationResult,

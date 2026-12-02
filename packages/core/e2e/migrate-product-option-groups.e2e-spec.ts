@@ -8,6 +8,11 @@ import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import { migrateProductOptionGroupData } from '../src/migration-utils/v3_6_shared_option_groups';
 
+import {
+    restoreCatalogAssignmentsFromV3Tables,
+    rewindCatalogAssignmentsToV3Tables,
+} from './utils/catalog-assignments-v3';
+
 // TODO: Remove this test file (and the migration helper it tests) once v3.6 has been stable
 // for a while. The migration is a one-time operation from the old productId FK to the new
 // ManyToMany join table. Once all users have upgraded past v3.6, nobody will ever run this
@@ -245,6 +250,30 @@ describe('migrateProductOptionGroupData()', () => {
                 );
             }
         } finally {
+            await restoreOriginalState();
+        }
+    });
+
+    // A v3.5 database upgraded straight to v4 still has its product assignments in the v3 table
+    it('should inherit the channels from the v3 product_channels_channel table', async () => {
+        const key = (row: { productOptionGroupId: number; channelId: number }) =>
+            `${String(row.productOptionGroupId)}-${String(row.channelId)}`;
+        try {
+            await simulatePreMigrationState();
+            await rewindCatalogAssignmentsToV3Tables(queryRunner);
+            expect(await queryRunner.query(`SELECT * FROM ${esc('product_store')}`)).toHaveLength(0);
+
+            await migrateProductOptionGroupData(queryRunner);
+
+            const groupChannels: Array<{ productOptionGroupId: number; channelId: number }> =
+                await queryRunner.query(
+                    `SELECT ${esc('productOptionGroupId')}, ${esc('channelId')}
+                     FROM ${esc('product_option_group_channels_channel')}`,
+                );
+            expect(groupChannels.map(key).sort()).toEqual(originalGroupChannels.map(key).sort());
+            expect(groupChannels.some(row => String(row.channelId) === String(secondChannelId))).toBe(true);
+        } finally {
+            await restoreCatalogAssignmentsFromV3Tables(queryRunner);
             await restoreOriginalState();
         }
     });

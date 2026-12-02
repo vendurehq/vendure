@@ -10,7 +10,10 @@ import {
     ensureRoleAssignmentDataMigrated,
     hasLegacyRoleTables,
 } from '../migration-utils/v4_0_role_assignments';
-import { ensureCatalogAssignmentsMigrated } from '../migration-utils/v4_0_stores_catalog';
+import {
+    ensureCatalogAssignmentsMigrated,
+    findLegacyCatalogAssignmentTables,
+} from '../migration-utils/v4_0_stores_catalog';
 import { ensureStoreMirrorInSync } from '../migration-utils/v4_0_stores_mirror';
 
 import { AdministratorService } from './services/administrator.service';
@@ -64,6 +67,7 @@ export class InitializerService {
         await this.ensureStoreMirrorInSync();
         // After the Store mirror, since the copied rows refer to the Stores
         await this.ensureCatalogAssignmentsMigrated();
+        await this.warnAboutLegacyTables();
         await this.channelService.initChannels();
         await this.roleService.initRoles();
         await this.administratorService.initAdministrators();
@@ -79,7 +83,7 @@ export class InitializerService {
      * superadmin would be locked out. With synchronize enabled there is no migration to run
      * the data migration from, so it runs here instead.
      *
-     * Warns while the pre-v4 tables still exist, until removeLegacyRoleData() has run.
+     * The pre-v4 tables which are left in place are reported by warnAboutLegacyTables().
      */
     private async ensureRoleAssignmentDataMigrated() {
         const queryRunner = this.connection.rawConnection.createQueryRunner();
@@ -89,14 +93,6 @@ export class InitializerService {
             });
             if (migrated) {
                 Logger.info('Migrated the pre-v4 role grants to role assignments (synchronize is enabled)');
-            }
-            if (await hasLegacyRoleTables(queryRunner)) {
-                Logger.warn(
-                    'The pre-v4 user_roles_role and role_channels_channel tables still exist. Once no ' +
-                        'v3 server or worker is running, call removeLegacyRoleData() from a migration. ' +
-                        'See https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/' +
-                        'database-migration#removing-the-legacy-tables',
-                );
             }
         } finally {
             await queryRunner.release();
@@ -152,6 +148,45 @@ export class InitializerService {
                 Logger.info(
                     `Copied ${result.products} Product and ${result.collections} Collection assignment(s) ` +
                         'to their Stores (synchronize is enabled)',
+                );
+            }
+            if (result?.skipped) {
+                Logger.warn(
+                    `Skipped ${result.skipped} Product or Collection assignment(s) of Channel(s) ` +
+                        `${result.skippedChannelIds.join(', ')}, which have no Store`,
+                );
+            }
+        } finally {
+            await queryRunner.release();
+        }
+    }
+
+    /**
+     * Warns while pre-v4 tables which v4 has migrated from still exist: they are kept for v3
+     * servers during a rolling deployment, and should be removed once none is running. Until
+     * then, the v3 Product and Collection assignments are copied again when they are removed, which
+     * restores the ones a v4 server has removed since.
+     */
+    private async warnAboutLegacyTables() {
+        const queryRunner = this.connection.rawConnection.createQueryRunner();
+        try {
+            const tables: string[] = [];
+            const helpers: string[] = [];
+            if (await hasLegacyRoleTables(queryRunner)) {
+                tables.push('user_roles_role', 'role_channels_channel');
+                helpers.push('removeLegacyRoleData()');
+            }
+            const catalogTables = await findLegacyCatalogAssignmentTables(queryRunner);
+            if (catalogTables.length) {
+                tables.push(...catalogTables);
+                helpers.push('removeLegacyCatalogAssignmentTables()');
+            }
+            if (tables.length) {
+                Logger.warn(
+                    `The pre-v4 tables ${tables.join(', ')} still exist. Once no v3 server or worker is ` +
+                        `running, call ${helpers.join(' and ')} from a migration. See ` +
+                        'https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/' +
+                        'database-migration#removing-the-legacy-tables',
                 );
             }
         } finally {
