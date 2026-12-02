@@ -5,7 +5,7 @@ import { V4UpgradeLayout } from './types';
  * @description
  * Every published layout, by version.
  *
- * @docsCategory core plugins/V4UpgradePlugin
+ * @docsCategory core plugins/V4-UpgradePlugin
  * @docsPage Layouts
  */
 export const V4_UPGRADE_LAYOUTS: readonly V4UpgradeLayout[] = [V4_UPGRADE_LAYOUT_1];
@@ -14,7 +14,7 @@ export const V4_UPGRADE_LAYOUTS: readonly V4UpgradeLayout[] = [V4_UPGRADE_LAYOUT
  * @description
  * The version of the latest layout, which {@link V4UpgradePlugin} uses unless told otherwise.
  *
- * @docsCategory core plugins/V4UpgradePlugin
+ * @docsCategory core plugins/V4-UpgradePlugin
  * @docsPage Layouts
  */
 export const V4_UPGRADE_LATEST_LAYOUT = V4_UPGRADE_LAYOUTS[V4_UPGRADE_LAYOUTS.length - 1].version;

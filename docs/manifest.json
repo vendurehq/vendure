@@ -4128,23 +4128,23 @@
             },
             {
               "title": "V4UpgradePlugin",
-              "slug": "v4upgrade-plugin",
-              "file": "docs/reference/core-plugins/v4upgrade-plugin/index.mdx",
+              "slug": "v4-upgrade-plugin",
+              "file": "docs/reference/core-plugins/v4-upgrade-plugin/index.mdx",
               "children": [
                 {
                   "title": "Layouts",
                   "slug": "layouts",
-                  "file": "docs/reference/core-plugins/v4upgrade-plugin/layouts.mdx"
+                  "file": "docs/reference/core-plugins/v4-upgrade-plugin/layouts.mdx"
                 },
                 {
                   "title": "V4UpgradePluginOptions",
                   "slug": "v4upgrade-plugin-options",
-                  "file": "docs/reference/core-plugins/v4upgrade-plugin/v4upgrade-plugin-options.mdx"
+                  "file": "docs/reference/core-plugins/v4-upgrade-plugin/v4upgrade-plugin-options.mdx"
                 }
               ]
             }
           ],
-          "lastModified": "2026-09-29T10:57:44+02:00"
+          "lastModified": "2026-12-01T21:57:22Z"
         },
         {
           "title": "MCP SDK",

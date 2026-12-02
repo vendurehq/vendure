@@ -7,7 +7,7 @@ import { Column, Entity, PrimaryColumn, UpdateDateColumn } from 'typeorm';
  *
  * Part of layout 1. Registered by {@link V4UpgradePlugin}.
  *
- * @docsCategory core plugins/V4UpgradePlugin
+ * @docsCategory core plugins/V4-UpgradePlugin
  * @docsPage Layouts
  */
 @Entity('v4_upgrade_state')

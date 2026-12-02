@@ -10,7 +10,7 @@ A surcharge that the v4 upgrade adds to an order, such as a rounding difference,
 of the upgrade. Its columns are those of a v4 `surcharge` row: the upgrade copies the rows into
 `surcharge` and drops this table.
 
-Part of layout 1. Registered by [V4UpgradePlugin](/reference/core-plugins/v4upgrade-plugin/#v4upgradeplugin).
+Part of layout 1. Registered by [V4UpgradePlugin](/reference/core-plugins/v4-upgrade-plugin/#v4upgradeplugin).
 
 ```ts title="Signature"
 class V4StagedSurcharge extends VendureEntity {
@@ -104,7 +104,7 @@ class V4StagedSurcharge extends VendureEntity {
 The progress of preparing a database for v4, as key-value pairs, for example how far the
 background fill has got. The v4 upgrade reads it and then drops the table.
 
-Part of layout 1. Registered by [V4UpgradePlugin](/reference/core-plugins/v4upgrade-plugin/#v4upgradeplugin).
+Part of layout 1. Registered by [V4UpgradePlugin](/reference/core-plugins/v4-upgrade-plugin/#v4upgradeplugin).
 
 ```ts title="Signature"
 class V4UpgradeState {
@@ -153,8 +153,8 @@ Layout 1: the v4 order pricing columns, under staging names.
   `subTotalWithTax`, `shipping` and `shippingWithTax`, which cover the order lines only.
 * `order_line_reference` (5): the v4 cancellation line `linePrice`, `linePriceWithTax`,
   `adjustments`, `charges` and `taxLines`.
-* The tables `v4_staged_surcharge` ([V4StagedSurcharge](/reference/core-plugins/v4upgrade-plugin/layouts#v4stagedsurcharge)) and `v4_upgrade_state`
-  ([V4UpgradeState](/reference/core-plugins/v4upgrade-plugin/layouts#v4upgradestate)).
+* The tables `v4_staged_surcharge` ([V4StagedSurcharge](/reference/core-plugins/v4-upgrade-plugin/layouts#v4stagedsurcharge)) and `v4_upgrade_state`
+  ([V4UpgradeState](/reference/core-plugins/v4-upgrade-plugin/layouts#v4upgradestate)).
 
 ## V4_UPGRADE_LAYOUTS
 
@@ -166,7 +166,7 @@ Every published layout, by version.
 
 <GenerationInfo sourceFile="packages/v4-upgrade-plugin/src/layouts/layouts.ts" sourceLine="20" packageName="@vendure/v4-upgrade-plugin" />
 
-The version of the latest layout, which [V4UpgradePlugin](/reference/core-plugins/v4upgrade-plugin/#v4upgradeplugin) uses unless told otherwise.
+The version of the latest layout, which [V4UpgradePlugin](/reference/core-plugins/v4-upgrade-plugin/#v4upgradeplugin) uses unless told otherwise.
 
 ## V4StagingEntity
 
@@ -209,7 +209,7 @@ interface V4StagingColumn {
 
 ### entity
 
-<MemberInfo kind="property" type={`<a href='/reference/core-plugins/v4upgrade-plugin/layouts#v4stagingentity'>V4StagingEntity</a>`}   />
+<MemberInfo kind="property" type={`<a href='/reference/core-plugins/v4-upgrade-plugin/layouts#v4stagingentity'>V4StagingEntity</a>`}   />
 
 
 ### propertyName
@@ -224,7 +224,7 @@ interface V4StagingColumn {
 
 ### kind
 
-<MemberInfo kind="property" type={`<a href='/reference/core-plugins/v4upgrade-plugin/layouts#v4stagingcolumnkind'>V4StagingColumnKind</a>`}   />
+<MemberInfo kind="property" type={`<a href='/reference/core-plugins/v4-upgrade-plugin/layouts#v4stagingcolumnkind'>V4StagingColumnKind</a>`}   />
 
 
 ### replacesV3Column
@@ -255,7 +255,7 @@ interface V4StagingIndex {
 
 ### entity
 
-<MemberInfo kind="property" type={`<a href='/reference/core-plugins/v4upgrade-plugin/layouts#v4stagingentity'>V4StagingEntity</a>`}   />
+<MemberInfo kind="property" type={`<a href='/reference/core-plugins/v4-upgrade-plugin/layouts#v4stagingentity'>V4StagingEntity</a>`}   />
 
 
 ### name
@@ -276,9 +276,18 @@ interface V4StagingIndex {
 
 
 </div>
+## V4UpgradeTable
+
+<GenerationInfo sourceFile="packages/v4-upgrade-plugin/src/layouts/types.ts" sourceLine="68" packageName="@vendure/v4-upgrade-plugin" />
+
+A table that the plugin adds.
+
+```ts title="Signature"
+type V4UpgradeTable = 'v4_staged_surcharge' | 'v4_upgrade_state'
+```
 ## V4UpgradeLayout
 
-<GenerationInfo sourceFile="packages/v4-upgrade-plugin/src/layouts/types.ts" sourceLine="70" packageName="@vendure/v4-upgrade-plugin" />
+<GenerationInfo sourceFile="packages/v4-upgrade-plugin/src/layouts/types.ts" sourceLine="79" packageName="@vendure/v4-upgrade-plugin" />
 
 A set of staging columns, indices and tables. Each published layout is fixed: a later layout adds
 to it and never changes it, so the v4 upgrade can tell from the columns of a database which
@@ -289,7 +298,7 @@ interface V4UpgradeLayout {
     version: number;
     columns: readonly V4StagingColumn[];
     indices: readonly V4StagingIndex[];
-    tables: readonly string[];
+    tables: readonly V4UpgradeTable[];
 }
 ```
 
@@ -302,17 +311,17 @@ interface V4UpgradeLayout {
 
 ### columns
 
-<MemberInfo kind="property" type={`readonly <a href='/reference/core-plugins/v4upgrade-plugin/layouts#v4stagingcolumn'>V4StagingColumn</a>[]`}   />
+<MemberInfo kind="property" type={`readonly <a href='/reference/core-plugins/v4-upgrade-plugin/layouts#v4stagingcolumn'>V4StagingColumn</a>[]`}   />
 
 
 ### indices
 
-<MemberInfo kind="property" type={`readonly <a href='/reference/core-plugins/v4upgrade-plugin/layouts#v4stagingindex'>V4StagingIndex</a>[]`}   />
+<MemberInfo kind="property" type={`readonly <a href='/reference/core-plugins/v4-upgrade-plugin/layouts#v4stagingindex'>V4StagingIndex</a>[]`}   />
 
 
 ### tables
 
-<MemberInfo kind="property" type={`readonly string[]`}   />
+<MemberInfo kind="property" type={`readonly <a href='/reference/core-plugins/v4-upgrade-plugin/layouts#v4upgradetable'>V4UpgradeTable</a>[]`}   />
 
 
 
@@ -327,7 +336,7 @@ entities, as nullable columns without a database default. Money columns copy the
 `Order.subTotal`, which carry the column type of the configured MoneyStrategy.
 
 It skips a column or index that is already declared, so it can run more than once.
-[V4UpgradePlugin](/reference/core-plugins/v4upgrade-plugin/#v4upgradeplugin) adds it; use the plugin rather than this modifier.
+[V4UpgradePlugin](/reference/core-plugins/v4-upgrade-plugin/#v4upgradeplugin) adds it; use the plugin rather than this modifier.
 
 ```ts title="Signature"
 function v4UpgradeColumns(layout: V4UpgradeLayout): EntityMetadataModifier
@@ -336,5 +345,5 @@ Parameters
 
 ### layout
 
-<MemberInfo kind="parameter" type={`<a href='/reference/core-plugins/v4upgrade-plugin/layouts#v4upgradelayout'>V4UpgradeLayout</a>`} />
+<MemberInfo kind="parameter" type={`<a href='/reference/core-plugins/v4-upgrade-plugin/layouts#v4upgradelayout'>V4UpgradeLayout</a>`} />
 

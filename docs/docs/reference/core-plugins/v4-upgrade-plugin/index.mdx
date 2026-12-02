@@ -1,5 +1,5 @@
 ---
-title: "V4UpgradePlugin"
+title: "V4 UpgradePlugin"
 generated: true
 ---
 <GenerationInfo sourceFile="packages/v4-upgrade-plugin/src/v4-upgrade.plugin.ts" sourceLine="66" packageName="@vendure/v4-upgrade-plugin" />
@@ -21,12 +21,11 @@ import { V4UpgradePlugin } from '@vendure/v4-upgrade-plugin';
 
 export const config: VendureConfig = {
     // ...
-    plugins: [V4UpgradePlugin.init({ layout: 1 })],
+    plugins: [V4UpgradePlugin],
 };
 ```
 
-Then generate and run a migration as usual. Pin the `layout` you migrated to, so that a later
-version of the plugin doesn't change the schema.
+Then generate and run a migration as usual.
 
 On Postgres, `CREATE UNIQUE INDEX` blocks writes to `order_line` while the index builds. On a
 large shop, edit the generated migration to use `CREATE UNIQUE INDEX CONCURRENTLY` (and run that
@@ -46,12 +45,12 @@ class V4UpgradePlugin {
 
 ### options
 
-<MemberInfo kind="property" type={`Required<<a href='/reference/core-plugins/v4upgrade-plugin/v4upgrade-plugin-options#v4upgradepluginoptions'>V4UpgradePluginOptions</a>>`}   />
+<MemberInfo kind="property" type={`Required<<a href='/reference/core-plugins/v4-upgrade-plugin/v4upgrade-plugin-options#v4upgradepluginoptions'>V4UpgradePluginOptions</a>>`}   />
 
 
 ### init
 
-<MemberInfo kind="method" type={`(options: <a href='/reference/core-plugins/v4upgrade-plugin/v4upgrade-plugin-options#v4upgradepluginoptions'>V4UpgradePluginOptions</a> = {}) => Type<<a href='/reference/core-plugins/v4upgrade-plugin/#v4upgradeplugin'>V4UpgradePlugin</a>>`}   />
+<MemberInfo kind="method" type={`(options: <a href='/reference/core-plugins/v4-upgrade-plugin/v4upgrade-plugin-options#v4upgradepluginoptions'>V4UpgradePluginOptions</a> = {}) => Type<<a href='/reference/core-plugins/v4-upgrade-plugin/#v4upgradeplugin'>V4UpgradePlugin</a>>`}   />
 
 
 

@@ -30,7 +30,7 @@ const ENTITY_CLASSES: Record<V4StagingEntity, Function> = {
  * It skips a column or index that is already declared, so it can run more than once.
  * {@link V4UpgradePlugin} adds it; use the plugin rather than this modifier.
  *
- * @docsCategory core plugins/V4UpgradePlugin
+ * @docsCategory core plugins/V4-UpgradePlugin
  * @docsPage Layouts
  */
 export function v4UpgradeColumns(layout: V4UpgradeLayout): EntityMetadataModifier {
