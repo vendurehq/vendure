@@ -35,6 +35,10 @@ describe('ChannelService cache', () => {
             // The Store, Market and SalesChannel mirror rows, which share the Channel's id
             manager: {
                 getRepository: (entity: { name: string }) => ({
+                    count: () => {
+                        queries.push({ source, mirror: `${entity.name}:count` });
+                        return Promise.resolve(rows().length);
+                    },
                     findOne: ({ where }: any) => {
                         queries.push({ source, where, mirror: entity.name });
                         const row = rows().find(c => c.id === where.id);
@@ -318,6 +322,50 @@ describe('ChannelService cache', () => {
             await service.getStoreMirror(undefined, 2);
 
             expect(mirrorQueries()).toHaveLength(6);
+        });
+    });
+
+    // The single-Store rule reads the Store count for every context which names no Store
+    describe('getStoreCount', () => {
+        function countQueries() {
+            return queries.filter(q => q.mirror === 'Store:count');
+        }
+
+        it('counts the Stores once', async () => {
+            expect(await service.getStoreCount()).toBe(3);
+            expect(await service.getStoreCount()).toBe(3);
+            expect(countQueries()).toHaveLength(1);
+        });
+
+        it('uses a cached count inside a transaction', async () => {
+            await service.getStoreCount();
+            expect(await service.getStoreCount(transactionalContext())).toBe(3);
+            expect(countQueries().map(q => q.source)).toEqual(['pool']);
+        });
+
+        it('counts again after the TTL expires', async () => {
+            vi.useFakeTimers();
+            await service.getStoreCount();
+            vi.advanceTimersByTime(30_001);
+            await service.getStoreCount();
+            expect(countQueries()).toHaveLength(2);
+        });
+
+        it('counts again when a Channel, and so its Store, is deleted', async () => {
+            expect(await service.getStoreCount()).toBe(3);
+            await service.delete(RequestContext.empty(), 2);
+            committed = committed.filter(c => c.id !== 2);
+
+            expect(await service.getStoreCount()).toBe(2);
+            expect(countQueries()).toHaveLength(2);
+        });
+
+        it('counts again when a ChannelEvent is published', async () => {
+            await service.getStoreCount();
+            committed.push(new Channel({ id: 4, code: 'fourth', token: 'fourth-token' }));
+            onChannelEvent();
+
+            expect(await service.getStoreCount()).toBe(4);
         });
     });
 

@@ -1,6 +1,5 @@
 import { Args, Info, Parent, ResolveField, Resolver } from '@nestjs/graphql';
 import { ProductVariantListOptions } from '@vendure/common/lib/generated-types';
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { PaginatedList } from '@vendure/common/lib/shared-types';
 import { GraphQLResolveInfo } from 'graphql';
 
@@ -166,8 +165,7 @@ export class ProductAdminEntityResolver {
 
     @ResolveField()
     async channels(@Ctx() ctx: RequestContext, @Parent() product: Product): Promise<Channel[]> {
-        const isDefaultChannel = ctx.channel.code === DEFAULT_CHANNEL_CODE;
         const channels = product.channels || (await this.productService.getProductChannels(ctx, product.id));
-        return channels.filter(channel => (isDefaultChannel ? true : idsAreEqual(channel.id, ctx.channelId)));
+        return channels.filter(channel => (ctx.isGlobal ? true : idsAreEqual(channel.id, ctx.channelId)));
     }
 }

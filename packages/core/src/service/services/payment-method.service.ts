@@ -10,7 +10,6 @@ import {
     RemovePaymentMethodsFromChannelInput,
     UpdatePaymentMethodInput,
 } from '@vendure/common/lib/generated-types';
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
@@ -178,9 +177,10 @@ export class PaymentMethodService {
             relations: ['channels'],
             channelId: ctx.channelId,
         });
-        if (ctx.channel.code === DEFAULT_CHANNEL_CODE) {
+        if (ctx.isGlobal) {
+            // A global context is in the default Channel, so these are the other Channels
             const nonDefaultChannels = paymentMethod.channels.filter(
-                channel => channel.code !== DEFAULT_CHANNEL_CODE,
+                channel => !idsAreEqual(channel.id, ctx.channelId),
             );
             if (0 < nonDefaultChannels.length && !force) {
                 const message = ctx.translate('message.payment-method-used-in-channels', {

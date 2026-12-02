@@ -40,7 +40,7 @@ import {
     UpdateOrderNoteInput,
 } from '@vendure/common/lib/generated-types';
 import { omit } from '@vendure/common/lib/omit';
-import { DEFAULT_CHANNEL_CODE, DEFAULT_REFUND_DESTINATION_CODE } from '@vendure/common/lib/shared-constants';
+import { DEFAULT_REFUND_DESTINATION_CODE } from '@vendure/common/lib/shared-constants';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { getGraphQlInputName, summate } from '@vendure/common/lib/shared-utils';
 import { EntityManager, In, IsNull, Not } from 'typeorm';
@@ -2693,13 +2693,13 @@ export class OrderService implements OnApplicationBootstrap {
      * The context in which the saleable stock of an Order being edited is checked: the Order's
      * Channel. The check on the transition to ArrangingPayment uses the Order's Channel too.
      *
-     * Every Order is also assigned to the default Channel, so an Administrator working there can
-     * edit a draft Order of another Channel. In any other Channel, the Order being edited belongs
+     * Every Order is also assigned to the default Channel, so an Administrator working in a global
+     * context can edit a draft Order of another Channel. In any other context, the Order being edited belongs
      * to the Channel of the request, so the Order's Channels are not loaded: this keeps a query
      * off every Shop API add-to-cart.
      */
     private async getStockContextForOrderEdit(ctx: RequestContext, orderId: ID): Promise<RequestContext> {
-        if (ctx.channel.code !== DEFAULT_CHANNEL_CODE) {
+        if (!ctx.isGlobal) {
             return ctx;
         }
         return this.requestContextService.forOrder(ctx, orderId);

@@ -4,7 +4,6 @@ import {
     ProductVariantPrice,
     StockMovementListOptions,
 } from '@vendure/common/lib/generated-types';
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { PaginatedList } from '@vendure/common/lib/shared-types';
 
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
@@ -219,9 +218,8 @@ export class ProductVariantAdminEntityResolver {
 
     @ResolveField()
     async channels(@Ctx() ctx: RequestContext, @Parent() productVariant: ProductVariant): Promise<Channel[]> {
-        const isDefaultChannel = ctx.channel.code === DEFAULT_CHANNEL_CODE;
         const channels = await this.productVariantService.getProductVariantChannels(ctx, productVariant.id);
-        return channels.filter(channel => (isDefaultChannel ? true : idsAreEqual(channel.id, ctx.channelId)));
+        return channels.filter(channel => (ctx.isGlobal ? true : idsAreEqual(channel.id, ctx.channelId)));
     }
 
     @ResolveField()

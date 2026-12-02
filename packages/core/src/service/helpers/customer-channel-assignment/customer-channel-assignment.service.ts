@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../../api/common/request-context';
@@ -42,8 +41,9 @@ export class CustomerChannelAssignmentService {
         }
         const { disableAuth, customerChannelAssignmentStrategy } = this.configService.authOptions;
 
-        // The default Channel and disableAuth dev mode always assign and never consult the strategy.
-        const isGated = !disableAuth && ctx.channel.code !== DEFAULT_CHANNEL_CODE;
+        // A global context (the default Channel) and disableAuth dev mode always assign and never
+        // consult the strategy.
+        const isGated = !disableAuth && !ctx.isGlobal;
 
         if (isGated) {
             const member = await this.customerService.findOneByUserId(ctx, userId, true);

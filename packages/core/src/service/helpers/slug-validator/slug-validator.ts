@@ -259,8 +259,8 @@ export class SlugValidator {
         const topRank = Math.max(...candidates.map(c => c.rank));
         candidates = candidates.filter(c => c.rank === topRank);
         if (candidates.length > 1) {
-            const defaultChannel = await this.channelService.getDefaultChannel(ctx);
-            if (idsAreEqual(defaultChannel.id, ctx.channelId)) {
+            if (ctx.isGlobal) {
+                const defaultChannel = await this.channelService.getDefaultChannel(ctx);
                 const inOtherChannels: Array<{ id: ID }> = await repo
                     .createQueryBuilder('translation')
                     .innerJoin('translation.base', 'base')
