@@ -2,7 +2,7 @@
 title: "OrderPricingStrategy"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/order/order-pricing-strategy.ts" sourceLine="244" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/order/order-pricing-strategy.ts" sourceLine="245" packageName="@vendure/core" since="4.0.0" />
 
 Prices an order. Vendure calls it whenever the order needs pricing, then works out the totals,
 checks that the parts add up and stores the snapshot.
@@ -50,8 +50,12 @@ The result must contain every part of `previous`, each once: every line, shippin
 surcharge. It can't add a part, such as a cancellation fee. A line with no units left must
 be 0 in every value: its price, adjustments, charges and tax lines, including each tax line's `taxBase`. When
 `cancellation.cancelShipping` is true, every shipping line must come to 0, for example with
-a discount. Vendure refuses a result that breaks these rules, and checks it as it checks a
-pricing run. It returns a `CancellationWouldIncreaseTotalError` when the result raises the
+a discount. The `orderLevelDiscounts` of the result, when given, are the discounts left on
+the lines after the cancellation. The shares of each order-level discount on the lines of the
+result and the shares that the cancelled units take with them must add up to its shares in
+`previous`, net and gross. So a result that changes a share on a line without cancelled
+units, or adds a share the order didn't have, is refused. Vendure refuses a result that breaks these rules, and checks it as
+it checks a pricing run. It returns a `CancellationWouldIncreaseTotalError` when the result raises the
 order's `totalWithTax` or the value of any line. A thrown error leaves the order untouched.
 
 The method must only calculate. It can run for a cancellation that is never stored: a
