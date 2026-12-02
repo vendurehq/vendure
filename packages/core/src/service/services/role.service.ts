@@ -544,14 +544,14 @@ export class RoleService {
         this.checkCodeIsNotReserved(input.code);
         const permissions = unique([Permission.Authenticated, ...input.permissions]);
         if (
-            // TODO(v4-channels): Permission scope: a role is held globally, in a Store or for a Seller.
+            // TODO(v4-channels P4-2): the CreateRole permission is checked on the request Channel; resolve it per scope (global, Store or Seller).
             !(await this.userHasPermissionOnChannel(ctx, ctx.channelId, Permission.CreateRole)) ||
-            // TODO(v4-channels): Permission scope: a role is held globally, in a Store or for a Seller.
+            // TODO(v4-channels P4-2): the role's permissions are checked on the request Channel; resolve them per scope (global, Store or Seller).
             !(await this.userHasAllPermissionsOnChannel(ctx, ctx.channelId, permissions))
         ) {
             throw new UserInputError('error.active-user-does-not-have-sufficient-permissions');
         }
-        // TODO(v4-channels): Permission scope: a role is held globally, in a Store or for a Seller.
+        // TODO(v4-channels P4-1): a new Role is owned by the request Channel; Role owners become global, a Store or a Seller.
         const role = await this.createRoleEntity(ctx, input, ctx.channelId);
         await this.eventBus.publish(new RoleEvent(ctx, role, 'created', input));
         return assertFound(this.findOne(ctx, role.id));

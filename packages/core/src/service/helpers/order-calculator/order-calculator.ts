@@ -91,13 +91,13 @@ export class OrderCalculator {
         const zone = await this.requestContextCache.get(
             ctx,
             CacheKey.ActiveTaxZone(ctx.marketId, order.id),
-            // TODO(v4-channels): phase 3, Market/Store argument
+            // TODO(v4-channels P3-1): TaxZoneStrategy.determineTaxZone(ctx, zones, channel, order) takes a Channel; pass ctx.market once it takes a Market.
             () => taxZoneStrategy.determineTaxZone(ctx, zones, ctx.channel, order),
         );
         if (!zone) {
             throw new InternalServerError('error.no-active-tax-zone');
         }
-        // TODO(v4-channels): phase 3, Market/Store argument
+        // TODO(v4-channels P3-1): resolveTaxCountryCode(strategy, ctx, channel, zone, order) takes a Channel; pass ctx.market once it takes a Market.
         const countryCode = await resolveTaxCountryCode(taxZoneStrategy, ctx, ctx.channel, zone, order);
         return { zone, countryCode };
     }
@@ -160,7 +160,7 @@ export class OrderCalculator {
         }
         const includedRate = await this.taxRateService.findIncludedTaxRate(
             ctx,
-            // TODO(v4-channels): phase 3, Market/Store argument
+            // TODO(v4-channels P3-1): TaxRateService.findIncludedTaxRate(ctx, channel, ...) takes a Channel; pass ctx.market once it takes a Market.
             ctx.channel,
             line.taxCategoryId,
         );

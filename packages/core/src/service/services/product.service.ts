@@ -166,21 +166,17 @@ export class ProductService {
             .setFindOptions({ relations: findOptionsArrayToObject<Product>(this.relations) });
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
         FindOptionsUtils.joinEagerRelations(qb, qb.alias, qb.expressionMap.mainAlias!.metadata);
-        return (
-            qb
-                .leftJoin('product.channels', 'channel')
-                .andWhere('product.deletedAt IS NULL')
-                .andWhere('product.id IN (:...ids)', { ids: productIds })
-                // TODO(v4-channels): Membership test against a channels relation: is the entity StoreAware,
-                //   in the CustomerPool, or something else? Likely ctx.storeId for a StoreAware entity.
-                .andWhere('channel.id = :channelId', { channelId: ctx.channelId })
-                .getMany()
-                .then(products => {
-                    return products.map(product =>
-                        this.translator.translate(product, ctx, ['facetValues', ['facetValues', 'facet']]),
-                    );
-                })
-        );
+        return qb
+            .leftJoin('product.channels', 'channel')
+            .andWhere('product.deletedAt IS NULL')
+            .andWhere('product.id IN (:...ids)', { ids: productIds })
+            .andWhere('channel.id = :channelId', { channelId: ctx.storeId })
+            .getMany()
+            .then(products => {
+                return products.map(product =>
+                    this.translator.translate(product, ctx, ['facetValues', ['facetValues', 'facet']]),
+                );
+            });
     }
 
     /**
@@ -256,10 +252,7 @@ export class ProductService {
             beforeSave: async p => {
                 if (input.facetValueIds) {
                     const facetValuesInOtherChannels = product.facetValues.filter(fv =>
-                        // TODO(v4-channels): Membership test against a channels relation: is the entity
-                        //   StoreAware, in the CustomerPool, or something else? Likely ctx.storeId for a
-                        //   StoreAware entity.
-                        fv.channels.every(channel => !idsAreEqual(channel.id, ctx.channelId)),
+                        fv.channels.every(channel => !idsAreEqual(channel.id, ctx.storeId)),
                     );
                     p.facetValues = [
                         ...facetValuesInOtherChannels,
@@ -393,8 +386,7 @@ export class ProductService {
             .getRepository(ctx, Product)
             .find({ where: { id: In(productIds) } });
         for (const product of products) {
-            // TODO(v4-channels): ProductChannelEvent is replaced by ProductStoreEvent(ctx, product, store,
-            //   listed: { before, after }). Likely ProductStoreEvent.
+            // TODO(v4-channels P1-2): ProductChannelEvent is replaced by ProductStoreEvent(ctx, product, store, listed: { before, after }).
             await this.eventBus.publish(new ProductChannelEvent(ctx, product, input.channelId, 'assigned'));
         }
         return this.findByIds(
@@ -475,8 +467,7 @@ export class ProductService {
             .getRepository(ctx, Product)
             .find({ where: { id: In(productIds) } });
         for (const product of products) {
-            // TODO(v4-channels): ProductChannelEvent is replaced by ProductStoreEvent(ctx, product, store,
-            //   listed: { before, after }). Likely ProductStoreEvent.
+            // TODO(v4-channels P1-2): ProductChannelEvent is replaced by ProductStoreEvent(ctx, product, store, listed: { before, after }).
             await this.eventBus.publish(new ProductChannelEvent(ctx, product, input.channelId, 'removed'));
         }
         return this.findByIds(

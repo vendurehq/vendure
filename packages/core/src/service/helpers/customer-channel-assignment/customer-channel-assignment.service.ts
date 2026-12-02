@@ -62,7 +62,7 @@ export class CustomerChannelAssignmentService {
         // A Customer never joins a Channel outside its identity scope, whatever the strategy
         // says. On such a Channel the session is a guest, and the same email address may belong
         // to a different Customer there. This applies to the default Channel too.
-        // TODO(v4-channels): Customer identity is scoped by the CustomerPool. Likely ctx.pool.
+        // TODO(v4-channels P5-1): isCustomerInChannelScope(customer, channel) becomes a CustomerPool check against ctx.pool.
         if (!(await this.identityScopeService.isCustomerInChannelScope(customer, ctx.channel))) {
             return;
         }
@@ -72,7 +72,7 @@ export class CustomerChannelAssignmentService {
             (await customerChannelAssignmentStrategy.canAssignCustomerToChannel(
                 ctx,
                 customer,
-                // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
+                // TODO(v4-channels P5-2): assigning a Customer to the active Channel becomes a CustomerStore link to ctx.storeId inside ctx.pool.
                 ctx.channelId,
             ));
         if (canAssign) {
@@ -82,7 +82,7 @@ export class CustomerChannelAssignmentService {
 
     private async assignToActiveChannel(ctx: RequestContext, customerId: ID): Promise<void> {
         try {
-            // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
+            // TODO(v4-channels P5-2): assigning a Customer to the active Channel becomes a CustomerStore link to ctx.storeId inside ctx.pool.
             await this.channelService.assignToChannels(ctx, Customer, customerId, [ctx.channelId]);
         } catch (e: any) {
             // Two requests for the same Customer can reach this at once and both try to add the same

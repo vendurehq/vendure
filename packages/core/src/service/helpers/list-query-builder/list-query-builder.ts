@@ -345,7 +345,7 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         // A list scoped to a Channel joins the assignment rows of that Channel. A list which is not,
         // but filters or sorts by a per-channel column (e.g. a channel-scoped custom field), joins
         // the rows of the active Channel without restricting the list to it.
-        // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
+        // TODO(v4-channels P1-6): the assignment join depends on the listed entity: ctx.storeId for StoreAware entities, ctx.pool for Customer.
         const assignmentChannelId = extendedOptions.channelId ?? extendedOptions.ctx?.channelId;
         const channelAssignmentJoin =
             assignmentChannelId != null
@@ -1083,10 +1083,7 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
                 new Brackets(qb1 => {
                     qb1.where(`${translationsAlias}.languageCode = :languageCode`, { languageCode });
                     const defaultLanguageCode =
-                        // TODO(v4-channels): defaultLanguageCode moves to the Store, but this read looks like
-                        //   a translation fallback that also runs in a global context, which has no Store and
-                        //   uses the default language in the config. Likely ctx.isGlobal ? <config default
-                        //   language> : ctx.store.defaultLanguageCode.
+                        // TODO(v4-channels P5-6): translation fallback that also runs globally; global: config default, else ctx.store?.defaultLanguageCode.
                         ctx?.channel.defaultLanguageCode ?? this.configService.defaultLanguageCode;
                     const translationEntity = translationColumns[0].entityMetadata.target;
                     if (languageCode !== defaultLanguageCode) {

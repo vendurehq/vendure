@@ -88,8 +88,7 @@ export class CustomerGroupService {
                 .leftJoin('customer.channels', 'channel')
                 .andWhere('group.id = :groupId', { groupId: customerGroupId })
                 .andWhere('customer.deletedAt IS NULL', { groupId: customerGroupId })
-                // TODO(v4-channels): Membership test against a channels relation: is the entity StoreAware,
-                //   in the CustomerPool, or something else? Likely ctx.storeId for a StoreAware entity.
+                // TODO(v4-channels P5-1): Customer membership is by CustomerPool; filter group members by ctx.pool, not the Channel.
                 .andWhere('channel.id =:channelId', { channelId: ctx.channelId })
                 .getManyAndCount()
                 .then(([items, totalItems]) => ({ items, totalItems }))
@@ -214,7 +213,7 @@ export class CustomerGroupService {
                 .leftJoin('customer.channels', 'channel')
                 .leftJoinAndSelect('customer.groups', 'group')
                 .where('customer.id IN (:...customerIds)', { customerIds: ids })
-                // TODO(v4-channels): Customer belongs to the CustomerPool. Likely ctx.pool.
+                // TODO(v4-channels P5-1): Customer membership is by CustomerPool; filter customers by ctx.pool, not the Channel.
                 .andWhere('channel.id = :channelId', { channelId: ctx.channelId })
                 .andWhere('customer.deletedAt is null')
                 .getMany()

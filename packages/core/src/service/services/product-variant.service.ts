@@ -281,9 +281,7 @@ export class ProductVariantService {
             this.channelEnabledChecker.applyToQuery(ctx, qb, ProductVariant);
         } else {
             qb.innerJoinAndSelect('productvariant.channels', 'channel', 'channel.id = :channelId', {
-                // TODO(v4-channels): Membership test against a channels relation: is the entity StoreAware,
-                //   in the CustomerPool, or something else? Likely ctx.storeId for a StoreAware entity.
-                channelId: ctx.channelId,
+                channelId: ctx.storeId,
             });
         }
 
@@ -354,8 +352,7 @@ export class ProductVariantService {
                 .getRepository(ctx, ProductVariantPrice)
                 .createQueryBuilder('pvp')
                 .where('pvp.variant = :productVariantId', { productVariantId })
-                // TODO(v4-channels): ProductVariantPrice: prices are owned by a Store or Seller and apply in
-                //   Markets. Likely ctx.marketId and the price owner.
+                // TODO(v4-channels P2-4): ProductVariantPrice rows are per Channel; base-list entries replace them, keyed by owner and ctx.marketId.
                 .andWhere('pvp.channelId = :channelId', { channelId: ctx.channelId })
                 .getMany()
         );
@@ -442,7 +439,7 @@ export class ProductVariantService {
         if (await this.stockLevelService.hasUntrackedStock(ctx, variant, available)) {
             return Number.MAX_SAFE_INTEGER;
         }
-        // TODO(v4-channels): phase 3, Market/Store argument
+        // TODO(v4-channels P3-6): resolveOutOfStockThreshold(variant, channel) takes a Channel; pass ctx.store once it takes a Store.
         return stockOnHand - stockAllocated - resolveOutOfStockThreshold(variant, ctx.channel);
     }
 
@@ -586,7 +583,7 @@ export class ProductVariantService {
                 await this.channelService.assignToCurrentChannel(variant, ctx);
             },
             typeOrmSubscriberData: {
-                // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
+                // TODO(v4-channels P1-3): the subscriber data names the Channel the variant was created in; this becomes the Store of its Listing.
                 channelId: ctx.channelId,
                 taxCategoryId: input.taxCategoryId,
             },
@@ -609,7 +606,7 @@ export class ProductVariantService {
         }
 
         const defaultChannel = await this.channelService.getDefaultChannel(ctx);
-        // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
+        // TODO(v4-channels P2-4): createOrUpdateProductVariantPrice(ctx, id, price, channelId) writes a Channel price; it becomes a base-list entry.
         await this.createOrUpdateProductVariantPrice(ctx, createdVariant.id, input.price, ctx.channelId);
         // TODO(v4-channels P2-4): the default Channel's price row goes when prices move to price lists
         if (!idsAreEqual(ctx.channelId, defaultChannel.id)) {
@@ -627,7 +624,7 @@ export class ProductVariantService {
         // Seed a StockLevel for the current channel's stock locations (idempotent), so that for a
         // variant created directly within a non-default channel the channel-filtered `stockLevels`
         // field resolves to a real entry rather than an empty array until stock is first adjusted.
-        // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
+        // TODO(v4-channels P3-6): stock levels are created for the Channel's stock locations; resolve locations for ctx.storeId.
         await this.ensureStockLevelsForChannel(ctx, [createdVariant.id], ctx.channelId);
 
         // Assign the new variant to any other channels the parent product is already assigned to,
@@ -697,10 +694,7 @@ export class ProductVariantService {
                 }
                 if (input.facetValueIds) {
                     const facetValuesInOtherChannels = existingVariant.facetValues.filter(fv =>
-                        // TODO(v4-channels): Membership test against a channels relation: is the entity
-                        //   StoreAware, in the CustomerPool, or something else? Likely ctx.storeId for a
-                        //   StoreAware entity.
-                        fv.channels.every(channel => !idsAreEqual(channel.id, ctx.channelId)),
+                        fv.channels.every(channel => !idsAreEqual(channel.id, ctx.storeId)),
                     );
                     v.facetValues = [
                         ...facetValuesInOtherChannels,
@@ -719,7 +713,7 @@ export class ProductVariantService {
                 await this.assetService.updateEntityAssets(ctx, v, input);
             },
             typeOrmSubscriberData: {
-                // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
+                // TODO(v4-channels P1-3): the subscriber data names the Channel the variant was updated in; this becomes the Store of its Listing.
                 channelId: ctx.channelId,
                 taxCategoryId: input.taxCategoryId,
             },
@@ -732,7 +726,7 @@ export class ProductVariantService {
             input,
         );
         if (input.price != null) {
-            // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
+            // TODO(v4-channels P2-4): createOrUpdateProductVariantPrice(ctx, id, price, channelId) writes a Channel price; it becomes a base-list entry.
             await this.createOrUpdateProductVariantPrice(ctx, input.id, input.price, ctx.channelId);
         }
         if (input.prices) {
@@ -741,8 +735,7 @@ export class ProductVariantService {
                     await this.deleteProductVariantPrice(
                         ctx,
                         input.id,
-                        // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely
-                        //   ctx.storeId.
+                        // TODO(v4-channels P2-4): createOrUpdateProductVariantPrice(ctx, id, price, channelId) writes a Channel price; it becomes a base-list entry.
                         ctx.channelId,
                         priceInput.currencyCode,
                     );
@@ -751,8 +744,7 @@ export class ProductVariantService {
                         ctx,
                         input.id,
                         priceInput.price,
-                        // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely
-                        //   ctx.storeId.
+                        // TODO(v4-channels P2-4): createOrUpdateProductVariantPrice(ctx, id, price, channelId) writes a Channel price; it becomes a base-list entry.
                         ctx.channelId,
                         priceInput.currencyCode,
                         priceInput.customFields,
@@ -1293,9 +1285,7 @@ export class ProductVariantService {
         );
         for (const variant of variants) {
             await this.eventBus.publish(
-                // TODO(v4-channels): ProductVariantChannelEvent is replaced by ListingEvent(ctx, variant,
-                //   store, seller, status: { before, after }), which also fires for the implicit Listings of
-                //   a Store that lists the whole global catalog. Likely ListingEvent.
+                // TODO(v4-channels P1-3): ProductVariantChannelEvent is replaced by ListingEvent(ctx, variant, store, seller, status: { before, after }).
                 new ProductVariantChannelEvent(ctx, variant, input.channelId, 'assigned'),
             );
         }
@@ -1418,9 +1408,7 @@ export class ProductVariantService {
         // whereby an event listener triggers a query which does not yet have access to the changes
         // within the current transaction.
         for (const variant of variants) {
-            // TODO(v4-channels): ProductVariantChannelEvent is replaced by ListingEvent(ctx, variant, store,
-            //   seller, status: { before, after }), which also fires for the implicit Listings of a Store
-            //   that lists the whole global catalog. Likely ListingEvent.
+            // TODO(v4-channels P1-3): ProductVariantChannelEvent is replaced by ListingEvent(ctx, variant, store, seller, status: { before, after }).
             await this.eventBus.publish(new ProductVariantChannelEvent(ctx, variant, channelId, 'removed'));
         }
         return result;

@@ -110,8 +110,7 @@ export class EntityDuplicatorService {
             .createQueryBuilder('entity')
             .leftJoin('entity.channels', 'channel')
             .where('entity.id = :id', { id })
-            // TODO(v4-channels): Membership test against a channels relation: is the entity StoreAware, in
-            //   the CustomerPool, or something else? Likely ctx.storeId for a StoreAware entity.
+            // TODO(v4-channels P1-6): the duplicated entity is any ChannelAware entity; check it against ctx.storeId only when it is StoreAware.
             .andWhere('channel.id = :channelId', { channelId: ctx.channelId })
             .getExists();
         if (!existsInChannel) {

@@ -205,12 +205,7 @@ export class FulfillmentService {
             // this costs no extra query.
             const ownedByActiveChannel =
                 0 < orders.length &&
-                orders.every(order =>
-                    // TODO(v4-channels): Membership test against a channels relation: is the entity
-                    //   StoreAware, in the CustomerPool, or something else? Likely ctx.storeId for a
-                    //   StoreAware entity.
-                    order.channels.some(channel => idsAreEqual(channel.id, txCtx.channelId)),
-                );
+                orders.every(order => order.channels.some(channel => idsAreEqual(channel.id, txCtx.storeId)));
             if (!ownedByActiveChannel) {
                 throw new EntityNotFoundError('Fulfillment', fulfillmentId);
             }

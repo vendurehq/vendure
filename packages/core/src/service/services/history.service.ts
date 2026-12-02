@@ -448,7 +448,7 @@ export class HistoryService {
      * which Customer ids exist in other Channels.
      */
     private async assertCustomerIsInChannel(ctx: RequestContext, customerId: ID, entryId: ID): Promise<void> {
-        // TODO(v4-channels): Customer belongs to the CustomerPool. Likely ctx.pool.
+        // TODO(v4-channels P5-1): Customer membership is by CustomerPool; find the customer in ctx.pool, not the Channel.
         const customer = await this.connection.findOneInChannel(ctx, Customer, customerId, ctx.channelId);
         if (!customer) {
             throw new EntityNotFoundError('CustomerHistoryEntry', entryId);

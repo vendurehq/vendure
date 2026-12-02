@@ -208,9 +208,7 @@ export class PaymentMethodService {
         } else {
             // If not deleting from the default channel, we will not actually delete,
             // but will remove from the current channel
-            // TODO(v4-channels): Membership test against a channels relation: is the entity StoreAware, in
-            //   the CustomerPool, or something else? Likely ctx.storeId for a StoreAware entity.
-            paymentMethod.channels = paymentMethod.channels.filter(c => !idsAreEqual(c.id, ctx.channelId));
+            paymentMethod.channels = paymentMethod.channels.filter(c => !idsAreEqual(c.id, ctx.storeId));
             await this.connection.getRepository(ctx, PaymentMethod).save(paymentMethod);
             await this.eventBus.publish(
                 new PaymentMethodEvent(ctx, paymentMethod, 'deleted', paymentMethodId),

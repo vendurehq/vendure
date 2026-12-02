@@ -400,7 +400,7 @@ export class RoleAssignmentService {
             throw new EntityNotFoundError('User', userId);
         }
         this.assertActiveUserHasPermissionOnChannels(ctx, permission, [
-            // TODO(v4-channels): Permission scope: a role is held globally, in a Store or for a Seller.
+            // TODO(v4-channels P4-1): checks the subject's role assignments in the request Channel; the scope becomes global, a Store or a Seller.
             ctx.channelId,
             ...pairs.map(pair => pair.channelId),
         ]);
@@ -455,8 +455,7 @@ export class RoleAssignmentService {
             where: { userId, deletedAt: IsNull() },
         });
         const apiKeyOnChannel =
-            // TODO(v4-channels): Permission scope (ApiKey): a role is held globally, in a Store or for a
-            //   Seller.
+            // TODO(v4-channels P4-6): ApiKey.channels goes; find the key without a Channel filter and check its role assignments.
             apiKey && (await this.connection.findOneInChannel(ctx, ApiKey, apiKey.id, ctx.channelId));
         if (!apiKeyOnChannel) {
             throw new EntityNotFoundError('User', userId);
@@ -512,7 +511,7 @@ export class RoleAssignmentService {
         ctx: RequestContext,
         userId: ID,
         roleIds: ID[],
-        // TODO(v4-channels): Permission scope: a role is held globally, in a Store or for a Seller.
+        // TODO(v4-channels P4-1): replaceRolesOnChannel defaults to the request Channel; the scope becomes global, a Store or a Seller.
         channelId: ID = ctx.channelId,
     ): Promise<void> {
         const existing = await this.connection

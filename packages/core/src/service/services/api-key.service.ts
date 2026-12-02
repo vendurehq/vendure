@@ -222,8 +222,7 @@ export class ApiKeyService {
      */
     private async getManageableApiKeyOrThrow(ctx: RequestContext, id: ID): Promise<ApiKey> {
         const entity = await this.connection.getEntityOrThrow(ctx, ApiKey, id, {
-            // TODO(v4-channels): Permission scope (ApiKey): a role is held globally, in a Store or for a
-            //   Seller.
+            // TODO(v4-channels P4-6): ApiKey.channels goes; an API key's scope comes only from its role assignments.
             channelId: ctx.channelId,
             includeSoftDeleted: false,
             relations: { user: true },
@@ -269,8 +268,7 @@ export class ApiKeyService {
                         ctx,
                         entity.user.id,
                         input.roleIds,
-                        // TODO(v4-channels): Permission scope: a role is held globally, in a Store or for a
-                        //   Seller.
+                        // TODO(v4-channels P4-6): the API key's role assignment scope is the request Channel; it becomes global, a Store or a Seller.
                         ctx.channelId,
                     );
                 }
@@ -392,7 +390,7 @@ export class ApiKeyService {
         id: ID,
         relations?: RelationPaths<ApiKey>,
     ): Promise<Translated<ApiKey> | null> {
-        // TODO(v4-channels): Permission scope (ApiKey): a role is held globally, in a Store or for a Seller.
+        // TODO(v4-channels P4-6): ApiKey.channels goes; find the key by the scope of its role assignments.
         const entity = await this.connection.findOneInChannel(ctx, ApiKey, id, ctx.channelId, {
             relations,
             where: { deletedAt: IsNull() },
@@ -419,8 +417,7 @@ export class ApiKeyService {
         const qb = this.listQueryBuilder.build(ApiKey, options, {
             ctx,
             relations,
-            // TODO(v4-channels): Permission scope (ApiKey): a role is held globally, in a Store or for a
-            //   Seller.
+            // TODO(v4-channels P4-6): ApiKey.channels goes; list keys by the scope of their role assignments.
             channelId: ctx.channelId,
             where: { deletedAt: IsNull() },
         });
@@ -446,8 +443,7 @@ export class ApiKeyService {
             where: {
                 lookupId,
                 deletedAt: IsNull(),
-                // TODO(v4-channels): Permission scope (ApiKey): a role is held globally, in a Store or for a
-                //   Seller.
+                // TODO(v4-channels P4-6): ApiKey.channels goes; look the key up without a Channel filter.
                 channels: { id: ctx.channelId },
             },
         });

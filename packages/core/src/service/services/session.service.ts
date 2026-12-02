@@ -92,9 +92,7 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
         // removes a permission. Channel membership is a join table, which the entity subscriber
         // below does not observe, so the Customer's cached sessions are evicted here.
         this.eventBus
-            // TODO(v4-channels): ChangeChannelEvent is replaced by StoreAssignmentEvent for StoreAware
-            //   entities such as StockLocation; ShippingMethod changes fire a ShippingMethodEvent. Likely
-            //   StoreAssignmentEvent.
+            // TODO(v4-channels P1-6): listens for ChangeChannelEvent, which is replaced by StoreAssignmentEvent.
             .ofType(ChangeChannelEvent)
             .pipe(filter(event => event.type === 'removed' && event.entityType === Customer))
             .subscribe(event => {

@@ -293,9 +293,7 @@ export class PromotionService {
             },
             relations: { channels: true },
         });
-        // TODO(v4-channels): Membership test against a channels relation: is the entity StoreAware, in the
-        //   CustomerPool, or something else? Likely ctx.storeId for a StoreAware entity.
-        if (!promotion || !promotion.channels.find(c => idsAreEqual(c.id, ctx.channelId))) {
+        if (!promotion || !promotion.channels.find(c => idsAreEqual(c.id, ctx.storeId))) {
             return new CouponCodeInvalidError({ couponCode });
         }
         if (promotion.endsAt && +promotion.endsAt < +new Date()) {

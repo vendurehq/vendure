@@ -926,9 +926,7 @@ export class CollectionService implements OnModuleInit {
             {
                 ctx: {
                     languageCode: ctx.languageCode,
-                    // TODO(v4-channels): The channel token becomes the SalesChannel token, but rebuilding a
-                    //   context needs the Store and Market ids, not a token. Likely ctx.salesChannel.token,
-                    //   or ctx.storeId and ctx.marketId in a job payload.
+                    // TODO(v4-channels P3-4): the filters job rebuilds its context from the Channel token; pass the Store and Market ids in the job payload instead.
                     channelToken: ctx.channel.token,
                 },
                 applyToChangedVariantsOnly: options?.applyToChangedVariantsOnly,

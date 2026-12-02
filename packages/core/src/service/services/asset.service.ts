@@ -170,7 +170,7 @@ export class AssetService {
                 ctx,
                 entityType as Type<T & ChannelAware>,
                 entity.id,
-                // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
+                // TODO(v4-channels P1-6): findOneInChannel on any ChannelAware entity; use ctx.storeId only when the entity is StoreAware.
                 ctx.channelId,
                 {
                     relations: ['featuredAsset'],
@@ -213,8 +213,7 @@ export class AssetService {
                 .leftJoinAndSelect('asset.translations', 'asset_translations')
                 .leftJoinAndSelect('asset.channels', 'asset_channel')
                 .where('entity.id = :id', { id: entity.id })
-                // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
-                .andWhere('asset_channel.id = :channelId', { channelId: ctx.channelId })
+                .andWhere('asset_channel.id = :channelId', { channelId: ctx.storeId })
                 .getOne();
 
             orderableAssets = entityWithAssets?.assets ?? [];
@@ -485,11 +484,9 @@ export class AssetService {
         if (!deleteFromAllChannels) {
             await Promise.all(
                 assets.map(async asset => {
-                    // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
+                    // TODO(v4-channels P1-1): Assets get an owner; deleting from a Store removes the Store's assignment, not a Channel's.
                     await this.channelService.removeFromChannels(ctx, Asset, asset.id, [ctx.channelId]);
-                    // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
-                    // TODO(v4-channels): AssetChannelEvent is removed: a change of owner is an AssetEvent of
-                    //   type "updated". Likely AssetEvent.
+                    // TODO(v4-channels P1-1): AssetChannelEvent is removed; a change of owner or Store is an AssetEvent of type 'updated'.
                     await this.eventBus.publish(new AssetChannelEvent(ctx, asset, ctx.channelId, 'removed'));
                 }),
             );
@@ -506,9 +503,7 @@ export class AssetService {
         await Promise.all(
             assets.map(async asset => {
                 await this.channelService.removeFromChannels(ctx, Asset, asset.id, channelsOfAssets);
-                // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
-                // TODO(v4-channels): AssetChannelEvent is removed: a change of owner is an AssetEvent of type
-                //   "updated". Likely AssetEvent.
+                // TODO(v4-channels P1-1): AssetChannelEvent is removed; a change of owner or Store is an AssetEvent of type 'updated'.
                 await this.eventBus.publish(new AssetChannelEvent(ctx, asset, ctx.channelId, 'removed'));
             }),
         );
@@ -534,8 +529,7 @@ export class AssetService {
             assets.map(async asset => {
                 await this.channelService.assignToChannels(ctx, Asset, asset.id, [input.channelId]);
                 return await this.eventBus.publish(
-                    // TODO(v4-channels): AssetChannelEvent is removed: a change of owner is an AssetEvent of
-                    //   type "updated". Likely AssetEvent.
+                    // TODO(v4-channels P1-1): AssetChannelEvent is removed; a change of owner or Store is an AssetEvent of type 'updated'.
                     new AssetChannelEvent(ctx, asset, input.channelId, 'assigned'),
                 );
             }),
@@ -775,9 +769,7 @@ export class AssetService {
      * Requires `orderableAsset.asset.channels` to be loaded.
      */
     private isOrderableAssetInChannel(ctx: RequestContext, orderableAsset: OrderableAsset): boolean {
-        // TODO(v4-channels): Membership test against a channels relation: is the entity StoreAware, in the
-        //   CustomerPool, or something else? Likely ctx.storeId for a StoreAware entity.
-        return orderableAsset.asset.channels.some(channel => idsAreEqual(channel.id, ctx.channelId));
+        return orderableAsset.asset.channels.some(channel => idsAreEqual(channel.id, ctx.storeId));
     }
 
     /**

@@ -50,10 +50,7 @@ export class TranslatorService {
     ) {
         return translateDeep(
             translatable,
-            // TODO(v4-channels): defaultLanguageCode moves to the Store, but this read looks like a
-            //   translation fallback that also runs in a global context, which has no Store and uses the
-            //   default language in the config. Likely ctx.isGlobal ? <config default language> :
-            //   ctx.store.defaultLanguageCode.
+            // TODO(v4-channels P5-6): translation fallback that also runs globally; global: config default, else ctx.store?.defaultLanguageCode.
             [ctx.languageCode, ctx.channel.defaultLanguageCode, this.configService.defaultLanguageCode],
             translatableRelations,
         );
