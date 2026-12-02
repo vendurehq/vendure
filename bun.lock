@@ -652,6 +652,19 @@
         "typescript": "5.8.2",
       },
     },
+    "packages/v4-upgrade-plugin": {
+      "name": "@vendure/v4-upgrade-plugin",
+      "version": "3.8.2",
+      "devDependencies": {
+        "@types/semver": "^7.5.8",
+        "@vendure/common": "3.8.2",
+        "@vendure/core": "3.8.2",
+        "semver": "^7.6.0",
+      },
+      "peerDependencies": {
+        "@vendure/core": ">=3.7.0 <4.0.0-0",
+      },
+    },
   },
   "trustedDependencies": [
     "husky",
@@ -2715,6 +2728,8 @@
     "@vendure/testing": ["@vendure/testing@workspace:packages/testing"],
 
     "@vendure/ui-devkit": ["@vendure/ui-devkit@workspace:packages/ui-devkit"],
+
+    "@vendure/v4-upgrade-plugin": ["@vendure/v4-upgrade-plugin@workspace:packages/v4-upgrade-plugin"],
 
     "@vitejs/plugin-basic-ssl": ["@vitejs/plugin-basic-ssl@1.2.0", "", { "peerDependencies": { "vite": "^3.0.0 || ^4.0.0 || ^5.0.0 || ^6.0.0" } }, "sha512-mkQnxTkcldAzIsomk1UuLfAu9n+kpQ3JbHcpCp7d2Oo6ITtji8pHS3QToOWjhPFvNQSnhlkAjmGbhv2QvwO/7Q=="],
 
