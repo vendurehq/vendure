@@ -116,10 +116,10 @@ const d = ctx.channel.availableLanguageCodes;
 `);
         expect(rewritten).toBe(4);
         expect(flagged).toBe(0);
-        expect(text).toContain('const a = ctx.market.pricesIncludeTax;');
-        expect(text).toContain('const b = ctx.market.currencyCode;');
-        expect(text).toContain('const c = ctx.market.defaultTaxZone.id;');
-        expect(text).toContain('const d = ctx.market.availableLanguageCodes;');
+        expect(text).toContain('const a = ctx.market?.pricesIncludeTax;');
+        expect(text).toContain('const b = ctx.market?.currencyCode;');
+        expect(text).toContain('const c = ctx.market?.defaultTaxZone.id;');
+        expect(text).toContain('const d = ctx.market?.availableLanguageCodes;');
         expect(text).not.toContain(FLAG_PREFIX);
     });
 
@@ -129,8 +129,8 @@ const a = ctx.channel.trackInventory;
 const b = ctx.channel.outOfStockThreshold;
 `);
         expect(rewritten).toBe(2);
-        expect(text).toContain('const a = ctx.store.trackInventory;');
-        expect(text).toContain('const b = ctx.store.outOfStockThreshold;');
+        expect(text).toContain('const a = ctx.store?.trackInventory;');
+        expect(text).toContain('const b = ctx.store?.outOfStockThreshold;');
     });
 
     it('keeps optional chaining and non-null assertions', () => {
@@ -148,7 +148,7 @@ const b = ctx.channel!.defaultCurrencyCode;
 const rank = (code: string) => (code === ctx.channel.defaultLanguageCode ? 1 : 0);
 `);
         expect(rewritten).toBe(1);
-        expect(text).toContain('code === ctx.store.defaultLanguageCode');
+        expect(text).toContain('code === ctx.store?.defaultLanguageCode');
     });
 
     it('flags defaultLanguageCode in a fallback that also runs in a global context', () => {
@@ -484,7 +484,7 @@ const pair = [ctx.channelId, ctx.channelId];
 const tax = ctx.channel.defaultCurrencyCode;
 const id = ctx.channelId;
 `);
-        expect(text).toContain('const tax = ctx.market.currencyCode;\n' + todo('ctx.channelId used'));
+        expect(text).toContain('const tax = ctx.market?.currencyCode;\n' + todo('ctx.channelId used'));
     });
 
     it('adds nothing on a second run', () => {

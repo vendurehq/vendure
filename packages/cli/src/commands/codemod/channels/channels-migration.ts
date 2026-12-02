@@ -40,9 +40,9 @@ export interface ChannelsTransformResult {
  *
  * Only reads on a `RequestContext` from `@vendure/core` are touched. A read is rewritten when its
  * target is clear, for example:
- * - `ctx.channel.pricesIncludeTax` -> `ctx.market.pricesIncludeTax`
- * - `ctx.channel.defaultCurrencyCode` -> `ctx.market.currencyCode`
- * - `ctx.channel.defaultLanguageCode` and `trackInventory` -> `ctx.store.<field>`
+ * - `ctx.channel.pricesIncludeTax` -> `ctx.market?.pricesIncludeTax` (`ctx.store` and `ctx.market` are optional)
+ * - `ctx.channel.defaultCurrencyCode` -> `ctx.market?.currencyCode`
+ * - `ctx.channel.defaultLanguageCode` and `trackInventory` -> `ctx.store?.<field>`
  * - `ctx.channelId` as the channel of a query on a Store-scoped core entity -> `ctx.storeId`
  * - `ctx.channelId` in a tax zone cache key -> `ctx.marketId`
  *

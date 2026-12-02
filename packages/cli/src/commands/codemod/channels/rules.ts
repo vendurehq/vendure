@@ -178,7 +178,9 @@ export function decideChannelRead(access: PropertyAccessExpression): ChannelRead
                 'ctx.isGlobal ? <config default language> : ctx.store.defaultLanguageCode',
             );
         }
-        const edits = [rename(access.getNameNode(), rewrite.target)];
+        // ctx.store and ctx.market are optional, so a plain `.` becomes `?.`; `?.` and `!` are kept
+        const isDirect = fieldAccess.getExpression() === access && !fieldAccess.hasQuestionDotToken();
+        const edits = [rename(access.getNameNode(), isDirect ? `${rewrite.target}?` : rewrite.target)];
         if (rewrite.field !== field) {
             edits.push(rename(fieldAccess.getNameNode(), rewrite.field));
         }
@@ -186,7 +188,7 @@ export function decideChannelRead(access: PropertyAccessExpression): ChannelRead
             action: 'rewrite',
             intent: rewrite.target,
             edits,
-            reason: `${field} -> ${rewrite.target}.${rewrite.field}`,
+            reason: `${field} -> ${rewrite.target}?.${rewrite.field}`,
         };
     }
     if (field === 'code' && /DEFAULT_CHANNEL_CODE/.test(read.statementText)) {
