@@ -1,4 +1,5 @@
 import { Injector, Logger, ProcessContext } from '@vendure/core';
+import { Worker } from 'bullmq';
 import Redis from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -118,6 +119,23 @@ describe('BullMQJobQueueStrategy destroy', () => {
             }
         },
     );
+
+    it('does not wait for workers again when destroyed after being stopped', async () => {
+        const waitUntilReady = vi.spyOn(Worker.prototype, 'waitUntilReady');
+        try {
+            const strategy = await createStrategy();
+            const processFn = () => Promise.resolve();
+            await strategy.start('destroy-test', processFn);
+            await strategy.stop('destroy-test', processFn);
+            expect(waitUntilReady).toHaveBeenCalledTimes(1);
+
+            await strategy.destroy();
+
+            expect(waitUntilReady).toHaveBeenCalledTimes(1);
+        } finally {
+            waitUntilReady.mockRestore();
+        }
+    });
 
     it('lets the job index migration finish before closing the connection', async () => {
         const pipeline = redis.pipeline();

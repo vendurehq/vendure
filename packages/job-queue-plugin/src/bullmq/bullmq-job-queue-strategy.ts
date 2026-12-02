@@ -449,9 +449,7 @@ export class BullMQJobQueueStrategy implements InspectableJobQueueStrategy {
                     void checkActive();
                 }, 2000);
 
-                for (const worker of this.workers.values()) {
-                    await this.closeWorker(worker);
-                }
+                await Promise.all(Array.from(this.workers.values()).map(w => this.closeWorker(w)));
                 Logger.info(`Worker(s) closed`, loggerCtx);
                 await this.queue.close();
                 clearTimeout(timer);
@@ -464,13 +462,24 @@ export class BullMQJobQueueStrategy implements InspectableJobQueueStrategy {
     }
 
     /**
-     * A Worker opens its own blocking connection and reads the Redis version over it before it is
-     * ready. If the Worker is closed before that read returns, BullMQ removes the connection's
-     * 'error' listeners and the read then fails with "Connection is closed.", which BullMQ re-emits
-     * as an 'error' event that nothing listens to, so it surfaces as an unhandled rejection. So we
-     * let the Worker become ready first, but only for a bounded time in case Redis is unreachable.
+     * A Worker opens its own blocking connection, and reads the Redis version over it before it
+     * is ready. Closing the Worker before that read returns causes an unhandled rejection:
+     *
+     * 1. BullMQ removes all of the connection's listeners, including its 'error' listener.
+     * 2. The pending read then fails with "Connection is closed.".
+     * 3. BullMQ re-emits that failure as an 'error' event.
+     * 4. Nothing listens for it, so EventEmitter throws and the rejection is unhandled.
+     *
+     * So we let the Worker become ready before closing it. The wait is bounded, because the
+     * Worker never becomes ready while Redis is unreachable.
+     *
+     * A Worker that is already closing is not waited for again, so destroy() after stop() does
+     * not repeat the wait.
      */
     private async closeWorker(worker: Worker) {
+        if (worker.closing) {
+            return worker.closing;
+        }
         let timer: NodeJS.Timeout | undefined;
         await Promise.race([
             worker.waitUntilReady().catch(() => undefined),
