@@ -1,6 +1,12 @@
 import { Button } from '@/vdb/components/ui/button.js';
-import { ScrollArea } from '@/vdb/components/ui/scroll-area.js';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/vdb/components/ui/sheet.js';
+import {
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetHeader,
+    SheetTitle,
+    SheetTrigger,
+} from '@/vdb/components/ui/sheet.js';
 import { FullWidthPageBlock } from '@/vdb/framework/layout-engine/page-layout.js';
 import { ZoneCountriesTable } from './zone-countries-table.js';
 
@@ -23,11 +29,11 @@ export function ZoneCountriesSheet({ zoneId, zoneName, children }: Readonly<Zone
                         View and manage countries assigned to the {zoneName} zone
                     </SheetDescription>
                 </SheetHeader>
-                <ScrollArea className="px-6 max-h-[600px]">
+                <div className="px-4 pb-4">
                     <FullWidthPageBlock blockId="zone-countries">
                         <ZoneCountriesTable zoneId={zoneId} />
                     </FullWidthPageBlock>
-                </ScrollArea>
+                </div>
             </SheetContent>
         </Sheet>
     );
