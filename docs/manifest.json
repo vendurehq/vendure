@@ -1944,7 +1944,7 @@
                   "title": "OrderLine",
                   "slug": "order-line",
                   "file": "docs/reference/typescript-api/entities/order-line.mdx",
-                  "lastModified": "2026-12-02T15:25:18Z"
+                  "lastModified": "2026-12-02T16:19:34Z"
                 },
                 {
                   "title": "OrderLineReference",
@@ -2880,7 +2880,7 @@
                   "title": "ApplyRateBasedPrices",
                   "slug": "apply-rate-based-prices",
                   "file": "docs/reference/typescript-api/orders/apply-rate-based-prices.mdx",
-                  "lastModified": "2026-12-02T15:25:18Z"
+                  "lastModified": "2026-12-02T16:19:34Z"
                 },
                 {
                   "title": "CancelledOrderLine",
@@ -2982,7 +2982,7 @@
                   "title": "OrderLineDiscountDistributionStrategy",
                   "slug": "order-line-discount-distribution-strategy",
                   "file": "docs/reference/typescript-api/orders/order-line-discount-distribution-strategy.mdx",
-                  "lastModified": "2026-06-29T14:58:47+02:00"
+                  "lastModified": "2026-12-02T16:19:34Z"
                 },
                 {
                   "title": "OrderMergeStrategy",
@@ -3012,7 +3012,7 @@
                   "title": "OrderPricingStrategy",
                   "slug": "order-pricing-strategy",
                   "file": "docs/reference/typescript-api/orders/order-pricing-strategy.mdx",
-                  "lastModified": "2026-12-02T15:25:18Z"
+                  "lastModified": "2026-12-02T16:19:34Z"
                 },
                 {
                   "title": "OrderProcess",
