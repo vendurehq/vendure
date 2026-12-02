@@ -59,6 +59,7 @@ export class FacetValueService {
         const repository = this.connection.getRepository(ctx, FacetValue);
         const languageCodes: [LanguageCode, ...LanguageCode[]] = [
             lang,
+            // TODO(v4-channels P5-6): translation fallback that also runs globally; global: config default, else ctx.store.defaultLanguageCode.
             ctx.channel.defaultLanguageCode,
             this.configService.defaultLanguageCode,
         ];
@@ -83,11 +84,12 @@ export class FacetValueService {
         options?: ListQueryOptions<FacetValue>,
         relations?: RelationPaths<FacetValue>,
     ): Promise<PaginatedList<Translated<FacetValue>>> {
+        // TODO(v4-channels P1-1): a FacetValue can be owned globally; filter a global FacetValue by its owner, not by ctx.storeId.
         return this.listQueryBuilder
             .build(FacetValue, options, {
                 ctx,
                 relations: relations ?? ['facet'],
-                channelId: ctx.channelId,
+                channelId: ctx.storeId,
             })
             .getManyAndCount()
             .then(([items, totalItems]) => {
@@ -112,7 +114,8 @@ export class FacetValueService {
     }
 
     findByIds(ctx: RequestContext, ids: ID[]): Promise<Array<Translated<FacetValue>>> {
-        const facetValues = this.connection.findByIdsInChannel(ctx, FacetValue, ids, ctx.channelId, {
+        // TODO(v4-channels P1-1): a FacetValue can be owned globally; filter a global FacetValue by its owner, not by ctx.storeId.
+        const facetValues = this.connection.findByIdsInChannel(ctx, FacetValue, ids, ctx.storeId, {
             relations: ['facet'],
         });
         return facetValues.then(values =>
@@ -210,11 +213,12 @@ export class FacetValueService {
         options?: ListQueryOptions<FacetValue>,
         relations?: RelationPaths<FacetValue>,
     ): Promise<PaginatedList<Translated<FacetValue>>> {
+        // TODO(v4-channels P1-1): a FacetValue can be owned globally; filter a global FacetValue by its owner, not by ctx.storeId.
         return this.listQueryBuilder
             .build(FacetValue, options, {
                 ctx,
                 relations: relations ?? ['facet'],
-                channelId: ctx.channelId,
+                channelId: ctx.storeId,
                 entityAlias: 'facetValue',
             })
             .andWhere('facetValue.facetId = :id', { id })
@@ -254,7 +258,8 @@ export class FacetValueService {
 
     async update(ctx: RequestContext, input: UpdateFacetValueInput): Promise<Translated<FacetValue>> {
         // Ensure the entity belongs to the active channel before updating.
-        await this.connection.getEntityOrThrow(ctx, FacetValue, input.id, { channelId: ctx.channelId });
+        // TODO(v4-channels P1-1): a FacetValue can be owned globally; filter a global FacetValue by its owner, not by ctx.storeId.
+        await this.connection.getEntityOrThrow(ctx, FacetValue, input.id, { channelId: ctx.storeId });
         const facetValue = await this.translatableSaver.update({
             ctx,
             input,
@@ -274,8 +279,9 @@ export class FacetValueService {
         let message = '';
         let result: DeletionResult;
 
+        // TODO(v4-channels P1-1): a FacetValue can be owned globally; filter a global FacetValue by its owner, not by ctx.storeId.
         const facetValue = await this.connection.getEntityOrThrow(ctx, FacetValue, id, {
-            channelId: ctx.channelId,
+            channelId: ctx.storeId,
         });
         const i18nVars = {
             products: productCount,

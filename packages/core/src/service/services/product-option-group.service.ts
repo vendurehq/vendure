@@ -64,11 +64,12 @@ export class ProductOptionGroupService {
         options?: ListQueryOptions<ProductOptionGroup>,
         relations?: RelationPaths<ProductOptionGroup>,
     ): Promise<PaginatedList<Translated<ProductOptionGroup>>> {
+        // TODO(v4-channels P1-1): an option group can be owned globally; filter a global option group by its owner, not by ctx.storeId.
         return this.listQueryBuilder
             .build(ProductOptionGroup, options, {
                 relations: relations ?? ['options'],
                 ctx,
-                channelId: ctx.channelId,
+                channelId: ctx.storeId,
                 where: {
                     deletedAt: IsNull(),
                 },
@@ -86,8 +87,9 @@ export class ProductOptionGroupService {
         relations?: RelationPaths<ProductOptionGroup>,
         findOneOptions?: { includeSoftDeleted: boolean },
     ): Promise<Translated<ProductOptionGroup> | undefined> {
+        // TODO(v4-channels P1-1): an option group can be owned globally; filter a global option group by its owner, not by ctx.storeId.
         return this.connection
-            .findOneInChannel(ctx, ProductOptionGroup, id, ctx.channelId, {
+            .findOneInChannel(ctx, ProductOptionGroup, id, ctx.storeId, {
                 relations: relations ?? ['options'],
             })
             .then(group => {
@@ -120,9 +122,10 @@ export class ProductOptionGroupService {
      * Returns all Channels to which the ProductOptionGroup is assigned.
      */
     async getOptionGroupChannels(ctx: RequestContext, optionGroupId: ID): Promise<Channel[]> {
+        // TODO(v4-channels P1-1): an option group can be owned globally; filter a global option group by its owner, not by ctx.storeId.
         const optionGroup = await this.connection.getEntityOrThrow(ctx, ProductOptionGroup, optionGroupId, {
             relations: ['channels'],
-            channelId: ctx.channelId,
+            channelId: ctx.storeId,
         });
         return optionGroup.channels;
     }
@@ -133,6 +136,7 @@ export class ProductOptionGroupService {
      * that use the given ProductOptionGroup.
      */
     getProductCount(ctx: RequestContext, optionGroupId: ID): Promise<number> {
+        // TODO(v4-channels P1-1): a Product can be owned globally; filter a global Product by its owner, not by ctx.storeId.
         return this.connection
             .getRepository(ctx, Product)
             .createQueryBuilder('product')
@@ -140,7 +144,7 @@ export class ProductOptionGroupService {
                 optionGroupId,
             })
             .innerJoin('product.channels', 'channel', 'channel.id = :channelId', {
-                channelId: ctx.channelId,
+                channelId: ctx.storeId,
             })
             .where('product.deletedAt IS NULL')
             .getCount();
@@ -174,8 +178,9 @@ export class ProductOptionGroupService {
         input: UpdateProductOptionGroupInput,
     ): Promise<Translated<ProductOptionGroup>> {
         // Ensure the entity belongs to the active channel before updating.
+        // TODO(v4-channels P1-1): an option group can be owned globally; filter a global option group by its owner, not by ctx.storeId.
         await this.connection.getEntityOrThrow(ctx, ProductOptionGroup, input.id, {
-            channelId: ctx.channelId,
+            channelId: ctx.storeId,
         });
         const group = await this.translatableSaver.update({
             ctx,
@@ -194,11 +199,12 @@ export class ProductOptionGroupService {
      * will fail unless `force` is set to `true`.
      */
     async delete(ctx: RequestContext, id: ID, force: boolean = false): Promise<DeletionResponse> {
+        // TODO(v4-channels P1-1): an option group can be owned globally; filter a global option group by its owner, not by ctx.storeId.
         const optionGroup = await this.connection.getEntityOrThrow(ctx, ProductOptionGroup, id, {
             relationLoadStrategy: 'query',
             loadEagerRelations: false,
             relations: ['options', 'products'],
-            channelId: ctx.channelId,
+            channelId: ctx.storeId,
         });
         const productCount = optionGroup.products?.filter(p => p.deletedAt == null).length ?? 0;
         if (productCount > 0 && !force) {
@@ -264,11 +270,12 @@ export class ProductOptionGroupService {
             throw new ForbiddenError();
         }
         // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
+        // TODO(v4-channels P1-1): an option group can be owned globally; filter a global option group by its owner, not by ctx.storeId.
         const groupsToAssign = await this.connection.findByIdsInChannel(
             ctx,
             ProductOptionGroup,
             input.productOptionGroupIds,
-            ctx.channelId,
+            ctx.storeId,
             { relations: { options: true } },
         );
         // Soft-deleted options remain on the group. assignToChannels throws if given one.
@@ -285,12 +292,13 @@ export class ProductOptionGroupService {
                 this.channelService.assignToChannels(ctx, ProductOption, option.id, [input.channelId]),
             ),
         ]);
+        // TODO(v4-channels P1-1): an option group can be owned globally; filter a global option group by its owner, not by ctx.storeId.
         return this.connection
             .findByIdsInChannel(
                 ctx,
                 ProductOptionGroup,
                 groupsToAssign.map(g => g.id),
-                ctx.channelId,
+                ctx.storeId,
                 {},
             )
             .then(groups => groups.map(group => this.translator.translate(group, ctx, ['options'])));
@@ -318,11 +326,12 @@ export class ProductOptionGroupService {
             throw new UserInputError('error.items-cannot-be-removed-from-default-channel');
         }
         // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
+        // TODO(v4-channels P1-1): an option group can be owned globally; filter a global option group by its owner, not by ctx.storeId.
         const groupsToRemove = await this.connection.findByIdsInChannel(
             ctx,
             ProductOptionGroup,
             input.productOptionGroupIds,
-            ctx.channelId,
+            ctx.storeId,
             { relations: { options: true } },
         );
 

@@ -154,6 +154,7 @@ export class CountryService {
             await repository.update(channel.id, { taxCountryCode: code });
             await writeStoreMirror(repository.manager, [channel.id]);
             await this.eventBus.publish(
+                // TODO(v4-channels P3-1): publishes a ChannelEvent when a Channel's tax country changes; this becomes a MarketTaxSettingsEvent.
                 new ChannelEvent(ctx, channel, 'updated', { id: channel.id, taxCountryCode: code }),
             );
         }

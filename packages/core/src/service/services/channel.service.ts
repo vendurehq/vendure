@@ -119,6 +119,7 @@ export class ChannelService {
         // The caches are also cleared synchronously in create, update and delete, but that happens
         // before the transaction commits. Events are published after the commit, so clearing again
         // here drops anything another request cached from the old data in the meantime.
+        // TODO(v4-channels P0-1): ChannelEvent is replaced by StoreEvent, MarketEvent, SalesChannelEvent and CustomerPoolEvent; clear the cache on each.
         this.eventBus.ofType(ChannelEvent).subscribe(() => this.clearCache());
     }
 
@@ -144,6 +145,7 @@ export class ChannelService {
         const defaultChannel = await this.getDefaultChannel(ctx);
         const channelIds = unique([ctx.channelId, defaultChannel.id]);
         entity.channels = channelIds.map(id => ({ id })) as any;
+        // TODO(v4-channels P1-6): ChangeChannelEvent is replaced by StoreAssignmentEvent for StoreAware entities.
         await this.eventBus.publish(new ChangeChannelEvent(ctx, entity, [ctx.channelId], 'assigned'));
         return entity;
     }
@@ -284,6 +286,7 @@ export class ChannelService {
         }
 
         await this.eventBus.publish(
+            // TODO(v4-channels P1-6): ChangeChannelEvent is replaced by StoreAssignmentEvent for StoreAware entities.
             new ChangeChannelEvent(ctx, entity, newChannelIds, 'assigned', entityType),
         );
         return entity;
@@ -293,6 +296,7 @@ export class ChannelService {
         if (!assignedChannelIds.length) {
             return;
         }
+        // TODO(v4-channels P1-6): the assignment source Channel becomes the source Store of a StoreAware entity; compare with and return ctx.storeId.
         if (assignedChannelIds.some(id => idsAreEqual(id, ctx.channelId))) {
             return ctx.channelId;
         }
@@ -339,6 +343,7 @@ export class ChannelService {
             .of(entity.id)
             .remove(existingChannelIds);
         await this.eventBus.publish(
+            // TODO(v4-channels P1-6): ChangeChannelEvent is replaced by StoreAssignmentEvent for StoreAware entities.
             new ChangeChannelEvent(ctx, entity, existingChannelIds, 'removed', entityType),
         );
         return entity;
@@ -551,6 +556,7 @@ export class ChannelService {
         // No SuperAdmin assignment rows are written for the new Channel: SuperAdmin access is
         // resolved at check time from the single default-channel row (see RoleAssignment).
         this.clearCache(ctx);
+        // TODO(v4-channels P0-1): ChannelEvent is replaced by StoreEvent, MarketEvent, SalesChannelEvent and CustomerPoolEvent.
         await this.eventBus.publish(new ChannelEvent(ctx, newChannel, 'created', input));
         return newChannel;
     }
@@ -633,6 +639,7 @@ export class ChannelService {
             await writeStoreMirror(this.connection.getRepository(ctx, Channel).manager, [updatedChannel.id]);
         }
         this.clearCache(ctx);
+        // TODO(v4-channels P0-1): ChannelEvent is replaced by StoreEvent, MarketEvent, SalesChannelEvent and CustomerPoolEvent.
         await this.eventBus.publish(new ChannelEvent(ctx, channel, 'updated', input));
         const changedStockSettings: ChannelStockSetting[] = [];
         if (updatedChannel.trackInventory !== originalTrackInventory) {
@@ -643,11 +650,13 @@ export class ChannelService {
         }
         if (changedStockSettings.length) {
             await this.eventBus.publish(
+                // TODO(v4-channels P3-6): ChannelStockSettingsEvent is renamed StoreStockSettingsEvent.
                 new ChannelStockSettingsEvent(ctx, updatedChannel, changedStockSettings),
             );
         }
         if ((updatedChannel.taxCountryCode ?? null) !== originalTaxCountryCode) {
             await this.eventBus.publish(
+                // TODO(v4-channels P3-1): ChannelTaxCountryEvent is replaced by MarketTaxSettingsEvent (tax country, pricesIncludeTax, default tax zone).
                 new ChannelTaxCountryEvent(ctx, updatedChannel, originalTaxCountryCode),
             );
         }
@@ -737,6 +746,7 @@ export class ChannelService {
             channelId: id,
         });
         this.clearCache(ctx);
+        // TODO(v4-channels P0-1): ChannelEvent is replaced by StoreEvent, MarketEvent, SalesChannelEvent and CustomerPoolEvent.
         await this.eventBus.publish(new ChannelEvent(ctx, deletedChannel, 'deleted', id));
 
         return {

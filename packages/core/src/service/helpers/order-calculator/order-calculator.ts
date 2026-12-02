@@ -88,6 +88,8 @@ export class OrderCalculator {
     ): Promise<{ zone: Zone; countryCode: string | undefined }> {
         const { taxZoneStrategy } = this.configService.taxOptions;
         const zones = await this.zoneService.getAllWithMembers(ctx);
+        // TODO(v4-channels P3-2): the tax Zone cache key keeps the Channel id; key it by the order's Market.
+        // TODO(v4-channels P3-3): TaxZoneStrategy.determineTaxZone(ctx, zones, channel, order) takes a Channel; pass the order's Market once it takes one.
         const zone = await this.requestContextCache.get(
             ctx,
             CacheKey.ActiveTaxZone(ctx.channelId, order.id),
@@ -96,6 +98,7 @@ export class OrderCalculator {
         if (!zone) {
             throw new InternalServerError('error.no-active-tax-zone');
         }
+        // TODO(v4-channels P3-3): resolveTaxCountryCode(strategy, ctx, channel, zone, order) takes a Channel; pass ctx.market once it takes a Market.
         const countryCode = await resolveTaxCountryCode(taxZoneStrategy, ctx, ctx.channel, zone, order);
         return { zone, countryCode };
     }
@@ -158,6 +161,7 @@ export class OrderCalculator {
         }
         const includedRate = await this.taxRateService.findIncludedTaxRate(
             ctx,
+            // TODO(v4-channels P3-3): TaxRateService.findIncludedTaxRate(ctx, channel, ...) takes a Channel; pass ctx.market once it takes a Market.
             ctx.channel,
             line.taxCategoryId,
         );

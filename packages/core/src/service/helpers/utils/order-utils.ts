@@ -154,7 +154,7 @@ export async function getOrdersFromLines(
             continue;
         }
         const order = line.order;
-        if (!order.channels.some(channel => idsAreEqual(channel.id, ctx.channelId))) {
+        if (!order.channels.some(channel => idsAreEqual(channel.id, ctx.storeId))) {
             // Name the line, not the Order: the caller supplied the line id, and naming the Order
             // would confirm that an Order with that id exists in another Channel.
             throw new EntityNotFoundError('OrderLine', line.id);
@@ -187,7 +187,7 @@ export async function assertOrderIsInChannel(
         .createQueryBuilder('order')
         .innerJoin('order.channels', 'channel')
         .where('order.id = :orderId', { orderId })
-        .andWhere('channel.id = :channelId', { channelId: ctx.channelId })
+        .andWhere('channel.id = :channelId', { channelId: ctx.storeId })
         .getExists();
     if (!orderIsInChannel) {
         throw new EntityNotFoundError(childEntityName, childEntityId);

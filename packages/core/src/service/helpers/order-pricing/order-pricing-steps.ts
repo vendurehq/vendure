@@ -120,6 +120,7 @@ export async function applyOrderItemPromotions(
                 if (adjustment) {
                     line.addAdjustment({
                         ...adjustment,
+                        // TODO(v4-channels P3-2): adjustmentAmount(..., pricesIncludeTax) takes the Channel value; the order's Market replaces it.
                         amount: adjustmentAmount(deps, line, adjustment.amount, ctx.channel.pricesIncludeTax),
                     });
                     deps.recalculateTotals(order);
@@ -220,6 +221,7 @@ export async function distributeOrderDiscount(
             line.orderPlacedQuantity = orderPlacedQuantity;
         }
     }
+    // TODO(v4-channels P3-2): shareOrderDiscount(..., pricesIncludeTax) takes the Channel value; the order's Market replaces it.
     const shares = shareOrderDiscount(
         deps,
         order.lines,

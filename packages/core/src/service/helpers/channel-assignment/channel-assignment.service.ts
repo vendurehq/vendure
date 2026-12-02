@@ -122,6 +122,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         ctx: RequestContext,
         entityType: AnyEntity,
         entityOrId: ID | { id: ID },
+        // TODO(v4-channels P1-2): the default assignment Channel becomes the Store of ProductStore and CollectionStore rows; ctx.storeId once the rows point at Store.
         channelId: ID = ctx.channelId,
     ): Promise<T | undefined> {
         if (typeof entityOrId === 'object') {
@@ -153,6 +154,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         ctx: RequestContext,
         entityType: AnyEntity,
         entityIds: ID[],
+        // TODO(v4-channels P1-2): the default assignment Channel becomes the Store of ProductStore and CollectionStore rows; ctx.storeId once the rows point at Store.
         channelId: ID = ctx.channelId,
     ): Promise<Map<string, T>> {
         const meta = this.getMetadataOrThrow(entityType);
@@ -370,6 +372,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         options: ChannelCustomFieldsOptions<any> = {},
     ): Promise<Record<string, unknown> | undefined> {
         const meta = this.getMetadataOrThrow(entityType);
+        // TODO(v4-channels P1-4): per-channel custom field values become per-Store values (scope 'store'); read them for ctx.storeId.
         const channelId = requireChannelId(options.channelId ?? ctx.channelId);
         const relations = (options.relations ?? []).map(name => `customFields.${name}`);
         const unknownRelations = relations.filter(path => !meta.dataRelations.includes(path));
@@ -408,6 +411,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
      * @since 4.0.0
      */
     async applyChannelCustomFields(ctx: RequestContext, result: unknown): Promise<void> {
+        // TODO(v4-channels P1-4): per-channel custom field values become per-Store values (scope 'store'); apply them for ctx.storeId.
         const channelId = ctx.channelId;
         const fieldsByType = this.getChannelScopedFieldsByType();
         if (channelId == null || !fieldsByType.size || result == null || typeof result !== 'object') {
@@ -541,6 +545,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         result: unknown,
         entityType?: AnyEntity,
     ): Promise<void> {
+        // TODO(v4-channels P1-4): per-channel custom field values become per-Store values (scope 'store'); persist them for ctx.storeId.
         const channelId = ctx.channelId;
         const fieldsByType = this.getChannelScopedFieldsByType();
         if (channelId == null || !fieldsByType.size || result == null) {
@@ -629,6 +634,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
     ): Record<string, unknown> {
         const customFields: object | undefined = (entity as any).customFields;
         const persisted = customFields && this.loadedChannelValues.get(customFields);
+        // TODO(v4-channels P1-4): checks the loaded per-channel custom field values belong to ctx.channel; compare with ctx.storeId once per Store.
         if (!persisted || !idsAreEqual(channelId, ctx.channelId)) {
             return values;
         }

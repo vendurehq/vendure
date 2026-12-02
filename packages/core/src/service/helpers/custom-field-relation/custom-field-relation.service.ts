@@ -95,6 +95,7 @@ export class CustomFieldRelationService {
         entityType: Type<any>,
         customFieldsInput: { [key: string]: any } | undefined,
         entity: VendureEntity,
+        // TODO(v4-channels P1-4): channel-scoped relation custom fields become Store-scoped; default to ctx.storeId.
         channelId: ID = ctx.channelId,
     ) {
         const channelScoped = getChannelScopedCustomFields(this.configService.customFields, entityType.name);
@@ -148,6 +149,7 @@ export class CustomFieldRelationService {
         ctx: RequestContext,
         field: RelationCustomFieldConfig,
         idOrIds: unknown,
+        // TODO(v4-channels P1-4): channel-scoped relation custom fields become Store-scoped; default to ctx.storeId.
         channelId: ID = ctx.channelId,
     ): Promise<VendureEntity | VendureEntity[] | null | undefined> {
         if (idOrIds === null) {
@@ -199,6 +201,7 @@ export class CustomFieldRelationService {
         field: RelationCustomFieldConfig,
         ids: ID[],
         idsOnly: boolean,
+        // TODO(v4-channels P1-6): the relation target may be Store-scoped, pool-scoped or global; filter targets by the scope of their entity, not always the Channel.
         channelId: ID = ctx.channelId,
     ): Promise<VendureEntity[]> {
         if (ids.length === 0) {

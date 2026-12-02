@@ -420,7 +420,9 @@ export function orderPricingFingerprint(
         taxCountryCode: order.taxCountryCode ?? null,
         orderCurrencyCode: order.currencyCode ?? null,
         orderCustomFields: order.customFields,
+        // TODO(v4-channels P3-2): the pricing cache key keeps the Channel id; key on the order's Store and Market once orders record them.
         channelId: String(ctx.channelId),
+        // TODO(v4-channels P3-2): the pricing cache key reads the Channel's pricesIncludeTax; key on the order's Market once orders record it.
         pricesIncludeTax: ctx.channel?.pricesIncludeTax ?? null,
         currencyCode: ctx.currencyCode,
         reason: run.reason,

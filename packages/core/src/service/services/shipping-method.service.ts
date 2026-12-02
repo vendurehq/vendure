@@ -79,7 +79,7 @@ export class ShippingMethodService {
             .build(ShippingMethod, options, {
                 relations,
                 where: { deletedAt: IsNull() },
-                channelId: ctx.channelId,
+                channelId: ctx.storeId,
                 ctx,
             })
             .getManyAndCount()
@@ -111,7 +111,7 @@ export class ShippingMethodService {
                 ctx,
                 ShippingMethod,
                 shippingMethodId,
-                ctx.channelId,
+                ctx.storeId,
                 {
                     relations,
                     ...(includeDeleted === false ? { where: { deletedAt: IsNull() } } : {}),
@@ -214,7 +214,7 @@ export class ShippingMethodService {
 
     async softDelete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
         const shippingMethod = await this.connection.getEntityOrThrow(ctx, ShippingMethod, id, {
-            channelId: ctx.channelId,
+            channelId: ctx.storeId,
             where: { deletedAt: IsNull() },
         });
         shippingMethod.deletedAt = new Date();
@@ -241,7 +241,7 @@ export class ShippingMethodService {
             ctx,
             ShippingMethod,
             input.shippingMethodIds,
-            ctx.channelId,
+            ctx.storeId,
             {},
         );
         for (const shippingMethod of shippingMethods) {
@@ -254,7 +254,7 @@ export class ShippingMethodService {
                 ctx,
                 ShippingMethod,
                 shippingMethods.map(method => method.id),
-                ctx.channelId,
+                ctx.storeId,
                 {},
             )
             .then(methods => methods.map(method => this.translator.translate(method, ctx)));
@@ -280,7 +280,7 @@ export class ShippingMethodService {
             ctx,
             ShippingMethod,
             input.shippingMethodIds,
-            ctx.channelId,
+            ctx.storeId,
             {},
         );
         for (const shippingMethod of shippingMethods) {
@@ -293,7 +293,7 @@ export class ShippingMethodService {
                 ctx,
                 ShippingMethod,
                 shippingMethods.map(method => method.id),
-                ctx.channelId,
+                ctx.storeId,
                 {},
             )
             .then(methods => methods.map(method => this.translator.translate(method, ctx)));
@@ -315,7 +315,7 @@ export class ShippingMethodService {
 
     async getActiveShippingMethods(ctx: RequestContext): Promise<ShippingMethod[]> {
         // `channels` is loaded in full: an eligibility checker may read it, e.g. in a multi-vendor setup.
-        const shippingMethods = await this.connection.findInChannel(ctx, ShippingMethod, ctx.channelId, {
+        const shippingMethods = await this.connection.findInChannel(ctx, ShippingMethod, ctx.storeId, {
             where: { deletedAt: IsNull() },
             relations: { channels: true, customFields: true },
         });
