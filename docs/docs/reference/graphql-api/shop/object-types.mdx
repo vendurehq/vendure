@@ -3423,7 +3423,11 @@ type SellerTranslation {
 >
 {`type ShippingLine {
   id: ID!
-  shippingMethod: ShippingMethod!
+  """
+  Null for a shipping line with no ShippingMethod, such as the shipping of an order imported
+  from another platform. Its price is fixed.
+  """
+  shippingMethod: ShippingMethod
   price: Money!
   priceWithTax: Money!
   discountedPrice: Money!

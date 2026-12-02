@@ -11,11 +11,11 @@ applied, and the resulting tax on the shipping method.
 ```ts title="Signature"
 class ShippingLine extends VendureEntity implements HasCustomFields {
     constructor(input?: DeepPartial<ShippingLine>)
-    @EntityId()
+    @EntityId({ nullable: true })
     shippingMethodId: ID | null;
     @Index()
     @ManyToOne(type => ShippingMethod)
-    shippingMethod: ShippingMethod;
+    shippingMethod: ShippingMethod | null;
     @Index()
     @ManyToOne(type => Order, order => order.shippingLines, { onDelete: 'CASCADE' })
     order: Order;
@@ -61,7 +61,7 @@ class ShippingLine extends VendureEntity implements HasCustomFields {
 
 ### shippingMethod
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/shipping-method#shippingmethod'>ShippingMethod</a>`}   />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/shipping-method#shippingmethod'>ShippingMethod</a> | null`}   />
 
 
 ### order
