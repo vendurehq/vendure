@@ -108,6 +108,17 @@ export function lineWithTaxBasis(line: OrderLinePricingInput, amount: number, wi
 }
 
 /**
+ * Whether the line has fewer units than were placed. The order discount step keeps the part of
+ * such a line's share that belongs to its cancelled units with them, and the snapshot check I6
+ * skips the discounts it shares.
+ */
+export function hasCancelledUnits(
+    line: Pick<OrderLinePricingInput, 'orderPlacedQuantity' | 'quantity'>,
+): boolean {
+    return (line.orderPlacedQuantity ?? 0) > line.quantity;
+}
+
+/**
  * The quantity that `adjustment.amount` (a line total) should be divided by to get a correct
  * per-unit share. A stored adjustment is a total for the line's current quantity, and a
  * cancellation rescales it (see `OrderLine.setQuantityRescalingAdjustments()`), so the basis is

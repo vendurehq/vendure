@@ -3,6 +3,7 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { createHash } from 'crypto';
 
 import { RequestContext } from '../../../api/common/request-context';
+import { hasCancelledUnits } from '../../../common/order-pricing/price-arithmetic';
 import { ConfigService } from '../../../config/config.service';
 import {
     OrderPriceResult,
@@ -20,7 +21,6 @@ import {
     storeOrderPriceSnapshot,
     validateOrderPriceSnapshot,
 } from './order-price-snapshot';
-import { hasCancelledUnits } from './order-pricing-steps';
 import { createPricingWorkingCopy } from './order-pricing-working-copy';
 
 /**

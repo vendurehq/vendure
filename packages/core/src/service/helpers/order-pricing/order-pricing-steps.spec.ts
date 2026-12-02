@@ -63,21 +63,21 @@ describe('distributeOrderDiscount()', () => {
         data: {},
     });
 
-    function netLine(proratedLinePrice: number) {
+    function netLine(proratedLinePrice: number, taxRate = 20) {
         return new OrderLine({
             quantity: 1,
             listPrice: proratedLinePrice,
             listPriceIncludesTax: false,
             proratedLinePrice,
-            proratedLinePriceWithTax: Math.round(proratedLinePrice * 1.2),
-            taxLines: [{ description: 'VAT', taxRate: 20 }],
+            proratedLinePriceWithTax: Math.round(proratedLinePrice * (1 + taxRate / 100)),
+            taxLines: [{ description: 'VAT', taxRate }],
             adjustments: [],
         });
     }
 
     async function distribute(
         lines: OrderLine[],
-        weights: number[],
+        weights: number[] | ((line: OrderLine, index: number) => number),
         amount: number,
         pricesIncludeTax = false,
         convertEveryPromotionAmount = true,
@@ -87,7 +87,10 @@ describe('distributeOrderDiscount()', () => {
             configService: {
                 orderOptions: {
                     orderLineDiscountDistributionStrategy: {
-                        getWeight: (_ctx: RequestContext, line: OrderLine) => weights[lines.indexOf(line)],
+                        getWeight: (_ctx: RequestContext, line: OrderLine) =>
+                            Array.isArray(weights)
+                                ? weights[lines.indexOf(line)]
+                                : weights(line, lines.indexOf(line)),
                     },
                 },
             } as unknown as ConfigService,
@@ -132,11 +135,21 @@ describe('distributeOrderDiscount()', () => {
         expect(reported).toEqual([-1500]);
     });
 
+    // Weights by the placed quantity: a unit weight per line times its placed units
+    const byPlacedQuantity = (unitWeights: number[]) => (line: OrderLine, index: number) =>
+        unitWeights[index] * (line.orderPlacedQuantity || line.quantity);
+    // Weights by the current gross prorated price, as the default strategy does
+    const byProratedPrice = (line: OrderLine) => (line.quantity !== 0 ? line.proratedLinePriceWithTax : 0);
+
     it('keeps the part a line with cancelled units cannot take with those units', async () => {
         const cancelled = netLine(0);
         cancelled.quantity = 0;
         cancelled.orderPlacedQuantity = 1;
-        const { shares, reported } = await distribute([netLine(1000), cancelled], [1, 1], -400);
+        const { shares, reported } = await distribute(
+            [netLine(1000), cancelled],
+            byPlacedQuantity([1, 1]),
+            -400,
+        );
         expect(shares).toEqual([-200, 0]);
         expect(reported).toEqual([-200]);
     });
@@ -150,7 +163,7 @@ describe('distributeOrderDiscount()', () => {
     it('gives a line with cancelled units its share when it can take it', async () => {
         const { shares, reported } = await distribute(
             [partlyCancelledLine(1000), netLine(3000)],
-            [2000, 3000],
+            byPlacedQuantity([1000, 3000]),
             -1000,
         );
         expect(shares).toEqual([-400, -600]);
@@ -158,15 +171,38 @@ describe('distributeOrderDiscount()', () => {
     });
 
     it('caps a line with cancelled units at its prorated price, and keeps the rest with those units', async () => {
-        // The first line is asked for 1400 (its two placed units) but can take only 1000: its
-        // remaining unit takes up to its price, and 400 stays with the cancelled unit
+        // The first line is asked for 1400 (its two placed units) but can take only 1000. Its
+        // cancelled unit's part is 700, so the 400 it can't take stay with the cancelled unit.
         const { shares, reported } = await distribute(
             [partlyCancelledLine(1000), netLine(3000)],
-            [2000, 3000],
+            byPlacedQuantity([1000, 3000]),
             -3500,
         );
         expect(shares).toEqual([-1000, -2100]);
         expect(reported).toEqual([-3100]);
+    });
+
+    it('gives the other lines what a line with cancelled units cannot take when its weight has no cancelled part', async () => {
+        // Gross weights 1200 / 1000 ask the first line for 1091 of a 100% discount, more than its
+        // net 1000. The weight is its current price, so none of it belongs to the cancelled unit:
+        // the 91 go to the second line, and the whole order is discounted.
+        const { shares, reported } = await distribute(
+            [partlyCancelledLine(1000), netLine(1000, 0)],
+            byProratedPrice,
+            -2000,
+        );
+        expect(shares).toEqual([-1000, -1000]);
+        expect(reported).toEqual([-2000]);
+    });
+
+    it('places a full discount with one tax rate when a line has cancelled units', async () => {
+        // Rounding alone asks one line for a cent more than it can take
+        const reduced = netLine(165, 7);
+        reduced.orderPlacedQuantity = 2;
+        const lines = [reduced, netLine(1482, 7), netLine(722, 7), netLine(2588, 7)];
+        const { shares, reported } = await distribute(lines, byProratedPrice, -4957);
+        expect(shares).toEqual([-165, -1482, -722, -2588]);
+        expect(reported).toEqual([-4957]);
     });
 
     it('fills lines in different rounds', async () => {
@@ -191,7 +227,7 @@ describe('distributeOrderDiscount()', () => {
         expect(reported).toEqual([-100]);
     });
 
-    it('splits a positive amount by the weights, with no cap', async () => {
+    it('passes a positive amount on by the weights, with no cap, for the snapshot check to reject', async () => {
         const { shares, reported } = await distribute([netLine(100), netLine(100)], [3, 1], 400);
         expect(shares).toEqual([300, 100]);
         expect(reported).toEqual([400]);

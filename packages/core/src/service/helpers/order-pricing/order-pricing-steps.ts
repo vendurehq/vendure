@@ -3,6 +3,7 @@ import { Adjustment, AdjustmentType } from '@vendure/common/lib/generated-types'
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../../api/common/request-context';
+import { hasCancelledUnits } from '../../../common/order-pricing/price-arithmetic';
 import { roundMoney } from '../../../common/round-money';
 import { grossPriceOf, netPriceOf } from '../../../common/tax-utils';
 import { idsAreEqual } from '../../../common/utils';
@@ -173,10 +174,14 @@ export async function applyOrderPromotions(
  *
  * A line takes no more discount than its prorated price. What a line can't take goes to the
  * other lines by their weights, until the whole discount is placed or no line with a weight can
- * take more. A line with fewer units than were placed also takes at most its prorated price, and
- * keeps the rest of its share with its cancelled units, so a strategy that weights lines by their
- * placed quantity keeps the shares of the other lines stable. A positive amount is split by the
- * weights with no cap. The sum of the shares placed is reported to `onOrderLevelDiscount`.
+ * take more. On a line with fewer units than were placed, the part of its share that the weights
+ * give its cancelled units stays with them, so a strategy that weights lines by their placed
+ * quantity keeps the shares of the other lines stable. That part is the line's weight minus its
+ * weight as if no units had been cancelled.
+ *
+ * A positive amount is split by the weights with no cap and stored as it is, so that the snapshot
+ * check (I3) rejects it: adjustments are discounts, and positive amounts are line charges. The sum
+ * of the shares placed is reported to `onOrderLevelDiscount`.
  */
 export async function distributeOrderDiscount(
     deps: OrderPricingStepDeps,
@@ -188,10 +193,29 @@ export async function distributeOrderDiscount(
     const weights = await Promise.all(
         order.lines.map(async line => orderLineDiscountDistributionStrategy.getWeight(ctx, line, order)),
     );
+    // The part of each weight that belongs to cancelled units: the weight minus the weight of the
+    // same line as if no units had been cancelled. The line is changed for that call only, one line
+    // at a time, so no other call sees it.
+    const cancelledWeights: number[] = [];
+    for (const [i, line] of order.lines.entries()) {
+        cancelledWeights.push(0);
+        if (!hasCancelledUnits(line) || !(0 < weights[i])) {
+            continue;
+        }
+        const { orderPlacedQuantity } = line;
+        line.orderPlacedQuantity = line.quantity;
+        try {
+            const weight = await orderLineDiscountDistributionStrategy.getWeight(ctx, line, order);
+            cancelledWeights[i] = Math.min(weights[i], Math.max(0, weights[i] - weight));
+        } finally {
+            line.orderPlacedQuantity = orderPlacedQuantity;
+        }
+    }
     const shares = shareOrderDiscount(
         deps,
         order.lines,
         weights,
+        cancelledWeights,
         adjustment.amount,
         ctx.channel.pricesIncludeTax,
     );
@@ -217,11 +241,12 @@ function shareOrderDiscount(
     deps: OrderPricingStepDeps,
     lines: OrderLine[],
     weights: number[],
+    cancelledWeights: number[],
     amount: number,
     includesTax: boolean,
 ): number[] {
     if (0 <= amount) {
-        // A positive amount raises the line prices, so no line runs out of room.
+        // Not a discount: split as it is, so that the snapshot check rejects it (I3).
         return prorate(weights, amount).map((share, i) =>
             adjustmentAmount(deps, lines[i], share, includesTax),
         );
@@ -238,7 +263,7 @@ function shareOrderDiscount(
     // A line with cancelled units takes part even without room, to hold its cancelled units' part.
     let open = lines
         .map((_, i) => i)
-        .filter(i => 0 < lineWeights[i] && (room[i] < 0 || hasCancelledUnits(lines[i])));
+        .filter(i => 0 < lineWeights[i] && (room[i] < 0 || 0 < cancelledWeights[i]));
     let remaining = amount;
     // Each round either places the rest or fills at least one line, so it ends within lines.length rounds.
     while (remaining < 0 && open.length) {
@@ -251,13 +276,13 @@ function shareOrderDiscount(
             const inChannelBasis = placedInChannelBasis[i] + split[k];
             const inLineBasis = adjustmentAmount(deps, lines[i], inChannelBasis, includesTax);
             if (inLineBasis <= room[i]) {
-                // The line takes only its prorated price; the rest of its share goes to the others.
-                // On a line with fewer units than were placed, the rest belongs to the cancelled
-                // units, so it stays with them (OSS-1820 will store it on the CancellationLine).
+                // The line takes only its prorated price; the rest of its share goes to the others,
+                // except the part that the weights give its cancelled units. That part stays with
+                // them (OSS-1820 will store it on the CancellationLine).
                 shares[i] = room[i];
-                placedInChannelBasis[i] = hasCancelledUnits(lines[i])
-                    ? inChannelBasis
-                    : amountInChannelBasis(deps, lines[i], room[i], includesTax);
+                const taken = amountInChannelBasis(deps, lines[i], room[i], includesTax);
+                const cancelledPart = roundMoney((inChannelBasis * cancelledWeights[i]) / lineWeights[i]);
+                placedInChannelBasis[i] = taken + Math.max(inChannelBasis - taken, cancelledPart);
                 filled.push(i);
             } else {
                 shares[i] = inLineBasis;
@@ -271,14 +296,6 @@ function shareOrderDiscount(
         open = open.filter(i => !filled.includes(i));
     }
     return shares;
-}
-
-/**
- * Whether the line has fewer units than were placed. The order discount step keeps such a line's
- * cut-off share with its cancelled units, and the snapshot check I6 skips the discounts it shares.
- */
-export function hasCancelledUnits(line: Pick<OrderLine, 'orderPlacedQuantity' | 'quantity'>): boolean {
-    return (line.orderPlacedQuantity ?? 0) > line.quantity;
 }
 
 /**
