@@ -41,8 +41,8 @@ import { Asset } from '../../entity/asset/asset.entity';
 import { OrderableAsset } from '../../entity/asset/orderable-asset.entity';
 import { VendureEntity } from '../../entity/base/base.entity';
 import { Collection } from '../../entity/collection/collection.entity';
-import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { Product } from '../../entity/product/product.entity';
+import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { AssetChannelEvent } from '../../event-bus/events/asset-channel-event';
 import { AssetEvent } from '../../event-bus/events/asset-event';
@@ -113,12 +113,15 @@ export class AssetService {
         id: ID,
         relations?: RelationPaths<Asset>,
     ): Promise<Translated<Asset> | undefined> {
+        // TODO(v4-channels P1-1): an Asset can be owned globally; filter a global Asset by its owner, not by ctx.storeId.
         return this.connection
             .findOneInChannel(ctx, Asset, id, ctx.storeId, {
                 relations: relations ?? [],
             })
             .then(result =>
-                result?.usage === AssetUsage.LIBRARY ? this.translator.translate(result, ctx) : undefined,
+                result?.usage === AssetUsage.LIBRARY
+                    ? this.translator.translate(result, ctx)
+                    : undefined,
             );
     }
 
@@ -127,6 +130,7 @@ export class AssetService {
         options?: AssetListOptions,
         relations?: RelationPaths<Asset>,
     ): Promise<PaginatedList<Translated<Asset>>> {
+        // TODO(v4-channels P1-1): an Asset can be owned globally; filter a global Asset by its owner, not by ctx.storeId.
         const qb = this.listQueryBuilder.build(Asset, options, {
             ctx,
             relations: [...(relations ?? []), 'tags'],
@@ -205,6 +209,7 @@ export class AssetService {
         let orderableAssets = entity.assets;
         if (!orderableAssets) {
             const entityType: Type<EntityWithAssets> = Object.getPrototypeOf(entity).constructor;
+            // TODO(v4-channels P1-1): the entity that holds the Assets can be owned globally; filter a global one by its owner, not by ctx.storeId.
             const entityWithAssets = await this.connection
                 .getRepository(ctx, entityType)
                 .createQueryBuilder('entity')
@@ -222,6 +227,7 @@ export class AssetService {
             if (orderableAssets.every(oa => oa.asset?.channels)) {
                 orderableAssets = orderableAssets.filter(oa => this.isOrderableAssetInChannel(ctx, oa));
             } else {
+                // TODO(v4-channels P1-1): an Asset can be owned globally; filter a global Asset by its owner, not by ctx.storeId.
                 const assetsInChannel = await this.connection
                     .getRepository(ctx, Asset)
                     .createQueryBuilder('asset')
@@ -282,6 +288,7 @@ export class AssetService {
         }
         const { assetIds } = input;
         if (assetIds && assetIds.length) {
+            // TODO(v4-channels P1-1): an Asset can be owned globally; filter a global Asset by its owner, not by ctx.storeId.
             const assets = await this.connection.findByIdsInChannel(ctx, Asset, assetIds, ctx.storeId, {});
             const sortedAssets = assetIds
                 .map(id => assets.find(a => idsAreEqual(a.id, id)))
@@ -393,6 +400,7 @@ export class AssetService {
      */
     async update(ctx: RequestContext, input: UpdateAssetInput): Promise<Translated<Asset>> {
         // Ensure the entity belongs to the active channel before updating.
+        // TODO(v4-channels P1-1): an Asset can be owned globally; filter a global Asset by its owner, not by ctx.storeId.
         const asset = await this.connection.getEntityOrThrow(ctx, Asset, input.id, {
             channelId: ctx.storeId,
         });
@@ -446,6 +454,7 @@ export class AssetService {
         force: boolean = false,
         deleteFromAllChannels: boolean = false,
     ): Promise<DeletionResponse> {
+        // TODO(v4-channels P1-1): an Asset can be owned globally; filter a global Asset by its owner, not by ctx.storeId.
         const assets = (
             await this.connection.findByIdsInChannel(ctx, Asset, ids, ctx.storeId, {
                 relations: ['channels'],
@@ -522,6 +531,7 @@ export class AssetService {
         if (!hasPermission) {
             throw new ForbiddenError();
         }
+        // TODO(v4-channels P1-1): an Asset can be owned globally; filter a global Asset by its owner, not by ctx.storeId.
         const assets = (
             await this.connection.findByIdsInChannel(ctx, Asset, input.assetIds, ctx.storeId, {})
         ).filter(asset => asset.usage === AssetUsage.LIBRARY);
@@ -534,6 +544,7 @@ export class AssetService {
                 );
             }),
         );
+        // TODO(v4-channels P1-1): an Asset can be owned globally; filter a global Asset by its owner, not by ctx.storeId.
         const updatedAssets = await this.connection.findByIdsInChannel(
             ctx,
             Asset,
@@ -769,6 +780,7 @@ export class AssetService {
      * Requires `orderableAsset.asset.channels` to be loaded.
      */
     private isOrderableAssetInChannel(ctx: RequestContext, orderableAsset: OrderableAsset): boolean {
+        // TODO(v4-channels P1-1): an Asset can be owned globally; filter a global Asset by its owner, not by ctx.storeId.
         return orderableAsset.asset.channels.some(channel => idsAreEqual(channel.id, ctx.storeId));
     }
 
@@ -788,6 +800,7 @@ export class AssetService {
         if (!featuredAsset) {
             return false;
         }
+        // TODO(v4-channels P1-1): an Asset can be owned globally; filter a global Asset by its owner, not by ctx.storeId.
         const featuredAssetInChannel = await this.connection.findOneInChannel(
             ctx,
             Asset,

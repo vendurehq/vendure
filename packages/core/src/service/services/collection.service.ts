@@ -250,6 +250,7 @@ export class CollectionService implements OnModuleInit {
         options?: ListQueryOptions<Collection> & { topLevelOnly?: boolean },
         relations?: RelationPaths<Collection>,
     ): Promise<PaginatedList<Translated<Collection>>> {
+        // TODO(v4-channels P1-1): a Collection can be owned globally; filter a global Collection by its owner, not by ctx.storeId.
         const qb = this.listQueryBuilder.build(Collection, options, {
             relations: relations ?? ['featuredAsset', 'parent', 'channels'],
             channelId: ctx.storeId,
@@ -280,6 +281,7 @@ export class CollectionService implements OnModuleInit {
         collectionId: ID,
         relations?: RelationPaths<Collection>,
     ): Promise<Translated<Collection> | undefined> {
+        // TODO(v4-channels P1-1): a Collection can be owned globally; filter a global Collection by its owner, not by ctx.storeId.
         const collection = await this.connection.findOneInChannel(
             ctx,
             Collection,
@@ -301,6 +303,7 @@ export class CollectionService implements OnModuleInit {
         ids: ID[],
         relations?: RelationPaths<Collection>,
     ): Promise<Array<Translated<Collection>>> {
+        // TODO(v4-channels P1-1): a Collection can be owned globally; filter a global Collection by its owner, not by ctx.storeId.
         const collections = this.connection.findByIdsInChannel(ctx, Collection, ids, ctx.storeId, {
             relations: relations ?? ['featuredAsset', 'assets', 'channels', 'parent'],
             loadEagerRelations: true,
@@ -745,6 +748,7 @@ export class CollectionService implements OnModuleInit {
         // Ensure the entity belongs to the active channel before updating. The loaded entity also
         // provides the previously-stored (encrypted) filter values, needed to preserve `secret`
         // filter args that were not re-entered by the caller.
+        // TODO(v4-channels P1-1): a Collection can be owned globally; filter a global Collection by its owner, not by ctx.storeId.
         const existing = await this.connection.getEntityOrThrow(ctx, Collection, input.id, {
             channelId: ctx.storeId,
         });
@@ -777,6 +781,7 @@ export class CollectionService implements OnModuleInit {
     }
 
     async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
+        // TODO(v4-channels P1-1): a Collection can be owned globally; filter a global Collection by its owner, not by ctx.storeId.
         const collection = await this.connection.getEntityOrThrow(ctx, Collection, id, {
             channelId: ctx.storeId,
         });
@@ -813,6 +818,7 @@ export class CollectionService implements OnModuleInit {
      * its siblings.
      */
     async move(ctx: RequestContext, input: MoveCollectionInput): Promise<Translated<Collection>> {
+        // TODO(v4-channels P1-1): a Collection can be owned globally; filter a global Collection by its owner, not by ctx.storeId.
         const target = await this.connection.getEntityOrThrow(ctx, Collection, input.collectionId, {
             channelId: ctx.storeId,
             relations: ['parent'],
@@ -926,7 +932,7 @@ export class CollectionService implements OnModuleInit {
             {
                 ctx: {
                     languageCode: ctx.languageCode,
-                    // TODO(v4-channels P3-4): the filters job rebuilds its context from the Channel token; pass the Store and Market ids in the job payload instead.
+                    // TODO(v4-channels P1-7): the filters job rebuilds its context from the Channel token; pass the Store and Market ids in the job payload instead.
                     channelToken: ctx.channel.token,
                 },
                 applyToChangedVariantsOnly: options?.applyToChangedVariantsOnly,
@@ -1208,6 +1214,7 @@ export class CollectionService implements OnModuleInit {
         parentId?: ID | null,
     ): Promise<Collection | undefined> {
         if (parentId) {
+            // TODO(v4-channels P1-1): a Collection can be owned globally; filter a global Collection by its owner, not by ctx.storeId.
             return this.connection
                 .getRepository(ctx, Collection)
                 .createQueryBuilder('collection')
@@ -1289,6 +1296,7 @@ export class CollectionService implements OnModuleInit {
             throw new ForbiddenError();
         }
         // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
+        // TODO(v4-channels P1-1): a Collection can be owned globally; filter a global Collection by its owner, not by ctx.storeId.
         const collectionsToAssign = await this.connection.findByIdsInChannel(
             ctx,
             Collection,
@@ -1326,6 +1334,7 @@ export class CollectionService implements OnModuleInit {
             await this.eventBus.publish(new CollectionModificationEvent(ctx, collection, affectedVariantIds));
         }
 
+        // TODO(v4-channels P1-1): a Collection can be owned globally; filter a global Collection by its owner, not by ctx.storeId.
         return this.connection
             .findByIdsInChannel(
                 ctx,
@@ -1357,6 +1366,7 @@ export class CollectionService implements OnModuleInit {
             throw new UserInputError('error.items-cannot-be-removed-from-default-channel');
         }
         // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
+        // TODO(v4-channels P1-1): a Collection can be owned globally; filter a global Collection by its owner, not by ctx.storeId.
         const collectionsToRemove = await this.connection.findByIdsInChannel(
             ctx,
             Collection,
@@ -1377,6 +1387,7 @@ export class CollectionService implements OnModuleInit {
             }),
         );
 
+        // TODO(v4-channels P1-1): a Collection can be owned globally; filter a global Collection by its owner, not by ctx.storeId.
         return this.connection
             .findByIdsInChannel(
                 ctx,

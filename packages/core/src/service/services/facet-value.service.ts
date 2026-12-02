@@ -59,7 +59,7 @@ export class FacetValueService {
         const repository = this.connection.getRepository(ctx, FacetValue);
         const languageCodes: [LanguageCode, ...LanguageCode[]] = [
             lang,
-            // TODO(v4-channels P5-6): translation fallback that also runs globally; global: config default, else ctx.store?.defaultLanguageCode.
+            // TODO(v4-channels P5-6): translation fallback that also runs globally; global: config default, else ctx.store.defaultLanguageCode.
             ctx.channel.defaultLanguageCode,
             this.configService.defaultLanguageCode,
         ];
@@ -84,6 +84,7 @@ export class FacetValueService {
         options?: ListQueryOptions<FacetValue>,
         relations?: RelationPaths<FacetValue>,
     ): Promise<PaginatedList<Translated<FacetValue>>> {
+        // TODO(v4-channels P1-1): a FacetValue can be owned globally; filter a global FacetValue by its owner, not by ctx.storeId.
         return this.listQueryBuilder
             .build(FacetValue, options, {
                 ctx,
@@ -113,6 +114,7 @@ export class FacetValueService {
     }
 
     findByIds(ctx: RequestContext, ids: ID[]): Promise<Array<Translated<FacetValue>>> {
+        // TODO(v4-channels P1-1): a FacetValue can be owned globally; filter a global FacetValue by its owner, not by ctx.storeId.
         const facetValues = this.connection.findByIdsInChannel(ctx, FacetValue, ids, ctx.storeId, {
             relations: ['facet'],
         });
@@ -211,6 +213,7 @@ export class FacetValueService {
         options?: ListQueryOptions<FacetValue>,
         relations?: RelationPaths<FacetValue>,
     ): Promise<PaginatedList<Translated<FacetValue>>> {
+        // TODO(v4-channels P1-1): a FacetValue can be owned globally; filter a global FacetValue by its owner, not by ctx.storeId.
         return this.listQueryBuilder
             .build(FacetValue, options, {
                 ctx,
@@ -255,6 +258,7 @@ export class FacetValueService {
 
     async update(ctx: RequestContext, input: UpdateFacetValueInput): Promise<Translated<FacetValue>> {
         // Ensure the entity belongs to the active channel before updating.
+        // TODO(v4-channels P1-1): a FacetValue can be owned globally; filter a global FacetValue by its owner, not by ctx.storeId.
         await this.connection.getEntityOrThrow(ctx, FacetValue, input.id, { channelId: ctx.storeId });
         const facetValue = await this.translatableSaver.update({
             ctx,
@@ -275,6 +279,7 @@ export class FacetValueService {
         let message = '';
         let result: DeletionResult;
 
+        // TODO(v4-channels P1-1): a FacetValue can be owned globally; filter a global FacetValue by its owner, not by ctx.storeId.
         const facetValue = await this.connection.getEntityOrThrow(ctx, FacetValue, id, {
             channelId: ctx.storeId,
         });
