@@ -1,6 +1,7 @@
 import { ID } from '@vendure/common/lib/shared-types';
 import { EntityManager, EntityMetadata, In } from 'typeorm';
 
+import { InternalServerError } from '../../../common/error/errors';
 import { Channel } from '../../../entity/channel/channel.entity';
 import { CustomerPool } from '../../../entity/customer-pool/customer-pool.entity';
 import { Market } from '../../../entity/market/market.entity';
@@ -97,6 +98,10 @@ export async function writeStoreMirror(
     manager: EntityManager,
     channelIds?: ID[],
 ): Promise<StoreMirrorWriteResult> {
+    if (channelIds?.some(id => id == null)) {
+        // An entity saved with `reload: false` has no id, and would silently mirror nothing.
+        throw new InternalServerError('writeStoreMirror() was called without a Channel id');
+    }
     const channels = await loadChannels(manager, channelIds);
     const result: StoreMirrorWriteResult = { created: 0, updated: 0 };
     if (!channels.length) {

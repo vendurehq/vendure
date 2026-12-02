@@ -904,7 +904,11 @@ export class ChannelService {
         if (writeMirror) {
             // Other Channels of an existing database are mirrored by the migration helper, which
             // the startup check in the InitializerService asks for.
-            await writeStoreMirror(this.connection.rawConnection.manager, [defaultChannel.id]);
+            // save() with reload: false does not set the id of a new Channel, so it is read back.
+            const { id } = await this.connection.rawConnection
+                .getRepository(Channel)
+                .findOneOrFail({ where: { code: DEFAULT_CHANNEL_CODE }, select: { id: true } });
+            await writeStoreMirror(this.connection.rawConnection.manager, [id]);
         }
     }
 
