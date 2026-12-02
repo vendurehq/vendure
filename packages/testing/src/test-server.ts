@@ -31,7 +31,7 @@ export class TestServer {
     async init(options: TestServerOptions): Promise<void> {
         const { type } = this.vendureConfig.dbConnectionOptions;
         const { dbConnectionOptions } = this.vendureConfig;
-        const testFilename = this.getCallerFilename(1);
+        const testFilename = options.databaseName ?? this.getCallerFilename(1);
         const initializer = getInitializerFor(type);
         try {
             await initializer.init(testFilename, dbConnectionOptions);
