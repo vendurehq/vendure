@@ -466,7 +466,9 @@ function propertyPath(arg: Node, read: Node): string[] | undefined {
             !Node.isObjectLiteralExpression(parent) &&
             !Node.isArrayLiteralExpression(parent) &&
             !Node.isNonNullExpression(parent) &&
-            !Node.isAsExpression(parent)
+            !Node.isAsExpression(parent) &&
+            // `channelId: isShop ? undefined : ctx.channelId`
+            !(Node.isConditionalExpression(parent) && parent.getCondition() !== node)
         ) {
             return undefined;
         }
@@ -581,7 +583,68 @@ function isDirectRepositoryFilter(
     if (QUERY_BUILDER_WHERE.has(method)) {
         return isRootAliasChannelCondition(call, repositoryCall);
     }
+    if (QUERY_BUILDER_JOIN.test(method)) {
+        return isRootChannelsJoinCondition(call, arg, repositoryCall);
+    }
     return false;
+}
+
+/**
+ * True for `.innerJoin('product.channels', 'channel', 'channel.id = :channelId', { ... })` on a
+ * query builder created with `createQueryBuilder('product')`, when the read is in the parameters.
+ */
+function isRootChannelsJoinCondition(
+    joinCall: CallExpression,
+    arg: Node,
+    repositoryCall: CallExpression,
+): boolean {
+    const [property, alias, condition, params] = joinCall.getArguments();
+    if (
+        arg !== params ||
+        !property ||
+        !alias ||
+        !condition ||
+        !Node.isStringLiteral(property) ||
+        !Node.isStringLiteral(alias) ||
+        !Node.isStringLiteral(condition)
+    ) {
+        return false;
+    }
+    const rootAlias = findRootAlias(joinCall, repositoryCall);
+    return (
+        !!rootAlias &&
+        property.getLiteralValue() === `${rootAlias}.channels` &&
+        referencesAliasId(condition.getLiteralValue(), alias.getLiteralValue())
+    );
+}
+
+function findRootAlias(call: CallExpression, repositoryCall: CallExpression): string | undefined {
+    for (let node: Node = call.getExpression(); node !== repositoryCall; ) {
+        if (Node.isCallExpression(node)) {
+            const [first] = node.getArguments();
+            if (
+                lastName(node.getExpression().getText()) === 'createQueryBuilder' &&
+                first &&
+                Node.isStringLiteral(first)
+            ) {
+                return first.getLiteralValue();
+            }
+            node = node.getExpression();
+        } else if (
+            Node.isPropertyAccessExpression(node) ||
+            Node.isNonNullExpression(node) ||
+            Node.isParenthesizedExpression(node)
+        ) {
+            node = node.getExpression();
+        } else {
+            return undefined;
+        }
+    }
+    return undefined;
+}
+
+function referencesAliasId(condition: string, alias: string): boolean {
+    return new RegExp(`(^|[^\\w.])${alias}\\.id\\b`).test(condition);
 }
 
 /**
@@ -628,5 +691,5 @@ function isRootAliasChannelCondition(whereCall: CallExpression, repositoryCall: 
         .filter(j => j.startsWith(`${rootAlias}.channels=>`))
         .map(j => j.split('=>')[1]);
     const text = condition.getLiteralValue();
-    return channelAliases.some(alias => new RegExp(`(^|[^\\w.])${alias}\\.id\\b`).test(text));
+    return channelAliases.some(alias => referencesAliasId(text, alias));
 }

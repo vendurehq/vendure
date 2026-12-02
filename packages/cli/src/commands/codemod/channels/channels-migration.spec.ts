@@ -340,11 +340,17 @@ async function load() {
         .leftJoin('product.channels', 'channel')
         .where('channel.id = :channelId', { channelId: ctx.channelId })
         .getMany();
+    await connection
+        .getRepository(ctx, Order)
+        .createQueryBuilder('order')
+        .innerJoin('order.channels', 'channel', 'channel.id = :channelId', { channelId: ctx.channelId })
+        .getMany();
+    listQueryBuilder.build(ProductVariant, {}, { channelId: Math.random() > 0.5 ? undefined : ctx.channelId });
 }
 `);
-        expect(rewritten).toBe(3);
+        expect(rewritten).toBe(5);
         expect(flagged).toBe(0);
-        expect(text.match(/ctx\.storeId/g)).toHaveLength(3);
+        expect(text.match(/ctx\.storeId/g)).toHaveLength(5);
     });
 
     it('flags filters on joined relations and other query builder conditions', () => {
@@ -359,11 +365,17 @@ async function load() {
         .leftJoin('customer.channels', 'channel')
         .where('channel.id = :channelId', { channelId: ctx.channelId })
         .getMany();
+    await connection
+        .getRepository(ctx, Order)
+        .createQueryBuilder('order')
+        .innerJoin('order.customer', 'customer')
+        .innerJoin('customer.channels', 'channel', 'channel.id = :channelId', { channelId: ctx.channelId })
+        .getMany();
     await connection.findOneInChannel(ctx, Product, 1, ctx.channelId === 1 ? 2 : 3);
 }
 `);
         expect(rewritten).toBe(0);
-        expect(flagged).toBe(4);
+        expect(flagged).toBe(5);
         expect(text).toContain(
             todo(
                 'Query on Order, but the channel filter may be on a joined relation or a query builder condition. ' +
