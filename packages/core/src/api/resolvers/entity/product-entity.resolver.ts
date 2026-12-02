@@ -166,6 +166,7 @@ export class ProductAdminEntityResolver {
     @ResolveField()
     async channels(@Ctx() ctx: RequestContext, @Parent() product: Product): Promise<Channel[]> {
         const channels = product.channels || (await this.productService.getProductChannels(ctx, product.id));
+        // TODO(v4-channels P1-2): filters the product's channels to this channel; product assignments will point at Store.
         return channels.filter(channel => (ctx.isGlobal ? true : idsAreEqual(channel.id, ctx.channelId)));
     }
 }

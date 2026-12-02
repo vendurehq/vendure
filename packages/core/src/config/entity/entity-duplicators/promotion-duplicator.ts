@@ -39,8 +39,7 @@ export const promotionDuplicator = new EntityDuplicator({
     },
     async duplicate({ ctx, id }) {
         const promotion = await connection.getEntityOrThrow(ctx, Promotion, id, {
-            // TODO(v4-channels P11-2): compares a Store id with Channel rows; valid only while Store id =
-            //     Channel id.
+            // TODO(v4-channels P11-2): compares a Store id with Channel rows; valid only while Store id = Channel id.
             channelId: ctx.storeId,
         });
         const translations: PromotionTranslationInput[] = promotion.translations.map(translation => {

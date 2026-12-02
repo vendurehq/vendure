@@ -187,8 +187,7 @@ export class Importer {
             );
         }
         const priceFactor = 10 ** getMoneyPrecision(this.configService.entityOptions.moneyStrategy);
-        // TODO(v4-channels P1-8): the fast importer takes the import Channel to assign entities to; shared
-        //     imports will write global data only.
+        // TODO(v4-channels P1-8): the fast importer takes the import Channel to assign entities to; shared imports will write global data only.
         await this.fastImporter.initialize(ctx.channel);
 
         // Build a map of shared option groups (only groups with an explicit code are shared)

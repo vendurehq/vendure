@@ -48,8 +48,7 @@ export const facetDuplicator = new EntityDuplicator({
     },
     async duplicate({ ctx, id, args }) {
         const facet = await connection.getEntityOrThrow(ctx, Facet, id, {
-            // TODO(v4-channels P11-2): compares a Store id with Channel rows; valid only while Store id =
-            //     Channel id.
+            // TODO(v4-channels P1-1): compares a Store id with Channel rows; valid only while Store id = Channel id.
             channelId: ctx.storeId,
         });
         const translations: FacetTranslationInput[] = facet.translations.map(translation => {
@@ -74,8 +73,7 @@ export const facetDuplicator = new EntityDuplicator({
             const facetValues = await connection.getRepository(ctx, FacetValue).find({
                 where: {
                     facet: { id: facet.id },
-                    // TODO(v4-channels P11-2): compares a Store id with Channel rows; valid only while Store
-                    //     id = Channel id.
+                    // TODO(v4-channels P1-1): compares a Store id with Channel rows; valid only while Store id = Channel id.
                     channels: { id: ctx.storeId },
                 },
             });

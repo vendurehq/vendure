@@ -26,7 +26,7 @@ export const productsPercentageDiscount = new PromotionItemAction({
     },
     execute(ctx, orderLine, args) {
         if (lineContainsIds(args.productVariantIds, orderLine)) {
-            // TODO(v4-channels P3-1): pricesIncludeTax moves to the order's Market with every other read.
+            // TODO(v4-channels P3-2): pricesIncludeTax moves to the order's Market with every other order-path read.
             const unitPrice = orderLine.getUnitPriceForPromotion(ctx.channel.pricesIncludeTax);
             return -unitPrice * (args.discount / 100);
         }

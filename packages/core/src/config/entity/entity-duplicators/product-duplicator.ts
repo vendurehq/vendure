@@ -51,8 +51,7 @@ export const productDuplicator = new EntityDuplicator({
     },
     async duplicate({ ctx, id, args }) {
         const product = await connection.getEntityOrThrow(ctx, Product, id, {
-            // TODO(v4-channels P1-2): compares a Store id with Channel rows; valid only while Store id =
-            //     Channel id, until product assignments point at Store.
+            // TODO(v4-channels P1-2): compares a Store id with Channel rows; valid only while Store id = Channel id.
             channelId: ctx.storeId,
             relations: {
                 featuredAsset: true,
@@ -94,8 +93,7 @@ export const productDuplicator = new EntityDuplicator({
                     // A Product can be assigned to a channel without all of its variants
                     // being assigned too, so the variants are scoped to the active channel
                     // as well as the parent Product.
-                    // TODO(v4-channels P1-3): compares a Store id with Channel rows; valid only while Store
-                    //     id = Channel id, until variant assignments become Listings.
+                    // TODO(v4-channels P1-3): compares a Store id with Channel rows; valid only while Store id = Channel id.
                     channels: { id: ctx.storeId },
                 },
                 relations: {
@@ -126,8 +124,7 @@ export const productDuplicator = new EntityDuplicator({
                 // Since we share option groups, variants reference the same option IDs
                 const optionIds = variant.options.map(o => o.id);
                 const price =
-                    // TODO(v4-channels P2-4): copies the variant's price in this channel; prices become base
-                    //     price-list entries that apply per Market.
+                    // TODO(v4-channels P2-4): copies the variant's price in this channel; prices become base price-list entries that apply per Market.
                     variant.productVariantPrices.find(p => idsAreEqual(p.channelId, ctx.channelId))?.price ??
                     variant.productVariantPrices[0]?.price;
                 return {

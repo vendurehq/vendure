@@ -100,8 +100,7 @@ export class Populator {
             Logger.error(e, 'populator', e.stack);
         }
         try {
-            // TODO(v4-channels P3-1): the populator sets the default tax and shipping zones on the Channel;
-            //     they move to the Market.
+            // TODO(v4-channels P3-1): the populator sets the default tax and shipping zones on the Channel; they move to the Market.
             await this.setChannelDefaults(zoneMap, data, ctx.channel);
         } catch (e: any) {
             Logger.error('Could not set channel defaults');

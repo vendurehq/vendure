@@ -61,7 +61,7 @@ export const defaultShippingCalculator = new ShippingCalculator({
 function getPriceIncludesTax(ctx: RequestContext, setting: TaxSetting): boolean {
     switch (setting) {
         case TaxSetting.auto:
-            // TODO(v4-channels P3-1): pricesIncludeTax moves to the order's Market with every other read.
+            // TODO(v4-channels P3-2): pricesIncludeTax moves to the order's Market with every other order-path read.
             return ctx.channel.pricesIncludeTax;
         case TaxSetting.exclude:
             return false;

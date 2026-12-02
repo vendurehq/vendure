@@ -8,8 +8,7 @@ import { Ctx } from '../../decorators/request-context.decorator';
 export class ShopEnvironmentResolver {
     @Query()
     async activeChannel(@Ctx() ctx: RequestContext): Promise<Channel> {
-        // TODO(v4-channels P11-2): the activeChannel query returns the Channel until the API exposes the
-        //     active Store, Market and SalesChannel.
+        // TODO(v4-channels P11-2): the activeChannel query returns the Channel until the API exposes the active Store, Market and SalesChannel.
         return ctx.channel;
     }
 }

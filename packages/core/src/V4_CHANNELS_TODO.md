@@ -16,7 +16,7 @@ This file and every flag are removed in P11-2, together with Channel and the mir
 - **P1-1:** Products, option groups, facets, facet values, assets and collections get owners.
 - **P1-2:** product and collection channel assignments become Store assignments, with a global catalog option.
 - **P1-3:** variant channel assignments become Listing rows.
-- **P1-4:** the custom field scope `channel` becomes `store`, and the settings store scopes follow.
+- **P1-4:** the custom field scope `channel` becomes `store`.
 - **P1-5:** slugs become unique per Store, and SKUs unique per owner.
 - **P1-6:** plugin entities can be StoreAware.
 - **P1-8:** shared imports write global data only.
@@ -33,6 +33,7 @@ This file and every flag are removed in P11-2, together with Channel and the mir
 - **P5-2:** customers are linked to Stores, with a permission for the whole pool.
 - **P5-6:** language and currency defaults are decided for Store and global contexts.
 - **P6-3:** order lines carry their seller, and orders are split by seller.
+- **P6-6:** each Store keeps one active order per customer, and its lines are re-checked on change.
 - **P7-1:** the SQL search index is normalised and keyed by Store, with prices keyed by Market.
 - **P7-2:** the search indexer is reworked for global data and Market prices.
-- **P11-2:** Channel, ChannelAware and the mirror are removed.
+- **P11-2:** Channel, ChannelAware and the mirror are removed, and what still reads them moves to Store, Market or SalesChannel.

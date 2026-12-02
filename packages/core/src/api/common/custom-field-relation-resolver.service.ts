@@ -161,8 +161,7 @@ export class CustomFieldRelationResolverService {
             .addSelect('relationEntity.id', 'relation_id')
             .where(`${idColumn} IN (:...ids)`, { ids });
         if (assignment) {
-            // TODO(v4-channels P1-4): channel-scoped custom field values live on the assignment row of this
-            //     channel; with scope 'store' they are keyed by Store. Likely ctx.storeId.
+            // TODO(v4-channels P1-4): channel-scoped custom field values are keyed by channel; scope 'store' keys them by Store. Likely ctx.storeId.
             mappingQb.andWhere('entity.channelId = :channelId', { channelId: ctx.channelId });
         }
 
@@ -243,8 +242,7 @@ export class CustomFieldRelationResolverService {
                 'relation_channel',
                 'relation_channel.id = :relationChannelId',
                 {
-                    // TODO(v4-channels P1-6): a relation custom field to a ChannelAware entity is filtered by
-                    //     channel membership, which becomes a StoreAware check. Likely ctx.storeId.
+                    // TODO(v4-channels P1-6): a relation custom field to a ChannelAware entity is filtered by channel membership, which becomes a StoreAware check.
                     relationChannelId: ctx.channelId,
                 },
             );

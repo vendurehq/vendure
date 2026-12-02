@@ -66,6 +66,7 @@ export class ProductOptionGroupAdminEntityResolver {
         const channels =
             optionGroup.channels ||
             (await this.productOptionGroupService.getOptionGroupChannels(ctx, optionGroup.id));
+        // TODO(v4-channels P1-1): filters the option group's channels to this channel; option groups get owners instead.
         return channels.filter(channel => (ctx.isGlobal ? true : idsAreEqual(channel.id, ctx.channelId)));
     }
 }
