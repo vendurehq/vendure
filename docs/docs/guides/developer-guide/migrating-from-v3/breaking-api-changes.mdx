@@ -74,6 +74,13 @@ The default cart pricing now uses the [buyer price](/core-concepts/pricing/#the-
 - `OrderItemPriceCalculationStrategy.calculateUnitPrice()` has an optional last argument, `options?: { buyer?: Buyer }`. Vendure does not pass it, so existing strategies work without changes. A `StrategyLayer` can pass `options.buyer` to `inner`, and the default strategy then prices the line for that buyer and not for the customer of the order. A custom strategy that calls `calculateBuyerPriceForOrder()` should pass `buyer: options?.buyer` to it. A layer that calls `inner` with its own argument list should pass `options` on. See [the buyer](/core-concepts/pricing/#the-buyer).
 - `DefaultOrderItemPriceCalculationStrategy` is now exported from `@vendure/core`. You can extend or wrap it directly.
 
+## Promotions
+
+- `OrderLine.getUnitPriceForPromotion()` returns the line price divided by the quantity, before rounding, for every line. It can be a fraction of a cent, and can differ from `unitPrice` or `unitPriceWithTax` by less than a cent. A custom promotion action or condition that compares it with `unitPrice`, uses it as a key or expects a whole number should round it first.
+- An order-level discount is no longer lost when a line can't take its share. A line takes at most its prorated price, and the rest goes to the other lines in proportion to their weights. See [OrderLineDiscountDistributionStrategy](/reference/typescript-api/orders/order-line-discount-distribution-strategy). A custom strategy is called a second time for a line with cancelled units, and must compute the weight from the line it receives.
+- An order-level promotion action must return zero or a negative amount. A positive amount is rejected with an `OrderPricingValidationError`. Use a line charge for a positive amount.
+- The `DISTRIBUTED_ORDER_PROMOTION` adjustments of an order line no longer have `data.itemDistribution`, the split of the share per unit. Use the line's prorated prices.
+
 ## ProductVariant prices are loaded per Channel
 
 `ProductVariant.productVariantPrices` is no longer an eager relation. In v3, every variant Vendure loaded came with one price row per Channel it is assigned to, although a request only needs the rows of its own Channel. With many Channels these rows were most of what a product page, a cart or a checkout read.
