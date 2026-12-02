@@ -25,6 +25,7 @@ import { EventBus } from '../../event-bus';
 import { ChannelEvent } from '../../event-bus/events/channel-event';
 import { CountryEvent } from '../../event-bus/events/country-event';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
+import { writeStoreMirror } from '../helpers/store-mirror/store-mirror';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
 
@@ -151,6 +152,7 @@ export class CountryService {
         for (const channel of channels) {
             channel.taxCountryCode = code;
             await repository.update(channel.id, { taxCountryCode: code });
+            await writeStoreMirror(repository.manager, [channel.id]);
             await this.eventBus.publish(
                 new ChannelEvent(ctx, channel, 'updated', { id: channel.id, taxCountryCode: code }),
             );

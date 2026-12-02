@@ -142,6 +142,8 @@ export class ZoneService {
     async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
         const zone = await this.connection.getEntityOrThrow(ctx, Zone, id);
         const deletedZone = new Zone(zone);
+        // TODO(v4-channels P3-1): check the default zones of Markets too, once Markets no longer
+        // mirror a Channel. Until then a Market uses the same zones as its Channel.
         const channelsUsingZone = await this.connection
             .getRepository(ctx, Channel)
             .createQueryBuilder('channel')

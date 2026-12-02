@@ -92,7 +92,11 @@ describe('ChannelService cache', () => {
             },
             getEntityOrThrow: (_ctx: any, _entity: any, id: number) =>
                 Promise.resolve(committed.find(c => c.id === id)),
-            getRepository: () => ({ delete: () => Promise.resolve() }),
+            getRepository: () => ({
+                delete: () => Promise.resolve(),
+                // ChannelService.delete() also deletes the Channel's Store, Market and SalesChannel
+                manager: { getRepository: () => ({ delete: () => Promise.resolve() }) },
+            }),
         };
         const eventBus = {
             ofType: (type: unknown) => {
