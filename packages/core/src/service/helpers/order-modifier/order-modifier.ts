@@ -962,10 +962,10 @@ export class OrderModifier {
             if (!order.lines.some(line => idsAreEqual(line.shippingLineId, shippingLine.id))) {
                 continue;
             }
-            // A ShippingLine with no ShippingMethod keeps its stored price
+            // setShippingMethods() has assigned a ShippingMethod to every ShippingLine it kept
             const shippingMethod = shippingLine.shippingMethod;
-            if (shippingLine.shippingMethodId == null || !shippingMethod) {
-                continue;
+            if (!shippingMethod) {
+                throw new InternalServerError(`ShippingLine ${shippingLine.id} has no ShippingMethod`);
             }
             // The eligibility was checked on the Order before the modification, so check it again on the
             // modified Order
