@@ -10,6 +10,8 @@ import {
     V3_MIGRATION_ROUNDING,
     V3BackfillDifference,
     V3BackfillDifferenceKind,
+    V3LineCancellation,
+    V3OrderLineRow,
     V3OrderRows,
     v4ColumnValues,
     V4OrderBackfill,
@@ -57,14 +59,19 @@ export interface OrderPricingBackfillOptions {
     chunkSize?: number;
     /**
      * @description
-     * The backfill reads item promotions as the Vendure 3.8 migration
-     * `rescaleOrderLinePromotionAdjustments()` left them. A line that was partly cancelled before
-     * 3.8 looks the same whether or not the rescale ran, so when the database has such lines, the
-     * backfill stops unless this is `true`.
-     *
-     * @default false
+     * Whether the Vendure 3.8 migration `rescaleOrderLinePromotionAdjustments()` ran on this
+     * database. It rescaled the item promotions of lines that were partly cancelled before 3.8;
+     * when it didn't run, the backfill rescales them as it would have. Such a line looks the same
+     * either way, so when the database has one, the backfill stops unless this is set, to `true`
+     * or `false`.
      */
     v38RescaleRan?: boolean;
+    /**
+     * @description
+     * The `ambiguousOrderLineQuantityBases` that were given to
+     * `rescaleOrderLinePromotionAdjustments()`, by OrderLine ID, if any.
+     */
+    v38AmbiguousOrderLineQuantityBases?: Readonly<Record<string, number>>;
     /**
      * @description
      * Whether an order was imported from another platform, for example
@@ -112,6 +119,36 @@ export interface OrderPricingBackfillResult {
      * cancelled units. They get the value of the units.
      */
     cancellationMismatches: number;
+    /**
+     * @description
+     * The new `CancellationLine` rows that would have been worth less than 0, because the line's
+     * v3.9 rows hold more than its cancellations took off it. They are worth 0.
+     */
+    clampedCancellations: number;
+    /**
+     * @description
+     * The `CancellationLine` rows of units cancelled before a modification, with no stored value.
+     * They are worth 0, so a refund of those units needs its amount set by hand.
+     */
+    unvaluedCancellations: number;
+    /**
+     * @description
+     * The `CancellationLine` rows whose value is the lowest the stored rows allow, because a v3.8
+     * cancellation rounded the promotions it rescaled. The value is never more than was paid.
+     */
+    estimatedCancellations: number;
+    /**
+     * @description
+     * The lines whose item promotions were rescaled as the v3.8 migration would have, from an
+     * amount that more than one amount fits, with `v38RescaleRan: false`.
+     */
+    estimatedMigrationLines: number;
+    /**
+     * @description
+     * The lines with fewer units than were placed, more than their cancellations explain, on an
+     * Order that was never modified. The units are taken as cancelled before v3.8.
+     */
+    cancellationsWithoutHistory: number;
     importedOrders: number;
     /** The shipping lines with no ShippingMethod created for imported orders. */
     importedShippingLines: number;
@@ -177,6 +214,8 @@ interface RunOptions extends OrderPricingBackfillOptions {
 }
 
 interface Schema {
+    /** The first pricing run on v3.8 or later: cancellations from then on rescaled promotions. */
+    v38Since?: Date;
     hasQuotes: boolean;
     hasCancellationPrices: boolean;
     hasOrderPlacedAt: boolean;
@@ -198,6 +237,11 @@ function emptyResult(): OrderPricingBackfillResult {
         cancellationLinesConverted: 0,
         cancellationLinesCreated: 0,
         cancellationMismatches: 0,
+        clampedCancellations: 0,
+        unvaluedCancellations: 0,
+        estimatedCancellations: 0,
+        estimatedMigrationLines: 0,
+        cancellationsWithoutHistory: 0,
         importedOrders: 0,
         importedShippingLines: 0,
         differenceSurcharges: { rounding: 0, difference: 0, imported: 0 },
@@ -216,8 +260,9 @@ const increment = (record: Record<string, number>, key: string) => (record[key] 
 /** The rows of one order that the backfill reads, with what the writer needs besides. */
 interface OrderInput {
     rows: V3OrderRows;
-    /** When the first cancellation of the order happened, for the created `CancellationLine` rows. */
-    cancelledAt: Date;
+    customFields: Record<string, unknown>;
+    /** When the order was placed, for the created `CancellationLine` rows with no known time. */
+    placedAt: Date;
     /** The earliest `createdAt` of each line's v3.9 `CancellationLine` rows. */
     firstCancellationAt: Map<string, Date>;
 }
@@ -316,19 +361,29 @@ class ChunkRunner {
                 params,
             );
         }
-        const historyParams: unknown[] = [HistoryEntryType.ORDER_CANCELLATION];
         const h = t.history;
-        const firstCancellations: any[] = await this.qr.query(
-            `SELECT ${t.col(h, 'order')} AS ${t.esc('order')}, MIN(${t.col(h, 'createdAt')}) AS ${t.esc('at')}
-             FROM ${t.table(h)}
+        const historyParams: unknown[] = [HistoryEntryType.ORDER_CANCELLATION];
+        const historyRows: any[] = await this.qr.query(
+            `SELECT ${this.select(h, ['id', 'order', 'createdAt', 'data'])} FROM ${t.table(h)}
              WHERE ${t.col(h, 'type')} = ${t.param(0)}
-               AND ${t.col(h, 'order')} IN (${this.inList(ids, historyParams)})
-             GROUP BY ${t.col(h, 'order')}`,
+               AND ${t.col(h, 'order')} IN (${this.inList(ids, historyParams)})`,
             historyParams,
         );
-        const cancelledAt = new Map(
-            firstCancellations.map(r => [String(r.order), t.date(h, 'createdAt', r.at)]),
+        const m = t.modification;
+        const modificationParams: unknown[] = [];
+        const modifications: any[] = await this.qr.query(
+            `SELECT ${t.col(m, 'order')} AS ${t.esc('order')}, MAX(${t.col(m, 'createdAt')}) AS ${t.esc('at')}
+             FROM ${t.table(m)} WHERE ${t.col(m, 'order')} IN (${this.inList(ids, modificationParams)})
+             GROUP BY ${t.col(m, 'order')}`,
+            modificationParams,
         );
+        const lastModification = new Map(
+            modifications.map(r => [String(r.order), t.date(m, 'createdAt', r.at)]),
+        );
+        const before = (orderId: ID, at: Date | undefined) => {
+            const modifiedAt = lastModification.get(String(orderId));
+            return !!modifiedAt && (!at || at.getTime() < modifiedAt.getTime());
+        };
 
         const byOrder = new Map<string, OrderInput>();
         for (const o of orderRows) {
@@ -345,12 +400,12 @@ class ChunkRunner {
                     shippingLines: [],
                     surcharges: [],
                     cancellationLines: [],
-                    imported: this.options.isImportedOrder
-                        ? this.options.isImportedOrder({ id: o.id, customFields: o.customFields ?? {} })
-                        : undefined,
+                    imported: false,
+                    modified: lastModification.has(String(o.id)),
+                    v38MigrationRan: this.options.v38RescaleRan === true,
                 },
-                cancelledAt:
-                    cancelledAt.get(String(o.id)) ??
+                customFields: o.customFields ?? {},
+                placedAt:
                     t.date(t.order, 'orderPlacedAt', o.orderPlacedAt) ??
                     t.date(t.order, 'createdAt', o.createdAt) ??
                     new Date(0),
@@ -358,13 +413,15 @@ class ChunkRunner {
             });
         }
         const orderOfLine = new Map<string, OrderInput>();
+        const lineRows = new Map<string, V3OrderLineRow>();
+        const bases = this.options.v38AmbiguousOrderLineQuantityBases ?? {};
         for (const l of lines) {
             const input = byOrder.get(String(l.order));
             if (!input) {
                 continue;
             }
             orderOfLine.set(String(l.id), input);
-            input.rows.lines.push({
+            const line: V3OrderLineRow = {
                 id: l.id,
                 listPrice: Number(l.listPrice),
                 listPriceIncludesTax: !!l.listPriceIncludesTax,
@@ -375,7 +432,11 @@ class ChunkRunner {
                 taxLines: json<TaxLine[]>(l.taxLines),
                 quotedLinePrice: num(l.quotedLinePrice),
                 quotedQuantity: num(l.quotedQuantity),
-            });
+                cancellations: [],
+                ...(bases[String(l.id)] != null ? { v38MigrationBasis: bases[String(l.id)] } : {}),
+            };
+            lineRows.set(String(l.id), line);
+            input.rows.lines.push(line);
         }
         for (const sl of shippingLines) {
             byOrder.get(String(sl.order))?.rows.shippingLines.push({
@@ -397,28 +458,77 @@ class ChunkRunner {
             });
         }
         // Ordered as `OrderLine.getRefundPriceParts()` orders them, so the split matches.
-        cancellations.sort(
-            (a, b) =>
-                (t.date(t.cancellation, 'createdAt', a.createdAt)?.getTime() ?? 0) -
-                    (t.date(t.cancellation, 'createdAt', b.createdAt)?.getTime() ?? 0) ||
-                String(a.id).localeCompare(String(b.id)),
-        );
+        const byTime = (metadata: BackfillTables['order']) => (a: any, b: any) =>
+            (t.date(metadata, 'createdAt', a.createdAt)?.getTime() ?? 0) -
+                (t.date(metadata, 'createdAt', b.createdAt)?.getTime() ?? 0) ||
+            String(a.id).localeCompare(String(b.id), undefined, { numeric: true });
+        cancellations.sort(byTime(t.cancellation));
+        const rowQuantity = new Map<string, number>();
         for (const c of cancellations) {
             const input = orderOfLine.get(String(c.orderLine));
             if (!input) {
                 continue;
             }
+            const at = t.date(t.cancellation, 'createdAt', c.createdAt);
             input.rows.cancellationLines.push({
                 id: c.id,
                 orderLineId: c.orderLine,
                 quantity: Number(c.quantity),
                 price: num(c.price),
                 priceWithTax: num(c.priceWithTax),
+                beforeModification: before(input.rows.order.id, at),
             });
-            const at = t.date(t.cancellation, 'createdAt', c.createdAt);
+            rowQuantity.set(
+                String(c.orderLine),
+                (rowQuantity.get(String(c.orderLine)) ?? 0) + Number(c.quantity),
+            );
             if (at && !input.firstCancellationAt.has(String(c.orderLine))) {
                 input.firstCancellationAt.set(String(c.orderLine), at);
             }
+        }
+        // Each ORDER_CANCELLATION entry lists the lines and quantities it cancelled.
+        historyRows.sort(byTime(h));
+        const historyOfLine = new Map<string, V3LineCancellation[]>();
+        for (const entry of historyRows) {
+            const at = t.date(h, 'createdAt', entry.createdAt);
+            const data = json<{ lines?: Array<{ orderLineId: ID; quantity: number }> }>(entry.data);
+            for (const l of data?.lines ?? []) {
+                const steps = historyOfLine.get(String(l.orderLineId)) ?? [];
+                steps.push({
+                    quantity: Number(l.quantity),
+                    rescaled:
+                        !!this.schema.v38Since && !!at && at.getTime() >= this.schema.v38Since.getTime(),
+                    beforeModification: before(entry.order, at),
+                    ...(at ? { cancelledAt: at } : {}),
+                });
+                historyOfLine.set(String(l.orderLineId), steps);
+            }
+        }
+        for (const [lineId, line] of lineRows) {
+            const input = orderOfLine.get(lineId)!;
+            const steps = [...(historyOfLine.get(lineId) ?? [])];
+            // The newest entries made the v3.9 rows; the older ones have no row.
+            let covered = rowQuantity.get(lineId) ?? 0;
+            while (covered > 0 && steps.length) {
+                covered -= steps.pop()!.quantity;
+            }
+            const recorded =
+                steps.reduce((total, step) => total + step.quantity, 0) + (rowQuantity.get(lineId) ?? 0);
+            const missing = line.orderPlacedQuantity - line.quantity - recorded;
+            // Units missing from the line with no history entry. On a modified Order a modification
+            // may have removed them, so they only count as cancelled on an Order never modified.
+            if (missing > 0 && !input.rows.modified) {
+                steps.unshift({ quantity: missing, rescaled: false, beforeModification: false });
+                this.result.cancellationsWithoutHistory++;
+            }
+            line.cancellations = steps;
+        }
+        for (const input of byOrder.values()) {
+            const { rows } = input;
+            const storedShipping = rows.order.shipping !== 0 || rows.order.shippingWithTax !== 0;
+            rows.imported = this.options.isImportedOrder
+                ? this.options.isImportedOrder({ id: rows.order.id, customFields: input.customFields })
+                : rows.shippingLines.length === 0 && storedShipping;
         }
         return [...byOrder.values()];
     }
@@ -430,6 +540,10 @@ class ChunkRunner {
         r.shippingLines += input.rows.shippingLines.length;
         r.surcharges += input.rows.surcharges.length;
         r.cancellationMismatches += out.cancellationMismatches;
+        r.clampedCancellations += out.clampedCancellations;
+        r.unvaluedCancellations += out.unvaluedCancellations;
+        r.estimatedCancellations += out.estimatedCancellations;
+        r.estimatedMigrationLines += out.estimatedMigrationLines;
         for (const c of out.cancellationLines) {
             if (c.id != null) {
                 r.cancellationLinesConverted++;
@@ -523,13 +637,12 @@ class ChunkRunner {
         const newCancellations = values.flatMap(({ input, v }) =>
             v.cancellationLines
                 .filter(c => c.id == null)
-                .map(({ id, orderLineId, ...rest }) => {
+                .map(({ id, orderLineId, createdAt: cancelledAt, ...rest }) => {
                     // Older than the line's v3.9 rows, so a refund takes these units first.
                     const first = input.firstCancellationAt.get(String(orderLineId));
+                    const at = (cancelledAt as Date | undefined) ?? input.placedAt;
                     const createdAt =
-                        first && first.getTime() <= input.cancelledAt.getTime()
-                            ? new Date(first.getTime() - 1)
-                            : input.cancelledAt;
+                        first && first.getTime() <= at.getTime() ? new Date(first.getTime() - 1) : at;
                     return { ...rest, orderLine: orderLineId, createdAt, updatedAt: createdAt };
                 }),
         );
@@ -551,7 +664,7 @@ class ChunkRunner {
  * backfill stops when such lines exist, unless the caller says it ran.
  */
 async function assertRescaleRan(qr: QueryRunner, t: BackfillTables, options: RunOptions) {
-    if (options.v38RescaleRan) {
+    if (options.v38RescaleRan !== undefined) {
         return;
     }
     const l = (p: string) => `ol.${t.col(t.line, p)}`;
@@ -581,9 +694,23 @@ async function assertRescaleRan(qr: QueryRunner, t: BackfillTables, options: Run
         throw new Error(
             `${count} order line(s) were partly cancelled before Vendure 3.8. The order pricing backfill ` +
                 'reads their promotions as the 3.8 migration rescaleOrderLinePromotionAdjustments() left ' +
-                'them. Run it first, or, if it ran, pass { v38RescaleRan: true }.',
+                'them. Pass { v38RescaleRan: true } if it ran, or { v38RescaleRan: false } if it did not.',
         );
     }
+}
+
+/**
+ * When the shop moved to v3.8: the earliest `pricingUpdatedAt`, a column v3.8 added and sets on
+ * each pricing run. Undefined before v3.8.
+ */
+async function v38Since(qr: QueryRunner, t: BackfillTables): Promise<Date | undefined> {
+    if (!(await t.hasColumn(t.order, 'pricingUpdatedAt'))) {
+        return undefined;
+    }
+    const [row] = await qr.query(
+        `SELECT MIN(${t.col(t.order, 'pricingUpdatedAt')}) AS ${t.esc('since')} FROM ${t.table(t.order)}`,
+    );
+    return t.date(t.order, 'pricingUpdatedAt', row?.since);
 }
 
 /** The `v4_upgrade_state` row of the backfill, if the table and the row exist. */
@@ -720,6 +847,7 @@ async function runWorkers(
         hasQuotes: await t.hasColumn(t.line, 'quotedLinePrice'),
         hasCancellationPrices: await t.hasColumn(t.cancellation, 'price'),
         hasOrderPlacedAt: await t.hasColumn(t.order, 'orderPlacedAt'),
+        v38Since: await v38Since(queryRunner, t),
     };
     // The order's custom fields, for `isImportedOrder`, hydrated as TypeORM would.
     const customFieldColumns = options.isImportedOrder
@@ -824,6 +952,11 @@ function mergeResults(results: OrderPricingBackfillResult[]): OrderPricingBackfi
         'cancellationLinesConverted',
         'cancellationLinesCreated',
         'cancellationMismatches',
+        'clampedCancellations',
+        'unvaluedCancellations',
+        'estimatedCancellations',
+        'estimatedMigrationLines',
+        'cancellationsWithoutHistory',
         'importedOrders',
         'importedShippingLines',
     ] as const;

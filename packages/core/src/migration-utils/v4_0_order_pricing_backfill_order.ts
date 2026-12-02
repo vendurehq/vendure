@@ -142,18 +142,26 @@ export interface V3OrderRows {
 }
 
 /**
+ * @description
  * The kind of the surcharge that holds a difference between the parts of a v3 Order and its
  * stored totals:
  *
  * - `rounding`: "v3 migration rounding", up to 1 minor unit per tax line
  * - `difference`: "v3 migration difference", a larger difference on an Order that wasn't imported
  * - `imported`: "Imported order difference", any difference on an imported Order
+ *
+ * @docsCategory migration
+ * @since 4.0.0
  */
 export type V3BackfillDifferenceKind = 'rounding' | 'difference' | 'imported';
 
 /**
+ * @description
  * A difference between the parts of a v3 Order and its stored totals. The backfill adds it to
  * the Order as a surcharge, so the totals stay as they were paid.
+ *
+ * @docsCategory migration
+ * @since 4.0.0
  */
 export interface V3BackfillDifference {
     kind: V3BackfillDifferenceKind;

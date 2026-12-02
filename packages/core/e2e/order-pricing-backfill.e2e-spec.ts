@@ -3,7 +3,6 @@ import {
     backfillOrderPricingSnapshot,
     EntityMetadataModifier,
     HistoryEntry,
-    IMPORTED_ORDER_DIFFERENCE,
     mergeConfig,
     Order,
     OrderLine,
@@ -243,7 +242,7 @@ describe('Order pricing backfill', () => {
         ]);
     });
 
-    it('marks an order imported through the option, and keeps its difference in an intent surcharge', async () => {
+    it('marks an order imported through the option, and keeps its difference in a surcharge', async () => {
         const placed = await placeOrder();
         // The old platform's totals included something the lines don't show.
         await clearSnapshot(placed.id, {
@@ -262,8 +261,8 @@ describe('Order pricing backfill', () => {
         expect(after.surcharges.length).toBe(1);
         const { description, source, type, price, priceWithTax } = after.surcharges[0];
         expect({ description, source, type, price, priceWithTax }).toEqual({
-            description: IMPORTED_ORDER_DIFFERENCE,
-            source: 'intent',
+            description: 'Imported order difference',
+            source: null,
             type: 'surcharge',
             price: 350,
             priceWithTax: 420,

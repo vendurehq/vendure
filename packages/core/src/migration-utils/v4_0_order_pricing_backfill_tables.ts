@@ -28,6 +28,7 @@ export class BackfillTables {
     readonly surcharge: EntityMetadata;
     readonly cancellation: EntityMetadata;
     readonly history: EntityMetadata;
+    readonly modification: EntityMetadata;
 
     constructor(private queryRunner: QueryRunner) {
         const connection = queryRunner.connection;
@@ -42,6 +43,7 @@ export class BackfillTables {
         this.surcharge = connection.getMetadata(e.Surcharge);
         this.cancellation = connection.getMetadata(e.CancellationLine);
         this.history = connection.getMetadata(e.OrderHistoryEntry);
+        this.modification = connection.getMetadata(e.OrderModification);
     }
 
     esc(name: string): string {

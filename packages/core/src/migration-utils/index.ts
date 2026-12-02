@@ -51,10 +51,4 @@ export {
     backfillOrderPricingSnapshot,
     previewOrderPricingBackfill,
 } from './v4_0_order_pricing_backfill';
-export {
-    IMPORTED_ORDER_DIFFERENCE,
-    V3_MIGRATION_DIFFERENCE,
-    V3_MIGRATION_ROUNDING,
-    V3BackfillDifference,
-    V3BackfillDifferenceKind,
-} from './v4_0_order_pricing_backfill_order';
+export { V3BackfillDifference, V3BackfillDifferenceKind } from './v4_0_order_pricing_backfill_order';
