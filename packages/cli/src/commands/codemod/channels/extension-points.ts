@@ -1,6 +1,6 @@
 import { Identifier, Node, SourceFile, SyntaxKind } from 'ts-morph';
 
-import { isCoreSymbol } from './rules.js';
+import { isCoreSymbol } from '../shared/core-symbols.js';
 
 /**
  * The channel events and what replaces each one in v4. Their payloads change shape, so uses are

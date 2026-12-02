@@ -1,5 +1,9 @@
 import { Type } from 'ts-morph';
 
+import { getCoreSymbolName } from '../shared/core-symbols.js';
+
+export { getCoreSymbolName };
+
 /**
  * The relations removed in v4, by entity: a User no longer has Roles and a Role no longer
  * has Channels. Both are replaced by the RoleAssignment entity, one row per
@@ -114,24 +118,6 @@ export function walkRelationPath(rootEntity: string | undefined, relationPath: s
         entity = getRelationTarget(entity, segment);
     }
     return { kind: 'kept' };
-}
-
-const VENDURE_CORE_PATH = /[\\/](@vendure[\\/]core|packages[\\/]core[\\/]src)[\\/]/;
-
-/**
- * Returns the name of the class or type if it is declared in `@vendure/core`. A user-defined
- * class that happens to be called `User` is not matched.
- */
-export function getCoreSymbolName(type: Type): string | undefined {
-    const nonNullable = type.getNonNullableType();
-    const symbol = nonNullable.getSymbol() ?? nonNullable.getAliasSymbol();
-    if (!symbol) {
-        return undefined;
-    }
-    const declaredInCore = symbol
-        .getDeclarations()
-        .some(declaration => VENDURE_CORE_PATH.test(declaration.getSourceFile().getFilePath()));
-    return declaredInCore ? symbol.getName() : undefined;
 }
 
 /**
