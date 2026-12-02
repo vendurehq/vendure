@@ -29,7 +29,7 @@ export declare class Seller extends VendureEntity { name: string }
 export declare class Channel extends VendureEntity {
     code: string; token: string; defaultLanguageCode: string; availableLanguageCodes: string[];
     defaultCurrencyCode: string; availableCurrencyCodes: string[]; pricesIncludeTax: boolean;
-    defaultTaxZone: Zone; defaultShippingZone: Zone; trackInventory: boolean; outOfStockThreshold: number;
+    defaultTaxZone: Zone; defaultShippingZone: Zone; taxCountryCode: string; trackInventory: boolean; outOfStockThreshold: number;
     sellerId: ID; seller: Seller; customFields: any;
 }
 export declare class RequestContext { get channel(): Channel; get channelId(): ID; languageCode: string }
@@ -124,13 +124,17 @@ const a = ctx.channel.pricesIncludeTax;
 const b = ctx.channel.defaultCurrencyCode;
 const c = ctx.channel.defaultTaxZone.id;
 const d = ctx.channel.availableLanguageCodes;
+const e = ctx.channel.taxCountryCode;
+const f = ctx.channel.defaultShippingZone;
 `);
-        expect(rewritten).toBe(4);
+        expect(rewritten).toBe(6);
         expect(flagged).toBe(0);
         expect(text).toContain('const a = ctx.market?.pricesIncludeTax;');
         expect(text).toContain('const b = ctx.market?.currencyCode;');
         expect(text).toContain('const c = ctx.market?.defaultTaxZone.id;');
         expect(text).toContain('const d = ctx.market?.availableLanguageCodes;');
+        expect(text).toContain('const e = ctx.market?.taxCountryCode;');
+        expect(text).toContain('const f = ctx.market?.defaultShippingZone;');
         expect(text).not.toContain(FLAG_PREFIX);
     });
 
@@ -240,6 +244,32 @@ const threshold = resolveOutOfStockThreshold(variant, ctx.channel);
         expect(rewritten).toBe(2);
         expect(text).toContain('strategy.determineTaxZone(ctx, [], ctx.market);');
         expect(text).toContain('resolveOutOfStockThreshold(variant, ctx.store);');
+    });
+
+    // Review round 2, finding 1: only the core functions are rewritten, not a project's own
+    it('does not rewrite project functions that share a core name', () => {
+        const { text, rewritten, flagged } = transform(`
+declare function determineTaxZone(channel: unknown): void;
+declare function resolveOutOfStockThreshold2(channel: unknown): void;
+declare const own: { resolveTaxCountryCode(channel: unknown): void; findIncludedTaxRate(channel: unknown): void };
+determineTaxZone(ctx.channel);
+own.resolveTaxCountryCode(ctx.channel);
+own.findIncludedTaxRate(ctx.channel);
+`);
+        expect(rewritten).toBe(0);
+        expect(flagged).toBe(3);
+        expect(text).toContain('\ndetermineTaxZone(ctx.channel);');
+        expect(text).toContain('\nown.resolveTaxCountryCode(ctx.channel);');
+        expect(text).toContain('\nown.findIncludedTaxRate(ctx.channel);');
+    });
+
+    it('does not rewrite a project resolveOutOfStockThreshold', () => {
+        const { text, rewritten } = transform(`
+const local = { resolveOutOfStockThreshold(v: unknown, c: unknown) { return 0; } };
+local.resolveOutOfStockThreshold(variant, ctx.channel);
+`);
+        expect(rewritten).toBe(0);
+        expect(text).toContain('local.resolveOutOfStockThreshold(variant, ctx.channel);');
     });
 
     it('flags identity scope calls with ctx.pool', () => {
@@ -383,6 +413,37 @@ async function load() {
             ),
         );
         expect(text).not.toContain('ctx.storeId,');
+    });
+
+    // Review round 2, finding 2: the read must be the parameter the channel condition uses
+    it('flags query builder parameters the channel condition does not use', () => {
+        const { text, rewritten, flagged } = transform(`
+declare function fn(id: unknown): number;
+declare const cid: number;
+async function load() {
+    await connection
+        .getRepository(ctx, Product)
+        .createQueryBuilder('product')
+        .leftJoin('product.channels', 'channel')
+        .where('channel.id = :cid AND product.foo = :other', { cid, other: ctx.channelId })
+        .getMany();
+    await connection
+        .getRepository(ctx, Product)
+        .createQueryBuilder('product')
+        .leftJoin('product.channels', 'channel')
+        .where('channel.id = :channelId', { channelId: fn(ctx.channelId) })
+        .getMany();
+    await connection
+        .getRepository(ctx, Product)
+        .createQueryBuilder('product')
+        .innerJoin('product.channels', 'channel', 'channel.id = :cid', { cid, other: ctx.channelId })
+        .getMany();
+}
+`);
+        expect(rewritten).toBe(0);
+        expect(flagged).toBe(3);
+        expect(text.match(/other: ctx\.channelId/g)).toHaveLength(2);
+        expect(text).toContain('{ channelId: fn(ctx.channelId) }');
     });
 
     it('flags pool, price and permission entities', () => {

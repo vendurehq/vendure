@@ -135,6 +135,8 @@ interface ReadContext {
     use: Node;
     statementText: string;
     calleeText: string;
+    /** The callee of the call that uses the value, such as `strategy.determineTaxZone` */
+    callee?: Node;
     entity?: QueriedEntity;
 }
 
@@ -234,7 +236,7 @@ export function decideChannelRead(access: PropertyAccessExpression): ChannelRead
 
 function decideWholeChannel(read: ReadContext, access: PropertyAccessExpression): ChannelReadDecision {
     const parent = read.use.getParent();
-    if (TAX_STRATEGY_METHODS.has(lastName(read.calleeText))) {
+    if (TAX_STRATEGY_METHODS.has(lastName(read.calleeText)) && isCoreCallee(read.callee)) {
         return {
             action: 'rewrite',
             intent: 'market',
@@ -242,7 +244,7 @@ function decideWholeChannel(read: ReadContext, access: PropertyAccessExpression)
             reason: 'tax zone and tax country come from the Market',
         };
     }
-    if (lastName(read.calleeText) === 'resolveOutOfStockThreshold') {
+    if (lastName(read.calleeText) === 'resolveOutOfStockThreshold' && isCoreCallee(read.callee)) {
         return {
             action: 'rewrite',
             intent: 'store',
@@ -398,15 +400,16 @@ function describeRead(access: PropertyAccessExpression): ReadContext {
     }
     const statement = access.getFirstAncestor(a => Node.isStatement(a));
     const parent = use.getParent();
-    let calleeText = '';
+    let callee: Node | undefined;
     if (parent && Node.isCallExpression(parent) && parent.getExpression() !== use) {
-        calleeText = parent.getExpression().getText();
+        callee = parent.getExpression();
     } else if (parent && Node.isPropertyAssignment(parent)) {
         const call = parent.getParent()?.getParent();
         if (call && Node.isCallExpression(call)) {
-            calleeText = call.getExpression().getText();
+            callee = call.getExpression();
         }
     }
+    const calleeText = callee?.getText() ?? '';
     return {
         access,
         chain,
@@ -414,6 +417,7 @@ function describeRead(access: PropertyAccessExpression): ReadContext {
         use,
         statementText: statement?.getText() ?? '',
         calleeText,
+        callee,
         entity: findQueriedEntity(access),
     };
 }
@@ -423,6 +427,18 @@ interface QueriedEntity {
     isCore: boolean;
     /** True when the read filters the queried entity itself, not a joined relation */
     isDirectFilter: boolean;
+}
+
+/**
+ * True if the called function or method is declared in `@vendure/core`, such as
+ * `TaxZoneStrategy.determineTaxZone`. A project's own function with the same name is not matched.
+ */
+function isCoreCallee(callee: Node | undefined): boolean {
+    if (!callee) {
+        return false;
+    }
+    const target = Node.isPropertyAccessExpression(callee) ? callee.getNameNode() : callee;
+    return isCoreSymbol(target);
 }
 
 /** `this.connection.getRepository` -> `getRepository` */
@@ -580,11 +596,17 @@ function isDirectRepositoryFilter(
         }
         return false;
     }
+    // In a query builder the read must be the value of one parameter, `{ k: ctx.channelId }`,
+    // and the condition must compare the channel alias's id with that parameter, `channel.id = :k`
+    const key = path?.length === 1 && Node.isPropertyAssignment(read.getParent()) ? path[0] : undefined;
+    if (!key) {
+        return false;
+    }
     if (QUERY_BUILDER_WHERE.has(method)) {
-        return isRootAliasChannelCondition(call, repositoryCall);
+        return call.getArguments()[1] === arg && isRootAliasChannelCondition(call, repositoryCall, key);
     }
     if (QUERY_BUILDER_JOIN.test(method)) {
-        return isRootChannelsJoinCondition(call, arg, repositoryCall);
+        return isRootChannelsJoinCondition(call, arg, repositoryCall, key);
     }
     return false;
 }
@@ -597,6 +619,7 @@ function isRootChannelsJoinCondition(
     joinCall: CallExpression,
     arg: Node,
     repositoryCall: CallExpression,
+    key: string,
 ): boolean {
     const [property, alias, condition, params] = joinCall.getArguments();
     if (
@@ -614,7 +637,7 @@ function isRootChannelsJoinCondition(
     return (
         !!rootAlias &&
         property.getLiteralValue() === `${rootAlias}.channels` &&
-        referencesAliasId(condition.getLiteralValue(), alias.getLiteralValue())
+        comparesAliasIdWithParameter(condition.getLiteralValue(), alias.getLiteralValue(), key)
     );
 }
 
@@ -643,15 +666,26 @@ function findRootAlias(call: CallExpression, repositoryCall: CallExpression): st
     return undefined;
 }
 
-function referencesAliasId(condition: string, alias: string): boolean {
-    return new RegExp(`(^|[^\\w.])${alias}\\.id\\b`).test(condition);
+/** True for `channel.id = :channelId` with alias `channel` and parameter `channelId`. */
+function comparesAliasIdWithParameter(condition: string, alias: string, key: string): boolean {
+    return new RegExp(`(^|[^\\w.])${escapeRegExp(alias)}\\.id\\s*=\\s*:${escapeRegExp(key)}\\b`).test(
+        condition,
+    );
+}
+
+function escapeRegExp(text: string): string {
+    return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 /**
  * True for `.where('channel.id = :channelId', { ... })` on a query builder created with
  * `createQueryBuilder('product')` that joins `product.channels` as `channel`.
  */
-function isRootAliasChannelCondition(whereCall: CallExpression, repositoryCall: CallExpression): boolean {
+function isRootAliasChannelCondition(
+    whereCall: CallExpression,
+    repositoryCall: CallExpression,
+    key: string,
+): boolean {
     const condition = whereCall.getArguments()[0];
     if (!condition || !Node.isStringLiteral(condition)) {
         return false;
@@ -691,5 +725,5 @@ function isRootAliasChannelCondition(whereCall: CallExpression, repositoryCall: 
         .filter(j => j.startsWith(`${rootAlias}.channels=>`))
         .map(j => j.split('=>')[1]);
     const text = condition.getLiteralValue();
-    return channelAliases.some(alias => referencesAliasId(text, alias));
+    return channelAliases.some(alias => comparesAliasIdWithParameter(text, alias, key));
 }

@@ -42,7 +42,9 @@ export interface ChannelsTransformResult {
  * target is clear, for example:
  * - `ctx.channel.pricesIncludeTax` -> `ctx.market?.pricesIncludeTax` (`ctx.store` and `ctx.market` are optional)
  * - `ctx.channel.defaultCurrencyCode` -> `ctx.market?.currencyCode`
- * - `ctx.channel.defaultLanguageCode` and `trackInventory` -> `ctx.store?.<field>`
+ * - `ctx.channel.defaultTaxZone`, `defaultShippingZone`, `taxCountryCode` and `availableLanguageCodes`
+ *   -> `ctx.market?.<field>`
+ * - `ctx.channel.defaultLanguageCode`, `trackInventory` and `outOfStockThreshold` -> `ctx.store?.<field>`
  * - `ctx.channelId` as the channel of a query on a Store-scoped core entity -> `ctx.storeId`
  * - `ctx.channelId` in a tax zone cache key -> `ctx.marketId`
  *
