@@ -299,43 +299,69 @@ test.describe('Translation fallback placeholders', () => {
     // untouched. This asserts that omission, which subsumes the original stripUntouchedTranslations
     // guarantee for the non-translation-edit case.
     test('updating a non-translation field omits the untouched translations array', async ({ page }) => {
-        await goToLaptopProduct(page);
-        const productId = new URL(page.url()).pathname.split('/').pop() as string;
-
-        const dp = detailPage(page);
-        // Toggle Enabled to make the form dirty *without* touching any translation field.
-        const enabledSwitch = page.getByTestId('product-enabled-switch').getByRole('switch');
-        await expect(enabledSwitch).toBeVisible({ timeout: 10_000 });
-        // Read via isChecked() (aria-checked), not a data-state attribute — the Base UI switch
-        // doesn't expose data-state, so reading it would misdetect the state and make the toggle a
-        // no-op, leaving the form pristine and the Update button disabled.
-        const wasEnabled = await enabledSwitch.isChecked();
-        await enabledSwitch.setChecked(!wasEnabled);
-        // The toggle must have dirtied the form, enabling the Update button.
-        await expect(page.getByRole('button', { name: 'Update', exact: true })).toBeEnabled({
-            timeout: 10_000,
-        });
-
-        const updateRequest = page.waitForRequest(
-            req => req.method() === 'POST' && (req.postData() ?? '').includes('mutation UpdateProduct('),
-            { timeout: 15_000 },
-        );
-        await page.getByRole('button', { name: 'Update', exact: true }).click();
-        const input = (await updateRequest).postDataJSON()?.variables?.input;
-
-        expect(input).toBeTruthy();
-        // `translations` was never touched, so the changed-fields-only update omits it — no empty
-        // `de` row (nor any other translation row) can be submitted on this edit path.
-        expect(input.translations).toBeUndefined();
-
-        await dp.expectSuccessToast();
-
-        // Restore the original enabled state so the shared Laptop product is unchanged for others.
+        // Use a dedicated product, not the seeded "Laptop": switching Laptop off makes the tests
+        // that run in parallel fail to add it to an order, and a failed restore leaves it off.
         const client = new VendureAdminClient(page);
         await client.login();
-        await client.gql(`mutation ($input: UpdateProductInput!) { updateProduct(input: $input) { id } }`, {
-            input: { id: productId, enabled: wasEnabled },
-        });
+        const { createProduct } = await client.gql(
+            `mutation ($input: CreateProductInput!) { createProduct(input: $input) { id } }`,
+            {
+                input: {
+                    enabled: true,
+                    translations: [
+                        {
+                            languageCode: 'en',
+                            name: 'E2E Untouched Translations Product',
+                            slug: `e2e-untouched-translations-${Date.now()}`,
+                            description: '',
+                        },
+                    ],
+                },
+            },
+        );
+        const productId = createProduct.id as string;
+
+        try {
+            await page.goto(`/products/${productId}`);
+            await expect(detailPage(page).formItem('Product name').getByRole('textbox')).toHaveValue(
+                'E2E Untouched Translations Product',
+                { timeout: 10_000 },
+            );
+            await page.waitForLoadState('networkidle');
+            await expect(page.getByRole('button', { name: 'Update', exact: true })).toBeDisabled({
+                timeout: 10_000,
+            });
+
+            const dp = detailPage(page);
+            // Toggle Enabled to make the form dirty *without* touching any translation field.
+            const enabledSwitch = page.getByTestId('product-enabled-switch').getByRole('switch');
+            await expect(enabledSwitch).toBeVisible({ timeout: 10_000 });
+            // Read via isChecked() (aria-checked), not a data-state attribute — the Base UI switch
+            // doesn't expose data-state, so reading it would misdetect the state and make the toggle a
+            // no-op, leaving the form pristine and the Update button disabled.
+            const wasEnabled = await enabledSwitch.isChecked();
+            await enabledSwitch.setChecked(!wasEnabled);
+            // The toggle must have dirtied the form, enabling the Update button.
+            await expect(page.getByRole('button', { name: 'Update', exact: true })).toBeEnabled({
+                timeout: 10_000,
+            });
+
+            const updateRequest = page.waitForRequest(
+                req => req.method() === 'POST' && (req.postData() ?? '').includes('mutation UpdateProduct('),
+                { timeout: 15_000 },
+            );
+            await page.getByRole('button', { name: 'Update', exact: true }).click();
+            const input = (await updateRequest).postDataJSON()?.variables?.input;
+
+            expect(input).toBeTruthy();
+            // `translations` was never touched, so the changed-fields-only update omits it — no empty
+            // `de` row (nor any other translation row) can be submitted on this edit path.
+            expect(input.translations).toBeUndefined();
+
+            await dp.expectSuccessToast();
+        } finally {
+            await client.gql(`mutation ($id: ID!) { deleteProduct(id: $id) { result } }`, { id: productId });
+        }
     });
 
     // #5408 — a stale tab must not revert a translation saved elsewhere. The page loads a product

@@ -1075,12 +1075,30 @@ test.describe('per-channel enabled on the product detail page', () => {
     });
 
     test('hides and shows the product in the active channel, leaving the global value', async ({ page }) => {
-        await navigateToLaptopProduct(page);
-        const productId = page.url().split('/products/')[1].split(/[/?#]/)[0];
-        const availability = page.getByTestId('channel-availability');
-        const visibleSwitch = availability.getByRole('switch', { name: 'Visible in this channel' });
+        // Use a dedicated product, not the seeded "Laptop": hiding Laptop in the default channel
+        // makes the tests that run in parallel fail to add it to an order.
         const client = new VendureAdminClient(page);
         await client.login();
+        const { createProduct } = await client.gql(
+            `mutation ($input: CreateProductInput!) { createProduct(input: $input) { id } }`,
+            {
+                input: {
+                    enabled: true,
+                    translations: [
+                        {
+                            languageCode: 'en',
+                            name: 'E2E Channel Visibility Product',
+                            slug: `e2e-channel-visibility-${Date.now()}`,
+                            description: '',
+                        },
+                    ],
+                },
+            },
+        );
+        const productId = createProduct.id as string;
+        await page.goto(`/products/${productId}`);
+        const availability = page.getByTestId('channel-availability');
+        const visibleSwitch = availability.getByRole('switch', { name: 'Visible in this channel' });
         const readValues = async () =>
             (
                 await client.gql(`query ($id: ID!) { product(id: $id) { enabled enabledInChannel } }`, {
@@ -1117,10 +1135,7 @@ test.describe('per-channel enabled on the product detail page', () => {
             await save();
             expect(await readValues()).toEqual({ enabled: true, enabledInChannel: true });
         } finally {
-            await client.gql(
-                `mutation ($input: UpdateProductInput!) { updateProduct(input: $input) { id } }`,
-                { input: { id: productId, enabledInChannel: true } },
-            );
+            await client.gql(`mutation ($id: ID!) { deleteProduct(id: $id) { result } }`, { id: productId });
         }
     });
 });
