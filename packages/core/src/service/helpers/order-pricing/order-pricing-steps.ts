@@ -3,7 +3,12 @@ import { Adjustment, AdjustmentType } from '@vendure/common/lib/generated-types'
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../../api/common/request-context';
-import { hasCancelledUnits, lineWithTaxBasis } from '../../../common/order-pricing/price-arithmetic';
+import {
+    hasCancelledUnits,
+    lineWithTaxBasis,
+    orderLinePrice,
+    OrderLinePricingInput,
+} from '../../../common/order-pricing/price-arithmetic';
 import { roundMoney } from '../../../common/round-money';
 import { grossPriceOf, netPriceOf } from '../../../common/tax-utils';
 import { idsAreEqual } from '../../../common/utils';
@@ -223,6 +228,7 @@ export async function distributeOrderDiscount(
         adjustment.amount,
         ctx.channel.pricesIncludeTax,
     );
+    storableShares(order.lines, shares);
     let sharedAmount = 0;
     order.lines.forEach((line, i) => {
         sharedAmount += shares[i];
@@ -234,6 +240,72 @@ export async function distributeOrderDiscount(
         });
     });
     deps.onOrderLevelDiscount?.(adjustment.adjustmentSource, sharedAmount);
+}
+
+/**
+ * Turns each negative share into the amount its line can store, carrying the cents it can't store
+ * to the next line that shares the discount. Cents that no line can store are left out, so the
+ * shares add up to the discount placed.
+ */
+function storableShares(lines: OrderLine[], shares: number[]): void {
+    let carry = 0;
+    lines.forEach((line, i) => {
+        if (0 <= shares[i]) {
+            return;
+        }
+        const room = -(line.listPriceIncludesTax ? line.proratedLinePriceWithTax : line.proratedLinePrice);
+        const wanted = Math.max(shares[i] + carry, Math.min(0, room));
+        const stored = storableShare(line, wanted);
+        carry = shares[i] + carry - stored;
+        shares[i] = stored;
+    });
+}
+
+/**
+ * The part of `share` (a negative amount in the line's price basis) that the line can store. A
+ * share is stored as the step it makes in the line's prorated price, which the MoneyStrategy
+ * rounds: a strategy that rounds each unit, for example, makes that price a multiple of the
+ * quantity. So the share is the largest such step that isn't more than `share`.
+ */
+function storableShare(line: OrderLine, share: number): number {
+    const withTax = !!line.listPriceIncludesTax;
+    const input: OrderLinePricingInput = {
+        listPrice: line.listPrice,
+        listPriceIncludesTax: line.listPriceIncludesTax,
+        quantity: line.quantity,
+        orderPlacedQuantity: line.orderPlacedQuantity,
+        adjustments: line.adjustments ?? [],
+        taxLines: line.taxLines,
+        quotedLinePrice: line.quotedLinePrice,
+        quotedQuantity: line.quotedQuantity,
+    };
+    const before = orderLinePrice(input, withTax, line.quantity, 'all');
+    const step = (amount: number) =>
+        orderLinePrice(
+            {
+                ...input,
+                adjustments: [
+                    ...input.adjustments,
+                    {
+                        adjustmentSource: '',
+                        description: '',
+                        type: AdjustmentType.DISTRIBUTED_ORDER_PROMOTION,
+                        amount,
+                    },
+                ],
+            },
+            withTax,
+            line.quantity,
+            'all',
+        ) - before;
+    // With the default MoneyStrategy the first amount is stored as it is
+    for (let amount = Math.round(share); amount < 0; amount++) {
+        const stored = step(amount);
+        if (share <= stored && stored <= 0) {
+            return stored;
+        }
+    }
+    return 0;
 }
 
 /**
