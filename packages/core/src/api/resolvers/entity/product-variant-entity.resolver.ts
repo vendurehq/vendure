@@ -134,6 +134,8 @@ export class ProductVariantEntityResolver {
         if (productVariant.facetValues?.[0]?.channels) {
             // Loaded with the variant, with all their Channels.
             facetValues = (productVariant.facetValues as Array<Translated<FacetValue>>).filter(fv =>
+                // TODO(v4-channels): Membership test against a channels relation: is the entity StoreAware,
+                //     in the CustomerPool, or something else? Likely ctx.storeId for a StoreAware entity.
                 fv.channels.some(c => idsAreEqual(c.id, ctx.channelId)),
             );
         } else {
@@ -237,6 +239,8 @@ export class ProductVariantAdminEntityResolver {
     ): Promise<ProductVariantPrice[]> {
         if (productVariant.productVariantPrices) {
             return productVariant.productVariantPrices.filter(pvp =>
+                // TODO(v4-channels): Membership test against a channels relation: is the entity StoreAware,
+                //     in the CustomerPool, or something else? Likely ctx.storeId for a StoreAware entity.
                 idsAreEqual(pvp.channelId, ctx.channelId),
             );
         }

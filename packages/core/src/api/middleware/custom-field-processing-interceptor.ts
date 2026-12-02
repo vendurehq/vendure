@@ -339,7 +339,7 @@ export class CustomFieldProcessingInterceptor implements NestInterceptor {
             .find({
                 where: {
                     id: In(toCompare.map(({ orderLineId }) => orderLineId)),
-                    order: { channels: { id: ctx.channelId } },
+                    order: { channels: { id: ctx.storeId } },
                 },
                 relations: findOptionsArrayToObject<OrderLine>(
                     relationFields.map(config => `customFields.${config.name}`),

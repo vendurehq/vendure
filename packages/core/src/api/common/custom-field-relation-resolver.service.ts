@@ -161,6 +161,7 @@ export class CustomFieldRelationResolverService {
             .addSelect('relationEntity.id', 'relation_id')
             .where(`${idColumn} IN (:...ids)`, { ids });
         if (assignment) {
+            // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
             mappingQb.andWhere('entity.channelId = :channelId', { channelId: ctx.channelId });
         }
 
@@ -241,6 +242,9 @@ export class CustomFieldRelationResolverService {
                 'relation_channel',
                 'relation_channel.id = :relationChannelId',
                 {
+                    // TODO(v4-channels): Membership test against a channels relation: is the entity
+                    //     StoreAware, in the CustomerPool, or something else? Likely ctx.storeId for a
+                    //     StoreAware entity.
                     relationChannelId: ctx.channelId,
                 },
             );
