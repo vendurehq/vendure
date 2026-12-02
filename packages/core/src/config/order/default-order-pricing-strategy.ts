@@ -17,6 +17,10 @@ import {
     shippingLinePriceValues,
     surchargePriceValues,
 } from '../../common/order-pricing/price-arithmetic';
+import {
+    reconcileGrossAmounts,
+    spreadTaxOverLevels,
+} from '../../common/order-pricing/reconcile-gross-amounts';
 import { roundMoney } from '../../common/round-money';
 import { withoutTaxAmounts } from '../../common/tax-utils';
 import { idsAreEqual } from '../../common/utils';
@@ -505,47 +509,6 @@ export function largestRemainder(exact: number[], target: number): number[] {
     return result;
 }
 
-/**
- * The tax at each level of a part (its price, then after each adjustment) when the part's tax
- * comes from the strategy rather than from the rates. The tax is spread in proportion to the
- * kept side (the net for a net price, the gross for a gross price that keeps its gross), so the
- * final level gets exactly the strategy's tax and no single adjustment carries the difference.
- * A part discounted to zero has nothing to spread over: its earlier levels keep the rate tax.
- */
-function taxAtLevels(kept: number[], rateTax: number[], tax: number): number[] {
-    const last = kept[kept.length - 1];
-    return kept.map((value, i) => {
-        if (i === kept.length - 1) {
-            return tax;
-        }
-        return last === 0 ? rateTax[i] : roundMoney((tax * value) / last);
-    });
-}
-
-/**
- * The net and gross values of a part at each level. Without tax lines from the strategy they are
- * the values from the rates. With them, the kept side stays and the other side is the kept side
- * plus or minus the tax at that level.
- */
-function levelValues(
-    rateNet: number[],
-    rateGross: number[],
-    providedTaxLines: SnapshotTaxLine[] | undefined,
-    keepGross: boolean,
-): { net: number[]; gross: number[] } {
-    if (!providedTaxLines) {
-        return { net: rateNet, gross: rateGross };
-    }
-    const tax = providedTaxLines.reduce((total, t) => total + t.amount, 0);
-    const rateTax = rateGross.map((g, i) => g - rateNet[i]);
-    if (keepGross) {
-        const grossTaxes = taxAtLevels(rateGross, rateTax, tax);
-        return { net: rateGross.map((g, i) => g - grossTaxes[i]), gross: rateGross };
-    }
-    const taxes = taxAtLevels(rateNet, rateTax, tax);
-    return { net: rateNet, gross: rateNet.map((n, i) => n + taxes[i]) };
-}
-
 function steppedAdjustments(
     adjustments: Array<{ adjustmentSource: string; type: AdjustmentType; description: string; data?: any }>,
     net: number[],
@@ -568,10 +531,9 @@ function steppedAdjustments(
  * (cumulative rounding).
  *
  * `providedTaxLines` with amounts (from `calculateOrderTaxLines` or the group rounding of
- * `OrderLevelTaxCalculationStrategy`) set the tax of the prorated value. With `keepGross`, a
- * gross-priced line keeps its gross values and its net values move; otherwise the net values are
- * kept and the gross values move. The tax is spread over the line price and every adjustment
- * step in proportion to the kept values.
+ * `OrderLevelTaxCalculationStrategy`) set the tax of the prorated value, spread by
+ * {@link reconcileGrossAmounts}. With `keepGross`, a gross-priced line keeps its gross values and
+ * its net values move; otherwise the net values are kept and the gross values move.
  *
  * It reads only the line, so it can price a stored line without a pricing run.
  */
@@ -608,40 +570,28 @@ export function priceLineFromRates(
             rateGross.push(orderLinePrice(partial, true, line.quantity, 'all'));
         }
     });
-    const keptIsGross = keepGross && line.listPriceIncludesTax;
-    const { net, gross } = levelValues(rateNet, rateGross, providedTaxLines, keptIsGross);
-    const last = net.length - 1;
-    const taxLines = providedTaxLines ?? splitTax(line.taxLines, gross[last] - net[last]);
-    // The display unit prices of the side that moved follow the line totals.
-    const unit = (keptUnit: number, level: number) => {
-        if (!providedTaxLines || !line.quantity) {
-            return undefined;
-        }
-        const levelTax = gross[level] - net[level];
-        return keptIsGross
-            ? keptUnit - roundMoney(levelTax / line.quantity)
-            : keptUnit + roundMoney(levelTax / line.quantity);
-    };
-    const promotionLevel = ordered.filter(a => a.type === AdjustmentType.PROMOTION).length;
-    const keptUnits = keptIsGross
-        ? [v.unitPriceWithTax, v.discountedUnitPriceWithTax, v.proratedUnitPriceWithTax]
-        : [v.unitPrice, v.discountedUnitPrice, v.proratedUnitPrice];
-    const moved = [unit(keptUnits[0], 0), unit(keptUnits[1], promotionLevel), unit(keptUnits[2], last)];
-    const pick = (keptSide: boolean, rate: number, i: number) => (keptSide ? rate : (moved[i] ?? rate));
-    return {
+    const last = rateNet.length - 1;
+    const rateResult: OrderLinePriceResult = {
         orderLineId: line.id,
-        linePrice: net[0],
-        linePriceWithTax: gross[0],
-        adjustments: steppedAdjustments(ordered, net, gross),
+        linePrice: rateNet[0],
+        linePriceWithTax: rateGross[0],
+        adjustments: steppedAdjustments(ordered, rateNet, rateGross),
         charges: [],
-        taxLines,
-        unitPrice: pick(!keptIsGross, v.unitPrice, 0),
-        unitPriceWithTax: pick(keptIsGross, v.unitPriceWithTax, 0),
-        discountedUnitPrice: pick(!keptIsGross, v.discountedUnitPrice, 1),
-        discountedUnitPriceWithTax: pick(keptIsGross, v.discountedUnitPriceWithTax, 1),
-        proratedUnitPrice: pick(!keptIsGross, v.proratedUnitPrice, 2),
-        proratedUnitPriceWithTax: pick(keptIsGross, v.proratedUnitPriceWithTax, 2),
+        taxLines: splitTax(line.taxLines, rateGross[last] - rateNet[last]),
+        unitPrice: v.unitPrice,
+        unitPriceWithTax: v.unitPriceWithTax,
+        discountedUnitPrice: v.discountedUnitPrice,
+        discountedUnitPriceWithTax: v.discountedUnitPriceWithTax,
+        proratedUnitPrice: v.proratedUnitPrice,
+        proratedUnitPriceWithTax: v.proratedUnitPriceWithTax,
     };
+    if (!providedTaxLines) {
+        return rateResult;
+    }
+    return reconcileGrossAmounts(rateResult, providedTaxLines, {
+        quantity: line.quantity,
+        basis: keepGross && line.listPriceIncludesTax ? 'gross' : 'net',
+    });
 }
 
 /**
@@ -672,12 +622,9 @@ export function priceShippingLineFromRates(
             rateGross.push(partial.discountedPriceWithTax);
         }
     });
-    const { net, gross } = levelValues(
-        rateNet,
-        rateGross,
-        providedTaxLines,
-        shippingLine.listPriceIncludesTax,
-    );
+    const { net, gross } = providedTaxLines
+        ? spreadTaxOverLevels(rateNet, rateGross, sumTax(providedTaxLines), shippingLine.listPriceIncludesTax)
+        : { net: rateNet, gross: rateGross };
     const last = net.length - 1;
     return {
         shippingLineId: shippingLine.id,
@@ -697,21 +644,18 @@ export function priceSurchargeFromRates(
     providedTaxLines?: SnapshotTaxLine[],
 ): SurchargePriceResult {
     const v = surchargePriceValues(surcharge);
-    let price = v.price;
-    let priceWithTax = v.priceWithTax;
-    let taxLines: SnapshotTaxLine[];
-    if (providedTaxLines) {
-        const tax = providedTaxLines.reduce((total, t) => total + t.amount, 0);
-        // A gross-priced surcharge keeps its gross and its net moves, as a line does.
-        if (surcharge.listPriceIncludesTax) {
-            price = priceWithTax - tax;
-        } else {
-            priceWithTax = price + tax;
-        }
-        taxLines = providedTaxLines;
-    } else {
-        taxLines = splitTax(surcharge.taxLines, v.priceWithTax - v.price);
-    }
+    // A gross-priced surcharge keeps its gross and its net moves, as a line does.
+    const { net, gross } = providedTaxLines
+        ? spreadTaxOverLevels(
+              [v.price],
+              [v.priceWithTax],
+              sumTax(providedTaxLines),
+              surcharge.listPriceIncludesTax,
+          )
+        : { net: [v.price], gross: [v.priceWithTax] };
+    const price = net[0];
+    const priceWithTax = gross[0];
+    const taxLines = providedTaxLines ?? splitTax(surcharge.taxLines, v.priceWithTax - v.price);
     return {
         surchargeId: surcharge.id,
         type: surcharge.type ?? 'surcharge',
@@ -721,4 +665,8 @@ export function priceSurchargeFromRates(
         priceWithTax,
         taxLines,
     };
+}
+
+function sumTax(taxLines: SnapshotTaxLine[]): number {
+    return taxLines.reduce((total, t) => total + t.amount, 0);
 }

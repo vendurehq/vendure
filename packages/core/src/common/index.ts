@@ -13,6 +13,7 @@ export * from './injector';
 export * from './instrument-decorator';
 export * from './order-pricing/order-price-snapshot-types';
 export { applyRateBasedPrices } from './order-pricing/price-arithmetic';
+export { reconcileGrossAmounts, ReconcileGrossAmountsOptions } from './order-pricing/reconcile-gross-amounts';
 export * from './permission-definition';
 export * from './round-money';
 export * from './self-refreshing-cache';
