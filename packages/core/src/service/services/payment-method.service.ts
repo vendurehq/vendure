@@ -208,7 +208,8 @@ export class PaymentMethodService {
         } else {
             // If not deleting from the default channel, we will not actually delete,
             // but will remove from the current channel
-            paymentMethod.channels = paymentMethod.channels.filter(c => !idsAreEqual(c.id, ctx.storeId));
+            // TODO(v4-channels P3-7): removes the Channel from the PaymentMethod's channels and saves; a PaymentMethod becomes Store-owned.
+            paymentMethod.channels = paymentMethod.channels.filter(c => !idsAreEqual(c.id, ctx.channelId));
             await this.connection.getRepository(ctx, PaymentMethod).save(paymentMethod);
             await this.eventBus.publish(
                 new PaymentMethodEvent(ctx, paymentMethod, 'deleted', paymentMethodId),
