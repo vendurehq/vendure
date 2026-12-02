@@ -243,30 +243,42 @@ export async function distributeOrderDiscount(
 }
 
 /**
- * The shares as their lines can store them. Each negative share becomes the amount its line can
- * store, and the cents it can't store go to the next line that shares the discount. What is left
- * after the last line is offered again from the first, until no line can store more. Cents that no
- * line can store are left out, so the shares add up to the discount placed.
+ * The shares as their lines can store them. Each negative share becomes the most its line can
+ * store, and the cents it can't store go to the next line that shares the discount, in the order of
+ * the lines. What is left after the last line is offered again from the first, until a pass stores
+ * nothing more. Cents that no line can store are left out, so the shares add up to the discount
+ * placed.
+ *
+ * The result is the same for the same lines in the same order, but it isn't always the most that
+ * the lines could store together: a line early in the order can take part of the carry and leave a
+ * rest that no later line can store, where another order would place it all.
+ *
+ * This relies on the step of a line never falling as the amount rises (see `storableShare()`):
+ * then a line never stores less than in the pass before, and a pass after the second stores
+ * nothing more. The pass limit guards against a MoneyStrategy whose `round()` breaks that.
  */
 function storableShares(lines: OrderLine[], shares: number[]): number[] {
     const result = [...shares];
     const sharing = lines.map((_, i) => i).filter(i => shares[i] < 0);
+    const maxPasses = 2 + sharing.length;
+    let passes = 0;
     let carry = 0;
-    let first = true;
-    // Each pass after the first stores at least a cent, or ends the loop
-    while (first || carry < 0) {
-        const carryBefore = carry;
+    let carryBefore: number;
+    do {
+        if (maxPasses < ++passes) {
+            throw new Error(
+                `The order discount shares did not settle after ${maxPasses} passes. ` +
+                    'Check that MoneyStrategy.round() never gives a smaller result for a larger value.',
+            );
+        }
+        carryBefore = carry;
         for (const i of sharing) {
-            const wanted = Math.max((first ? shares[i] : result[i]) + carry, lineRoom(lines[i]));
+            const wanted = Math.max(result[i] + carry, lineRoom(lines[i]));
             const stored = storableShare(lines[i], wanted);
-            carry = (first ? shares[i] : result[i]) + carry - stored;
+            carry = result[i] + carry - stored;
             result[i] = stored;
         }
-        if (!first && carry === carryBefore) {
-            break;
-        }
-        first = false;
-    }
+    } while (carry < 0 && carry !== carryBefore);
     return result;
 }
 
@@ -283,8 +295,9 @@ function lineRoom(line: OrderLine): number {
  * rounds: a strategy that rounds each unit, for example, makes that price a multiple of the
  * quantity. So the result is the most negative step `s` with `share <= s <= 0`.
  *
- * The step never falls as the amount rises towards 0, so a binary search over the amounts from
- * `share` to 0 finds it in a few tries. With the default MoneyStrategy, the step of `share` is
+ * This assumes that the step never falls as the amount rises towards 0, which holds when
+ * `MoneyStrategy.round()` never gives a smaller result for a larger value. Then a binary search
+ * over the amounts from `share` to 0 finds the step in a few tries. With the default MoneyStrategy, the step of `share` is
  * `share`.
  */
 function storableShare(line: OrderLine, share: number): number {

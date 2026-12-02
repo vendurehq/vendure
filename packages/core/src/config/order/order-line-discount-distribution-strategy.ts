@@ -21,14 +21,18 @@ import { Order } from '../../entity/order/order.entity';
  * the two weights is the cancelled units' part, up to what the cancelled units could take at the
  * line's prorated price per unit (its list price when no units are left). So a strategy that
  * weights by the placed quantity keeps the shares of the other lines stable, and with a weight of
- * the current price, such as the default, nothing is kept. This second call is an interim way to
- * find that part, and may be replaced by stored cancellation data in a later release.
+ * the current price, such as the default, nothing is kept. Don't rely on the second call itself:
+ * a later release may read the cancelled units' part from stored cancellation data instead.
  *
  * A line stores its share as an amount that its price can hold once the `MoneyStrategy` has
- * rounded it. With the default `MoneyStrategy` every whole amount can be stored. With one that
- * rounds each unit, a line stores the largest discount up to its share that it can hold, and the
- * cents left over are offered to the other lines in turn, until no line can store more. The discount on the order
- * is the sum of the stored shares, so it can be a few cents smaller than the promotion's amount.
+ * rounded it. With the default `MoneyStrategy` every whole amount can be stored, so the whole
+ * discount is placed. With one that rounds each unit, a line stores the largest discount up to its
+ * share that it can hold, and the cents left over are offered to the other lines in the order of
+ * the lines, until no line can store more. The discount on the order is the sum of the stored
+ * shares, so it can be smaller than the promotion's amount, by less than the smallest amount a line
+ * with room can store: with per-unit rounding, about that line's quantity in cents. The result is
+ * the same for the same lines in the same order, but a different order of the lines can place a
+ * different amount.
  *
  * An order-level promotion must return a discount (zero or a negative amount). A positive amount
  * isn't an adjustment: the order's prices are then rejected with an `OrderPricingValidationError`.

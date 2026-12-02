@@ -28,7 +28,8 @@ export interface OrderLinePricingInput {
 }
 
 /**
- * The pricing input of an order line, with the given adjustments in place of its own.
+ * The pricing input of an order line, with the given adjustments in place of its own, and
+ * without `v3PlacedQuantityBasis`.
  */
 export function pricingInputOf(
     line: Omit<OrderLinePricingInput, 'adjustments' | 'v3PlacedQuantityBasis'>,
