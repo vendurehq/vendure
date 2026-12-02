@@ -9,6 +9,7 @@ import {
     SnapshotTaxSummaryEntry,
 } from '../../../common/order-pricing/order-price-snapshot-types';
 import { orderLineUnitPriceChangeSinceAdded } from '../../../common/order-pricing/price-arithmetic';
+import { sumTaxAmounts } from '../../../common/tax-utils';
 import { idsAreEqual } from '../../../common/utils';
 import {
     OrderLevelDiscount,
@@ -94,7 +95,7 @@ export class OrderPricingValidationError extends InternalServerError {
 }
 
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
-const sumTax = (taxLines: SnapshotTaxLine[] | undefined) => sum((taxLines ?? []).map(t => t.amount));
+const sumTax = (taxLines: SnapshotTaxLine[] | undefined) => sumTaxAmounts(taxLines ?? []);
 
 export function assembleOrderPriceSnapshot(
     result: OrderPriceResult,
