@@ -329,7 +329,9 @@ interface LastModification {
     firstLineId?: number;
     /**
      * Its own cancellations: of the lines it reduced, made in its transaction, so after the
-     * previous modification and after the Order entered `Modifying`. They come with it.
+     * previous modification and after the Order entered `Modifying`. They come with it. A
+     * cancellation made while the Order was in `Modifying`, of the line and quantity of an added
+     * item's negative OrderModificationLine, would be taken as one; v3 allows it, but it is rare.
      */
     ownRows: Set<string>;
     ownEntries: Set<string>;
