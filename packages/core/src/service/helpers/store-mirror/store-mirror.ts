@@ -3,6 +3,7 @@ import { EntityManager, EntityMetadata, In } from 'typeorm';
 
 import { InternalServerError } from '../../../common/error/errors';
 import { Logger } from '../../../config/logger/vendure-logger';
+import { findTablesOwnedBy } from '../../../connection/owner-metadata';
 import { Channel } from '../../../entity/channel/channel.entity';
 import { CustomerPool } from '../../../entity/customer-pool/customer-pool.entity';
 import { Market } from '../../../entity/market/market.entity';
@@ -127,8 +128,8 @@ export interface StoreMirrorWriteResult {
 /** @internal */
 export interface StoreMirrorWriteOptions {
     /**
-     * Receives the warning which lists the deleted orphans, if any. By default it goes to the
-     * Vendure Logger.
+     * Receives the warning which lists the deleted orphans, and the warning about each orphaned
+     * Store which was kept because it owns entities. By default they go to the Vendure Logger.
      */
     warn?: (message: string) => void;
 }
@@ -141,7 +142,7 @@ export interface StoreMirrorWriteOptions {
  * existing Store keeps its pool.
  *
  * Rows without a Channel which hold the code or token of a Channel being written are deleted,
- * and listed in a warning.
+ * and listed in a warning. An orphaned Store which owns entities is kept, with a warning.
  *
  * Only the mirrored columns are read and written, so a schema with columns which the entities
  * don't know yet, or lack, does not matter.
@@ -157,14 +158,15 @@ export async function writeStoreMirror(
         // An entity saved with `reload: false` has no id, and would silently mirror nothing.
         throw new InternalServerError('writeStoreMirror() was called without a Channel id');
     }
+    const warn = options.warn ?? ((message: string) => Logger.warn(message));
     let channels = await loadChannels(manager, channelIds);
     const result: StoreMirrorWriteResult = { created: 0, updated: 0, deletedOrphans: [] };
     if (!channels.length) {
         return result;
     }
-    result.deletedOrphans = await deleteCollidingOrphans(manager, channels);
+    result.deletedOrphans = await deleteCollidingOrphans(manager, channels, warn);
     if (channelIds) {
-        channels = await addChannelsHoldingTheirValues(manager, channels, result.deletedOrphans);
+        channels = await addChannelsHoldingTheirValues(manager, channels, result.deletedOrphans, warn);
     }
     const ids = channels.map(c => c.id);
     let poolId: ID | undefined;
@@ -217,7 +219,6 @@ export async function writeStoreMirror(
         }
     }
     if (result.deletedOrphans.length) {
-        const warn = options.warn ?? ((message: string) => Logger.warn(message));
         warn(formatDeletedOrphans(result.deletedOrphans));
     }
     return result;
@@ -242,6 +243,7 @@ async function addChannelsHoldingTheirValues(
     manager: EntityManager,
     channels: Channel[],
     deletedOrphans: StoreMirrorWriteResult['deletedOrphans'],
+    warn: (message: string) => void,
 ): Promise<Channel[]> {
     let batch = channels;
     for (;;) {
@@ -261,7 +263,7 @@ async function addChannelsHoldingTheirValues(
         if (!added.length) {
             return batch;
         }
-        deletedOrphans.push(...(await deleteCollidingOrphans(manager, added)));
+        deletedOrphans.push(...(await deleteCollidingOrphans(manager, added, warn)));
         batch = [...batch, ...added];
     }
 }
@@ -291,12 +293,15 @@ export function formatDeletedOrphans(orphans: DeletedStoreMirrorOrphan[]): strin
  * could not be written. An orphaned Store is deleted with its Markets and SalesChannels, and with
  * the values of their custom fields. Returns the deleted rows, which writeStoreMirror() logs.
  *
- * Nothing references the mirror rows yet, so only the orphans' own values, such as custom field
- * values, are lost.
+ * Only the orphans' own values, such as custom field values, are lost. An orphaned Store which
+ * owns entities (see {@link OwnerColumns}) is kept, because deleting it would fail on the owner
+ * foreign keys, and it is logged with the tables which hold its entities. The Channel's own Store
+ * then cannot be written until those entities get another owner.
  */
 async function deleteCollidingOrphans(
     manager: EntityManager,
     channels: Channel[],
+    warn: (message: string) => void,
 ): Promise<DeletedStoreMirrorOrphan[]> {
     const deleted: DeletedStoreMirrorOrphan[] = [];
     const channelIdByToken = new Map(channels.map(c => [c.token, c.id]));
@@ -312,6 +317,17 @@ async function deleteCollidingOrphans(
     }
     const channelIdByCode = new Map(channels.map(c => [c.code, c.id]));
     const storeOrphans = await findOrphans(manager, Store, 'code', [...channelIdByCode.keys()]);
+    for (const row of [...storeOrphans]) {
+        const ownedTables = await findTablesOwnedBy(manager, { kind: 'store', storeId: row.id });
+        if (ownedTables.length) {
+            warn(
+                `Kept the Store ${String(row.id)}, which has no Channel and holds the code "${row.value}" ` +
+                    `of a Channel being written, because it still owns rows in ${ownedTables.join(', ')}. ` +
+                    'Give those rows another owner, then write the Channel again.',
+            );
+            storeOrphans.splice(storeOrphans.indexOf(row), 1);
+        }
+    }
     if (storeOrphans.length) {
         const orphanIds = storeOrphans.map(row => row.id);
         await manager.getRepository(SalesChannel).delete({ storeId: In(orphanIds) });

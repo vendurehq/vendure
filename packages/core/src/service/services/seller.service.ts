@@ -13,6 +13,7 @@ import { Instrument } from '../../common/instrument-decorator';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { Translated, Translation } from '../../common/types/locale-types';
 import { assertFound } from '../../common/utils';
+import { findTablesOwnedBy } from '../../connection/owner-metadata';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { SellerTranslation } from '../../entity/seller/seller-translation.entity';
 import { Seller } from '../../entity/seller/seller.entity';
@@ -96,6 +97,20 @@ export class SellerService {
 
     async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
         const seller = await this.connection.getEntityOrThrow(ctx, Seller, id);
+        // The owner foreign keys use NO ACTION, so a Seller which still owns entities cannot be deleted
+        const ownedTables = await findTablesOwnedBy(this.connection.getRepository(ctx, Seller).manager, {
+            kind: 'seller',
+            sellerId: id,
+        });
+        if (ownedTables.length) {
+            return {
+                result: DeletionResult.NOT_DELETED,
+                message: ctx.translate('error.cannot-delete-owner-of-entities', {
+                    ownerType: 'Seller',
+                    tables: ownedTables.join(', '),
+                }),
+            };
+        }
         await this.connection.getRepository(ctx, Seller).remove(seller);
         const deletedSeller = new Seller(seller);
         await this.eventBus.publish(new SellerEvent(ctx, deletedSeller, 'deleted', id));

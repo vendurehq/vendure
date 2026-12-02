@@ -35,6 +35,8 @@ export * from './history-entry/history-entry.entity';
 export * from './history-entry/order-history-entry.entity';
 export * from './market/market.entity';
 export * from './money.decorator';
+export { OwnerColumns } from './owner/owner-columns.decorator';
+export { ScopeKeyColumn } from './owner/scope-key-column.decorator';
 export * from './order-line-reference/fulfillment-line.entity';
 export * from './order-line-reference/order-line-reference.entity';
 export * from './order-line-reference/order-modification-line.entity';

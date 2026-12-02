@@ -30,6 +30,7 @@ import { Instrument } from '../../common/instrument-decorator';
 import { ChannelAware, ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
+import { findTablesOwnedBy } from '../../connection/owner-metadata';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { VendureEntity } from '../../entity/base/base.entity';
 import { Channel } from '../../entity/channel/channel.entity';
@@ -626,6 +627,22 @@ export class ChannelService {
                 result: DeletionResult.NOT_DELETED,
                 message: ctx.translate('error.cannot-delete-default-channel'),
             };
+
+        // The Channel's Store has the Channel's id. The owner foreign keys use NO ACTION, so a Store
+        // which still owns entities cannot be deleted.
+        const ownedTables = await findTablesOwnedBy(this.connection.getRepository(ctx, Channel).manager, {
+            kind: 'store',
+            storeId: id,
+        });
+        if (ownedTables.length) {
+            return {
+                result: DeletionResult.NOT_DELETED,
+                message: ctx.translate('error.cannot-delete-owner-of-entities', {
+                    ownerType: 'Channel',
+                    tables: ownedTables.join(', '),
+                }),
+            };
+        }
 
         const deletedChannel = new Channel(channel);
         await this.connection.getRepository(ctx, Session).delete({ activeChannelId: id });

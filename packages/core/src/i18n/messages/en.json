@@ -14,6 +14,7 @@
     "cannot-remove-own-last-role-assignment": "Removing your own last role assignment would lock you out",
     "email-address-already-exists-for-administrator": "An administrator with this email address already exists",
     "cannot-delete-default-channel": "The default Channel cannot be deleted",
+    "cannot-delete-owner-of-entities": "The { ownerType } cannot be deleted because it still owns rows in { tables }",
     "cannot-locate-customer-for-user": "Cannot locate a Customer for the user",
     "cannot-modify-role": "The role \"{ roleCode }\" cannot be modified",
     "cannot-move-collection-into-self": "Cannot move a Collection into itself",

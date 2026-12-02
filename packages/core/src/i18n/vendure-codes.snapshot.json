@@ -15,6 +15,7 @@
         "core.cannot-assign-legacy-customer-role",
         "core.cannot-delete-default-channel",
         "core.cannot-delete-own-administrator",
+        "core.cannot-delete-owner-of-entities",
         "core.cannot-delete-role",
         "core.cannot-delete-sole-superadmin",
         "core.cannot-locate-customer-for-user",
