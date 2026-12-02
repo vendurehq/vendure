@@ -1,9 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+import { Logger } from '../config/logger/vendure-logger';
+import { OWNER_CHECK_PLACEHOLDER, registerOwnedEntity } from '../entity/owner/owner-registry';
 
 import {
+    alignOwnerMetadata,
     buildOwnerCheckExpression,
     buildScopeKeyExpression,
+    createMissingOwnerChecks,
     findForbiddenScopeKeyForeignKey,
+    getMissingOwnerCheckQueries,
     getMysqlCheckSupport,
 } from './owner-metadata';
 
@@ -118,5 +124,192 @@ describe('getMysqlCheckSupport()', () => {
             enforcesChecks: true,
             isMariaDb: true,
         });
+    });
+});
+
+class FakeOwned {}
+class FakeOwnedChild extends FakeOwned {}
+registerOwnedEntity(FakeOwned);
+
+const snake = (name: string) => name.replace(/[A-Z]/g, c => `_${c.toLowerCase()}`);
+
+function fakeMetadata(options: { checkExpression: string; tableType?: string; name?: string }) {
+    return {
+        name: options.name ?? 'FakeOwned',
+        tableName: 'fake_owned',
+        tableType: options.tableType ?? 'regular',
+        inheritanceTree: options.tableType === 'entity-child' ? [FakeOwnedChild, FakeOwned] : [FakeOwned],
+        checks: [{ expression: options.checkExpression, name: 'CHK_fake' }],
+        relations: [],
+        findColumnWithPropertyName: (property: string) => ({ databaseName: snake(property) }),
+    };
+}
+
+/**
+ * A MySQL-family DataSource with the given server version. The owner check exists once an ALTER
+ * has added it, and `failAlter` makes the ALTER fail.
+ */
+function fakeMysqlDataSource(options: {
+    type?: string;
+    version: string;
+    metadatas: any[];
+    checkExists?: boolean;
+    failAlter?: (exists: () => boolean, setExists: () => void) => void;
+}) {
+    let exists = options.checkExists ?? false;
+    const queries: string[] = [];
+    const dataSource = {
+        options: { type: options.type ?? 'mysql' },
+        driver: { escape: backtick },
+        namingStrategy: { checkConstraintName: () => 'CHK_fake' },
+        entityMetadatas: options.metadatas,
+        query: (sql: string) => {
+            queries.push(sql);
+            if (sql.startsWith('SELECT VERSION()')) {
+                return Promise.resolve([{ version: options.version }]);
+            }
+            if (sql.includes('INFORMATION_SCHEMA')) {
+                return Promise.resolve(exists ? [{ name: 'CHK_fake' }] : []);
+            }
+            if (sql.startsWith('ALTER TABLE')) {
+                try {
+                    options.failAlter?.(
+                        () => exists,
+                        () => (exists = true),
+                    );
+                } catch (e) {
+                    return Promise.reject(e);
+                }
+                exists = true;
+            }
+            return Promise.resolve([]);
+        },
+    } as any;
+    return { dataSource, queries };
+}
+
+const alignedMysqlCheck = '`owner_store_id` IS NULL OR `owner_seller_id` IS NULL';
+
+describe('alignOwnerMetadata()', () => {
+    it('uses the database names of the owner columns, e.g. with a snake case naming strategy', () => {
+        const metadata = fakeMetadata({ checkExpression: OWNER_CHECK_PLACEHOLDER });
+        alignOwnerMetadata({
+            options: { type: 'postgres' },
+            driver: { escape: doubleQuote },
+            namingStrategy: {
+                checkConstraintName: (table: string, expr: string) => `CHK_${table}_${expr.length}`,
+            },
+            entityMetadatas: [metadata],
+        } as any);
+        expect(metadata.checks[0].expression).toBe('"owner_store_id" IS NULL OR "owner_seller_id" IS NULL');
+        expect(metadata.checks[0].name).toBe(`CHK_fake_owned_${metadata.checks[0].expression.length}`);
+    });
+});
+
+describe('getMissingOwnerCheckQueries()', () => {
+    it('adds the check on MySQL and drops it with DROP CHECK', async () => {
+        const { dataSource } = fakeMysqlDataSource({
+            version: '8.0.40',
+            metadatas: [fakeMetadata({ checkExpression: alignedMysqlCheck })],
+        });
+        const { upQueries, downQueries } = await getMissingOwnerCheckQueries(dataSource);
+        expect(upQueries.map(q => q.query)).toEqual([
+            `ALTER TABLE \`fake_owned\` ADD CONSTRAINT \`CHK_fake\` CHECK (${alignedMysqlCheck})`,
+        ]);
+        expect(downQueries.map(q => q.query)).toEqual(['ALTER TABLE `fake_owned` DROP CHECK `CHK_fake`']);
+    });
+
+    it('drops it with DROP CONSTRAINT on MariaDB', async () => {
+        const { dataSource } = fakeMysqlDataSource({
+            type: 'mariadb',
+            version: '11.8.2-MariaDB',
+            metadatas: [fakeMetadata({ checkExpression: alignedMysqlCheck })],
+        });
+        const { downQueries } = await getMissingOwnerCheckQueries(dataSource);
+        expect(downQueries.map(q => q.query)).toEqual([
+            'ALTER TABLE `fake_owned` DROP CONSTRAINT `CHK_fake`',
+        ]);
+    });
+
+    it('adds no check on MySQL before 8.0.16, and warns once', async () => {
+        const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
+        try {
+            const { dataSource } = fakeMysqlDataSource({
+                version: '5.7.44',
+                metadatas: [fakeMetadata({ checkExpression: alignedMysqlCheck })],
+            });
+            expect((await getMissingOwnerCheckQueries(dataSource)).upQueries).toEqual([]);
+            expect((await getMissingOwnerCheckQueries(dataSource)).upQueries).toEqual([]);
+            expect(warn).toHaveBeenCalledTimes(1);
+            expect(warn.mock.calls[0][0]).toContain('MySQL 5.7.44 does not enforce check constraints');
+        } finally {
+            warn.mockRestore();
+        }
+    });
+
+    it('adds a check once for a table shared by single-table inheritance children', async () => {
+        const { dataSource } = fakeMysqlDataSource({
+            version: '8.0.40',
+            metadatas: [
+                fakeMetadata({ checkExpression: alignedMysqlCheck }),
+                fakeMetadata({
+                    checkExpression: alignedMysqlCheck,
+                    tableType: 'entity-child',
+                    name: 'Child',
+                }),
+            ],
+        });
+        expect((await getMissingOwnerCheckQueries(dataSource)).upQueries).toHaveLength(1);
+    });
+
+    it('throws when the owner check was not aligned', async () => {
+        const { dataSource } = fakeMysqlDataSource({
+            version: '8.0.40',
+            metadatas: [fakeMetadata({ checkExpression: OWNER_CHECK_PLACEHOLDER })],
+        });
+        await expect(getMissingOwnerCheckQueries(dataSource)).rejects.toThrow(
+            'The owner check of FakeOwned was not set up',
+        );
+    });
+
+    it('returns nothing on Postgres', async () => {
+        const { dataSource } = fakeMysqlDataSource({
+            type: 'postgres',
+            version: '16',
+            metadatas: [fakeMetadata({ checkExpression: alignedMysqlCheck })],
+        });
+        expect(await getMissingOwnerCheckQueries(dataSource)).toEqual({ upQueries: [], downQueries: [] });
+    });
+});
+
+describe('createMissingOwnerChecks()', () => {
+    it('ignores a failed ADD CONSTRAINT when another process added the check meanwhile', async () => {
+        const { dataSource } = fakeMysqlDataSource({
+            version: '8.0.40',
+            metadatas: [fakeMetadata({ checkExpression: alignedMysqlCheck })],
+            failAlter: (_, setExists) => {
+                setExists();
+                throw new Error("ER_CHECK_CONSTRAINT_DUP_NAME: Duplicate check constraint name 'CHK_fake'.");
+            },
+        });
+        await expect(createMissingOwnerChecks(dataSource)).resolves.toBeUndefined();
+    });
+
+    it('names the table and columns when the check cannot be added', async () => {
+        const { dataSource } = fakeMysqlDataSource({
+            version: '8.0.40',
+            metadatas: [fakeMetadata({ checkExpression: alignedMysqlCheck })],
+            failAlter: () => {
+                throw new Error("Check constraint 'CHK_fake' is violated.");
+            },
+        });
+        const error = await createMissingOwnerChecks(dataSource).catch((e: Error) => e);
+        expect(String(error)).toContain(
+            'Could not add the owner check (ALTER TABLE `fake_owned` ADD CONSTRAINT `CHK_fake` CHECK (' +
+                alignedMysqlCheck +
+                '))',
+        );
+        expect(String(error)).toContain("Check constraint 'CHK_fake' is violated.");
+        expect(String(error)).toContain('both ownerStoreId and ownerSellerId set');
     });
 });

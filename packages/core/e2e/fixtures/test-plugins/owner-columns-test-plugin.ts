@@ -11,7 +11,7 @@ import {
     VendureEntity,
     VendurePlugin,
 } from '@vendure/core';
-import { Check, Column, Entity, Index, ManyToOne } from 'typeorm';
+import { Check, ChildEntity, Column, Entity, Index, ManyToOne, TableInheritance } from 'typeorm';
 
 /**
  * An owned entity whose code is unique per owner: the unique index uses a scope key over the two
@@ -61,8 +61,37 @@ export class TestListingThing extends VendureEntity {
     readonly sellerScopeKey: string;
 }
 
+/**
+ * An owned entity with single-table inheritance: the child shares the parent's table, its owner
+ * columns and its owner check.
+ */
+@OwnerColumns()
+@TableInheritance({ column: { type: 'varchar', name: 'kind' } })
+@Entity()
+export class TestOwnedBase extends VendureEntity implements Owned {
+    constructor(input?: DeepPartial<TestOwnedBase>) {
+        super(input);
+    }
+
+    ownerStoreId: ID | null;
+    ownerStore?: Store | null;
+    ownerSellerId: ID | null;
+    ownerSeller?: Seller | null;
+
+    @Column() name: string;
+}
+
+@ChildEntity('child')
+export class TestOwnedChild extends TestOwnedBase {
+    constructor(input?: DeepPartial<TestOwnedChild>) {
+        super(input);
+    }
+
+    @Column({ nullable: true }) extra: string;
+}
+
 @VendurePlugin({
     imports: [PluginCommonModule],
-    entities: [TestOwnedThing, TestListingThing],
+    entities: [TestOwnedThing, TestListingThing, TestOwnedBase, TestOwnedChild],
 })
 export class TestOwnerColumnsPlugin {}

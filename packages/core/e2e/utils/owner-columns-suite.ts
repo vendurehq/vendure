@@ -1,24 +1,34 @@
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import {
+    Channel,
     ID,
     ListQueryBuilder,
     RequestContext,
     RequestContextService,
     Seller,
+    SellerService,
     Store,
     TransactionalConnection,
 } from '@vendure/core';
 import {
     createMissingOwnerChecks,
+    findTablesOwnedBy,
     getMissingOwnerCheckQueries,
 } from '@vendure/core/dist/connection/owner-metadata';
+import { logSchemaChanges } from '@vendure/core/dist/migrate';
+import { writeStoreMirror } from '@vendure/core/dist/service/helpers/store-mirror/store-mirror';
 import { createTestEnvironment } from '@vendure/testing';
 import { DataSource } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { TEST_SETUP_TIMEOUT_MS } from '../../../../e2e-common/test-config';
-import { TestListingThing, TestOwnedThing } from '../fixtures/test-plugins/owner-columns-test-plugin';
-import { createChannelDocument } from '../graphql/shared-definitions';
+import {
+    TestListingThing,
+    TestOwnedBase,
+    TestOwnedChild,
+    TestOwnedThing,
+} from '../fixtures/test-plugins/owner-columns-test-plugin';
+import { createChannelDocument, deleteChannelDocument } from '../graphql/shared-definitions';
 
 const CHECK_VIOLATION = /check constraint|constraint .* failed/i;
 const UNIQUE_VIOLATION = /unique|duplicate/i;
@@ -112,6 +122,10 @@ export function describeOwnerColumnsSuite(options: {
                     `ALTER TABLE ${escape(metadata.tableName)} ADD CONSTRAINT ${escape(check.name)} CHECK (${check.expression})`,
                 ]);
                 expect(missing.downQueries).toHaveLength(1);
+                // generateMigration() writes these queries
+                expect((await logSchemaChanges(dataSource)).upQueries.map(q => q.query)).toContain(
+                    missing.upQueries[0].query,
+                );
 
                 await createMissingOwnerChecks(dataSource);
                 expect((await getMissingOwnerCheckQueries(dataSource)).upQueries).toEqual([]);
@@ -120,6 +134,27 @@ export function describeOwnerColumnsSuite(options: {
                 await dataSource.query(missing.downQueries[0].query);
                 expect((await getMissingOwnerCheckQueries(dataSource)).upQueries).toHaveLength(1);
                 await createMissingOwnerChecks(dataSource);
+            },
+        );
+
+        it.runIf(['mysql', 'mariadb'].includes(process.env.DB ?? ''))(
+            'adds the owner check once for a table shared by single-table inheritance',
+            async () => {
+                const metadata = dataSource.getMetadata(TestOwnedBase);
+                const check = metadata.checks.find(c => c.expression.includes('ownerStoreId'));
+                if (!check) {
+                    throw new Error('TestOwnedBase has no owner check');
+                }
+                const escape = (name: string) => dataSource.driver.escape(name);
+                await dataSource.query(
+                    `ALTER TABLE ${escape(metadata.tableName)} DROP CONSTRAINT ${escape(check.name)}`,
+                );
+                const missing = await getMissingOwnerCheckQueries(dataSource);
+                expect(missing.upQueries.map(q => q.query)).toEqual([
+                    `ALTER TABLE ${escape(metadata.tableName)} ADD CONSTRAINT ${escape(check.name)} CHECK (${check.expression})`,
+                ]);
+                await createMissingOwnerChecks(dataSource);
+                expect((await getMissingOwnerCheckQueries(dataSource)).upQueries).toEqual([]);
             },
         );
 
@@ -141,6 +176,18 @@ export function describeOwnerColumnsSuite(options: {
                 const thing = await saveThing('update', { ownerStoreId: storeA });
                 await expect(
                     dataSource.getRepository(TestOwnedThing).update(thing.id, { ownerSellerId: sellerA }),
+                ).rejects.toThrow(CHECK_VIOLATION);
+            });
+
+            it('rejects a Store and a Seller owner on a single-table inheritance child', async () => {
+                const children = dataSource.getRepository(TestOwnedChild);
+                await children.save(
+                    new TestOwnedChild({ name: 'child', ownerStoreId: storeA, ownerSellerId: null }),
+                );
+                await expect(
+                    children.save(
+                        new TestOwnedChild({ name: 'both', ownerStoreId: storeA, ownerSellerId: sellerA }),
+                    ),
                 ).rejects.toThrow(CHECK_VIOLATION);
             });
         });
@@ -305,6 +352,142 @@ export function describeOwnerColumnsSuite(options: {
             it('does not delete a Store which still owns entities', async () => {
                 await expect(dataSource.getRepository(Store).delete(storeB)).rejects.toThrow(/foreign key/i);
                 expect(await dataSource.getRepository(Store).countBy({ id: storeB })).toBe(1);
+            });
+
+            it("deleteChannel returns NOT_DELETED while the Channel's Store owns entities", async () => {
+                const encode = (id: ID) => (uuid ? String(id) : `T_${String(id)}`);
+                const zone = await dataSource.getRepository('Zone').findOneByOrFail({});
+                const { createChannel } = await adminClient.query(createChannelDocument, {
+                    input: {
+                        code: 'owning-store',
+                        token: 'owning-store-token',
+                        defaultLanguageCode: LanguageCode.en,
+                        defaultCurrencyCode: CurrencyCode.USD,
+                        pricesIncludeTax: false,
+                        defaultShippingZoneId: encode(zone.id as ID),
+                        defaultTaxZoneId: encode(zone.id as ID),
+                    },
+                });
+                const store = await dataSource.getRepository(Store).findOneByOrFail({ code: 'owning-store' });
+                const thing = await saveThing('owned-by-deleted', { ownerStoreId: store.id });
+
+                const { deleteChannel } = await adminClient.query(deleteChannelDocument, {
+                    id: (createChannel as any).id,
+                });
+                expect(deleteChannel.result).toBe('NOT_DELETED');
+                expect(deleteChannel.message).toBe(
+                    `The Channel cannot be deleted because it still owns rows in ${dataSource.getMetadata(TestOwnedThing).tableName}`,
+                );
+                expect(await dataSource.getRepository(Store).countBy({ id: store.id })).toBe(1);
+
+                await dataSource.getRepository(TestOwnedThing).delete(thing.id);
+                const { deleteChannel: retry } = await adminClient.query(deleteChannelDocument, {
+                    id: (createChannel as any).id,
+                });
+                expect(retry.result).toBe('DELETED');
+                expect(await dataSource.getRepository(Store).countBy({ id: store.id })).toBe(0);
+            });
+
+            it('findTablesOwnedBy() names the table of a single-table inheritance hierarchy once', async () => {
+                const seller = await dataSource
+                    .getRepository(Seller)
+                    .save(new Seller({ name: 'STI Seller' }));
+                const base = await dataSource
+                    .getRepository(TestOwnedBase)
+                    .save(Object.assign(new TestOwnedBase(), { name: 'sti-base', ownerSellerId: seller.id }));
+                const child = await dataSource.getRepository(TestOwnedChild).save(
+                    Object.assign(new TestOwnedChild(), {
+                        name: 'sti-child',
+                        extra: 'x',
+                        ownerSellerId: seller.id,
+                    }),
+                );
+
+                expect(
+                    await findTablesOwnedBy(dataSource.manager, { kind: 'seller', sellerId: seller.id }),
+                ).toEqual([dataSource.getMetadata(TestOwnedBase).tableName]);
+
+                await dataSource.getRepository(TestOwnedBase).delete([base.id, child.id] as any[]);
+                expect(
+                    await findTablesOwnedBy(dataSource.manager, { kind: 'seller', sellerId: seller.id }),
+                ).toEqual([]);
+            });
+
+            it('writeStoreMirror() keeps an orphaned Store which owns entities, and names their table', async () => {
+                const encode = (id: ID) => (uuid ? String(id) : `T_${String(id)}`);
+                const zone = await dataSource.getRepository('Zone').findOneByOrFail({});
+                const createTestChannel = (code: string) =>
+                    adminClient.query(createChannelDocument, {
+                        input: {
+                            code,
+                            token: `${code}-token`,
+                            defaultLanguageCode: LanguageCode.en,
+                            defaultCurrencyCode: CurrencyCode.USD,
+                            pricesIncludeTax: false,
+                            defaultShippingZoneId: encode(zone.id as ID),
+                            defaultTaxZoneId: encode(zone.id as ID),
+                        },
+                    });
+                await createTestChannel('orphan-owner');
+                const orphan = await dataSource
+                    .getRepository(Store)
+                    .findOneByOrFail({ code: 'orphan-owner' });
+                const thing = await saveThing('owned-by-orphan', { ownerStoreId: orphan.id });
+                // Deleting the Channel row directly, as a v3 server would, leaves its Store behind.
+                await dataSource.getRepository(Channel).delete(orphan.id);
+                await createTestChannel('orphan-taker');
+                const taker = await dataSource
+                    .getRepository(Channel)
+                    .findOneByOrFail({ code: 'orphan-taker' });
+
+                const warnings: string[] = [];
+                // A Channel which takes the orphan's code. Its own Store cannot take the code while the
+                // orphan holds it, so the write fails, and the transaction undoes the rename.
+                await expect(
+                    dataSource.transaction(async manager => {
+                        await manager.getRepository(Channel).update(taker.id, { code: 'orphan-owner' });
+                        await writeStoreMirror(manager, [taker.id], {
+                            warn: message => warnings.push(message),
+                        });
+                    }),
+                ).rejects.toThrow();
+
+                expect(await dataSource.getRepository(Store).countBy({ id: orphan.id })).toBe(1);
+                expect(warnings).toHaveLength(1);
+                expect(warnings[0]).toContain(`Kept the Store ${String(orphan.id)}`);
+                expect(warnings[0]).toContain(
+                    `still owns rows in ${dataSource.getMetadata(TestOwnedThing).tableName}`,
+                );
+                await dataSource.getRepository(TestOwnedThing).delete(thing.id);
+            });
+
+            it('SellerService.delete() returns NOT_DELETED while the Seller owns entities', async () => {
+                const sellers = dataSource.getRepository(Seller);
+                const seller = await sellers.save(new Seller({ name: 'Owning Seller' }));
+                const thing = await saveThing('owned-by-seller', { ownerSellerId: seller.id });
+                const sellerService = server.app.get(SellerService);
+                // A ctx without a request does not translate, so this one echoes the key and the
+                // variables. The deleteChannel test above checks the English message.
+                const translatingCtx = new RequestContext({
+                    apiType: 'admin',
+                    channel: ctx.channel,
+                    isAuthorized: true,
+                    authorizedAsOwnerOnly: false,
+                    translationFn: ((key: string, variables: unknown) =>
+                        `${key} ${JSON.stringify(variables)}`) as any,
+                });
+
+                const result = await sellerService.delete(translatingCtx, seller.id);
+                expect(result.result).toBe('NOT_DELETED');
+                expect(result.message).toBe(
+                    `error.cannot-delete-owner-of-entities ${JSON.stringify({
+                        ownerType: 'Seller',
+                        tables: dataSource.getMetadata(TestOwnedThing).tableName,
+                    })}`,
+                );
+
+                await dataSource.getRepository(TestOwnedThing).delete(thing.id);
+                expect((await sellerService.delete(ctx, seller.id)).result).toBe('DELETED');
             });
         });
     });
