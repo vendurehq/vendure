@@ -41,7 +41,6 @@ export function useChannelColors() {
     const query = useQuery({
         queryKey,
         queryFn: () => api.query(getSettingsStoreValueDocument, { key: CHANNEL_COLOR_SETTINGS_KEY }),
-        retry: false,
     });
     const colors = normalizeChannelColors(query.data?.getSettingsStoreValue);
     const getCachedColors = () =>

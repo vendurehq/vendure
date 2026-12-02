@@ -73,9 +73,6 @@ export function useAdminCustomFields({ enabled: enabledByCaller = true }: { enab
         queryKey: ['activeAdministratorCustomFields', user?.id, customFieldSignature],
         queryFn: () => api.query(document),
         enabled,
-        // Without this the default of 3 retries delays `isError`, and so `ready`, by
-        // several seconds of backoff, which is the stretch the fail-open exists to end.
-        retry: false,
         // Overrides the global keepPreviousData default: this key carries administrator
         // identity, so the previous administrator's fields must not linger across a login.
         placeholderData: undefined,
