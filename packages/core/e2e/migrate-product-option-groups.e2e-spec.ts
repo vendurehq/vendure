@@ -1,4 +1,4 @@
-import { TransactionalConnection } from '@vendure/core';
+import { migrateChannelsToStores, TransactionalConnection } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { QueryRunner } from 'typeorm';
@@ -59,13 +59,15 @@ describe('migrateProductOptionGroupData()', () => {
             `SELECT ${esc('id')} FROM ${esc('channel')} WHERE ${esc('code')} = 'second-channel'`,
         );
         secondChannelId = newChannels[0].id;
+        // Product assignments refer to the Channel's Store
+        await migrateChannelsToStores(queryRunner);
 
         // Assign the product to the second channel
         const products: Array<{ id: number }> = await queryRunner.query(
             `SELECT ${esc('id')} FROM ${esc('product')} LIMIT 1`,
         );
         await queryRunner.query(
-            `INSERT INTO ${esc('product_channels_channel')} (${esc('productId')}, ${esc('channelId')})
+            `INSERT INTO ${esc('product_store')} (${esc('productId')}, ${esc('storeId')})
              VALUES (${products[0].id}, ${secondChannelId})`,
         );
 

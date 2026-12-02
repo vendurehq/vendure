@@ -4,6 +4,9 @@ import { QueryRunner } from 'typeorm';
 
 import { getDataSource } from '../connection/get-data-source';
 
+import { escTable } from './v4_0_role_assignments';
+import { findCatalogAssignmentTable } from './v4_0_stores_catalog';
+
 /**
  * @description
  * One slug that more than one Product or Collection uses in the same channel and language.
@@ -60,7 +63,11 @@ export async function findSlugConflicts(queryRunner: QueryRunner): Promise<SlugC
     const conflicts: SlugConflict[] = [];
     // One after the other: a QueryRunner holds a single connection.
     for (const table of tables) {
-        const rows = await readSlugRows(queryRunner, table);
+        const assignments = await findCatalogAssignmentTable(
+            queryRunner,
+            table.base === 'product' ? 'product' : 'collection',
+        );
+        const rows = await readSlugRows(queryRunner, table, assignments);
         conflicts.push(...findConflictsInRows(table.entity, rows, defaultChannelId));
     }
     return conflicts;
@@ -83,20 +90,26 @@ interface SlugRow {
 /**
  * One row per (entity, translation, channel) for every non-deleted entity with a slug.
  */
-function readSlugRows(queryRunner: QueryRunner, { base, softDelete }: SlugTable): Promise<SlugRow[]> {
+function readSlugRows(
+    queryRunner: QueryRunner,
+    { base, softDelete }: SlugTable,
+    assignments: { table: string; scopeIdColumn: string },
+): Promise<SlugRow[]> {
     const esc = (name: string) => getDataSource(queryRunner).driver.escape(name);
     const t = esc(`${base}_translation`);
     const b = esc(base);
-    const j = esc(`${base}_channels_channel`);
+    // Each Store has the id of its Channel, so a Store id finds the Channel's code
+    const j = escTable(queryRunner, assignments.table);
+    const scopeId = esc(assignments.scopeIdColumn);
     const notDeleted = softDelete ? `AND ${b}.${esc('deletedAt')} IS NULL` : '';
     return queryRunner.query(
-        `SELECT ${b}.${esc('id')} AS ${esc('id')}, ${j}.${esc('channelId')} AS ${esc('channelId')},
+        `SELECT ${b}.${esc('id')} AS ${esc('id')}, ${j}.${scopeId} AS ${esc('channelId')},
                 c.${esc('code')} AS ${esc('channelCode')},
                 ${t}.${esc('languageCode')} AS ${esc('languageCode')}, ${t}.${esc('slug')} AS ${esc('slug')}
          FROM ${t}
          INNER JOIN ${b} ON ${b}.${esc('id')} = ${t}.${esc('baseId')}
          INNER JOIN ${j} ON ${j}.${esc(`${base}Id`)} = ${b}.${esc('id')}
-         INNER JOIN ${esc('channel')} c ON c.${esc('id')} = ${j}.${esc('channelId')}
+         INNER JOIN ${esc('channel')} c ON c.${esc('id')} = ${j}.${scopeId}
          WHERE ${t}.${esc('slug')} IS NOT NULL ${notDeleted}`,
     );
 }

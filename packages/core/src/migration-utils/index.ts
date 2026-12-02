@@ -28,6 +28,10 @@ export {
 } from './v4_0_role_assignments_preview';
 export { SlugConflict, findSlugConflicts, formatSlugConflicts } from './v4_0_slug_conflicts';
 export {
+    CatalogAssignmentsMigrationResult,
+    migrateCatalogAssignmentsToStores,
+} from './v4_0_stores_catalog';
+export {
     ChannelsToStoresMigrationResult,
     DeletedStoreMirrorOrphan,
     StoreMirrorDrift,

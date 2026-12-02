@@ -10,6 +10,7 @@ import {
     ensureRoleAssignmentDataMigrated,
     hasLegacyRoleTables,
 } from '../migration-utils/v4_0_role_assignments';
+import { ensureCatalogAssignmentsMigrated } from '../migration-utils/v4_0_stores_catalog';
 import { ensureStoreMirrorInSync } from '../migration-utils/v4_0_stores_mirror';
 
 import { AdministratorService } from './services/administrator.service';
@@ -61,6 +62,8 @@ export class InitializerService {
         // Before initChannels(), which mirrors the default Channel when it creates it or changes
         // its token: that would hide a database on which the helper has never run.
         await this.ensureStoreMirrorInSync();
+        // After the Store mirror, since the copied rows refer to the Stores
+        await this.ensureCatalogAssignmentsMigrated();
         await this.channelService.initChannels();
         await this.roleService.initRoles();
         await this.administratorService.initAdministrators();
@@ -132,6 +135,28 @@ export class InitializerService {
         }
         // The check may have written Stores, and a migration before it may have too
         this.channelService.clearStoreCaches();
+    }
+
+    /**
+     * Refuses to start on a v3 database whose Product and Collection assignments have not been
+     * copied to their Stores, unless synchronize is enabled, in which case it copies them (see
+     * ensureCatalogAssignmentsMigrated).
+     */
+    private async ensureCatalogAssignmentsMigrated() {
+        const queryRunner = this.connection.rawConnection.createQueryRunner();
+        try {
+            const result = await ensureCatalogAssignmentsMigrated(queryRunner, {
+                synchronize: !!this.connection.rawConnection.options.synchronize,
+            });
+            if (result) {
+                Logger.info(
+                    `Copied ${result.products} Product and ${result.collections} Collection assignment(s) ` +
+                        'to their Stores (synchronize is enabled)',
+                );
+            }
+        } finally {
+            await queryRunner.release();
+        }
     }
 
     /**

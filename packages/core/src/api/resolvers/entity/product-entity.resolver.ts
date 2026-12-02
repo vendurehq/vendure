@@ -6,7 +6,7 @@ import { GraphQLResolveInfo } from 'graphql';
 import { Translated } from '../../../common/types/locale-types';
 import { idsAreEqual } from '../../../common/utils';
 import { Asset } from '../../../entity/asset/asset.entity';
-import { ProductChannel } from '../../../entity/channel-assignment/channel-assignment.entities';
+import { ProductStore } from '../../../entity/channel-assignment/channel-assignment.entities';
 import { Channel } from '../../../entity/channel/channel.entity';
 import { Collection } from '../../../entity/collection/collection.entity';
 import { FacetValue } from '../../../entity/facet-value/facet-value.entity';
@@ -150,12 +150,12 @@ export class ProductAdminEntityResolver {
     ) {}
 
     /**
-     * The per-channel `enabled` value in the active Channel, from the ProductChannel row. `false` if
-     * it is not assigned to the active Channel.
+     * The per-Store `enabled` value in the Store of the active Channel, from the ProductStore row.
+     * `false` if it is not assigned to that Store.
      */
     @ResolveField()
     async enabledInChannel(@Ctx() ctx: RequestContext, @Parent() product: Product): Promise<boolean> {
-        const assignment = await this.channelAssignmentService.getAssignment<ProductChannel>(
+        const assignment = await this.channelAssignmentService.getAssignment<ProductStore>(
             ctx,
             Product,
             product,
@@ -166,7 +166,7 @@ export class ProductAdminEntityResolver {
     @ResolveField()
     async channels(@Ctx() ctx: RequestContext, @Parent() product: Product): Promise<Channel[]> {
         const channels = product.channels || (await this.productService.getProductChannels(ctx, product.id));
-        // TODO(v4-channels P1-2): filters the product's channels to this channel; product assignments will point at Store.
+        // TODO(v4-channels P11-2): the product's assignments point at Stores; Product.channels lists the Channels of those Stores until Channel is removed.
         return channels.filter(channel => (ctx.isGlobal ? true : idsAreEqual(channel.id, ctx.channelId)));
     }
 }

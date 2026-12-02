@@ -140,14 +140,14 @@ describe('findSlugConflicts()', () => {
         await ds
             .createQueryBuilder()
             .insert()
-            .into('product_channels_channel')
-            .values({ productId: raw(inC.id), channelId: raw(channelIds['mig-b']) })
+            .into('product_store')
+            .values({ productId: raw(inC.id), storeId: raw(channelIds['mig-b']) })
             .execute();
         await ds
             .createQueryBuilder()
             .insert()
-            .into('collection_channels_channel')
-            .values({ collectionId: raw(colC.id), channelId: raw(channelIds['mig-b']) })
+            .into('collection_store')
+            .values({ collectionId: raw(colC.id), storeId: raw(channelIds['mig-b']) })
             .execute();
         // Two default-only products with the same slug (e.g. a raw import).
         await setSlug('T_1', 'solo-default');

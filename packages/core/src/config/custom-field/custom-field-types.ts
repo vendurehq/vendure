@@ -131,7 +131,7 @@ export type BaseTypedCustomFieldConfig<T extends CustomFieldType, C extends Cust
      * - `'channel'`: a separate value per Channel ("channel-scoped"). It is only supported on
      * {@link ChannelAware} entities which have a channel assignment entity (see
      * `ChannelAssignment`), e.g. `Product`: the value is stored on the entity's row for each Channel
-     * (e.g. `ProductChannel`), and the `customFields` API reads and writes the value in the active
+     * (e.g. `ProductStore`), and the `customFields` API reads and writes the value in the active
      * Channel.
      *
      * - There is no fallback between Channels: each Channel has its own value, which is never

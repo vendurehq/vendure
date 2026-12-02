@@ -162,7 +162,9 @@ export class CustomFieldRelationResolverService {
             .where(`${idColumn} IN (:...ids)`, { ids });
         if (assignment) {
             // TODO(v4-channels P1-4): channel-scoped custom field values are keyed by channel; scope 'store' keys them by Store. Likely ctx.storeId.
-            mappingQb.andWhere('entity.channelId = :channelId', { channelId: ctx.channelId });
+            mappingQb.andWhere(`entity.${assignment.scopeIdProperty} = :channelId`, {
+                channelId: ctx.channelId,
+            });
         }
 
         const rawMappings = await mappingQb.getRawMany();

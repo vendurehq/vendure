@@ -27,14 +27,37 @@ export interface ChannelAssignmentEntityOptions {
     channelOnUpdate?: 'CASCADE' | 'NO ACTION';
 }
 
-const registry = new Map<Type<any>, ChannelAssignmentEntityOptions>();
+/**
+ * What the rows of an assignment entity are keyed by: a Channel (`channelId`, declared with
+ * `@ChannelAssignmentEntity()`) or a Store (`storeId`, declared with `@StoreAssignmentEntity()`).
+ */
+export type AssignmentScope = 'channel' | 'store';
+
+/**
+ * The options of a registered assignment entity: those it was declared with, and its scope.
+ */
+export interface RegisteredAssignmentEntityOptions extends ChannelAssignmentEntityOptions {
+    /** @default 'channel' */
+    scope?: AssignmentScope;
+}
+
+const registry = new Map<Type<any>, RegisteredAssignmentEntityOptions>();
 
 /**
  * @description
- * Returns the options of every class declared with `@ChannelAssignmentEntity()`, keyed by class.
+ * Returns the options of every class declared with `@ChannelAssignmentEntity()` or
+ * `@StoreAssignmentEntity()`, keyed by class.
  */
-export function getChannelAssignmentEntities(): Map<Type<any>, ChannelAssignmentEntityOptions> {
+export function getChannelAssignmentEntities(): Map<Type<any>, RegisteredAssignmentEntityOptions> {
     return registry;
+}
+
+/**
+ * The property, and column, which holds the id of the Channel or Store of an assignment row:
+ * `channelId` or `storeId`.
+ */
+export function getAssignmentScopeIdProperty(options: { scope?: AssignmentScope }): 'channelId' | 'storeId' {
+    return options.scope === 'store' ? 'storeId' : 'channelId';
 }
 
 /**

@@ -1,7 +1,10 @@
 import { Injectable, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
 import { ID, Type } from '@vendure/common/lib/shared-types';
 import { EntityMetadata, In } from 'typeorm';
-import type { ChannelAssignment } from '../../../entity/channel-assignment/channel-assignment';
+import type {
+    ChannelAssignment,
+    StoreAssignment,
+} from '../../../entity/channel-assignment/channel-assignment';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
@@ -12,9 +15,10 @@ import { findOptionsArrayToObject } from '../../../connection/find-options-array
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { VendureEntity } from '../../../entity/base/base.entity';
 import {
-    ChannelAssignmentEntityOptions,
+    getAssignmentScopeIdProperty,
     getChannelAssignmentEntities,
     LOADED_CHANNEL_ASSIGNMENT_PROPERTY,
+    RegisteredAssignmentEntityOptions,
 } from '../../../entity/channel-assignment/channel-assignment-registry';
 import {
     ChannelCustomFieldsOptions,
@@ -26,10 +30,15 @@ import {
  * Describes how a ChannelAware entity's channel assignment rows are stored.
  */
 export interface ChannelAssignmentMetadata {
-    /** The channel assignment entity, e.g. `ProductChannel` */
-    target: Type<ChannelAssignment>;
+    /** The channel assignment entity, e.g. `ProductStore` */
+    target: Type<AnyAssignment>;
     /** The property holding the owning entity's id, e.g. `productId` */
     entityIdProperty: string;
+    /**
+     * The property holding the id of the row's Channel (`channelId`), or of its Store (`storeId`)
+     * for a {@link StoreAssignment}.
+     */
+    scopeIdProperty: 'channelId' | 'storeId';
     /** The ChannelAware entity, e.g. `Product` */
     entityType: Type<any>;
     /**
@@ -48,6 +57,13 @@ export interface ChannelAssignmentMetadata {
 
 type AnyEntity = Type<any>;
 
+/**
+ * A row of a channel assignment entity or of a Store assignment entity.
+ */
+export type AnyAssignment = ChannelAssignment | StoreAssignment;
+
+type AssignmentKeys = 'channelId' | 'channel' | 'storeId' | 'store';
+
 export { LOADED_CHANNEL_ASSIGNMENT_PROPERTY };
 
 /**
@@ -57,7 +73,9 @@ export { LOADED_CHANNEL_ASSIGNMENT_PROPERTY };
  * {@link ChannelAssignment}.
  *
  * This service is generic: it works for any ChannelAware entity which has a channel assignment
- * entity declared with {@link ChannelAssignmentEntity}.
+ * entity declared with {@link ChannelAssignmentEntity}, or a Store assignment entity declared with
+ * {@link StoreAssignmentEntity}. A Store assignment row is keyed by its Store, and each Store has the
+ * id of the Channel it mirrors, so the `channelId` arguments below also name the Store of those rows.
  *
  * Reads of single rows made in the same tick are batched into one query per entity type and
  * Channel, so GraphQL field resolvers can read per-channel data without N+1 queries. Results are
@@ -118,11 +136,11 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
      * `loadChannelAssignment` option, scoped to the same Channel, the row loaded with it is
      * returned without a query.
      */
-    getAssignment<T extends ChannelAssignment>(
+    getAssignment<T extends AnyAssignment>(
         ctx: RequestContext,
         entityType: AnyEntity,
         entityOrId: ID | { id: ID },
-        // TODO(v4-channels P1-2): the default assignment Channel becomes the Store of ProductStore and CollectionStore rows; ctx.storeId once the rows point at Store.
+        // TODO(v4-channels P11-2): defaults to ctx.channelId, which is also the Store id of Store assignment rows; ctx.storeId once contexts have no Channel.
         channelId: ID = ctx.channelId,
     ): Promise<T | undefined> {
         if (typeof entityOrId === 'object') {
@@ -150,11 +168,11 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
      * @description
      * Returns the assignment rows of the given entities in one Channel, keyed by entity id.
      */
-    async getAssignments<T extends ChannelAssignment>(
+    async getAssignments<T extends AnyAssignment>(
         ctx: RequestContext,
         entityType: AnyEntity,
         entityIds: ID[],
-        // TODO(v4-channels P1-2): the default assignment Channel becomes the Store of ProductStore and CollectionStore rows; ctx.storeId once the rows point at Store.
+        // TODO(v4-channels P11-2): defaults to ctx.channelId, which is also the Store id of Store assignment rows; ctx.storeId once contexts have no Channel.
         channelId: ID = ctx.channelId,
     ): Promise<Map<string, T>> {
         const meta = this.getMetadataOrThrow(entityType);
@@ -163,7 +181,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         }
         requireChannelId(channelId);
         const rows = await this.connection.getRepository(ctx, meta.target).find({
-            where: { [meta.entityIdProperty]: In(entityIds), channelId },
+            where: { [meta.entityIdProperty]: In(entityIds), [meta.scopeIdProperty]: channelId },
         });
         return new Map(rows.map((row: any) => [String(row[meta.entityIdProperty]), row as T]));
     }
@@ -173,7 +191,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
      * Returns the assignment rows of the given entities in every Channel they are assigned to,
      * keyed by entity id and then Channel id. Used e.g. by search indexers.
      */
-    async getAssignmentsByChannel<T extends ChannelAssignment>(
+    async getAssignmentsByChannel<T extends AnyAssignment>(
         ctx: RequestContext,
         entityType: AnyEntity,
         entityIds: ID[],
@@ -189,7 +207,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         for (const row of rows as any[]) {
             const key = String(row[meta.entityIdProperty]);
             const byChannel = result.get(key) ?? new Map<string, T>();
-            byChannel.set(String(row.channelId), row);
+            byChannel.set(String(row[meta.scopeIdProperty]), row);
             result.set(key, byChannel);
         }
         return result;
@@ -201,12 +219,12 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
      * Throws if `values` contains anything but per-channel data properties (see
      * {@link assertWritable}).
      */
-    async update<T extends ChannelAssignment>(
+    async update<T extends AnyAssignment>(
         ctx: RequestContext,
         entityType: AnyEntity,
         entityIds: ID[],
         channelIds: ID[],
-        values: Partial<Omit<T, 'channelId' | 'channel'>>,
+        values: Partial<Omit<T, AssignmentKeys>>,
     ): Promise<void> {
         const meta = this.assertWritable(entityType, values);
         if (!entityIds.length || !channelIds.length || !Object.keys(values).length) {
@@ -214,7 +232,10 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         }
         await this.connection
             .getRepository(ctx, meta.target)
-            .update({ [meta.entityIdProperty]: In(entityIds), channelId: In(channelIds) }, values);
+            .update(
+                { [meta.entityIdProperty]: In(entityIds), [meta.scopeIdProperty]: In(channelIds) },
+                values,
+            );
     }
 
     /**
@@ -258,7 +279,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         }
         const repo = this.connection.getRepository(ctx, meta.target);
         const where = (channelId: ID | ReturnType<typeof In>) =>
-            ({ [meta.entityIdProperty]: entityId, channelId }) as any;
+            ({ [meta.entityIdProperty]: entityId, [meta.scopeIdProperty]: channelId }) as any;
         const source = await repo.findOne({
             where: where(fromChannelId),
             relations: findOptionsArrayToObject(meta.dataRelations),
@@ -308,7 +329,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         const meta = this.getMetadataOrThrow(entityType);
         const repo = this.connection.getRepository(ctx, meta.target);
         const row: any = await repo.findOne({
-            where: { [meta.entityIdProperty]: entityId, channelId },
+            where: { [meta.entityIdProperty]: entityId, [meta.scopeIdProperty]: channelId },
             relations: findOptionsArrayToObject(meta.dataRelations),
         });
         if (!row) {
@@ -388,7 +409,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         } else {
             const entityId = typeof entityOrId === 'object' ? entityOrId.id : entityOrId;
             row = await this.connection.getRepository(ctx, meta.target).findOne({
-                where: { [meta.entityIdProperty]: entityId, channelId },
+                where: { [meta.entityIdProperty]: entityId, [meta.scopeIdProperty]: channelId },
                 relations: findOptionsArrayToObject(relations),
             });
         }
@@ -593,7 +614,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
             const meta = this.getMetadataOrThrow(type);
             const repo = this.connection.getRepository(ctx, meta.target);
             const row: any = await repo.findOne({
-                where: { [meta.entityIdProperty]: entity.id, channelId },
+                where: { [meta.entityIdProperty]: entity.id, [meta.scopeIdProperty]: channelId },
                 relations: findOptionsArrayToObject(meta.dataRelations),
             });
             if (!row) {
@@ -741,9 +762,10 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
             }
         }
         return {
-            target: assignment.target as Type<ChannelAssignment>,
+            target: assignment.target as Type<AnyAssignment>,
             entityType,
             entityIdProperty: `${options.entityProperty}Id`,
+            scopeIdProperty: getAssignmentScopeIdProperty(options),
             dataProperties: Array.from(dataProperties),
             dataRelations: assignment.relations.filter(r => r.embeddedMetadata).map(r => r.propertyPath),
             uniqueCustomFields: assignment.indices
@@ -759,9 +781,10 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
      * Returns the assignment row loaded onto the entity by a ListQueryBuilder list with the
      * `loadChannelAssignment` option, if it is the row of the given Channel.
      */
-    getLoadedAssignment<T extends ChannelAssignment>(entity: object, channelId: ID): T | undefined {
+    getLoadedAssignment<T extends AnyAssignment>(entity: object, channelId: ID): T | undefined {
         const loaded: T | undefined = (entity as any)[LOADED_CHANNEL_ASSIGNMENT_PROPERTY];
-        return loaded && idsAreEqual(loaded.channelId, channelId) ? loaded : undefined;
+        const loadedScopeId = loaded && ('storeId' in loaded ? loaded.storeId : loaded.channelId);
+        return loaded && idsAreEqual(loadedScopeId, channelId) ? loaded : undefined;
     }
 
     private getBatch(ctx: RequestContext, entityType: AnyEntity, channelId: ID): Batch {
@@ -836,7 +859,7 @@ function ownDataValues(value: object): unknown[] {
 }
 
 interface Batch {
-    pending: Map<string, Promise<ChannelAssignment | undefined>>;
+    pending: Map<string, Promise<AnyAssignment | undefined>>;
     queue: Array<{ id: string; resolve: (v: any) => void; reject: (e: any) => void }>;
     scheduled: boolean;
 }
@@ -849,8 +872,8 @@ interface Batch {
 export function findChannelAssignmentEntity(
     entityMetadatas: EntityMetadata[],
     entityType: unknown,
-    registry: Map<Type<any>, ChannelAssignmentEntityOptions> = getChannelAssignmentEntities(),
-): { metadata: EntityMetadata; options: ChannelAssignmentEntityOptions } | undefined {
+    registry: Map<Type<any>, RegisteredAssignmentEntityOptions> = getChannelAssignmentEntities(),
+): { metadata: EntityMetadata; options: RegisteredAssignmentEntityOptions } | undefined {
     for (const [target, options] of registry) {
         if (options.entity() !== entityType) {
             continue;
@@ -879,7 +902,7 @@ export function findChannelAssignmentEntity(
  */
 export function validateChannelAssignmentMetadata(
     entityMetadatas: EntityMetadata[],
-    registry: Map<Type<any>, ChannelAssignmentEntityOptions> = getChannelAssignmentEntities(),
+    registry: Map<Type<any>, RegisteredAssignmentEntityOptions> = getChannelAssignmentEntities(),
 ) {
     for (const metadata of entityMetadatas) {
         const relation = metadata.findRelationWithPropertyPath('channels');

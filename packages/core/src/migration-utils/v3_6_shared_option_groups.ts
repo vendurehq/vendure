@@ -7,6 +7,9 @@ import { QueryRunner } from 'typeorm';
 
 import { getDataSource } from '../connection/get-data-source';
 
+import { escTable } from './v4_0_role_assignments';
+import { findCatalogAssignmentTable } from './v4_0_stores_catalog';
+
 /**
  * @description
  * Populates the new join tables for shared, channel-aware ProductOptionGroups
@@ -53,6 +56,11 @@ export async function migrateProductOptionGroupData(queryRunner: QueryRunner): P
     }
 
     const esc = (name: string) => getDataSource(queryRunner).driver.escape(name);
+    // The v3 product_channels_channel table, or its v4 replacement keyed by Store, where each Store
+    // has the id of its Channel
+    const productAssignments = await findCatalogAssignmentTable(queryRunner, 'product');
+    const productChannels = escTable(queryRunner, productAssignments.table);
+    const productChannelId = esc(productAssignments.scopeIdColumn);
 
     // 1. Populate Product <-> ProductOptionGroup join table from existing FK
     await queryRunner.query(
@@ -68,13 +76,13 @@ export async function migrateProductOptionGroupData(queryRunner: QueryRunner): P
     // 2. Populate ProductOptionGroup channel assignments (inherit from parent product's channels)
     await queryRunner.query(
         `INSERT INTO ${esc('product_option_group_channels_channel')} (${esc('productOptionGroupId')}, ${esc('channelId')})
-         SELECT DISTINCT pog.${esc('id')}, pc.${esc('channelId')}
+         SELECT DISTINCT pog.${esc('id')}, pc.${productChannelId}
          FROM ${esc('product_option_group')} pog
-         INNER JOIN ${esc('product_channels_channel')} pc ON pc.${esc('productId')} = pog.${esc('productId')}
+         INNER JOIN ${productChannels} pc ON pc.${esc('productId')} = pog.${esc('productId')}
          WHERE pog.${esc('productId')} IS NOT NULL
          AND NOT EXISTS (
              SELECT 1 FROM ${esc('product_option_group_channels_channel')} j
-             WHERE j.${esc('productOptionGroupId')} = pog.${esc('id')} AND j.${esc('channelId')} = pc.${esc('channelId')}
+             WHERE j.${esc('productOptionGroupId')} = pog.${esc('id')} AND j.${esc('channelId')} = pc.${productChannelId}
          )`,
     );
 

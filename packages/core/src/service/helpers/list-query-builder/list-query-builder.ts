@@ -54,10 +54,12 @@ let existsSubqueryCounter = 0;
 const CHANNEL_ASSIGNMENT_ALIAS = 'lqb__channelAssignment';
 
 interface ChannelAssignmentJoin {
-    /** The channel assignment entity, e.g. `ProductChannel` */
+    /** The channel assignment entity, e.g. `ProductStore` */
     target: Type<any>;
     /** The property holding the owning entity's id, e.g. `productId` */
     ownerColumn: string;
+    /** The property holding the Channel or Store id: `channelId` or `storeId` */
+    scopeColumn: string;
     /** The per-channel properties used by the filter or sort, mapped to their property paths */
     columns: Map<string, string>;
 }
@@ -363,7 +365,7 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
             this.normalizeCustomPropertyMap(customPropertyMap, options, qb);
         }
         if (customPropertyMap && channelAssignmentJoin) {
-            // Columns of the channel assignment row (e.g. `ProductChannel.enabled`) resolve against
+            // Columns of the channel assignment row (e.g. `ProductStore.enabled`) resolve against
             // the row of the active Channel, joined below.
             for (const [property, columnPath] of channelAssignmentJoin.columns) {
                 customPropertyMap[property] = `${CHANNEL_ASSIGNMENT_ALIAS}.${columnPath}`;
@@ -807,10 +809,10 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
             });
             return;
         }
-        const { target, ownerColumn, columns } = channelAssignmentJoin;
+        const { target, ownerColumn, scopeColumn, columns } = channelAssignmentJoin;
         const condition =
             `${CHANNEL_ASSIGNMENT_ALIAS}.${ownerColumn} = ${qb.alias}.id ` +
-            `AND ${CHANNEL_ASSIGNMENT_ALIAS}.channelId = :channelId`;
+            `AND ${CHANNEL_ASSIGNMENT_ALIAS}.${scopeColumn} = :channelId`;
         if (loadChannelAssignment) {
             qb.innerJoinAndMapOne(
                 `${qb.alias}.${LOADED_CHANNEL_ASSIGNMENT_PROPERTY}`,
@@ -841,10 +843,10 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         channelAssignmentJoin: ChannelAssignmentJoin,
         sortParams: Record<string, unknown>,
     ) {
-        const { target, ownerColumn, columns } = channelAssignmentJoin;
+        const { target, ownerColumn, scopeColumn, columns } = channelAssignmentJoin;
         const condition =
             `${CHANNEL_ASSIGNMENT_ALIAS}.${ownerColumn} = ${qb.alias}.id ` +
-            `AND ${CHANNEL_ASSIGNMENT_ALIAS}.channelId = :assignmentChannelId`;
+            `AND ${CHANNEL_ASSIGNMENT_ALIAS}.${scopeColumn} = :assignmentChannelId`;
         // Selected only when sorting on one of its columns, as in joinChannel()
         const sortsOnAssignment = Array.from(columns.keys()).some(property => sortParams[property]);
         if (sortsOnAssignment) {
@@ -862,7 +864,7 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
      * Channel, it is joined on the assignment row of that Channel (see `joinChannel()`), and a filter
      * or sort on such a column is resolved against that row. A column is exposed under its own name,
      * or as `<name>InChannel` if the entity itself has a column of that name (e.g.
-     * `ProductChannel.enabled` → `enabledInChannel`, since `Product.enabled` is the global value).
+     * `ProductStore.enabled` → `enabledInChannel`, since `Product.enabled` is the global value).
      *
      * Returns `undefined` if the entity has no channel assignment entity. `columns` maps the
      * per-channel properties used by the filter or sort to their property paths.
@@ -914,7 +916,12 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
                 columns.set(relationName, column.propertyPath);
             }
         }
-        return { target: assignment.target, ownerColumn: assignment.entityIdProperty, columns };
+        return {
+            target: assignment.target,
+            ownerColumn: assignment.entityIdProperty,
+            scopeColumn: assignment.scopeIdProperty,
+            columns,
+        };
     }
 
     /**

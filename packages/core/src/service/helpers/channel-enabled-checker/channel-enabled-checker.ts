@@ -4,7 +4,7 @@ import { ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
 import {
-    ProductChannel,
+    ProductStore,
     ProductVariantChannel,
 } from '../../../entity/channel-assignment/channel-assignment.entities';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
@@ -24,7 +24,7 @@ export type ChannelEnabledEntityType = Type<Product> | Type<ProductVariant>;
 /**
  * @description
  * Decides whether a {@link Product} or {@link ProductVariant} is available in a Channel, from its
- * global `enabled` value and its `enabled` value in that Channel (`ProductChannel.enabled` /
+ * global `enabled` value and its `enabled` value in that Channel (`ProductStore.enabled` /
  * `ProductVariantChannel.enabled`, exposed in the Admin API as `enabledInChannel`).
  *
  * The global value is a master switch: the entity is available in a Channel only if it is enabled
@@ -47,7 +47,7 @@ export function isEnabledInChannel(enabled: boolean, enabledInChannel: boolean |
  * The {@link ListQueryBuilder} filter which restricts a Product list to Products available in the
  * Channel the list is scoped to (see {@link isEnabledInChannel}). The list must be scoped to a
  * Channel (the `channelId` option of `ListQueryBuilder.build()`, as `ProductService.findAll()`
- * does): the ListQueryBuilder then resolves `enabledInChannel` against the `ProductChannel` row
+ * does): the ListQueryBuilder then resolves `enabledInChannel` against the `ProductStore` row
  * of that Channel. It is named `enabledInChannel` rather than `enabled` because `Product.enabled`
  * is the global value.
  *
@@ -77,7 +77,7 @@ export function enabledInChannelFilter(): EnabledInChannelFilter {
  * @description
  * Checks and sets whether Products and ProductVariants are available in a Channel. A Product or
  * ProductVariant is available in a Channel only if it is enabled globally (`enabled`) *and*
- * enabled in that Channel (the `enabled` column of its {@link ProductChannel} /
+ * enabled in that Channel (the `enabled` column of its {@link ProductStore} /
  * {@link ProductVariantChannel} row, `enabledInChannel` in the Admin API). See
  * {@link isEnabledInChannel}.
  *
@@ -123,7 +123,7 @@ export class ChannelEnabledChecker {
             return false;
         }
         const assignment = await this.channelAssignmentService.getAssignment<
-            ProductChannel | ProductVariantChannel
+            ProductStore | ProductVariantChannel
         >(ctx, entityType, entity);
         return isEnabledInChannel(entity.enabled, assignment?.enabled);
     }
@@ -141,14 +141,15 @@ export class ChannelEnabledChecker {
         entityType: ChannelEnabledEntityType,
         alias: string = qb.alias,
     ): void {
-        const { target, entityIdProperty } = this.channelAssignmentService.getMetadataOrThrow(entityType);
+        const { target, entityIdProperty, scopeIdProperty } =
+            this.channelAssignmentService.getMetadataOrThrow(entityType);
         const rowAlias = `${alias}__enabledInChannel`;
         const channelIdParam = `${rowAlias}ChannelId`;
         const enabledParam = `${rowAlias}Enabled`;
         qb.innerJoin(
             target,
             rowAlias,
-            `${rowAlias}.${entityIdProperty} = ${alias}.id AND ${rowAlias}.channelId = :${channelIdParam}`,
+            `${rowAlias}.${entityIdProperty} = ${alias}.id AND ${rowAlias}.${scopeIdProperty} = :${channelIdParam}`,
             // TODO(v4-channels P1-3): the enabled row of ProductVariantChannel becomes a Listing status per Store; join the Listing of ctx.storeId.
             { [channelIdParam]: ctx.channelId },
         ).andWhere(`(${alias}.enabled = :${enabledParam} AND ${rowAlias}.enabled = :${enabledParam})`, {
@@ -173,7 +174,7 @@ export class ChannelEnabledChecker {
         if (input.enabledInChannel == null) {
             return;
         }
-        await this.channelAssignmentService.update<ProductChannel | ProductVariantChannel>(
+        await this.channelAssignmentService.update<ProductStore | ProductVariantChannel>(
             ctx,
             entityType,
             Array.isArray(entityIds) ? entityIds : [entityIds],
