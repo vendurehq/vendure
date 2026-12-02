@@ -63,14 +63,14 @@ describe('distributeOrderDiscount()', () => {
         data: {},
     });
 
-    function netLine(proratedLinePrice: number, taxRate = 20) {
+    function netLine(proratedLinePrice: number) {
         return new OrderLine({
             quantity: 1,
             listPrice: proratedLinePrice,
             listPriceIncludesTax: false,
             proratedLinePrice,
-            proratedLinePriceWithTax: Math.round(proratedLinePrice * (1 + taxRate / 100)),
-            taxLines: [{ description: 'VAT', taxRate }],
+            proratedLinePriceWithTax: Math.round(proratedLinePrice * 1.2),
+            taxLines: [{ description: 'VAT', taxRate: 20 }],
             adjustments: [],
         });
     }
@@ -80,6 +80,7 @@ describe('distributeOrderDiscount()', () => {
         weights: number[],
         amount: number,
         pricesIncludeTax = false,
+        convertEveryPromotionAmount = true,
     ) {
         const reported: number[] = [];
         const deps = {
@@ -90,7 +91,7 @@ describe('distributeOrderDiscount()', () => {
                     },
                 },
             } as unknown as ConfigService,
-            convertEveryPromotionAmount: true,
+            convertEveryPromotionAmount,
             onOrderLevelDiscount: (_: string, placed: number) => reported.push(placed),
         } as unknown as OrderPricingStepDeps;
         const ctx = { channel: { pricesIncludeTax } } as RequestContext;
@@ -138,6 +139,76 @@ describe('distributeOrderDiscount()', () => {
         const { shares, reported } = await distribute([netLine(1000), cancelled], [1, 1], -400);
         expect(shares).toEqual([-200, 0]);
         expect(reported).toEqual([-200]);
+    });
+
+    function partlyCancelledLine(proratedLinePrice: number) {
+        const line = netLine(proratedLinePrice);
+        line.orderPlacedQuantity = 2;
+        return line;
+    }
+
+    it('gives a line with cancelled units its share when it can take it', async () => {
+        const { shares, reported } = await distribute(
+            [partlyCancelledLine(1000), netLine(3000)],
+            [2000, 3000],
+            -1000,
+        );
+        expect(shares).toEqual([-400, -600]);
+        expect(reported).toEqual([-1000]);
+    });
+
+    it('caps a line with cancelled units at its prorated price, and keeps the rest with those units', async () => {
+        // The first line is asked for 1400 (its two placed units) but can take only 1000: its
+        // remaining unit takes up to its price, and 400 stays with the cancelled unit
+        const { shares, reported } = await distribute(
+            [partlyCancelledLine(1000), netLine(3000)],
+            [2000, 3000],
+            -3500,
+        );
+        expect(shares).toEqual([-1000, -2100]);
+        expect(reported).toEqual([-3100]);
+    });
+
+    it('fills lines in different rounds', async () => {
+        // Round 1: 300/300/600, the first line takes 100. Round 2: 67/133 of the 200 left, the
+        // second line takes 350. Round 3: the last 17 go to the third line.
+        const { shares, reported } = await distribute(
+            [netLine(100), netLine(350), netLine(2000)],
+            [1, 1, 2],
+            -1200,
+        );
+        expect(shares).toEqual([-100, -350, -750]);
+        expect(reported).toEqual([-1200]);
+    });
+
+    it('splits odd cents over three lines so that the shares add up', async () => {
+        const { shares, reported } = await distribute(
+            [netLine(1000), netLine(1000), netLine(1000)],
+            [1, 1, 1],
+            -100,
+        );
+        expect(shares).toEqual([-33, -33, -34]);
+        expect(reported).toEqual([-100]);
+    });
+
+    it('splits a positive amount by the weights, with no cap', async () => {
+        const { shares, reported } = await distribute([netLine(100), netLine(100)], [3, 1], 400);
+        expect(shares).toEqual([300, 100]);
+        expect(reported).toEqual([400]);
+    });
+
+    it('keeps the amount of an unquoted line as the action returned it without convertEveryPromotionAmount', async () => {
+        // -1800 gross: 1620 / 180. The first line takes 1000 and the second the remaining 800,
+        // both unconverted.
+        const { shares, reported } = await distribute(
+            [netLine(1000), netLine(1000)],
+            [9, 1],
+            -1800,
+            true,
+            false,
+        );
+        expect(shares).toEqual([-1000, -800]);
+        expect(reported).toEqual([-1800]);
     });
 
     it('gives nothing to a line that weighs 0', async () => {

@@ -32,8 +32,9 @@ export interface OrderPricingStepDeps {
     recalculateTotals: (order: Order) => void;
     /**
      * Called with each order-level discount once it is shared over the lines: the sum of the
-     * shares, each in the price basis of its line. When every line is priced in the Channel's
-     * basis, that is the amount the promotion returned. The snapshot checks the shares against it.
+     * shares placed, each in the price basis of its line. It is less than the amount the promotion
+     * returned when the lines can't take the whole discount, or when a line with cancelled units
+     * keeps part of its share with them. The snapshot checks the stored shares against it.
      */
     onOrderLevelDiscount?: (adjustmentSource: string, amount: number) => void;
     /**
@@ -172,9 +173,10 @@ export async function applyOrderPromotions(
  *
  * A line takes no more discount than its prorated price. What a line can't take goes to the
  * other lines by their weights, until the whole discount is placed or no line with a weight can
- * take more. A line with fewer units than were placed keeps the part it can't take with its
- * cancelled units, so a strategy that weights lines by their placed quantity keeps the shares
- * of the other lines stable. The sum of the shares placed is reported to `onOrderLevelDiscount`.
+ * take more. A line with fewer units than were placed also takes at most its prorated price, and
+ * keeps the rest of its share with its cancelled units, so a strategy that weights lines by their
+ * placed quantity keeps the shares of the other lines stable. A positive amount is split by the
+ * weights with no cap. The sum of the shares placed is reported to `onOrderLevelDiscount`.
  */
 export async function distributeOrderDiscount(
     deps: OrderPricingStepDeps,
@@ -218,6 +220,12 @@ function shareOrderDiscount(
     amount: number,
     includesTax: boolean,
 ): number[] {
+    if (0 <= amount) {
+        // A positive amount raises the line prices, so no line runs out of room.
+        return prorate(weights, amount).map((share, i) =>
+            adjustmentAmount(deps, lines[i], share, includesTax),
+        );
+    }
     // A discount is negative, so each line's room is its prorated price as a negative amount.
     const room = lines.map(line =>
         Math.min(0, -(line.listPriceIncludesTax ? line.proratedLinePriceWithTax : line.proratedLinePrice)),
@@ -245,7 +253,7 @@ function shareOrderDiscount(
             if (inLineBasis <= room[i]) {
                 // The line takes only its prorated price; the rest of its share goes to the others.
                 // On a line with fewer units than were placed, the rest belongs to the cancelled
-                // units, so it stays with them (OSS-1820 stores it on the CancellationLine).
+                // units, so it stays with them (OSS-1820 will store it on the CancellationLine).
                 shares[i] = room[i];
                 placedInChannelBasis[i] = hasCancelledUnits(lines[i])
                     ? inChannelBasis
@@ -265,7 +273,11 @@ function shareOrderDiscount(
     return shares;
 }
 
-function hasCancelledUnits(line: OrderLine): boolean {
+/**
+ * Whether the line has fewer units than were placed. The order discount step keeps such a line's
+ * cut-off share with its cancelled units, and the snapshot check I6 skips the discounts it shares.
+ */
+export function hasCancelledUnits(line: Pick<OrderLine, 'orderPlacedQuantity' | 'quantity'>): boolean {
     return (line.orderPlacedQuantity ?? 0) > line.quantity;
 }
 

@@ -20,6 +20,7 @@ import {
     storeOrderPriceSnapshot,
     validateOrderPriceSnapshot,
 } from './order-price-snapshot';
+import { hasCancelledUnits } from './order-pricing-steps';
 import { createPricingWorkingCopy } from './order-pricing-working-copy';
 
 /**
@@ -115,9 +116,7 @@ export class OrderPricingRunner {
         });
         const lines = workingCopy.lines ?? [];
         const snapshot = assembleOrderPriceSnapshot(result, {
-            reducedLineIds: lines
-                .filter(line => (line.orderPlacedQuantity ?? 0) > line.quantity)
-                .map(line => line.id),
+            reducedLineIds: lines.filter(line => hasCancelledUnits(line)).map(line => line.id),
             grossPricedLineIds: lines.filter(line => line.listPriceIncludesTax).map(line => line.id),
         });
         const violations = validateOrderPriceSnapshot(snapshot);

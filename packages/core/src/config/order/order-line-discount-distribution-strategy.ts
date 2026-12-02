@@ -6,8 +6,17 @@ import { Order } from '../../entity/order/order.entity';
 /**
  * @description
  * Determines the weight used to distribute (prorate) an order-level promotion discount across the
- * {@link OrderLine}s of an {@link Order}. The weights returned for all lines are fed into the
- * `prorate()` helper, which splits the total order-level discount amount proportionally.
+ * {@link OrderLine}s of an {@link Order}. The discount is split in proportion to the weights, and
+ * the shares add up to the whole discount.
+ *
+ * A line takes no more discount than its prorated price. When a line's share would be larger, the
+ * line takes its prorated price, and the rest goes to the other lines in proportion to their
+ * weights, until the whole discount is placed or no line can take more. A line with a weight of 0
+ * takes none of the discount, unless every line weighs 0: then the lines share it equally.
+ *
+ * A line with fewer units than were placed (some were cancelled) also takes at most its prorated
+ * price, but the rest of its share is not given to the other lines: it belongs to the cancelled
+ * units. A positive order-level amount is split by the weights with no limit.
  *
  * This makes it possible to control what happens to the distribution when a line is canceled or
  * refunded. The default strategy gives a fully-canceled line (quantity 0) a weight of 0, so its
