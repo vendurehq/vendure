@@ -2069,6 +2069,9 @@ describe('Order modification', () => {
                 .update({ shippingLineId: () => 'NULL' })
                 .whereInIds(order.lines.map(l => l.id))
                 .execute();
+            // The stored prices with the discount, which applies to the gross listPrice
+            const shippingWithTax = order.shippingWithTax - IMPORTED_SHIPPING_DISCOUNT;
+            const shipping = Math.round((order.shipping * shippingWithTax) / order.shippingWithTax);
             for (const shippingLine of order.shippingLines) {
                 await connection.getRepository(ShippingLine).update(shippingLine.id, {
                     shippingMethodId: null,
@@ -2080,13 +2083,15 @@ describe('Order modification', () => {
                             amount: -IMPORTED_SHIPPING_DISCOUNT,
                         },
                     ],
+                    discountedPrice: shipping,
+                    discountedPriceWithTax: shippingWithTax,
                 });
             }
-            // The stored shipping totals with the discount, which applies to the gross listPrice
-            const shippingWithTax = order.shippingWithTax - IMPORTED_SHIPPING_DISCOUNT;
             await connection.getRepository(Order).update(order.id, {
-                shipping: Math.round((order.shipping * shippingWithTax) / order.shippingWithTax),
+                shipping,
                 shippingWithTax,
+                total: order.total - (order.shipping - shipping),
+                totalWithTax: order.totalWithTax - IMPORTED_SHIPPING_DISCOUNT,
             });
             ({ order: before } = await adminClient.query(orderShippingDocument, { id: importedOrderId }));
         });
