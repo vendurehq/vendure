@@ -84,7 +84,7 @@ export class ProductPriceApplicator {
         if (!channelPrice && throwIfNoPriceFound) {
             throw new InternalServerError('error.no-price-found-for-channel', {
                 variantId: variant.id,
-                // TODO(v4-channels P2-4): the Channel code labels a missing ProductVariantPrice; name the Store (ctx.store?.code) once prices come from price lists.
+                // TODO(v4-channels P2-4): the Channel code labels a missing ProductVariantPrice; name the Store (ctx.store.code) once prices come from price lists.
                 channel: ctx.channel.code,
             });
         }
@@ -92,10 +92,10 @@ export class ProductPriceApplicator {
         const zones = await this.requestCache.get(ctx, CacheKey.AllZones, () =>
             this.zoneService.getAllWithMembers(ctx),
         );
+        // TODO(v4-channels P3-3): TaxZoneStrategy.determineTaxZone(ctx, zones, channel, order) takes a Channel; pass ctx.market once it takes a Market.
         const activeTaxZone = await this.requestCache.get(
             ctx,
             CacheKey.ActiveTaxZone_PPA(ctx.marketId, order?.id),
-            // TODO(v4-channels P3-1): TaxZoneStrategy.determineTaxZone(ctx, zones, channel, order) takes a Channel; pass ctx.market once it takes a Market.
             () => taxZoneStrategy.determineTaxZone(ctx, zones, ctx.channel, order),
         );
         if (!activeTaxZone) {
@@ -105,7 +105,7 @@ export class ProductPriceApplicator {
         const countryCode = await resolveTaxCountryCode(
             taxZoneStrategy,
             ctx,
-            // TODO(v4-channels P3-1): resolveTaxCountryCode(strategy, ctx, channel, zone, order) takes a Channel; pass ctx.market once it takes a Market.
+            // TODO(v4-channels P3-3): resolveTaxCountryCode(strategy, ctx, channel, zone, order) takes a Channel; pass ctx.market once it takes a Market.
             ctx.channel,
             activeTaxZone,
             order,

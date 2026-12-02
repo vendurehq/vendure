@@ -120,7 +120,7 @@ export async function applyOrderItemPromotions(
                 if (adjustment) {
                     line.addAdjustment({
                         ...adjustment,
-                        // TODO(v4-channels P3-1): adjustmentAmount(..., pricesIncludeTax) takes the Channel value; the order's Market replaces it.
+                        // TODO(v4-channels P3-2): adjustmentAmount(..., pricesIncludeTax) takes the Channel value; the order's Market replaces it.
                         amount: adjustmentAmount(deps, line, adjustment.amount, ctx.channel.pricesIncludeTax),
                     });
                     deps.recalculateTotals(order);

@@ -686,7 +686,7 @@ export class OrderService implements OnApplicationBootstrap {
             return order;
         }
 
-        // TODO(v4-channels P3-4): re-reads the Channel by its token; the token moves to SalesChannel, so read ctx.salesChannel or the Store and Market ids.
+        // TODO(v4-channels P3-2): re-reads the Channel by its token for its currencies; check the currency against the order's Market instead.
         const channel = await this.channelService.getChannelFromToken(ctx.channel.token);
         if (!channel.availableCurrencyCodes.includes(currencyCode)) {
             throw new UserInputError('error.currency-not-available', { currencyCode });
@@ -694,6 +694,7 @@ export class OrderService implements OnApplicationBootstrap {
 
         const previousCurrencyCode = order.currencyCode;
 
+        // TODO(v4-channels P3-2): sets the private _currencyCode on a copy by hand; price the order in its own Market and currency instead.
         const newCurrencyCtx = ctx.copy();
         (newCurrencyCtx as any)._currencyCode = currencyCode;
 
@@ -1132,7 +1133,7 @@ export class OrderService implements OnApplicationBootstrap {
             new Surcharge({
                 taxLines: [],
                 sku: '',
-                // TODO(v4-channels P3-1): the Surcharge keeps the Channel's pricesIncludeTax so the order never mixes Market and Channel.
+                // TODO(v4-channels P3-2): the Surcharge keeps the Channel's pricesIncludeTax so the order never mixes Market and Channel.
                 listPriceIncludesTax: ctx.channel.pricesIncludeTax,
                 order,
                 ...surchargeInput,
@@ -1257,8 +1258,9 @@ export class OrderService implements OnApplicationBootstrap {
         // Since a changed ShippingAddress could alter the activeTaxZone,
         // we will remove any cached activeTaxZone, so it can be re-calculated
         // as needed.
-        this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx.marketId, order.id), undefined);
-        this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx.marketId, order.id), undefined);
+        // TODO(v4-channels P3-2): the tax Zone cache keys keep the Channel id; key them by the order's Market, as the ProductPriceApplicator key is.
+        this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx.channelId, order.id), undefined);
+        this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx.channelId, order.id), undefined);
         return this.applyPriceAdjustments(ctx, order, order.lines);
     }
 
@@ -1281,8 +1283,9 @@ export class OrderService implements OnApplicationBootstrap {
         // Since a changed BillingAddress could alter the activeTaxZone,
         // we will remove any cached activeTaxZone, so it can be re-calculated
         // as needed.
-        this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx.marketId, order.id), undefined);
-        this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx.marketId, order.id), undefined);
+        // TODO(v4-channels P3-2): the tax Zone cache keys keep the Channel id; key them by the order's Market, as the ProductPriceApplicator key is.
+        this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx.channelId, order.id), undefined);
+        this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx.channelId, order.id), undefined);
         return this.applyPriceAdjustments(ctx, order, order.lines);
     }
 
@@ -1305,8 +1308,9 @@ export class OrderService implements OnApplicationBootstrap {
         // Since a changed ShippingAddress could alter the activeTaxZone,
         // we will remove any cached activeTaxZone, so it can be re-calculated
         // as needed.
-        this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx.marketId, order.id), undefined);
-        this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx.marketId, order.id), undefined);
+        // TODO(v4-channels P3-2): the tax Zone cache keys keep the Channel id; key them by the order's Market, as the ProductPriceApplicator key is.
+        this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx.channelId, order.id), undefined);
+        this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx.channelId, order.id), undefined);
         return this.applyPriceAdjustments(ctx, order, order.lines);
     }
 
@@ -1329,8 +1333,9 @@ export class OrderService implements OnApplicationBootstrap {
         // Since a changed BillingAddress could alter the activeTaxZone,
         // we will remove any cached activeTaxZone, so it can be re-calculated
         // as needed.
-        this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx.marketId, order.id), undefined);
-        this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx.marketId, order.id), undefined);
+        // TODO(v4-channels P3-2): the tax Zone cache keys keep the Channel id; key them by the order's Market, as the ProductPriceApplicator key is.
+        this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx.channelId, order.id), undefined);
+        this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx.channelId, order.id), undefined);
         return this.applyPriceAdjustments(ctx, order, order.lines);
     }
 
@@ -2365,7 +2370,7 @@ export class OrderService implements OnApplicationBootstrap {
      * channel default language, then English, then whichever entry the strategy defined first.
      */
     private localizeDescription(ctx: RequestContext, description: LocalizedStringArray): string {
-        // TODO(v4-channels P5-6): localizes a description and also runs in a global context; use ctx.isGlobal ? DEFAULT_LANGUAGE_CODE : ctx.store?.defaultLanguageCode.
+        // TODO(v4-channels P5-6): localizes a description and also runs in a global context; use ctx.isGlobal ? DEFAULT_LANGUAGE_CODE : ctx.store.defaultLanguageCode.
         const preference = [ctx.languageCode, ctx.channel.defaultLanguageCode, DEFAULT_LANGUAGE_CODE];
         for (const languageCode of preference) {
             const match = description.find(x => x.languageCode === languageCode);
@@ -2688,8 +2693,9 @@ export class OrderService implements OnApplicationBootstrap {
             return order;
         }
         // The tax Zone can depend on the Customer, as for a B2B reverse charge
-        this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx.marketId, order.id), undefined);
-        this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx.marketId, order.id), undefined);
+        // TODO(v4-channels P3-2): the tax Zone cache keys keep the Channel id; key them by the order's Market, as the ProductPriceApplicator key is.
+        this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx.channelId, order.id), undefined);
+        this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx.channelId, order.id), undefined);
         return this.applyPriceAdjustments(ctx, fullOrder, fullOrder.lines);
     }
 
