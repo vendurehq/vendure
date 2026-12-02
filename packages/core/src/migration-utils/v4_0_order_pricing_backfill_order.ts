@@ -216,6 +216,12 @@ export interface V4OrderBackfill {
      * discount: the value may be short of what was paid by the rounding, and is never more.
      */
     estimatedCancellations: number;
+    /**
+     * The lines whose item promotions the backfill rescaled as the v3.8 migration would have, on a
+     * database it didn't run on, from an amount that more than one amount fits. The lowest is
+     * taken, so the line's promotion may be larger than v3 applied by the rounding.
+     */
+    estimatedMigrationLines: number;
     imported: boolean;
     /**
      * The shipping line to create for an imported Order that has none, from its stored `shipping`
@@ -461,7 +467,7 @@ interface Rescale {
 }
 
 /** An item promotion amount after a rescale, with v3's own expressions. */
-function rescaled(amount: number, rescale: Rescale): number {
+function applyRescale(amount: number, rescale: Rescale): number {
     const factor = rescale.to / rescale.from;
     return rescale.migration ? Math.round(amount * factor) : roundMoney(amount * factor);
 }
@@ -477,7 +483,7 @@ function amountBeforeRescale(amount: number, rescale: Rescale): { amount: number
     const highest = Math.ceil(((amount + 0.5) * from) / to) + 1;
     const candidates: number[] = [];
     for (let candidate = lowest; candidate <= highest; candidate++) {
-        if (rescaled(candidate, rescale) === amount) {
+        if (applyRescale(candidate, rescale) === amount) {
             candidates.push(candidate);
         }
     }
@@ -510,19 +516,37 @@ function cancellationSteps(row: V3OrderLineRow, rows: V3CancellationLineRow[]): 
 
 /**
  * The rescales of a line's item promotions over its cancellations after its last modification,
- * oldest first: the quantity before each step, the v3.8 migration's rescale if it ran just
- * before a step, the rescale at each step, and the migration's rescale if it ran after them all.
- * The migration's basis is the one it worked out: the placed quantity, or for a modified Order
- * the quantity after its last modification.
+ * oldest first. Each array has an entry for each step.
  */
+interface PromotionRescales {
+    /** The quantity before each step, and the quantity after the last. */
+    quantities: number[];
+    /** The v3.8 migration's rescale, if it ran just before the step. */
+    migrationBefore: Array<Rescale | undefined>;
+    /** The rescale at the step, if v3.8 or later made it and units are left. */
+    rescaleAt: Array<Rescale | undefined>;
+    /** The migration's rescale, if it ran after every step. */
+    migrationAtEnd?: Rescale;
+    /** Whether a step was made before v3.8. */
+    unrescaled: boolean;
+}
+
+/**
+ * The basis the v3.8 migration rescaled from: the one it was given, else the placed quantity, or
+ * for a modified Order the quantity after its last modification.
+ */
+function v38MigrationBasis(row: V3OrderLineRow, startQuantity: number, modified: boolean): number {
+    return row.v38MigrationBasis ?? (modified ? startQuantity : row.orderPlacedQuantity);
+}
+
 function promotionRescales(
     row: V3OrderLineRow,
     steps: CancellationStep[],
     modified: boolean,
     migrationRan: boolean,
-) {
+): PromotionRescales {
     const startQuantity = row.quantity + sumOf(steps.map(s => s.quantity));
-    const migrationBasis = row.v38MigrationBasis ?? (modified ? startQuantity : row.orderPlacedQuantity);
+    const migrationBasis = v38MigrationBasis(row, startQuantity, modified);
     const migration = (quantity: number): Rescale | undefined =>
         migrationRan && quantity > 0 && quantity < row.orderPlacedQuantity && migrationBasis !== quantity
             ? { to: quantity, from: migrationBasis, migration: true }
@@ -556,32 +580,35 @@ function withV38Migration(
     row: V3OrderLineRow,
     rows: V3CancellationLineRow[],
     modified: boolean,
-): V3OrderLineRow {
+): { row: V3OrderLineRow; estimated: boolean } {
     const steps = cancellationSteps(row, rows).filter(s => !s.beforeModification);
     const without = promotionRescales(row, steps, modified, false);
     if (!without.unrescaled) {
-        return row;
+        return { row, estimated: false };
     }
+    let estimated = false;
     const withMigration = promotionRescales(row, steps, modified, true);
     const migrate = (amount: number) => {
         let value = amount;
         for (let i = steps.length - 1; i >= 0; i--) {
             const rescale = without.rescaleAt[i];
-            value = rescale ? amountBeforeRescale(value, rescale).amount : value;
+            if (rescale) {
+                const undone = amountBeforeRescale(value, rescale);
+                estimated = estimated || !undone.known;
+                value = undone.amount;
+            }
         }
         steps.forEach((_, i) => {
             for (const rescale of [withMigration.migrationBefore[i], withMigration.rescaleAt[i]]) {
-                value = rescale ? rescaled(value, rescale) : value;
+                value = rescale ? applyRescale(value, rescale) : value;
             }
         });
-        return withMigration.migrationAtEnd ? rescaled(value, withMigration.migrationAtEnd) : value;
+        return withMigration.migrationAtEnd ? applyRescale(value, withMigration.migrationAtEnd) : value;
     };
-    return {
-        ...row,
-        adjustments: (row.adjustments ?? []).map(a =>
-            a.type === AdjustmentType.PROMOTION ? { ...a, amount: migrate(a.amount) } : a,
-        ),
-    };
+    const adjustments = (row.adjustments ?? []).map(a =>
+        a.type === AdjustmentType.PROMOTION ? { ...a, amount: migrate(a.amount) } : a,
+    );
+    return { row: { ...row, adjustments }, estimated };
 }
 
 /**
@@ -592,8 +619,7 @@ function withV38Migration(
  * - v3.8 and later rescaled them to the new quantity at each cancellation, except to 0
  * - before v3.8 they stayed as they were, until the v3.8 migration, if it ran, rescaled a partly
  *   cancelled line (above 0, below its placed quantity) to its quantity at the time, from the
- *   basis it worked out: the placed quantity, or for a modified Order the quantity after its last
- *   modification
+ *   basis of {@link v38MigrationBasis}
  *
  * `estimated` says, for each step and for the line before them, whether a rescale had to be
  * undone that more than one amount fits.
@@ -849,9 +875,12 @@ export function backfillV3Order(rows: V3OrderRows): V4OrderBackfill {
     const { imported } = rows;
     const cancellationLinesOf = (row: V3OrderLineRow) =>
         rows.cancellationLines.filter(c => String(c.orderLineId) === String(row.id));
-    const lines = rows.v38MigrationRan
-        ? rows.lines
-        : rows.lines.map(row => withV38Migration(row, cancellationLinesOf(row), rows.modified));
+    const migrated = rows.lines.map(row =>
+        rows.v38MigrationRan
+            ? { row, estimated: false }
+            : withV38Migration(row, cancellationLinesOf(row), rows.modified),
+    );
+    const lines = migrated.map(m => m.row);
     const priced = lines.map(v3OrderLinePrice);
     const shippingLines = rows.shippingLines.map(v3ShippingLinePrice);
     const createdShippingLine =
@@ -894,6 +923,7 @@ export function backfillV3Order(rows: V3OrderRows): V4OrderBackfill {
         clampedCancellations: sumOf(cancellations.map(c => c.clamped)),
         unvaluedCancellations: sumOf(cancellations.map(c => c.unvalued)),
         estimatedCancellations: sumOf(cancellations.map(c => c.estimated)),
+        estimatedMigrationLines: migrated.filter(m => m.estimated).length,
         imported,
         importedShippingLine: createdShippingLine,
         difference,
