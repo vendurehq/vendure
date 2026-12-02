@@ -261,20 +261,26 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
                 continue;
             }
             // A shipping line with no ShippingMethod keeps its stored price
-            if (shippingLine.shippingMethodId == null || !shippingLine.shippingMethod) {
+            if (shippingLine.shippingMethodId == null) {
                 continue;
             }
-            if (!(await shippingLine.shippingMethod.test(ctx, order))) {
+            const shippingMethod = shippingLine.shippingMethod;
+            if (!shippingMethod) {
+                throw new InternalServerError(
+                    `ShippingLine ${String(shippingLine.id)} was priced without its ShippingMethod relation`,
+                );
+            }
+            if (!(await shippingMethod.test(ctx, order))) {
                 problems.push({
                     shippingLineId: shippingLine.id,
                     message: 'The chosen ShippingMethod is not eligible for the Order',
                 });
                 continue;
             }
-            const quotes = await shippingLine.shippingMethod.applyQuotes(ctx, order);
+            const quotes = await shippingMethod.applyQuotes(ctx, order);
             const result = findShippingOption(quotes, shippingLine.shippingOptionCode);
             if (result) {
-                setShippingLineOption(shippingLine, shippingLine.shippingMethod, result);
+                setShippingLineOption(shippingLine, shippingMethod, result);
             } else {
                 problems.push({
                     shippingLineId: shippingLine.id,
