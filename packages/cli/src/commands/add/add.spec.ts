@@ -5,7 +5,6 @@ import { runCoreCommand } from '../../command-host/run-core-command.js';
 
 import { addCommand, commandForFlags } from './add.js';
 import { addCommandDef } from './command.js';
-import { addPlatform } from './platform/add-platform.js';
 
 vi.mock('@clack/prompts', () => ({
     cancel: vi.fn(),
@@ -23,10 +22,6 @@ vi.mock('../../utilities/utils.js', () => ({
 
 vi.mock('../../command-host/run-core-command.js', () => ({
     runCoreCommand: vi.fn(() => Promise.resolve({ exitCode: 0, envelope: { status: 'ok' } })),
-}));
-
-vi.mock('./platform/add-platform.js', () => ({
-    addPlatform: vi.fn(() => Promise.resolve({ project: undefined, modifiedSourceFiles: [] })),
 }));
 
 describe('commandForFlags()', () => {
@@ -101,21 +96,13 @@ describe('addCommand()', () => {
         expect(select).not.toHaveBeenCalled();
     });
 
-    it('runs the Platform flow for --platform', async () => {
-        await expect(addCommand({ platform: true })).resolves.toBe(0);
-
-        expect(addPlatform).toHaveBeenCalled();
-        expect(runCoreCommand).not.toHaveBeenCalled();
-    });
-
-    it('offers the Platform entry first, then the subcommands', async () => {
-        vi.mocked(select).mockResolvedValueOnce('add-platform');
+    it('offers only the subcommands, the plugin first', async () => {
+        vi.mocked(select).mockResolvedValueOnce('add-codegen');
 
         await addCommand({});
 
         const { options } = vi.mocked(select).mock.calls[0][0];
         expect(options.map(option => option.value)).toEqual([
-            'add-platform',
             'add-plugin',
             'add-entity',
             'add-service',
