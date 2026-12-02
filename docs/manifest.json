@@ -4134,17 +4134,20 @@
                 {
                   "title": "Layouts",
                   "slug": "layouts",
-                  "file": "docs/reference/core-plugins/v4-upgrade-plugin/layouts.mdx"
+                  "file": "docs/reference/core-plugins/v4-upgrade-plugin/layouts.mdx",
+                  "lastModified": "2026-12-02T09:38:28+01:00"
                 },
                 {
                   "title": "V4UpgradePluginOptions",
                   "slug": "v4upgrade-plugin-options",
-                  "file": "docs/reference/core-plugins/v4-upgrade-plugin/v4upgrade-plugin-options.mdx"
+                  "file": "docs/reference/core-plugins/v4-upgrade-plugin/v4upgrade-plugin-options.mdx",
+                  "lastModified": "2026-12-02T09:38:28+01:00"
                 }
-              ]
+              ],
+              "lastModified": "2026-12-02T09:38:28+01:00"
             }
           ],
-          "lastModified": "2026-12-01T21:57:22Z"
+          "lastModified": "2026-12-02T09:38:28+01:00"
         },
         {
           "title": "MCP SDK",
