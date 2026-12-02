@@ -259,7 +259,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                     },
                 ],
             });
-            globalVariantId = createProductVariants[0]!.id;
+            globalVariantId = createProductVariants[0].id;
             await adminClient.query(assignProductToChannelDocument, {
                 input: { channelId: SECOND_STORE_ID, productIds: [globalProductId] },
             });
@@ -291,7 +291,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                     },
                 ],
             });
-            expect(createProductVariants[0]!.sku).toBe('STORE-LAMP');
+            expect(createProductVariants[0].sku).toBe('STORE-LAMP');
         });
 
         it(
@@ -316,7 +316,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                 input: [{ id: globalVariantId, price: 1500 }],
             });
             // The second channel's prices include tax.
-            expect(updateProductVariants[0]!.priceWithTax).toBe(1500);
+            expect(updateProductVariants[0].priceWithTax).toBe(1500);
         });
 
         it(
