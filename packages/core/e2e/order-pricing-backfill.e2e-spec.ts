@@ -44,7 +44,7 @@ const nullableOrderTotals: EntityMetadataModifier = metadata => {
     }
 };
 
-/** SQLite stores times to the second; the other databases use 1 worker only on SQLite. */
+/** The backfill uses 1 worker on SQLite, so the tests of parallel workers skip it. */
 const isSqlite = !process.env.DB || ['sqljs', 'sqlite'].includes(process.env.DB);
 
 // OSS-1833: the database side of the v4 order pricing backfill. The per-order arithmetic is
@@ -231,9 +231,11 @@ describe('Order pricing backfill', () => {
         expect(rows[1].taxLines).toEqual(second.taxLines);
     });
 
-    // OSS-1833: a cancellation before a modification has no stored value, so it is worth 0 and
-    // counted; the v3.9 row after the modification keeps its value.
-    it('values the cancellations of a modified line by when they happened', async () => {
+    /**
+     * Cancels 1 of 5 units, modifies the line to 3 (which cancels 1 more, with its own v3.9 row),
+     * then cancels 1 more. The first cancellation is made to predate v3.9: its row is deleted.
+     */
+    async function modifiedLine() {
         const placed = await placeOrder(5);
         const lineId = placed.lines[0].id;
         const orderId = `T_${String(placed.id)}`;
@@ -263,44 +265,77 @@ describe('Order pricing backfill', () => {
         });
         expect((settled.transitionOrderToState as any).errorCode).toBeUndefined();
         await cancel();
-        const [beforeModification, modificationRow, afterModification] = await cancellationRows(lineId);
+        const [firstRow, modificationRow, afterModification] = await cancellationRows(lineId);
+        await cancellationRepo().delete(firstRow.id);
+        const stored = await loadOrder(placed.id);
+        await clearSnapshot(placed.id);
+        return { placed, lineId, modificationRow, afterModification, stored };
+    }
+
+    async function expectModifiedLineBackfilled(
+        line: Awaited<ReturnType<typeof modifiedLine>>,
+        result: Awaited<ReturnType<typeof backfill>>,
+    ) {
+        expect(result.orders).toBe(1);
+        // The modification's reduction is a cancellation too, with its own v3.9 row.
+        expect([result.cancellationLinesCreated, result.cancellationLinesConverted]).toEqual([1, 2]);
+        expect([result.unvaluedCancellations, result.cancellationsWithoutHistory]).toEqual([1, 0]);
+        const rows = await cancellationRows(line.lineId);
+        expect(rows.map(r => [r.quantity, r.price, r.priceWithTax])).toEqual([
+            [1, 0, 0],
+            [1, line.modificationRow.price, line.modificationRow.priceWithTax],
+            [1, line.afterModification.price, line.afterModification.priceWithTax],
+        ]);
+        expect(rows[0].createdAt.getTime()).toBeLessThan(rows[1].createdAt.getTime());
+        const after = await loadOrder(line.placed.id);
+        expect([after.total, after.totalWithTax]).toEqual([line.stored.total, line.stored.totalWithTax]);
+    }
+
+    // OSS-1833: a cancellation before a modification has no stored value, so it is worth 0 and
+    // counted; the v3.9 rows of the modification and after it keep their values. The times are
+    // as each database stored them: IDs tell the modification's own cancellation apart.
+    it('values the cancellations of a modified line by when they happened', async () => {
+        const line = await modifiedLine();
+
+        const result = await backfill();
+
+        await expectModifiedLineBackfilled(line, result);
+        expect(result.ambiguousCancellationTimes).toBe(0);
+    });
+
+    // OSS-1833: without the ORDER_MODIFIED entry and the OrderModificationLines, only times order
+    // the cancellations; one with the modification's time is taken as after it, and counted once.
+    it('orders the cancellations of a modified line by time when the modification has no records', async () => {
+        const line = await modifiedLine();
+        const [modification] = await repo(OrderModification).find({
+            where: { order: { id: line.placed.id } },
+        });
+        const [modifiedEntry] = await repo(HistoryEntry).find({
+            where: { type: 'ORDER_MODIFIED' as any },
+            order: { id: 'DESC' },
+            take: 1,
+        });
+        await repo(HistoryEntry).delete(modifiedEntry.id);
+        await connection.rawConnection
+            .getRepository('OrderModificationLine')
+            .delete({ modificationId: modification.id });
         const [afterEntry, ownEntry, firstEntry] = await repo(HistoryEntry).find({
             where: { type: 'ORDER_CANCELLATION' as any },
             order: { id: 'DESC' },
             take: 3,
         });
-        // The cancellations a minute apart, and the modification's own at the modification's
-        // time, as Postgres stores it (one transaction). The first predates v3.9: no row.
-        const [modification] = await repo(OrderModification).find({ where: { order: { id: placed.id } } });
         const at = Math.floor(modification.createdAt.getTime() / 1000) * 1000;
         await repo(OrderModification).update(modification.id, { createdAt: new Date(at) });
         await repo(HistoryEntry).update(firstEntry.id, { createdAt: new Date(at - 60_000) });
         await repo(HistoryEntry).update(ownEntry.id, { createdAt: new Date(at) });
-        await cancellationRepo().update(modificationRow.id, { createdAt: new Date(at) });
+        await cancellationRepo().update(line.modificationRow.id, { createdAt: new Date(at) });
         await repo(HistoryEntry).update(afterEntry.id, { createdAt: new Date(at + 60_000) });
-        await cancellationRepo().update(afterModification.id, { createdAt: new Date(at + 60_000) });
-        await cancellationRepo().delete(beforeModification.id);
-        const stored = await loadOrder(placed.id);
-        await clearSnapshot(placed.id);
+        await cancellationRepo().update(line.afterModification.id, { createdAt: new Date(at + 60_000) });
 
         const result = await backfill();
 
-        expect(result.orders).toBe(1);
-        // The modification's reduction is a cancellation too, with its own v3.9 row.
-        expect([result.cancellationLinesCreated, result.cancellationLinesConverted]).toEqual([1, 2]);
-        expect([result.unvaluedCancellations, result.cancellationsWithoutHistory]).toEqual([1, 0]);
-        // The modification's own cancellation ties with it, counted once (its entry and its row
-        // are one cancellation), and only where times are stored to the second.
-        expect(result.ambiguousCancellationTimes).toBe(isSqlite ? 1 : 0);
-        const rows = await cancellationRows(lineId);
-        expect(rows.map(r => [r.quantity, r.price, r.priceWithTax])).toEqual([
-            [1, 0, 0],
-            [1, modificationRow.price, modificationRow.priceWithTax],
-            [1, afterModification.price, afterModification.priceWithTax],
-        ]);
-        expect(rows[0].createdAt.getTime()).toBe(at - 60_000);
-        const after = await loadOrder(placed.id);
-        expect([after.total, after.totalWithTax]).toEqual([stored.total, stored.totalWithTax]);
+        await expectModifiedLineBackfilled(line, result);
+        expect(result.ambiguousCancellationTimes).toBe(1);
     });
 
     it('creates a shipping line with no method for an imported order with a stored shipping and no shipping line', async () => {
@@ -406,29 +441,46 @@ describe('Order pricing backfill', () => {
     // OSS-1833: a failure outside a chunk (here the log after it) stops the other workers too.
     it.skipIf(isSqlite)('stops every worker when one fails', async () => {
         const orders = [];
-        for (let i = 0; i < 10; i++) {
+        for (let i = 0; i < 4; i++) {
             orders.push(await placeOrder());
         }
         for (const o of orders) {
             await clearSnapshot(o.id);
         }
+        // Only these 4 are left, so worker 0 has the first 2 and worker 1 the last 2.
+        expect(await repo(Order).count({ where: { total: IsNull() } })).toBe(4);
+        // Worker 1's first chunk waits on a lock of its order until worker 0 has failed.
+        const driver = connection.rawConnection.driver;
+        const lock = connection.rawConnection.createQueryRunner();
+        await lock.startTransaction();
+        await lock.query(
+            `SELECT ${driver.escape('id')} FROM ${driver.escape('order')}
+             WHERE ${driver.escape('id')} = ${driver.createParameter('p', 0)} FOR UPDATE`,
+            [orders[2].id],
+        );
+        let released: Promise<void> | undefined;
+        try {
+            await expect(
+                backfill({
+                    chunkSize: 1,
+                    workers: 2,
+                    log: message => {
+                        if (message.includes('worker 0')) {
+                            released = lock.commitTransaction();
+                            throw new Error('interrupted');
+                        }
+                    },
+                }),
+            ).rejects.toThrow('interrupted');
+        } finally {
+            await (released ?? lock.rollbackTransaction());
+            await lock.release();
+        }
+        // Each worker committed its first chunk, and worker 1 stopped before its second.
+        const done = await Promise.all(orders.map(async o => (await loadOrder(o.id)).total != null));
+        expect(done).toEqual([true, false, true, false]);
 
-        await expect(
-            backfill({
-                chunkSize: 1,
-                workers: 2,
-                log: message => {
-                    if (message.includes('worker 0')) {
-                        throw new Error('interrupted');
-                    }
-                },
-            }),
-        ).rejects.toThrow('interrupted');
-        // Worker 1 has the last 5 orders, and stopped before it got through them.
-        const secondHalf = await Promise.all(orders.slice(5).map(o => loadOrder(o.id)));
-        expect(secondHalf.filter(o => o.total != null).length).toBeLessThan(5);
-
-        expect((await backfill()).orders).toBeGreaterThan(0);
+        expect((await backfill()).orders).toBe(2);
         for (const o of orders) {
             expect((await loadOrder(o.id)).total).toBe(o.total);
         }

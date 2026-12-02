@@ -58,8 +58,11 @@ export interface OrderPricingBackfillOptions {
      * database. It rescaled the item promotions of lines that were partly cancelled before 3.8;
      * when it didn't run, the backfill rescales them as it would have. Such a line looks the same
      * either way, so when the database has one, the backfill stops unless this is set, to `true`
-     * or `false`. On a database without the `pricingUpdatedAt` column, which v3.8 added, the shop
-     * never ran 3.8, and it is taken as `false`.
+     * or `false`. On a shop that never ran 3.8, pass `false`.
+     *
+     * The backfill takes it as `false` without asking only when the database has no
+     * `pricingUpdatedAt` column, which v3.8 added. The v4 schema migration adds that column too,
+     * so this holds only when the backfill runs before it.
      */
     v38RescaleRan?: boolean;
     /**
@@ -156,10 +159,10 @@ export interface OrderPricingBackfillResult {
     cancellationsWithoutHistory: number;
     /**
      * @description
-     * The cancellations stored in the same second as the Order's last modification, on a
-     * database that stores times to the second (SQLite), so which came first is unknown. They
-     * are taken as made after it, with the value of their units. A modification's own
-     * cancellation is one of them.
+     * The cancellations stored with the same time as the Order's last modification, where only
+     * their times could tell which came first: the modification's ORDER_MODIFIED history entry,
+     * or (for a v3.9 row) its OrderModificationLines, are missing. They are taken as made after
+     * it, with the value of their units.
      */
     ambiguousCancellationTimes: number;
     /**
@@ -241,7 +244,7 @@ interface V38Cutoff {
 }
 
 interface Schema {
-    /** The first pricing run on v3.8 or later: cancellations from then on rescaled promotions. */
+    /** See {@link V38Cutoff}. */
     v38Since?: Date;
     hasQuotes: boolean;
     hasCancellationPrices: boolean;
@@ -284,7 +287,31 @@ function emptyResult(): OrderPricingBackfillResult {
     };
 }
 
+/** The row with the highest ID. */
+const newest = <T extends { id: ID }>(rows: T[]): T | undefined =>
+    rows.reduce<T | undefined>((a, b) => (!a || Number(b.id) > Number(a.id) ? b : a), undefined);
+
 const increment = (record: Record<string, number>, key: string) => (record[key] = (record[key] ?? 0) + 1);
+
+/**
+ * The last OrderModification of an Order, and what places a cancellation before or after it.
+ * v3's `modifyOrder()` cancels a reduced line (a v3.9 row and a history entry) and then saves an
+ * OrderModificationLine for it, all before the OrderModification and its ORDER_MODIFIED history
+ * entry, in one transaction. So IDs order them the same way on every database: the v3.9 rows
+ * against the modification's lines (both in `order_line_reference`), and the history entries
+ * against its ORDER_MODIFIED entry. Only when those are missing are times compared.
+ */
+interface LastModification {
+    id: number;
+    at?: Date;
+    /** Its ORDER_MODIFIED history entry. */
+    entryId?: number;
+    /** Its first OrderModificationLine. */
+    firstLineId?: number;
+    /** Its own cancellations: of the lines it reduced, made in its transaction. They come with it. */
+    ownRows: Set<string>;
+    ownEntries: Set<string>;
+}
 
 /** The rows of one order that the backfill reads, with what the writer needs besides. */
 interface OrderInput {
@@ -346,6 +373,107 @@ class ChunkRunner {
         );
     }
 
+    /** The last OrderModification of each of the chunk's orders that has one. */
+    private async lastModifications(
+        ids: ID[],
+        cancellations: any[],
+        cancellationEntries: any[],
+        modifiedEntries: any[],
+    ): Promise<Map<string, LastModification>> {
+        const { t } = this;
+        const m = t.modification;
+        const params: unknown[] = [];
+        const modifications: any[] = await this.qr.query(
+            `SELECT ${this.select(m, ['id', 'order', 'createdAt'])} FROM ${t.table(m)}
+             WHERE ${t.col(m, 'order')} IN (${this.inList(ids, params)})`,
+            params,
+        );
+        const last = new Map<string, LastModification>();
+        for (const r of modifications) {
+            if (Number(r.id) > (last.get(String(r.order))?.id ?? -Infinity)) {
+                last.set(String(r.order), {
+                    id: Number(r.id),
+                    at: t.date(m, 'createdAt', r.createdAt),
+                    ownRows: new Set(),
+                    ownEntries: new Set(),
+                });
+            }
+        }
+        if (!last.size) {
+            return last;
+        }
+        const byId = new Map([...last.values()].map(modification => [String(modification.id), modification]));
+        for (const entry of modifiedEntries) {
+            const data = json<{ modificationId?: ID }>(entry.data);
+            const modification = last.get(String(entry.order));
+            if (
+                modification &&
+                data?.modificationId != null &&
+                String(data.modificationId) === String(modification.id)
+            ) {
+                modification.entryId = Number(entry.id);
+            }
+        }
+        const ml = t.modificationLine;
+        const lineParams: unknown[] = [ml.discriminatorValue];
+        const modificationLines: any[] = await this.qr.query(
+            `SELECT ${['id', 'orderLine', 'quantity', 'modification'].map(p => `${t.col(ml, p)} AS ${t.esc(p)}`).join(', ')}
+             FROM ${t.table(ml)}
+             WHERE ${t.discriminator(ml)} = ${t.param(0)}
+               AND ${t.col(ml, 'modification')} IN (${this.inList([...byId.keys()], lineParams)})`,
+            lineParams,
+        );
+        modificationLines.sort((a, b) => Number(a.id) - Number(b.id));
+        for (const line of modificationLines) {
+            const modification = byId.get(String(line.modification));
+            if (!modification) {
+                continue;
+            }
+            modification.firstLineId ??= Number(line.id);
+        }
+        // A reduced line's own cancellation is the newest one of the line before its
+        // OrderModificationLine (the row) or before the ORDER_MODIFIED entry (the history entry),
+        // of the quantity it removed. Matched newest first, each cancellation once.
+        for (const line of [...modificationLines].reverse()) {
+            const modification = byId.get(String(line.modification));
+            const quantity = -Number(line.quantity);
+            if (!modification || quantity <= 0) {
+                continue;
+            }
+            const row = newest(
+                cancellations.filter(
+                    c => String(c.orderLine) === String(line.orderLine) && Number(c.id) < Number(line.id),
+                ),
+            );
+            if (row && Number(row.quantity) === quantity) {
+                modification.ownRows.add(String(row.id));
+            }
+            const entryId = modification.entryId;
+            if (entryId == null) {
+                continue;
+            }
+            const entry = newest(
+                cancellationEntries.filter(e => {
+                    const lines = json<{ lines?: Array<{ orderLineId: ID; quantity: number }> }>(
+                        e.data,
+                    )?.lines;
+                    return (
+                        Number(e.id) < entryId &&
+                        last.get(String(e.order)) === modification &&
+                        !modification.ownEntries.has(String(e.id)) &&
+                        lines?.length === 1 &&
+                        String(lines[0].orderLineId) === String(line.orderLine) &&
+                        Number(lines[0].quantity) === quantity
+                    );
+                }),
+            );
+            if (entry) {
+                modification.ownEntries.add(String(entry.id));
+            }
+        }
+        return last;
+    }
+
     /** Reads the v3 rows of the chunk's orders. */
     async read(orderRows: any[]): Promise<OrderInput[]> {
         const { t, schema } = this;
@@ -393,34 +521,53 @@ class ChunkRunner {
             );
         }
         const h = t.history;
-        const historyParams: unknown[] = [HistoryEntryType.ORDER_CANCELLATION];
-        const historyRows: any[] = await this.qr.query(
-            `SELECT ${this.select(h, ['id', 'order', 'createdAt', 'data'])} FROM ${t.table(h)}
-             WHERE ${t.col(h, 'type')} = ${t.param(0)}
+        const historyParams: unknown[] = [
+            HistoryEntryType.ORDER_CANCELLATION,
+            HistoryEntryType.ORDER_MODIFIED,
+        ];
+        const history: any[] = await this.qr.query(
+            `SELECT ${this.select(h, ['id', 'order', 'type', 'createdAt', 'data'])} FROM ${t.table(h)}
+             WHERE ${t.col(h, 'type')} IN (${t.param(0)}, ${t.param(1)})
                AND ${t.col(h, 'order')} IN (${this.inList(ids, historyParams)})`,
             historyParams,
         );
-        const m = t.modification;
-        const modificationParams: unknown[] = [];
-        const modifications: any[] = await this.qr.query(
-            `SELECT ${t.col(m, 'order')} AS ${t.esc('order')}, MAX(${t.col(m, 'createdAt')}) AS ${t.esc('at')}
-             FROM ${t.table(m)} WHERE ${t.col(m, 'order')} IN (${this.inList(ids, modificationParams)})
-             GROUP BY ${t.col(m, 'order')}`,
-            modificationParams,
+        const historyRows = history.filter(e => e.type === HistoryEntryType.ORDER_CANCELLATION);
+        const lastModification = await this.lastModifications(
+            ids,
+            cancellations,
+            historyRows,
+            history.filter(e => e.type === HistoryEntryType.ORDER_MODIFIED),
         );
-        const lastModification = new Map(
-            modifications.map(r => [String(r.order), t.date(m, 'createdAt', r.at)]),
-        );
-        // Whether a cancellation came before the Order's last modification, and whether its time
-        // is the modification's. On Postgres a tie is the same transaction (`createdAt` defaults
-        // to its start), so it is the modification's own cancellation and comes with it; MySQL
-        // stores microseconds. Only on SQLite, which stores seconds, is a tie unknown.
-        const before = (orderId: ID, at: Date | undefined) => {
-            const modifiedAt = lastModification.get(String(orderId));
-            return {
-                before: !!modifiedAt && (!at || at.getTime() < modifiedAt.getTime()),
-                tie: !!modifiedAt && !!at && at.getTime() === modifiedAt.getTime() && t.isSqlite,
-            };
+        // Cancellations whose time is the modification's, where only times could order them.
+        // Keyed by time, so a cancellation's entry and its rows count once.
+        const ambiguous = new Set<string>();
+        const timeBefore = (orderId: ID, modification: LastModification, at: Date | undefined) => {
+            if (!modification.at) {
+                return true;
+            }
+            if (at && at.getTime() === modification.at.getTime()) {
+                ambiguous.add(`${String(orderId)}:${at.getTime()}`);
+            }
+            return !at || at.getTime() < modification.at.getTime();
+        };
+        // Whether a v3.9 row or a history entry came before the Order's last modification.
+        const rowBefore = (orderId: ID, row: any, at: Date | undefined) => {
+            const modification = lastModification.get(String(orderId));
+            if (!modification || modification.ownRows.has(String(row.id))) {
+                return false;
+            }
+            return modification.firstLineId != null
+                ? Number(row.id) < modification.firstLineId
+                : timeBefore(orderId, modification, at);
+        };
+        const entryBefore = (entry: any, at: Date | undefined) => {
+            const modification = lastModification.get(String(entry.order));
+            if (!modification || modification.ownEntries.has(String(entry.id))) {
+                return false;
+            }
+            return modification.entryId != null
+                ? Number(entry.id) < modification.entryId
+                : timeBefore(entry.order, modification, at);
         };
 
         const byOrder = new Map<string, OrderInput>();
@@ -519,7 +666,7 @@ class ChunkRunner {
                 quantity: Number(c.quantity),
                 price: num(c.price),
                 priceWithTax: num(c.priceWithTax),
-                beforeModification: before(input.rows.order.id, at).before,
+                beforeModification: rowBefore(input.rows.order.id, c, at),
             });
             rowQuantity.set(
                 String(c.orderLine),
@@ -535,23 +682,20 @@ class ChunkRunner {
         for (const entry of historyRows) {
             const at = t.date(h, 'createdAt', entry.createdAt);
             const data = json<{ lines?: Array<{ orderLineId: ID; quantity: number }> }>(entry.data);
-            const order = before(entry.order, at);
-            // Counted once per cancellation: each one has an entry, and a v3.9 row per line.
-            if (order.tie) {
-                this.result.ambiguousCancellationTimes++;
-            }
+            const beforeModification = entryBefore(entry, at);
             for (const l of data?.lines ?? []) {
                 const steps = historyOfLine.get(String(l.orderLineId)) ?? [];
                 steps.push({
                     quantity: Number(l.quantity),
                     rescaled:
                         !!this.schema.v38Since && !!at && at.getTime() >= this.schema.v38Since.getTime(),
-                    beforeModification: order.before,
+                    beforeModification,
                     ...(at ? { cancelledAt: at } : {}),
                 });
                 historyOfLine.set(String(l.orderLineId), steps);
             }
         }
+        this.result.ambiguousCancellationTimes += ambiguous.size;
         for (const [lineId, line] of lineRows) {
             const input = orderOfLine.get(lineId);
             if (!input) {
@@ -759,11 +903,13 @@ async function assertRescaleRan(qr: QueryRunner, t: BackfillTables, options: Run
     );
     const count = Number(row?.count ?? 0);
     if (count > 0) {
+        const cutoff = since ? since.toISOString() : 'now: no order has a pricingUpdatedAt';
         throw new Error(
-            `${count} order line(s) were partly cancelled before Vendure 3.8 (taken as before ` +
-                `${since ? since.toISOString() : 'now: no order has a pricingUpdatedAt'}). The order pricing backfill reads their promotions as the 3.8 ` +
-                'migration rescaleOrderLinePromotionAdjustments() left them. Pass { v38RescaleRan: true } if ' +
-                'it ran, or { v38RescaleRan: false } if it did not.',
+            `${count} order line(s) were partly cancelled before Vendure 3.8 (taken as before ${cutoff}). ` +
+                'The order pricing backfill reads their promotions as the 3.8 migration ' +
+                'rescaleOrderLinePromotionAdjustments() left them. Pass { v38RescaleRan: true } if it ran, ' +
+                'or { v38RescaleRan: false } if it did not. If this database never ran 3.8, pass ' +
+                '{ v38RescaleRan: false }.',
         );
     }
 }
@@ -1175,7 +1321,7 @@ export async function backfillOrderPricingSnapshot(
             `${result.estimatedCancellations} estimated, ${result.unvaluedCancellations} unvalued), ` +
             `${result.estimatedMigrationLines} line(s) with an estimated v3.8 migration, ` +
             `${result.violationOrders.length} order(s) with an invariant violation. ` +
-            `v3.8 taken as from ${since ? since.toISOString() : 'never'}.`,
+            `v3.8 taken as from ${since ? since.toISOString() : v38.ran ? 'now: no order priced on 3.8' : 'never'}.`,
     );
     return result;
 }
