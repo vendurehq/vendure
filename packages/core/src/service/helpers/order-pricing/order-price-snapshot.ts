@@ -450,8 +450,8 @@ function unitPriceChangesSinceAdded(line: OrderLine | undefined) {
 /**
  * @description
  * Writes a pricing run to the persisted Order and its parts: first the inputs that the steps
- * changed on the working copy (the line prices from step 1, the tax target, the currency and the
- * chosen shipping), then the checked snapshot. A part is matched by its ID, or by its position
+ * changed on the working copy (the line prices and line custom fields from step 1, the tax target,
+ * the currency and the chosen shipping), then the checked snapshot. A part is matched by its ID, or by its position
  * when neither has one (a mock Order). A shipping line that the run removed is removed from
  * `order.shippingLines`. Nothing is saved.
  *
@@ -478,6 +478,11 @@ export function storeOrderPriceSnapshot(order: Order, workingCopy: Order, snapsh
         line.initialListPrice = source.initialListPrice;
         line.quotedLinePrice = source.quotedLinePrice;
         line.quotedQuantity = source.quotedQuantity;
+        // An OrderItemPriceCalculationStrategy may write to the custom fields of the line that it
+        // prices. The working copy has its own customFields object, so its values are copied back.
+        if (source.customFields && line.customFields) {
+            Object.assign(line.customFields, source.customFields);
+        }
     });
     order.shippingLines = (order.shippingLines ?? []).filter((shippingLine, i) => {
         const source = findPart(workingCopy.shippingLines, shippingLine.id, i);

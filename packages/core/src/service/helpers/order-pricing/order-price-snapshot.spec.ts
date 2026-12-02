@@ -283,6 +283,17 @@ describe('storeOrderPriceSnapshot()', () => {
         expect(o.totalWithTax).toBe(2939 - 294 + 595 + 119);
     });
 
+    it('stores the line custom fields that the steps wrote on the working copy', () => {
+        const o = order();
+        const persistedCustomFields = { giftWrap: true, appliedPriceRule: null };
+        o.lines[0].customFields = persistedCustomFields;
+        const copy = order();
+        copy.lines[0].customFields = { giftWrap: true, appliedPriceRule: 'bulk' };
+        storeOrderPriceSnapshot(o, copy, snapshotOf(result()));
+        expect(o.lines[0].customFields).toBe(persistedCustomFields);
+        expect(o.lines[0].customFields).toEqual({ giftWrap: true, appliedPriceRule: 'bulk' });
+    });
+
     it('matches the parts of a mock Order, which have no IDs, by position', () => {
         const o = order(false);
         const r = result({
