@@ -505,12 +505,15 @@ class ChunkRunner {
             }
         }
         for (const [lineId, line] of lineRows) {
-            const input = orderOfLine.get(lineId)!;
+            const input = orderOfLine.get(lineId);
+            if (!input) {
+                continue;
+            }
             const steps = [...(historyOfLine.get(lineId) ?? [])];
             // The newest entries made the v3.9 rows; the older ones have no row.
             let covered = rowQuantity.get(lineId) ?? 0;
             while (covered > 0 && steps.length) {
-                covered -= steps.pop()!.quantity;
+                covered -= steps.pop()?.quantity ?? 0;
             }
             const recorded =
                 steps.reduce((total, step) => total + step.quantity, 0) + (rowQuantity.get(lineId) ?? 0);
