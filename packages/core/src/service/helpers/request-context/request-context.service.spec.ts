@@ -49,7 +49,7 @@ function createService(mirror: RequestContextScope, order?: { channels: Channel[
     const channelService = {
         getDefaultChannel: vi.fn(() => Promise.resolve(channel)),
         getChannelFromToken: vi.fn(() => Promise.resolve(channel)),
-        getStoreMirror: vi.fn(() => Promise.resolve(mirror)),
+        getStoreMirror: vi.fn((_ctx: unknown, _id: unknown) => Promise.resolve(mirror)),
     };
     const configService = { defaultLanguageCode: LanguageCode.fr, apiOptions: { channelTokenKey: 'vt' } };
     const orderRepository = { findOne: vi.fn(() => Promise.resolve(order ?? null)) };
@@ -184,11 +184,20 @@ describe('RequestContextService', () => {
         // context serialized before v4.0, the Channel's. Both get the Market with its relations.
         it('loads the mirror of the serialized Store, or of the Channel for the old shape', async () => {
             const { service, channelService } = createService(fullMirror());
-            // A Store id unlike the Channel's, so the test sees which one is requested
+            const mirrorOf = (id: string): RequestContextScope => {
+                const { store, market, salesChannel } = fullMirror();
+                return {
+                    store: new Store({ ...store, id }),
+                    market: new Market({ ...market, id }),
+                    salesChannel: new SalesChannel({ ...salesChannel, id }),
+                };
+            };
+            channelService.getStoreMirror.mockImplementation((_ctx, id) =>
+                Promise.resolve(mirrorOf(String(id))),
+            );
+            // The new shape in Channel 5, so the test sees which id each shape requests
             const newShape = await service.deserialize(
-                serialized({
-                    store: new Store({ id: '5', code: 'store-5', defaultLanguageCode: LanguageCode.en }),
-                }),
+                serialized({ channel: new Channel({ ...channel, id: '5' }), ...mirrorOf('5') }),
             );
             const oldData = serialized();
             for (const key of ['_store', '_market', '_salesChannel', '_isGlobal']) {

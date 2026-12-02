@@ -374,12 +374,38 @@ export class RequestContext {
         isGlobal: boolean,
     ): RequestContextScope {
         if (scope?.store || scope?.market || scope?.salesChannel) {
+            RequestContext.assertMirrorsChannel(channel, scope);
             return { store: scope.store, market: scope.market, salesChannel: scope.salesChannel };
         }
         if (isGlobal || channel?.id == null) {
             return {};
         }
         return storeMirrorFromChannel(channel);
+    }
+
+    /**
+     * TODO(v4-channels P11-2): while Channel still exists, a context's Store and SalesChannel are
+     * the ones which mirror its Channel, with the Channel's id. A scope of another Channel would
+     * mix two Channels in one context, so it throws. The Market is left out, because Markets are
+     * not one per Channel from P3-1 on. Remove this when Channel is removed.
+     */
+    private static assertMirrorsChannel(channel: Channel | undefined, scope: RequestContextScope) {
+        if (channel?.id == null) {
+            return;
+        }
+        for (const [entity, row] of [
+            ['Store', scope.store],
+            ['SalesChannel', scope.salesChannel],
+        ] as const) {
+            if (row && !idsAreEqual(row.id, channel.id)) {
+                throw new InternalServerError('error.request-context-scope-mismatch', {
+                    entity,
+                    id: String(row.id),
+                    channelCode: channel.code,
+                    channelId: String(channel.id),
+                });
+            }
+        }
     }
 
     /**

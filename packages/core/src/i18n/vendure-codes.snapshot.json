@@ -163,6 +163,7 @@
         "core.regex-filter-pattern-too-long",
         "core.regex-filter-pattern-unsafe",
         "core.regex-filter-pattern-unsupported-syntax",
+        "core.request-context-scope-mismatch",
         "core.request-context-scope-not-set",
         "core.role-code-is-reserved",
         "core.role-editor-role-not-found",

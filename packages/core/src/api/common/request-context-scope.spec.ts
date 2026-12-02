@@ -527,4 +527,54 @@ describe('RequestContext scope', () => {
             expect(ctx.store).toBeUndefined();
         });
     });
+
+    // TODO(v4-channels P11-2): remove with the Channel
+    describe('a scope of another Channel', () => {
+        const otherStore = () => ({ ...mirror('1'), store: mirror('2').store });
+        const otherSalesChannel = () => ({ ...mirror('1'), salesChannel: mirror('2').salesChannel });
+
+        it('throws in the constructor when the Store or SalesChannel has another id', () => {
+            expect(() => createCtx(otherStore())).toThrow('error.request-context-scope-mismatch');
+            expect(() => createCtx(otherSalesChannel())).toThrow('error.request-context-scope-mismatch');
+        });
+
+        it('throws in copy() when the Store or SalesChannel has another id', () => {
+            const ctx = createCtx(mirror('1'));
+            expect(() => ctx.copy(channel('1'), otherStore())).toThrow(
+                'error.request-context-scope-mismatch',
+            );
+            expect(() => ctx.copy(channel('2'), mirror('1'))).toThrow('error.request-context-scope-mismatch');
+            expect(() => ctx.copy(channel('1'), otherSalesChannel())).toThrow(
+                'error.request-context-scope-mismatch',
+            );
+        });
+
+        it('throws in MutableRequestContext.setChannel() when the Store or SalesChannel has another id', () => {
+            const ctx = new MutableRequestContext({
+                apiType: 'admin',
+                channel: channel('1'),
+                ...mirror('1'),
+                isAuthorized: true,
+                authorizedAsOwnerOnly: false,
+            });
+            expect(() => ctx.setChannel(channel('2'), mirror('3'))).toThrow(
+                'error.request-context-scope-mismatch',
+            );
+            expect(() =>
+                ctx.setChannel(channel('2'), { ...mirror('2'), salesChannel: mirror('3').salesChannel }),
+            ).toThrow('error.request-context-scope-mismatch');
+        });
+
+        // Markets are not one per Channel from P3-1 on
+        it('accepts a Market with another id', () => {
+            const ctx = createCtx({ ...mirror('1'), market: mirror('2').market });
+            expect(ctx.marketId).toBe('2');
+            expect(ctx.copy(channel('1'), { ...mirror('1'), market: mirror('3').market }).marketId).toBe('3');
+        });
+
+        it('accepts any scope for a Channel without an id', () => {
+            const ctx = createCtx({ channel: new Channel(), ...mirror('2') });
+            expect(ctx.storeId).toBe('2');
+        });
+    });
 });
