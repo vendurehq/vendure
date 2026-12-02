@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import {
+    AdjustmentType,
     ErrorCode,
     ErrorResult,
     GlobalFlag,
@@ -296,6 +297,7 @@ export class TestOrderItemPriceCalculationStrategy implements OrderItemPriceCalc
 const SHIPPING_GB = 500;
 const SHIPPING_US = 1000;
 const SHIPPING_OTHER = 750;
+const IMPORTED_SHIPPING_DISCOUNT = 250;
 const testCalculator = new ShippingCalculator({
     code: 'test-calculator',
     description: [{ languageCode: LanguageCode.en, value: 'Has metadata' }],
@@ -2040,6 +2042,7 @@ describe('Order modification', () => {
                     shippingLines {
                         id
                         priceWithTax
+                        discountedPriceWithTax
                         shippingMethod {
                             id
                         }
@@ -2055,33 +2058,56 @@ describe('Order modification', () => {
             importedOrderId = placed.id;
             const connection = server.app.get(TransactionalConnection).rawConnection;
             const order = await connection.getRepository(Order).findOneOrFail({
-                where: { id: placed.id.replace('T_', '') },
+                where: { code: placed.code },
                 relations: { lines: true, shippingLines: true },
             });
-            await connection.getRepository(OrderLine).update(
-                order.lines.map(l => l.id),
-                { shippingLine: null as any },
-            );
-            await connection.getRepository(ShippingLine).update(
-                order.shippingLines.map(sl => sl.id),
-                { shippingMethodId: null },
-            );
+            // Detach the order lines and the ShippingMethod, and store a discount the other
+            // platform gave on the shipping
+            await connection
+                .getRepository(OrderLine)
+                .createQueryBuilder('line')
+                .update({ shippingLineId: () => 'NULL' })
+                .whereInIds(order.lines.map(l => l.id))
+                .execute();
+            for (const shippingLine of order.shippingLines) {
+                await connection.getRepository(ShippingLine).update(shippingLine.id, {
+                    shippingMethodId: null,
+                    adjustments: [
+                        {
+                            adjustmentSource: 'IMPORTED',
+                            type: AdjustmentType.OTHER,
+                            description: 'Imported shipping discount',
+                            amount: -IMPORTED_SHIPPING_DISCOUNT,
+                        },
+                    ],
+                });
+            }
+            // The stored shipping totals with the discount, which applies to the gross listPrice
+            const shippingWithTax = order.shippingWithTax - IMPORTED_SHIPPING_DISCOUNT;
+            await connection.getRepository(Order).update(order.id, {
+                shipping: Math.round((order.shipping * shippingWithTax) / order.shippingWithTax),
+                shippingWithTax,
+            });
             ({ order: before } = await adminClient.query(orderShippingDocument, { id: importedOrderId }));
         });
 
         it('reads as a null shippingMethod', () => {
             expect(before!.shippingLines.map(sl => sl.shippingMethod)).toEqual([null]);
-            expect(before!.shippingWithTax).toBe(SHIPPING_OTHER);
+            expect(before!.shippingLines.map(sl => sl.discountedPriceWithTax)).toEqual([
+                SHIPPING_OTHER - IMPORTED_SHIPPING_DISCOUNT,
+            ]);
+            expect(before!.shippingWithTax).toBe(SHIPPING_OTHER - IMPORTED_SHIPPING_DISCOUNT);
         });
 
-        it('keeps its stored price when the order is modified', async () => {
+        it('keeps its stored price and adjustments when the order is modified', async () => {
             await adminTransitionOrderToState(importedOrderId, 'Modifying');
             const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
                 input: {
                     dryRun: false,
                     orderId: importedOrderId,
                     updateShippingAddress: { countryCode: 'GB' },
-                    options: { recalculateShipping: true },
+                    // Re-tests the promotions, which must leave the stored adjustments alone
+                    options: { recalculateShipping: true, freezePromotions: false },
                 },
             });
             orderWithModificationsGuard.assertSuccess(modifyOrder);

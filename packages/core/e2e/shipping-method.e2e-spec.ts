@@ -81,6 +81,20 @@ const calculatorWithMetadata = new ShippingCalculator({
         };
     },
 });
+const calculatorCountingShippingLines = new ShippingCalculator({
+    code: 'calculator-counting-shipping-lines',
+    description: [{ languageCode: LanguageCode.en, value: 'Counts shipping lines' }],
+    args: {},
+    calculate: (ctx, order) => {
+        return {
+            price: 100,
+            priceIncludesTax: true,
+            taxRate: 0,
+            metadata: { shippingLineCount: order.shippingLines.length },
+        };
+    },
+});
+
 const shippingMethodGuard: ErrorResultGuard<
     NonNullable<ResultOf<typeof getShippingMethodDocument>['shippingMethod']>
 > = createErrorResultGuard(input => !!input);
@@ -97,7 +111,11 @@ describe('ShippingMethod resolver', () => {
         },
         shippingOptions: {
             shippingEligibilityCheckers: [defaultShippingEligibilityChecker],
-            shippingCalculators: [defaultShippingCalculator, calculatorWithMetadata],
+            shippingCalculators: [
+                defaultShippingCalculator,
+                calculatorWithMetadata,
+                calculatorCountingShippingLines,
+            ],
             fulfillmentHandlers: [coreManualFulfillmentHandler, otherFulfillmentHandler],
         },
     });
@@ -205,6 +223,11 @@ describe('ShippingMethod resolver', () => {
                 code: 'calculator-with-metadata',
                 description: 'Has metadata',
             },
+            {
+                args: [],
+                code: 'calculator-counting-shipping-lines',
+                description: 'Counts shipping lines',
+            },
         ]);
     });
 
@@ -299,6 +322,28 @@ describe('ShippingMethod resolver', () => {
                 metadata: TEST_METADATA,
             },
         });
+    });
+
+    it('testShippingMethod prices an order with no shipping lines', async () => {
+        const { testShippingMethod } = await adminClient.query(testShippingMethodDocument, {
+            input: {
+                calculator: {
+                    code: calculatorCountingShippingLines.code,
+                    arguments: [],
+                },
+                checker: {
+                    code: defaultShippingEligibilityChecker.code,
+                    arguments: [{ name: 'orderMinimum', value: '0' }],
+                },
+                lines: [{ productVariantId: 'T_1', quantity: 1 }],
+                shippingAddress: {
+                    streetLine1: '',
+                    countryCode: 'GB',
+                },
+            },
+        });
+
+        expect(testShippingMethod.quote?.metadata).toEqual({ shippingLineCount: 0 });
     });
 
     it('testEligibleShippingMethods', async () => {

@@ -1,5 +1,6 @@
 import { filterAsync } from '@vendure/common/lib/filter-async';
 import { AdjustmentType } from '@vendure/common/lib/generated-types';
+import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { roundMoney } from '../../../common/round-money';
@@ -10,6 +11,7 @@ import { ShippingCalculationResult } from '../../../config/shipping-method/shipp
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { Promotion } from '../../../entity/promotion/promotion.entity';
+import { ShippingLine } from '../../../entity/shipping-line/shipping-line.entity';
 import { ShippingMethodService } from '../../services/shipping-method.service';
 import { prorate } from '../order-calculator/prorate';
 import {
@@ -199,16 +201,19 @@ export async function applyShippingPromotions(
     order: Order,
     promotions: Promotion[],
 ) {
+    // A shipping line with no ShippingMethod has a fixed price: its stored adjustments are kept,
+    // and no promotion applies to it.
+    const pricedShippingLines = order.shippingLines.filter(line => line.shippingMethodId != null);
     const applicableOrderPromotions = await filterAsync(promotions, p => p.test(ctx, order).then(Boolean));
     if (applicableOrderPromotions.length) {
-        order.shippingLines.forEach(line => line.clearAdjustments());
+        pricedShippingLines.forEach(line => line.clearAdjustments());
         for (const promotion of applicableOrderPromotions) {
             // re-test the promotion on each iteration, since the order total
             // may be modified by a previously-applied promotion
             const applicableOrState = await promotion.test(ctx, order);
             if (applicableOrState) {
                 const state = typeof applicableOrState === 'object' ? applicableOrState : undefined;
-                for (const shippingLine of order.shippingLines) {
+                for (const shippingLine of pricedShippingLines) {
                     const adjustment = await promotion.apply(ctx, { shippingLine, order }, state);
                     if (adjustment && adjustment.amount !== 0) {
                         shippingLine.addAdjustment(adjustment);
@@ -220,7 +225,7 @@ export async function applyShippingPromotions(
     } else {
         // If there is no applicable promotion for shipping,
         // we should remove already assigned adjustment from shipping lines.
-        for (const shippingLine of order.shippingLines) {
+        for (const shippingLine of pricedShippingLines) {
             shippingLine.clearAdjustments();
         }
     }
@@ -241,41 +246,55 @@ export async function applyShipping(deps: OrderPricingStepDeps, ctx: RequestCont
         if (shippingLine.shippingMethodId == null) {
             continue;
         }
-        const currentShippingMethod =
-            shippingLine?.shippingMethodId &&
-            (await deps.shippingMethodService.findOne(ctx, shippingLine.shippingMethodId));
-        if (!currentShippingMethod) {
-            order.shippingLines = order.shippingLines.filter(sl => sl !== shippingLine);
-            continue;
-        }
-        const currentMethodStillEligible = await currentShippingMethod.test(ctx, order);
-        let currentMethodQuotes: ShippingCalculationResult[] = [];
-        if (currentMethodStillEligible) {
-            currentMethodQuotes = await currentShippingMethod.applyQuotes(ctx, order);
-            // With no stored code this is the cheapest option, whose code is then stored
-            const chosenOption = findShippingOption(currentMethodQuotes, shippingLine.shippingOptionCode);
-            if (chosenOption) {
-                setShippingLineOption(shippingLine, currentShippingMethod, chosenOption);
-                continue;
-            }
-            // The chosen ShippingOption is no longer offered, or the calculator returned nothing,
-            // which also leaves the ShippingMethod out of eligibleShippingMethods. Fall back to
-            // the cheapest option of any eligible ShippingMethod, this one included.
-        }
-        const otherMethods = await deps.shippingCalculator.getEligibleShippingMethods(ctx, order, [
-            currentShippingMethod.id,
-        ]);
-        const candidates = currentMethodQuotes.length
-            ? [{ method: currentShippingMethod, result: currentMethodQuotes[0] }, ...otherMethods]
-            : otherMethods;
-        candidates.sort((a, b) => a.result.price - b.result.price);
-        const cheapest = candidates[0];
-        if (cheapest) {
-            setShippingLineOption(shippingLine, cheapest.method, cheapest.result);
-        } else {
+        const priced = await priceShippingLine(deps, ctx, order, shippingLine, shippingLine.shippingMethodId);
+        if (!priced) {
             order.shippingLines = order.shippingLines.filter(sl => sl !== shippingLine);
         }
     }
+}
+
+/**
+ * Prices a ShippingLine with its chosen option, or else with the cheapest option of any eligible
+ * ShippingMethod. Returns false when no ShippingMethod can price it.
+ */
+async function priceShippingLine(
+    deps: OrderPricingStepDeps,
+    ctx: RequestContext,
+    order: Order,
+    shippingLine: ShippingLine,
+    shippingMethodId: ID,
+): Promise<boolean> {
+    const currentShippingMethod = await deps.shippingMethodService.findOne(ctx, shippingMethodId);
+    if (!currentShippingMethod) {
+        return false;
+    }
+    const currentMethodStillEligible = await currentShippingMethod.test(ctx, order);
+    let currentMethodQuotes: ShippingCalculationResult[] = [];
+    if (currentMethodStillEligible) {
+        currentMethodQuotes = await currentShippingMethod.applyQuotes(ctx, order);
+        // With no stored code this is the cheapest option, whose code is then stored
+        const chosenOption = findShippingOption(currentMethodQuotes, shippingLine.shippingOptionCode);
+        if (chosenOption) {
+            setShippingLineOption(shippingLine, currentShippingMethod, chosenOption);
+            return true;
+        }
+        // The chosen ShippingOption is no longer offered, or the calculator returned nothing,
+        // which also leaves the ShippingMethod out of eligibleShippingMethods. Fall back to
+        // the cheapest option of any eligible ShippingMethod, this one included.
+    }
+    const otherMethods = await deps.shippingCalculator.getEligibleShippingMethods(ctx, order, [
+        currentShippingMethod.id,
+    ]);
+    const candidates = currentMethodQuotes.length
+        ? [{ method: currentShippingMethod, result: currentMethodQuotes[0] }, ...otherMethods]
+        : otherMethods;
+    candidates.sort((a, b) => a.result.price - b.result.price);
+    const cheapest = candidates[0];
+    if (!cheapest) {
+        return false;
+    }
+    setShippingLineOption(shippingLine, cheapest.method, cheapest.result);
+    return true;
 }
 
 /**

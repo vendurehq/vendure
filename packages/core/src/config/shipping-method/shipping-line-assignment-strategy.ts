@@ -1,7 +1,7 @@
 import { RequestContext } from '../../api/common/request-context';
 import { InjectableStrategy } from '../../common/types/injectable-strategy';
-import { Order } from '../../entity/order/order.entity';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
+import { Order } from '../../entity/order/order.entity';
 import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
 /**
  * @description
@@ -37,7 +37,7 @@ import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
  *         shippingLine: ShippingLine,
  *         order: Order,
  *     ): OrderLine[] | Promise<OrderLine[]> {
- *         if (shippingLine.shippingMethod.customFields.isDigital) {
+ *         if (shippingLine.shippingMethod?.customFields.isDigital) {
  *             return order.lines.filter(l => l.productVariant.customFields.isDigital);
  *         } else {
  *             return order.lines.filter(l => !l.productVariant.customFields.isDigital);

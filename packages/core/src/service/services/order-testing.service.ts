@@ -16,7 +16,6 @@ import { TransactionalConnection } from '../../connection/transactional-connecti
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
-import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
 import { ShippingMethod } from '../../entity/shipping-method/shipping-method.entity';
 import { ConfigArgService } from '../helpers/config-arg/config-arg.service';
 import { OrderPricingRunner } from '../helpers/order-pricing/order-pricing-runner';
@@ -135,14 +134,8 @@ export class OrderTestingService {
             entries.push({ line: orderLine, variant: productVariant });
         }
         await setOrderLinePrices(ctx, orderItemPriceCalculationStrategy, mockOrder, entries);
-        mockOrder.shippingLines = [
-            new ShippingLine({
-                listPrice: 0,
-                listPriceIncludesTax: ctx.channel.pricesIncludeTax,
-                taxLines: [],
-                adjustments: [],
-            }),
-        ];
+        // No ShippingLine: the ShippingMethods under test price the Order's lines
+        mockOrder.shippingLines = [];
         // The lines were priced above. The mock Order has no IDs: its parts are matched by position.
         await this.orderPricingRunner.priceAndStore(ctx, mockOrder, {
             changedLineIds: [],
