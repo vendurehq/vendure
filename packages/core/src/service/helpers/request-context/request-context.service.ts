@@ -329,6 +329,7 @@ export class RequestContextService {
             return ctx;
         }
         const defaultChannel = await this.channelService.getDefaultChannel(ctx);
+        // TODO(v4-channels P6-3): picks the order's non-default Channel to re-scope the context; seller orders key on the seller and the order's Store instead.
         const nonDefault = order.channels
             .filter(c => !idsAreEqual(c.id, defaultChannel.id))
             .sort((a, b) => compareIdsForLockOrder(a.id, b.id));

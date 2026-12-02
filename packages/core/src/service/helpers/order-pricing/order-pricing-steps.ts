@@ -221,6 +221,7 @@ export async function distributeOrderDiscount(
             line.orderPlacedQuantity = orderPlacedQuantity;
         }
     }
+    // TODO(v4-channels P3-2): shareOrderDiscount(..., pricesIncludeTax) takes the Channel value; the order's Market replaces it.
     const shares = shareOrderDiscount(
         deps,
         order.lines,
