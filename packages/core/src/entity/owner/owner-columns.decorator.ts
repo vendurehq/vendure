@@ -6,19 +6,12 @@ import { EntityId } from '../entity-id.decorator';
 import { Seller } from '../seller/seller.entity';
 import { Store } from '../store/store.entity';
 
-/**
- * The expression the owner check is declared with. It is replaced by an expression with the
- * database's column names and quoting once the entity metadata is built (see
- * `alignOwnerMetadata()`), because TypeORM takes check expressions as raw SQL.
- */
-export const OWNER_CHECK_PLACEHOLDER = 'ownerStoreId IS NULL OR ownerSellerId IS NULL';
-
-const ownedEntities = new Set<Type<any>>();
+import { OWNER_CHECK_PLACEHOLDER, registerOwnedEntity } from './owner-registry';
 
 /**
  * @description
  * Adds the owner columns of an {@link Owned} entity: the nullable `ownerStoreId` and
- * `ownerSellerId`, the `ownerSeller` relation, an index on each, and a check constraint so that
+ * `ownerSellerId`, the `ownerStore` and `ownerSeller` relations, an index on each, and a check constraint so that
  * at most one of them is set. Both null means the entity is owned globally.
  *
  * The entity declares the properties of the {@link Owned} interface without decorators:
@@ -44,7 +37,6 @@ const ownedEntities = new Set<Type<any>>();
  * check there itself, both on schema synchronization and in generated migrations.
  *
  * @docsCategory entities
- * @docsPage Owned
  * @since 4.0.0
  */
 export function OwnerColumns() {
@@ -59,13 +51,6 @@ export function OwnerColumns() {
         EntityId({ nullable: true })(proto, 'ownerSellerId');
 
         Check(OWNER_CHECK_PLACEHOLDER)(target);
-        ownedEntities.add(target);
+        registerOwnedEntity(target);
     };
-}
-
-/**
- * Returns the entities declared with {@link OwnerColumns}.
- */
-export function getOwnedEntities(): ReadonlySet<Type<any>> {
-    return ownedEntities;
 }

@@ -23,8 +23,7 @@ export interface ChannelAware {
 /**
  * @description
  * Entities which have an owner implement this interface. The owner decides who may edit the
- * entity: a Store, a Seller, or, when both are null, nobody in particular, which means the entity
- * is owned globally. At most one of the two is set.
+ * entity. The owner is a Store or a Seller. When both are null, the entity is owned globally.
  *
  * The columns are declared with the {@link OwnerColumns} decorator, and queries can be limited to
  * owners with {@link TransactionalConnection}`.findOneOwnedBy()` and the `owners` option of the

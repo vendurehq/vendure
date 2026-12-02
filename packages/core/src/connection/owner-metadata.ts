@@ -1,13 +1,22 @@
 import { DataSource, EntityMetadata } from 'typeorm';
 import { Query } from 'typeorm/driver/Query';
 
-import { getOwnedEntities, OWNER_CHECK_PLACEHOLDER } from '../entity/owner/owner-columns.decorator';
-import { getScopeKeyColumns } from '../entity/owner/scope-key-column.decorator';
+import {
+    getOwnedEntities,
+    getScopeKeyColumns,
+    OWNER_CHECK_PLACEHOLDER,
+} from '../entity/owner/owner-registry';
 
 import { getDatabaseType, VendureDatabaseType } from './database-type';
 import { isMysqlDatabase } from './timezone-utils';
 
 type Escape = (name: string) => string;
+
+/**
+ * The referential actions which MySQL forbids on a foreign key over the base column of a stored
+ * generated column.
+ */
+const FORBIDDEN_SCOPE_KEY_FK_ACTIONS = ['CASCADE', 'SET NULL', 'SET DEFAULT'];
 
 /**
  * @description
@@ -86,6 +95,10 @@ export function alignOwnerMetadata(dataSource: DataSource) {
             const sourceColumns = config.sourceProperties.map(property =>
                 getDatabaseName(metadata, property),
             );
+            const error = findForbiddenScopeKeyForeignKey(metadata, config.propertyName, sourceColumns);
+            if (error) {
+                throw new Error(error);
+            }
             column.asExpression = buildScopeKeyExpression(dbType, escape, sourceColumns);
         }
     }
@@ -93,10 +106,64 @@ export function alignOwnerMetadata(dataSource: DataSource) {
 
 /**
  * @description
+ * Returns an error message when a relation whose join column is a source column of a scope key
+ * uses a referential action which MySQL forbids on the base column of a stored generated column.
+ * It applies on every database, so that an entity which works on one works on all of them.
+ *
+ * Exported for testing.
+ */
+export function findForbiddenScopeKeyForeignKey(
+    metadata: Pick<EntityMetadata, 'name' | 'relations'>,
+    scopeKeyProperty: string,
+    sourceColumns: string[],
+): string | undefined {
+    for (const relation of metadata.relations) {
+        const joinColumn = relation.joinColumns.find(column => sourceColumns.includes(column.databaseName));
+        if (!joinColumn) {
+            continue;
+        }
+        for (const [option, action] of [
+            ['onDelete', relation.onDelete],
+            ['onUpdate', relation.onUpdate],
+        ] as const) {
+            if (action && FORBIDDEN_SCOPE_KEY_FK_ACTIONS.includes(action.toUpperCase())) {
+                return (
+                    `${metadata.name}.${relation.propertyName} uses ${option}: '${action}', but its column ` +
+                    `"${joinColumn.databaseName}" is a source of the scope key "${scopeKeyProperty}". ` +
+                    'MySQL rejects CASCADE, SET NULL and SET DEFAULT on the base column of a generated ' +
+                    "column. Use 'RESTRICT' or 'NO ACTION'."
+                );
+            }
+        }
+    }
+    return undefined;
+}
+
+/**
+ * @description
+ * Whether a MySQL-family server enforces check constraints, from its `VERSION()`. MySQL ignores
+ * them before 8.0.16 (and lists none), MariaDB enforces them from 10.2.1. MySQL drops a check
+ * with `DROP CHECK`, MariaDB with `DROP CONSTRAINT`.
+ *
+ * Exported for testing.
+ */
+export function getMysqlCheckSupport(version: string): { enforcesChecks: boolean; isMariaDb: boolean } {
+    const isMariaDb = /mariadb/i.test(version);
+    const [major = 0, minor = 0, patch = 0] = (version.match(/^(\d+)\.(\d+)\.(\d+)/) ?? [])
+        .slice(1)
+        .map(Number);
+    const atLeast = (a: number, b: number, c: number) =>
+        major !== a ? major > a : minor !== b ? minor > b : patch >= c;
+    return { enforcesChecks: isMariaDb ? atLeast(10, 2, 1) : atLeast(8, 0, 16), isMariaDb };
+}
+
+/**
+ * @description
  * TypeORM creates no check constraints on MySQL and MariaDB, although both enforce them (MySQL
  * from 8.0.16). This returns the queries which add the owner checks that are missing from the
  * database, and the queries which drop them again, for schema synchronization and for generated
- * migrations. It returns no queries for other databases.
+ * migrations. It returns no queries for other databases, nor for a MySQL server which ignores
+ * check constraints.
  */
 export async function getMissingOwnerCheckQueries(
     dataSource: DataSource,
@@ -107,13 +174,29 @@ export async function getMissingOwnerCheckQueries(
         return { upQueries, downQueries };
     }
     const escape = (name: string) => dataSource.driver.escape(name);
+    let support: ReturnType<typeof getMysqlCheckSupport> | undefined;
     for (const metadata of dataSource.entityMetadatas) {
+        // Only the owner check: other checks of the entity may be written for another database.
+        // It is matched by its expression rather than by object identity, which would break when
+        // two copies of this module are loaded.
         if (!isOwnedEntity(metadata)) {
             continue;
         }
-        const checks = metadata.checks.filter(check => check.expression !== OWNER_CHECK_PLACEHOLDER);
+        const ownerCheckExpression = buildOwnerCheckExpression(
+            escape,
+            getDatabaseName(metadata, 'ownerStoreId'),
+            getDatabaseName(metadata, 'ownerSellerId'),
+        );
+        const checks = metadata.checks.filter(check => check.expression === ownerCheckExpression);
         if (checks.length === 0) {
             continue;
+        }
+        if (!support) {
+            const [{ version }] = await dataSource.query('SELECT VERSION() AS `version`');
+            support = getMysqlCheckSupport(String(version));
+            if (!support.enforcesChecks) {
+                return { upQueries, downQueries };
+            }
         }
         const rows: Array<{ name: string }> = await dataSource.query(
             'SELECT `CONSTRAINT_NAME` AS `name` FROM `INFORMATION_SCHEMA`.`TABLE_CONSTRAINTS` ' +
@@ -130,7 +213,8 @@ export async function getMissingOwnerCheckQueries(
             upQueries.push(
                 new Query(`ALTER TABLE ${table} ADD CONSTRAINT ${name} CHECK (${check.expression})`),
             );
-            downQueries.push(new Query(`ALTER TABLE ${table} DROP CONSTRAINT ${name}`));
+            const drop = support.isMariaDb ? 'DROP CONSTRAINT' : 'DROP CHECK';
+            downQueries.push(new Query(`ALTER TABLE ${table} ${drop} ${name}`));
         }
     }
     return { upQueries, downQueries };

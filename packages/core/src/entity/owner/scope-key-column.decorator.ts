@@ -1,20 +1,12 @@
 import { Column } from 'typeorm';
 
+import { registerScopeKeyColumn, SCOPE_KEY_PLACEHOLDER } from './owner-registry';
+
 /**
  * The length of a scope key column. A key holds up to a few ids, each at most a 36-character
  * UUID, plus separators.
  */
 const SCOPE_KEY_LENGTH = 255;
-
-export interface ScopeKeyColumnConfig {
-    /** The class the decorator was applied to */
-    target: object;
-    propertyName: string;
-    /** The property names of the columns the key is made from */
-    sourceProperties: string[];
-}
-
-const scopeKeyColumns: ScopeKeyColumnConfig[] = [];
 
 /**
  * @description
@@ -33,6 +25,10 @@ const scopeKeyColumns: ScopeKeyColumnConfig[] = [];
  * export class Listing extends VendureEntity {
  *     \@EntityId() variantId: ID;
  *     \@EntityId() storeId: ID;
+ *
+ *     \@ManyToOne(() => Seller, { nullable: true, onDelete: 'RESTRICT' })
+ *     seller: Seller | null;
+ *
  *     \@EntityId({ nullable: true }) sellerId: ID | null;
  *
  *     \@ScopeKeyColumn(['sellerId'])
@@ -40,12 +36,16 @@ const scopeKeyColumns: ScopeKeyColumnConfig[] = [];
  * }
  * ```
  *
+ * A source column which is the join column of a relation must not use `CASCADE`, `SET NULL`
+ * or `SET DEFAULT` for `onDelete` or `onUpdate`: MySQL rejects such a foreign key on the base column
+ * of a stored generated column. Use the default (`NO ACTION`) or `RESTRICT`. Vendure throws an
+ * error on startup otherwise, on every database, so that an entity works on all of them.
+ *
  * The database computes the value (a stored generated column), so it is also correct for rows
  * written with raw SQL. Vendure never writes it, and it is only up to date on an entity which
  * was loaded from the database.
  *
  * @docsCategory entities
- * @docsPage Owned
  * @since 4.0.0
  */
 export function ScopeKeyColumn(sourceProperties: string[]) {
@@ -60,14 +60,10 @@ export function ScopeKeyColumn(sourceProperties: string[]) {
             generatedType: 'STORED',
             // Replaced once the entity metadata is built (see alignOwnerMetadata()), when the
             // database names and quoting of the source columns are known.
-            asExpression: `'${sourceProperties.join(':')}'`,
+            asExpression: SCOPE_KEY_PLACEHOLDER,
             insert: false,
             update: false,
         })(target, propertyName);
-        scopeKeyColumns.push({ target: target.constructor, propertyName, sourceProperties });
+        registerScopeKeyColumn({ target: target.constructor, propertyName, sourceProperties });
     };
-}
-
-export function getScopeKeyColumns(): readonly ScopeKeyColumnConfig[] {
-    return scopeKeyColumns;
 }
