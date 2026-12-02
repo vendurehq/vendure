@@ -1,6 +1,5 @@
 import { ChannelCodeLabel } from '@/vdb/components/shared/channel-code-label.js';
 import { LanguageSelector } from '@/vdb/components/shared/language-selector.js';
-import { Alert, AlertDescription } from '@/vdb/components/ui/alert.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import {
     Dialog,
@@ -13,7 +12,7 @@ import {
 import { Label } from '@/vdb/components/ui/label.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
 import { Separator } from '@/vdb/components/ui/separator.js';
-import { LoadingState } from '@/vdb/components/ui/state-views.js';
+import { ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
 import { api } from '@/vdb/graphql/api.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
 import { schemaLanguageCodes as globalLanguageCodes } from '@/vdb/graphql/schema-enums.js';
@@ -100,13 +99,15 @@ export function ManageLanguagesDialog({ open, onClose }: ManageLanguagesDialogPr
     // Queries
     const {
         data: globalSettingsData,
-        isLoading: globalSettingsLoading,
-        error: globalSettingsError,
+        fetchStatus: globalSettingsFetchStatus,
+        refetch: refetchGlobalSettings,
     } = useQuery({
         queryKey: ['globalSettings', 'languages'],
         queryFn: () => api.query(globalSettingsLanguagesDocument),
         enabled: open && canReadGlobalSettings,
     });
+    // Also true while "Try again" runs after a failure
+    const globalSettingsLoading = !globalSettingsData && globalSettingsFetchStatus !== 'idle';
 
     // Mutations
     const updateGlobalSettingsMutation = useMutation({
@@ -266,12 +267,12 @@ export function ManageLanguagesDialog({ open, onClose }: ManageLanguagesDialogPr
                             </div>
                         ) : globalSettingsLoading ? (
                             <LoadingState variant="spinner" label={<Trans>Loading global settings...</Trans>} />
-                        ) : globalSettingsError ? (
-                            <Alert tone="critical">
-                                <AlertDescription>
-                                    <Trans>Failed to load global settings</Trans>
-                                </AlertDescription>
-                            </Alert>
+                        ) : !globalSettingsData ? (
+                            <ErrorState
+                                size="sm"
+                                title={<Trans>Failed to load global settings</Trans>}
+                                onRetry={() => refetchGlobalSettings()}
+                            />
                         ) : (
                             <div className="space-y-2">
                                 <Label>
@@ -331,7 +332,7 @@ export function ManageLanguagesDialog({ open, onClose }: ManageLanguagesDialogPr
                                             availableLanguageCodes={globalLanguages}
                                         />
                                     </div>
-                                    {globalLanguages.length === 0 ? (
+                                    {!globalSettingsData ? null : globalLanguages.length === 0 ? (
                                         <p className="text-xs text-muted-foreground">
                                             <Trans>No global languages configured</Trans>
                                         </p>
