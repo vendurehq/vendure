@@ -146,6 +146,15 @@ These additions need no change to your code:
 - **`Channel.taxCountryCode`** is a new optional field, the country whose rate the Channel's tax-inclusive prices include. **`channel`** has a new nullable column, `taxCountryCode`. The generated migration adds it. Channels that leave it unset behave as before, and `defaultTaxZone` keeps all its roles. **`TaxRateService.findIncludedTaxRate()`** returns the included rate, and `DefaultProductVariantPriceCalculationStrategy` uses it. See [The Channel's tax country](/core-concepts/taxes/#the-channels-tax-country).
 - In a Channel whose prices include tax, when the tax Zone or the tax country of an active Order changes, every OrderLine is now priced again, as on a currency change, because its net price depends on the rate. Before, only the lines being edited were. The line's `initialListPrice` is converted between gross and net the same way, so the `ChangedPriceHandlingStrategy` is only called when the merchant changed the price. Order modifications keep the prices of the lines they do not change.
 
+### Tax amounts from an external system
+
+Tax amounts now come only from `TaxLineCalculationStrategy.calculateOrderTaxLines()`, which Vendure calls once per price calculation. See [Tax amounts from an external system](/core-concepts/taxes/#tax-amounts-from-an-external-system).
+
+- **`calculateShippingLineTaxLines()` and `calculateSurchargeTaxLines()`** are removed from `TaxLineCalculationStrategy`, together with `CalculateShippingLineTaxLinesArgs` and `CalculateSurchargeTaxLinesArgs`. Return the tax of every shipping line and surcharge from `calculateOrderTaxLines()`.
+- **An `amount` returned from `calculate()` is ignored.** `calculate()` gives the rates. Return the amounts of every order line, shipping line, surcharge and charge from `calculateOrderTaxLines()`.
+- **A placed order keeps the paid tax of its unchanged order lines** unless `recalculateTax` is set. Shipping lines and surcharges take the new answer on every price calculation; in v3.9 they were asked again only when their price changed. See [Placed orders keep what was paid](/core-concepts/taxes/#placed-orders-keep-what-was-paid) for the cases that take the new answer.
+- In a custom `OrderPricingStrategy`, use the new `reconcileGrossAmounts()` to spread a line's tax over its discounts and charges.
+
 ## Changed defaults
 
 Some defaults which were kept for compatibility during v3 have changed. Set the old value to keep the v3 behaviour.

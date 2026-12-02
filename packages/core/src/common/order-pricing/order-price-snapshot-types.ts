@@ -40,6 +40,20 @@ export interface PricedCharge {
     taxLines?: SnapshotTaxLine[];
 }
 
+/**
+ * @description
+ * The tax lines of a charge that is taxed on its own rather than like its line, matched to the
+ * charge by `adjustmentSource`.
+ *
+ * @docsCategory tax
+ * @docsPage TaxLineCalculationStrategy
+ * @since 4.0.0
+ */
+export interface ChargeTaxLines {
+    adjustmentSource: string;
+    taxLines: SnapshotTaxLine[];
+}
+
 export type OrderPricingStatus = 'estimate' | 'final';
 
 /**

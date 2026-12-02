@@ -300,18 +300,6 @@ describe('OrderLine entity', () => {
             expect(refunds.reduce((sum, refund) => sum + refund, 0)).toBe(467641);
         });
 
-        // An `amount` key stored by a custom strategy before v3.9 has no `taxBase`.
-        it('derives the tax from the rate when an amount has no recorded taxable total', () => {
-            const line = new LiveOrderLine({
-                quantity: 1,
-                listPrice: 398975,
-                listPriceIncludesTax: false,
-                taxLines: [{ description: 'VAT', taxRate: 5, amount: 19950 }],
-                adjustments: [],
-            });
-            expect(line.proratedLineTax).toBe(19949);
-        });
-
         // A zero taxable total says nothing about the tax of the line's other prices.
         it('derives the other prices from the rate when the amount is on a zero total', () => {
             const line = new LiveOrderLine({
@@ -326,17 +314,6 @@ describe('OrderLine entity', () => {
             expect(line.unitPriceWithTax).toBe(52500);
             expect(line.linePriceWithTax).toBe(52500);
             expect(line.discounts[0].amountWithTax).toBe(-52500);
-        });
-
-        it('derives the tax from the rate when the tax lines have no amount', () => {
-            const line = new LiveOrderLine({
-                quantity: 3,
-                listPrice: 1000,
-                listPriceIncludesTax: false,
-                taxLines: [{ description: 'VAT', taxRate: 20 }],
-                adjustments: [],
-            });
-            expect(line.proratedLinePriceWithTax).toBe(3600);
         });
     });
 });
