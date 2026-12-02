@@ -360,7 +360,8 @@ jobs:
                   name: nigel-review
                   path: ${{ runner.temp }}/nigel-output
 
-            # The workflow publishes the review once, so token spend is part of the first post and the review has one author.
+            # The workflow, not the agent, publishes the review, so the review has one author. Token spend is
+            # written into the review body on every run.
             - name: Publish Nigel review
               if: needs.review.result == 'success' && needs.review.outputs.should-review == 'true'
               env:
