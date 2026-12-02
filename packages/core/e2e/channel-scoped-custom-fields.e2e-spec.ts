@@ -1054,12 +1054,14 @@ describe('Channel-scoped custom fields (#490)', () => {
             expect.objectContaining({ channelNote: 'default note', channelFeaturedAssetId: 1 }),
         );
 
-        // Saving it again without changes does not write the assignment row
+        // Saving it again without changes does not write the assignment row. Only the calls for
+        // Product count: the first save queued a job which applies the collection filters, and the
+        // worker in this process may save a Collection meanwhile.
         const service = server.app.get(ChannelAssignmentService);
         const getMetadata = vi.spyOn(service, 'getMetadataOrThrow');
         try {
             await repo.save(product);
-            expect(getMetadata).not.toHaveBeenCalled();
+            expect(getMetadata).not.toHaveBeenCalledWith(Product);
         } finally {
             getMetadata.mockRestore();
         }
