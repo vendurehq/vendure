@@ -68,8 +68,8 @@ type Order implements Node {
     "The charges on the OrderLines and ShippingLines, such as deposits or eco fees"
     charges: [Charge!]!
     """
-    `estimate` while the prices may still change, for example while an external price service is
-    unavailable, and `final` once they are settled.
+    `ESTIMATE` while the prices may still change, for example while an external price service is
+    unavailable, and `FINAL` once they are settled.
     """
     pricingStatus: OrderPricingStatus!
     """
@@ -97,8 +97,8 @@ type OrderTaxSummary {
 }
 
 enum OrderPricingStatus {
-    estimate
-    final
+    ESTIMATE
+    FINAL
 }
 
 "Money added to or taken off a part of the Order. Discount and Charge implement it."

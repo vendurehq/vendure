@@ -219,7 +219,7 @@ describe('Order pricing snapshot', () => {
         it('exposes the stored totals, status and charges', async () => {
             const { activeOrder } = await shopClient.query(activeOrderPricingDocument);
             const order = activeOrder!;
-            expect(order.pricingStatus).toBe('final');
+            expect(order.pricingStatus).toBe('FINAL');
             expect(order.surchargeTotal).toBe(0);
             expect(order.surchargeTotalWithTax).toBe(0);
             expect(order.charges).toEqual([]);

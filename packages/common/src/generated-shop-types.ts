@@ -2195,8 +2195,8 @@ export type Order = Node & {
   orderPlacedAt?: Maybe<Scalars['DateTime']['output']>;
   payments?: Maybe<Array<Payment>>;
   /**
-   * `estimate` while the prices may still change, for example while an external price service is
-   * unavailable, and `final` once they are settled.
+   * `ESTIMATE` while the prices may still change, for example while an external price service is
+   * unavailable, and `FINAL` once they are settled.
    */
   pricingStatus: OrderPricingStatus;
   /** Promotions applied to the order. Only gets populated after the payment process has completed. */
@@ -2275,8 +2275,8 @@ export type OrderFilterParameter = {
    */
   orderPlacedAt?: InputMaybe<DateOperators>;
   /**
-   * `estimate` while the prices may still change, for example while an external price service is
-   * unavailable, and `final` once they are settled.
+   * `ESTIMATE` while the prices may still change, for example while an external price service is
+   * unavailable, and `FINAL` once they are settled.
    */
   pricingStatus?: InputMaybe<StringOperators>;
   shipping?: InputMaybe<NumberOperators>;
@@ -2421,8 +2421,8 @@ export type OrderPaymentStateError = ErrorResult & {
 };
 
 export enum OrderPricingStatus {
-  estimate = 'estimate',
-  final = 'final'
+  ESTIMATE = 'ESTIMATE',
+  FINAL = 'FINAL'
 }
 
 export type OrderSortParameter = {
