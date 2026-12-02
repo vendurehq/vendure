@@ -32,6 +32,10 @@ export const Route = createFileRoute('/_authenticated/_products/products')({
     loader: () => ({ breadcrumb: () => <Trans>Products</Trans> }),
 });
 
+function SlugCell({ getValue }: Readonly<{ getValue: () => unknown }>) {
+    return <IdentifierDisplay value={getValue() as string} />;
+}
+
 // The thumbnail and its loading block have one size, so a loading row, a row
 // with an image and a row without one have one height.
 const thumbnail = <Skeleton className="size-[50px] rounded-sm" />;
@@ -87,7 +91,7 @@ function ProductListPage() {
                 },
                 slug: {
                     meta: { width: '14rem' },
-                    cell: ({ row }) => <IdentifierDisplay value={row.original.slug} />,
+                    cell: SlugCell,
                 },
                 description: {
                     cell: RichTextDescriptionCell,
