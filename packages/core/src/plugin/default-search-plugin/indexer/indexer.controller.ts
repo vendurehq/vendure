@@ -6,7 +6,11 @@ import { unique } from '@vendure/common/lib/unique';
 import { Observable } from 'rxjs';
 import { Equal, FindManyOptions, FindOptionsWhere, In, IsNull } from 'typeorm';
 
-import { RequestContext } from '../../../api/common/request-context';
+import {
+    RequestContext,
+    RequestContextScope,
+    SerializedRequestContext,
+} from '../../../api/common/request-context';
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
 import { AsyncQueue } from '../../../common/async-queue';
 import { Translatable, Translation } from '../../../common/types/locale-types';
@@ -21,6 +25,7 @@ import {
 } from '../../../entity/channel-assignment/channel-assignment.entities';
 import { Channel } from '../../../entity/channel/channel.entity';
 import { FacetValue } from '../../../entity/facet-value/facet-value.entity';
+import { Market } from '../../../entity/market/market.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
 import { Job } from '../../../job-queue/job';
@@ -28,6 +33,7 @@ import { ChannelAssignmentService } from '../../../service/helpers/channel-assig
 import { isEnabledInChannel } from '../../../service/helpers/channel-enabled-checker/channel-enabled-checker';
 import { EntityHydrator } from '../../../service/helpers/entity-hydrator/entity-hydrator.service';
 import { ProductPriceApplicator } from '../../../service/helpers/product-price-applicator/product-price-applicator';
+import { RequestContextService } from '../../../service/helpers/request-context/request-context.service';
 import { ProductVariantService } from '../../../service/services/product-variant.service';
 import { PLUGIN_INIT_OPTIONS } from '../constants';
 import { SearchIndexItem } from '../entities/search-index-item.entity';
@@ -88,13 +94,14 @@ export class IndexerController {
         private requestContextCache: RequestContextCacheService,
         private productVariantService: ProductVariantService,
         private channelAssignmentService: ChannelAssignmentService,
+        private requestContextService: RequestContextService,
         @Inject(PLUGIN_INIT_OPTIONS) private options: DefaultSearchPluginInitOptions,
     ) {}
 
     reindex(job: Job<UpdateIndexQueueJobData>): Observable<ReindexMessageResponse> {
         const { ctx: rawContext } = job.data;
-        const ctx = MutableRequestContext.deserialize(rawContext);
         return asyncObservable(async observer => {
+            const ctx = await this.deserializeContext(rawContext);
             const timeStart = Date.now();
             const channel = ctx.channel ?? (await this.loadChannel(ctx, ctx.channelId));
             const { count } = await this.getSearchIndexQueryBuilder(ctx, { channels: [channel], take: 1 });
@@ -133,9 +140,8 @@ export class IndexerController {
 
     updateVariantsById(job: Job<UpdateVariantsByIdJobData>): Observable<ReindexMessageResponse> {
         const { ctx: rawContext, ids } = job.data;
-        const ctx = MutableRequestContext.deserialize(rawContext);
-
         return asyncObservable(async observer => {
+            const ctx = await this.deserializeContext(rawContext);
             const timeStart = Date.now();
             if (ids.length) {
                 const batches = Math.ceil(ids.length / BATCH_SIZE);
@@ -173,17 +179,17 @@ export class IndexerController {
     }
 
     async updateProduct(data: UpdateProductMessageData): Promise<boolean> {
-        const ctx = MutableRequestContext.deserialize(data.ctx);
+        const ctx = await this.deserializeContext(data.ctx);
         return this.updateProductInChannel(ctx, data.productId, ctx.channelId);
     }
 
     async updateVariants(data: UpdateVariantMessageData): Promise<boolean> {
-        const ctx = MutableRequestContext.deserialize(data.ctx);
+        const ctx = await this.deserializeContext(data.ctx);
         return this.updateVariantsInChannel(ctx, data.variantIds, ctx.channelId);
     }
 
     async deleteProduct(data: UpdateProductMessageData): Promise<boolean> {
-        const ctx = MutableRequestContext.deserialize(data.ctx);
+        const ctx = await this.deserializeContext(data.ctx);
         return this.deleteProductInChannel(
             ctx,
             data.productId,
@@ -192,7 +198,7 @@ export class IndexerController {
     }
 
     async deleteVariant(data: UpdateVariantMessageData): Promise<boolean> {
-        const ctx = MutableRequestContext.deserialize(data.ctx);
+        const ctx = await this.deserializeContext(data.ctx);
         const variants = await this.connection.getRepository(ctx, ProductVariant).find({
             where: { id: In(data.variantIds) },
         });
@@ -207,22 +213,22 @@ export class IndexerController {
     }
 
     async assignProductToChannel(data: ProductChannelMessageData): Promise<boolean> {
-        const ctx = MutableRequestContext.deserialize(data.ctx);
+        const ctx = await this.deserializeContext(data.ctx);
         return this.updateProductInChannel(ctx, data.productId, data.channelId);
     }
 
     async removeProductFromChannel(data: ProductChannelMessageData): Promise<boolean> {
-        const ctx = MutableRequestContext.deserialize(data.ctx);
+        const ctx = await this.deserializeContext(data.ctx);
         return this.deleteProductInChannel(ctx, data.productId, [data.channelId]);
     }
 
     async assignVariantToChannel(data: VariantChannelMessageData): Promise<boolean> {
-        const ctx = MutableRequestContext.deserialize(data.ctx);
+        const ctx = await this.deserializeContext(data.ctx);
         return this.updateVariantsInChannel(ctx, [data.productVariantId], data.channelId);
     }
 
     async removeVariantFromChannel(data: VariantChannelMessageData): Promise<boolean> {
-        const ctx = MutableRequestContext.deserialize(data.ctx);
+        const ctx = await this.deserializeContext(data.ctx);
         const variant = await this.connection
             .getRepository(ctx, ProductVariant)
             .findOne({ where: { id: data.productVariantId } });
@@ -232,7 +238,7 @@ export class IndexerController {
 
     async updateAsset(data: UpdateAssetMessageData): Promise<boolean> {
         const id = data.asset.id;
-        const ctx = MutableRequestContext.deserialize(data.ctx);
+        const ctx = await this.deserializeContext(data.ctx);
 
         function getFocalPoint(point?: { x: number; y: number }) {
             return point && point.x && point.y ? point : null;
@@ -250,7 +256,7 @@ export class IndexerController {
 
     async deleteAsset(data: UpdateAssetMessageData): Promise<boolean> {
         const id = data.asset.id;
-        const ctx = MutableRequestContext.deserialize(data.ctx);
+        const ctx = await this.deserializeContext(data.ctx);
 
         await this.connection
             .getRepository(ctx, SearchIndexItem)
@@ -261,13 +267,53 @@ export class IndexerController {
         return true;
     }
 
+    /**
+     * Switches the context to the Channel and to its Store, Market and SalesChannel. The mirror
+     * lookup is cached per process, so this does not query the database per call. A loop over
+     * many rows passes `scopes`, so that each Channel's scope is looked up once.
+     */
+    private async setChannel(
+        ctx: MutableRequestContext,
+        channel: Channel,
+        scopes?: Map<string, RequestContextScope>,
+    ) {
+        const key = String(channel.id);
+        let scope = scopes?.get(key);
+        if (!scope) {
+            const channelCtx = await this.requestContextService.forChannel(ctx, channel);
+            scope = {
+                store: channelCtx.store,
+                market: channelCtx.market,
+                salesChannel: channelCtx.salesChannel,
+            };
+            scopes?.set(key, scope);
+        }
+        const { store, market, salesChannel } = scope;
+        // The index has a row per currency, and the loop over them sets the Channel's default
+        // currency to the one of the row. The Market follows, so that `ctx.market.currencyCode`
+        // agrees with `ctx.currencyCode`. The cached Market itself is not changed.
+        const rowMarket =
+            market && channel.defaultCurrencyCode && market.currencyCode !== channel.defaultCurrencyCode
+                ? new Market({ ...market, currencyCode: channel.defaultCurrencyCode })
+                : market;
+        ctx.setChannel(channel, { store, market: rowMarket, salesChannel });
+    }
+
+    /**
+     * The worker's context, with the full Store, Market and SalesChannel rows. The job data holds
+     * only their ids and scalar columns.
+     */
+    private deserializeContext(raw: SerializedRequestContext): Promise<MutableRequestContext> {
+        return this.requestContextService.deserialize(raw, MutableRequestContext);
+    }
+
     private async updateProductInChannel(
         ctx: MutableRequestContext,
         productId: ID,
         channelId: ID,
     ): Promise<boolean> {
         const channel = await this.loadChannel(ctx, channelId);
-        ctx.setChannel(channel);
+        await this.setChannel(ctx, channel);
         const product = await this.getProductInChannelQueryBuilder(ctx, productId, channel);
 
         if (product) {
@@ -308,7 +354,7 @@ export class IndexerController {
             return true;
         }
         const channel = await this.loadChannel(ctx, channelId);
-        ctx.setChannel(channel);
+        await this.setChannel(ctx, channel);
         const { variants } = await this.getSearchIndexQueryBuilder(ctx, {
             channels: [channel],
             productVariantIds: variantIds,
@@ -436,8 +482,11 @@ export class IndexerController {
         ]);
 
         const originalChannel = ctx.channel;
+        const originalScope = { store: ctx.store, market: ctx.market, salesChannel: ctx.salesChannel };
+        // The scope of each Channel, looked up once rather than per variant, language and currency
+        const channelScopes = new Map<string, RequestContextScope>();
         for (const variant of variants) {
-            ctx.setChannel(originalChannel);
+            ctx.setChannel(originalChannel, originalScope);
             let product = productMap.get(variant.productId);
             if (!product) {
                 product = await this.getProductInChannelQueryBuilder(ctx, variant.productId, ctx.channel);
@@ -469,7 +518,7 @@ export class IndexerController {
 
                     for (const currencyCode of availableCurrencyCodes) {
                         const ch = new Channel({ ...channel, defaultCurrencyCode: currencyCode });
-                        ctx.setChannel(ch);
+                        await this.setChannel(ctx, ch, channelScopes);
                         // Collection slugs are unique per channel, so only record the
                         // collections that belong to the channel of this index row.
                         const channelCollections = variant.collections.filter(c =>
@@ -553,7 +602,7 @@ export class IndexerController {
                 }
             }
         }
-        ctx.setChannel(originalChannel);
+        ctx.setChannel(originalChannel, originalScope);
 
         await this.queue.push(() => this.upsertSearchIndexItems(ctx, items));
     }

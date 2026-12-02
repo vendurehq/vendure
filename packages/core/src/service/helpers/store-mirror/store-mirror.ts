@@ -8,6 +8,7 @@ import { Channel } from '../../../entity/channel/channel.entity';
 import { CustomerPool } from '../../../entity/customer-pool/customer-pool.entity';
 import { Market } from '../../../entity/market/market.entity';
 import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
+import { mirroredColumns, MirrorEntityName, mirrorValues } from '../../../entity/store/store-mirror-columns';
 import { Store } from '../../../entity/store/store.entity';
 
 import { markMirrorRows } from './store-mirror-guard';
@@ -18,37 +19,6 @@ import { markMirrorRows } from './store-mirror-guard';
  * @internal
  */
 export const DEFAULT_CUSTOMER_POOL_CODE = 'default';
-
-/**
- * While Channel still exists, each Channel is mirrored into one Store, one Market and one
- * SalesChannel, which all have the Channel's primary key. These are the mirrored columns, by the
- * entity and property they are written to, with the Channel value each one takes.
- */
-const mirroredColumns = {
-    Store: {
-        code: (c: Channel) => c.code,
-        defaultLanguageCode: (c: Channel) => c.defaultLanguageCode,
-        trackInventory: (c: Channel) => c.trackInventory,
-        outOfStockThreshold: (c: Channel) => c.outOfStockThreshold,
-    },
-    Market: {
-        storeId: (c: Channel) => c.id,
-        code: (c: Channel) => c.code,
-        currencyCode: (c: Channel) => c.defaultCurrencyCode,
-        defaultLanguageCode: (c: Channel) => c.defaultLanguageCode,
-        availableLanguageCodes: (c: Channel) => c.availableLanguageCodes ?? [],
-        pricesIncludeTax: (c: Channel) => c.pricesIncludeTax,
-        taxCountryCode: (c: Channel) => c.taxCountryCode ?? null,
-        defaultTaxZoneId: (c: Channel) => zoneId(c.defaultTaxZone),
-        defaultShippingZoneId: (c: Channel) => zoneId(c.defaultShippingZone),
-    },
-    SalesChannel: {
-        storeId: (c: Channel) => c.id,
-        code: (c: Channel) => c.code,
-        token: (c: Channel) => c.token,
-        defaultMarketId: (c: Channel) => c.id,
-    },
-} as const;
 
 /**
  * The fields of the Channel inputs which a mirrored column takes its value from. An update of a
@@ -69,8 +39,6 @@ export const storeMirrorInputFields = [
     'trackInventory',
     'outOfStockThreshold',
 ] as const;
-
-type MirrorEntityName = keyof typeof mirroredColumns;
 
 const mirrorEntities: Record<MirrorEntityName, typeof Store | typeof Market | typeof SalesChannel> = {
     Store,
@@ -454,14 +422,6 @@ export function formatStoreMirrorDrift(drift: StoreMirrorDrift[]): string {
         .join('\n');
 }
 
-function mirrorValues(entityName: MirrorEntityName, channel: Channel): Record<string, unknown> {
-    const values: Record<string, unknown> = {};
-    for (const [field, value] of Object.entries(mirroredColumns[entityName])) {
-        values[field] = (value as (c: Channel) => unknown)(channel);
-    }
-    return values;
-}
-
 async function loadChannels(manager: EntityManager, ids?: ID[]): Promise<Channel[]> {
     // Only the columns the mirror reads are selected, so that a column added by a later
     // migration (such as a custom field) can't break the query on an older schema.
@@ -506,14 +466,6 @@ async function loadMirrorRows(
 
 function differingFields(values: Record<string, unknown>, row: Record<string, unknown>): string[] {
     return Object.keys(values).filter(field => normalize(row[field]) !== normalize(values[field]));
-}
-
-function zoneId(zone: unknown): ID | null {
-    // The zone is loaded with its id only. A bare id is accepted too.
-    if (zone == null) {
-        return null;
-    }
-    return typeof zone === 'object' ? (zone as { id: ID }).id : (zone as ID);
 }
 
 /** Compares across drivers: ids may be numbers or strings, and booleans may be 0 and 1. */
@@ -603,3 +555,4 @@ export function isWriteConflict(e: unknown): boolean {
         /UNIQUE constraint failed|duplicate key/i.test(error?.message ?? '')
     );
 }
+

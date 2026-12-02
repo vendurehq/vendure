@@ -5,6 +5,7 @@ import { ID, Type } from '@vendure/common/lib/shared-types';
 import { buffer, debounceTime, delay, filter, map } from 'rxjs/operators';
 import { Column, In, PrimaryColumn } from 'typeorm';
 
+import { RequestContext } from '../../api/common/request-context';
 import { Injector } from '../../common';
 import { idsAreEqual } from '../../common/utils';
 import { Logger } from '../../config/logger/vendure-logger';
@@ -22,6 +23,7 @@ import { ProductVariantChannelEvent } from '../../event-bus/events/product-varia
 import { ProductVariantEvent } from '../../event-bus/events/product-variant-event';
 import { TaxRateEvent } from '../../event-bus/events/tax-rate-event';
 import { JobQueueService } from '../../job-queue/job-queue.service';
+import { RequestContextService } from '../../service/helpers/request-context/request-context.service';
 import { PluginCommonModule } from '../plugin-common.module';
 import { VendurePlugin } from '../vendure-plugin';
 
@@ -133,8 +135,22 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
                 zoneIds.some(id => idsAreEqual(channel.defaultTaxZone?.id, id)) ||
                 (channel.taxCountryCode != null && countryCodes.includes(channel.taxCountryCode));
             if (targetsChannel) {
-                await this.searchIndexService.reindex(ctx.copy(channel));
+                // One Channel which can't be reindexed doesn't stop the others
+                await this.reindexChannel(ctx, channel, 'a TaxRate change');
             }
+        }
+    }
+
+    /** Reindexes the Channel in its own Store, Market and SalesChannel, and logs a failure. */
+    private async reindexChannel(ctx: RequestContext, channel: Channel, reason: string): Promise<void> {
+        try {
+            await this.searchIndexService.reindex(await this.requestContextService.forChannel(ctx, channel));
+        } catch (e) {
+            Logger.error(
+                `Could not reindex Channel "${channel.code}" after ${reason}: ${e instanceof Error ? e.message : String(e)}`,
+                'DefaultSearchPlugin',
+                e instanceof Error ? e.stack : undefined,
+            );
         }
     }
 
@@ -145,6 +161,7 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
         private searchIndexService: SearchIndexService,
         private jobQueueService: JobQueueService,
         private moduleRef: ModuleRef,
+        private requestContextService: RequestContextService,
     ) {}
 
     static init(options: DefaultSearchPluginInitOptions): Type<DefaultSearchPlugin> {
@@ -262,7 +279,7 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
             .ofType(ChannelStockSettingsEvent)
             // See the TaxRateEvent subscription above.
             .pipe(delay(1))
-            .subscribe(event => this.searchIndexService.reindex(event.ctx.copy(event.channel)));
+            .subscribe(event => this.reindexChannel(event.ctx, event.channel, 'a stock settings change'));
 
         // The tax country chooses the rate of prices with no shipping country, and the rate that
         // tax-inclusive prices include.
@@ -270,7 +287,7 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
             .ofType(ChannelTaxCountryEvent)
             // See the TaxRateEvent subscription above.
             .pipe(delay(1))
-            .subscribe(event => this.searchIndexService.reindex(event.ctx.copy(event.channel)));
+            .subscribe(event => this.reindexChannel(event.ctx, event.channel, 'a tax country change'));
 
         await this.initSearchStrategy();
     }

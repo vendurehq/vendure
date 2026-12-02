@@ -28,6 +28,7 @@ import {
     I18nRequest,
     Logger,
     RequestContext,
+    RequestContextService,
 } from '@vendure/core';
 import { McpToolset } from '@vendure/mcp-sdk';
 import type { Request, Response } from 'express';
@@ -109,6 +110,7 @@ export class McpTransportController {
         private readonly channelService: ChannelService,
         private readonly oauthMetadata: McpOauthMetadataService,
         private readonly localTrust: LocalTrustService,
+        private readonly requestContextService: RequestContextService,
     ) {
         const handler = createMcpHandler(
             async mcpCtx => {
@@ -514,16 +516,21 @@ export class McpTransportController {
             throw new UnauthorizedException(resolution.message);
         }
         const channel = await this.channelService.getChannelFromToken(channelToken ?? '');
-        return new RequestContext({
-            apiType: 'shop',
+        // With the full Store, Market and SalesChannel of the Channel, in the requested language
+        return this.requestContextService.forChannel(
+            new RequestContext({
+                apiType: 'shop',
+                channel,
+                languageCode: getLanguageCodeFromQuery(req),
+                session: resolution.session,
+                isAuthorized: false,
+                authorizedAsOwnerOnly: true,
+                req,
+                translationFn: req.t,
+            }),
             channel,
-            languageCode: getLanguageCodeFromQuery(req),
-            session: resolution.session,
-            isAuthorized: false,
-            authorizedAsOwnerOnly: true,
-            req,
-            translationFn: req.t,
-        });
+            { keepCurrencyAndLanguage: true },
+        );
     }
 
     private getVendureSessionToken(

@@ -5,6 +5,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
+    ChannelService,
     DefaultMoneyStrategy,
     EntityHydrator,
     EventBus,
@@ -12,13 +13,16 @@ import {
     JobQueueService,
     LanguageCode,
     Logger,
+    Market,
     Order,
     OrderStateTransitionEvent,
     PluginCommonModule,
     ProcessContext,
     RequestContext,
     resetConfig,
+    SalesChannel,
     setConfig,
+    Store,
     VendureEvent,
 } from '@vendure/core';
 import { ensureConfigLoaded } from '@vendure/core/dist/config/config-helpers';
@@ -120,6 +124,44 @@ describe('EmailPlugin', () => {
         expect(onSend.mock.calls[0][0].subject).toBe('Hello');
         expect(onSend.mock.calls[0][0].recipient).toBe('test@test.com');
         expect(onSend.mock.calls[0][0].from).toBe('"test from" <noreply@test.com>');
+    });
+
+    // The processor rebuilds the job's context with RequestContextService.deserialize(), which
+    // loads the full Store, Market and SalesChannel of a context whose Channel has an id.
+    it('processes an email in a context with the full Store, Market and SalesChannel', async () => {
+        const ctx = RequestContext.deserialize({
+            _channel: { id: 1, code: DEFAULT_CHANNEL_CODE },
+            _languageCode: LanguageCode.en,
+        } as any);
+        const fileLoader = new FileBasedTemplateLoader(path.join(__dirname, '../test-templates'));
+        let processorCtx: RequestContext | undefined;
+        const templateLoader: TemplateLoader = {
+            loadTemplate: (injector, loaderCtx, input) => {
+                processorCtx = loaderCtx;
+                return fileLoader.loadTemplate(injector, loaderCtx, input);
+            },
+        };
+        const handler = new EmailEventListener('test')
+            .on(MockEvent)
+            .setFrom('"test from" <noreply@test.com>')
+            .setRecipient(() => 'test@test.com')
+            .setSubject('Hello');
+
+        await initPluginWithHandlers([handler], { templateLoader });
+        const channelService = module.get(ChannelService);
+        const getStoreMirror = vi.spyOn(channelService, 'getStoreMirror').mockResolvedValue({
+            store: new Store({ id: 1, code: 'full-store', customFields: { brand: 'acme' } }),
+            market: new Market({ id: 1, code: 'full-market' }),
+            salesChannel: new SalesChannel({ id: 1, code: 'full-sales-channel', token: 'token' }),
+        });
+
+        await eventBus.publish(new MockEvent(ctx, true));
+        await pause();
+        expect(onSend.mock.calls[0][0].subject).toBe('Hello');
+        expect(getStoreMirror).toHaveBeenCalledWith(expect.anything(), 1);
+        expect(processorCtx?.store?.code).toBe('full-store');
+        expect(processorCtx?.store?.customFields).toEqual({ brand: 'acme' });
+        expect(processorCtx?.salesChannel?.token).toBe('token');
     });
 
     describe('event filtering', () => {

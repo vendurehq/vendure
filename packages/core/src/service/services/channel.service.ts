@@ -15,7 +15,7 @@ import { unique } from '@vendure/common/lib/unique';
 import { EntityManager, FindOptionsWhere, Repository } from 'typeorm';
 
 import { RelationPaths } from '../../api';
-import { RequestContext } from '../../api/common/request-context';
+import { RequestContext, RequestContextScope } from '../../api/common/request-context';
 import { TRANSACTION_MANAGER_KEY } from '../../common/constants';
 import { ErrorResultUnion, isGraphQlErrorResult } from '../../common/error/error-result';
 import {
@@ -35,12 +35,15 @@ import { TransactionalConnection } from '../../connection/transactional-connecti
 import { VendureEntity } from '../../entity/base/base.entity';
 import { Channel } from '../../entity/channel/channel.entity';
 import { Customer } from '../../entity/customer/customer.entity';
+import { Market } from '../../entity/market/market.entity';
 import { Order } from '../../entity/order/order.entity';
 import { ProductVariantPrice } from '../../entity/product-variant/product-variant-price.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { Country } from '../../entity/region/country.entity';
+import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { Seller } from '../../entity/seller/seller.entity';
 import { Session } from '../../entity/session/session.entity';
+import { Store } from '../../entity/store/store.entity';
 import { Zone } from '../../entity/zone/zone.entity';
 import { EventBus } from '../../event-bus';
 import { ChangeChannelEvent } from '../../event-bus/events/change-channel-event';
@@ -93,6 +96,7 @@ export class ChannelService {
     private defaultChannelCache = new Map<string, CacheEntry<Channel | undefined>>();
     private tokenCache = new Map<string, CacheEntry<Channel | undefined>>();
     private missCache = new Map<string, CacheEntry<Channel | undefined>>();
+    private storeMirrorCache = new Map<string, CacheEntry<RequestContextScope>>();
     /**
      * Transactions which have created, updated or deleted a Channel. They skip the cache entirely
      * until they end, because other requests may refill it from the committed data in the meantime.
@@ -389,6 +393,52 @@ export class ChannelService {
             throw new InternalServerError('error.default-channel-not-found');
         }
         return defaultChannel;
+    }
+
+    /**
+     * @description
+     * Returns the Store, Market and SalesChannel which mirror the given Channel, with the Store's
+     * pool and the Market's zones. They are cached per process like the Channels themselves, so
+     * a request for a cached Channel does not query the database for its mirror either. A
+     * missing mirror row is left out of the result, and a result with a missing row is not cached.
+     *
+     * Part of the v4 Channel redesign: while Channel still exists, this is how a
+     * {@link RequestContext} gets its Store, Market and SalesChannel.
+     *
+     * @internal
+     */
+    async getStoreMirror(ctx: RequestContext | undefined, channelId: ID): Promise<RequestContextScope> {
+        return this.cached(
+            ctx,
+            this.storeMirrorCache,
+            String(channelId),
+            async repository => {
+                const { manager } = repository;
+                // One after the other: the manager may hold a single connection
+                const store = await manager
+                    .getRepository(Store)
+                    .findOne({ where: { id: channelId }, relations: { pool: true } });
+                const market = await manager.getRepository(Market).findOne({
+                    where: { id: channelId },
+                    relations: { defaultTaxZone: true, defaultShippingZone: true },
+                });
+                const salesChannel = await manager
+                    .getRepository(SalesChannel)
+                    .findOne({ where: { id: channelId } });
+                return {
+                    store: store ?? undefined,
+                    market: market ?? undefined,
+                    salesChannel: salesChannel ?? undefined,
+                };
+            },
+            {
+                maxSize: TOKEN_CACHE_SIZE,
+                // An incomplete mirror is never cached: its rows may be written by a transaction
+                // which has not committed yet, and a cached miss would hide them until the TTL
+                // runs out.
+                isCacheable: scope => !!(scope.store && scope.market && scope.salesChannel),
+            },
+        );
     }
 
     findAll(
@@ -794,9 +844,14 @@ export class ChannelService {
         cache: Map<string, CacheEntry<T>>,
         key: string,
         load: (repository: Repository<Channel>) => Promise<T>,
-        options: { maxSize?: number; missCache?: Map<string, CacheEntry<T>> } = {},
+        options: {
+            maxSize?: number;
+            missCache?: Map<string, CacheEntry<T>>;
+            /** A loaded value for which this returns false is not kept in the cache. */
+            isCacheable?: (value: T) => boolean;
+        } = {},
     ): Promise<T> {
-        const { maxSize = Infinity, missCache } = options;
+        const { maxSize = Infinity, missCache, isCacheable } = options;
         const now = Date.now();
         const transactionManager: EntityManager | undefined = ctx && (ctx as any)[TRANSACTION_MANAGER_KEY];
         if (transactionManager) {
@@ -813,7 +868,7 @@ export class ChannelService {
             if (!cachedMiss || now >= cachedMiss.expires) {
                 // Fill the shared cache in the background, so that callers which only ever run
                 // inside a transaction do not query the database on every call
-                void this.fill(cache, key, load, now, maxSize, missCache);
+                void this.fill(cache, key, load, now, maxSize, missCache, isCacheable);
             }
             return load(transactionManager.getRepository(Channel));
         }
@@ -821,7 +876,7 @@ export class ChannelService {
         if (hit && now < hit.expires) {
             return hit.value;
         }
-        return this.fill(cache, key, load, now, maxSize, missCache);
+        return this.fill(cache, key, load, now, maxSize, missCache, isCacheable);
     }
 
     private fill<T>(
@@ -831,6 +886,7 @@ export class ChannelService {
         now: number,
         maxSize: number,
         missCache?: Map<string, CacheEntry<T>>,
+        isCacheable?: (value: T) => boolean,
     ): Promise<T> {
         cache.delete(key);
         missCache?.delete(key);
@@ -842,6 +898,11 @@ export class ChannelService {
         entry.value.then(
             result => {
                 entry.resolved = true;
+                // Only this load's own entry is dropped, never one a later load has stored
+                if (isCacheable && !isCacheable(result) && cache.get(key) === entry) {
+                    cache.delete(key);
+                    return;
+                }
                 if (missCache && result == null && cache.get(key) === entry) {
                     cache.delete(key);
                     this.setBounded(missCache, key, entry, MISS_CACHE_SIZE);
@@ -882,6 +943,7 @@ export class ChannelService {
         this.defaultChannelCache.clear();
         this.tokenCache.clear();
         this.missCache.clear();
+        this.storeMirrorCache.clear();
     }
 
     /**

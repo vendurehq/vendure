@@ -171,6 +171,59 @@ describe('JobQueue', () => {
         expect(jobs.items.length).toBe(1);
     });
 
+    async function runCtxJob(route: 'ctx' | 'ctx-old-shape') {
+        const response = await adminClient.fetch(
+            `http://localhost:${activeConfig.apiOptions.port}/run-job/${route}`,
+        );
+        return JSON.parse(await response.text());
+    }
+
+    // The default Channel and the default CustomerPool are the first rows of the test database.
+    // The Store, Market and SalesChannel mirror the Channel with its id.
+    it('rebuilds the scope, language and currency of a job with a serialized context', async () => {
+        const result = await runCtxJob('ctx');
+
+        expect(result.channelId).toBe(1);
+        expect(result.storeId).toBe(1);
+        expect(result.marketId).toBe(1);
+        expect(result.salesChannelId).toBe(1);
+        expect(result.storeCode).toBe('__default_channel__');
+        expect(result.isGlobal).toBe(false);
+        // The job data carries the pool id, and RequestContextService.deserialize() the full rows
+        expect(result.serializedPoolId).toBe(1);
+        expect(result.poolId).toBe(1);
+        expect(result.poolCode).toBe('default');
+        expect(result.salesChannelToken).toBe(result.defaultChannelToken);
+        // Not the Channel defaults: the job keeps the language and currency it was enqueued with
+        expect(result.channelDefaultCurrencyCode).not.toBe('JPY');
+        expect(result.languageCode).toBe('fr');
+        expect(result.fullLanguageCode).toBe('fr');
+        expect(result.currencyCode).toBe('JPY');
+        expect(result.fullCurrencyCode).toBe('JPY');
+    });
+
+    // A job enqueued by v3.8, before RequestContext had a scope or a serialized currency
+    it('rebuilds the scope and language of a job with a context serialized before v4.0', async () => {
+        const result = await runCtxJob('ctx-old-shape');
+
+        expect(result.channelId).toBe(1);
+        expect(result.storeId).toBe(1);
+        expect(result.marketId).toBe(1);
+        expect(result.salesChannelId).toBe(1);
+        expect(result.storeCode).toBe('__default_channel__');
+        expect(result.isGlobal).toBe(false);
+        // The scope built from the Channel has no pool; the full rows have it
+        expect(result.serializedPoolId).toBeUndefined();
+        expect(result.poolId).toBe(1);
+        expect(result.poolCode).toBe('default');
+        expect(result.salesChannelToken).toBe(result.defaultChannelToken);
+        expect(result.languageCode).toBe('fr');
+        expect(result.fullLanguageCode).toBe('fr');
+        // v3.8 did not serialize the currency, so the Channel default applies
+        expect(result.currencyCode).toBe(result.channelDefaultCurrencyCode);
+        expect(result.fullCurrencyCode).toBe(result.channelDefaultCurrencyCode);
+    });
+
     // https://github.com/vendure-ecommerce/vendure/issues/4112
     it('updates() should emit multiple times until job completes', async () => {
         const restControllerUrl = `http://localhost:${activeConfig.apiOptions.port}/run-job/subscribe-all-updates`;

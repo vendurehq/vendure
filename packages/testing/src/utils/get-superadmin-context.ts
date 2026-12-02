@@ -1,5 +1,12 @@
 import { INestApplicationContext } from '@nestjs/common';
-import { ChannelService, ConfigService, RequestContext, TransactionalConnection, User } from '@vendure/core';
+import {
+    ChannelService,
+    ConfigService,
+    RequestContext,
+    RequestContextService,
+    TransactionalConnection,
+    User,
+} from '@vendure/core';
 
 /**
  * @description
@@ -16,7 +23,7 @@ export async function getSuperadminContext(app: INestApplicationContext): Promis
     const superAdminUser = await connection.rawConnection
         .getRepository(User)
         .findOneOrFail({ where: { identifier: superadminCredentials.identifier } });
-    return new RequestContext({
+    const ctx = new RequestContext({
         channel: defaultChannel,
         apiType: 'admin',
         isAuthorized: true,
@@ -34,4 +41,6 @@ export async function getSuperadminContext(app: INestApplicationContext): Promis
             },
         },
     });
+    // With the full Store, Market and SalesChannel of the default Channel
+    return app.get(RequestContextService).forChannel(ctx, defaultChannel);
 }
