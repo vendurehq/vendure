@@ -139,16 +139,10 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
                 line.taxLines?.length &&
                 !input.changedLineIds.some(id => idsAreEqual(id, line.id))
             ) {
-                // A line whose quantity moved since the order was placed may have been paid for
-                // other units: a cancellation prices the order with fewer units without naming the
-                // line as changed. Such a line, and a line with no units left, takes the new answer.
-                // TODO(OSS-1820): compare with the paid quantity once cancellations are priced from
-                // the snapshot.
-                if (
-                    line.quantity > 0 &&
-                    line.quantity === line.orderPlacedQuantity &&
-                    line.taxLines.every(t => t.amount != null)
-                ) {
+                // The stored line is what its current units were paid with: a cancellation stores
+                // the remaining units' share, and a modification lists every line whose quantity
+                // it changes. A line with no units left takes the new answer.
+                if (line.quantity > 0 && line.taxLines.every(t => t.amount != null)) {
                     paidTaxLines.set(line, {
                         taxLines: paidAmounts(line.taxLines),
                         charges: (line.charges ?? [])

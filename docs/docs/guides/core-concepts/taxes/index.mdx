@@ -258,9 +258,9 @@ A charge of a line that has its own tax, such as a deposit at a different rate, 
 
 #### Placed orders keep what was paid
 
-On a placed order, an order line keeps the tax that was paid, even if the external system would answer differently today, while it still has the quantity it was placed with and its discounted value and charges did not change. In a cart, every line takes the external system's latest answer. A placed order takes the new answer instead:
+On a placed order, an order line keeps the tax that was paid, even if the external system would answer differently today, while the price calculation does not change the line and its discounted value and charges stay the same. After a partial cancellation, the line keeps the paid tax of its remaining units. In a cart, every line takes the external system's latest answer. A placed order takes the new answer instead:
 
-- for a line whose quantity changed since the order was placed: a line added or raised by a modification, or a line after a partial cancellation;
+- for a line that the price calculation adds or whose quantity it changes, such as in a modification;
 - for every shipping line and surcharge, on every price calculation;
 - for every line when the tax zone or tax country of the order changes, for example after a change of shipping address;
 - for every line when `modifyOrder` sets the `recalculateTax` option. Use `dryRun` first to see the result.

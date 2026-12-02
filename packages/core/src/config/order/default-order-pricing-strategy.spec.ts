@@ -415,13 +415,29 @@ describe('DefaultOrderPricingStrategy', () => {
             expect(snapshot.lines[1].proratedLinePriceWithTax).toBe(3610);
         });
 
-        it('asks again about a placed line whose quantity moved, as after a partial cancellation', async () => {
+        // OSS-1822: a cancellation stores the remaining units' share of the paid tax on the line.
+        it('keeps the paid amount of a placed line with fewer units than were placed', async () => {
+            for (const pricesIncludeTax of [false, true]) {
+                const ctx = createRequestContext({ pricesIncludeTax });
+                setTax(undefined, erp({ 1: 402 }).strategy);
+                const order = await placedOrder(ctx, [403], pricesIncludeTax ? 1200 : 1000);
+                order.lines[0].quantity = 2;
+                const { snapshot } = await runner.priceOrder(ctx, order, { ...run([]), priceLines: false });
+                expect(snapshot.lines[0].taxLines).toEqual(vat(403));
+                expect(snapshot.lines[0].proratedLinePriceWithTax - snapshot.lines[0].proratedLinePrice).toBe(
+                    403,
+                );
+            }
+        });
+
+        // A line that a modification added or raised keeps orderPlacedQuantity from placement.
+        it('keeps the paid amount of a placed line with more units than were placed', async () => {
             const ctx = createRequestContext({ pricesIncludeTax: false });
-            setTax(undefined, erp({ 1: 402 }).strategy);
+            setTax(undefined, erp({ 1: 610 }).strategy);
             const order = await placedOrder(ctx, [605]);
-            order.lines[0].quantity = 2;
+            order.lines[0].orderPlacedQuantity = 0;
             const { snapshot } = await runner.priceOrder(ctx, order, { ...run([]), priceLines: false });
-            expect(snapshot.lines[0].taxLines).toEqual(vat(402));
+            expect(snapshot.lines[0].taxLines).toEqual(vat(605));
         });
 
         // A line that a modification added and that was then fully cancelled

@@ -33,11 +33,12 @@ import { TaxRate } from '../../entity/tax-rate/tax-rate.entity';
  * tax is spread over a line's price, discounts and charges with {@link reconcileGrossAmounts}.
  *
  * A placed Order keeps the tax that was paid on an OrderLine, even when the result differs, while
- * the line still has the quantity it was placed with and its discounted value and charges did not
- * change. A placed Order takes the result instead:
+ * the price calculation does not change the line and its discounted value and charges stay the
+ * same. After a partial cancellation, the line keeps the paid tax of its remaining units. A placed
+ * Order takes the result instead:
  *
- * * for a line whose quantity changed since the Order was placed: a line added or raised by a
- *   modification, or a line after a partial cancellation;
+ * * for a line that the price calculation adds or whose quantity it changes, such as in a
+ *   modification;
  * * for every ShippingLine and Surcharge, on every price calculation;
  * * for every line when the tax zone or tax country of the Order changes;
  * * for every line when the price calculation sets `recalculateTax`.

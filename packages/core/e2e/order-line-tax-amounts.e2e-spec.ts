@@ -421,5 +421,33 @@ describe('OrderLine tax amounts from a TaxLineCalculationStrategy', () => {
             expect(cancelled?.proratedLinePriceWithTax).toBe(0);
             expect(order.subTotalWithTax).toBe(modified.subTotalWithTax - added.proratedLinePriceWithTax);
         });
+
+        // OSS-1822: a line that an earlier modification raised keeps what it was paid at that modification.
+        it('keeps the paid amount of a line that an earlier modification raised', async () => {
+            const before = await linesOf();
+            expect(before.changed.quantity).toBe(2);
+            erp.extra = 9;
+            const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                input: {
+                    orderId: placedOrderId,
+                    dryRun: false,
+                    // A change that leaves the lines alone.
+                    surcharges: [
+                        {
+                            description: 'Handling',
+                            sku: 'handling',
+                            price: 200,
+                            priceIncludesTax: false,
+                            taxRate: 20,
+                            taxDescription: 'VAT',
+                        },
+                    ],
+                },
+            });
+            expect((modifyOrder as { message?: string }).message).toBeUndefined();
+            const after = await linesOf();
+            expect(after.changed.taxLines[0].amount).toBe(before.changed.taxLines[0].amount);
+            expect(after.kept.taxLines[0].amount).toBe(before.kept.taxLines[0].amount);
+        });
     });
 });
