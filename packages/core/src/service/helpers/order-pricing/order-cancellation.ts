@@ -162,7 +162,7 @@ export function cancelOrderUnits(previous: OrderPriceResult, input: CancelOrderU
                   ...surcharge,
                   price: 0,
                   priceWithTax: 0,
-                  taxLines: surcharge.taxLines.map(t => ({ ...t, amount: 0 })),
+                  taxLines: surcharge.taxLines.map(zeroTaxLine),
               }
             : surcharge,
     );
@@ -324,7 +324,7 @@ function scaleTaxLines(
         const value = scale(running);
         const amount = value - previousScaled;
         previousScaled = value;
-        return { ...t, amount };
+        return t.taxBase != null ? { ...t, amount, taxBase: scale(t.taxBase) } : { ...t, amount };
     });
     if (total != null && scaled.length) {
         const last = scaled[scaled.length - 1];
@@ -333,11 +333,18 @@ function scaleTaxLines(
     return scaled;
 }
 
+function zeroTaxLine(taxLine: SnapshotTaxLine): SnapshotTaxLine {
+    return taxLine.taxBase != null ? { ...taxLine, amount: 0, taxBase: 0 } : { ...taxLine, amount: 0 };
+}
+
 function diffTaxLines(before: SnapshotTaxLine[], after: SnapshotTaxLine[]): SnapshotTaxLine[] {
-    return before.map((t, i) => ({
-        ...t,
-        amount: t.amount - (matchByKey(after, before, i, taxLineKey)?.amount ?? 0),
-    }));
+    return before.map((t, i) => {
+        const counterpart = matchByKey(after, before, i, taxLineKey);
+        const amount = t.amount - (counterpart?.amount ?? 0);
+        return t.taxBase != null
+            ? { ...t, amount, taxBase: t.taxBase - (counterpart?.taxBase ?? 0) }
+            : { ...t, amount };
+    });
 }
 
 function cancelShippingLine(shippingLine: ShippingLinePriceResult): ShippingLinePriceResult {
@@ -359,7 +366,7 @@ function cancelShippingLine(shippingLine: ShippingLinePriceResult): ShippingLine
                 amountWithTax: -discountedPriceWithTax,
             },
         ],
-        taxLines: shippingLine.taxLines.map(t => ({ ...t, amount: 0 })),
+        taxLines: shippingLine.taxLines.map(zeroTaxLine),
     };
 }
 

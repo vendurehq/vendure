@@ -152,7 +152,9 @@ export class OrderPricingRunner {
      * {@link OrderPricingValidationError} when the result breaks an invariant, and returns the
      * `increase` when it would raise a value. Nothing is written to the Order.
      *
-     * The Order needs its `lines`, `shippingLines`, `surcharges` and `promotions`.
+     * The Order needs the relations of `CANCELLATION_ORDER_RELATIONS`.
+     *
+     * @internal
      */
     priceCancellation(
         ctx: RequestContext,
@@ -167,6 +169,8 @@ export class OrderPricingRunner {
 /**
  * @description
  * A cancellation to price: the cancelled units, and whether the shipping is cancelled too.
+ *
+ * @internal
  */
 export interface OrderCancellationRequest {
     cancelled: CancelledOrderLine[];
@@ -177,6 +181,8 @@ export interface OrderCancellationRequest {
  * @description
  * A priced cancellation: the snapshots before and after it, and the value of each cancelled line.
  * Or, when it would raise a value, what it raises.
+ *
+ * @internal
  */
 export type OrderCancellationPricing =
     | { previous: OrderPriceSnapshot; snapshot: OrderPriceSnapshot; values: CancellationValue[] }
@@ -205,7 +211,7 @@ async function priceOrderCancellation(
                   .filter(surcharge => surcharge.source === STRATEGY_SURCHARGE_SOURCE)
                   .map(surcharge => surcharge.id),
           });
-    const problems = cancellationResultProblems(stored, next, request);
+    const problems = cancellationResultProblems(order, stored, next, request);
     if (problems.length) {
         throw new InternalServerError(
             `The cancellation of Order ${String(order.id)} was priced wrongly: ${problems.join('; ')}`,
@@ -239,10 +245,12 @@ async function priceOrderCancellation(
 }
 
 /**
- * The ways a priced cancellation doesn't fit the Order: a part that is missing or added, or a
- * cancelled shipping line that keeps a price.
+ * The ways a priced cancellation doesn't fit the Order: a part that is missing, added or listed
+ * twice, a line without remaining units that keeps a value, or a cancelled shipping line that
+ * keeps a price.
  */
 function cancellationResultProblems(
+    order: Order,
     stored: OrderPriceResult,
     next: OrderPriceResult,
     request: OrderCancellationRequest,
@@ -250,9 +258,11 @@ function cancellationResultProblems(
     const sameParts = (kind: string, before: Array<ID | undefined>, after: Array<ID | undefined>) => {
         const missing = before.filter(id => !after.some(other => idsAreEqual(other, id)));
         const added = after.filter(id => !before.some(other => idsAreEqual(other, id)));
+        const twice = after.filter((id, i) => after.findIndex(other => idsAreEqual(other, id)) !== i);
         return [
             ...missing.map(id => `${kind}:${String(id)} is missing`),
             ...added.map(id => `${kind}:${String(id)} is not a part of the Order`),
+            ...twice.map(id => `${kind}:${String(id)} is listed more than once`),
         ];
     };
     const problems = [
@@ -272,6 +282,17 @@ function cancellationResultProblems(
             next.surcharges.map(l => l.surchargeId),
         ),
     ];
+    // A line without units keeps its adjustments as a record but stores no value, so every
+    // part of it must be 0
+    for (const line of order.lines ?? []) {
+        const cancelled = request.cancelled
+            .filter(c => idsAreEqual(c.orderLineId, line.id))
+            .reduce((total, c) => total + c.quantity, 0);
+        const result = next.lines.find(l => idsAreEqual(l.orderLineId, line.id));
+        if (result && line.quantity - cancelled === 0 && !isZeroLine(result)) {
+            problems.push(`OrderLine:${String(line.id)} has no units left but is not 0`);
+        }
+    }
     if (request.cancelShipping) {
         for (const shippingLine of next.shippingLines) {
             const discount = (pick: (d: { amount: number; amountWithTax: number }) => number) =>
@@ -285,6 +306,18 @@ function cancellationResultProblems(
         }
     }
     return problems;
+}
+
+function isZeroLine(line: OrderPriceResult['lines'][number]): boolean {
+    return (
+        line.linePrice === 0 &&
+        line.linePriceWithTax === 0 &&
+        line.adjustments.every(a => a.amount === 0 && a.amountWithTax === 0) &&
+        line.charges.every(
+            c => c.amount === 0 && c.amountWithTax === 0 && (c.taxLines ?? []).every(t => t.amount === 0),
+        ) &&
+        line.taxLines.every(t => t.amount === 0)
+    );
 }
 
 function structuredClonePriceResult(result: OrderPriceResult): OrderPriceResult {

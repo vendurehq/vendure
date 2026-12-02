@@ -530,5 +530,41 @@ describe('OrderPricingRunner', () => {
             const pricing = await keepingDiscount.priceCancellation(createContext({}), discounted, cancelOne);
             expect('increase' in pricing).toBe(false);
         });
+
+        it('refuses a result that keeps a value on a line without units, so it cannot come back', async () => {
+            const discounting = runnerWith((_ctx, _order, _cancellation, previous) =>
+                Promise.resolve({
+                    ...previous,
+                    lines: previous.lines.map(l => ({
+                        ...l,
+                        adjustments: [
+                            {
+                                adjustmentSource: 'ERP_CREDIT',
+                                type: AdjustmentType.OTHER,
+                                description: 'credit',
+                                amount: -l.linePrice,
+                                amountWithTax: -l.linePriceWithTax,
+                            },
+                        ],
+                        taxLines: [{ description: 'VAT', taxRate: 20, amount: 0 }],
+                    })),
+                }),
+            );
+            await expect(
+                discounting.priceCancellation(createContext({}), placedOrder(), {
+                    cancelled: [{ orderLineId: 1, quantity: 3 }],
+                    cancelShipping: false,
+                }),
+            ).rejects.toThrow('OrderLine:1 has no units left but is not 0');
+        });
+
+        it('refuses a result that lists a part twice', async () => {
+            const doubling = runnerWith((_ctx, _order, _cancellation, previous) =>
+                Promise.resolve({ ...previous, lines: [...previous.lines, ...previous.lines] }),
+            );
+            await expect(
+                doubling.priceCancellation(createContext({}), placedOrder(), cancelOne),
+            ).rejects.toThrow('OrderLine:1 is listed more than once');
+        });
     });
 });

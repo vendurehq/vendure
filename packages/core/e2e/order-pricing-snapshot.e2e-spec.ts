@@ -449,6 +449,171 @@ describe('Order pricing snapshot', () => {
             expect((await loadOrder(placed.id)).lines[0].proratedLinePriceWithTax).toBe(0);
         });
 
+        it('values the lowered line of a modifyOrder that also adds a line from the Order as stored', async () => {
+            const placed = await placeOrder([{ variantId: 'T_1', quantity: 3 }]);
+            const paidLine = (await loadOrder(placed.id)).lines[0];
+            await adminClient.query(adminTransitionToStateDocument, { id: placed.id, state: 'Modifying' });
+            const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                input: {
+                    dryRun: false,
+                    orderId: placed.id,
+                    addItems: [{ productVariantId: 'T_4', quantity: 1 }],
+                    adjustOrderLines: [{ orderLineId: placed.lines[0].id, quantity: 2 }],
+                },
+            });
+            expect(modifyOrder).toMatchObject({ id: placed.id });
+            const rows = await cancellationLines(paidLine.id);
+            expect(rows).toHaveLength(1);
+            expect(rows[0]).toMatchObject({
+                quantity: 1,
+                priceWithTax:
+                    paidLine.proratedLinePriceWithTax -
+                    Math.round((paidLine.proratedLinePriceWithTax * 2) / 3),
+            });
+            const after = await loadOrder(placed.id);
+            expect(after.lines).toHaveLength(2);
+            await adminClient.query(adminTransitionToStateDocument, {
+                id: placed.id,
+                state: 'PaymentSettled',
+            });
+        });
+
+        it("gives a strategy's priceCancellation the Order as stored when a modifyOrder also adds a line", async () => {
+            const placed = await placeOrder([{ variantId: 'T_1', quantity: 3 }]);
+            await adminClient.query(adminTransitionToStateDocument, { id: placed.id, state: 'Modifying' });
+            const received: any[] = [];
+            (strategy as any).priceCancellation = (
+                _ctx: any,
+                order: any,
+                cancellation: any,
+                previous: any,
+            ) => {
+                received.push({
+                    lines: order.lines.map((l: any) => l.quantity),
+                    cancelled: cancellation.lines.map((c: any) => [String(c.orderLineId), c.quantity]),
+                    cancelShipping: cancellation.cancelShipping,
+                });
+                return Promise.resolve({
+                    ...previous,
+                    lines: previous.lines.map((l: any) => ({
+                        ...l,
+                        linePrice: Math.round((l.linePrice * 2) / 3),
+                        linePriceWithTax:
+                            Math.round((l.linePrice * 2) / 3) +
+                            Math.round(((l.linePriceWithTax - l.linePrice) * 2) / 3),
+                        adjustments: [],
+                        taxLines: l.taxLines.map((t: any) => ({
+                            ...t,
+                            amount: Math.round(((l.linePriceWithTax - l.linePrice) * 2) / 3),
+                        })),
+                    })),
+                });
+            };
+            try {
+                await adminClient.query(modifyOrderDocument, {
+                    input: {
+                        dryRun: false,
+                        orderId: placed.id,
+                        addItems: [{ productVariantId: 'T_4', quantity: 1 }],
+                        adjustOrderLines: [{ orderLineId: placed.lines[0].id, quantity: 2 }],
+                    },
+                });
+            } finally {
+                delete (strategy as any).priceCancellation;
+            }
+            // Priced once, before the line was added
+            expect(received).toEqual([
+                {
+                    lines: [3],
+                    cancelled: [[placed.lines[0].id.replace('T_', ''), 1]],
+                    cancelShipping: false,
+                },
+            ]);
+            await adminClient.query(adminTransitionToStateDocument, {
+                id: placed.id,
+                state: 'PaymentSettled',
+            });
+        });
+
+        it('refuses a modifyOrder that adds units to a line and lowers it', async () => {
+            const placed = await placeOrder([{ variantId: 'T_1', quantity: 3 }]);
+            const before = await loadOrder(placed.id);
+            await adminClient.query(adminTransitionToStateDocument, { id: placed.id, state: 'Modifying' });
+            await expect(
+                adminClient.query(modifyOrderDocument, {
+                    input: {
+                        dryRun: false,
+                        orderId: placed.id,
+                        addItems: [{ productVariantId: 'T_1', quantity: 2 }],
+                        adjustOrderLines: [{ orderLineId: placed.lines[0].id, quantity: 2 }],
+                    },
+                }),
+            ).rejects.toThrow('cannot both add units to the OrderLine');
+            const after = await loadOrder(placed.id);
+            expect(snapshotOf(after)).toEqual({ ...snapshotOf(before), state: 'Modifying' });
+            expect(await cancellationLines(before.lines[0].id)).toEqual([]);
+            await adminClient.query(adminTransitionToStateDocument, {
+                id: placed.id,
+                state: 'PaymentSettled',
+            });
+        });
+
+        it('cancels every unit of a line whose partial cancellation is refused', async () => {
+            const placed = await placeOrder([
+                { variantId: 'T_1', quantity: 3 },
+                { variantId: 'T_2', quantity: 1 },
+            ]);
+            const before = await loadOrder(placed.id);
+            const lineId = placed.lines[0].id;
+            // A price break: the remaining units cost more each, so a partial cancellation raises the line
+            (strategy as any).priceCancellation = (_ctx: any, order: any, cancellation: any, previous: any) =>
+                Promise.resolve({
+                    ...previous,
+                    lines: previous.lines.map((l: any) => {
+                        const cancelled = cancellation.lines.find(
+                            (c: any) => String(c.orderLineId) === String(l.orderLineId),
+                        );
+                        if (!cancelled) {
+                            return l;
+                        }
+                        const quantity = order.lines.find(
+                            (ol: any) => String(ol.id) === String(l.orderLineId),
+                        ).quantity;
+                        return quantity === cancelled.quantity
+                            ? {
+                                  ...l,
+                                  linePrice: 0,
+                                  linePriceWithTax: 0,
+                                  adjustments: l.adjustments.map((a: any) => ({
+                                      ...a,
+                                      amount: 0,
+                                      amountWithTax: 0,
+                                  })),
+                                  charges: [],
+                                  taxLines: l.taxLines.map((t: any) => ({ ...t, amount: 0 })),
+                              }
+                            : { ...l, linePrice: l.linePrice + 1, linePriceWithTax: l.linePriceWithTax + 1 };
+                    }),
+                });
+            try {
+                const { cancelOrder: partial } = await adminClient.query(cancelOrderWithErrorDocument, {
+                    input: { orderId: placed.id, lines: [{ orderLineId: lineId, quantity: 1 }] },
+                });
+                expect(partial).toMatchObject({ errorCode: 'CANCELLATION_WOULD_INCREASE_TOTAL_ERROR' });
+                const { cancelOrder: whole } = await adminClient.query(cancelOrderWithErrorDocument, {
+                    input: { orderId: placed.id, lines: [{ orderLineId: lineId, quantity: 3 }] },
+                });
+                expect(whole).toMatchObject({ id: placed.id });
+            } finally {
+                delete (strategy as any).priceCancellation;
+            }
+            const rows = await cancellationLines(before.lines[0].id);
+            expect(rows).toHaveLength(1);
+            expect(rows[0].priceWithTax).toBe(
+                before.lines.find(l => String(l.id) === lineId.replace('T_', ''))!.proratedLinePriceWithTax,
+            );
+        });
+
         it('rolls back a modifyOrder whose lower quantity would be a refused cancellation', async () => {
             const placed = await placeOrder([{ variantId: 'T_2', quantity: 3 }]);
             const before = await loadOrder(placed.id);

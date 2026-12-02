@@ -387,7 +387,9 @@ type CancelActiveOrderError implements ErrorResult {
 """
 Returned if a cancellation would raise the Order's totalWithTax or the value of one of its
 OrderLines, for example when an OrderPricingStrategy prices the remaining units at a worse
-price break. Nothing is cancelled. Use an Order modification instead.
+price break. Nothing is cancelled. A cancellation of every unit of the line brings it to 0, so it
+can't raise its value: cancel the whole line, then add the units the customer keeps with an Order
+modification, which prices them as new.
 """
 type CancellationWouldIncreaseTotalError implements ErrorResult {
     errorCode: ErrorCode!

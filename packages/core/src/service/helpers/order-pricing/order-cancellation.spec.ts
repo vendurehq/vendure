@@ -369,4 +369,25 @@ describe('cancelOrderUnits', () => {
         const charge = next.lines[0].charges[0];
         expect(charge.taxLines?.[0].amount).toBe(charge.amountWithTax - charge.amount);
     });
+    it('scales the tax base of a tax line with its amount', () => {
+        const start = order([
+            line({
+                linePrice: 300,
+                linePriceWithTax: 360,
+                taxLines: [{ description: 'VAT', taxRate: 20, amount: 60, taxBase: 300 }],
+            }),
+        ]);
+        const next = cancelOrderUnits(start, {
+            quantities: new Map([['1', 3]]),
+            cancelled: [{ orderLineId: 1, quantity: 2 }],
+            cancelShipping: false,
+        });
+        expect(next.lines[0].taxLines[0]).toMatchObject({ amount: 20, taxBase: 100 });
+        const values = cancellationValues(
+            assembleOrderPriceSnapshot(start),
+            assembleOrderPriceSnapshot(next),
+            [{ orderLineId: 1, quantity: 2 }],
+        );
+        expect(values[0].taxLines[0]).toMatchObject({ amount: 40, taxBase: 200 });
+    });
 });

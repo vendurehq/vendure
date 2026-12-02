@@ -520,6 +520,30 @@ export class OrderModifier {
         const stockCtx = await getOrderChannelContext(ctx, this.connection, this.channelService, order.id);
         await this.lockStockLevelsForModification(stockCtx, order, input);
 
+        // The lowered quantities are priced together, against the Order as stored and before any
+        // line is added or raised, so a refused cancellation is known before anything is written
+        const storedQuantities = new Map(order.lines.map(line => [String(line.id), line.quantity]));
+        const reductions: OrderLineInput[] = [];
+        for (const { orderLineId, quantity } of input.adjustOrderLines ?? []) {
+            const storedQuantity = storedQuantities.get(String(orderLineId));
+            if (storedQuantity != null && 0 <= quantity && quantity < storedQuantity) {
+                reductions.push({ orderLineId, quantity: storedQuantity - quantity });
+            }
+        }
+        let reductionPricing: OrderCancellationPricing | undefined;
+        if (reductions.length) {
+            const storedOrder = await this.connection.getEntityOrThrow(ctx, Order, order.id, {
+                relations: CANCELLATION_ORDER_RELATIONS,
+            });
+            reductionPricing = await this.orderPricingRunner.priceCancellation(ctx, storedOrder, {
+                cancelled: reductions,
+                cancelShipping: false,
+            });
+            if ('increase' in reductionPricing) {
+                throw new UserInputError('errorResult.CANCELLATION_WOULD_INCREASE_TOTAL_ERROR');
+            }
+        }
+
         for (const row of input.addItems ?? []) {
             const { productVariantId, quantity } = row;
             if (quantity < 0) {
@@ -554,6 +578,29 @@ export class OrderModifier {
                 .getRepository(ctx, OrderModificationLine)
                 .save(new OrderModificationLine({ orderLine, quantity: quantity - initialQuantity }));
             modification.lines.push(orderModificationLine);
+        }
+
+        if (reductions.length) {
+            for (const reduction of reductions) {
+                const line = order.lines.find(l => idsAreEqual(l.id, reduction.orderLineId));
+                if (line && line.quantity !== storedQuantities.get(String(line.id))) {
+                    // The reduction was priced for the stored quantity
+                    throw new UserInputError('error.order-modification-cannot-add-to-and-lower-line', {
+                        id: line.id,
+                    });
+                }
+            }
+            const cancelResult = await this.cancelOrderByOrderLines(
+                ctx,
+                { orderId: order.id },
+                reductions,
+                reductionPricing,
+            );
+            if (isGraphQlErrorResult(cancelResult)) {
+                // The quantities were checked above, so this is a bug. A thrown error rolls the
+                // modification's transaction back.
+                throw new InternalServerError(cancelResult.message);
+            }
         }
 
         for (const row of input.adjustOrderLines ?? []) {
@@ -593,25 +640,7 @@ export class OrderModifier {
                     patchEntity(orderLine, { customFields });
                 }
                 if (quantity < initialLineQuantity) {
-                    const cancelLinesInput = [
-                        {
-                            orderLineId,
-                            quantity: initialLineQuantity - quantity,
-                        },
-                    ];
-                    const cancelResult = await this.cancelOrderByOrderLines(
-                        ctx,
-                        { orderId: order.id },
-                        cancelLinesInput,
-                    );
-                    // A thrown error rolls the modification's transaction back
-                    if (cancelResult instanceof CancellationWouldIncreaseTotalError) {
-                        throw new UserInputError('errorResult.CANCELLATION_WOULD_INCREASE_TOTAL_ERROR');
-                    }
-                    if (isGraphQlErrorResult(cancelResult)) {
-                        // The quantities were checked above, so this is a bug
-                        throw new InternalServerError(cancelResult.message);
-                    }
+                    // The units were cancelled above, with the other lowered quantities.
                     // cancelOrderByOrderLines() stores the reduced line on its own copy of the
                     // line. This copy is saved below, so its adjustments are rescaled too: frozen
                     // Promotions do not recompute them.
