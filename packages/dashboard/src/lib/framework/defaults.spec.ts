@@ -50,7 +50,7 @@ describe('built-in Insights widgets', () => {
 
 describe('built-in nav sections', () => {
     // OSS-1671: the top items follow the daily workflow
-    it('orders the top items Insights, Orders, Customers, Products, Marketing', () => {
+    it('orders the top items Home, Orders, Customers, Products, Marketing', () => {
         registerDefaults();
 
         const top = getNavMenuConfig()
@@ -58,7 +58,7 @@ describe('built-in nav sections', () => {
             .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
             .map(section => [section.id, section.title, section.order]);
         expect(top).toEqual([
-            ['insights', 'Insights', 100],
+            ['insights', 'Home', 100],
             ['sales', 'Orders', 200],
             ['customers', 'Customers', 300],
             ['catalog', 'Products', 400],
