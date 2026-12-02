@@ -34,8 +34,8 @@ import { Logger } from '../../config/logger/vendure-logger';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Channel } from '../../entity/channel/channel.entity';
-import { Role } from '../../entity/role/role.entity';
 import { RoleAssignment } from '../../entity/role-assignment/role-assignment.entity';
+import { Role } from '../../entity/role/role.entity';
 import { EventBus } from '../../event-bus';
 import { RoleEvent } from '../../event-bus/events/role-event';
 import { hasLegacyRoleTables } from '../../migration-utils/v4_0_role_assignments';
@@ -544,11 +544,14 @@ export class RoleService {
         this.checkCodeIsNotReserved(input.code);
         const permissions = unique([Permission.Authenticated, ...input.permissions]);
         if (
+            // TODO(v4-channels): Permission scope: a role is held globally, in a Store or for a Seller.
             !(await this.userHasPermissionOnChannel(ctx, ctx.channelId, Permission.CreateRole)) ||
+            // TODO(v4-channels): Permission scope: a role is held globally, in a Store or for a Seller.
             !(await this.userHasAllPermissionsOnChannel(ctx, ctx.channelId, permissions))
         ) {
             throw new UserInputError('error.active-user-does-not-have-sufficient-permissions');
         }
+        // TODO(v4-channels): Permission scope: a role is held globally, in a Store or for a Seller.
         const role = await this.createRoleEntity(ctx, input, ctx.channelId);
         await this.eventBus.publish(new RoleEvent(ctx, role, 'created', input));
         return assertFound(this.findOne(ctx, role.id));

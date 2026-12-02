@@ -222,6 +222,8 @@ export class ApiKeyService {
      */
     private async getManageableApiKeyOrThrow(ctx: RequestContext, id: ID): Promise<ApiKey> {
         const entity = await this.connection.getEntityOrThrow(ctx, ApiKey, id, {
+            // TODO(v4-channels): Permission scope (ApiKey): a role is held globally, in a Store or for a
+            //   Seller.
             channelId: ctx.channelId,
             includeSoftDeleted: false,
             relations: { user: true },
@@ -267,6 +269,8 @@ export class ApiKeyService {
                         ctx,
                         entity.user.id,
                         input.roleIds,
+                        // TODO(v4-channels): Permission scope: a role is held globally, in a Store or for a
+                        //   Seller.
                         ctx.channelId,
                     );
                 }
@@ -388,6 +392,7 @@ export class ApiKeyService {
         id: ID,
         relations?: RelationPaths<ApiKey>,
     ): Promise<Translated<ApiKey> | null> {
+        // TODO(v4-channels): Permission scope (ApiKey): a role is held globally, in a Store or for a Seller.
         const entity = await this.connection.findOneInChannel(ctx, ApiKey, id, ctx.channelId, {
             relations,
             where: { deletedAt: IsNull() },
@@ -414,6 +419,8 @@ export class ApiKeyService {
         const qb = this.listQueryBuilder.build(ApiKey, options, {
             ctx,
             relations,
+            // TODO(v4-channels): Permission scope (ApiKey): a role is held globally, in a Store or for a
+            //   Seller.
             channelId: ctx.channelId,
             where: { deletedAt: IsNull() },
         });
@@ -439,6 +446,8 @@ export class ApiKeyService {
             where: {
                 lookupId,
                 deletedAt: IsNull(),
+                // TODO(v4-channels): Permission scope (ApiKey): a role is held globally, in a Store or for a
+                //   Seller.
                 channels: { id: ctx.channelId },
             },
         });

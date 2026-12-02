@@ -114,6 +114,7 @@ export class CustomerService {
         return this.listQueryBuilder
             .build(Customer, options, {
                 relations,
+                // TODO(v4-channels): Customer belongs to the CustomerPool. Likely ctx.pool.
                 channelId: ctx.channelId,
                 where: { deletedAt: IsNull() },
                 ctx,
@@ -128,12 +129,15 @@ export class CustomerService {
         id: ID,
         relations: RelationPaths<Customer> = [],
     ): Promise<Customer | undefined> {
-        return this.connection
-            .findOneInChannel(ctx, Customer, id, ctx.channelId, {
-                relations,
-                where: { deletedAt: IsNull() },
-            })
-            .then(result => result ?? undefined);
+        return (
+            this.connection
+                // TODO(v4-channels): Customer belongs to the CustomerPool. Likely ctx.pool.
+                .findOneInChannel(ctx, Customer, id, ctx.channelId, {
+                    relations,
+                    where: { deletedAt: IsNull() },
+                })
+                .then(result => result ?? undefined)
+        );
     }
 
     /**
@@ -156,10 +160,12 @@ export class CustomerService {
             .where('user.id = :userId', { userId })
             .andWhere('customer.deletedAt is null');
         if (filterOnChannel) {
+            // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
             if (ctx.channelId == null) {
                 // e.g. `RequestContext.empty()`: no Customer is a member of a Channel with no id.
                 return undefined;
             }
+            // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
             query = query.andWhere('channel.id = :channelId', { channelId: ctx.channelId });
             // Membership alone is not enough: every Customer is also joined to the default Channel
             // for Admin API visibility. A Customer only acts on a Channel in its own identity scope.
@@ -199,6 +205,7 @@ export class CustomerService {
             ctx,
             Customer,
             customerId,
+            // TODO(v4-channels): Customer belongs to the CustomerPool. Likely ctx.pool.
             ctx?.channelId,
             {
                 relations: ['groups'],
@@ -240,6 +247,7 @@ export class CustomerService {
             .getRepository(ctx, Customer)
             .createQueryBuilder('customer')
             .leftJoin('customer.channels', 'channel')
+            // TODO(v4-channels): Customer belongs to the CustomerPool. Likely ctx.pool.
             .where('channel.id = :channelId', { channelId: ctx.channelId })
             .andWhere('customer.emailAddress = :emailAddress', { emailAddress: input.emailAddress })
             // Every Customer is joined to the default Channel, so membership alone would match
@@ -329,6 +337,7 @@ export class CustomerService {
             Object.hasOwnProperty.call(i, 'emailAddress');
 
         const customer = await this.connection.getEntityOrThrow(ctx, Customer, input.id, {
+            // TODO(v4-channels): Customer belongs to the CustomerPool. Likely ctx.pool.
             channelId: ctx.channelId,
         });
 
@@ -341,6 +350,7 @@ export class CustomerService {
                     .getRepository(ctx, Customer)
                     .createQueryBuilder('customer')
                     .leftJoin('customer.channels', 'channel')
+                    // TODO(v4-channels): Customer belongs to the CustomerPool. Likely ctx.pool.
                     .where('channel.id = :channelId', { channelId: ctx.channelId })
                     .andWhere('customer.emailAddress = :emailAddress', {
                         emailAddress: input.emailAddress,
@@ -605,7 +615,9 @@ export class CustomerService {
         if (!customer) {
             throw new InternalServerError('error.cannot-locate-customer-for-user');
         }
+        // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
         if (ctx.channelId) {
+            // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
             await this.channelService.assignToChannels(ctx, Customer, customer.id, [ctx.channelId]);
         }
         await this.createVerifiedHistoryEntry(ctx, customer.id);
@@ -630,6 +642,7 @@ export class CustomerService {
         password?: string,
     ): Promise<ErrorResultUnion<VerifyCustomerAccountAdminResult, Customer>> {
         const customer = await this.connection.getEntityOrThrow(ctx, Customer, customerId, {
+            // TODO(v4-channels): Customer belongs to the CustomerPool. Likely ctx.pool.
             channelId: ctx.channelId,
             relations: ['user'],
         });
@@ -677,6 +690,7 @@ export class CustomerService {
         if (!customer) {
             return true;
         }
+        // TODO(v4-channels): Customer identity is scoped by the CustomerPool. Likely ctx.pool.
         return this.identityScopeService.isCustomerInChannelScope(customer, ctx.channel);
     }
 
@@ -769,6 +783,7 @@ export class CustomerService {
      */
     async requestCustomerPasswordReset(ctx: RequestContext, customerId: ID): Promise<void> {
         const customer = await this.connection.getEntityOrThrow(ctx, Customer, customerId, {
+            // TODO(v4-channels): Customer belongs to the CustomerPool. Likely ctx.pool.
             channelId: ctx.channelId,
             relations: ['user'],
         });
@@ -957,10 +972,15 @@ export class CustomerService {
      * too, so that saving it keeps the assignment.
      */
     private async assignExistingCustomerToChannel(ctx: RequestContext, customer: Customer) {
+        // TODO(v4-channels): Membership test against a channels relation: is the entity StoreAware, in the
+        //   CustomerPool, or something else? Likely ctx.storeId for a StoreAware entity.
         if (customer.channels.some(channel => idsAreEqual(channel.id, ctx.channelId))) {
             return;
         }
+        // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
         await this.channelService.assignToChannels(ctx, Customer, customer.id, [ctx.channelId]);
+        // TODO(v4-channels): Passes the whole Channel on: does the callee need the Store, the Market or the
+        //   SalesChannel?
         customer.channels.push(ctx.channel);
     }
 
@@ -972,6 +992,7 @@ export class CustomerService {
         const customer = await this.connection.getEntityOrThrow(ctx, Customer, customerId, {
             where: { deletedAt: IsNull() },
             relations: ['addresses'],
+            // TODO(v4-channels): Customer belongs to the CustomerPool. Likely ctx.pool.
             channelId: ctx.channelId,
         });
 
@@ -1004,6 +1025,7 @@ export class CustomerService {
             ctx,
             Customer,
             address.customer.id,
+            // TODO(v4-channels): Customer belongs to the CustomerPool. Likely ctx.pool.
             ctx.channelId,
         );
         if (!customer) {
@@ -1041,6 +1063,7 @@ export class CustomerService {
             ctx,
             Customer,
             address.customer.id,
+            // TODO(v4-channels): Customer belongs to the CustomerPool. Likely ctx.pool.
             ctx.channelId,
         );
         if (!customer) {
@@ -1065,6 +1088,7 @@ export class CustomerService {
 
     async softDelete(ctx: RequestContext, customerId: ID): Promise<DeletionResponse> {
         const customer = await this.connection.getEntityOrThrow(ctx, Customer, customerId, {
+            // TODO(v4-channels): Customer belongs to the CustomerPool. Likely ctx.pool.
             channelId: ctx.channelId,
         });
         await this.connection
@@ -1133,6 +1157,7 @@ export class CustomerService {
 
     async addNoteToCustomer(ctx: RequestContext, input: AddNoteToCustomerInput): Promise<Customer> {
         const customer = await this.connection.getEntityOrThrow(ctx, Customer, input.id, {
+            // TODO(v4-channels): Customer belongs to the CustomerPool. Likely ctx.pool.
             channelId: ctx.channelId,
         });
         await this.historyService.createHistoryEntryForCustomer(

@@ -17,6 +17,7 @@ export function getRequestedRoleAssignments(
         throw new UserInputError('error.role-ids-and-role-assignments-are-mutually-exclusive');
     }
     return (
+        // TODO(v4-channels): Permission scope: a role is held globally, in a Store or for a Seller.
         input.roleAssignments ?? input.roleIds?.map(roleId => ({ roleId, channelId: ctx.channelId })) ?? []
     );
 }

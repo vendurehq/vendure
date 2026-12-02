@@ -185,6 +185,7 @@ export class IdentityScopeService implements OnApplicationBootstrap {
      * email address is limited to this scope.
      */
     async getActiveScope(ctx: RequestContext): Promise<string> {
+        // TODO(v4-channels): Customer identity is scoped by the CustomerPool. Likely ctx.pool.
         return this.getScopeForChannel(ctx.channel);
     }
 

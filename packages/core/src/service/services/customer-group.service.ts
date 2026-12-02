@@ -81,15 +81,19 @@ export class CustomerGroupService {
         customerGroupId: ID,
         options?: CustomerListOptions,
     ): Promise<PaginatedList<Customer>> {
-        return this.listQueryBuilder
-            .build(Customer, options, { ctx })
-            .leftJoin('customer.groups', 'group')
-            .leftJoin('customer.channels', 'channel')
-            .andWhere('group.id = :groupId', { groupId: customerGroupId })
-            .andWhere('customer.deletedAt IS NULL', { groupId: customerGroupId })
-            .andWhere('channel.id =:channelId', { channelId: ctx.channelId })
-            .getManyAndCount()
-            .then(([items, totalItems]) => ({ items, totalItems }));
+        return (
+            this.listQueryBuilder
+                .build(Customer, options, { ctx })
+                .leftJoin('customer.groups', 'group')
+                .leftJoin('customer.channels', 'channel')
+                .andWhere('group.id = :groupId', { groupId: customerGroupId })
+                .andWhere('customer.deletedAt IS NULL', { groupId: customerGroupId })
+                // TODO(v4-channels): Membership test against a channels relation: is the entity StoreAware,
+                //   in the CustomerPool, or something else? Likely ctx.storeId for a StoreAware entity.
+                .andWhere('channel.id =:channelId', { channelId: ctx.channelId })
+                .getManyAndCount()
+                .then(([items, totalItems]) => ({ items, totalItems }))
+        );
     }
 
     async create(ctx: RequestContext, input: CreateCustomerGroupInput): Promise<CustomerGroup> {
@@ -203,14 +207,17 @@ export class CustomerGroupService {
         if (ids.length === 0) {
             return new Array<Customer>();
         } // TypeORM throws error when list is empty
-        return this.connection
-            .getRepository(ctx, Customer)
-            .createQueryBuilder('customer')
-            .leftJoin('customer.channels', 'channel')
-            .leftJoinAndSelect('customer.groups', 'group')
-            .where('customer.id IN (:...customerIds)', { customerIds: ids })
-            .andWhere('channel.id = :channelId', { channelId: ctx.channelId })
-            .andWhere('customer.deletedAt is null')
-            .getMany();
+        return (
+            this.connection
+                .getRepository(ctx, Customer)
+                .createQueryBuilder('customer')
+                .leftJoin('customer.channels', 'channel')
+                .leftJoinAndSelect('customer.groups', 'group')
+                .where('customer.id IN (:...customerIds)', { customerIds: ids })
+                // TODO(v4-channels): Customer belongs to the CustomerPool. Likely ctx.pool.
+                .andWhere('channel.id = :channelId', { channelId: ctx.channelId })
+                .andWhere('customer.deletedAt is null')
+                .getMany()
+        );
     }
 }

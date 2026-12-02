@@ -21,8 +21,8 @@ import { TransactionalConnection } from '../../connection/transactional-connecti
 import { Administrator } from '../../entity/administrator/administrator.entity';
 import { ApiKey } from '../../entity/api-key/api-key.entity';
 import { Channel } from '../../entity/channel/channel.entity';
-import { Role } from '../../entity/role/role.entity';
 import { RoleAssignment } from '../../entity/role-assignment/role-assignment.entity';
+import { Role } from '../../entity/role/role.entity';
 import { User } from '../../entity/user/user.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { RoleAssignmentEvent } from '../../event-bus/events/role-assignment-event';
@@ -400,6 +400,7 @@ export class RoleAssignmentService {
             throw new EntityNotFoundError('User', userId);
         }
         this.assertActiveUserHasPermissionOnChannels(ctx, permission, [
+            // TODO(v4-channels): Permission scope: a role is held globally, in a Store or for a Seller.
             ctx.channelId,
             ...pairs.map(pair => pair.channelId),
         ]);
@@ -454,6 +455,8 @@ export class RoleAssignmentService {
             where: { userId, deletedAt: IsNull() },
         });
         const apiKeyOnChannel =
+            // TODO(v4-channels): Permission scope (ApiKey): a role is held globally, in a Store or for a
+            //   Seller.
             apiKey && (await this.connection.findOneInChannel(ctx, ApiKey, apiKey.id, ctx.channelId));
         if (!apiKeyOnChannel) {
             throw new EntityNotFoundError('User', userId);
@@ -509,6 +512,7 @@ export class RoleAssignmentService {
         ctx: RequestContext,
         userId: ID,
         roleIds: ID[],
+        // TODO(v4-channels): Permission scope: a role is held globally, in a Store or for a Seller.
         channelId: ID = ctx.channelId,
     ): Promise<void> {
         const existing = await this.connection

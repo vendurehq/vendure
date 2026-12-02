@@ -211,7 +211,9 @@ export class AdministratorService {
     ): Promise<Administrator | undefined> {
         const administrator = await this.connection.getRepository(ctx, Administrator).findOne({
             // The User is always loaded, since it is what the authority check is based on.
-            relations: findOptionsArrayToObject<Administrator>(unique([...(relations ?? ['avatar']), 'user'])),
+            relations: findOptionsArrayToObject<Administrator>(
+                unique([...(relations ?? ['avatar']), 'user']),
+            ),
             where: {
                 id: administratorId,
                 deletedAt: IsNull(),
@@ -380,6 +382,7 @@ export class AdministratorService {
                 ctx,
                 administrator.user.id,
                 input.roleIds,
+                // TODO(v4-channels): Permission scope: a role is held globally, in a Store or for a Seller.
                 ctx.channelId,
             );
             updatedAdministrator = await assertFound(this.findOne(ctx, administrator.id));
@@ -471,15 +474,12 @@ export class AdministratorService {
      * grant the Role on the active Channel and a {@link RoleAssignmentEvent} is published.
      */
     async assignRole(ctx: RequestContext, administratorId: ID, roleId: ID): Promise<Administrator> {
-        const administrator = await this.findManageable(
-            ctx,
-            administratorId,
-            Permission.UpdateAdministrator,
-        );
+        const administrator = await this.findManageable(ctx, administratorId, Permission.UpdateAdministrator);
         if (!administrator) {
             throw new EntityNotFoundError('Administrator', administratorId);
         }
         await this.roleAssignmentService.assign(ctx, administrator.user.id, [
+            // TODO(v4-channels): Permission scope: a role is held globally, in a Store or for a Seller.
             { roleId, channelId: ctx.channelId },
         ]);
         return assertFound(this.findOne(ctx, administratorId));
