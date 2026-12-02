@@ -141,8 +141,8 @@ export function hasCancelledUnits(
 /**
  * The quantity that `adjustment.amount` (a line total) should be divided by to get a correct
  * per-unit share. A stored adjustment is a total for the line's current quantity, and a
- * cancellation rescales it (see `OrderLine.setQuantityRescalingAdjustments()`), so the basis is
- * the current `quantity`.
+ * cancellation removes the share of the cancelled units, so the basis is the current
+ * `quantity`.
  *
  * v3 stored the `DISTRIBUTED_ORDER_PROMOTION` and `OTHER` adjustments of a line for its placed
  * quantity and divided them on read (#5127). `v3PlacedQuantityBasis` reads such rows: item
@@ -169,6 +169,29 @@ export function quantityBasisFor(line: OrderLinePricingInput, adjustment: Adjust
 }
 
 /**
+ * The adjustments of the line that `adjustments` selects: for `quantity` units of a quoted line,
+ * or per unit otherwise.
+ */
+function orderLineAdjustmentTotal(
+    line: OrderLinePricingInput,
+    quantity: number,
+    quoted: boolean,
+    adjustments?: LineAdjustmentFilter,
+): number {
+    if (!adjustments || line.quantity <= 0) {
+        return 0;
+    }
+    let total = 0;
+    for (const adjustment of line.adjustments ?? []) {
+        if (adjustments === 'all' || adjustments === adjustment.type) {
+            const basis = quantityBasisFor(line, adjustment);
+            total += quoted ? scaleAmount(adjustment.amount, quantity, basis) : adjustment.amount / basis;
+        }
+    }
+    return total;
+}
+
+/**
  * The price of `quantity` units of the line, net or gross, with no adjustments, the `PROMOTION`
  * adjustments, or all of them. A line with a quote is priced from the quote, scaled to `quantity`.
  */
@@ -181,17 +204,7 @@ export function orderLinePrice(
     const quote = getQuote(line);
     const quoted = quote != null;
     const amount = quote ? scaleAmount(quote.price, quantity, quote.quantity) : line.listPrice;
-    let adjustmentTotal = 0;
-    if (adjustments && line.quantity > 0) {
-        for (const adjustment of line.adjustments ?? []) {
-            if (adjustments === 'all' || adjustments === adjustment.type) {
-                const basis = quantityBasisFor(line, adjustment);
-                adjustmentTotal += quoted
-                    ? scaleAmount(adjustment.amount, quantity, basis)
-                    : adjustment.amount / basis;
-            }
-        }
-    }
+    const adjustmentTotal = orderLineAdjustmentTotal(line, quantity, quoted, adjustments);
     // Rescaled promotions are rounded to whole units, so they can exceed the scaled quote.
     const total = quoted ? Math.max(0, amount + adjustmentTotal) : amount + adjustmentTotal;
     const roundingQuantity = quoted ? 1 : quantity;
@@ -276,13 +289,12 @@ export function orderLineUnitPriceChangeSinceAdded(
 ): number {
     const { initialListPrice, listPriceIncludesTax } = line;
     const taxRate = taxRateOf(line.taxLines);
-    const initialPrice = withTax
-        ? listPriceIncludesTax
-            ? initialListPrice
-            : grossPriceOf(initialListPrice, taxRate)
-        : listPriceIncludesTax
-          ? netPriceOf(initialListPrice, taxRate)
-          : initialListPrice;
+    let initialPrice = initialListPrice;
+    if (withTax && !listPriceIncludesTax) {
+        initialPrice = grossPriceOf(initialListPrice, taxRate);
+    } else if (!withTax && listPriceIncludesTax) {
+        initialPrice = netPriceOf(initialListPrice, taxRate);
+    }
     return roundMoney(lineWithTaxBasis(line, line.listPrice, withTax) - initialPrice);
 }
 

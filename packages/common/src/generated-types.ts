@@ -490,7 +490,7 @@ export type CancelOrderInput = {
   reason?: InputMaybe<Scalars['String']['input']>;
 };
 
-export type CancelOrderResult = CancelActiveOrderError | EmptyOrderLineSelectionError | MultipleOrderError | Order | OrderStateTransitionError | QuantityTooGreatError;
+export type CancelOrderResult = CancelActiveOrderError | CancellationWouldIncreaseTotalError | EmptyOrderLineSelectionError | MultipleOrderError | Order | OrderStateTransitionError | QuantityTooGreatError;
 
 /** Returned if the Payment cancellation fails */
 export type CancelPaymentError = ErrorResult & {
@@ -512,6 +512,26 @@ export type Cancellation = Node & StockMovement & {
   quantity: Scalars['Int']['output'];
   type: StockMovementType;
   updatedAt: Scalars['DateTime']['output'];
+};
+
+/**
+ * Returned if a cancellation would raise the Order's totalWithTax or the value of one of its
+ * OrderLines, for example when an OrderPricingStrategy prices the remaining units at a worse
+ * price break. Nothing is cancelled. A cancellation of every unit of the line brings it to 0, so it
+ * can't raise its value. When the Order has other lines with units, cancel the whole line, then add
+ * the units the customer keeps with an Order modification, which prices them as new. This does not
+ * work for the Order's last line with units, because cancelling that line cancels the Order.
+ */
+export type CancellationWouldIncreaseTotalError = ErrorResult & {
+  __typename?: 'CancellationWouldIncreaseTotalError';
+  /** The value the cancellation would give it. */
+  after: Scalars['Money']['output'];
+  /** The value before the cancellation: the OrderLine's proratedLinePriceWithTax or the Order's totalWithTax. */
+  before: Scalars['Money']['output'];
+  errorCode: ErrorCode;
+  message: Scalars['String']['output'];
+  /** The OrderLine whose value would rise. Null when the Order's totalWithTax would rise. */
+  orderLineId?: Maybe<Scalars['ID']['output']>;
 };
 
 export type Channel = Node & {
@@ -1887,6 +1907,7 @@ export type EntityDuplicatorDefinition = {
 
 export enum ErrorCode {
   ALREADY_REFUNDED_ERROR = 'ALREADY_REFUNDED_ERROR',
+  CANCELLATION_WOULD_INCREASE_TOTAL_ERROR = 'CANCELLATION_WOULD_INCREASE_TOTAL_ERROR',
   CANCEL_ACTIVE_ORDER_ERROR = 'CANCEL_ACTIVE_ORDER_ERROR',
   CANCEL_PAYMENT_ERROR = 'CANCEL_PAYMENT_ERROR',
   CHANNEL_DEFAULT_LANGUAGE_ERROR = 'CHANNEL_DEFAULT_LANGUAGE_ERROR',

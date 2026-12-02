@@ -3,17 +3,30 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { createHash } from 'crypto';
 
 import { RequestContext } from '../../../api/common/request-context';
+import { InternalServerError } from '../../../common/error/errors';
 import { hasCancelledUnits } from '../../../common/order-pricing/price-arithmetic';
+import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import {
+    CancelledOrderLine,
     OrderPriceResult,
     OrderPricingOptions,
     OrderPricingReason,
     OrderPricingStrategy,
 } from '../../../config/order/order-pricing-strategy';
+import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { Promotion } from '../../../entity/promotion/promotion.entity';
 
+import {
+    cancellationIncrease,
+    CancellationIncrease,
+    CancellationValue,
+    cancellationValues,
+    cancelOrderUnits,
+    readStoredPriceResult,
+    STRATEGY_SURCHARGE_SOURCE,
+} from './order-cancellation';
 import {
     assembleOrderPriceSnapshot,
     OrderPriceSnapshot,
@@ -45,21 +58,6 @@ export interface OrderPricingRun {
 
 /**
  * @description
- * The run that prices an Order again after some of its units were cancelled: only the quantities
- * changed, so the line prices, the promotions, the shipping and the paid tax rates are kept.
- */
-export function cancellationPricingRun(): OrderPricingRun {
-    return {
-        changedLineIds: [],
-        priceLines: false,
-        reason: 'recalculation',
-        options: { freezePromotions: true, recalculateShipping: false },
-        promotions: [],
-    };
-}
-
-/**
- * @description
  * The outcome of a pricing run. The snapshot has passed the invariant checks.
  */
 export interface OrderPricingRunResult {
@@ -82,7 +80,7 @@ export interface OrderPricingRunResult {
  */
 @Injectable()
 export class OrderPricingRunner {
-    constructor(private configService: ConfigService) {}
+    constructor(private readonly configService: ConfigService) {}
 
     async priceOrder(
         ctx: RequestContext,
@@ -116,7 +114,9 @@ export class OrderPricingRunner {
         });
         const lines = workingCopy.lines ?? [];
         const snapshot = assembleOrderPriceSnapshot(result, {
-            reducedLineIds: lines.filter(line => hasCancelledUnits(line)).map(line => line.id),
+            reducedLineIds: lines
+                .filter(line => (line.orderPlacedQuantity ?? 0) > line.quantity)
+                .map(line => line.id),
             grossPricedLineIds: lines.filter(line => line.listPriceIncludesTax).map(line => line.id),
         });
         const violations = validateOrderPriceSnapshot(snapshot);
@@ -145,6 +145,189 @@ export class OrderPricingRunner {
         storeOrderPriceSnapshot(order, runResult.workingCopy, runResult.snapshot);
         return runResult;
     }
+
+    /**
+     * @description
+     * Prices a cancellation from the stored snapshot, without a pricing run: with the strategy's
+     * `priceCancellation` when it has one, otherwise with {@link cancelOrderUnits}. Throws an
+     * {@link OrderPricingValidationError} when the result breaks an invariant, and returns the
+     * `increase` when it would raise a value. Nothing is written to the Order.
+     *
+     * The Order needs the relations of `CANCELLATION_ORDER_RELATIONS`.
+     *
+     * @internal
+     */
+    priceCancellation(
+        ctx: RequestContext,
+        order: Order,
+        request: OrderCancellationRequest,
+        strategy: OrderPricingStrategy = this.configService.orderOptions.orderPricingStrategy,
+    ): Promise<OrderCancellationPricing> {
+        return priceOrderCancellation(ctx, order, request, strategy);
+    }
+}
+
+/**
+ * @description
+ * A cancellation to price: the cancelled units, and whether the shipping is cancelled too.
+ *
+ * @internal
+ */
+export interface OrderCancellationRequest {
+    cancelled: CancelledOrderLine[];
+    cancelShipping: boolean;
+}
+
+/**
+ * @description
+ * A priced cancellation: the snapshots before and after it, and the value of each cancelled line.
+ * Or, when it would raise a value, what it raises.
+ *
+ * @internal
+ */
+export type OrderCancellationPricing =
+    | { previous: OrderPriceSnapshot; snapshot: OrderPriceSnapshot; values: CancellationValue[] }
+    | { increase: CancellationIncrease };
+
+async function priceOrderCancellation(
+    ctx: RequestContext,
+    order: Order,
+    request: OrderCancellationRequest,
+    strategy: OrderPricingStrategy,
+): Promise<OrderCancellationPricing> {
+    const lines = order.lines ?? [];
+    const stored = readStoredPriceResult(order);
+    const next = strategy.priceCancellation
+        ? await strategy.priceCancellation(
+              ctx,
+              createPricingWorkingCopy(order),
+              { lines: request.cancelled.map(c => ({ ...c })), cancelShipping: request.cancelShipping },
+              structuredClonePriceResult(stored),
+          )
+        : cancelOrderUnits(stored, {
+              quantities: new Map(lines.map(line => [String(line.id), line.quantity])),
+              cancelled: request.cancelled,
+              cancelShipping: request.cancelShipping,
+              strategySurchargeIds: (order.surcharges ?? [])
+                  .filter(surcharge => surcharge.source === STRATEGY_SURCHARGE_SOURCE)
+                  .map(surcharge => surcharge.id),
+          });
+    const problems = cancellationResultProblems(order, stored, next, request);
+    if (problems.length) {
+        throw new InternalServerError(
+            `The cancellation of Order ${String(order.id)} was priced wrongly: ${problems.join('; ')}`,
+        );
+    }
+    // I6 skips the discounts shared with lines that have fewer units than were placed
+    const remaining = (line: OrderLine) =>
+        line.quantity -
+        request.cancelled
+            .filter(c => idsAreEqual(c.orderLineId, line.id))
+            .reduce((total, c) => total + c.quantity, 0);
+    const placed = (line: OrderLine) => Math.max(line.orderPlacedQuantity ?? 0, line.quantity);
+    const grossPricedLineIds = lines.filter(line => line.listPriceIncludesTax).map(line => line.id);
+    const previous = assembleOrderPriceSnapshot(stored, {
+        reducedLineIds: lines.filter(line => placed(line) > line.quantity).map(line => line.id),
+        grossPricedLineIds,
+    });
+    const snapshot = assembleOrderPriceSnapshot(next, {
+        reducedLineIds: lines.filter(line => placed(line) > remaining(line)).map(line => line.id),
+        grossPricedLineIds,
+    });
+    const violations = validateOrderPriceSnapshot(snapshot);
+    if (violations.length) {
+        throw new OrderPricingValidationError(violations);
+    }
+    const increase = cancellationIncrease(previous, snapshot);
+    if (increase) {
+        return { increase };
+    }
+    return { previous, snapshot, values: cancellationValues(previous, snapshot, request.cancelled) };
+}
+
+/**
+ * The ways a priced cancellation doesn't fit the Order: a part that is missing, added or listed
+ * twice, a line without remaining units that keeps a value, or a cancelled shipping line that
+ * keeps a price.
+ */
+function cancellationResultProblems(
+    order: Order,
+    stored: OrderPriceResult,
+    next: OrderPriceResult,
+    request: OrderCancellationRequest,
+): string[] {
+    const sameParts = (kind: string, before: Array<ID | undefined>, after: Array<ID | undefined>) => {
+        const missing = before.filter(id => !after.some(other => idsAreEqual(other, id)));
+        const added = after.filter(id => !before.some(other => idsAreEqual(other, id)));
+        const twice = after.filter((id, i) => after.findIndex(other => idsAreEqual(other, id)) !== i);
+        return [
+            ...missing.map(id => `${kind}:${String(id)} is missing`),
+            ...added.map(id => `${kind}:${String(id)} is not a part of the Order`),
+            ...twice.map(id => `${kind}:${String(id)} is listed more than once`),
+        ];
+    };
+    const problems = [
+        ...sameParts(
+            'OrderLine',
+            stored.lines.map(l => l.orderLineId),
+            next.lines.map(l => l.orderLineId),
+        ),
+        ...sameParts(
+            'ShippingLine',
+            stored.shippingLines.map(l => l.shippingLineId),
+            next.shippingLines.map(l => l.shippingLineId),
+        ),
+        ...sameParts(
+            'Surcharge',
+            stored.surcharges.map(l => l.surchargeId),
+            next.surcharges.map(l => l.surchargeId),
+        ),
+    ];
+    // A line without units keeps its adjustments as a record but stores no value, so every
+    // part of it must be 0
+    for (const line of order.lines ?? []) {
+        const cancelled = request.cancelled
+            .filter(c => idsAreEqual(c.orderLineId, line.id))
+            .reduce((total, c) => total + c.quantity, 0);
+        const result = next.lines.find(l => idsAreEqual(l.orderLineId, line.id));
+        if (result && line.quantity - cancelled === 0 && !isZeroLine(result)) {
+            problems.push(`OrderLine:${String(line.id)} has no units left but is not 0`);
+        }
+    }
+    if (request.cancelShipping) {
+        for (const shippingLine of next.shippingLines) {
+            const discount = (pick: (d: { amount: number; amountWithTax: number }) => number) =>
+                shippingLine.discounts.reduce((total, d) => total + pick(d), 0);
+            if (
+                shippingLine.price + discount(d => d.amount) !== 0 ||
+                shippingLine.priceWithTax + discount(d => d.amountWithTax) !== 0
+            ) {
+                problems.push(`ShippingLine:${String(shippingLine.shippingLineId)} is not cancelled`);
+            }
+        }
+    }
+    return problems;
+}
+
+function isZeroLine(line: OrderPriceResult['lines'][number]): boolean {
+    return (
+        line.linePrice === 0 &&
+        line.linePriceWithTax === 0 &&
+        line.adjustments.every(a => a.amount === 0 && a.amountWithTax === 0) &&
+        line.charges.every(
+            c => c.amount === 0 && c.amountWithTax === 0 && (c.taxLines ?? []).every(isZeroTaxLine),
+        ) &&
+        line.taxLines.every(isZeroTaxLine)
+    );
+}
+
+function isZeroTaxLine(taxLine: { amount: number; taxBase?: number }): boolean {
+    return taxLine.amount === 0 && (taxLine.taxBase ?? 0) === 0;
+}
+
+function structuredClonePriceResult(result: OrderPriceResult): OrderPriceResult {
+    const { promotions, ...parts } = result;
+    return { ...structuredClone(parts), promotions: [...promotions] };
 }
 
 /**

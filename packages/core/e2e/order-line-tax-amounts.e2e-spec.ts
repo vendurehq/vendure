@@ -392,7 +392,7 @@ describe('OrderLine tax amounts from a TaxLineCalculationStrategy', () => {
             expect(after.changed.taxLines[0].amount).toBe(rateTaxPlus(after.changed, 7));
         });
 
-        it('gives a line that a modification added the new answer when it is cancelled', async () => {
+        it('takes a line that a modification added to 0 when it is cancelled, without asking again', async () => {
             const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
                 input: {
                     orderId: placedOrderId,
@@ -415,10 +415,11 @@ describe('OrderLine tax amounts from a TaxLineCalculationStrategy', () => {
             if (!order) throw new Error('Expected an order');
             const cancelled = order.lines.find(l => l.id === added.id);
             expect(cancelled?.quantity).toBe(0);
-            // No units left: the rate gives 0 and the ERP adds its extra, rather than the tax paid
-            // for the unit.
-            expect(cancelled?.taxLines[0].amount).toBe(erp.extra);
-            expect(cancelled?.taxLines[0].amount).not.toBe(added.taxLines[0].amount);
+            // A cancellation is valued from the stored line, so the ERP is not asked again: the line
+            // comes to 0, and the Order loses exactly what the line paid.
+            expect(cancelled?.taxLines[0].amount).toBe(0);
+            expect(cancelled?.proratedLinePriceWithTax).toBe(0);
+            expect(order.subTotalWithTax).toBe(modified.subTotalWithTax - added.proratedLinePriceWithTax);
         });
     });
 });

@@ -64,6 +64,7 @@ import {
     UserInputError,
 } from '../../common/error/errors';
 import {
+    CancellationWouldIncreaseTotalError,
     CancelPaymentError,
     EmptyOrderLineSelectionError,
     FulfillmentStateTransitionError,
@@ -132,9 +133,10 @@ import { FulfillmentState } from '../helpers/fulfillment-state-machine/fulfillme
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { ApplyPriceAdjustmentsOptions } from '../helpers/order-calculator/order-calculator';
 import { OrderMerger } from '../helpers/order-merger/order-merger';
-import { addShippingCancellationAdjustment } from '../helpers/order-modifier/add-shipping-cancellation-adjustment';
 import { OrderModifier } from '../helpers/order-modifier/order-modifier';
-import { cancellationPricingRun, OrderPricingRunner } from '../helpers/order-pricing/order-pricing-runner';
+import { CANCELLATION_ORDER_RELATIONS } from '../helpers/order-pricing/order-cancellation';
+import { storeOrderPriceSnapshot } from '../helpers/order-pricing/order-price-snapshot';
+import { OrderCancellationPricing, OrderPricingRunner } from '../helpers/order-pricing/order-pricing-runner';
 import { OrderState } from '../helpers/order-state-machine/order-state';
 import { OrderStateMachine } from '../helpers/order-state-machine/order-state-machine';
 import { PaymentState } from '../helpers/payment-state-machine/payment-state';
@@ -181,6 +183,8 @@ interface AllowedCancelledTransition {
     order: Order;
     fromState: OrderState;
     finalize: () => Promise<any>;
+    /** The pricing of the cancellation, which cancelOrderByOrderLines stores. */
+    pricing?: OrderCancellationPricing;
 }
 
 /**
@@ -199,19 +203,6 @@ class RollbackWithResult extends Error {
  * making every concurrent write overwrite the one before it.
  */
 const READ_COMMITTED_LOCK: LockRowOptions = { requireReadCommitted: true };
-
-/**
- * The relations of an Order which a cancellation reads, with the Promotions, which the cancellation's
- * pricing run writes back to the Order.
- */
-const CANCELLATION_ORDER_RELATIONS: RelationPaths<Order> = [
-    'lines',
-    'lines.productVariant',
-    'shippingLines',
-    'surcharges',
-    'customer',
-    'promotions',
-];
 
 /**
  * @description
@@ -2040,10 +2031,12 @@ export class OrderService implements OnApplicationBootstrap {
                 if (isGraphQlErrorResult(transitionCheck)) {
                     return transitionCheck;
                 }
+                // A full cancellation was priced by the transition check: it is stored as priced
+                const pricing = transitionCheck?.pricing;
                 const cancelResult =
                     input.lines != null
-                        ? await this.orderModifier.cancelOrderByOrderLines(txCtx, input, input.lines)
-                        : await this.cancelOrderById(txCtx, input);
+                        ? await this.orderModifier.cancelOrderByOrderLines(txCtx, input, input.lines, pricing)
+                        : await this.cancelOrderById(txCtx, input, pricing);
                 if (isGraphQlErrorResult(cancelResult)) {
                     return cancelResult;
                 }
@@ -2097,8 +2090,14 @@ export class OrderService implements OnApplicationBootstrap {
     private async checkCancelledTransition(
         ctx: RequestContext,
         input: CancelOrderInput,
-    ): Promise<AllowedCancelledTransition | OrderStateTransitionError | undefined> {
+    ): Promise<
+        | AllowedCancelledTransition
+        | OrderStateTransitionError
+        | CancellationWouldIncreaseTotalError
+        | undefined
+    > {
         const order = await this.getOrderOrThrow(ctx, input.orderId, CANCELLATION_ORDER_RELATIONS);
+        let pricing: OrderCancellationPricing | undefined;
         if (order.active) {
             if (input.lines != null) {
                 // cancelOrderByOrderLines returns a CancelActiveOrderError.
@@ -2117,19 +2116,35 @@ export class OrderService implements OnApplicationBootstrap {
             if (!inputIsValid) {
                 return;
             }
-            // Mirrors the line, shipping and totals updates made by cancelOrderByOrderLines.
-            for (const lineInput of lineInputs) {
-                const line = order.lines.find(l => idsAreEqual(l.id, lineInput.orderLineId));
-                line?.setQuantityRescalingAdjustments(line.quantity - lineInput.quantity);
-            }
-            if (!order.lines.every(line => line.quantity === 0)) {
+            const cancelsEveryUnit = order.lines.every(
+                line =>
+                    line.quantity ===
+                    summate(
+                        lineInputs.filter(lineInput => idsAreEqual(lineInput.orderLineId, line.id)),
+                        'quantity',
+                    ),
+            );
+            if (!cancelsEveryUnit) {
                 // A partial cancellation does not transition the Order.
                 return;
             }
-            if (input.cancelShipping === true) {
-                order.shippingLines.forEach(addShippingCancellationAdjustment);
+            // Mirrors the line, shipping and totals updates made by cancelOrderByOrderLines, which
+            // stores this pricing.
+            pricing = await this.orderPricingRunner.priceCancellation(ctx, order, {
+                cancelled: lineInputs
+                    .filter(lineInput => 0 < lineInput.quantity)
+                    .map(({ orderLineId, quantity }) => ({ orderLineId, quantity })),
+                cancelShipping: input.cancelShipping === true,
+            });
+            if ('increase' in pricing) {
+                return new CancellationWouldIncreaseTotalError(pricing.increase);
             }
-            await this.orderPricingRunner.priceAndStore(ctx, order, cancellationPricingRun());
+            for (const line of order.lines) {
+                line.quantity = 0;
+            }
+            // A copy, so that this Order and the one cancelOrderByOrderLines saves share no parts
+            const { promotions, ...parts } = pricing.snapshot;
+            storeOrderPriceSnapshot(order, order, { ...structuredClone(parts), promotions: [...promotions] });
         }
         order.payments = await this.getOrderPayments(ctx, order.id);
         const fromState = order.state;
@@ -2147,7 +2162,7 @@ export class OrderService implements OnApplicationBootstrap {
             // An OrderProcess returned `false` from onTransitionStart.
             return this.createCancelledTransitionError(ctx, fromState);
         }
-        return { order, fromState, finalize };
+        return { order, fromState, finalize, pricing };
     }
 
     /**
@@ -2191,7 +2206,11 @@ export class OrderService implements OnApplicationBootstrap {
         });
     }
 
-    private async cancelOrderById(ctx: RequestContext, input: CancelOrderInput) {
+    private async cancelOrderById(
+        ctx: RequestContext,
+        input: CancelOrderInput,
+        pricing?: OrderCancellationPricing,
+    ) {
         const order = await this.getOrderOrThrow(ctx, input.orderId);
         if (order.active) {
             return true;
@@ -2200,7 +2219,7 @@ export class OrderService implements OnApplicationBootstrap {
                 orderLineId: l.id,
                 quantity: l.quantity,
             }));
-            return this.orderModifier.cancelOrderByOrderLines(ctx, input, lines);
+            return this.orderModifier.cancelOrderByOrderLines(ctx, input, lines, pricing);
         }
     }
 

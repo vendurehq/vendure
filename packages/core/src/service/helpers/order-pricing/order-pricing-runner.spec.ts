@@ -333,4 +333,260 @@ describe('OrderPricingRunner', () => {
         );
         expect(calls).toBe(2);
     });
+    describe('priceCancellation', () => {
+        function placedOrder() {
+            return new Order({
+                id: 7,
+                lines: [
+                    new OrderLine({
+                        id: 1,
+                        quantity: 3,
+                        linePrice: 300,
+                        linePriceWithTax: 360,
+                        unitPrice: 100,
+                        unitPriceWithTax: 120,
+                        discountedUnitPrice: 100,
+                        discountedUnitPriceWithTax: 120,
+                        proratedUnitPrice: 100,
+                        proratedUnitPriceWithTax: 120,
+                        adjustments: [],
+                        charges: [],
+                        taxLines: [{ description: 'VAT', taxRate: 20, amount: 60 }],
+                        cancellationLines: [],
+                    }),
+                ],
+                shippingLines: [],
+                surcharges: [],
+                promotions: [],
+            });
+        }
+        const cancelOne = { cancelled: [{ orderLineId: 1, quantity: 1 }], cancelShipping: false };
+
+        it('prices from the stored snapshot without calling priceOrder', async () => {
+            reset();
+            const pricing = await runner.priceCancellation(createContext({}), placedOrder(), cancelOne);
+            expect(calls).toBe(0);
+            expect('increase' in pricing).toBe(false);
+            if (!('increase' in pricing)) {
+                expect(pricing.snapshot.totalWithTax).toBe(240);
+                expect(pricing.values).toEqual([
+                    expect.objectContaining({ orderLineId: 1, quantity: 1, price: 100, priceWithTax: 120 }),
+                ]);
+            }
+        });
+
+        it("uses the strategy's priceCancellation, given the stored parts and the cancelled units", async () => {
+            const received: any[] = [];
+            const cancellingStrategy: OrderPricingStrategy = {
+                ...strategy,
+                priceCancellation: (_ctx, order, cancellation, previous) => {
+                    received.push({ quantity: order.lines[0].quantity, cancellation, previous });
+                    return Promise.resolve({
+                        ...previous,
+                        lines: previous.lines.map(l => ({
+                            ...l,
+                            linePrice: 190,
+                            linePriceWithTax: 228,
+                            taxLines: [{ description: 'VAT', taxRate: 20, amount: 38 }],
+                        })),
+                    });
+                },
+            };
+            const cancellingRunner = new OrderPricingRunner({
+                orderOptions: { orderPricingStrategy: cancellingStrategy },
+            } as unknown as ConfigService);
+            reset();
+            const pricing = await cancellingRunner.priceCancellation(
+                createContext({}),
+                placedOrder(),
+                cancelOne,
+            );
+            expect(calls).toBe(0);
+            expect(received).toHaveLength(1);
+            expect(received[0].quantity).toBe(3);
+            expect(received[0].cancellation).toEqual({
+                lines: [{ orderLineId: 1, quantity: 1 }],
+                cancelShipping: false,
+            });
+            expect(received[0].previous.lines[0].linePrice).toBe(300);
+            expect(pricing).toMatchObject({
+                values: [{ orderLineId: 1, quantity: 1, price: 110, priceWithTax: 132 }],
+            });
+        });
+
+        it('passes on a thrown error, and returns the increase when the result raises the total', async () => {
+            let fail = true;
+            const raisingStrategy: OrderPricingStrategy = {
+                ...strategy,
+                priceCancellation: (_ctx, _order, _cancelledLines, previous) => {
+                    if (fail) {
+                        fail = false;
+                        return Promise.reject(new Error('ERP down'));
+                    }
+                    return Promise.resolve({
+                        ...previous,
+                        lines: previous.lines.map(l => ({
+                            ...l,
+                            linePrice: 400,
+                            linePriceWithTax: 480,
+                            taxLines: [{ description: 'VAT', taxRate: 20, amount: 80 }],
+                        })),
+                    });
+                },
+            };
+            const raisingRunner = new OrderPricingRunner({
+                orderOptions: { orderPricingStrategy: raisingStrategy },
+            } as unknown as ConfigService);
+            const ctx = createContext({});
+            await expect(raisingRunner.priceCancellation(ctx, placedOrder(), cancelOne)).rejects.toThrow(
+                'ERP down',
+            );
+            const pricing = await raisingRunner.priceCancellation(ctx, placedOrder(), cancelOne);
+            expect(pricing).toEqual({ increase: { orderLineId: null, before: 360, after: 480 } });
+        });
+
+        it('throws an OrderPricingValidationError when the result breaks an invariant', async () => {
+            const brokenRunner = new OrderPricingRunner({
+                orderOptions: {
+                    orderPricingStrategy: {
+                        ...strategy,
+                        priceCancellation: (_ctx: any, _order: any, _cancelledLines: any, previous: any) =>
+                            Promise.resolve({
+                                ...previous,
+                                lines: previous.lines.map((l: any) => ({ ...l, linePrice: 100.5 })),
+                            }),
+                    },
+                },
+            } as unknown as ConfigService);
+            await expect(
+                brokenRunner.priceCancellation(createContext({}), placedOrder(), cancelOne),
+            ).rejects.toBeInstanceOf(OrderPricingValidationError);
+        });
+
+        function runnerWith(priceCancellation: OrderPricingStrategy['priceCancellation']) {
+            return new OrderPricingRunner({
+                orderOptions: { orderPricingStrategy: { ...strategy, priceCancellation } },
+            } as unknown as ConfigService);
+        }
+
+        function withShipping(order: Order) {
+            order.shippingLines = [
+                new ShippingLine({
+                    id: 5,
+                    price: 500,
+                    priceWithTax: 600,
+                    adjustments: [],
+                    taxLines: [{ description: 'VAT', taxRate: 20, amount: 100 }],
+                }),
+            ];
+            return order;
+        }
+
+        it('refuses a result that keeps the price of a cancelled shipping line', async () => {
+            const ignoring = runnerWith((_ctx, _order, _cancellation, previous) => Promise.resolve(previous));
+            await expect(
+                ignoring.priceCancellation(createContext({}), withShipping(placedOrder()), {
+                    cancelled: [],
+                    cancelShipping: true,
+                }),
+            ).rejects.toThrow('ShippingLine:5 is not cancelled');
+        });
+
+        it('refuses a result that lacks a part of the Order', async () => {
+            const omitting = runnerWith((_ctx, _order, _cancellation, previous) =>
+                Promise.resolve({ ...previous, lines: [] }),
+            );
+            await expect(
+                omitting.priceCancellation(createContext({}), placedOrder(), cancelOne),
+            ).rejects.toThrow('OrderLine:1 is missing');
+        });
+
+        it('checks the order-level discounts of a result without the cancelled units', async () => {
+            const discounted = placedOrder();
+            discounted.lines[0].adjustments = [
+                {
+                    adjustmentSource: 'PROMOTION:1',
+                    type: AdjustmentType.DISTRIBUTED_ORDER_PROMOTION,
+                    description: '30 off',
+                    amount: -30,
+                    amountWithTax: -36,
+                    data: {},
+                } as any,
+            ];
+            discounted.lines[0].taxLines = [{ description: 'VAT', taxRate: 20, amount: 54 }];
+            const keepingDiscount = runnerWith((_ctx, _order, _cancellation, previous) =>
+                Promise.resolve({
+                    ...previous,
+                    orderLevelDiscounts: [{ adjustmentSource: 'PROMOTION:1', amount: -30 }],
+                    lines: previous.lines.map(l => ({
+                        ...l,
+                        linePrice: 200,
+                        linePriceWithTax: 240,
+                        adjustments: l.adjustments.map(a => ({ ...a, amount: -20, amountWithTax: -24 })),
+                        taxLines: [{ description: 'VAT', taxRate: 20, amount: 36 }],
+                    })),
+                }),
+            );
+            const pricing = await keepingDiscount.priceCancellation(createContext({}), discounted, cancelOne);
+            expect('increase' in pricing).toBe(false);
+        });
+
+        it('refuses a result that keeps a value on a line without units, so it cannot come back', async () => {
+            const discounting = runnerWith((_ctx, _order, _cancellation, previous) =>
+                Promise.resolve({
+                    ...previous,
+                    lines: previous.lines.map(l => ({
+                        ...l,
+                        adjustments: [
+                            {
+                                adjustmentSource: 'ERP_CREDIT',
+                                type: AdjustmentType.OTHER,
+                                description: 'credit',
+                                amount: -l.linePrice,
+                                amountWithTax: -l.linePriceWithTax,
+                            },
+                        ],
+                        taxLines: [{ description: 'VAT', taxRate: 20, amount: 0 }],
+                    })),
+                }),
+            );
+            await expect(
+                discounting.priceCancellation(createContext({}), placedOrder(), {
+                    cancelled: [{ orderLineId: 1, quantity: 3 }],
+                    cancelShipping: false,
+                }),
+            ).rejects.toThrow('OrderLine:1 has no units left but is not 0');
+        });
+
+        it('refuses a result that keeps a tax base on a line without units', async () => {
+            const keepingTaxBase = runnerWith((_ctx, _order, _cancellation, previous) =>
+                Promise.resolve({
+                    ...previous,
+                    lines: previous.lines.map(l => ({
+                        ...l,
+                        linePrice: 0,
+                        linePriceWithTax: 0,
+                        adjustments: [],
+                        charges: [],
+                        taxLines: [{ description: 'VAT', taxRate: 20, amount: 0, taxBase: l.linePrice }],
+                    })),
+                }),
+            );
+            await expect(
+                keepingTaxBase.priceCancellation(createContext({}), placedOrder(), {
+                    cancelled: [{ orderLineId: 1, quantity: 3 }],
+                    cancelShipping: false,
+                }),
+            ).rejects.toThrow('OrderLine:1 has no units left but is not 0');
+        });
+
+        it('refuses a result that lists a part twice', async () => {
+            const doubling = runnerWith((_ctx, _order, _cancellation, previous) =>
+                Promise.resolve({ ...previous, lines: [...previous.lines, ...previous.lines] }),
+            );
+            await expect(
+                doubling.priceCancellation(createContext({}), placedOrder(), cancelOne),
+            ).rejects.toThrow('OrderLine:1 is listed more than once');
+        });
+    });
 });

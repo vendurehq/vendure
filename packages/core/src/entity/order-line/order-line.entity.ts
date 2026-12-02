@@ -431,8 +431,8 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
      * @description
      * Sets this line's quantity to `newQuantity`, rescaling its adjustments (the net `amount` and
      * the gross `amountWithTax`) to match: each stored adjustment is a total for the current
-     * quantity. Used where units are cancelled (see `OrderModifier.cancelOrderByOrderLines()`),
-     * before the Order is priced again with its promotions frozen.
+     * quantity. Used where an order modification lowers a line's quantity, before the Order is
+     * priced again with its promotions frozen.
      *
      * A `newQuantity` of 0 sets the quantity but leaves the adjustments untouched, so that the
      * record of the discount that had applied is kept for plugins and accounting exports.
@@ -497,10 +497,14 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
 }
 
 /**
- * An adjustment as stored on a line or shipping line: `amount` is net and `amountWithTax` gross.
- * In a pricing working copy `amountWithTax` is absent and `amount` is in the basis of `listPrice`.
+ * @description
+ * An adjustment as stored on an OrderLine or ShippingLine: `amount` is net and `amountWithTax`
+ * gross. Rows written before 4.0 have no `amountWithTax`. In a pricing working copy
+ * `amountWithTax` is absent and `amount` is in the basis of `listPrice`.
+ *
+ * @internal
  */
-type StoredAdjustment = Adjustment & Partial<Pick<PricedAdjustment, 'amountWithTax'>>;
+export type StoredAdjustment = Adjustment & Partial<Pick<PricedAdjustment, 'amountWithTax'>>;
 
 /**
  * @description

@@ -310,15 +310,9 @@ export function validateOrderPriceSnapshot(snapshot: OrderPriceSnapshot): OrderP
             `tax summary ${summaryTax} != totalWithTax - total ${snapshot.totalWithTax - snapshot.total}`,
         );
     }
-    // I6. The stored shares of each order-level discount add up to the amount the promotions step
-    // placed, in the Channel's or the lines' price basis. That catches a share stored in the wrong
-    // basis or lost on the way to storage. It doesn't check how much of the promotion's amount was
-    // placed: a line takes at most its prorated price, so the placed amount can be less, and the
-    // unit tests of the step cover that rule.
-    // A line with fewer units than were placed holds only its remaining units' share: since #5127
-    // the share of the cancelled units sits with them. OSS-1820 will store that on the
-    // CancellationLine, so that it can be checked too. Until then, a discount shared with such a
-    // line isn't checked.
+    // I6. A line with fewer units than were placed holds only its remaining units' share: since
+    // #5127 the share of the cancelled units sits with them. v4 stores that on the CancellationLine
+    // (OSS-1820). Until then, a discount shared with such a line isn't checked.
     const reducedLines = new Set((snapshot.reducedLineIds ?? []).map(id => String(id)));
     for (const discount of snapshot.orderLevelDiscounts ?? []) {
         const holders = snapshot.lines.filter(l =>
