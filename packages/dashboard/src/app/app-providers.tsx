@@ -7,6 +7,7 @@ import { ThemeProvider } from '@/vdb/providers/theme-provider.js';
 import { UserSettingsProvider } from '@/vdb/providers/user-settings.js';
 import { TooltipProvider } from '@/vdb/components/ui/tooltip.js';
 import { CustomProviders } from '@/vdb/framework/extension-api/custom-providers.js';
+import { QUERY_RETRY_DELAY_MS, shouldRetryQuery } from '@/vdb/graphql/query-retry.js';
 import { keepPreviousData, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 
@@ -22,7 +23,11 @@ export const queryClient = new QueryClient({
             // session and cause visible flashes. Individual queries can opt-in
             // again where it matters (e.g. polling).
             refetchOnWindowFocus: false,
+            retry: shouldRetryQuery,
+            retryDelay: QUERY_RETRY_DELAY_MS,
         },
+        // The server may have applied a mutation whose answer was lost, so never send it twice.
+        mutations: { retry: false },
     },
 });
 

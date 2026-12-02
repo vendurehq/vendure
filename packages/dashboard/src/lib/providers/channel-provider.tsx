@@ -139,7 +139,6 @@ export function ChannelProvider({ children }: Readonly<{ children: React.ReactNo
     const { data: activeChannelData, isLoading: isActiveChannelLoading } = useQuery({
         queryKey: ['activeChannel', isAuthenticated],
         queryFn: () => api.query(activeChannelDocument),
-        retry: false,
         enabled: isAuthenticated,
     });
 
@@ -147,7 +146,6 @@ export function ChannelProvider({ children }: Readonly<{ children: React.ReactNo
     const { data: channelsData } = useQuery({
         queryKey: ['channels', isAuthenticated],
         queryFn: () => api.query(channelsDocument),
-        retry: false,
         enabled: isAuthenticated,
     });
 
@@ -228,7 +226,7 @@ export function ChannelProvider({ children }: Readonly<{ children: React.ReactNo
                 // The active channel query may have been refetched (e.g. by
                 // refreshChannels() after deleting the current channel) while
                 // localStorage still held the now-deleted channel's token, and
-                // it is not retried (retry: false). Invalidate it now that the
+                // an answered error is usually not retried. Invalidate it now that the
                 // token points at a valid channel so the active channel
                 // recovers without requiring a full page reload.
                 queryClient.invalidateQueries({
