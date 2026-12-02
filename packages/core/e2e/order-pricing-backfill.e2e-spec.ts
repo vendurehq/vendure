@@ -509,6 +509,7 @@ describe('Order pricing backfill', () => {
         expect(preview.result.violationOrders).toEqual([
             { orderId: placed.id, violations: [expect.stringMatching(/^I7 OrderLine/)] },
         ]);
+        expect(preview.result.violations).toEqual({ 'I7 OrderLine': 1 });
         expect(preview.result.differenceOrders.map(d => [d.orderId, d.kind])).toEqual([
             [placed.id, 'difference'],
         ]);

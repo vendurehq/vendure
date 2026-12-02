@@ -1,6 +1,6 @@
 import { Adjustment, HistoryEntryType, TaxLine } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
-import { QueryRunner } from 'typeorm';
+import { EntityMetadata, QueryRunner, Table } from 'typeorm';
 
 import {
     backfillV3Order,
@@ -18,6 +18,7 @@ import {
     V4OrderBackfill,
 } from './v4_0_order_pricing_backfill_order';
 import { BackfillTables, json, num } from './v4_0_order_pricing_backfill_tables';
+import { V4_ORDER_PRICING_SNAPSHOT_COLUMNS } from './v4_0_order_pricing_snapshot_columns';
 
 // The database runner of the v4 order pricing backfill (OSS-1833). The per-order conversion is
 // in v4_0_order_pricing_backfill_order.ts.
@@ -823,7 +824,9 @@ class ChunkRunner {
         if (out.violations.length) {
             r.violationOrders.push({ orderId: input.rows.order.id, violations: out.violations });
             for (const v of out.violations) {
-                increment(r.violations, v);
+                // `I7 OrderLine:12` and `C2 CancellationLine new of OrderLine 3` count as
+                // `I7 OrderLine` and `C2 CancellationLine`.
+                increment(r.violations, v.split(/[: ]/).slice(0, 2).join(' '));
             }
         }
     }
@@ -1073,6 +1076,53 @@ export function assertNumericIds(t: Pick<BackfillTables, 'order'>) {
     if (id && (id.generationStrategy === 'uuid' || ['uuid', 'varchar', String].includes(id.type as any))) {
         throw new Error(
             'The order pricing backfill supports numeric entity IDs only, and this database uses UUIDs.',
+        );
+    }
+}
+
+/**
+ * The backfill writes the v4 columns, so the v4 schema migration adds them first: the snapshot
+ * columns, and on a database from before v3.9 the CancellationLine `price` and `priceWithTax`
+ * that v3.9 added. An imported order gets a shipping line with no ShippingMethod, so that column
+ * must take a null. Checked before any order is read, so a missing column stops the backfill
+ * before it has done any work.
+ */
+export async function assertBackfillSchema(
+    qr: Pick<QueryRunner, 'getTable'>,
+    t: Pick<BackfillTables, 'order' | 'line' | 'shipping' | 'surcharge' | 'cancellation' | 'columnName'>,
+) {
+    const byEntity = {
+        Order: t.order,
+        OrderLine: t.line,
+        ShippingLine: t.shipping,
+        Surcharge: t.surcharge,
+        CancellationLine: t.cancellation,
+    };
+    const required: Array<[EntityMetadata, string]> = [
+        ...V4_ORDER_PRICING_SNAPSHOT_COLUMNS.map(
+            c => [byEntity[c.entity], c.name] as [EntityMetadata, string],
+        ),
+        [t.cancellation, 'price'],
+        [t.cancellation, 'priceWithTax'],
+    ];
+    const tables = new Map<string, Table | undefined>();
+    for (const metadata of Object.values(byEntity)) {
+        if (!tables.has(metadata.tablePath)) {
+            tables.set(metadata.tablePath, await qr.getTable(metadata.tablePath));
+        }
+    }
+    const problems = required
+        .map(([metadata, property]) => [metadata.tablePath, t.columnName(metadata, property)])
+        .filter(([table, column]) => !tables.get(table)?.findColumnByName(column))
+        .map(([table, column]) => `${table}.${column} is missing`);
+    const methodColumn = t.columnName(t.shipping, 'shippingMethod');
+    if (tables.get(t.shipping.tablePath)?.findColumnByName(methodColumn)?.isNullable === false) {
+        problems.push(`${t.shipping.tablePath}.${methodColumn} is NOT NULL`);
+    }
+    if (problems.length) {
+        throw new Error(
+            'The order pricing backfill writes the v4 columns, so the v4 schema migration must add them ' +
+                `before it runs, as nullable: ${problems.join(', ')}.`,
         );
     }
 }
@@ -1354,6 +1404,7 @@ export async function backfillOrderPricingSnapshot(
     const t = new BackfillTables(queryRunner);
     assertNumericIds(t);
     assertNotNested(queryRunner, t, options);
+    await assertBackfillSchema(queryRunner, t);
     const v38 = await v38Cutoff(queryRunner, t, options);
     await assertRescaleRan(queryRunner, t, options, v38);
     const state = await readUpgradeState(queryRunner, t);
@@ -1396,6 +1447,7 @@ export async function previewOrderPricingBackfill(
     const t = new BackfillTables(queryRunner);
     assertNumericIds(t);
     assertNotNested(queryRunner, t, options);
+    await assertBackfillSchema(queryRunner, t);
     const v38 = await v38Cutoff(queryRunner, t, options);
     await assertRescaleRan(queryRunner, t, options, v38);
     const state = await readUpgradeState(queryRunner, t);
