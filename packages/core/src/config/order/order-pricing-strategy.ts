@@ -144,7 +144,8 @@ export interface OrderLinePriceResult {
     adjustments: PricedAdjustment[];
     charges: PricedCharge[];
     /**
-     * The tax of the line's prorated value. Their amounts add up to
+     * The tax of the line's prorated value, without the tax of a charge that has its own tax
+     * lines. Their amounts and those of the charges' tax lines add up to
      * `proratedLinePriceWithTax - proratedLinePrice`.
      */
     taxLines: SnapshotTaxLine[];
