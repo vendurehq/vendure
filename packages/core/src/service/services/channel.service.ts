@@ -876,14 +876,22 @@ export class ChannelService {
      * SalesChannel, in one transaction. The server and the worker may start together on a new
      * database: neither one's startup check then sees a Channel without its rows, and the one
      * which loses the race gets a write conflict. It carries on if the other has written the
-     * default Channel and its rows.
+     * default Channel and its rows, and otherwise writes again: the winner may have been a
+     * startup check which wrote the rows of other Channels.
      */
     private async ensureDefaultChannelExists() {
-        try {
-            await this.connection.rawConnection.transaction(manager => this.writeDefaultChannel(manager));
-        } catch (e) {
-            if (!isWriteConflict(e) || !(await this.defaultChannelIsMirrored())) {
-                throw e;
+        const attempts = 3;
+        for (let attempt = 1; ; attempt++) {
+            try {
+                await this.connection.rawConnection.transaction(manager => this.writeDefaultChannel(manager));
+                return;
+            } catch (e) {
+                if (!isWriteConflict(e) || attempt === attempts) {
+                    throw e;
+                }
+                if (await this.defaultChannelIsMirrored()) {
+                    return;
+                }
             }
         }
     }
