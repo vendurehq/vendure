@@ -12,6 +12,7 @@ interface TestServerOptions {
     initialData: InitialData;
     customerCount?: number;
     logging?: boolean;
+    databaseName?: string;
 }
 ```
 
@@ -37,6 +38,24 @@ The number of fake Customers to populate into the database.
 <MemberInfo kind="property" type={`boolean`} default={`false`}   />
 
 Set this to `true` to log some information about the database population process.
+### databaseName
+
+<MemberInfo kind="property" type={`string`}  since="4.0.0"  />
+
+Overrides the name from which the test database is derived. Set this when one test file
+initializes servers with different data or schemas, so that they do not share a database.
+The value must be unique among the test files which run against the same database server
+or data directory.
+
+The initializers treat it like a file path, and only use its base name (the part after
+the last `/`):
+
+- sql.js caches the database in `<base name>.sqlite` in the data directory.
+- Postgres, MySQL and MariaDB use the database `e2e_<base name>`, with every character
+  other than letters, digits and `_` replaced by `_`. Keep it short, because Postgres
+  truncates names to 63 characters and MySQL and MariaDB reject names over 64.
+
+By default it is the name of the file which calls `init()`.
 
 
 </div>

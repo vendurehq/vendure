@@ -51,7 +51,8 @@ export interface TestServerOptions {
      *   other than letters, digits and `_` replaced by `_`. Keep it short, because Postgres
      *   truncates names to 63 characters and MySQL and MariaDB reject names over 64.
      *
-     * @default the name of the file which calls `init()`
+     * By default it is the name of the file which calls `init()`.
+     *
      * @since 4.0.0
      */
     databaseName?: string;
