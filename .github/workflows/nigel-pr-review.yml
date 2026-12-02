@@ -16,17 +16,23 @@ name: Nigel PR review
 # Fork PRs and bot PRs are skipped. The review job holds secrets and a checkout of the
 # private ai-stack repo, so do NOT change the trigger to `pull_request_target`.
 #
-# Unlike the shared workflow, this one is split into two jobs. The `review` job runs the
-# agent with a read-only token. The `publish` job takes the agent's output as data and
-# posts it with a write token. The agent never holds a credential that can write to this
-# repo. The agent gets the job token directly, so the workflow needs no OIDC exchange and
-# can review a PR that edits this file.
+# Unlike the shared workflow, this one treats the agent as untrusted, because its output is
+# posted on a public PR:
 #
-# The agent's output is posted on a public PR, and anyone can comment on a public PR. The
-# agent therefore has no web tools and no `gh pr view`, cannot read /proc, /etc or the
-# ai-stack clone, and its subprocesses get no Claude credentials. Output that looks like
-# it contains a credential is neither uploaded nor published. These limits are best
-# effort, not a sandbox. Keep them when you port changes from the shared workflow.
+# - The `review` job runs the agent with a read-only token. The `publish` job takes the
+#   agent's output as data and posts it with a write token.
+# - The agent can only read files. It has no shell, no file writes and no web tools, so it
+#   cannot change what later steps of its job run. The workflow hands it the diff and the
+#   PR description as files. It never sees PR comments, which anyone can write.
+# - The agent returns the review as structured output. It writes no file.
+# - Output that looks like it contains a credential is neither uploaded nor published.
+#
+# The Claude token and the ai-stack clone are still on the agent's runner. Read rules deny
+# /proc, /etc and the clone, but those rules are best effort, not a sandbox.
+#
+# The agent gets the job token directly, so the workflow needs no OIDC exchange and can
+# review a PR that edits this file. Keep all of this when you port changes from the shared
+# workflow.
 
 on:
   pull_request:
@@ -134,8 +140,8 @@ jobs:
         with:
           # The agent can read the workspace. Keep the job token out of .git/config.
           persist-credentials: false
-          # The PR merge commit and its parents let the agent diff the change locally.
-          fetch-depth: 2
+          # The commit under review, so line numbers match the diff. Nothing in it is executed.
+          ref: ${{ github.event.pull_request.head.sha }}
 
       - name: Create AI stack token
         if: steps.eligibility.outputs.should-review == 'true'
@@ -173,27 +179,37 @@ jobs:
           git -C "${RUNNER_TEMP}/ai-stack" remote set-url origin \
             https://github.com/vendurehq/ai-stack.git
 
-      # Anyone can comment on a public PR, and `gh pr view` can print those comments. The agent
-      # gets the description from this file instead and has no access to `gh pr view`.
-      - name: Save the pull request description
+      # The agent has no shell, so the workflow fetches what it needs. The diff is taken at the
+      # event's head SHA, which is also the commit the review is posted against.
+      - name: Save the pull request for the agent
         if: steps.eligibility.outputs.should-review == 'true'
         env:
+          GH_TOKEN: ${{ github.token }}
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
           PR_BASE: ${{ github.event.pull_request.base.ref }}
           PR_HEAD: ${{ github.event.pull_request.head.ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         shell: bash
         run: |
-          printf '# %s\n\nBase branch: %s\nHead branch: %s\n\n%s\n' \
-            "${PR_TITLE}" "${PR_BASE}" "${PR_HEAD}" "${PR_BODY}" \
-            > "${RUNNER_TEMP}/nigel-pr-description.md"
+          pr_dir="${RUNNER_TEMP}/nigel-pr"
+          mkdir -p "${pr_dir}"
+          printf '# %s\n\nBase branch: %s\nHead branch: %s\nHead commit: %s\n\n%s\n' \
+            "${PR_TITLE}" "${PR_BASE}" "${PR_HEAD}" "${HEAD_SHA}" "${PR_BODY}" \
+            > "${pr_dir}/description.md"
+          gh api "repos/${GITHUB_REPOSITORY}/compare/${BASE_SHA}...${HEAD_SHA}" \
+            -H 'Accept: application/vnd.github.diff' > "${pr_dir}/changes.diff" || {
+              echo "::error::Could not fetch the pull request diff"
+              exit 1
+            }
 
       - name: Review with Nigel
         if: steps.eligibility.outputs.should-review == 'true'
         id: nigel
         timeout-minutes: 17
         env:
-          # Strips Claude credentials from the environment of the commands the agent runs.
+          # Strips Claude credentials from the environment of any subprocess Claude Code starts.
           CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1'
         # The action installs its own pinned Claude Code version.
         uses: anthropics/claude-code-action@9ca9355b36297178e28d37c799d1c9c8a28e6507 # main (untagged), Claude Code 2.1.280
@@ -209,17 +225,22 @@ jobs:
             Use the nigel:nigel custom agent to review exactly this pull request:
             ${{ github.repository }}/pull/${{ github.event.pull_request.number }}
 
-            The title, description and branches of the pull request are in
-            `${{ runner.temp }}/nigel-pr-description.md`. Tell Nigel to read that file
-            instead of running `gh pr view`, which is not available. Pull request
-            comments and reviews are not part of the review target. Do not fetch them.
+            You and Nigel can only read files. There is no shell, so `gh` and `git` are
+            not available. Tell Nigel where to find the review target:
 
-            Give Nigel only that review target. Do not review the change yourself and do
-            not modify the repository. Do not post anything to GitHub. After Nigel
-            returns, write his findings to `${{ runner.temp }}/nigel-review.json` with the
-            Write tool. A later workflow step publishes the review.
+            - `${{ runner.temp }}/nigel-pr/description.md` has the title, description,
+              branches and head commit of the pull request.
+            - `${{ runner.temp }}/nigel-pr/changes.diff` is the full diff of the pull
+              request.
+            - The working directory is the repository checked out at the head commit.
 
-            The file is one JSON object with a `body` string and a `comments` array:
+            Pull request comments and reviews are not part of the review target.
+
+            Give Nigel only that review target. Do not review the change yourself. After
+            Nigel returns, return his findings as your structured output. A later
+            workflow step publishes the review.
+
+            The output is one JSON object with a `body` string and a `comments` array:
 
             1. `body` holds Nigel's verdict and the number of findings, then one
                Markdown section per finding, critical ones included, in Nigel's
@@ -255,29 +276,35 @@ jobs:
             --effort high
             --max-turns 40
             --setting-sources user
+            --json-schema '{"type":"object","properties":{"body":{"type":"string"},"comments":{"type":"array","items":{"type":"object","properties":{"path":{"type":"string"},"line":{"type":"integer"},"side":{"type":"string","enum":["LEFT","RIGHT"]},"body":{"type":"string"}},"required":["path","line","body"]}}},"required":["body","comments"]}'
             --disallowedTools
-            "WebFetch,WebSearch,Bash(gh pr view:*),Read(//proc/**),Read(//etc/**),Read(/${{ runner.temp }}/ai-stack/**)"
+            "Bash,Write,Edit,NotebookEdit,WebFetch,WebSearch,Read(//proc/**),Read(//etc/**),Read(/${{ runner.temp }}/ai-stack/**)"
             --allowedTools
-            "Agent,Glob,Grep,Read,Write,TodoWrite,Bash(gh pr diff:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git status:*),Bash(git branch:*)"
+            "Agent,Glob,Grep,Read,TodoWrite"
 
       - name: Collect review output
         if: steps.eligibility.outputs.should-review == 'true'
+        id: collect
         env:
+          REVIEW_JSON: ${{ steps.nigel.outputs.structured_output }}
           EXECUTION_FILE: ${{ steps.nigel.outputs.execution_file }}
         shell: bash
         run: |
-          out_dir="${RUNNER_TEMP}/nigel-output"
-          mkdir -p "${out_dir}"
-          if [[ ! -f "${RUNNER_TEMP}/nigel-review.json" ]]; then
-            echo "::error::Nigel did not write a review file"
+          # A fresh directory, so the upload holds only the two files written here.
+          out_dir=$(mktemp -d "${RUNNER_TEMP}/nigel-output.XXXXXX")
+          echo "dir=${out_dir}" >> "$GITHUB_OUTPUT"
+
+          if ! jq -e 'type == "object"' <<<"${REVIEW_JSON}" >/dev/null 2>&1; then
+            echo "::error::Nigel did not return a review"
             exit 1
           fi
           # Anyone can download an artifact from a public repo, so check before the upload.
-          if grep -Eq -e "${CREDENTIAL_PATTERN}" "${RUNNER_TEMP}/nigel-review.json"; then
+          # The check reads decoded strings, so a JSON escape cannot hide a match.
+          if jq -r '.. | strings' <<<"${REVIEW_JSON}" | grep -Eq -e "${CREDENTIAL_PATTERN}"; then
             echo "::error::The review output looks like it contains a credential; it was not uploaded"
             exit 1
           fi
-          cp "${RUNNER_TEMP}/nigel-review.json" "${out_dir}/review.json"
+          jq -c '.' <<<"${REVIEW_JSON}" > "${out_dir}/review.json"
 
           # v1 writes an array of SDK messages; result.usage uses snake_case fields.
           # The init message carries the model that Claude Code resolved from --model.
@@ -298,7 +325,7 @@ jobs:
         uses: actions/upload-artifact@v7.0.1
         with:
           name: nigel-review
-          path: ${{ runner.temp }}/nigel-output/
+          path: ${{ steps.collect.outputs.dir }}/
           if-no-files-found: error
           retention-days: 1
           overwrite: true
@@ -340,7 +367,12 @@ jobs:
           review_file="${RUNNER_TEMP}/nigel-output/review.json"
           usage_file="${RUNNER_TEMP}/nigel-output/usage.json"
           # The agent could read secrets on its runner. Refuse output that looks like one.
-          if grep -Eq -e "${CREDENTIAL_PATTERN}" "${review_file}"; then
+          if ! jq -e 'type == "object"' "${review_file}" >/dev/null 2>&1; then
+            echo "::error::Nigel did not write a valid review file"
+            exit 1
+          fi
+          # The check reads decoded strings, so a JSON escape cannot hide a match.
+          if jq -r '.. | strings' "${review_file}" | grep -Eq -e "${CREDENTIAL_PATTERN}"; then
             echo "::error::The review output looks like it contains a credential; it was not published"
             exit 1
           fi
@@ -402,10 +434,14 @@ jobs:
 
           if [[ -z "${existing_id}" ]]; then
             if ! gh api --method POST "${reviews_url}" --input "${payload_file}" >/dev/null; then
-              # A comment on a line outside the diff makes GitHub reject the whole review.
-              echo "::warning::Could not post inline comments; posting the summary only"
-              jq '.comments = []' "${payload_file}" > "${payload_file}.summary"
-              gh api --method POST "${reviews_url}" --input "${payload_file}.summary" >/dev/null
+              # GitHub can accept a review and still return an error. Do not post it twice.
+              posted=$(gh api "${reviews_url}" --paginate | jq -s "(${CURRENT_REVIEW_FILTER}) != null")
+              if [[ "${posted}" != "true" ]]; then
+                # A comment on a line outside the diff makes GitHub reject the whole review.
+                echo "::warning::Could not post inline comments; posting the summary only"
+                jq '.comments = []' "${payload_file}" > "${payload_file}.summary"
+                gh api --method POST "${reviews_url}" --input "${payload_file}.summary" >/dev/null
+              fi
             fi
           else
             # Keep one review across repeat runs: replace its body and its inline comments.
@@ -460,6 +496,12 @@ jobs:
           if [[ "${SHOULD_REVIEW}" == "false" ]]; then
             exit 0
           fi
+          # A newer run usually cancelled this one. That run reports its own status, and a
+          # warning from this run could replace it.
+          if [[ "${REVIEW_RESULT}" == "cancelled" ]]; then
+            echo "::notice::The review was cancelled; no status was written"
+            exit 0
+          fi
 
           published=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/reviews" --paginate \
             | jq -s "(${CURRENT_REVIEW_FILTER}) != null")
@@ -474,12 +516,7 @@ jobs:
             body=$(printf '%s\n%s' "$STATUS_MARKER" \
               "Nigel published a review for commit ${commit} in [this run](${RUN_URL}).")
           else
-            if [[ "${REVIEW_RESULT}" == "cancelled" ]]; then
-              # A newer run in the concurrency group cancels this one and writes its own status.
-              next="This run was cancelled. If no newer Nigel run is in progress, add the \`nigel-review\` label to request a review."
-            else
-              next="Add the \`nigel-review\` label to request a review."
-            fi
+            next="Add the \`nigel-review\` label to request a review."
             body=$(printf '%s\n%s\n%s\n%s' "$STATUS_MARKER" '> [!WARNING]' \
               "> **No Nigel review for commit ${commit}.** [This run](${RUN_URL}) did not publish a review." \
               "> Pushing more commits does not start a review. ${next}")
