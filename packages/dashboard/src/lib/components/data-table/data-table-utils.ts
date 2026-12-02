@@ -2,6 +2,18 @@ import { AccessorFnColumnDef, ExpandedState } from '@tanstack/react-table';
 import { AccessorKeyColumnDef } from '@tanstack/table-core';
 
 /**
+ * The sorting options of a list table. The server sorts the rows. A click on a sortable column
+ * header sorts ascending first. Without `sortDescFirst: false`, TanStack picks the first direction
+ * from the type of the first row's value: descending for a number, and for every column while no
+ * row has loaded.
+ */
+export const SORTING_TABLE_OPTIONS = {
+    enableSorting: true,
+    manualSorting: true,
+    sortDescFirst: false,
+} as const;
+
+/**
  * Returns the default column visibility configuration.
  *
  * @example
