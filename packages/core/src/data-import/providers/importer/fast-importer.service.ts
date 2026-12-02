@@ -59,7 +59,8 @@ export class FastImporterService {
      * `initialize()` uses `RequestContext.empty()`, whose Channel has no id, so the default Channel's.
      */
     private get importChannelId(): ID {
-        // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
+        // TODO(v4-channels P1-8): the import writes channel-scoped custom field values for the import
+        //     channel; shared imports will write global data only.
         return this.importCtx.channelId ?? this.defaultChannel.id;
     }
 
@@ -94,8 +95,8 @@ export class FastImporterService {
             entityType: Product,
             translationType: ProductTranslation,
             beforeSave: async p => {
-                // TODO(v4-channels): Passes the whole Channel on: does the callee need the Store, the Market
-                //     or the SalesChannel?
+                // TODO(v4-channels P1-8): the importer assigns new entities to the default Channel and the
+                //     import Channel; shared imports will write global data only.
                 p.channels = unique([this.defaultChannel, this.importCtx.channel], 'id');
                 if (input.facetValueIds) {
                     p.facetValues = input.facetValueIds.map(id => ({ id }) as any);
@@ -136,8 +137,8 @@ export class FastImporterService {
             entityType: ProductOptionGroup,
             translationType: ProductOptionGroupTranslation,
             beforeSave: async g => {
-                // TODO(v4-channels): Passes the whole Channel on: does the callee need the Store, the Market
-                //     or the SalesChannel?
+                // TODO(v4-channels P1-8): the importer assigns new entities to the default Channel and the
+                //     import Channel; shared imports will write global data only.
                 g.channels = unique([this.defaultChannel, this.importCtx.channel], 'id');
             },
         });
@@ -153,8 +154,8 @@ export class FastImporterService {
             translationType: ProductOptionTranslation,
             beforeSave: po => {
                 po.group = { id: input.productOptionGroupId } as any;
-                // TODO(v4-channels): Passes the whole Channel on: does the callee need the Store, the Market
-                //     or the SalesChannel?
+                // TODO(v4-channels P1-8): the importer assigns new entities to the default Channel and the
+                //     import Channel; shared imports will write global data only.
                 po.channels = unique([this.defaultChannel, this.importCtx.channel], 'id');
             },
         });
@@ -191,8 +192,8 @@ export class FastImporterService {
             entityType: ProductVariant,
             translationType: ProductVariantTranslation,
             beforeSave: async variant => {
-                // TODO(v4-channels): Passes the whole Channel on: does the callee need the Store, the Market
-                //     or the SalesChannel?
+                // TODO(v4-channels P1-8): the importer assigns new entities to the default Channel and the
+                //     import Channel; shared imports will write global data only.
                 variant.channels = unique([this.defaultChannel, this.importCtx.channel], 'id');
                 const { optionIds } = input;
                 if (optionIds && optionIds.length) {
@@ -226,8 +227,8 @@ export class FastImporterService {
             createdVariant.id,
             input.stockLevels ?? input.stockOnHand ?? 0,
         );
-        // TODO(v4-channels): Passes the whole Channel on: does the callee need the Store, the Market or the
-        //     SalesChannel?
+        // TODO(v4-channels P1-8): the importer assigns new entities to the default Channel and the import
+        //     Channel; shared imports will write global data only.
         const assignedChannelIds = unique([this.defaultChannel, this.importCtx.channel], 'id').map(c => c.id);
         for (const channelId of assignedChannelIds) {
             const variantPrice = new ProductVariantPrice({

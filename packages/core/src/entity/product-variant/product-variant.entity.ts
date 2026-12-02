@@ -72,7 +72,8 @@ function joinPricesForListQuery(qb: SelectQueryBuilder<any>, ctx?: RequestContex
         PRICES_LIST_QUERY_ALIAS,
         `${onVariant} AND ${PRICES_LIST_QUERY_ALIAS}.channelId = :lqbPriceChannelId AND ` +
             `${PRICES_LIST_QUERY_ALIAS}.currencyCode = :lqbPriceCurrencyCode`,
-        // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
+        // TODO(v4-channels P2-4): list queries join the ProductVariantPrice of this channel and currency;
+        //     prices move to price lists that apply per Market.
         { lqbPriceChannelId: ctx.channelId, lqbPriceCurrencyCode: ctx.currencyCode },
     );
 }

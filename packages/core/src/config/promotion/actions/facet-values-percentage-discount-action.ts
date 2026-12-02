@@ -26,8 +26,7 @@ export const discountOnItemWithFacets = new PromotionItemAction({
     },
     async execute(ctx, orderLine, args) {
         if (await facetValueChecker.hasFacetValues(orderLine, args.facets, ctx)) {
-            // TODO(v4-channels): phase 3, pricesIncludeTax moves to ctx.market?.pricesIncludeTax, which the
-            //     non-optional parameter cannot take yet
+            // TODO(v4-channels P3-1): pricesIncludeTax moves to the order's Market with every other read.
             const unitPrice = orderLine.getUnitPriceForPromotion(ctx.channel.pricesIncludeTax);
             return -unitPrice * (args.discount / 100);
         }

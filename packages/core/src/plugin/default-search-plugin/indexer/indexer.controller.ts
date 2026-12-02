@@ -103,19 +103,17 @@ export class IndexerController {
         return asyncObservable(async observer => {
             const ctx = await this.deserializeContext(rawContext);
             const timeStart = Date.now();
-            // TODO(v4-channels): Passes the whole Channel on: does the callee need the Store, the Market or
-            //     the SalesChannel?
-            // TODO(v4-channels): Membership test against a channels relation: is the entity StoreAware, in
-            //     the CustomerPool, or something else? Likely ctx.storeId for a StoreAware entity.
+            // TODO(v4-channels P7-2): the reindex job loads the Channel when its ctx has none; the indexer
+            //     will reindex per Store, with prices per Market.
             const channel = ctx.channel ?? (await this.loadChannel(ctx, ctx.channelId));
             const { count } = await this.getSearchIndexQueryBuilder(ctx, { channels: [channel], take: 1 });
-            // TODO(v4-channels): ctx.channel.code used as a key or label: the Store and the SalesChannel each
-            //     have their own code. Likely ctx.store?.code.
+            // TODO(v4-channels P7-2): the log labels the reindex with the channel code. Likely
+            //     ctx.store?.code.
             Logger.verbose(`Reindexing ${count} variants for channel ${ctx.channel.code}`, workerLoggerCtx);
             const batches = Math.ceil(count / BATCH_SIZE);
 
-            // TODO(v4-channels): SearchIndexItem: whether it belongs to a Store, the CustomerPool or a Seller
-            //     cannot be inferred. Likely ctx.storeId if it becomes StoreAware.
+            // TODO(v4-channels P7-1): SearchIndexItem rows are keyed by channelId; the normalised index keys
+            //     them by Store, with prices by Market. Likely ctx.storeId.
             await this.connection.getRepository(ctx, SearchIndexItem).delete({ channelId: ctx.channelId });
             Logger.verbose('Deleted existing index items', workerLoggerCtx);
 
@@ -188,13 +186,15 @@ export class IndexerController {
 
     async updateProduct(data: UpdateProductMessageData): Promise<boolean> {
         const ctx = await this.deserializeContext(data.ctx);
-        // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
+        // TODO(v4-channels P7-2): reindexes the product for the job's channel; the indexer will update the
+        //     Store's rows. Likely ctx.storeId.
         return this.updateProductInChannel(ctx, data.productId, ctx.channelId);
     }
 
     async updateVariants(data: UpdateVariantMessageData): Promise<boolean> {
         const ctx = await this.deserializeContext(data.ctx);
-        // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
+        // TODO(v4-channels P7-2): reindexes the variants for the job's channel; the indexer will update the
+        //     Store's rows. Likely ctx.storeId.
         return this.updateVariantsInChannel(ctx, data.variantIds, ctx.channelId);
     }
 
@@ -343,9 +343,8 @@ export class IndexerController {
                 await this.saveSyntheticVariant(ctx, product);
             } else {
                 const variantsInCurrentChannel = updatedVariants.filter(
-                    // TODO(v4-channels): Membership test against a channels relation: is the entity
-                    //     StoreAware, in the CustomerPool, or something else? Likely ctx.storeId for a
-                    //     StoreAware entity.
+                    // TODO(v4-channels P7-2): only variants assigned to this channel are indexed; this
+                    //     becomes the variant's Listing in the Store. Likely ctx.storeId.
                     v => !!v.channels.find(c => idsAreEqual(c.id, ctx.channelId)),
                 );
 
@@ -494,8 +493,8 @@ export class IndexerController {
             ),
         ]);
 
-        // TODO(v4-channels): Passes the whole Channel on: does the callee need the Store, the Market or the
-        //     SalesChannel?
+        // TODO(v4-channels P7-2): the indexer loop re-scopes the ctx to each channel of a variant; it will
+        //     iterate the Stores and their Markets.
         const originalChannel = ctx.channel;
         const originalScope = { store: ctx.store, market: ctx.market, salesChannel: ctx.salesChannel };
         // The scope of each Channel, looked up once rather than per variant, language and currency
@@ -504,17 +503,16 @@ export class IndexerController {
             ctx.setChannel(originalChannel, originalScope);
             let product = productMap.get(variant.productId);
             if (!product) {
-                // TODO(v4-channels): Passes the whole Channel on: does the callee need the Store, the Market
-                //     or the SalesChannel?
+                // TODO(v4-channels P7-2): loads the product in this channel; the indexer will load it in the
+                //     Store.
                 product = await this.getProductInChannelQueryBuilder(ctx, variant.productId, ctx.channel);
                 if (!product) {
                     throw new Error('Product not found for variant!');
                 }
                 productMap.set(variant.productId, product);
             }
-            // TODO(v4-channels): The search index is keyed by channel, and this loop re-scopes the ctx per
-            //     channel: it needs the Store and the Market at once. Likely
-            //     ctx.market.availableLanguageCodes.
+            // TODO(v4-channels P7-1): the indexed languages come from the Channel; they will come from each
+            //     Market of the Store. Likely ctx.market?.availableLanguageCodes.
             const availableLanguageCodes = unique(ctx.channel.availableLanguageCodes);
             for (const languageCode of availableLanguageCodes) {
                 const productTranslation = this.getTranslation(product, languageCode);
@@ -550,7 +548,8 @@ export class IndexerController {
 
                         await this.productPriceApplicator.applyChannelPriceAndTax(variant, ctx);
                         const item = new SearchIndexItem({
-                            // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely
+                            // TODO(v4-channels P7-1): SearchIndexItem rows are keyed by channelId; the
+                            //     normalised index keys them by Store, with prices by Market. Likely
                             //     ctx.storeId.
                             channelId: ctx.channelId,
                             languageCode,
@@ -597,8 +596,9 @@ export class IndexerController {
                                 0 < (await this.productVariantService.getSaleableStockLevel(ctx, variant));
                             const productInStock = await this.requestContextCache.get(
                                 ctx,
-                                // TODO(v4-channels): Cache key: it depends on what the cached value varies
-                                //     by. Likely ctx.storeId or ctx.marketId.
+                                // TODO(v4-channels P3-6): the stock cache is keyed by channel, because stock
+                                //     depends on the stock settings and locations, which move to the Store.
+                                //     Likely ctx.storeId.
                                 `productVariantsStock-${variant.productId}-${ctx.channelId}`,
                                 () =>
                                     this.connection
@@ -638,7 +638,8 @@ export class IndexerController {
     private async saveSyntheticVariant(ctx: RequestContext, product: Product) {
         const productTranslation = this.getTranslation(product, ctx.languageCode);
         const item = new SearchIndexItem({
-            // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
+            // TODO(v4-channels P7-1): SearchIndexItem rows are keyed by channelId; the normalised index keys
+            //     them by Store, with prices by Market. Likely ctx.storeId.
             channelId: ctx.channelId,
             currencyCode: ctx.currencyCode,
             languageCode: ctx.languageCode,
@@ -658,7 +659,8 @@ export class IndexerController {
             productVariantAssetId: null,
             productPreview: product.featuredAsset?.preview ?? '',
             productVariantPreview: '',
-            // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
+            // TODO(v4-channels P7-1): SearchIndexItem rows are keyed by channelId; the normalised index keys
+            //     them by Store, with prices by Market. Likely ctx.storeId.
             channelIds: [ctx.channelId.toString()],
             facetIds: product.facetValues?.map(fv => fv.facet.id.toString()) ?? [],
             facetValueIds: product.facetValues?.map(fv => fv.id.toString()) ?? [],

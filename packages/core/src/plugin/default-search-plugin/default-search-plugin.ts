@@ -201,8 +201,8 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
                 return this.searchIndexService.deleteAsset(event.ctx, event.entity);
             }
         });
-        // TODO(v4-channels): ProductChannelEvent is replaced by ProductStoreEvent(ctx, product, store,
-        //     listed: { before, after }). Likely ProductStoreEvent.
+        // TODO(v4-channels P1-2): ProductChannelEvent is replaced by ProductStoreEvent(ctx, product, store,
+        //     listed: { before, after }).
         this.eventBus.ofType(ProductChannelEvent).subscribe(event => {
             if (event.type === 'assigned') {
                 return this.searchIndexService.assignProductToChannel(
@@ -218,9 +218,8 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
                 );
             }
         });
-        // TODO(v4-channels): ProductVariantChannelEvent is replaced by ListingEvent(ctx, variant, store,
-        //     seller, status: { before, after }), which also fires for the implicit Listings of a Store that
-        //     lists the whole global catalog. Likely ListingEvent.
+        // TODO(v4-channels P1-3): ProductVariantChannelEvent is replaced by ListingEvent(ctx, variant, store,
+        //     seller, status: { before, after }), which also fires for a Store's implicit Listings.
         this.eventBus.ofType(ProductVariantChannelEvent).subscribe(event => {
             if (event.type === 'assigned') {
                 return this.searchIndexService.assignVariantToChannel(
@@ -281,7 +280,8 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
         // A Channel's trackInventory and outOfStockThreshold decide whether the variants which
         // inherit them are in stock.
         this.eventBus
-            // TODO(v4-channels): ChannelStockSettingsEvent is renamed. Likely StoreStockSettingsEvent.
+            // TODO(v4-channels P3-6): ChannelStockSettingsEvent becomes StoreStockSettingsEvent, with the
+            //     stock settings on the Store.
             .ofType(ChannelStockSettingsEvent)
             // See the TaxRateEvent subscription above.
             .pipe(delay(1))
@@ -290,8 +290,8 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
         // The tax country chooses the rate of prices with no shipping country, and the rate that
         // tax-inclusive prices include.
         this.eventBus
-            // TODO(v4-channels): ChannelTaxCountryEvent is replaced by MarketTaxSettingsEvent, which covers
-            //     the tax country, pricesIncludeTax and the default tax zone. Likely MarketTaxSettingsEvent.
+            // TODO(v4-channels P3-1): ChannelTaxCountryEvent is replaced by MarketTaxSettingsEvent, which
+            //     covers the tax country, pricesIncludeTax and the default tax zone.
             .ofType(ChannelTaxCountryEvent)
             // See the TaxRateEvent subscription above.
             .pipe(delay(1))

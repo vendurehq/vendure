@@ -161,7 +161,8 @@ export class CustomFieldRelationResolverService {
             .addSelect('relationEntity.id', 'relation_id')
             .where(`${idColumn} IN (:...ids)`, { ids });
         if (assignment) {
-            // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
+            // TODO(v4-channels P1-4): channel-scoped custom field values live on the assignment row of this
+            //     channel; with scope 'store' they are keyed by Store. Likely ctx.storeId.
             mappingQb.andWhere('entity.channelId = :channelId', { channelId: ctx.channelId });
         }
 
@@ -242,9 +243,8 @@ export class CustomFieldRelationResolverService {
                 'relation_channel',
                 'relation_channel.id = :relationChannelId',
                 {
-                    // TODO(v4-channels): Membership test against a channels relation: is the entity
-                    //     StoreAware, in the CustomerPool, or something else? Likely ctx.storeId for a
-                    //     StoreAware entity.
+                    // TODO(v4-channels P1-6): a relation custom field to a ChannelAware entity is filtered by
+                    //     channel membership, which becomes a StoreAware check. Likely ctx.storeId.
                     relationChannelId: ctx.channelId,
                 },
             );

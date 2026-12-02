@@ -187,8 +187,8 @@ export class Importer {
             );
         }
         const priceFactor = 10 ** getMoneyPrecision(this.configService.entityOptions.moneyStrategy);
-        // TODO(v4-channels): Passes the whole Channel on: does the callee need the Store, the Market or the
-        //     SalesChannel?
+        // TODO(v4-channels P1-8): the fast importer takes the import Channel to assign entities to; shared
+        //     imports will write global data only.
         await this.fastImporter.initialize(ctx.channel);
 
         // Build a map of shared option groups (only groups with an explicit code are shared)
@@ -374,7 +374,7 @@ export class Importer {
                         ctx,
                         Facet,
                         facetEntity.id,
-                        // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
+                        // TODO(v4-channels P1-8): imported Facets are assigned to the import channel; shared imports will write global data only.
                         [ctx.channelId],
                     );
                 } else {
@@ -405,7 +405,7 @@ export class Importer {
                         ctx,
                         FacetValue,
                         facetValueEntity.id,
-                        // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
+                        // TODO(v4-channels P1-8): imported FacetValues are assigned to the import channel; shared imports will write global data only.
                         [ctx.channelId],
                     );
                 } else {

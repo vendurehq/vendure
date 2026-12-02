@@ -5,7 +5,6 @@ import { VendureEvent } from '../vendure-event';
 /**
  * @description
  * The Channel settings which decide which of its ProductVariants are in stock, as reported by
- // TODO(v4-channels): ChannelStockSettingsEvent is renamed. Likely StoreStockSettingsEvent.
  * {@link ChannelStockSettingsEvent}.
  *
  * @docsCategory events
@@ -14,6 +13,7 @@ import { VendureEvent } from '../vendure-event';
  */
 export type ChannelStockSetting = 'trackInventory' | 'outOfStockThreshold';
 
+// TODO(v4-channels P3-6): this event becomes StoreStockSettingsEvent, with the stock settings on the Store.
 /**
  * @description
  * This event is fired when the `trackInventory` or `outOfStockThreshold` setting of a
