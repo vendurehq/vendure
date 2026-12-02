@@ -523,6 +523,16 @@ export class OrderModifier {
         // The lowered quantities are priced together, against the Order as stored and before any
         // line is added or raised, so a refused cancellation is known before anything is written
         const storedQuantities = new Map(order.lines.map(line => [String(line.id), line.quantity]));
+        // Each row is priced against the stored quantity, so a line can be adjusted only once
+        const adjustedLineIds = new Set<string>();
+        for (const { orderLineId } of input.adjustOrderLines ?? []) {
+            if (adjustedLineIds.has(String(orderLineId))) {
+                throw new UserInputError('error.order-modification-cannot-adjust-line-twice', {
+                    id: orderLineId,
+                });
+            }
+            adjustedLineIds.add(String(orderLineId));
+        }
         const reductions: OrderLineInput[] = [];
         for (const { orderLineId, quantity } of input.adjustOrderLines ?? []) {
             const storedQuantity = storedQuantities.get(String(orderLineId));
@@ -580,16 +590,16 @@ export class OrderModifier {
             modification.lines.push(orderModificationLine);
         }
 
-        if (reductions.length) {
-            for (const reduction of reductions) {
-                const line = order.lines.find(l => idsAreEqual(l.id, reduction.orderLineId));
-                if (line && line.quantity !== storedQuantities.get(String(line.id))) {
-                    // The reduction was priced for the stored quantity
-                    throw new UserInputError('error.order-modification-cannot-add-to-and-lower-line', {
-                        id: line.id,
-                    });
-                }
+        for (const { orderLineId } of input.adjustOrderLines ?? []) {
+            const line = order.lines.find(l => idsAreEqual(l.id, orderLineId));
+            if (line && line.quantity !== storedQuantities.get(String(line.id))) {
+                // The adjustments are judged, and the reductions priced, against the stored quantity
+                throw new UserInputError('error.order-modification-cannot-add-to-and-adjust-line', {
+                    id: line.id,
+                });
             }
+        }
+        if (reductions.length) {
             const cancelResult = await this.cancelOrderByOrderLines(
                 ctx,
                 { orderId: order.id },

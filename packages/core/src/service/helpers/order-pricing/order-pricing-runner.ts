@@ -314,10 +314,14 @@ function isZeroLine(line: OrderPriceResult['lines'][number]): boolean {
         line.linePriceWithTax === 0 &&
         line.adjustments.every(a => a.amount === 0 && a.amountWithTax === 0) &&
         line.charges.every(
-            c => c.amount === 0 && c.amountWithTax === 0 && (c.taxLines ?? []).every(t => t.amount === 0),
+            c => c.amount === 0 && c.amountWithTax === 0 && (c.taxLines ?? []).every(isZeroTaxLine),
         ) &&
-        line.taxLines.every(t => t.amount === 0)
+        line.taxLines.every(isZeroTaxLine)
     );
+}
+
+function isZeroTaxLine(taxLine: { amount: number; taxBase?: number }): boolean {
+    return taxLine.amount === 0 && (taxLine.taxBase ?? 0) === 0;
 }
 
 function structuredClonePriceResult(result: OrderPriceResult): OrderPriceResult {

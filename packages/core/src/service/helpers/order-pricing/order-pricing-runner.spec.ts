@@ -558,6 +558,28 @@ describe('OrderPricingRunner', () => {
             ).rejects.toThrow('OrderLine:1 has no units left but is not 0');
         });
 
+        it('refuses a result that keeps a tax base on a line without units', async () => {
+            const keepingTaxBase = runnerWith((_ctx, _order, _cancellation, previous) =>
+                Promise.resolve({
+                    ...previous,
+                    lines: previous.lines.map(l => ({
+                        ...l,
+                        linePrice: 0,
+                        linePriceWithTax: 0,
+                        adjustments: [],
+                        charges: [],
+                        taxLines: [{ description: 'VAT', taxRate: 20, amount: 0, taxBase: l.linePrice }],
+                    })),
+                }),
+            );
+            await expect(
+                keepingTaxBase.priceCancellation(createContext({}), placedOrder(), {
+                    cancelled: [{ orderLineId: 1, quantity: 3 }],
+                    cancelShipping: false,
+                }),
+            ).rejects.toThrow('OrderLine:1 has no units left but is not 0');
+        });
+
         it('refuses a result that lists a part twice', async () => {
             const doubling = runnerWith((_ctx, _order, _cancellation, previous) =>
                 Promise.resolve({ ...previous, lines: [...previous.lines, ...previous.lines] }),

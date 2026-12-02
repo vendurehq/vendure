@@ -139,6 +139,17 @@ describe('Order pricing snapshot', () => {
         return count;
     }
 
+    /** What a refused modification must leave as it was: stock, allocations and movements. */
+    async function stockState(orderLineIds: Array<string | number>) {
+        const levels = await connection.rawConnection
+            .getRepository('StockLevel')
+            .find({ order: { id: 'ASC' } });
+        return {
+            levels: levels.map((l: any) => [l.productVariantId, l.stockOnHand, l.stockAllocated]),
+            movements: await stockMovementCount(orderLineIds),
+        };
+    }
+
     async function placeOrder(lines: Array<{ variantId: string; quantity: number }>, couponCode?: string) {
         await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
         for (const line of lines) {
@@ -269,7 +280,7 @@ describe('Order pricing snapshot', () => {
                                   linePrice: 0,
                                   linePriceWithTax: 0,
                                   adjustments: [],
-                                  taxLines: l.taxLines.map((t: any) => ({ ...t, amount: 0 })),
+                                  taxLines: l.taxLines.map((t: any) => ({ ...t, amount: 0, taxBase: 0 })),
                               },
                     ),
                 });
@@ -308,7 +319,7 @@ describe('Order pricing snapshot', () => {
                         linePrice: 0,
                         linePriceWithTax: 0,
                         adjustments: l.adjustments.map((a: any) => ({ ...a, amount: 0, amountWithTax: 0 })),
-                        taxLines: l.taxLines.map((t: any) => ({ ...t, amount: 0 })),
+                        taxLines: l.taxLines.map((t: any) => ({ ...t, amount: 0, taxBase: 0 })),
                     })),
                 });
             };
@@ -510,7 +521,7 @@ describe('Order pricing snapshot', () => {
                 });
             };
             try {
-                await adminClient.query(modifyOrderDocument, {
+                const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
                     input: {
                         dryRun: false,
                         orderId: placed.id,
@@ -518,6 +529,7 @@ describe('Order pricing snapshot', () => {
                         adjustOrderLines: [{ orderLineId: placed.lines[0].id, quantity: 2 }],
                     },
                 });
+                expect(modifyOrder).toMatchObject({ id: placed.id });
             } finally {
                 delete (strategy as any).priceCancellation;
             }
@@ -535,22 +547,54 @@ describe('Order pricing snapshot', () => {
             });
         });
 
-        it('refuses a modifyOrder that adds units to a line and lowers it', async () => {
+        // Each adjustment is judged against the stored quantity, so a line is adjusted at most
+        // once, and not after addItems changed it
+        it.each([
+            {
+                name: 'adds units to a line and lowers it',
+                addItems: [{ productVariantId: 'T_1', quantity: 2 }],
+                adjust: [2],
+                error: 'cannot both add units to the OrderLine',
+            },
+            {
+                name: 'adds units to a line and sets it above its stored quantity',
+                addItems: [{ productVariantId: 'T_1', quantity: 2 }],
+                adjust: [4],
+                error: 'cannot both add units to the OrderLine',
+            },
+            {
+                name: 'adjusts a line twice',
+                addItems: [],
+                adjust: [2, 1],
+                error: 'can adjust the OrderLine with the id',
+            },
+            {
+                name: 'lowers a line twice by the same quantity',
+                addItems: [],
+                adjust: [1, 1],
+                error: 'can adjust the OrderLine with the id',
+            },
+        ])('refuses a modifyOrder that $name', async ({ addItems, adjust, error }) => {
             const placed = await placeOrder([{ variantId: 'T_1', quantity: 3 }]);
             const before = await loadOrder(placed.id);
+            const stockBefore = await stockState(before.lines.map(l => l.id));
             await adminClient.query(adminTransitionToStateDocument, { id: placed.id, state: 'Modifying' });
             await expect(
                 adminClient.query(modifyOrderDocument, {
                     input: {
                         dryRun: false,
                         orderId: placed.id,
-                        addItems: [{ productVariantId: 'T_1', quantity: 2 }],
-                        adjustOrderLines: [{ orderLineId: placed.lines[0].id, quantity: 2 }],
+                        addItems,
+                        adjustOrderLines: adjust.map(quantity => ({
+                            orderLineId: placed.lines[0].id,
+                            quantity,
+                        })),
                     },
                 }),
-            ).rejects.toThrow('cannot both add units to the OrderLine');
+            ).rejects.toThrow(error);
             const after = await loadOrder(placed.id);
             expect(snapshotOf(after)).toEqual({ ...snapshotOf(before), state: 'Modifying' });
+            expect(await stockState(before.lines.map(l => l.id))).toEqual(stockBefore);
             expect(await cancellationLines(before.lines[0].id)).toEqual([]);
             await adminClient.query(adminTransitionToStateDocument, {
                 id: placed.id,
@@ -590,7 +634,7 @@ describe('Order pricing snapshot', () => {
                                       amountWithTax: 0,
                                   })),
                                   charges: [],
-                                  taxLines: l.taxLines.map((t: any) => ({ ...t, amount: 0 })),
+                                  taxLines: l.taxLines.map((t: any) => ({ ...t, amount: 0, taxBase: 0 })),
                               }
                             : { ...l, linePrice: l.linePrice + 1, linePriceWithTax: l.linePriceWithTax + 1 };
                     }),

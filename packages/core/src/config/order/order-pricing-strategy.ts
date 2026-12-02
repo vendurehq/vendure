@@ -253,7 +253,7 @@ export interface OrderPricingStrategy extends InjectableStrategy {
      *
      * The result must contain every part of `previous`, each once: every line, shipping line and
      * surcharge. It can't add a part, such as a cancellation fee. A line with no units left must
-     * be 0 in every value: its price, adjustments, charges and tax lines. When
+     * be 0 in every value: its price, adjustments, charges and tax lines, including each tax line's `taxBase`. When
      * `cancellation.cancelShipping` is true, every shipping line must come to 0, for example with
      * a discount. Vendure refuses a result that breaks these rules, and checks it as it checks a
      * pricing run. It returns a `CancellationWouldIncreaseTotalError` when the result raises the

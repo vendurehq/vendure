@@ -518,8 +518,9 @@ export type Cancellation = Node & StockMovement & {
  * Returned if a cancellation would raise the Order's totalWithTax or the value of one of its
  * OrderLines, for example when an OrderPricingStrategy prices the remaining units at a worse
  * price break. Nothing is cancelled. A cancellation of every unit of the line brings it to 0, so it
- * can't raise its value: cancel the whole line, then add the units the customer keeps with an Order
- * modification, which prices them as new.
+ * can't raise its value. When the Order has other lines with units, cancel the whole line, then add
+ * the units the customer keeps with an Order modification, which prices them as new. This does not
+ * work for the Order's last line with units, because cancelling that line cancels the Order.
  */
 export type CancellationWouldIncreaseTotalError = ErrorResult & {
   __typename?: 'CancellationWouldIncreaseTotalError';
