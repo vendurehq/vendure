@@ -10,7 +10,6 @@ import {
     shippingLinePriceValues,
     surchargePriceValues,
 } from '../../../common/order-pricing/price-arithmetic';
-import { VendureEntity } from '../../../entity/base/base.entity';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { ShippingLine } from '../../../entity/shipping-line/shipping-line.entity';
@@ -33,10 +32,9 @@ export function isPricingWorkingCopy(entity: unknown): boolean {
  * keeps those in `ORDER_RELATIONS_KEPT_BY_REFERENCE`; the rest are left off. A line keeps the
  * relations in `LINE_RELATIONS_KEPT_BY_REFERENCE`.
  *
- * A relation that isn't in these sets, such as one that a plugin adds to the Order, is kept by
- * reference by `copyData()`: an entity and an array of entities alike. The e2e spec checks that
- * every relation of these entities in the core TypeORM metadata is in a set, so that a new core
- * relation is handled on purpose.
+ * A relation that isn't in these sets would be copied by `copyData()`: an entity by reference and
+ * an array of entities as a new array of the same entities. The e2e spec checks that every
+ * relation in the TypeORM metadata of these entities is in a set, so a new relation fails it.
  */
 export const ORDER_RELATIONS_SKIPPED = new Set([
     'lines',
@@ -72,21 +70,11 @@ export const SHIPPING_LINE_RELATIONS_SKIPPED = new Set(['order', 'orderLines', '
 export const SURCHARGE_RELATIONS_SKIPPED = new Set(['order', 'orderModification']);
 
 /**
- * A loaded relation: an entity, or a non-empty array of entities.
- */
-function isRelationValue(value: unknown): boolean {
-    if (value instanceof VendureEntity) {
-        return true;
-    }
-    return Array.isArray(value) && value.length > 0 && value.every(item => item instanceof VendureEntity);
-}
-
-/**
- * Deep copies arrays, plain objects and Dates. Relations, such as the entity or entities of a
- * relation custom field, and other class instances are kept by reference.
+ * Deep copies arrays, plain objects and Dates. Class instances, such as an entity in a relation
+ * custom field, are kept by reference.
  */
 function cloneValue<T>(value: T): T {
-    if (value == null || typeof value !== 'object' || isRelationValue(value)) {
+    if (value == null || typeof value !== 'object') {
         return value;
     }
     if (value instanceof Date) {
@@ -125,8 +113,10 @@ function cloneCustomFields<T>(value: T): T {
 /**
  * Copies the own data properties. Getters that `CalculatedPropertySubscriber` defined on a loaded
  * entity are skipped. Plain objects, arrays and Dates (JSON columns, addresses) are deep copied,
- * and so is `customFields`, so that a step can't change the persisted entity through them.
- * Relations and other class instances are kept by reference.
+ * and so is `customFields`, so that a step can't change the persisted entity through them. Other
+ * class instances, such as the entity of a relation or of a relation custom field, are kept by
+ * reference; an array of entities becomes a new array of the same entities. The line custom
+ * fields that a step writes are copied back by `storeOrderPriceSnapshot()`.
  */
 function copyData<T extends object>(source: T, target: T, skip: (key: string) => boolean) {
     for (const key of Object.keys(source)) {
@@ -161,8 +151,7 @@ function mark<T extends object>(entity: T): T {
  * parts are marked, and {@link PricingWorkingCopySubscriber} rejects any attempt to save them.
  *
  * Lines keep their variant, tax category and featured asset by reference: pricing reads them and
- * never writes them. Promotions, the customer and the tax zone are shared too, and so are the
- * other loaded relations of the Order, such as a relation custom field or one a plugin adds.
+ * never writes them. Promotions, the customer and the tax zone are shared too.
  *
  * The adjustments of the copy are in the basis of `listPrice`, and the price fields of its parts
  * and its totals are live: they are computed from the list prices, adjustments and tax lines on

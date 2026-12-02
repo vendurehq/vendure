@@ -86,6 +86,11 @@ export interface OrderItemPriceCalculationStrategy extends InjectableStrategy {
      *
      * Note: the `quantity` argument was added in v2.0.0
      *
+     * The method may write to `orderLineCustomFields`, for example to record which price list
+     * applied. The values are stored on the OrderLine along with its price. Pricing runs on a
+     * working copy of the Order, so a write to any other part of the Order or the OrderLine is not
+     * stored.
+     *
      * The optional `options.buyer` argument (since v4.0.0) is the {@link Buyer} that the price is for.
      * Vendure does not pass it. A layer can pass it to `inner`, so that the inner strategies price the
      * OrderLine for a different Buyer than the Customer of the Order, for example a company for a
@@ -160,7 +165,7 @@ export interface LinePriceCalculationInput {
     /**
      * @description
      * The OrderLine custom fields. Relation custom fields are only included if they are
-     * `eager: true`.
+     * `eager: true`. Values that `calculateLinePrices` writes here are stored on the OrderLine.
      */
     orderLineCustomFields: { [key: string]: any };
     quantity: number;

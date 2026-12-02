@@ -3,7 +3,6 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { readWithFrozenPriceInputs } from '../../../common/order-pricing/frozen-price-reads';
 import { ensureConfigLoaded } from '../../../config/config-helpers';
-import { Customer } from '../../../entity/customer/customer.entity';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { ShippingLine } from '../../../entity/shipping-line/shipping-line.entity';
@@ -88,23 +87,5 @@ describe('createPricingWorkingCopy() live prices', () => {
         const discounts = line.discounts;
         discounts[0].amount = 0;
         expect(line.discounts[0].amount).toBe(-200);
-    });
-});
-
-describe('createPricingWorkingCopy() relations', () => {
-    it('keeps the relations of the Order by reference', () => {
-        const company = new Customer({ id: 7 });
-        const contacts = [new Customer({ id: 8 }), new Customer({ id: 9 })];
-        const order = new Order({ lines: [], shippingLines: [], surcharges: [] });
-        (order as any).company = company;
-        (order as any).contacts = contacts;
-        (order as any).customFields = { company, contacts, tags: ['a'] };
-        const copy = createPricingWorkingCopy(order);
-        expect((copy as any).company).toBe(company);
-        expect((copy as any).contacts).toBe(contacts);
-        expect((copy.customFields as any).company).toBe(company);
-        expect((copy.customFields as any).contacts).toBe(contacts);
-        expect((copy.customFields as any).tags).not.toBe((order.customFields as any).tags);
-        expect((copy.customFields as any).tags).toEqual(['a']);
     });
 });

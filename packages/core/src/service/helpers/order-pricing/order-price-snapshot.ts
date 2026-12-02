@@ -451,9 +451,9 @@ function unitPriceChangesSinceAdded(line: OrderLine | undefined) {
  * @description
  * Writes a pricing run to the persisted Order and its parts: first the inputs that the steps
  * changed on the working copy (the line prices and line custom fields from step 1, the tax target,
- * the currency and the chosen shipping), then the checked snapshot. A part is matched by its ID, or by its position
- * when neither has one (a mock Order). A shipping line that the run removed is removed from
- * `order.shippingLines`. Nothing is saved.
+ * the currency and the chosen shipping), then the checked snapshot. A part is matched by its ID,
+ * or by its position when neither has one (a mock Order). A shipping line that the run removed
+ * is removed from `order.shippingLines`. Nothing is saved.
  *
  * Throws, before writing anything, when the snapshot has a part that the Order lacks: its price
  * is in the totals, so storing the rest would leave totals that its parts don't add up to.

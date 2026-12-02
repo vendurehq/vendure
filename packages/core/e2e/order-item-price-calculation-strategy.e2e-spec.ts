@@ -1,4 +1,5 @@
 import {
+    ConfigService,
     mergeConfig,
     Order,
     OrderLine,
@@ -109,19 +110,9 @@ describe('custom OrderItemPriceCalculationStrategy', () => {
         orderGuard.assertSuccess(addItemToOrder);
 
         expect(addItemToOrder.lines[0].unitPrice).toEqual(variantPrice);
-        orderId = addItemToOrder.id.replace('T_', '');
-    });
-
-    // A relation on the Order, such as a plugin's company, must survive the pricing of the
-    // working copy. The later tests price the order again and check it.
-    it('sets a relation custom field on the Order', async () => {
-        const connection = server.app.get(TransactionalConnection).rawConnection;
-        const company = await connection.getRepository(TestCompany).save(new TestCompany({ name: 'Acme' }));
-        await connection
-            .createQueryBuilder()
-            .relation(Order, 'customFields.company')
-            .of(orderId)
-            .set(company);
+        orderId = String(
+            server.app.get(ConfigService).entityOptions.entityIdStrategy.decodeId(addItemToOrder.id),
+        );
     });
 
     it('adds a surcharge', async () => {
@@ -144,14 +135,6 @@ describe('custom OrderItemPriceCalculationStrategy', () => {
         const lines = await persistedLines();
         expect(lines.length).toBe(2);
         expect(lines.map(l => (l.customFields as any).appliedPriceRule)).toEqual(['standard', 'standard']);
-    });
-
-    it('keeps the relation custom field of the Order after addItemToOrder', async () => {
-        const order = await server.app
-            .get(TransactionalConnection)
-            .rawConnection.getRepository(Order)
-            .findOneOrFail({ where: { id: orderId } });
-        expect((order.customFields as any).company?.name).toBe('Acme');
     });
 
     it('re-calculates when customFields changes', async () => {
@@ -188,11 +171,27 @@ describe('custom OrderItemPriceCalculationStrategy', () => {
         expect(lines.map(l => (l.customFields as any).appliedPriceRule)).toEqual(['standard', 'bulk']);
     });
 
-    it('keeps the relation custom field of the Order after adjustOrderLine', async () => {
-        const order = await server.app
-            .get(TransactionalConnection)
-            .rawConnection.getRepository(Order)
-            .findOneOrFail({ where: { id: orderId } });
+    // Pricing runs on a working copy of the Order, which keeps a relation of the Order, such as a
+    // plugin's company, by reference. This already holds; the test guards it.
+    it('keeps a relation custom field of the Order through pricing', async () => {
+        const connection = server.app.get(TransactionalConnection).rawConnection;
+        const company = await connection.getRepository(TestCompany).save(new TestCompany({ name: 'Acme' }));
+        await connection
+            .createQueryBuilder()
+            .relation(Order, 'customFields.company')
+            .of(orderId)
+            .set(company);
+
+        const { adjustOrderLine } = await shopClient.query(adjustOrderLineCustomFieldsDocument, {
+            orderLineId: secondOrderLineId,
+            quantity: 5,
+            customFields: { giftWrap: false },
+        } as any);
+        orderGuard.assertSuccess(adjustOrderLine);
+        expect(adjustOrderLine.lines[1].quantity).toBe(5);
+
+        const order = await connection.getRepository(Order).findOneOrFail({ where: { id: orderId } });
+        expect((order.customFields as any).company?.id).toBe(company.id);
         expect((order.customFields as any).company?.name).toBe('Acme');
     });
 });

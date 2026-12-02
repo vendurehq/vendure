@@ -2,12 +2,17 @@ import { AdjustmentType } from '@vendure/common/lib/generated-types';
 import { describe, expect, it } from 'vitest';
 
 import { InternalServerError } from '../../../common/error/errors';
+import { ensureConfigLoaded } from '../../../config/config-helpers';
 import { largestRemainder, splitTax } from '../../../config/order/default-order-pricing-strategy';
+import { OrderItemPriceCalculationStrategy } from '../../../config/order/order-item-price-calculation-strategy';
 import { OrderLinePriceResult, OrderPriceResult } from '../../../config/order/order-pricing-strategy';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
+import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { ShippingLine } from '../../../entity/shipping-line/shipping-line.entity';
 import { Surcharge } from '../../../entity/surcharge/surcharge.entity';
+import { createRequestContext } from '../../../testing/order-test-utils';
+import { setOrderLinePrices } from '../utils/set-order-line-price';
 
 import {
     assembleOrderPriceSnapshot,
@@ -15,6 +20,7 @@ import {
     storeOrderPriceSnapshot,
     validateOrderPriceSnapshot,
 } from './order-price-snapshot';
+import { createPricingWorkingCopy } from './order-pricing-working-copy';
 
 const vat = (amount: number) => [{ description: 'VAT', taxRate: 19, amount }];
 
@@ -292,6 +298,43 @@ describe('storeOrderPriceSnapshot()', () => {
         storeOrderPriceSnapshot(o, copy, snapshotOf(result()));
         expect(o.lines[0].customFields).toBe(persistedCustomFields);
         expect(o.lines[0].customFields).toEqual({ giftWrap: true, appliedPriceRule: 'bulk' });
+    });
+
+    it('leaves a line without custom fields alone', () => {
+        const o = order();
+        (o.lines[0] as any).customFields = undefined;
+        const copy = order();
+        copy.lines[0].customFields = { appliedPriceRule: 'bulk' };
+        storeOrderPriceSnapshot(o, copy, snapshotOf(result()));
+        expect(o.lines[0].customFields).toBeUndefined();
+        expect(o.lines[0].linePrice).toBe(2470);
+    });
+
+    it('stores the line custom fields that calculateLinePrices writes for a quoted line', async () => {
+        await ensureConfigLoaded();
+        const o = order();
+        o.lines[0].customFields = { appliedPriceRule: null };
+        const copy = createPricingWorkingCopy(o);
+        const strategy: OrderItemPriceCalculationStrategy = {
+            calculateUnitPrice: () => ({ price: 1235, priceIncludesTax: false }),
+            calculateLinePrices: (ctx, _order, lines) =>
+                lines.map(input => {
+                    input.orderLineCustomFields.appliedPriceRule = 'erp';
+                    return { price: 2470, priceIncludesTax: false };
+                }),
+        };
+        await setOrderLinePrices(createRequestContext({ pricesIncludeTax: false }), strategy, copy, [
+            {
+                line: copy.lines[0],
+                variant: new ProductVariant({ listPrice: 1235, listPriceIncludesTax: false }),
+            },
+        ]);
+        expect(copy.lines[0].quotedLinePrice).toBe(2470);
+        expect(o.lines[0].customFields).toEqual({ appliedPriceRule: null });
+
+        storeOrderPriceSnapshot(o, copy, snapshotOf(result()));
+        expect(o.lines[0].quotedLinePrice).toBe(2470);
+        expect(o.lines[0].customFields).toEqual({ appliedPriceRule: 'erp' });
     });
 
     it('matches the parts of a mock Order, which have no IDs, by position', () => {
