@@ -65,17 +65,20 @@ function secondMirror(): Required<RequestContextScope> {
     };
 }
 
-/** `mirror` is the default Channel's, and the Channel with the token `token-2` has its own. */
-function createService(mirror: RequestContextScope, storeCount = 1, order?: { channels: Channel[] } | null) {
+/** `mirror` is the default Channel's, and `mirror2` that of the Channel with the id 2. */
+function createService(
+    mirror: RequestContextScope,
+    storeCount = 1,
+    mirror2: RequestContextScope = secondMirror(),
+    order?: { channels: Channel[] } | null,
+) {
     const channelService = {
         getStoreCount: vi.fn(() => Promise.resolve(storeCount)),
         getDefaultChannel: vi.fn(() => Promise.resolve(channel)),
         getChannelFromToken: vi.fn((token: string) =>
             Promise.resolve(token === 'token-2' ? secondChannel : channel),
         ),
-        getStoreMirror: vi.fn((_ctx: unknown, id: string) =>
-            Promise.resolve(id === '2' ? secondMirror() : mirror),
-        ),
+        getStoreMirror: vi.fn((_ctx: unknown, id: string) => Promise.resolve(id === '2' ? mirror2 : mirror)),
     };
     const configService = { defaultLanguageCode: LanguageCode.fr, apiOptions: { channelTokenKey: 'vt' } };
     const orderRepository = { findOne: vi.fn(() => Promise.resolve(order ?? null)) };
@@ -295,7 +298,7 @@ describe('RequestContextService', () => {
         }
 
         it('re-scopes to the Channel with its full rows, through the caller context', async () => {
-            const { service, channelService } = createService(sellerMirror());
+            const { service, channelService } = createService(fullMirror(), 1, sellerMirror());
             const ctx = buyerCtx();
             const result = await service.forChannel(ctx, sellerChannel);
             expect(channelService.getStoreMirror).toHaveBeenCalledWith(ctx, '2');
@@ -309,7 +312,7 @@ describe('RequestContextService', () => {
         });
 
         it('keeps the currency and language when asked', async () => {
-            const { service } = createService(sellerMirror());
+            const { service } = createService(fullMirror(), 1, sellerMirror());
             const result = await service.forChannel(buyerCtx(), sellerChannel, {
                 keepCurrencyAndLanguage: true,
             });
@@ -319,21 +322,17 @@ describe('RequestContextService', () => {
         });
 
         it('throws when the Channel has no mirror', async () => {
-            const { service } = createService({});
+            const { service } = createService(fullMirror(), 1, {});
             await expect(service.forChannel(buyerCtx(), sellerChannel)).rejects.toThrow(
                 'error.store-mirror-not-found',
             );
         });
 
-        // While Channel exists, a global context is in the default Channel
-        it('gives a global context moved to another Channel its full rows, and not global', async () => {
-            const { service, channelService } = createService(sellerMirror());
-            const ctx = buyerCtx({
-                isGlobal: true,
-                store: undefined,
-                market: undefined,
-                salesChannel: undefined,
-            });
+        // While Channel still exists, a global context is in the default Channel
+        it('gives a global context the Store of another Channel, and makes it non-global', async () => {
+            const { service, channelService } = createService(fullMirror(), 1, sellerMirror());
+            const ctx = buyerCtx();
+            expect(ctx.isGlobal).toBe(true);
             const result = await service.forChannel(ctx, sellerChannel);
             expect(channelService.getStoreMirror).toHaveBeenCalledWith(ctx, '2');
             expect(result.isGlobal).toBe(false);
@@ -342,13 +341,21 @@ describe('RequestContextService', () => {
             expect(result.pool?.code).toBe('default');
         });
 
-        it('keeps a global context without a Store global in its own Channel, and loads nothing', async () => {
-            const { service, channelService } = createService(fullMirror());
-            const ctx = buyerCtx({
+        it('keeps a global context global in the default Channel, with its Store', async () => {
+            const { service } = createService(fullMirror());
+            const result = await service.forChannel(buyerCtx(), channel);
+            expect(result.isGlobal).toBe(true);
+            expect(result.storeId).toBe('1');
+        });
+
+        it('keeps a global context without a Store global and without one, in the default Channel', async () => {
+            const { service, channelService } = createService(fullMirror(), 2);
+            const ctx = new RequestContext({
+                apiType: 'admin',
+                channel,
                 isGlobal: true,
-                store: undefined,
-                market: undefined,
-                salesChannel: undefined,
+                isAuthorized: true,
+                authorizedAsOwnerOnly: false,
             });
             const result = await service.forChannel(ctx, channel);
             expect(result.isGlobal).toBe(true);
@@ -376,7 +383,7 @@ describe('RequestContextService', () => {
 
         // A MutableRequestContext's setChannel() must not override the Channel it is copied to
         it('re-scopes a MutableRequestContext which was switched to another Channel', async () => {
-            const { service } = createService(sellerMirror());
+            const { service } = createService(fullMirror(), 1, sellerMirror());
             const ctx = new MutableRequestContext({
                 apiType: 'admin',
                 channel,
@@ -398,7 +405,7 @@ describe('RequestContextService', () => {
         const seller = (id: string) => new Channel({ id, code: `seller-${id}`, token: `seller-${id}-token` });
 
         function createOrderService(mirror: RequestContextScope, order: { channels: Channel[] } | null) {
-            const created = createService(mirror, 1, order);
+            const created = createService(mirror, 1, mirror, order);
             created.channelService.getDefaultChannel.mockResolvedValue(defaultChannel);
             return created;
         }

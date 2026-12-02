@@ -267,8 +267,8 @@ export class RequestContextService {
      *
      * While Channel still exists, a global context is in the default Channel, so a copy for
      * another Channel is not global, and gets that Channel's Store, Market and SalesChannel. A
-     * copy for the default Channel stays global, and a global context without a Store keeps none
-     * in it.
+     * copy for the default Channel stays global. A global context without a Store (several
+     * Stores) keeps none in it.
      *
      * By default the copy switches to the Channel's default language and currency. Pass
      * `{ keepCurrencyAndLanguage: true }` to keep the context's own, as a seller's Order must keep
