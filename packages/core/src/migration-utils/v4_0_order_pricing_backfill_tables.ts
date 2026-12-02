@@ -22,6 +22,7 @@ export const json = <T>(value: unknown): T | null =>
 export class BackfillTables {
     readonly isPostgres: boolean;
     readonly isSqlite: boolean;
+    readonly isMysql: boolean;
     readonly order: EntityMetadata;
     readonly line: EntityMetadata;
     readonly shipping: EntityMetadata;
@@ -33,6 +34,7 @@ export class BackfillTables {
     constructor(private queryRunner: QueryRunner) {
         const connection = queryRunner.connection;
         this.isPostgres = connection.options.type === 'postgres';
+        this.isMysql = ['mysql', 'mariadb', 'aurora-mysql'].includes(connection.options.type);
         this.isSqlite = ['sqlite', 'sqljs', 'better-sqlite3', 'capacitor', 'cordova', 'expo'].includes(
             connection.options.type,
         );
@@ -51,20 +53,34 @@ export class BackfillTables {
     }
 
     table(metadata: EntityMetadata): string {
-        return metadata.tablePath
+        return this.path(metadata.tablePath);
+    }
+
+    /** A table path such as `schema.table`, escaped. */
+    path(tablePath: string): string {
+        return tablePath
             .split('.')
             .map(part => this.esc(part))
             .join('.');
     }
 
+    /**
+     * On MySQL and MariaDB `updatedAt` is `ON UPDATE CURRENT_TIMESTAMP`, so a raw UPDATE would
+     * set it on every row. Setting it to itself keeps it: the backfill doesn't change the order,
+     * and the high-water mark of a later run reads it.
+     */
+    keepUpdatedAt(metadata: EntityMetadata): string {
+        const column = metadata.updateDateColumn;
+        if (!this.isMysql || !column) {
+            return '';
+        }
+        const name = this.esc(column.databaseName);
+        return `, ${name} = ${name}`;
+    }
+
     /** The database name of a column or of a relation's join column, e.g. `order` → `orderId`. */
     columnName(metadata: EntityMetadata, propertyName: string): string {
-        const column =
-            metadata.findColumnWithPropertyName(propertyName) ??
-            metadata.findRelationWithPropertyPath(propertyName)?.joinColumns[0] ??
-            (propertyName.endsWith('Id')
-                ? metadata.findRelationWithPropertyPath(propertyName.slice(0, -2))?.joinColumns[0]
-                : undefined);
+        const column = this.columnOf(metadata, propertyName);
         if (!column) {
             throw new Error(`Could not find the ${metadata.name}.${propertyName} column`);
         }
@@ -92,10 +108,14 @@ export class BackfillTables {
         return this.queryRunner.hasColumn(metadata.tablePath, this.columnName(metadata, propertyName));
     }
 
+    /** The column of a property, or of a relation's join column, e.g. `order` or `orderId`. */
     private columnOf(metadata: EntityMetadata, propertyName: string) {
         return (
             metadata.findColumnWithPropertyName(propertyName) ??
-            metadata.findRelationWithPropertyPath(propertyName)?.joinColumns[0]
+            metadata.findRelationWithPropertyPath(propertyName)?.joinColumns[0] ??
+            (propertyName.endsWith('Id')
+                ? metadata.findRelationWithPropertyPath(propertyName.slice(0, -2))?.joinColumns[0]
+                : undefined)
         );
     }
 
@@ -194,7 +214,7 @@ export class BackfillTables {
                 });
                 const ids = batch.map(row => p(row.id)).join(', ');
                 await qr.query(
-                    `UPDATE ${this.table(metadata)} SET ${sets.join(', ')} WHERE ${id} IN (${ids})`,
+                    `UPDATE ${this.table(metadata)} SET ${sets.join(', ')}${this.keepUpdatedAt(metadata)} WHERE ${id} IN (${ids})`,
                     params,
                 );
             }

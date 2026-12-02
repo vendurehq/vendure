@@ -216,7 +216,8 @@ describe('Order pricing backfill', () => {
         expect([result.cancellationLinesConverted, result.cancellationLinesCreated]).toEqual([1, 1]);
         expect(result.cancellationMismatches).toBe(0);
         const rows = await cancellationRows(lineId);
-        expect(rows.map(r => r.id)).toEqual([rows[0].id, second.id]);
+        expect(rows.length).toBe(2);
+        expect(rows[1].id).toBe(second.id);
         expect(rows[0].createdAt.getTime()).toBeLessThan(second.createdAt.getTime());
         expect(rows.map(r => [r.quantity, r.priceWithTax, r.linePriceWithTax])).toEqual([
             [1, first.priceWithTax, first.linePriceWithTax],
@@ -411,12 +412,16 @@ describe('Order pricing backfill', () => {
             const preview = await previewOrderPricingBackfill(qr, { v38RescaleRan: true });
             expect(preview.ordersToBackfill).toBe(1);
 
+            const unchangedBefore = await loadOrder(unchanged.id);
             const result = await backfill();
             expect([result.ordersChangedSinceMark, result.orders]).toEqual([1, 1]);
             const after = await loadOrder(changed.id);
             expect(after.shippingLines[0].priceWithTax).toBe(changed.shippingLines[0].priceWithTax);
             expect(after.totalWithTax).toBe(changed.totalWithTax);
-            expect((await loadOrder(unchanged.id)).updatedAt.getTime()).toBeLessThan(mark.getTime());
+            // Not redone, and the backfill keeps `updatedAt` as it was.
+            const unchangedAfter = await loadOrder(unchanged.id);
+            expect(unchangedAfter.updatedAt.getTime()).toBe(unchangedBefore.updatedAt.getTime());
+            expect((await loadOrder(changed.id)).updatedAt.getTime()).toBe(mark.getTime() + 1000);
 
             // A second run doesn't redo them: the state row records that they were redone.
             const again = await backfill();
@@ -457,6 +462,52 @@ describe('Order pricing backfill', () => {
             /partly cancelled before Vendure 3\.8/,
         );
         expect((await loadOrder(placed.id)).total).toBeNull();
-        expect((await backfill()).orders).toBe(1);
+        // A known upgrade time before the cancellation: it rescaled, so nothing is ambiguous.
+        const preview = await withQueryRunner(qr =>
+            previewOrderPricingBackfill(qr, { v38UpgradedAt: new Date('2019-01-01T00:00:00Z') }),
+        );
+        expect(preview.result.v38UpgradedAt?.toISOString()).toBe('2019-01-01T00:00:00.000Z');
+        // The migration didn't run: the backfill replays it.
+        const result = await withQueryRunner(qr =>
+            backfillOrderPricingSnapshot(qr, { v38RescaleRan: false }),
+        );
+        expect(result.orders).toBe(1);
+        expect(result.v38UpgradedAt).not.toBeNull();
+        expect((await loadOrder(placed.id)).total).not.toBeNull();
     });
+
+    // OSS-1833 review M1: a preview inside the caller's transaction still writes nothing.
+    it('writes nothing in a preview inside an open transaction, even when it commits', async () => {
+        const placed = await placeOrder();
+        await removeShippingLines(placed);
+        await clearSnapshot(placed.id);
+        const qr = connection.rawConnection.createQueryRunner();
+        try {
+            await qr.startTransaction();
+            const preview = await previewOrderPricingBackfill(qr, { v38RescaleRan: true, workers: 1 });
+            expect([preview.sample.orders, preview.result.importedShippingLines]).toEqual([1, 1]);
+            await qr.commitTransaction();
+        } finally {
+            await qr.release();
+        }
+        const after = await loadOrder(placed.id);
+        expect([after.total, after.shippingLines.length]).toEqual([null, 0]);
+        expect((await backfill()).importedShippingLines).toBe(1);
+    });
+
+    it.skipIf(process.env.DB !== 'postgres')(
+        "refuses parallel workers inside the caller's transaction",
+        async () => {
+            const qr = connection.rawConnection.createQueryRunner();
+            try {
+                await qr.startTransaction();
+                await expect(
+                    backfillOrderPricingSnapshot(qr, { v38RescaleRan: true, workers: 2 }),
+                ).rejects.toThrow(/cannot run inside the migration's transaction/);
+                await qr.rollbackTransaction();
+            } finally {
+                await qr.release();
+            }
+        },
+    );
 });

@@ -6,6 +6,7 @@ import {
     backfillV3Order,
     IMPORTED_ORDER_DIFFERENCE,
     IMPORTED_SHIPPING_LINE_ID,
+    V3_BACKFILL_SURCHARGE_SKUS,
     V3_MIGRATION_DIFFERENCE,
     V3_MIGRATION_ROUNDING,
     V3BackfillDifference,
@@ -20,13 +21,6 @@ import { BackfillTables, json, num } from './v4_0_order_pricing_backfill_tables'
 
 // The database runner of the v4 order pricing backfill (OSS-1833). The per-order conversion is
 // in v4_0_order_pricing_backfill_order.ts.
-
-/** The SKUs of the surcharges that the backfill adds. A redo of an order deletes them first. */
-const BACKFILL_SURCHARGE_SKUS = [
-    'V3_MIGRATION_ROUNDING',
-    'V3_MIGRATION_DIFFERENCE',
-    'IMPORTED_ORDER_DIFFERENCE',
-];
 
 /**
  * The row of the `v4_upgrade_state` table that holds the high-water mark of the order pricing
@@ -45,7 +39,8 @@ const UPGRADE_STATE_KEY = 'orderPricingBackfill';
 export interface OrderPricingBackfillOptions {
     /**
      * @description
-     * Parallel workers, each with its own connection. SQLite always uses 1.
+     * Parallel workers, each with its own connection and its own range of order IDs. SQLite
+     * always uses 1. More than 1 needs window functions (`NTILE`): MySQL 8, MariaDB 10.2 or later.
      *
      * @default 4
      */
@@ -72,6 +67,15 @@ export interface OrderPricingBackfillOptions {
      * `rescaleOrderLinePromotionAdjustments()`, by OrderLine ID, if any.
      */
     v38AmbiguousOrderLineQuantityBases?: Readonly<Record<string, number>>;
+    /**
+     * @description
+     * When the shop moved to Vendure 3.8. From then on, a cancellation rescaled the item
+     * promotions of its line. Without it, the backfill takes the earliest `pricingUpdatedAt`,
+     * which v3.8 added and sets on each pricing run. That can be later than the upgrade, because a
+     * repricing overwrites it and deleted orders take theirs with them, so pass this when the
+     * date is known. The result reports the time used.
+     */
+    v38UpgradedAt?: Date;
     /**
      * @description
      * Whether an order was imported from another platform, for example
@@ -155,6 +159,12 @@ export interface OrderPricingBackfillResult {
      * came first is unknown. They are taken as made after it, with the value of their units.
      */
     ambiguousCancellationTimes: number;
+    /**
+     * @description
+     * The time taken as the move to v3.8 (see `v38UpgradedAt`), or `null` when the shop never
+     * ran 3.8.
+     */
+    v38UpgradedAt: Date | null;
     importedOrders: number;
     /** The shipping lines with no ShippingMethod created for imported orders. */
     importedShippingLines: number;
@@ -249,6 +259,7 @@ function emptyResult(): OrderPricingBackfillResult {
         estimatedMigrationLines: 0,
         cancellationsWithoutHistory: 0,
         ambiguousCancellationTimes: 0,
+        v38UpgradedAt: null,
         importedOrders: 0,
         importedShippingLines: 0,
         differenceSurcharges: { rounding: 0, difference: 0, imported: 0 },
@@ -311,7 +322,7 @@ class ChunkRunner {
         await this.qr.query(
             `DELETE FROM ${t.table(t.surcharge)}
              WHERE ${t.col(t.surcharge, 'order')} IN (${this.inList(orderIds, params)})
-               AND ${t.col(t.surcharge, 'sku')} IN (${this.inList(BACKFILL_SURCHARGE_SKUS, params)})`,
+               AND ${t.col(t.surcharge, 'sku')} IN (${this.inList([...V3_BACKFILL_SURCHARGE_SKUS], params)})`,
             params,
         );
         // On 3.x every shipping line has a ShippingMethod; one without is the backfill's.
@@ -344,7 +355,7 @@ class ChunkRunner {
         );
         const shippingLines = await this.rowsOf(
             t.shipping,
-            ['listPrice', 'listPriceIncludesTax', 'adjustments', 'taxLines'],
+            ['listPrice', 'listPriceIncludesTax', 'adjustments', 'taxLines', 'shippingMethodId'],
             ids,
         );
         const surcharges = await this.rowsOf(
@@ -354,17 +365,19 @@ class ChunkRunner {
         );
         let cancellations: any[] = [];
         if (lines.length) {
+            // Joined through the lines, so the parameters are the chunk's order IDs, however
+            // many lines the orders have.
             const params: unknown[] = [];
             const c = t.cancellation;
             const prices = schema.hasCancellationPrices ? ['price', 'priceWithTax'] : [];
+            const columns = ['id', 'orderLine', 'quantity', 'createdAt', ...prices]
+                .map(p => `c.${t.col(c, p)} AS ${t.esc(p)}`)
+                .join(', ');
             cancellations = await this.qr.query(
-                `SELECT ${this.select(c, ['id', 'orderLine', 'quantity', 'createdAt', ...prices])}
-                 FROM ${t.table(c)}
-                 WHERE ${t.discriminator(c)} = ${t.param(params.push(c.discriminatorValue) - 1)}
-                   AND ${t.col(c, 'orderLine')} IN (${this.inList(
-                       lines.map(l => l.id),
-                       params,
-                   )})`,
+                `SELECT ${columns} FROM ${t.table(c)} c
+                 INNER JOIN ${t.table(t.line)} ol ON ol.${t.col(t.line, 'id')} = c.${t.col(c, 'orderLine')}
+                 WHERE c.${t.discriminator(c)} = ${t.param(params.push(c.discriminatorValue) - 1)}
+                   AND ol.${t.col(t.line, 'order')} IN (${this.inList(ids, params)})`,
                 params,
             );
         }
@@ -412,6 +425,9 @@ class ChunkRunner {
                     surcharges: [],
                     cancellationLines: [],
                     imported: false,
+                    // Any modification counts, even one that changed only the shipping or a
+                    // surcharge: the stored lines can't show which units it touched, so the
+                    // cancellations before it get no value rather than a guessed one.
                     modified: lastModification.has(String(o.id)),
                     v38MigrationRan: this.options.v38RescaleRan === true,
                 },
@@ -449,7 +465,9 @@ class ChunkRunner {
             lineRows.set(String(l.id), line);
             input.rows.lines.push(line);
         }
-        for (const sl of shippingLines) {
+        // Rows that an earlier backfill created are left out. A run deletes them first; a preview,
+        // which writes nothing, reads past them, so both see the order as v3 stored it.
+        for (const sl of shippingLines.filter(row => row.shippingMethodId != null)) {
             byOrder.get(String(sl.order))?.rows.shippingLines.push({
                 id: sl.id,
                 listPrice: Number(sl.listPrice),
@@ -458,7 +476,7 @@ class ChunkRunner {
                 taxLines: json<TaxLine[]>(sl.taxLines),
             });
         }
-        for (const sc of surcharges) {
+        for (const sc of surcharges.filter(row => !V3_BACKFILL_SURCHARGE_SKUS.includes(row.sku))) {
             byOrder.get(String(sc.order))?.rows.surcharges.push({
                 id: sc.id,
                 description: sc.description,
@@ -524,7 +542,15 @@ class ChunkRunner {
             // The newest entries made the v3.9 rows; the older ones have no row.
             let covered = rowQuantity.get(lineId) ?? 0;
             while (covered > 0 && steps.length) {
-                covered -= steps.pop()?.quantity ?? 0;
+                const step = steps.pop();
+                if (!step) {
+                    break;
+                }
+                if (step.quantity > covered) {
+                    // Partly covered: the rest of the entry's units have no row.
+                    steps.push({ ...step, quantity: step.quantity - covered });
+                }
+                covered -= step.quantity;
             }
             const recorded =
                 steps.reduce((total, step) => total + step.quantity, 0) + (rowQuantity.get(lineId) ?? 0);
@@ -677,48 +703,64 @@ class ChunkRunner {
  * that a cancellation before 3.8 had reduced. The data can't show whether it ran, so the
  * backfill stops when such lines exist, unless the caller says it ran.
  */
-async function assertRescaleRan(qr: QueryRunner, t: BackfillTables, options: RunOptions) {
-    if (options.v38RescaleRan !== undefined) {
+async function assertRescaleRan(
+    qr: QueryRunner,
+    t: BackfillTables,
+    options: RunOptions,
+    since: Date | undefined,
+) {
+    if (options.v38RescaleRan !== undefined || !since) {
+        // Without a v3.8 cutoff the shop never ran 3.8, so the migration didn't run either, and
+        // the backfill replays it.
         return;
     }
     const l = (p: string) => `ol.${t.col(t.line, p)}`;
     const h = (p: string) => `h.${t.col(t.history, p)}`;
-    // `pricingUpdatedAt` came with v3.8, and the first pricing run on 3.8 or later sets it, so the
-    // earliest one tells when the shop moved to 3.8. Without the column, the shop never ran 3.8,
-    // so the migration didn't run either, and the backfill replays it.
-    if (!(await t.hasColumn(t.order, 'pricingUpdatedAt'))) {
-        return;
-    }
-    const [cutoff] = await qr.query(
-        `SELECT MIN(${t.col(t.order, 'pricingUpdatedAt')}) AS ${t.esc('cutoff')} FROM ${t.table(t.order)}`,
-    );
-    const params: unknown[] = [HistoryEntryType.ORDER_CANCELLATION];
-    // The cutoff comes back from the database in its own format, so it binds as it is.
-    const before =
-        cutoff?.cutoff != null ? `AND ${h('createdAt')} < ${t.param(params.push(cutoff.cutoff) - 1)}` : '';
+    const m = (p: string) => `m.${t.col(t.modification, p)}`;
+    // One parameter per placeholder: SQLite and MySQL bind them by position.
+    const params: unknown[] = [];
+    const bind = (value: unknown) => t.param(params.push(value) - 1);
+    const cancellation = HistoryEntryType.ORDER_CANCELLATION;
+    // The lines the migration changed: reduced, with an item promotion, and cancelled before 3.8.
+    // The reader also takes the units of a reduced line on an order with no cancellation entry
+    // and no modification as cancelled before 3.8, so those lines count too.
     const [row] = await qr.query(
         `SELECT COUNT(*) AS ${t.esc('count')} FROM ${t.table(t.line)} ol
          WHERE ${l('quantity')} > 0 AND ${l('quantity')} < ${l('orderPlacedQuantity')}
-           AND ${l('adjustments')} LIKE '%PROMOTION%'
-           AND EXISTS (SELECT 1 FROM ${t.table(t.history)} h
-               WHERE ${h('order')} = ${l('order')} AND ${h('type')} = ${t.param(0)} ${before})`,
+           AND ${l('adjustments')} LIKE '%"type":"PROMOTION"%'
+           AND (
+               EXISTS (SELECT 1 FROM ${t.table(t.history)} h
+                   WHERE ${h('order')} = ${l('order')} AND ${h('type')} = ${bind(cancellation)}
+                     AND ${h('createdAt')} < ${bind(t.value(t.history, 'createdAt', since))})
+               OR (
+                   NOT EXISTS (SELECT 1 FROM ${t.table(t.history)} h
+                       WHERE ${h('order')} = ${l('order')} AND ${h('type')} = ${bind(cancellation)})
+                   AND NOT EXISTS (SELECT 1 FROM ${t.table(t.modification)} m
+                       WHERE ${m('order')} = ${l('order')})
+               )
+           )`,
         params,
     );
     const count = Number(row?.count ?? 0);
     if (count > 0) {
         throw new Error(
-            `${count} order line(s) were partly cancelled before Vendure 3.8. The order pricing backfill ` +
-                'reads their promotions as the 3.8 migration rescaleOrderLinePromotionAdjustments() left ' +
-                'them. Pass { v38RescaleRan: true } if it ran, or { v38RescaleRan: false } if it did not.',
+            `${count} order line(s) were partly cancelled before Vendure 3.8 (taken as before ` +
+                `${since.toISOString()}). The order pricing backfill reads their promotions as the 3.8 ` +
+                'migration rescaleOrderLinePromotionAdjustments() left them. Pass { v38RescaleRan: true } if ' +
+                'it ran, or { v38RescaleRan: false } if it did not.',
         );
     }
 }
 
 /**
- * When the shop moved to v3.8: the earliest `pricingUpdatedAt`, a column v3.8 added and sets on
- * each pricing run. Undefined before v3.8.
+ * When the shop moved to v3.8: the `v38UpgradedAt` option, else the earliest `pricingUpdatedAt`,
+ * a column v3.8 added and sets on each pricing run. Undefined when the shop never ran 3.8: the
+ * column is missing, or no order has it.
  */
-async function v38Since(qr: QueryRunner, t: BackfillTables): Promise<Date | undefined> {
+async function v38Since(qr: QueryRunner, t: BackfillTables, options: RunOptions): Promise<Date | undefined> {
+    if (options.v38UpgradedAt) {
+        return options.v38UpgradedAt;
+    }
     if (!(await t.hasColumn(t.order, 'pricingUpdatedAt'))) {
         return undefined;
     }
@@ -729,16 +771,29 @@ async function v38Since(qr: QueryRunner, t: BackfillTables): Promise<Date | unde
 }
 
 /** The `v4_upgrade_state` row of the backfill, if the table and the row exist. */
+/** The `v4_upgrade_state` table, with the configured prefix and schema. */
+function upgradeStateTable(qr: QueryRunner): string {
+    const options = qr.connection.options as { entityPrefix?: string; schema?: string; database?: string };
+    return qr.connection.driver.buildTableName(
+        `${options.entityPrefix ?? ''}${UPGRADE_STATE_TABLE}`,
+        options.schema,
+        typeof options.database === 'string' && qr.connection.options.type !== 'postgres'
+            ? options.database
+            : undefined,
+    );
+}
+
 async function readUpgradeState(
     qr: QueryRunner,
     t: BackfillTables,
 ): Promise<{ highWaterMark?: string; redoneSince?: string } | undefined> {
-    const table = `${qr.connection.options.entityPrefix ?? ''}${UPGRADE_STATE_TABLE}`;
-    if (!(await qr.hasTable(table))) {
+    const tablePath = upgradeStateTable(qr);
+    const table = t.path(tablePath);
+    if (!(await qr.hasTable(tablePath))) {
         return undefined;
     }
     const [row] = await qr.query(
-        `SELECT ${t.esc('value')} AS ${t.esc('value')} FROM ${t.esc(table)} WHERE ${t.esc('key')} = ${t.param(0)}`,
+        `SELECT ${t.esc('value')} AS ${t.esc('value')} FROM ${table} WHERE ${t.esc('key')} = ${t.param(0)}`,
         [UPGRADE_STATE_KEY],
     );
     return row ? (json<{ highWaterMark?: string; redoneSince?: string }>(row.value) ?? undefined) : undefined;
@@ -757,7 +812,7 @@ async function markChangedOrders(
     if (!state.highWaterMark || state.redoneSince === state.highWaterMark) {
         return 0;
     }
-    const table = `${qr.connection.options.entityPrefix ?? ''}${UPGRADE_STATE_TABLE}`;
+    const table = t.path(upgradeStateTable(qr));
     const mark = t.value(t.order, 'updatedAt', new Date(state.highWaterMark));
     const own = !qr.isTransactionActive;
     if (own) {
@@ -770,12 +825,12 @@ async function markChangedOrders(
             [mark],
         );
         await qr.query(
-            `UPDATE ${t.table(t.order)} SET ${t.col(t.order, 'total')} = NULL
+            `UPDATE ${t.table(t.order)} SET ${t.col(t.order, 'total')} = NULL${t.keepUpdatedAt(t.order)}
              WHERE ${t.col(t.order, 'total')} IS NOT NULL AND ${t.col(t.order, 'updatedAt')} >= ${t.param(0)}`,
             [mark],
         );
         await qr.query(
-            `UPDATE ${t.esc(table)} SET ${t.esc('value')} = ${t.param(0)} WHERE ${t.esc('key')} = ${t.param(1)}`,
+            `UPDATE ${table} SET ${t.esc('value')} = ${t.param(0)} WHERE ${t.esc('key')} = ${t.param(1)}`,
             [JSON.stringify({ ...state, redoneSince: state.highWaterMark }), UPGRADE_STATE_KEY],
         );
         if (own) {
@@ -792,6 +847,19 @@ async function markChangedOrders(
 
 function workerCount(t: BackfillTables, options: RunOptions): number {
     return t.isSqlite ? 1 : Math.max(1, options.workers ?? 4);
+}
+
+/**
+ * The runner splits and pages the orders on numeric IDs, and inserted rows get their ID from the
+ * database, so a UUID primary key isn't supported yet (OSS-1834).
+ */
+function assertNumericIds(t: BackfillTables) {
+    const [id] = t.order.primaryColumns;
+    if (id && (id.generationStrategy === 'uuid' || ['uuid', 'varchar', String].includes(id.type as any))) {
+        throw new Error(
+            'The order pricing backfill supports numeric entity IDs only, and this database uses UUIDs.',
+        );
+    }
 }
 
 function assertNotNested(queryRunner: QueryRunner, t: BackfillTables, options: RunOptions) {
@@ -862,7 +930,7 @@ async function runWorkers(
         hasQuotes: await t.hasColumn(t.line, 'quotedLinePrice'),
         hasCancellationPrices: await t.hasColumn(t.cancellation, 'price'),
         hasOrderPlacedAt: await t.hasColumn(t.order, 'orderPlacedAt'),
-        v38Since: await v38Since(queryRunner, t),
+        v38Since: await v38Since(queryRunner, t, options),
     };
     // The order's custom fields, for `isImportedOrder`, hydrated as TypeORM would.
     const customFieldColumns = options.isImportedOrder
@@ -892,7 +960,10 @@ async function runWorkers(
     const start = Date.now();
     const ranges = await idRanges(queryRunner, t, options, workers);
     const setupMs = Date.now() - start;
-    const results = await Promise.all(
+    // When one worker fails, the others stop before their next chunk, and the error is thrown
+    // once all of them have stopped.
+    let failed = false;
+    const settled = await Promise.allSettled(
         ranges.map(async ([from, to], w) => {
             const qr = workers === 1 ? queryRunner : queryRunner.connection.createQueryRunner();
             const result = emptyResult();
@@ -900,7 +971,7 @@ async function runWorkers(
             const limit = options.limit != null ? Math.ceil(options.limit / workers) : Infinity;
             let lastId: ID = from;
             try {
-                while (result.orders < limit) {
+                while (result.orders < limit && !failed) {
                     const s = Date.now();
                     const params: unknown[] = [];
                     const p = (v: unknown) => t.param(params.push(v) - 1);
@@ -922,7 +993,8 @@ async function runWorkers(
                         break;
                     }
                     lastId = orderRows[orderRows.length - 1].id;
-                    const own = !nested && !options.readOnly;
+                    // A rolled-back sample inside the caller's transaction runs in a savepoint.
+                    const own = !options.readOnly && (!nested || !!options.rollback);
                     if (own) {
                         await qr.startTransaction();
                     }
@@ -936,6 +1008,7 @@ async function runWorkers(
                             }
                         }
                     } catch (e) {
+                        failed = true;
                         if (own) {
                             await qr.rollbackTransaction();
                         }
@@ -951,7 +1024,13 @@ async function runWorkers(
             return result;
         }),
     );
-    const total = mergeResults(results);
+    const rejected = settled.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+    if (rejected) {
+        throw rejected.reason;
+    }
+    const total = mergeResults(
+        settled.map(r => (r as PromiseFulfilledResult<OrderPricingBackfillResult>).value),
+    );
     total.msBreakdown.setup = setupMs;
     total.seconds = (Date.now() - start) / 1000;
     return total;
@@ -1054,12 +1133,15 @@ export async function backfillOrderPricingSnapshot(
     options: OrderPricingBackfillOptions = {},
 ): Promise<OrderPricingBackfillResult> {
     const t = new BackfillTables(queryRunner);
+    assertNumericIds(t);
     assertNotNested(queryRunner, t, options);
-    await assertRescaleRan(queryRunner, t, options);
+    const since = await v38Since(queryRunner, t, options);
+    await assertRescaleRan(queryRunner, t, options, since);
     const state = await readUpgradeState(queryRunner, t);
     const changed = state ? await markChangedOrders(queryRunner, t, state) : 0;
     const result = await runWorkers(queryRunner, options);
     result.ordersChangedSinceMark = changed;
+    result.v38UpgradedAt = since ?? null;
     const d = result.differenceSurcharges;
     options.log?.(
         `Backfilled the pricing snapshot of ${result.orders} order(s) in ${result.seconds.toFixed(1)} s: ` +
@@ -1070,7 +1152,8 @@ export async function backfillOrderPricingSnapshot(
             `(${result.cancellationMismatches} mismatched, ${result.clampedCancellations} clamped, ` +
             `${result.estimatedCancellations} estimated, ${result.unvaluedCancellations} unvalued), ` +
             `${result.estimatedMigrationLines} line(s) with an estimated v3.8 migration, ` +
-            `${result.violationOrders.length} order(s) with an invariant violation.`,
+            `${result.violationOrders.length} order(s) with an invariant violation. ` +
+            `v3.8 taken as from ${since ? since.toISOString() : 'never'}.`,
     );
     return result;
 }
@@ -1091,7 +1174,10 @@ export async function previewOrderPricingBackfill(
     options: OrderPricingBackfillOptions & { sampleOrders?: number } = {},
 ): Promise<OrderPricingBackfillPreview> {
     const t = new BackfillTables(queryRunner);
-    await assertRescaleRan(queryRunner, t, options);
+    assertNumericIds(t);
+    assertNotNested(queryRunner, t, options);
+    const since = await v38Since(queryRunner, t, options);
+    await assertRescaleRan(queryRunner, t, options, since);
     const state = await readUpgradeState(queryRunner, t);
     const redoSince =
         state?.highWaterMark && state.redoneSince !== state.highWaterMark
@@ -1105,6 +1191,7 @@ export async function previewOrderPricingBackfill(
     );
     const ordersToBackfill = Number(row?.count ?? 0);
     const result = await runWorkers(queryRunner, { ...options, redoSince, readOnly: true });
+    result.v38UpgradedAt = since ?? null;
     const sampleOrders = Math.min(options.sampleOrders ?? 20000, ordersToBackfill);
     const sample = sampleOrders
         ? await runWorkers(queryRunner, { ...options, redoSince, rollback: true, limit: sampleOrders })
