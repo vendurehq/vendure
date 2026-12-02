@@ -4,7 +4,6 @@ import { createHash } from 'crypto';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { InternalServerError } from '../../../common/error/errors';
-import { hasCancelledUnits } from '../../../common/order-pricing/price-arithmetic';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import {
@@ -14,7 +13,6 @@ import {
     OrderPricingReason,
     OrderPricingStrategy,
 } from '../../../config/order/order-pricing-strategy';
-import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { Promotion } from '../../../entity/promotion/promotion.entity';
 
@@ -114,9 +112,6 @@ export class OrderPricingRunner {
         });
         const lines = workingCopy.lines ?? [];
         const snapshot = assembleOrderPriceSnapshot(result, {
-            reducedLineIds: lines
-                .filter(line => (line.orderPlacedQuantity ?? 0) > line.quantity)
-                .map(line => line.id),
             grossPricedLineIds: lines.filter(line => line.listPriceIncludesTax).map(line => line.id),
         });
         const violations = validateOrderPriceSnapshot(snapshot);
@@ -218,23 +213,14 @@ async function priceOrderCancellation(
             `The cancellation of Order ${String(order.id)} was priced wrongly: ${problems.join('; ')}`,
         );
     }
-    // I6 skips the discounts shared with lines that have fewer units than were placed
-    const remaining = (line: OrderLine) =>
-        line.quantity -
-        request.cancelled
-            .filter(c => idsAreEqual(c.orderLineId, line.id))
-            .reduce((total, c) => total + c.quantity, 0);
-    const placed = (line: OrderLine) => Math.max(line.orderPlacedQuantity ?? 0, line.quantity);
     const grossPricedLineIds = lines.filter(line => line.listPriceIncludesTax).map(line => line.id);
-    const previous = assembleOrderPriceSnapshot(stored, {
-        reducedLineIds: lines.filter(line => placed(line) > line.quantity).map(line => line.id),
-        grossPricedLineIds,
+    const previous = assembleOrderPriceSnapshot(stored, { grossPricedLineIds });
+    const snapshot = assembleOrderPriceSnapshot(next, { grossPricedLineIds });
+    const values = cancellationValues(previous, snapshot, request.cancelled);
+    const violations = validateOrderPriceSnapshot({
+        ...snapshot,
+        cancelledLines: values.map(v => ({ orderLineId: v.orderLineId, adjustments: v.adjustments })),
     });
-    const snapshot = assembleOrderPriceSnapshot(next, {
-        reducedLineIds: lines.filter(line => placed(line) > remaining(line)).map(line => line.id),
-        grossPricedLineIds,
-    });
-    const violations = validateOrderPriceSnapshot(snapshot);
     if (violations.length) {
         throw new OrderPricingValidationError(violations);
     }
@@ -242,7 +228,7 @@ async function priceOrderCancellation(
     if (increase) {
         return { increase };
     }
-    return { previous, snapshot, values: cancellationValues(previous, snapshot, request.cancelled) };
+    return { previous, snapshot, values };
 }
 
 /**

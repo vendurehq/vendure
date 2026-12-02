@@ -129,8 +129,7 @@ export function lineWithTaxBasis(line: OrderLinePricingInput, amount: number, wi
 
 /**
  * Whether the line has fewer units than were placed. The order discount step keeps the part of
- * such a line's share that belongs to its cancelled units with them, and the snapshot check I6
- * skips the discounts it shares.
+ * such a line's share that belongs to its cancelled units with them.
  */
 export function hasCancelledUnits(
     line: Pick<OrderLinePricingInput, 'orderPlacedQuantity' | 'quantity'>,

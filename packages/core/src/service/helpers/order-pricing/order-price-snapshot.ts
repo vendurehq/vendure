@@ -63,9 +63,10 @@ export interface OrderPriceSnapshot {
      */
     orderLevelDiscounts?: OrderLevelDiscount[];
     /**
-     * Lines with fewer units than were placed. I6 skips the discounts they share.
+     * The adjustments that the units cancelled by this result take with them, per line. I6 counts
+     * their shares of the order-level discounts with the lines' shares.
      */
-    reducedLineIds?: ID[];
+    cancelledLines?: Array<{ orderLineId: ID; adjustments: PricedAdjustment[] }>;
     /**
      * Lines whose list price includes tax. I6 counts each share in its line's price basis.
      */
@@ -99,7 +100,7 @@ const sumTax = (taxLines: SnapshotTaxLine[] | undefined) => sumTaxAmounts(taxLin
 
 export function assembleOrderPriceSnapshot(
     result: OrderPriceResult,
-    order?: { reducedLineIds?: ID[]; grossPricedLineIds?: ID[] },
+    order?: { grossPricedLineIds?: ID[] },
 ): OrderPriceSnapshot {
     const lines: OrderLineSnapshot[] = result.lines.map(line => {
         const promotion = line.adjustments.filter(a => a.type === AdjustmentType.PROMOTION);
@@ -148,7 +149,6 @@ export function assembleOrderPriceSnapshot(
         problems: result.problems,
         promotions: result.promotions,
         orderLevelDiscounts: result.orderLevelDiscounts,
-        reducedLineIds: order?.reducedLineIds,
         grossPricedLineIds: order?.grossPricedLineIds,
     };
     snapshot.taxSummary = result.taxSummary ?? groupTaxSummary(snapshot);
@@ -310,19 +310,18 @@ export function validateOrderPriceSnapshot(snapshot: OrderPriceSnapshot): OrderP
             `tax summary ${summaryTax} != totalWithTax - total ${snapshot.totalWithTax - snapshot.total}`,
         );
     }
-    // I6. A line with fewer units than were placed holds only its remaining units' share: since
-    // #5127 the share of the cancelled units sits with them. v4 stores that on the CancellationLine
-    // (OSS-1820). Until then, a discount shared with such a line isn't checked.
-    const reducedLines = new Set((snapshot.reducedLineIds ?? []).map(id => String(id)));
+    // I6. The stored shares of each order-level discount add up to the amount the promotions step
+    // placed, in the Channel's or the lines' price basis. That catches a share stored in the wrong
+    // basis or lost on the way to storage. It doesn't check how much of the promotion's amount was
+    // placed: a line takes at most its prorated price, so the placed amount can be less, and the
+    // unit tests of the step cover that rule.
+    // A line with fewer units than were placed holds only its remaining units' share: the share of
+    // the cancelled units sits with them. A pricing run reports only the shares it placed on the
+    // lines. A cancellation's result may report the shares before the cancellation, so the shares
+    // that this cancellation's units take with them count too.
+    const grossLines = new Set((snapshot.grossPricedLineIds ?? []).map(id => String(id)));
     for (const discount of snapshot.orderLevelDiscounts ?? []) {
-        const holders = snapshot.lines.filter(l =>
-            l.adjustments.some(a => a.adjustmentSource === discount.adjustmentSource),
-        );
-        if (holders.some(l => reducedLines.has(String(l.orderLineId)))) {
-            continue;
-        }
-        const grossLines = new Set((snapshot.grossPricedLineIds ?? []).map(id => String(id)));
-        const shares = snapshot.lines.flatMap(l =>
+        const shares = [...snapshot.lines, ...(snapshot.cancelledLines ?? [])].flatMap(l =>
             l.adjustments
                 .filter(
                     a =>

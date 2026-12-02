@@ -531,6 +531,39 @@ describe('OrderPricingRunner', () => {
             expect('increase' in pricing).toBe(false);
         });
 
+        it('counts the shares that the cancelled units take with them, so a lost share fails I6', async () => {
+            const discounted = placedOrder();
+            discounted.lines[0].adjustments = [
+                {
+                    adjustmentSource: 'PROMOTION:1',
+                    type: AdjustmentType.DISTRIBUTED_ORDER_PROMOTION,
+                    description: '30 off',
+                    amount: -30,
+                    amountWithTax: -36,
+                    data: {},
+                } as any,
+            ];
+            discounted.lines[0].taxLines = [{ description: 'VAT', taxRate: 20, amount: 54 }];
+            // The remaining units keep -20, the cancelled unit takes -10: the 40 off reported
+            // is 10 more than was placed.
+            const losingShare = runnerWith((_ctx, _order, _cancellation, previous) =>
+                Promise.resolve({
+                    ...previous,
+                    orderLevelDiscounts: [{ adjustmentSource: 'PROMOTION:1', amount: -40 }],
+                    lines: previous.lines.map(l => ({
+                        ...l,
+                        linePrice: 200,
+                        linePriceWithTax: 240,
+                        adjustments: l.adjustments.map(a => ({ ...a, amount: -20, amountWithTax: -24 })),
+                        taxLines: [{ description: 'VAT', taxRate: 20, amount: 36 }],
+                    })),
+                }),
+            );
+            await expect(
+                losingShare.priceCancellation(createContext({}), discounted, cancelOne),
+            ).rejects.toThrow('I6 PROMOTION:1: shares -30/-36/-30 != discount -40');
+        });
+
         it('refuses a result that keeps a value on a line without units, so it cannot come back', async () => {
             const discounting = runnerWith((_ctx, _order, _cancellation, previous) =>
                 Promise.resolve({
