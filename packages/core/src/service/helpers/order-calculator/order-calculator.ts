@@ -5,13 +5,11 @@ import { RequestContext } from '../../../api/common/request-context';
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
 import { CacheKey } from '../../../common/constants';
 import { InternalServerError } from '../../../common/error/errors';
-import { Injector } from '../../../common/injector';
 import { Instrument } from '../../../common/instrument-decorator';
 import { roundMoney } from '../../../common/round-money';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
-import { DefaultOrderPricingStrategy } from '../../../config/order/default-order-pricing-strategy';
-import { OrderPricingOptions, OrderPricingStrategy } from '../../../config/order/order-pricing-strategy';
+import { OrderPricingOptions } from '../../../config/order/order-pricing-strategy';
 import { OrderLine, TaxRate } from '../../../entity';
 import { Order } from '../../../entity/order/order.entity';
 import { Promotion } from '../../../entity/promotion/promotion.entity';
@@ -43,8 +41,6 @@ export type ApplyPriceAdjustmentsOptions = OrderPricingOptions;
 @Injectable()
 @Instrument()
 export class OrderCalculator {
-    private defaultPricingStrategy: DefaultOrderPricingStrategy | undefined;
-
     constructor(
         private configService: ConfigService,
         private zoneService: ZoneService,
@@ -52,6 +48,7 @@ export class OrderCalculator {
         private shippingMethodService: ShippingMethodService,
         private shippingCalculator: ShippingCalculator,
         private requestContextCache: RequestContextCacheService,
+        private orderPricingRunner: OrderPricingRunner,
     ) {}
 
     /**
@@ -67,42 +64,14 @@ export class OrderCalculator {
         updatedOrderLines: OrderLine[] = [],
         options?: ApplyPriceAdjustmentsOptions,
     ): Promise<Order> {
-        await new OrderPricingRunner(this.configService).priceAndStore(
-            ctx,
-            order,
-            {
-                changedLineIds: updatedOrderLines.map(line => line.id),
-                priceLines: false,
-                reason: 'recalculation',
-                options: options ?? {},
-                promotions,
-            },
-            await this.getPricingStrategy(),
-        );
+        await this.orderPricingRunner.priceAndStore(ctx, order, {
+            changedLineIds: updatedOrderLines.map(line => line.id),
+            priceLines: false,
+            reason: 'recalculation',
+            options: options ?? {},
+            promotions,
+        });
         return order;
-    }
-
-    /**
-     * The configured strategy. A test setup with a partial config gets the default one.
-     */
-    private async getPricingStrategy(): Promise<OrderPricingStrategy> {
-        const configured = this.configService.orderOptions?.orderPricingStrategy;
-        if (configured) {
-            return configured;
-        }
-        if (!this.defaultPricingStrategy) {
-            const strategy = new DefaultOrderPricingStrategy();
-            const deps: Record<string, unknown> = {
-                ConfigService: this.configService,
-                OrderCalculator: this,
-                TaxRateService: this.taxRateService,
-                ShippingMethodService: this.shippingMethodService,
-                ShippingCalculator: this.shippingCalculator,
-            };
-            await strategy.init({ get: (type: { name: string }) => deps[type.name] } as unknown as Injector);
-            this.defaultPricingStrategy = strategy;
-        }
-        return this.defaultPricingStrategy;
     }
 
     /**

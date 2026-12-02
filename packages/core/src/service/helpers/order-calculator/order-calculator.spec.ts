@@ -1,15 +1,17 @@
-import { Test } from '@nestjs/testing';
+import { Test, TestingModule } from '@nestjs/testing';
 import { AdjustmentType, LanguageCode, TaxLine } from '@vendure/common/lib/generated-types';
 import { summate } from '@vendure/common/lib/shared-utils';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
+import { Injector } from '../../../common/injector';
 import { PromotionItemAction, PromotionOrderAction, PromotionShippingAction } from '../../../config';
 import { ensureConfigLoaded } from '../../../config/config-helpers';
 import { ConfigService } from '../../../config/config.service';
 import { MockConfigService } from '../../../config/config.service.mock';
 import { DefaultOrderLineDiscountDistributionStrategy } from '../../../config/order/default-order-line-discount-distribution-strategy';
+import { DefaultOrderPricingStrategy } from '../../../config/order/default-order-pricing-strategy';
 import { OrderLineDiscountDistributionStrategy } from '../../../config/order/order-line-discount-distribution-strategy';
 import { PromotionAction } from '../../../config/promotion/promotion-action';
 import { PromotionCondition } from '../../../config/promotion/promotion-condition';
@@ -35,10 +37,12 @@ import {
     taxCategoryStandard,
     taxCategoryZero,
 } from '../../../testing/order-test-utils';
+import { ProductVariantService } from '../../services/product-variant.service';
 import { ShippingMethodService } from '../../services/shipping-method.service';
 import { TaxRateService } from '../../services/tax-rate.service';
 import { ZoneService } from '../../services/zone.service';
 import { ListQueryBuilder } from '../list-query-builder/list-query-builder';
+import { OrderPricingRunner } from '../order-pricing/order-pricing-runner';
 import { capShippingDiscounts } from '../order-pricing/order-pricing-steps';
 import { ShippingCalculator } from '../shipping-calculator/shipping-calculator';
 
@@ -373,6 +377,7 @@ describe('OrderCalculator', () => {
             const module = await Test.createTestingModule({
                 providers: [
                     OrderCalculator,
+                    OrderPricingRunner,
                     RequestContextCacheService,
                     { provide: TaxRateService, useClass: MockTaxRateService },
                     { provide: ShippingCalculator, useValue: { getEligibleShippingMethods: () => [] } },
@@ -399,12 +404,14 @@ describe('OrderCalculator', () => {
                             },
                         },
                     },
+                    { provide: ProductVariantService, useValue: {} },
                     { provide: ListQueryBuilder, useValue: {} },
                     { provide: ConfigService, useClass: MockConfigService },
                     { provide: EventBus, useValue: { publish: () => ({}) } },
                     { provide: ZoneService, useValue: { getAllWithMembers: () => [] } },
                 ],
             }).compile();
+            await withDefaultPricingStrategy(module);
 
             const calc = module.get(OrderCalculator);
             const localConfigService = module.get<ConfigService, MockConfigService>(ConfigService);
@@ -2742,10 +2749,11 @@ describe('OrderCalculator with OrderLevelTaxCalculationStrategy', () => {
     });
 });
 
-function createTestModule() {
-    return Test.createTestingModule({
+async function createTestModule() {
+    const module = await Test.createTestingModule({
         providers: [
             OrderCalculator,
+            OrderPricingRunner,
             RequestContextCacheService,
             { provide: TaxRateService, useClass: MockTaxRateService },
             { provide: ShippingCalculator, useValue: { getEligibleShippingMethods: () => [] } },
@@ -2767,12 +2775,25 @@ function createTestModule() {
                     }),
                 },
             },
+            { provide: ProductVariantService, useValue: {} },
             { provide: ListQueryBuilder, useValue: {} },
             { provide: ConfigService, useClass: MockConfigService },
             { provide: EventBus, useValue: { publish: () => ({}) } },
             { provide: ZoneService, useValue: { getAllWithMembers: () => [] } },
         ],
     }).compile();
+    return withDefaultPricingStrategy(module);
+}
+
+/**
+ * Configures the default OrderPricingStrategy, which OrderCalculator prices with.
+ */
+async function withDefaultPricingStrategy(module: TestingModule) {
+    const strategy = new DefaultOrderPricingStrategy();
+    await strategy.init(new Injector(module));
+    const config = module.get<ConfigService, MockConfigService>(ConfigService);
+    (config.orderOptions as any).orderPricingStrategy = strategy;
+    return module;
 }
 
 /**
