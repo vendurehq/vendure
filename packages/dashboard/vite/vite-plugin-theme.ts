@@ -18,7 +18,7 @@ import {
     textStyles,
 } from '@vendure-io/design-tokens';
 import path from 'node:path';
-import { Plugin } from 'vite';
+import { HtmlTagDescriptor, Plugin, ResolvedConfig } from 'vite';
 
 type ThemeColors = Record<string, string | undefined>;
 
@@ -320,15 +320,54 @@ function generateBootStyle(light: ThemeColors, dark: ThemeColors): string {
     return `:root { ${declarations(light)} } .dark { ${declarations(dark)} }`;
 }
 
+/** The built file of the Inter subset that the app shell draws its text with. */
+const INTER_LATIN_FILE = /(^|\/)inter-latin-wght-normal[^/]*\.woff2$/;
+
+/**
+ * Preloads the Inter font of the app shell. The stylesheet alone requests it when the
+ * first text is laid out, which is too late: the text paints in the fallback font, and
+ * the breadcrumb and the table footer move when Inter replaces it. A theme with another
+ * `font-sans` gets no preload. The dev server has no bundle, so it gets none either.
+ */
+function interPreloadTags(
+    theme: ThemeColors,
+    base: string,
+    bundle: Record<string, unknown> | undefined,
+): HtmlTagDescriptor[] {
+    const fileName = Object.keys(bundle ?? {}).find(name => INTER_LATIN_FILE.test(name));
+    if (!fileName || !theme['font-sans']?.includes('Inter Variable')) {
+        return [];
+    }
+    return [
+        {
+            tag: 'link',
+            // Fonts are always fetched in CORS mode. Without `crossorigin` the preload is not reused.
+            attrs: {
+                rel: 'preload',
+                as: 'font',
+                type: 'font/woff2',
+                href: base + fileName,
+                crossorigin: true,
+            },
+            injectTo: 'head',
+        },
+    ];
+}
+
 export function themeVariablesPlugin(options: ThemeVariablesPluginOptions): Plugin {
     const additionalStylesheets = normalizeStylesheetPaths(options.additionalStylesheets);
     // Merge default themes with custom themes
     const mergedLightTheme = { ...defaultVariables.light, ...options.theme?.light };
     const mergedDarkTheme = { ...defaultVariables.dark, ...options.theme?.dark };
 
+    let config: ResolvedConfig;
+
     return {
         name: 'vendure:admin-theme',
         enforce: 'pre', // This ensures our plugin runs before other CSS processors
+        configResolved(resolvedConfig) {
+            config = resolvedConfig;
+        },
         transformIndexHtml(html, ctx) {
             // Don't add the boot style to Storybook HTML files
             if (
@@ -344,6 +383,7 @@ export function themeVariablesPlugin(options: ThemeVariablesPluginOptions): Plug
                     // First in the head, so every stylesheet after it wins once it loads.
                     injectTo: 'head-prepend',
                 },
+                ...interPreloadTags(mergedLightTheme, config.base, ctx.bundle),
             ];
         },
         transform(code, id) {

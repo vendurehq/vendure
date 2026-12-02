@@ -22,7 +22,13 @@ async function buildIndexHtml(themeOptions: Parameters<typeof themeVariablesPlug
     tempDirs.push(root);
     fs.copyFileSync(dashboardIndexHtml, path.join(root, 'index.html'));
     fs.mkdirSync(path.join(root, 'src/app'), { recursive: true });
-    fs.writeFileSync(path.join(root, 'src/app/main.tsx'), `console.log('app');\n`);
+    // Larger than the size below which Vite inlines an asset
+    fs.writeFileSync(path.join(root, 'src/app/inter-latin-wght-normal.woff2'), Buffer.alloc(8192, 1));
+    fs.writeFileSync(
+        path.join(root, 'src/app/fonts.css'),
+        `@font-face { font-family: 'Inter Variable'; src: url('./inter-latin-wght-normal.woff2'); }\n`,
+    );
+    fs.writeFileSync(path.join(root, 'src/app/main.tsx'), `import './fonts.css';\nconsole.log('app');\n`);
     await build({
         root,
         base: '/dashboard/',
@@ -54,6 +60,21 @@ describe('theme boot style in index.html', () => {
         expect(html).toMatch(
             new RegExp(`<head>\\s*<base href="/dashboard/">\\s*<style>${escapeRegExp(bootStyle)}</style>`),
         );
+    });
+
+    it('preloads the built Inter file, so the first text paints in Inter', async () => {
+        const html = await buildIndexHtml({});
+
+        // Relative to the <base> tag, as the script and the stylesheet are
+        expect(html).toMatch(
+            /<link rel="preload" as="font" type="font\/woff2" href="assets\/inter-latin-wght-normal-[^"/]+\.woff2" crossorigin>/,
+        );
+    });
+
+    it('does not preload Inter when the theme has another sans font', async () => {
+        const html = await buildIndexHtml({ theme: { light: { 'font-sans': 'Georgia, serif' } } });
+
+        expect(html).not.toContain('rel="preload"');
     });
 
     it('declares every variable that the boot screen styles of index.html read', () => {
