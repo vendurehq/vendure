@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import {
+    DefaultOrderPricingStrategy,
     mergeConfig,
     Order,
     orderFixedDiscount,
@@ -16,8 +17,9 @@ import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
+import { graphql as adminGraphql } from './graphql/graphql-admin';
 import { graphql } from './graphql/graphql-shop';
-import { createPromotionDocument } from './graphql/shared-definitions';
+import { cancelOrderDocument, createPromotionDocument } from './graphql/shared-definitions';
 import {
     addItemToOrderDocument,
     adjustItemQuantityDocument,
@@ -25,15 +27,52 @@ import {
     setShippingAddressDocument,
     setShippingMethodDocument,
 } from './graphql/shop-definitions';
+import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
+
+const cancelOrderWithErrorDocument = adminGraphql(`
+    mutation CancelOrderWithError($input: CancelOrderInput!) {
+        cancelOrder(input: $input) {
+            ... on Order {
+                id
+                state
+            }
+            ... on CancellationWouldIncreaseTotalError {
+                errorCode
+                part
+                before
+                after
+            }
+            ... on ErrorResult {
+                errorCode
+                message
+            }
+        }
+    }
+`);
+
+const previewRefundLineTotalDocument = adminGraphql(`
+    query PreviewRefundLineTotal($orderId: ID!, $lines: [OrderLineInput!]!) {
+        previewRefundLineTotal(orderId: $orderId, lines: $lines)
+    }
+`);
 
 /**
  * The stored price snapshot of an Order: pricing an unchanged cart again gives the same snapshot,
  * and concurrent cart mutations leave a consistent snapshot.
  */
 describe('Order pricing snapshot', () => {
+    // Counts the pricing runs: a cancellation is priced from the stored snapshot, without one
+    const strategy = new DefaultOrderPricingStrategy();
+    let priceOrderCalls = 0;
+    const priceOrder = strategy.priceOrder.bind(strategy);
+    strategy.priceOrder = (requestContext, input) => {
+        priceOrderCalls++;
+        return priceOrder(requestContext, input);
+    };
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
             paymentOptions: { paymentMethodHandlers: [testSuccessfulPaymentMethod] },
+            orderOptions: { orderPricingStrategy: strategy },
         }),
     );
     let connection: TransactionalConnection;
@@ -79,6 +118,39 @@ describe('Order pricing snapshot', () => {
         });
     }
 
+    async function cancellationLines(orderLineId: string | number) {
+        return connection.rawConnection
+            .getRepository('CancellationLine')
+            .find({ where: { orderLineId }, order: { id: 'ASC' } }) as Promise<any[]>;
+    }
+
+    async function stockMovementCount(orderLineIds: Array<string | number>) {
+        let count = 0;
+        for (const orderLineId of orderLineIds) {
+            count += await connection.rawConnection
+                .getRepository('StockMovement')
+                .count({ where: { orderLine: { id: orderLineId } } });
+        }
+        return count;
+    }
+
+    async function placeOrder(lines: Array<{ variantId: string; quantity: number }>, couponCode?: string) {
+        await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
+        for (const line of lines) {
+            await shopClient.query(addItemToOrderDocument, {
+                productVariantId: line.variantId,
+                quantity: line.quantity,
+            });
+        }
+        if (couponCode) {
+            await shopClient.query(applyCouponCodeDocument, { couponCode });
+        }
+        await proceedToArrangingPayment(shopClient);
+        const order: any = await addPaymentToOrder(shopClient, testSuccessfulPaymentMethod);
+        expect(order.state).toBe('PaymentSettled');
+        return order as { id: string; lines: Array<{ id: string }> };
+    }
+
     /** The stored snapshot of an Order, without timestamps. */
     function snapshotOf(order: Order) {
         const byId = (a: { id: any }, b: { id: any }) => Number(a.id) - Number(b.id);
@@ -94,6 +166,166 @@ describe('Order pricing snapshot', () => {
     }
 
     // OSS-1819
+    describe('cancellations', () => {
+        it('cancels units one at a time without a pricing run, and the cancellations add up to what was paid', async () => {
+            const placed = await placeOrder([{ variantId: 'T_1', quantity: 3 }], 'ONE_OFF');
+            const paid = await loadOrder(placed.id);
+            const paidLine = paid.lines[0];
+            expect(paidLine.adjustments.some(a => a.adjustmentSource.startsWith('PROMOTION'))).toBe(true);
+
+            priceOrderCalls = 0;
+            for (let i = 0; i < 3; i++) {
+                const { cancelOrder } = await adminClient.query(cancelOrderDocument, {
+                    input: { orderId: placed.id, lines: [{ orderLineId: placed.lines[0].id, quantity: 1 }] },
+                });
+                expect((cancelOrder as any).id).toBe(placed.id);
+            }
+            expect(priceOrderCalls).toBe(0);
+
+            const rows = await cancellationLines(paidLine.id);
+            expect(rows.map(r => r.quantity)).toEqual([1, 1, 1]);
+            const sum = (pick: (r: any) => number) => rows.reduce((t, r) => t + pick(r), 0);
+            expect(sum(r => r.priceWithTax)).toBe(paidLine.proratedLinePriceWithTax);
+            expect(sum(r => r.price)).toBe(paidLine.proratedLinePrice);
+            expect(sum(r => r.linePrice)).toBe(paidLine.linePrice);
+            expect(sum(r => r.linePriceWithTax)).toBe(paidLine.linePriceWithTax);
+            expect(sum(r => r.taxLines[0].amount)).toBe(paidLine.taxLines[0].amount);
+            const share = paidLine.adjustments.find(a => a.adjustmentSource.startsWith('PROMOTION'))!;
+            expect(sum(r => r.adjustments[0].amount)).toBe(share.amount);
+            expect(sum(r => r.adjustments[0].amountWithTax)).toBe((share as any).amountWithTax);
+
+            const cancelled = await loadOrder(placed.id);
+            expect(cancelled.lines[0].quantity).toBe(0);
+            expect(cancelled.lines[0].proratedLinePriceWithTax).toBe(0);
+            expect(cancelled.subTotalWithTax).toBe(0);
+            expect(cancelled.totalWithTax).toBe(cancelled.shippingWithTax);
+            // A fully cancelled line keeps its adjustments, the record of the discount that applied
+            // to its last units, which the last cancellation recorded
+            expect(cancelled.lines[0].adjustments[0]).toMatchObject({
+                adjustmentSource: share.adjustmentSource,
+                amount: rows[2].adjustments[0].amount,
+            });
+            expect(cancelled.state).toBe('Cancelled');
+
+            // The refund preview of the cancelled units reads what the cancellations recorded
+            const { previewRefundLineTotal } = await adminClient.query(previewRefundLineTotalDocument, {
+                orderId: placed.id,
+                lines: [{ orderLineId: placed.lines[0].id, quantity: 2 }],
+            });
+            expect(previewRefundLineTotal).toBe(rows[0].priceWithTax + rows[1].priceWithTax);
+        });
+
+        it('cancels shipping with a discount that takes it to 0', async () => {
+            const placed = await placeOrder([{ variantId: 'T_2', quantity: 1 }]);
+            const before = await loadOrder(placed.id);
+            expect(before.shippingWithTax).toBeGreaterThan(0);
+
+            priceOrderCalls = 0;
+            const { cancelOrder } = await adminClient.query(cancelOrderDocument, {
+                input: {
+                    orderId: placed.id,
+                    lines: [{ orderLineId: placed.lines[0].id, quantity: 1 }],
+                    cancelShipping: true,
+                },
+            });
+            expect((cancelOrder as any).state).toBe('Cancelled');
+            expect(priceOrderCalls).toBe(0);
+
+            const after = await loadOrder(placed.id);
+            expect(after.shipping).toBe(0);
+            expect(after.shippingWithTax).toBe(0);
+            expect(after.totalWithTax).toBe(0);
+            const shippingLine = after.shippingLines[0];
+            expect(shippingLine.priceWithTax).toBe(before.shippingLines[0].priceWithTax);
+            expect(shippingLine.adjustments.at(-1)).toMatchObject({
+                adjustmentSource: 'CANCEL_ORDER',
+                amountWithTax: -before.shippingLines[0].discountedPriceWithTax,
+            });
+            expect(shippingLine.taxLines.every((t: any) => t.amount === 0)).toBe(true);
+        });
+
+        it("refuses a strategy's cancellation that would raise a line's value, and stores nothing", async () => {
+            const placed = await placeOrder([
+                { variantId: 'T_3', quantity: 2 },
+                { variantId: 'T_4', quantity: 1 },
+            ]);
+            const before = await loadOrder(placed.id);
+            const raised = before.lines.find(l => String(l.id) === placed.lines[1].id.replace('T_', ''))!;
+            const movementsBefore = await stockMovementCount(before.lines.map(l => l.id));
+            (strategy as any).priceCancellation = (_ctx: any, _order: any, _lines: any, previous: any) =>
+                Promise.resolve({
+                    ...previous,
+                    // Cancels the whole of the first line, and prices the other one a cent higher
+                    lines: previous.lines.map((l: any) =>
+                        String(l.orderLineId) === String(raised.id)
+                            ? { ...l, linePrice: l.linePrice + 1, linePriceWithTax: l.linePriceWithTax + 1 }
+                            : {
+                                  ...l,
+                                  linePrice: 0,
+                                  linePriceWithTax: 0,
+                                  adjustments: [],
+                                  taxLines: l.taxLines.map((t: any) => ({ ...t, amount: 0 })),
+                              },
+                    ),
+                });
+            try {
+                const { cancelOrder } = await adminClient.query(cancelOrderWithErrorDocument, {
+                    input: { orderId: placed.id, lines: [{ orderLineId: placed.lines[0].id, quantity: 2 }] },
+                });
+                expect(cancelOrder).toMatchObject({
+                    errorCode: 'CANCELLATION_WOULD_INCREASE_TOTAL_ERROR',
+                    part: `OrderLine:${String(raised.id)}`,
+                    before: raised.proratedLinePriceWithTax,
+                    after: raised.proratedLinePriceWithTax + 1,
+                });
+            } finally {
+                delete (strategy as any).priceCancellation;
+            }
+            const after = await loadOrder(placed.id);
+            expect(snapshotOf(after)).toEqual(snapshotOf(before));
+            expect(await cancellationLines(before.lines[0].id)).toEqual([]);
+            expect(await stockMovementCount(before.lines.map(l => l.id))).toBe(movementsBefore);
+        });
+
+        it("calls the strategy's priceCancellation once per cancelOrder", async () => {
+            const placed = await placeOrder([
+                { variantId: 'T_3', quantity: 2 },
+                { variantId: 'T_4', quantity: 1 },
+            ]);
+            let calls = 0;
+            (strategy as any).priceCancellation = (_ctx: any, _order: any, _lines: any, previous: any) => {
+                calls++;
+                return Promise.resolve({
+                    ...previous,
+                    lines: previous.lines.map((l: any) => ({
+                        ...l,
+                        linePrice: 0,
+                        linePriceWithTax: 0,
+                        adjustments: l.adjustments.map((a: any) => ({ ...a, amount: 0, amountWithTax: 0 })),
+                        taxLines: l.taxLines.map((t: any) => ({ ...t, amount: 0 })),
+                    })),
+                });
+            };
+            priceOrderCalls = 0;
+            try {
+                // Cancels every line: the Cancelled transition is checked first, on a copy
+                const { cancelOrder } = await adminClient.query(cancelOrderWithErrorDocument, {
+                    input: { orderId: placed.id },
+                });
+                expect(cancelOrder).toMatchObject({ state: 'Cancelled' });
+            } finally {
+                delete (strategy as any).priceCancellation;
+            }
+            expect(calls).toBe(1);
+            expect(priceOrderCalls).toBe(0);
+            const after = await loadOrder(placed.id);
+            expect(after.subTotalWithTax).toBe(0);
+            const rows = await cancellationLines(after.lines[0].id);
+            expect(rows).toHaveLength(1);
+            expect(rows[0].priceWithTax).toBeGreaterThan(0);
+        });
+    });
+
     describe('stability', () => {
         let cartId: string;
 
