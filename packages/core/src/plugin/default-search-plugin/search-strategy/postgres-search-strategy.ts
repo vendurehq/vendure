@@ -128,6 +128,8 @@ export class PostgresSearchStrategy implements SearchStrategy {
                 res.map(r =>
                     mapToSearchResult(
                         r,
+                        // TODO(v4-channels): phase 3, defaultCurrencyCode moves to ctx.market?.currencyCode,
+                        //     which the non-optional parameter cannot take yet
                         this.options.indexCurrencyCode ? r.si_currencyCode : ctx.channel.defaultCurrencyCode,
                     ),
                 ),
@@ -275,7 +277,10 @@ export class PostgresSearchStrategy implements SearchStrategy {
             );
         }
 
+        // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
         qb.andWhere('si.channelId = :channelId', { channelId: ctx.channelId });
+        // TODO(v4-channels): phase 3, defaultLanguageCode moves to ctx.store?.defaultLanguageCode, which the
+        //     non-optional parameter cannot take yet
         applyLanguageConstraints(qb, ctx.languageCode, ctx.channel.defaultLanguageCode);
 
         if (this.options.indexCurrencyCode) {

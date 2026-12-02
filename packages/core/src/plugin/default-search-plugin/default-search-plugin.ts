@@ -201,6 +201,8 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
                 return this.searchIndexService.deleteAsset(event.ctx, event.entity);
             }
         });
+        // TODO(v4-channels): ProductChannelEvent is replaced by ProductStoreEvent(ctx, product, store,
+        //     listed: { before, after }). Likely ProductStoreEvent.
         this.eventBus.ofType(ProductChannelEvent).subscribe(event => {
             if (event.type === 'assigned') {
                 return this.searchIndexService.assignProductToChannel(
@@ -216,6 +218,9 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
                 );
             }
         });
+        // TODO(v4-channels): ProductVariantChannelEvent is replaced by ListingEvent(ctx, variant, store,
+        //     seller, status: { before, after }), which also fires for the implicit Listings of a Store that
+        //     lists the whole global catalog. Likely ListingEvent.
         this.eventBus.ofType(ProductVariantChannelEvent).subscribe(event => {
             if (event.type === 'assigned') {
                 return this.searchIndexService.assignVariantToChannel(
@@ -276,6 +281,7 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
         // A Channel's trackInventory and outOfStockThreshold decide whether the variants which
         // inherit them are in stock.
         this.eventBus
+            // TODO(v4-channels): ChannelStockSettingsEvent is renamed. Likely StoreStockSettingsEvent.
             .ofType(ChannelStockSettingsEvent)
             // See the TaxRateEvent subscription above.
             .pipe(delay(1))
@@ -284,6 +290,8 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
         // The tax country chooses the rate of prices with no shipping country, and the rate that
         // tax-inclusive prices include.
         this.eventBus
+            // TODO(v4-channels): ChannelTaxCountryEvent is replaced by MarketTaxSettingsEvent, which covers
+            //     the tax country, pricesIncludeTax and the default tax zone. Likely MarketTaxSettingsEvent.
             .ofType(ChannelTaxCountryEvent)
             // See the TaxRateEvent subscription above.
             .pipe(delay(1))
