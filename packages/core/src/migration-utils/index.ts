@@ -44,3 +44,17 @@ export {
     V4_ORDER_PRICING_SNAPSHOT_COLUMNS,
     V4_ORDER_PRICING_SNAPSHOT_INDICES,
 } from './v4_0_order_pricing_snapshot_columns';
+export {
+    OrderPricingBackfillOptions,
+    OrderPricingBackfillPreview,
+    OrderPricingBackfillResult,
+    backfillOrderPricingSnapshot,
+    previewOrderPricingBackfill,
+} from './v4_0_order_pricing_backfill';
+export {
+    IMPORTED_ORDER_DIFFERENCE,
+    V3_MIGRATION_DIFFERENCE,
+    V3_MIGRATION_ROUNDING,
+    V3BackfillDifference,
+    V3BackfillDifferenceKind,
+} from './v4_0_order_pricing_backfill_order';

@@ -1,0 +1,922 @@
+import { Adjustment, HistoryEntryType, TaxLine } from '@vendure/common/lib/generated-types';
+import { ID } from '@vendure/common/lib/shared-types';
+import { QueryRunner } from 'typeorm';
+
+import {
+    backfillV3Order,
+    IMPORTED_ORDER_DIFFERENCE,
+    IMPORTED_SHIPPING_LINE_ID,
+    V3_MIGRATION_DIFFERENCE,
+    V3_MIGRATION_ROUNDING,
+    V3BackfillDifference,
+    V3BackfillDifferenceKind,
+    V3OrderRows,
+    v4ColumnValues,
+    V4OrderBackfill,
+} from './v4_0_order_pricing_backfill_order';
+import { BackfillTables, json, num } from './v4_0_order_pricing_backfill_tables';
+
+// The database runner of the v4 order pricing backfill (OSS-1833). The per-order conversion is
+// in v4_0_order_pricing_backfill_order.ts.
+
+/** The SKUs of the surcharges that the backfill adds. A redo of an order deletes them first. */
+const BACKFILL_SURCHARGE_SKUS = [
+    'V3_MIGRATION_ROUNDING',
+    'V3_MIGRATION_DIFFERENCE',
+    'IMPORTED_ORDER_DIFFERENCE',
+];
+
+/**
+ * The row of the `v4_upgrade_state` table that holds the high-water mark of the order pricing
+ * backfill that `@vendure/v4-upgrade-plugin` runs on 3.x (OSS-1836).
+ */
+const UPGRADE_STATE_TABLE = 'v4_upgrade_state';
+const UPGRADE_STATE_KEY = 'orderPricingBackfill';
+
+/**
+ * @description
+ * The options of {@link backfillOrderPricingSnapshot} and {@link previewOrderPricingBackfill}.
+ *
+ * @docsCategory migration
+ * @since 4.0.0
+ */
+export interface OrderPricingBackfillOptions {
+    /**
+     * @description
+     * Parallel workers, each with its own connection. SQLite always uses 1.
+     *
+     * @default 4
+     */
+    workers?: number;
+    /**
+     * @description
+     * Orders per chunk. Each chunk is one transaction.
+     *
+     * @default 500
+     */
+    chunkSize?: number;
+    /**
+     * @description
+     * The backfill reads item promotions as the Vendure 3.8 migration
+     * `rescaleOrderLinePromotionAdjustments()` left them. A line that was partly cancelled before
+     * 3.8 looks the same whether or not the rescale ran, so when the database has such lines, the
+     * backfill stops unless this is `true`.
+     *
+     * @default false
+     */
+    v38RescaleRan?: boolean;
+    /**
+     * @description
+     * Whether an order was imported from another platform, for example
+     * `order => order.customFields.isLegacyOrder`. An imported order without a shipping line gets
+     * one with no ShippingMethod, from its stored `shipping` and `shippingWithTax`. Any difference
+     * from its stored totals goes into an "Imported order difference" surcharge, and its
+     * `pricingMeta` is `{ source: 'v3-import' }`.
+     *
+     * Without this option, an order with a stored `shipping` and no shipping line counts as
+     * imported.
+     */
+    isImportedOrder?: (order: { id: ID; customFields: Record<string, unknown> }) => boolean;
+    /**
+     * @description
+     * Called with a progress message after each chunk.
+     */
+    log?: (message: string) => void;
+}
+
+/**
+ * @description
+ * What {@link backfillOrderPricingSnapshot} did, or, in a preview, would do.
+ *
+ * @docsCategory migration
+ * @since 4.0.0
+ */
+export interface OrderPricingBackfillResult {
+    orders: number;
+    lines: number;
+    shippingLines: number;
+    surcharges: number;
+    /**
+     * @description
+     * The orders that had been backfilled by `@vendure/v4-upgrade-plugin` and changed after its
+     * high-water mark, so they were backfilled again.
+     */
+    ordersChangedSinceMark: number;
+    /** The v3.9 `CancellationLine` rows that got their v4 values. */
+    cancellationLinesConverted: number;
+    /** The `CancellationLine` rows created for units cancelled before v3.9. */
+    cancellationLinesCreated: number;
+    /**
+     * @description
+     * The v3.9 `CancellationLine` rows whose stored net or gross differed from the value of the
+     * cancelled units. They get the value of the units.
+     */
+    cancellationMismatches: number;
+    importedOrders: number;
+    /** The shipping lines with no ShippingMethod created for imported orders. */
+    importedShippingLines: number;
+    /** The orders that got a difference surcharge, by kind. */
+    differenceSurcharges: Record<V3BackfillDifferenceKind, number>;
+    /**
+     * @description
+     * The same orders by kind and size in minor units, for example `rounding 1` or
+     * `difference >100`.
+     */
+    differenceBySize: Record<string, number>;
+    /** The same orders by kind, cause and size, for example `imported shipping 11-100`. */
+    differenceByCause: Record<string, number>;
+    /** Each order that got a difference surcharge. */
+    differenceOrders: Array<{ orderId: ID } & V3BackfillDifference>;
+    /**
+     * @description
+     * The orders whose stored values break an invariant of the price snapshot. They are written
+     * as v3 stored them.
+     */
+    violationOrders: Array<{ orderId: ID; violations: string[] }>;
+    /** The violations by invariant and part, for example `I7 OrderLine`. */
+    violations: Record<string, number>;
+    seconds: number;
+    /** The time spent per phase, in milliseconds, summed over the workers. */
+    msBreakdown: { select: number; read: number; compute: number; write: number };
+}
+
+/**
+ * @description
+ * What {@link previewOrderPricingBackfill} found.
+ *
+ * @docsCategory migration
+ * @since 4.0.0
+ */
+export interface OrderPricingBackfillPreview {
+    /**
+     * @description
+     * The orders the backfill would write: those with no snapshot, and those changed since the
+     * high-water mark of `@vendure/v4-upgrade-plugin`.
+     */
+    ordersToBackfill: number;
+    /** The full pass, computed and not written. */
+    result: OrderPricingBackfillResult;
+    /** The sample the estimate is measured on: written, then rolled back. */
+    sample: { orders: number; seconds: number; workers: number };
+    estimatedSeconds: number;
+}
+
+interface RunOptions extends OrderPricingBackfillOptions {
+    /** Also select the orders changed at or after this time (for the preview). */
+    redoSince?: Date;
+    /** Stop after about this many orders (for the preview's sample). */
+    limit?: number;
+    /** Roll back every chunk after writing it (for the preview's sample). */
+    rollback?: boolean;
+    /** Compute, but don't write (for the preview's full pass). */
+    readOnly?: boolean;
+}
+
+interface Schema {
+    hasQuotes: boolean;
+    hasCancellationPrices: boolean;
+    hasOrderPlacedAt: boolean;
+}
+
+/** The bucket of a difference, by its larger absolute amount, in minor units. */
+export function differenceBucket(difference: { price: number; priceWithTax: number }): string {
+    const d = Math.max(Math.abs(difference.price), Math.abs(difference.priceWithTax));
+    return d <= 1 ? '1' : d <= 2 ? '2' : d <= 10 ? '3-10' : d <= 100 ? '11-100' : '>100';
+}
+
+function emptyResult(): OrderPricingBackfillResult {
+    return {
+        orders: 0,
+        lines: 0,
+        shippingLines: 0,
+        surcharges: 0,
+        ordersChangedSinceMark: 0,
+        cancellationLinesConverted: 0,
+        cancellationLinesCreated: 0,
+        cancellationMismatches: 0,
+        importedOrders: 0,
+        importedShippingLines: 0,
+        differenceSurcharges: { rounding: 0, difference: 0, imported: 0 },
+        differenceBySize: {},
+        differenceByCause: {},
+        differenceOrders: [],
+        violationOrders: [],
+        violations: {},
+        seconds: 0,
+        msBreakdown: { select: 0, read: 0, compute: 0, write: 0 },
+    };
+}
+
+const increment = (record: Record<string, number>, key: string) => (record[key] = (record[key] ?? 0) + 1);
+
+/** The rows of one order that the backfill reads, with what the writer needs besides. */
+interface OrderInput {
+    rows: V3OrderRows;
+    /** When the first cancellation of the order happened, for the created `CancellationLine` rows. */
+    cancelledAt: Date;
+    /** The earliest `createdAt` of each line's v3.9 `CancellationLine` rows. */
+    firstCancellationAt: Map<string, Date>;
+}
+
+class ChunkRunner {
+    constructor(
+        private qr: QueryRunner,
+        private t: BackfillTables,
+        private schema: Schema,
+        private options: RunOptions,
+        private result: OrderPricingBackfillResult,
+    ) {}
+
+    private inList(values: unknown[], params: unknown[]): string {
+        return values.map(v => this.t.param(params.push(v) - 1)).join(', ');
+    }
+
+    private select(metadata: BackfillTables['order'], properties: string[]): string {
+        return properties.map(p => `${this.t.col(metadata, p)} AS ${this.t.esc(p)}`).join(', ');
+    }
+
+    private async rowsOf(
+        metadata: BackfillTables['order'],
+        properties: string[],
+        orderIds: ID[],
+    ): Promise<any[]> {
+        const params: unknown[] = [];
+        return this.qr.query(
+            `SELECT ${this.select(metadata, ['id', 'order', ...properties])} FROM ${this.t.table(metadata)}
+             WHERE ${this.t.col(metadata, 'order')} IN (${this.inList(orderIds, params)})`,
+            params,
+        );
+    }
+
+    /** Deletes the rows that an earlier backfill of these orders created. */
+    private async deleteCreatedRows(orderIds: ID[]) {
+        const { t } = this;
+        let params: unknown[] = [];
+        await this.qr.query(
+            `DELETE FROM ${t.table(t.surcharge)}
+             WHERE ${t.col(t.surcharge, 'order')} IN (${this.inList(orderIds, params)})
+               AND ${t.col(t.surcharge, 'sku')} IN (${this.inList(BACKFILL_SURCHARGE_SKUS, params)})`,
+            params,
+        );
+        // On 3.x every shipping line has a ShippingMethod; one without is the backfill's.
+        params = [];
+        await this.qr.query(
+            `DELETE FROM ${t.table(t.shipping)}
+             WHERE ${t.col(t.shipping, 'order')} IN (${this.inList(orderIds, params)})
+               AND ${t.col(t.shipping, 'shippingMethodId')} IS NULL`,
+            params,
+        );
+    }
+
+    /** Reads the v3 rows of the chunk's orders. */
+    async read(orderRows: any[]): Promise<OrderInput[]> {
+        const { t, schema } = this;
+        const ids: ID[] = orderRows.map(o => o.id);
+        const lines = await this.rowsOf(
+            t.line,
+            [
+                'listPrice',
+                'listPriceIncludesTax',
+                'initialListPrice',
+                'quantity',
+                'orderPlacedQuantity',
+                'adjustments',
+                'taxLines',
+                ...(schema.hasQuotes ? ['quotedLinePrice', 'quotedQuantity'] : []),
+            ],
+            ids,
+        );
+        const shippingLines = await this.rowsOf(
+            t.shipping,
+            ['listPrice', 'listPriceIncludesTax', 'adjustments', 'taxLines'],
+            ids,
+        );
+        const surcharges = await this.rowsOf(
+            t.surcharge,
+            ['description', 'sku', 'listPrice', 'listPriceIncludesTax', 'taxLines'],
+            ids,
+        );
+        let cancellations: any[] = [];
+        if (lines.length) {
+            const params: unknown[] = [];
+            const c = t.cancellation;
+            const prices = schema.hasCancellationPrices ? ['price', 'priceWithTax'] : [];
+            cancellations = await this.qr.query(
+                `SELECT ${this.select(c, ['id', 'orderLine', 'quantity', 'createdAt', ...prices])}
+                 FROM ${t.table(c)}
+                 WHERE ${t.discriminator(c)} = ${t.param(params.push(c.discriminatorValue) - 1)}
+                   AND ${t.col(c, 'orderLine')} IN (${this.inList(
+                       lines.map(l => l.id),
+                       params,
+                   )})`,
+                params,
+            );
+        }
+        const historyParams: unknown[] = [HistoryEntryType.ORDER_CANCELLATION];
+        const h = t.history;
+        const firstCancellations: any[] = await this.qr.query(
+            `SELECT ${t.col(h, 'order')} AS ${t.esc('order')}, MIN(${t.col(h, 'createdAt')}) AS ${t.esc('at')}
+             FROM ${t.table(h)}
+             WHERE ${t.col(h, 'type')} = ${t.param(0)}
+               AND ${t.col(h, 'order')} IN (${this.inList(ids, historyParams)})
+             GROUP BY ${t.col(h, 'order')}`,
+            historyParams,
+        );
+        const cancelledAt = new Map(
+            firstCancellations.map(r => [String(r.order), t.date(h, 'createdAt', r.at)]),
+        );
+
+        const byOrder = new Map<string, OrderInput>();
+        for (const o of orderRows) {
+            byOrder.set(String(o.id), {
+                rows: {
+                    order: {
+                        id: o.id,
+                        subTotal: Number(o.subTotal),
+                        subTotalWithTax: Number(o.subTotalWithTax),
+                        shipping: Number(o.shipping),
+                        shippingWithTax: Number(o.shippingWithTax),
+                    },
+                    lines: [],
+                    shippingLines: [],
+                    surcharges: [],
+                    cancellationLines: [],
+                    imported: this.options.isImportedOrder
+                        ? this.options.isImportedOrder({ id: o.id, customFields: o.customFields ?? {} })
+                        : undefined,
+                },
+                cancelledAt:
+                    cancelledAt.get(String(o.id)) ??
+                    t.date(t.order, 'orderPlacedAt', o.orderPlacedAt) ??
+                    t.date(t.order, 'createdAt', o.createdAt) ??
+                    new Date(0),
+                firstCancellationAt: new Map(),
+            });
+        }
+        const orderOfLine = new Map<string, OrderInput>();
+        for (const l of lines) {
+            const input = byOrder.get(String(l.order));
+            if (!input) {
+                continue;
+            }
+            orderOfLine.set(String(l.id), input);
+            input.rows.lines.push({
+                id: l.id,
+                listPrice: Number(l.listPrice),
+                listPriceIncludesTax: !!l.listPriceIncludesTax,
+                initialListPrice: num(l.initialListPrice) ?? Number(l.listPrice),
+                quantity: Number(l.quantity),
+                orderPlacedQuantity: Number(l.orderPlacedQuantity ?? 0),
+                adjustments: json<Adjustment[]>(l.adjustments),
+                taxLines: json<TaxLine[]>(l.taxLines),
+                quotedLinePrice: num(l.quotedLinePrice),
+                quotedQuantity: num(l.quotedQuantity),
+            });
+        }
+        for (const sl of shippingLines) {
+            byOrder.get(String(sl.order))?.rows.shippingLines.push({
+                id: sl.id,
+                listPrice: Number(sl.listPrice),
+                listPriceIncludesTax: !!sl.listPriceIncludesTax,
+                adjustments: json<Adjustment[]>(sl.adjustments),
+                taxLines: json<TaxLine[]>(sl.taxLines),
+            });
+        }
+        for (const sc of surcharges) {
+            byOrder.get(String(sc.order))?.rows.surcharges.push({
+                id: sc.id,
+                description: sc.description,
+                sku: sc.sku,
+                listPrice: Number(sc.listPrice),
+                listPriceIncludesTax: !!sc.listPriceIncludesTax,
+                taxLines: json<TaxLine[]>(sc.taxLines),
+            });
+        }
+        // Ordered as `OrderLine.getRefundPriceParts()` orders them, so the split matches.
+        cancellations.sort(
+            (a, b) =>
+                (t.date(t.cancellation, 'createdAt', a.createdAt)?.getTime() ?? 0) -
+                    (t.date(t.cancellation, 'createdAt', b.createdAt)?.getTime() ?? 0) ||
+                String(a.id).localeCompare(String(b.id)),
+        );
+        for (const c of cancellations) {
+            const input = orderOfLine.get(String(c.orderLine));
+            if (!input) {
+                continue;
+            }
+            input.rows.cancellationLines.push({
+                id: c.id,
+                orderLineId: c.orderLine,
+                quantity: Number(c.quantity),
+                price: num(c.price),
+                priceWithTax: num(c.priceWithTax),
+            });
+            const at = t.date(t.cancellation, 'createdAt', c.createdAt);
+            if (at && !input.firstCancellationAt.has(String(c.orderLine))) {
+                input.firstCancellationAt.set(String(c.orderLine), at);
+            }
+        }
+        return [...byOrder.values()];
+    }
+
+    private count(input: OrderInput, out: V4OrderBackfill) {
+        const r = this.result;
+        r.orders++;
+        r.lines += input.rows.lines.length;
+        r.shippingLines += input.rows.shippingLines.length;
+        r.surcharges += input.rows.surcharges.length;
+        r.cancellationMismatches += out.cancellationMismatches;
+        for (const c of out.cancellationLines) {
+            if (c.id != null) {
+                r.cancellationLinesConverted++;
+            } else {
+                r.cancellationLinesCreated++;
+            }
+        }
+        if (out.imported) {
+            r.importedOrders++;
+        }
+        if (out.importedShippingLine) {
+            r.importedShippingLines++;
+        }
+        if (out.difference) {
+            const d = out.difference;
+            const bucket = differenceBucket(d);
+            r.differenceSurcharges[d.kind]++;
+            increment(r.differenceBySize, `${d.kind} ${bucket}`);
+            increment(r.differenceByCause, `${d.kind} ${d.cause} ${bucket}`);
+            r.differenceOrders.push({ orderId: input.rows.order.id, ...d });
+        }
+        if (out.violations.length) {
+            r.violationOrders.push({ orderId: input.rows.order.id, violations: out.violations });
+            for (const v of out.violations) {
+                increment(r.violations, v);
+            }
+        }
+    }
+
+    /** Reads, converts and writes one chunk of orders. */
+    async run(orderRows: any[]) {
+        const r = this.result;
+        const ids: ID[] = orderRows.map(o => o.id);
+        let s = Date.now();
+        if (!this.options.readOnly) {
+            await this.deleteCreatedRows(ids);
+        }
+        const inputs = await this.read(orderRows);
+        r.msBreakdown.read += Date.now() - s;
+
+        s = Date.now();
+        const converted = inputs.map(input => ({ input, out: backfillV3Order(input.rows) }));
+        for (const { input, out } of converted) {
+            this.count(input, out);
+        }
+        r.msBreakdown.compute += Date.now() - s;
+        if (this.options.readOnly) {
+            return;
+        }
+        s = Date.now();
+        await this.write(converted);
+        r.msBreakdown.write += Date.now() - s;
+    }
+
+    private async write(converted: Array<{ input: OrderInput; out: V4OrderBackfill }>) {
+        const { t } = this;
+        const values = converted.map(({ input, out }) => ({ input, v: v4ColumnValues(out) }));
+        const properties = (rows: Array<Record<string, unknown>>) =>
+            rows.length ? Object.keys(rows[0]).filter(k => k !== 'id') : [];
+        const toUpdate = (rows: Array<Record<string, unknown> & { id?: ID }>) =>
+            rows.map(({ id, ...rest }) => ({ id: id as ID, values: rest }));
+
+        const lines = values.flatMap(({ v }) => v.lines);
+        await t.update(t.line, properties(lines), toUpdate(lines));
+
+        const shippingLines = values.flatMap(({ v }) => v.shippingLines);
+        const existingShipping = shippingLines.filter(sl => sl.id !== IMPORTED_SHIPPING_LINE_ID);
+        await t.update(t.shipping, properties(existingShipping), toUpdate(existingShipping));
+        const newShipping = values.flatMap(({ input, v }) =>
+            v.shippingLines
+                .filter(sl => sl.id === IMPORTED_SHIPPING_LINE_ID)
+                .map(({ id, ...rest }) => ({ ...rest, order: input.rows.order.id })),
+        );
+        await t.insert(t.shipping, properties(newShipping), newShipping);
+
+        const surcharges = values.flatMap(({ v }) => v.surcharges);
+        const existingSurcharges = surcharges.filter(sc => sc.id != null);
+        await t.update(t.surcharge, properties(existingSurcharges), toUpdate(existingSurcharges));
+        const newSurcharges = values.flatMap(({ input, v }) =>
+            v.surcharges
+                .filter(sc => sc.id == null)
+                .map(({ id, ...rest }) => ({ ...rest, order: input.rows.order.id })),
+        );
+        await t.insert(t.surcharge, properties(newSurcharges), newSurcharges);
+
+        const cancellations = values.flatMap(({ v }) => v.cancellationLines);
+        const existingCancellations = cancellations
+            .filter(c => c.id != null)
+            .map(({ orderLineId, quantity, ...rest }) => rest);
+        await t.update(t.cancellation, properties(existingCancellations), toUpdate(existingCancellations));
+        const newCancellations = values.flatMap(({ input, v }) =>
+            v.cancellationLines
+                .filter(c => c.id == null)
+                .map(({ id, orderLineId, ...rest }) => {
+                    // Older than the line's v3.9 rows, so a refund takes these units first.
+                    const first = input.firstCancellationAt.get(String(orderLineId));
+                    const createdAt =
+                        first && first.getTime() <= input.cancelledAt.getTime()
+                            ? new Date(first.getTime() - 1)
+                            : input.cancelledAt;
+                    return { ...rest, orderLine: orderLineId, createdAt, updatedAt: createdAt };
+                }),
+        );
+        await t.insert(
+            t.cancellation,
+            properties(newCancellations),
+            newCancellations,
+            t.cancellation.discriminatorValue,
+        );
+
+        const orders = values.map(({ input, v }) => ({ id: input.rows.order.id, values: v.order }));
+        await t.update(t.order, Object.keys(orders[0]?.values ?? {}), orders);
+    }
+}
+
+/**
+ * The 3.8 rescale (`rescaleOrderLinePromotionAdjustments()`) fixed the item promotions of lines
+ * that a cancellation before 3.8 had reduced. The data can't show whether it ran, so the
+ * backfill stops when such lines exist, unless the caller says it ran.
+ */
+async function assertRescaleRan(qr: QueryRunner, t: BackfillTables, options: RunOptions) {
+    if (options.v38RescaleRan) {
+        return;
+    }
+    const l = (p: string) => `ol.${t.col(t.line, p)}`;
+    const h = (p: string) => `h.${t.col(t.history, p)}`;
+    // `pricingUpdatedAt` is set by the first pricing run on 3.8 or later, so the earliest one
+    // tells when the shop moved to 3.8. Without it, every cancellation counts.
+    const hasPricingUpdatedAt = await t.hasColumn(t.order, 'pricingUpdatedAt');
+    const [cutoff] = hasPricingUpdatedAt
+        ? await qr.query(
+              `SELECT MIN(${t.col(t.order, 'pricingUpdatedAt')}) AS ${t.esc('cutoff')} FROM ${t.table(t.order)}`,
+          )
+        : [{ cutoff: null }];
+    const params: unknown[] = [HistoryEntryType.ORDER_CANCELLATION];
+    // The cutoff comes back from the database in its own format, so it binds as it is.
+    const before =
+        cutoff?.cutoff != null ? `AND ${h('createdAt')} < ${t.param(params.push(cutoff.cutoff) - 1)}` : '';
+    const [row] = await qr.query(
+        `SELECT COUNT(*) AS ${t.esc('count')} FROM ${t.table(t.line)} ol
+         WHERE ${l('quantity')} > 0 AND ${l('quantity')} < ${l('orderPlacedQuantity')}
+           AND ${l('adjustments')} LIKE '%PROMOTION%'
+           AND EXISTS (SELECT 1 FROM ${t.table(t.history)} h
+               WHERE ${h('order')} = ${l('order')} AND ${h('type')} = ${t.param(0)} ${before})`,
+        params,
+    );
+    const count = Number(row?.count ?? 0);
+    if (count > 0) {
+        throw new Error(
+            `${count} order line(s) were partly cancelled before Vendure 3.8. The order pricing backfill ` +
+                'reads their promotions as the 3.8 migration rescaleOrderLinePromotionAdjustments() left ' +
+                'them. Run it first, or, if it ran, pass { v38RescaleRan: true }.',
+        );
+    }
+}
+
+/** The `v4_upgrade_state` row of the backfill, if the table and the row exist. */
+async function readUpgradeState(
+    qr: QueryRunner,
+    t: BackfillTables,
+): Promise<{ highWaterMark?: string; redoneSince?: string } | undefined> {
+    const table = `${qr.connection.options.entityPrefix ?? ''}${UPGRADE_STATE_TABLE}`;
+    if (!(await qr.hasTable(table))) {
+        return undefined;
+    }
+    const [row] = await qr.query(
+        `SELECT ${t.esc('value')} AS ${t.esc('value')} FROM ${t.esc(table)} WHERE ${t.esc('key')} = ${t.param(0)}`,
+        [UPGRADE_STATE_KEY],
+    );
+    return row ? (json<{ highWaterMark?: string; redoneSince?: string }>(row.value) ?? undefined) : undefined;
+}
+
+/**
+ * Marks the orders that changed at or after the high-water mark as not backfilled (`total` null),
+ * and records it in the state row in the same transaction, so a resumed run doesn't mark the
+ * orders it has backfilled since.
+ */
+async function markChangedOrders(
+    qr: QueryRunner,
+    t: BackfillTables,
+    state: { highWaterMark?: string; redoneSince?: string },
+): Promise<number> {
+    if (!state.highWaterMark || state.redoneSince === state.highWaterMark) {
+        return 0;
+    }
+    const table = `${qr.connection.options.entityPrefix ?? ''}${UPGRADE_STATE_TABLE}`;
+    const mark = t.value(t.order, 'updatedAt', new Date(state.highWaterMark));
+    const own = !qr.isTransactionActive;
+    if (own) {
+        await qr.startTransaction();
+    }
+    try {
+        const [row] = await qr.query(
+            `SELECT COUNT(*) AS ${t.esc('count')} FROM ${t.table(t.order)}
+             WHERE ${t.col(t.order, 'total')} IS NOT NULL AND ${t.col(t.order, 'updatedAt')} >= ${t.param(0)}`,
+            [mark],
+        );
+        await qr.query(
+            `UPDATE ${t.table(t.order)} SET ${t.col(t.order, 'total')} = NULL
+             WHERE ${t.col(t.order, 'total')} IS NOT NULL AND ${t.col(t.order, 'updatedAt')} >= ${t.param(0)}`,
+            [mark],
+        );
+        await qr.query(
+            `UPDATE ${t.esc(table)} SET ${t.esc('value')} = ${t.param(0)} WHERE ${t.esc('key')} = ${t.param(1)}`,
+            [JSON.stringify({ ...state, redoneSince: state.highWaterMark }), UPGRADE_STATE_KEY],
+        );
+        if (own) {
+            await qr.commitTransaction();
+        }
+        return Number(row?.count ?? 0);
+    } catch (e) {
+        if (own) {
+            await qr.rollbackTransaction();
+        }
+        throw e;
+    }
+}
+
+function workerCount(t: BackfillTables, options: RunOptions): number {
+    return t.isSqlite ? 1 : Math.max(1, options.workers ?? 4);
+}
+
+function assertNotNested(queryRunner: QueryRunner, t: BackfillTables, options: RunOptions) {
+    if (queryRunner.isTransactionActive && workerCount(t, options) > 1) {
+        throw new Error(
+            'The order pricing backfill runs on its own connections in parallel, so it cannot run inside ' +
+                "the migration's transaction. Run it from a migration with `transaction = false`, or pass { workers: 1 }.",
+        );
+    }
+}
+
+/** The WHERE clause of the orders to backfill. */
+function selection(t: BackfillTables, options: RunOptions, p: (v: unknown) => string): string {
+    const total = `${t.col(t.order, 'total')} IS NULL`;
+    return options.redoSince
+        ? `(${total} OR ${t.col(t.order, 'updatedAt')} >= ${p(t.value(t.order, 'updatedAt', options.redoSince))})`
+        : total;
+}
+
+async function runWorkers(
+    queryRunner: QueryRunner,
+    options: RunOptions,
+): Promise<OrderPricingBackfillResult> {
+    const t = new BackfillTables(queryRunner);
+    const workers = workerCount(t, options);
+    const chunkSize = options.chunkSize ?? 500;
+    assertNotNested(queryRunner, t, options);
+    const nested = queryRunner.isTransactionActive;
+    const schema: Schema = {
+        hasQuotes: await t.hasColumn(t.line, 'quotedLinePrice'),
+        hasCancellationPrices: await t.hasColumn(t.cancellation, 'price'),
+        hasOrderPlacedAt: await t.hasColumn(t.order, 'orderPlacedAt'),
+    };
+    // The order's custom fields, for `isImportedOrder`, hydrated as TypeORM would.
+    const customFieldColumns = options.isImportedOrder
+        ? t.order.columns.filter(c => c.embeddedMetadata?.propertyName === 'customFields')
+        : [];
+    const customFieldSelect = customFieldColumns
+        .map((c, k) => `, ${t.esc(c.databaseName)} AS ${t.esc(`cf${k}`)}`)
+        .join('');
+    const withCustomFields = (row: any) => {
+        row.customFields = Object.fromEntries(
+            customFieldColumns.map((c, k) => [
+                c.propertyName,
+                queryRunner.connection.driver.prepareHydratedValue(row[`cf${k}`], c),
+            ]),
+        );
+        return row;
+    };
+    const orderColumns = [
+        'id',
+        'subTotal',
+        'subTotalWithTax',
+        'shipping',
+        'shippingWithTax',
+        'createdAt',
+        ...(schema.hasOrderPlacedAt ? ['orderPlacedAt'] : []),
+    ];
+    const start = Date.now();
+    const results = await Promise.all(
+        Array.from({ length: workers }, async (_, w) => {
+            const qr = workers === 1 ? queryRunner : queryRunner.connection.createQueryRunner();
+            const result = emptyResult();
+            const runner = new ChunkRunner(qr, t.withQueryRunner(qr), schema, options, result);
+            const limit = options.limit != null ? Math.ceil(options.limit / workers) : Infinity;
+            let lastId: ID = 0;
+            try {
+                while (result.orders < limit) {
+                    const s = Date.now();
+                    const params: unknown[] = [];
+                    const p = (v: unknown) => t.param(params.push(v) - 1);
+                    const id = t.col(t.order, 'id');
+                    // Keyset pages on the ID. A committed chunk has its `total`, so a resumed run
+                    // starts with the orders that are left.
+                    const orderRows: any[] = await qr.query(
+                        `SELECT ${orderColumns.map(c => `${t.col(t.order, c)} AS ${t.esc(c)}`).join(', ')}${customFieldSelect}
+                         FROM ${t.table(t.order)}
+                         WHERE ${selection(t, options, p)} AND ${id} > ${p(lastId)}
+                           ${workers > 1 ? `AND (${id} % ${p(workers)}) = ${p(w)}` : ''}
+                         ORDER BY ${id} LIMIT ${p(Math.min(chunkSize, limit - result.orders))}`,
+                        params,
+                    );
+                    if (customFieldColumns.length) {
+                        orderRows.forEach(withCustomFields);
+                    }
+                    result.msBreakdown.select += Date.now() - s;
+                    if (!orderRows.length) {
+                        break;
+                    }
+                    lastId = orderRows[orderRows.length - 1].id;
+                    const own = !nested && !options.readOnly;
+                    if (own) {
+                        await qr.startTransaction();
+                    }
+                    try {
+                        await runner.run(orderRows);
+                        if (own) {
+                            if (options.rollback) {
+                                await qr.rollbackTransaction();
+                            } else {
+                                await qr.commitTransaction();
+                            }
+                        }
+                    } catch (e) {
+                        if (own) {
+                            await qr.rollbackTransaction();
+                        }
+                        throw e;
+                    }
+                    options.log?.(`Order pricing backfill, worker ${w}: ${result.orders} orders`);
+                }
+            } finally {
+                if (qr !== queryRunner) {
+                    await qr.release();
+                }
+            }
+            return result;
+        }),
+    );
+    const total = mergeResults(results);
+    total.seconds = (Date.now() - start) / 1000;
+    return total;
+}
+
+function mergeResults(results: OrderPricingBackfillResult[]): OrderPricingBackfillResult {
+    const total = emptyResult();
+    const counts = [
+        'orders',
+        'lines',
+        'shippingLines',
+        'surcharges',
+        'cancellationLinesConverted',
+        'cancellationLinesCreated',
+        'cancellationMismatches',
+        'importedOrders',
+        'importedShippingLines',
+    ] as const;
+    for (const r of results) {
+        for (const k of counts) {
+            total[k] += r[k];
+        }
+        for (const k of Object.keys(total.differenceSurcharges) as V3BackfillDifferenceKind[]) {
+            total.differenceSurcharges[k] += r.differenceSurcharges[k];
+        }
+        for (const key of ['differenceBySize', 'differenceByCause', 'violations'] as const) {
+            for (const [k, v] of Object.entries(r[key])) {
+                total[key][k] = (total[key][k] ?? 0) + v;
+            }
+        }
+        // Loops, not push(...): the lists can hold hundreds of thousands of orders.
+        for (const o of r.differenceOrders) {
+            total.differenceOrders.push(o);
+        }
+        for (const o of r.violationOrders) {
+            total.violationOrders.push(o);
+        }
+        for (const k of Object.keys(total.msBreakdown) as Array<keyof typeof total.msBreakdown>) {
+            total.msBreakdown[k] += r.msBreakdown[k];
+        }
+    }
+    return total;
+}
+
+/**
+ * @description
+ * Fills the order pricing snapshot of every order whose `total` is null: the orders placed before
+ * Vendure 4.0. It uses v3's arithmetic on the stored values and no {@link OrderPricingStrategy},
+ * so every value it writes is what v3 showed for the order:
+ *
+ * - v3.9's quoted line prices and stored tax amounts are kept
+ * - v3.9 `CancellationLine` rows get their v4 values, and units cancelled before v3.9 get a new
+ *   `CancellationLine` row, older than the line's other rows
+ * - an imported order (see `isImportedOrder`) without a shipping line gets one with no
+ *   ShippingMethod, from its stored `shipping` and `shippingWithTax`
+ * - when the parts don't add up to v3's stored `subTotal`, `subTotalWithTax`, `shipping` and
+ *   `shippingWithTax`, the difference goes into one surcharge with `source: 'intent'`, so no paid
+ *   total changes and a later pricing run keeps it: "Imported order difference" on an imported
+ *   order, "v3 migration rounding" up to 1 minor unit per tax line, otherwise "v3 migration
+ *   difference"
+ * - `subTotal` becomes the total of the lines only
+ * - the orders are `final`, with `pricingMeta` `{ source: 'v3-backfill' }`, or
+ *   `{ source: 'v3-import' }` for an imported order
+ * - an order whose stored values break an invariant of the snapshot is written as it is, and
+ *   counted in the result
+ *
+ * When `@vendure/v4-upgrade-plugin` backfilled the orders on 3.x, its `v4_upgrade_state` table
+ * holds a high-water mark, and the orders that changed at or after it are backfilled again. Their
+ * v3 columns must still hold v3 values.
+ *
+ * It runs in chunks of `chunkSize` orders, one transaction each, on `workers` parallel
+ * connections, and can be stopped and run again: it continues with the orders that are left.
+ * With more than one worker it can't run inside the migration's transaction, so call it from a
+ * migration with `transaction = false`.
+ *
+ * Run {@link previewOrderPricingBackfill} on a copy of the production database first.
+ *
+ * @example
+ * ```ts
+ * export class V4OrderPricingBackfill1700000000000 implements MigrationInterface {
+ *     transaction = false as const;
+ *     public async up(queryRunner: QueryRunner): Promise<any> {
+ *         await backfillOrderPricingSnapshot(queryRunner, { v38RescaleRan: true });
+ *     }
+ *     public async down(queryRunner: QueryRunner): Promise<any> {}
+ * }
+ * ```
+ *
+ * @docsCategory migration
+ * @since 4.0.0
+ */
+export async function backfillOrderPricingSnapshot(
+    queryRunner: QueryRunner,
+    options: OrderPricingBackfillOptions = {},
+): Promise<OrderPricingBackfillResult> {
+    const t = new BackfillTables(queryRunner);
+    assertNotNested(queryRunner, t, options);
+    await assertRescaleRan(queryRunner, t, options);
+    const state = await readUpgradeState(queryRunner, t);
+    const changed = state ? await markChangedOrders(queryRunner, t, state) : 0;
+    const result = await runWorkers(queryRunner, options);
+    result.ordersChangedSinceMark = changed;
+    const d = result.differenceSurcharges;
+    options.log?.(
+        `Backfilled the pricing snapshot of ${result.orders} order(s) in ${result.seconds.toFixed(1)} s: ` +
+            `${result.importedOrders} imported (${result.importedShippingLines} shipping line(s) created), ` +
+            `${d.rounding} "${V3_MIGRATION_ROUNDING}", ${d.difference} "${V3_MIGRATION_DIFFERENCE}" and ` +
+            `${d.imported} "${IMPORTED_ORDER_DIFFERENCE}" surcharge(s), ` +
+            `${result.cancellationLinesCreated} CancellationLine row(s) created, ` +
+            `${result.violationOrders.length} order(s) with an invariant violation.`,
+    );
+    return result;
+}
+
+/**
+ * @description
+ * Reports what {@link backfillOrderPricingSnapshot} would do, and writes nothing: the orders, the
+ * imported orders, the orders that would get a difference surcharge and the orders whose stored
+ * values break an invariant of the snapshot. It also writes a sample of `sampleOrders` orders,
+ * rolls it back, and estimates from it how long the backfill takes. Run it on a copy of the
+ * production database, with the options the migration will use.
+ *
+ * @docsCategory migration
+ * @since 4.0.0
+ */
+export async function previewOrderPricingBackfill(
+    queryRunner: QueryRunner,
+    options: OrderPricingBackfillOptions & { sampleOrders?: number } = {},
+): Promise<OrderPricingBackfillPreview> {
+    const t = new BackfillTables(queryRunner);
+    await assertRescaleRan(queryRunner, t, options);
+    const state = await readUpgradeState(queryRunner, t);
+    const redoSince =
+        state?.highWaterMark && state.redoneSince !== state.highWaterMark
+            ? new Date(state.highWaterMark)
+            : undefined;
+    const params: unknown[] = [];
+    const [row] = await queryRunner.query(
+        `SELECT COUNT(*) AS ${t.esc('count')} FROM ${t.table(t.order)}
+         WHERE ${selection(t, { redoSince }, v => t.param(params.push(v) - 1))}`,
+        params,
+    );
+    const ordersToBackfill = Number(row?.count ?? 0);
+    const result = await runWorkers(queryRunner, { ...options, redoSince, readOnly: true });
+    const sampleOrders = Math.min(options.sampleOrders ?? 20000, ordersToBackfill);
+    const sample = sampleOrders
+        ? await runWorkers(queryRunner, { ...options, redoSince, rollback: true, limit: sampleOrders })
+        : emptyResult();
+    return {
+        ordersToBackfill,
+        result,
+        sample: { orders: sample.orders, seconds: sample.seconds, workers: workerCount(t, options) },
+        estimatedSeconds: sample.orders ? (ordersToBackfill * sample.seconds) / sample.orders : 0,
+    };
+}
