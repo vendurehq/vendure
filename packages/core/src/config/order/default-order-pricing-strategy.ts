@@ -8,6 +8,7 @@ import type { ConfigService } from '../config.service';
 import { RequestContext } from '../../api/common/request-context';
 import { InternalServerError } from '../../common/error/errors';
 import { Injector } from '../../common/injector';
+import { readWithFrozenPriceInputs } from '../../common/order-pricing/frozen-price-reads';
 import { PricedAdjustment, SnapshotTaxLine } from '../../common/order-pricing/order-price-snapshot-types';
 import {
     OrderLinePricingInput,
@@ -31,6 +32,7 @@ import {
     OrderLinePriceResult,
     OrderPriceResult,
     OrderPricingInput,
+    OrderPricingProblem,
     OrderPricingStrategy,
     ShippingLinePriceResult,
     SurchargePriceResult,
@@ -88,6 +90,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         const { order, options } = input;
         const freezePromotions = options.freezePromotions === true;
         const orderLevelDiscounts: OrderLevelDiscount[] = [];
+        const problems: OrderPricingProblem[] = [];
         const deps: OrderPricingStepDeps = {
             ...this.stepDeps,
             onOrderLevelDiscount: (adjustmentSource, amount) =>
@@ -95,7 +98,9 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         };
 
         // Step 1: line prices
-        await this.priceLines(ctx, order, input.changedLineIds);
+        if (input.priceLines !== false) {
+            await this.priceLines(ctx, order, input.changedLineIds);
+        }
 
         // The tax target, resolved as OrderCalculator resolves it
         const { zone, countryCode } = await this.orderCalculator.determineTaxTarget(ctx, order);
@@ -108,7 +113,19 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         // Step 2: tax for promotions, from the rates
         const getTaxRate = this.orderCalculator.createTaxRateGetter(ctx, zone, countryCode);
         const { taxLineCalculationStrategy } = this.configService.taxOptions;
+        // A placed order keeps the rates it was paid with: only the lines that changed, and lines
+        // without a rate, are rated again, unless `recalculateTax` is set or the tax target
+        // changed. A cart takes the current rates on every line.
+        const keepPaidRates = !!order.orderPlacedAt && options.recalculateTax !== true && !taxTargetChanged;
         for (const line of order.lines) {
+            if (
+                keepPaidRates &&
+                line.taxLines?.length &&
+                !input.changedLineIds.some(id => idsAreEqual(id, line.id))
+            ) {
+                line.taxLines = withoutTaxAmounts(line.taxLines);
+                continue;
+            }
             const applicableTaxRate = await getTaxRate(line.taxCategoryId);
             const taxLines = await taxLineCalculationStrategy.calculate({
                 ctx,
@@ -141,7 +158,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         if (recalculateShipping) {
             await this.steps.applyShipping(deps, ctx, order);
         } else if (priceChosenOptions) {
-            await this.priceChosenShippingOptions(ctx, order);
+            problems.push(...(await this.priceChosenShippingOptions(ctx, order)));
         }
         if (freezePromotions) {
             this.steps.capShippingDiscounts(order);
@@ -178,6 +195,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
             promotions: order.promotions ?? [],
             status: 'final',
             orderLevelDiscounts,
+            ...(problems.length ? { problems } : {}),
         };
     }
 
@@ -231,22 +249,46 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
      * methods, as `OrderModifier` does for a modification that sets shipping methods but keeps
      * shipping. An ineligible method keeps its line: the caller rejects the modification.
      */
-    private async priceChosenShippingOptions(ctx: RequestContext, order: Order) {
+    private async priceChosenShippingOptions(
+        ctx: RequestContext,
+        order: Order,
+    ): Promise<OrderPricingProblem[]> {
+        const problems: OrderPricingProblem[] = [];
         const { findShippingOption, setShippingLineOption } =
             await import('../../service/helpers/shipping-calculator/shipping-calculator.js');
         for (const shippingLine of order.shippingLines ?? []) {
             if (!order.lines.some(line => idsAreEqual(line.shippingLineId, shippingLine.id))) {
                 continue;
             }
-            if (!shippingLine.shippingMethod || !(await shippingLine.shippingMethod.test(ctx, order))) {
+            // A shipping line with no ShippingMethod keeps its stored price
+            if (shippingLine.shippingMethodId == null) {
                 continue;
             }
-            const quotes = await shippingLine.shippingMethod.applyQuotes(ctx, order);
+            const shippingMethod = shippingLine.shippingMethod;
+            if (!shippingMethod) {
+                throw new InternalServerError(
+                    `ShippingLine ${String(shippingLine.id)} was priced without its ShippingMethod relation`,
+                );
+            }
+            if (!(await shippingMethod.test(ctx, order))) {
+                problems.push({
+                    shippingLineId: shippingLine.id,
+                    message: 'The chosen ShippingMethod is not eligible for the Order',
+                });
+                continue;
+            }
+            const quotes = await shippingMethod.applyQuotes(ctx, order);
             const result = findShippingOption(quotes, shippingLine.shippingOptionCode);
             if (result) {
-                setShippingLineOption(shippingLine, shippingLine.shippingMethod, result);
+                setShippingLineOption(shippingLine, shippingMethod, result);
+            } else {
+                problems.push({
+                    shippingLineId: shippingLine.id,
+                    message: 'The chosen shipping option is not offered for the Order',
+                });
             }
         }
+        return problems;
     }
 
     /**
@@ -275,10 +317,6 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
                     const v = orderLinePriceValues(part);
                     return { part, net: v.proratedLinePrice, gross: v.proratedLinePriceWithTax };
                 }),
-                ...(order.surcharges ?? []).map(part => {
-                    const v = surchargePriceValues(part);
-                    return { part, net: v.price, gross: v.priceWithTax };
-                }),
             ]);
             const shipping = totals(
                 (order.shippingLines ?? []).map(part => {
@@ -292,7 +330,8 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
             order.shippingWithTax = shipping.gross;
             return;
         }
-        const result = this.configService.taxOptions.orderTaxCalculationStrategy.calculateOrderTotals(order);
+        const strategy = this.configService.taxOptions.orderTaxCalculationStrategy;
+        const result = readWithFrozenPriceInputs(order, () => strategy.calculateOrderTotals(order));
         order.subTotal = result.subTotal;
         order.subTotalWithTax = result.subTotalWithTax;
         order.shipping = result.shipping;
@@ -675,8 +714,7 @@ export function priceSurchargeFromRates(
     }
     return {
         surchargeId: surcharge.id,
-        // P3 (OSS-1819) adds Surcharge.type; until then every surcharge is a plain surcharge.
-        type: 'surcharge',
+        type: surcharge.type ?? 'surcharge',
         description: surcharge.description,
         sku: surcharge.sku,
         price,

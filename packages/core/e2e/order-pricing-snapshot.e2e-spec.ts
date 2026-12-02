@@ -1,0 +1,238 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+import {
+    mergeConfig,
+    Order,
+    orderFixedDiscount,
+    OrderService,
+    RequestContext,
+    RequestContextService,
+    TransactionalConnection,
+} from '@vendure/core';
+import { createTestEnvironment } from '@vendure/testing';
+import path from 'path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { initialData } from '../../../e2e-common/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
+
+import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
+import { graphql } from './graphql/graphql-shop';
+import { createPromotionDocument } from './graphql/shared-definitions';
+import {
+    addItemToOrderDocument,
+    adjustItemQuantityDocument,
+    applyCouponCodeDocument,
+    setShippingAddressDocument,
+    setShippingMethodDocument,
+} from './graphql/shop-definitions';
+
+/**
+ * The stored price snapshot of an Order: pricing an unchanged cart again gives the same snapshot,
+ * and concurrent cart mutations leave a consistent snapshot.
+ */
+describe('Order pricing snapshot', () => {
+    const { server, adminClient, shopClient } = createTestEnvironment(
+        mergeConfig(testConfig(), {
+            paymentOptions: { paymentMethodHandlers: [testSuccessfulPaymentMethod] },
+        }),
+    );
+    let connection: TransactionalConnection;
+    let ctx: RequestContext;
+
+    beforeAll(async () => {
+        await server.init({
+            initialData: {
+                ...initialData,
+                paymentMethods: [
+                    {
+                        name: testSuccessfulPaymentMethod.code,
+                        handler: { code: testSuccessfulPaymentMethod.code, arguments: [] },
+                    },
+                ],
+            },
+            productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-full.csv'),
+            customerCount: 1,
+        });
+        await adminClient.asSuperAdmin();
+        connection = server.app.get(TransactionalConnection);
+        ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+        // 1.00 off: shared over 3 units it doesn't divide evenly.
+        await adminClient.query(createPromotionDocument, {
+            input: {
+                enabled: true,
+                couponCode: 'ONE_OFF',
+                conditions: [],
+                actions: [{ code: orderFixedDiscount.code, arguments: [{ name: 'discount', value: '100' }] }],
+                translations: [{ languageCode: 'en' as any, name: '1.00 off' }],
+            },
+        });
+    }, TEST_SETUP_TIMEOUT_MS);
+
+    afterAll(async () => {
+        await server.destroy();
+    });
+
+    async function loadOrder(id: string) {
+        return connection.rawConnection.getRepository(Order).findOneOrFail({
+            where: { id: id.replace('T_', '') },
+            relations: { lines: true, shippingLines: true, surcharges: true },
+        });
+    }
+
+    /** The stored snapshot of an Order, without timestamps. */
+    function snapshotOf(order: Order) {
+        const byId = (a: { id: any }, b: { id: any }) => Number(a.id) - Number(b.id);
+        const strip = ({ createdAt, updatedAt, pricingUpdatedAt, order: o, ...rest }: any) => rest;
+        return JSON.parse(
+            JSON.stringify({
+                ...strip(order),
+                lines: [...order.lines].sort(byId).map(strip),
+                shippingLines: [...order.shippingLines].sort(byId).map(strip),
+                surcharges: [...order.surcharges].sort(byId).map(strip),
+            }),
+        );
+    }
+
+    // OSS-1819
+    describe('stability', () => {
+        let cartId: string;
+
+        it('prices an unchanged cart six times to the same snapshot', async () => {
+            await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
+            await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 3 });
+            const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: 'T_5',
+                quantity: 2,
+            });
+            await shopClient.query(applyCouponCodeDocument, { couponCode: 'ONE_OFF' });
+            await shopClient.query(setShippingAddressDocument, {
+                input: { streetLine1: '12 the street', countryCode: 'US' },
+            });
+            await shopClient.query(setShippingMethodDocument, { id: ['T_1'] });
+            const orderId = (addItemToOrder as any).id as string;
+            cartId = orderId;
+            const orderService = server.app.get(OrderService);
+
+            const snapshots = [];
+            for (let i = 0; i < 6; i++) {
+                const order = (await orderService.findOne(ctx, orderId.replace('T_', ''), [
+                    'lines',
+                    'lines.productVariant',
+                    'lines.productVariant.taxCategory',
+                    'shippingLines',
+                    'surcharges',
+                    'promotions',
+                    'customer',
+                ]))!;
+                await orderService.applyPriceAdjustments(ctx, order);
+                snapshots.push(snapshotOf(await loadOrder(orderId)));
+            }
+            for (const snapshot of snapshots.slice(1)) {
+                expect(snapshot).toEqual(snapshots[0]);
+            }
+            expect(snapshots[0].pricingStatus).toBe('final');
+            expect(snapshots[0].lines[0].adjustments).toHaveLength(1);
+        });
+
+        it('leaves a consistent snapshot after two concurrent cart mutations', async () => {
+            // The cart of the previous test: T_1 x 3 and T_5 x 2, with the coupon and shipping.
+            const orderId = cartId;
+            const cart = await loadOrder(orderId);
+            const t1Line = cart.lines.find(l => l.quantity === 3)!;
+
+            await Promise.all([
+                shopClient.query(addItemToOrderDocument, { productVariantId: 'T_3', quantity: 2 }),
+                shopClient.query(adjustItemQuantityDocument, { orderLineId: `T_${t1Line.id}`, quantity: 4 }),
+            ]);
+
+            const stored = await loadOrder(orderId);
+            expect(stored.lines.map(l => l.quantity).sort()).toEqual([2, 2, 4]);
+            const sum = (values: number[]) => values.reduce((t, v) => t + v, 0);
+            expect(stored.subTotalWithTax).toBe(sum(stored.lines.map(l => l.proratedLinePriceWithTax)));
+            expect(stored.subTotal).toBe(sum(stored.lines.map(l => l.proratedLinePrice)));
+            expect(stored.totalWithTax).toBe(
+                stored.subTotalWithTax + stored.surchargeTotalWithTax + stored.shippingWithTax,
+            );
+            const discount = sum(
+                stored.lines.flatMap(l =>
+                    l.adjustments.filter(a => a.adjustmentSource.startsWith('PROMOTION')).map(a => a.amount),
+                ),
+            );
+            expect(discount).toBe(-100);
+
+            // A fresh pricing run of the stored intent gives the stored snapshot: no write changed
+            // a part without pricing.
+            const orderService = server.app.get(OrderService);
+            const order = (await orderService.findOne(ctx, orderId.replace('T_', ''), [
+                'lines',
+                'lines.productVariant',
+                'lines.productVariant.taxCategory',
+                'shippingLines',
+                'surcharges',
+                'promotions',
+                'customer',
+            ]))!;
+            await orderService.applyPriceAdjustments(ctx, order);
+            expect(snapshotOf(await loadOrder(orderId))).toEqual(snapshotOf(stored));
+        });
+    });
+    // OSS-1819
+    describe('Shop API', () => {
+        const activeOrderPricingDocument = graphql(`
+            query ActiveOrderPricing {
+                activeOrder {
+                    subTotalWithTax
+                    surchargeTotal
+                    surchargeTotalWithTax
+                    shippingWithTax
+                    totalWithTax
+                    pricingStatus
+                    charges {
+                        amount
+                    }
+                    taxSummary {
+                        code
+                        taxRate
+                    }
+                    lines {
+                        proratedLinePriceWithTax
+                        charges {
+                            adjustmentSource
+                            amount
+                            amountWithTax
+                        }
+                        discounts {
+                            adjustmentSource
+                            amount
+                            amountWithTax
+                        }
+                    }
+                    shippingLines {
+                        charges {
+                            amount
+                        }
+                    }
+                }
+            }
+        `);
+
+        it('exposes the stored totals, status and charges', async () => {
+            const { activeOrder } = await shopClient.query(activeOrderPricingDocument);
+            const order = activeOrder!;
+            expect(order.pricingStatus).toBe('FINAL');
+            expect(order.surchargeTotal).toBe(0);
+            expect(order.surchargeTotalWithTax).toBe(0);
+            expect(order.charges).toEqual([]);
+            expect(order.lines.every(line => line.charges.length === 0)).toBe(true);
+            expect(order.shippingLines[0].charges).toEqual([]);
+            expect(order.taxSummary.every(row => row.code === null)).toBe(true);
+            const discount = order.lines.flatMap(line => line.discounts).reduce((t, d) => t + d.amount, 0);
+            expect(discount).toBe(-100);
+            const linesTotal = order.lines.reduce((t, line) => t + line.proratedLinePriceWithTax, 0);
+            expect(order.subTotalWithTax).toBe(linesTotal);
+            expect(order.totalWithTax).toBe(
+                order.subTotalWithTax + order.surchargeTotalWithTax + order.shippingWithTax,
+            );
+        });
+    });
+});

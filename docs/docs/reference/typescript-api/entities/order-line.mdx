@@ -2,7 +2,7 @@
 title: "OrderLine"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/order-line/order-line.entity.ts" sourceLine="47" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/order-line/order-line.entity.ts" sourceLine="39" packageName="@vendure/core" />
 
 A single line on an [Order](/reference/typescript-api/entities/order#order) which contains information about the [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant) and
 quantity ordered, as well as the price and tax information.
@@ -63,26 +63,45 @@ class OrderLine extends VendureEntity implements HasCustomFields {
     allocations: Allocation[];
     @Column(type => CustomOrderLineFields)
     customFields: CustomOrderLineFields;
-    unitPrice: number
-    unitPriceWithTax: number
-    unitPriceChangeSinceAdded: number
-    unitPriceWithTaxChangeSinceAdded: number
-    discountedUnitPrice: number
-    discountedUnitPriceWithTax: number
-    proratedUnitPrice: number
-    proratedUnitPriceWithTax: number
+    @Column('simple-json')
+    charges: PricedCharge[];
+    @Column({ type: 'varchar', nullable: true })
+    pricingKey: string | null;
+    @Money({ default: 0 })
+    unitPrice: number;
+    @Money({ default: 0 })
+    unitPriceWithTax: number;
+    @Money({ default: 0 })
+    unitPriceChangeSinceAdded: number;
+    @Money({ default: 0 })
+    unitPriceWithTaxChangeSinceAdded: number;
+    @Money({ default: 0 })
+    discountedUnitPrice: number;
+    @Money({ default: 0 })
+    discountedUnitPriceWithTax: number;
+    @Money({ default: 0 })
+    proratedUnitPrice: number;
+    @Money({ default: 0 })
+    proratedUnitPriceWithTax: number;
+    @Money({ default: 0 })
+    linePrice: number;
+    @Money({ default: 0 })
+    linePriceWithTax: number;
+    @Money({ default: 0 })
+    discountedLinePrice: number;
+    @Money({ default: 0 })
+    discountedLinePriceWithTax: number;
+    @Money({ default: 0 })
+    proratedLinePrice: number;
+    @Money({ default: 0 })
+    proratedLinePriceWithTax: number;
     unitTax: number
     proratedUnitTax: number
     taxRate: number
-    linePrice: number
-    linePriceWithTax: number
-    discountedLinePrice: number
-    discountedLinePriceWithTax: number
-    discounts: Discount[]
     lineTax: number
-    proratedLinePrice: number
-    proratedLinePriceWithTax: number
     proratedLineTax: number
+    discounts: Discount[]
+    setEmptyCharges() => ;
     addAdjustment(adjustment: Adjustment) => ;
     setQuantityRescalingAdjustments(newQuantity: number) => ;
     clearAdjustments(type?: AdjustmentType) => ;
@@ -212,6 +231,18 @@ Whether the listPrice includes tax, which depends on the settings of the current
 <MemberInfo kind="property" type={`CustomOrderLineFields`}   />
 
 
+### charges
+
+<MemberInfo kind="property" type={`PricedCharge[]`}  since="4.0.0"  />
+
+Positive amounts on the line that are not part of its price, such as a deposit. They are
+included in `proratedLinePrice`.
+### pricingKey
+
+<MemberInfo kind="property" type={`string | null`}  since="4.0.0"  />
+
+Identifies a line that the [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy) owns, such as a free gift. It is
+unique within the Order. `null` for a line that the customer added.
 ### unitPrice
 
 <MemberInfo kind="property" type={`number`}   />
@@ -246,7 +277,7 @@ about the internal handling of distributed Order-level discounts.
 
 <MemberInfo kind="property" type={`number`}   />
 
-The price of a single unit including discounts and tax
+The price of a single unit including discounts and tax.
 ### proratedUnitPrice
 
 <MemberInfo kind="property" type={`number`}   />
@@ -259,6 +290,39 @@ and refund calculations.
 <MemberInfo kind="property" type={`number`}   />
 
 The `proratedUnitPrice` including tax.
+### linePrice
+
+<MemberInfo kind="property" type={`number`}   />
+
+The total price of the line excluding tax and discounts.
+### linePriceWithTax
+
+<MemberInfo kind="property" type={`number`}   />
+
+The total price of the line including tax but excluding discounts.
+### discountedLinePrice
+
+<MemberInfo kind="property" type={`number`}   />
+
+The price of the line including item discounts, excluding tax: `linePrice` plus the
+`PROMOTION` adjustments.
+### discountedLinePriceWithTax
+
+<MemberInfo kind="property" type={`number`}   />
+
+The price of the line including item discounts and tax.
+### proratedLinePrice
+
+<MemberInfo kind="property" type={`number`}   />
+
+The actual line price, taking into account item discounts, the line's share of Order-level
+discounts and its charges. This value is the true economic value of the OrderLine, and is
+used in tax and refund calculations.
+### proratedLinePriceWithTax
+
+<MemberInfo kind="property" type={`number`}   />
+
+The `proratedLinePrice` including tax.
 ### unitTax
 
 <MemberInfo kind="property" type={`number`}   />
@@ -274,51 +338,26 @@ The `proratedUnitPrice` including tax.
 <MemberInfo kind="property" type={`number`}   />
 
 
-### linePrice
-
-<MemberInfo kind="property" type={`number`}   />
-
-The total price of the line excluding tax and discounts.
-### linePriceWithTax
-
-<MemberInfo kind="property" type={`number`}   />
-
-The total price of the line including tax but excluding discounts.
-### discountedLinePrice
-
-<MemberInfo kind="property" type={`number`}   />
-
-The price of the line including discounts, excluding tax.
-### discountedLinePriceWithTax
-
-<MemberInfo kind="property" type={`number`}   />
-
-The price of the line including discounts and tax.
-### discounts
-
-<MemberInfo kind="property" type={`Discount[]`}   />
-
-
 ### lineTax
 
 <MemberInfo kind="property" type={`number`}   />
 
-The total tax on this line.
-### proratedLinePrice
-
-<MemberInfo kind="property" type={`number`}   />
-
-The actual line price, taking into account both item discounts _and_ prorated (proportionally-distributed)
-Order-level discounts. This value is the true economic value of the OrderLine, and is used in tax
-and refund calculations.
-### proratedLinePriceWithTax
-
-<MemberInfo kind="property" type={`number`}   />
-
-The `proratedLinePrice` including tax.
+The total tax on this line, before Order-level discounts.
 ### proratedLineTax
 
 <MemberInfo kind="property" type={`number`}   />
+
+
+### discounts
+
+<MemberInfo kind="property" type={`Discount[]`}   />
+
+The adjustments of the line grouped by their source, adding up the stored amounts. Empty when
+the quantity is 0: a fully cancelled line keeps its adjustments as a record, but has no units
+left to discount.
+### setEmptyCharges
+
+<MemberInfo kind="method" type={`() => `}   />
 
 
 ### addAdjustment
@@ -330,15 +369,13 @@ The `proratedLinePrice` including tax.
 
 <MemberInfo kind="method" type={`(newQuantity: number) => `}   />
 
-Sets this line's quantity to `newQuantity`, rescaling its `PROMOTION`-type adjustments to
-match. Used where a quantity reduction bypasses `OrderCalculator` recalculation (see
-`OrderModifier.cancelOrderByOrderLines()`), to preserve the invariant that `PROMOTION`
-amounts are stored scaled to the current quantity. Absolute tax amounts from a
-TaxLineCalculationStrategy are rescaled to the new quantity in the same way.
+Sets this line's quantity to `newQuantity`, rescaling its adjustments (the net `amount` and
+the gross `amountWithTax`) to match: each stored adjustment is a total for the current
+quantity. Used where units are cancelled (see `OrderModifier.cancelOrderByOrderLines()`),
+before the Order is priced again with its promotions frozen.
 
-A `newQuantity` of 0 sets the quantity but leaves the adjustments untouched: the getters
-short-circuit on an empty line either way, so scaling them to zero would only erase the
-record of the discount that had applied, which plugins and accounting exports read back.
+A `newQuantity` of 0 sets the quantity but leaves the adjustments untouched, so that the
+record of the discount that had applied is kept for plugins and accounting exports.
 ### clearAdjustments
 
 <MemberInfo kind="method" type={`(type?: AdjustmentType) => `}   />

@@ -288,7 +288,7 @@ describe('Multiple shipping orders', () => {
         });
         orderResultGuard.assertSuccess(one);
 
-        expect(one.shippingLines.map(l => l.shippingMethod.code)).toEqual(['greater-than-100']);
+        expect(one.shippingLines.map(l => l.shippingMethod?.code)).toEqual(['greater-than-100']);
         expect(one.shippingWithTax).toBe(2000);
         const order = await getInternalOrder(one.id);
         expect(order.shippingLines.length).toBe(1);

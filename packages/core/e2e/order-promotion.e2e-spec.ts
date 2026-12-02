@@ -45,7 +45,7 @@ import { InMemoryCacheStrategy } from '../src/config/system/in-memory-cache-stra
 import { TestMoneyStrategy } from './fixtures/test-money-strategy';
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import { channelFragment, promotionFragment } from './graphql/fragments-admin';
-import { FragmentOf, ResultOf, VariablesOf } from './graphql/graphql-admin';
+import { graphql as adminGraphql, FragmentOf, ResultOf, VariablesOf } from './graphql/graphql-admin';
 import {
     assignProductToChannelDocument,
     assignPromotionsToChannelDocument,
@@ -1821,6 +1821,11 @@ describe('Promotions applied to Orders', () => {
                 });
                 orderResultGuard.assertSuccess(cancelOrder);
                 expect(cancelOrder.state).toBe('Cancelled');
+                // Review of #6151, H1: the cancellation keeps the order's promotions
+                const { order: cancelled } = await adminClient.query(orderPromotionsDocument, {
+                    id: orderId,
+                });
+                expect(cancelled?.promotions.map(p => p.id)).toEqual([promoWithUsageLimit.id]);
 
                 await logInAsRegisteredCustomer();
                 await createNewActiveOrder();
@@ -1991,6 +1996,11 @@ describe('Promotions applied to Orders', () => {
                 });
                 orderResultGuard.assertSuccess(cancelOrder);
                 expect(cancelOrder.state).toBe('Cancelled');
+                // Review of #6151, H1: the cancellation keeps the order's promotions
+                const { order: cancelled } = await adminClient.query(orderPromotionsDocument, {
+                    id: orderId,
+                });
+                expect(cancelled?.promotions.map(p => p.id)).toEqual([promoWithUsageLimit.id]);
 
                 await logInAsRegisteredCustomer();
                 await createNewActiveOrder();
@@ -2968,3 +2978,14 @@ describe('Promotions applied to Orders', () => {
         await adminClient.query(deletePromotionDocument, { id: promotionId });
     }
 });
+
+const orderPromotionsDocument = adminGraphql(`
+    query OrderPromotions($id: ID!) {
+        order(id: $id) {
+            id
+            promotions {
+                id
+            }
+        }
+    }
+`);

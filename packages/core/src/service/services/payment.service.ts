@@ -747,11 +747,13 @@ export class PaymentService {
             where: { id: In(inputs.map(input => input.orderLineId)) },
             relations: { cancellationLines: true },
         });
-        // Lines with a quote or absolute tax amounts are refunded from their recorded values.
-        const quotedIds = lines.filter(line => line.getRefundPriceParts().length > 0).map(line => line.id);
-        const previousRefunds = quotedIds.length
+        // Lines are refunded from their stored prices, less what earlier refunds already returned.
+        const refundableIds = lines
+            .filter(line => line.getRefundPriceParts().length > 0)
+            .map(line => line.id);
+        const previousRefunds = refundableIds.length
             ? await this.connection.getRepository(ctx, RefundLine).find({
-                  where: { orderLineId: In(quotedIds), refund: { state: Not('Failed') } },
+                  where: { orderLineId: In(refundableIds), refund: { state: Not('Failed') } },
               })
             : [];
         let total = 0;

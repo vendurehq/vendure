@@ -2,7 +2,7 @@
 title: "Order"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/order/order.entity.ts" sourceLine="49" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/order/order.entity.ts" sourceLine="50" packageName="@vendure/core" />
 
 An Order is created whenever a [Customer](/reference/typescript-api/entities/customer#customer) adds an item to the cart. It contains all the
 information required to fulfill an order: which [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant)s in what quantities;
@@ -84,10 +84,25 @@ class Order extends VendureEntity implements ChannelAware, HasCustomFields {
     @Money({ default: 0 })
     shippingWithTax: number;
     discounts: Discount[]
-    total: number
-    totalWithTax: number
+    charges: PricedCharge[]
+    @Money({ default: 0 })
+    surchargeTotal: number;
+    @Money({ default: 0 })
+    surchargeTotalWithTax: number;
+    @Money({ default: 0 })
+    total: number;
+    @Money({ default: 0 })
+    totalWithTax: number;
+    @Column({ type: 'varchar', default: 'final' })
+    pricingStatus: OrderPricingStatus;
+    @Column('simple-json', { nullable: true })
+    pricingMeta: Record<string, any> | null;
+    @Column('simple-json', { nullable: true })
+    pricingProblems: OrderPricingProblem[] | null;
+    @Column('simple-json')
+    taxSummary: OrderTaxSummary[];
     totalQuantity: number
-    taxSummary: OrderTaxSummary[]
+    setEmptyTaxSummary() => ;
 }
 ```
 * Extends: [`VendureEntity`](/reference/typescript-api/entities/vendure-entity#vendureentity)
@@ -266,7 +281,8 @@ until the first calculation, so an Order placed before it existed keeps its taxe
 The subTotal is the total of all OrderLines in the Order. This figure also includes any Order-level
 discounts which have been prorated (proportionally distributed) amongst the OrderItems.
 To get a total of all OrderLines which does not account for prorated discounts, use the
-sum of [OrderLine](/reference/typescript-api/entities/order-line#orderline)'s `discountedLinePrice` values.
+sum of [OrderLine](/reference/typescript-api/entities/order-line#orderline)'s `discountedLinePrice` values. Surcharges are not included: they
+are in `surchargeTotal`.
 ### subTotalWithTax
 
 <MemberInfo kind="property" type={`number`}   />
@@ -292,26 +308,63 @@ The total of all the `shippingLines`.
 <MemberInfo kind="property" type={`Discount[]`}   />
 
 
+### charges
+
+<MemberInfo kind="property" type={`PricedCharge[]`}  since="4.0.0"  />
+
+The charges of the lines and shipping lines.
+### surchargeTotal
+
+<MemberInfo kind="property" type={`number`}  since="4.0.0"  />
+
+The total of all the `surcharges`, excluding tax.
+### surchargeTotalWithTax
+
+<MemberInfo kind="property" type={`number`}  since="4.0.0"  />
+
+The total of all the `surcharges`, including tax.
 ### total
 
 <MemberInfo kind="property" type={`number`}   />
 
-Equal to `subTotal` plus `shipping`
+Equal to `subTotal` plus `surchargeTotal` plus `shipping`.
 ### totalWithTax
 
 <MemberInfo kind="property" type={`number`}   />
 
-The final payable amount. Equal to `subTotalWithTax` plus `shippingWithTax`.
+The final payable amount. Equal to `subTotalWithTax` plus `surchargeTotalWithTax` plus
+`shippingWithTax`.
+### pricingStatus
+
+<MemberInfo kind="property" type={`OrderPricingStatus`}  since="4.0.0"  />
+
+`final` when the prices are settled, `estimate` when the [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy) could
+only estimate them, for example while an external price service is unavailable.
+### pricingMeta
+
+<MemberInfo kind="property" type={`Record<string, any> | null`}  since="4.0.0"  />
+
+Data that the [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy) stores with the prices. Vendure does not read it.
+### pricingProblems
+
+<MemberInfo kind="property" type={`OrderPricingProblem[] | null`}  since="4.0.0"  />
+
+The problems that the [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy) reported in the last pricing run, if any.
+### taxSummary
+
+<MemberInfo kind="property" type={`OrderTaxSummary[]`}   />
+
+A summary of the taxes of this Order, stored with its prices.
 ### totalQuantity
 
 <MemberInfo kind="property" type={`number`}   />
 
 
-### taxSummary
+### setEmptyTaxSummary
 
-<MemberInfo kind="property" type={`OrderTaxSummary[]`}   />
+<MemberInfo kind="method" type={`() => `}   />
 
-A summary of the taxes being applied to this Order.
+
 
 
 </div>

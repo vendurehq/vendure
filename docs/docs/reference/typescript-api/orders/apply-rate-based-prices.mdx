@@ -1,0 +1,31 @@
+---
+title: "ApplyRateBasedPrices"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/common/order-pricing/price-arithmetic.ts" sourceLine="391" packageName="@vendure/core" since="4.0.0" />
+
+Writes rate-based prices into the stored price fields of an in-memory Order that was built from
+inputs and never priced: the line, shipping line and surcharge prices, and the order totals. It
+is for mock and test orders, such as email previews. A real Order is priced by the
+[OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy). The adjustments are read in the basis of `listPrice`, and the tax
+lines and the tax summary are left as they are.
+
+*Example*
+
+```ts
+const order = applyRateBasedPrices(new Order({ lines: [...], shippingLines: [...] }));
+```
+
+```ts title="Signature"
+function applyRateBasedPrices<T extends {
+        lines?: OrderLinePricingInput[];
+        shippingLines?: ShippingLinePricingInput[];
+        surcharges?: SurchargePricingInput[];
+    }>(order: T): T
+```
+Parameters
+
+### order
+
+<MemberInfo kind="parameter" type={`T`} />
+

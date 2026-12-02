@@ -122,6 +122,12 @@
                 <td>{{ formatMoney priceWithTax ../order.currencyCode 'en' }}</td>
             </tr>
             {{/each}}
+            {{#each order.surcharges }}
+            <tr class="order-row">
+                <td colspan="3">{{ description }}:</td>
+                <td>{{ formatMoney priceWithTax ../order.currencyCode 'en' }}</td>
+            </tr>
+            {{/each}}
             <tr class="order-row total-row">
                 <td colspan="3">Total:</td>
                 <td>{{ formatMoney order.totalWithTax order.currencyCode 'en' }}</td>

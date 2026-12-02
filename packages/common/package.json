@@ -12,8 +12,7 @@
         "watch": "tsc -p ./tsconfig.build.json -w",
         "build": "rimraf lib && tsc -p ./tsconfig.build.json",
         "lint": "eslint --fix .",
-        "test": "vitest --run",
-        "generate-platform-promotion-snapshot": "bun scripts/generate-platform-promotion-snapshot.ts"
+        "test": "vitest --run"
     },
     "homepage": "https://www.vendure.io",
     "funding": "https://github.com/sponsors/michaelbromley",

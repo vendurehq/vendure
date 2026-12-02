@@ -171,7 +171,7 @@ describe('Multi-vendor orders', () => {
         });
 
         orderResultGuard.assertSuccess(setOrderShippingMethod);
-        expect(setOrderShippingMethod.shippingLines.map(l => l.shippingMethod.code).sort()).toEqual([
+        expect(setOrderShippingMethod.shippingLines.map(l => l.shippingMethod?.code).sort()).toEqual([
             'alices-wares-shipping',
             'bobs-parts-shipping',
         ]);
@@ -220,7 +220,7 @@ describe('Multi-vendor orders', () => {
 
         expect(order?.sellerOrders?.[0]?.shippingLines.length).toBe(1);
         expect(order?.sellerOrders?.[1]?.shippingLines.length).toBe(1);
-        expect(order?.sellerOrders?.[0]?.shippingLines[0].shippingMethod.code).toBe('bobs-parts-shipping');
-        expect(order?.sellerOrders?.[1]?.shippingLines[0].shippingMethod.code).toBe('alices-wares-shipping');
+        expect(order?.sellerOrders?.[0]?.shippingLines[0].shippingMethod?.code).toBe('bobs-parts-shipping');
+        expect(order?.sellerOrders?.[1]?.shippingLines[0].shippingMethod?.code).toBe('alices-wares-shipping');
     });
 });

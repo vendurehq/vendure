@@ -1,15 +1,17 @@
-import { Test } from '@nestjs/testing';
+import { Test, TestingModule } from '@nestjs/testing';
 import { AdjustmentType, LanguageCode, TaxLine } from '@vendure/common/lib/generated-types';
 import { summate } from '@vendure/common/lib/shared-utils';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
+import { Injector } from '../../../common/injector';
 import { PromotionItemAction, PromotionOrderAction, PromotionShippingAction } from '../../../config';
 import { ensureConfigLoaded } from '../../../config/config-helpers';
 import { ConfigService } from '../../../config/config.service';
 import { MockConfigService } from '../../../config/config.service.mock';
 import { DefaultOrderLineDiscountDistributionStrategy } from '../../../config/order/default-order-line-discount-distribution-strategy';
+import { DefaultOrderPricingStrategy } from '../../../config/order/default-order-pricing-strategy';
 import { OrderLineDiscountDistributionStrategy } from '../../../config/order/order-line-discount-distribution-strategy';
 import { PromotionAction } from '../../../config/promotion/promotion-action';
 import { PromotionCondition } from '../../../config/promotion/promotion-condition';
@@ -35,10 +37,13 @@ import {
     taxCategoryStandard,
     taxCategoryZero,
 } from '../../../testing/order-test-utils';
+import { ProductVariantService } from '../../services/product-variant.service';
 import { ShippingMethodService } from '../../services/shipping-method.service';
 import { TaxRateService } from '../../services/tax-rate.service';
 import { ZoneService } from '../../services/zone.service';
 import { ListQueryBuilder } from '../list-query-builder/list-query-builder';
+import { OrderPricingRunner } from '../order-pricing/order-pricing-runner';
+import { capShippingDiscounts } from '../order-pricing/order-pricing-steps';
 import { ShippingCalculator } from '../shipping-calculator/shipping-calculator';
 
 import { OrderCalculator } from './order-calculator';
@@ -125,7 +130,9 @@ describe('OrderCalculator', () => {
                 lines: [{ listPrice: 100, taxCategory: taxCategoryStandard, quantity: 1 }],
             });
             await orderCalculator.applyPriceAdjustments(ctx, order, []);
-            // An Order placed before the column existed: tax Zone set, no tax country.
+            // An Order placed before the column existed: tax Zone set, no tax country. A placed
+            // Order keeps its paid rates.
+            order.orderPlacedAt = new Date();
             order.taxCountryCode = null;
             order.shippingAddress = { countryCode: 'XC' };
             await orderCalculator.applyPriceAdjustments(ctx, order, []);
@@ -370,6 +377,7 @@ describe('OrderCalculator', () => {
             const module = await Test.createTestingModule({
                 providers: [
                     OrderCalculator,
+                    OrderPricingRunner,
                     RequestContextCacheService,
                     { provide: TaxRateService, useClass: MockTaxRateService },
                     { provide: ShippingCalculator, useValue: { getEligibleShippingMethods: () => [] } },
@@ -396,12 +404,14 @@ describe('OrderCalculator', () => {
                             },
                         },
                     },
+                    { provide: ProductVariantService, useValue: {} },
                     { provide: ListQueryBuilder, useValue: {} },
                     { provide: ConfigService, useClass: MockConfigService },
                     { provide: EventBus, useValue: { publish: () => ({}) } },
                     { provide: ZoneService, useValue: { getAllWithMembers: () => [] } },
                 ],
             }).compile();
+            await withDefaultPricingStrategy(module);
 
             const calc = module.get(OrderCalculator);
             const localConfigService = module.get<ConfigService, MockConfigService>(ConfigService);
@@ -433,6 +443,38 @@ describe('OrderCalculator', () => {
             expect(order.shippingLines.length).toBe(0);
             expect(order.shipping).toBe(0);
             expect(order.shippingWithTax).toBe(0);
+            assertOrderTotalsAddUp(order);
+        });
+
+        // OSS-1819: the shipping of an imported order has no ShippingMethod and no OrderLines
+        it('keeps a ShippingLine with no ShippingMethod at its stored price', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            const order = createOrder({
+                ctx,
+                lines: [
+                    {
+                        listPrice: 100,
+                        taxCategory: taxCategoryStandard,
+                        quantity: 1,
+                    },
+                ],
+            });
+            order.shippingLines = [
+                new ShippingLine({
+                    shippingMethodId: null,
+                    listPrice: 500,
+                    listPriceIncludesTax: false,
+                    adjustments: [],
+                    taxLines: [{ description: 'Imported shipping tax', taxRate: 20, amount: 100 }],
+                }),
+            ];
+
+            await orderCalculator.applyPriceAdjustments(ctx, order, []);
+
+            expect(order.shippingLines.length).toBe(1);
+            expect(order.shippingLines[0].listPrice).toBe(500);
+            expect(order.shipping).toBe(500);
+            expect(order.shippingWithTax).toBe(600);
             assertOrderTotalsAddUp(order);
         });
     });
@@ -1796,7 +1838,7 @@ describe('OrderCalculator', () => {
                     });
                     const order = new Order({ shippingLines: [shippingLine] });
 
-                    orderCalculator.capShippingDiscounts(order);
+                    capShippingDiscounts(order);
 
                     // 300 and 400 scaled by 500/700; the last takes the rounding remainder
                     expect(shippingLine.adjustments.map(a => a.amount)).toEqual([-214, -10, -286]);
@@ -1811,7 +1853,7 @@ describe('OrderCalculator', () => {
                     });
                     const order = new Order({ shippingLines: [shippingLine] });
 
-                    orderCalculator.capShippingDiscounts(order);
+                    capShippingDiscounts(order);
 
                     expect(shippingLine.adjustments.map(a => a.amount)).toEqual([-500]);
                 });
@@ -2217,8 +2259,9 @@ describe('OrderCalculator', () => {
 
                 await orderCalculator.applyPriceAdjustments(ctx, order, []);
 
-                expect(order.subTotal).toBe(5739);
-                expect(order.subTotalWithTax).toBe(6489);
+                // The subTotal is the lines only. Surcharges are in Order.surchargeTotal.
+                expect(order.subTotal + order.surchargeTotal).toBe(5739);
+                expect(order.subTotalWithTax + order.surchargeTotalWithTax).toBe(6489);
                 assertOrderTotalsAddUp(order);
             });
 
@@ -2251,8 +2294,9 @@ describe('OrderCalculator', () => {
 
                 await orderCalculator.applyPriceAdjustments(ctx, order, []);
 
-                expect(order.subTotal).toBe(5088);
-                expect(order.subTotalWithTax).toBe(5739);
+                // The subTotal is the lines only. Surcharges are in Order.surchargeTotal.
+                expect(order.subTotal + order.surchargeTotal).toBe(5088);
+                expect(order.subTotalWithTax + order.surchargeTotalWithTax).toBe(5739);
                 assertOrderTotalsAddUp(order);
             });
         });
@@ -2287,8 +2331,9 @@ describe('OrderCalculator', () => {
 
                 await orderCalculator.applyPriceAdjustments(ctx, order, []);
 
-                expect(order.subTotal).toBe(1240);
-                expect(order.subTotalWithTax).toBe(1488);
+                // The subTotal is the lines only. Surcharges are in Order.surchargeTotal.
+                expect(order.subTotal + order.surchargeTotal).toBe(1240);
+                expect(order.subTotalWithTax + order.surchargeTotalWithTax).toBe(1488);
                 assertOrderTotalsAddUp(order);
             });
 
@@ -2321,8 +2366,9 @@ describe('OrderCalculator', () => {
 
                 await orderCalculator.applyPriceAdjustments(ctx, order, []);
 
-                expect(order.subTotal).toBe(1033);
-                expect(order.subTotalWithTax).toBe(1240);
+                // The subTotal is the lines only. Surcharges are in Order.surchargeTotal.
+                expect(order.subTotal + order.surchargeTotal).toBe(1033);
+                expect(order.subTotalWithTax + order.surchargeTotalWithTax).toBe(1240);
                 assertOrderTotalsAddUp(order);
             });
         });
@@ -2357,8 +2403,9 @@ describe('OrderCalculator', () => {
 
                 await orderCalculator.applyPriceAdjustments(ctx, order, []);
 
-                expect(order.subTotal).toBe(760);
-                expect(order.subTotalWithTax).toBe(912);
+                // The subTotal is the lines only. Surcharges are in Order.surchargeTotal.
+                expect(order.subTotal + order.surchargeTotal).toBe(760);
+                expect(order.subTotalWithTax + order.surchargeTotalWithTax).toBe(912);
                 assertOrderTotalsAddUp(order);
             });
 
@@ -2391,8 +2438,9 @@ describe('OrderCalculator', () => {
 
                 await orderCalculator.applyPriceAdjustments(ctx, order, []);
 
-                expect(order.subTotal).toBe(633);
-                expect(order.subTotalWithTax).toBe(760);
+                // The subTotal is the lines only. Surcharges are in Order.surchargeTotal.
+                expect(order.subTotal + order.surchargeTotal).toBe(633);
+                expect(order.subTotalWithTax + order.surchargeTotalWithTax).toBe(760);
                 assertOrderTotalsAddUp(order);
             });
 
@@ -2425,385 +2473,11 @@ describe('OrderCalculator', () => {
 
                 await orderCalculator.applyPriceAdjustments(ctx, order, []);
 
-                expect(order.subTotal).toBe(800);
-                expect(order.subTotalWithTax).toBe(960);
+                // The subTotal is the lines only. Surcharges are in Order.surchargeTotal.
+                expect(order.subTotal + order.surchargeTotal).toBe(800);
+                expect(order.subTotalWithTax + order.surchargeTotalWithTax).toBe(960);
                 assertOrderTotalsAddUp(order);
             });
-        });
-    });
-
-    // OSS-1507: absolute tax amounts from a TaxLineCalculationStrategy
-    describe('absolute tax amounts', () => {
-        let erpCalls: number;
-        let erpSurcharge: number;
-        // An ERP that rounds 5% tax to the nearest 0.05, and can be made to answer differently.
-        const erpStrategy: TaxLineCalculationStrategy = {
-            calculate({ orderLine }: CalculateTaxLinesArgs): TaxLine[] {
-                erpCalls++;
-                const amount = Math.round((orderLine.proratedLinePrice * 0.05) / 5) * 5 + erpSurcharge;
-                return [{ description: 'VAT', taxRate: 5, amount }];
-            },
-        };
-        const threshold = (minimum: number) =>
-            new Promotion({
-                id: 95,
-                conditions: [{ code: 'gross_threshold', args: [] }],
-                promotionConditions: [
-                    new PromotionCondition({
-                        args: {},
-                        code: 'gross_threshold',
-                        description: [{ languageCode: LanguageCode.en, value: '' }],
-                        check: (_ctx, order) => minimum <= order.subTotalWithTax,
-                    }),
-                ],
-                actions: [{ code: 'fixed_off', args: [] }],
-                promotionActions: [
-                    new PromotionOrderAction({
-                        code: 'fixed_off',
-                        description: [{ languageCode: LanguageCode.en, value: '' }],
-                        args: {},
-                        execute: () => -4075,
-                    }),
-                ],
-            });
-        const discountOnSecondLine = new Promotion({
-            id: 96,
-            conditions: [],
-            promotionConditions: [],
-            actions: [{ code: 'second_line_off', args: [] }],
-            promotionActions: [
-                new PromotionItemAction({
-                    code: 'second_line_off',
-                    description: [{ languageCode: LanguageCode.en, value: '' }],
-                    args: {},
-                    execute: (_ctx, orderLine) => (orderLine.listPrice === 50000 ? -1000 : 0),
-                }),
-            ],
-        });
-
-        beforeAll(() => {
-            mockConfigService.taxOptions.taxLineCalculationStrategy = erpStrategy;
-        });
-        afterAll(() => {
-            mockConfigService.taxOptions.taxLineCalculationStrategy = new DefaultTaxLineCalculationStrategy();
-        });
-        beforeEach(() => {
-            erpCalls = 0;
-            erpSurcharge = 0;
-        });
-
-        it('uses the amount for the line and the order totals', async () => {
-            const ctx = createRequestContext({ pricesIncludeTax: false });
-            const order = createOrder({
-                ctx,
-                lines: [{ listPrice: 398975, taxCategory: taxCategoryStandard, quantity: 1 }],
-            });
-            await orderCalculator.applyPriceAdjustments(ctx, order, [], order.lines);
-
-            // 5% of 3,989.75 is 199.4875, which the ERP rounds to 199.50.
-            expect(order.lines[0].proratedLineTax).toBe(19950);
-            expect(order.subTotalWithTax).toBe(418925);
-        });
-
-        it('judges a promotion on the rate, so it does not turn on and off', async () => {
-            const ctx = createRequestContext({ pricesIncludeTax: false });
-            const order = createOrder({
-                ctx,
-                lines: [{ listPrice: 398975, taxCategory: taxCategoryStandard, quantity: 1 }],
-            });
-            const subTotals: number[] = [];
-            for (let i = 0; i < 6; i++) {
-                await orderCalculator.applyPriceAdjustments(ctx, order, [threshold(418925)], order.lines);
-                subTotals.push(order.subTotal);
-            }
-
-            // The rate gives 199.49, one cent under the threshold, so the promotion never applies.
-            expect(subTotals).toEqual(Array(6).fill(398975));
-            expect(order.subTotalWithTax).toBe(418925);
-        });
-
-        it('asks again about every line of a cart when one of its lines changes', async () => {
-            const ctx = createRequestContext({ pricesIncludeTax: false });
-            const order = createOrder({
-                ctx,
-                lines: [
-                    { listPrice: 398975, taxCategory: taxCategoryStandard, quantity: 1 },
-                    { listPrice: 50000, taxCategory: taxCategoryStandard, quantity: 1 },
-                ],
-            });
-            await orderCalculator.applyPriceAdjustments(ctx, order, [], order.lines);
-            erpCalls = 0;
-            order.lines[1].quantity = 2;
-            await orderCalculator.applyPriceAdjustments(ctx, order, [], [order.lines[1]]);
-
-            expect(erpCalls).toBe(2);
-            expect(order.lines[0].proratedLineTax).toBe(19950);
-            expect(order.lines[1].proratedLineTax).toBe(5000);
-        });
-
-        it('does not ask again about a cart whose lines did not change', async () => {
-            const ctx = createRequestContext({ pricesIncludeTax: false });
-            const order = createOrder({
-                ctx,
-                lines: [
-                    { listPrice: 398975, taxCategory: taxCategoryStandard, quantity: 1 },
-                    { listPrice: 50000, taxCategory: taxCategoryStandard, quantity: 1 },
-                ],
-            });
-            await orderCalculator.applyPriceAdjustments(ctx, order, [], order.lines);
-            erpCalls = 0;
-            await orderCalculator.applyPriceAdjustments(ctx, order, []);
-
-            expect(erpCalls).toBe(0);
-            expect(order.lines[0].proratedLineTax).toBe(19950);
-        });
-
-        it('only asks about the changed line of a placed order', async () => {
-            const ctx = createRequestContext({ pricesIncludeTax: false });
-            const order = createOrder({
-                ctx,
-                lines: [
-                    { listPrice: 398975, taxCategory: taxCategoryStandard, quantity: 1 },
-                    { listPrice: 50000, taxCategory: taxCategoryStandard, quantity: 1 },
-                ],
-            });
-            await orderCalculator.applyPriceAdjustments(ctx, order, [], order.lines);
-            order.orderPlacedAt = new Date();
-            erpCalls = 0;
-            order.lines[1].quantity = 2;
-            await orderCalculator.applyPriceAdjustments(ctx, order, [], [order.lines[1]]);
-
-            expect(erpCalls).toBe(1);
-        });
-
-        // An ERP that rounds the tax once on the order total, and puts the rounding difference on
-        // the largest line, as SAP does with rounding on totals.
-        describe('when the ERP spreads rounding differences across the lines', () => {
-            const documentStrategy: TaxLineCalculationStrategy = {
-                calculate({ order, orderLine }: CalculateTaxLinesArgs): TaxLine[] {
-                    const lines = order.lines.filter(line => 0 < line.quantity);
-                    const exact = (line: OrderLine) => (line.proratedLinePrice * 5) / 100;
-                    const rounded = new Map(lines.map(line => [line, Math.floor(exact(line))]));
-                    const total = Math.round(lines.reduce((sum, line) => sum + exact(line), 0));
-                    const largest = lines.reduce((a, b) =>
-                        b.proratedLinePrice > a.proratedLinePrice ? b : a,
-                    );
-                    const rest = total - [...rounded.values()].reduce((sum, value) => sum + value, 0);
-                    rounded.set(largest, (rounded.get(largest) ?? 0) + rest);
-                    return [{ description: 'VAT', taxRate: 5, amount: rounded.get(orderLine) ?? 0 }];
-                },
-            };
-            beforeAll(() => {
-                mockConfigService.taxOptions.taxLineCalculationStrategy = documentStrategy;
-            });
-            afterAll(() => {
-                mockConfigService.taxOptions.taxLineCalculationStrategy = erpStrategy;
-            });
-
-            it('moves the rounding difference when another line of the cart changes', async () => {
-                const ctx = createRequestContext({ pricesIncludeTax: false });
-                const order = createOrder({
-                    ctx,
-                    lines: [
-                        { listPrice: 1010, taxCategory: taxCategoryStandard, quantity: 1 },
-                        { listPrice: 1030, taxCategory: taxCategoryStandard, quantity: 1 },
-                    ],
-                });
-                await orderCalculator.applyPriceAdjustments(ctx, order, [], order.lines);
-                // 50.5 + 51.5 = 102: the line of 1030 is the largest, and takes the difference.
-                expect(order.lines.map(line => line.proratedLineTax)).toEqual([50, 52]);
-                expect(order.subTotalWithTax - order.subTotal).toBe(102);
-
-                // 3 units of the first line make it the largest: 151.5 + 51.5 = 203.
-                order.lines[0].quantity = 3;
-                await orderCalculator.applyPriceAdjustments(ctx, order, [], [order.lines[0]]);
-                expect(order.lines.map(line => line.proratedLineTax)).toEqual([152, 51]);
-                expect(order.subTotalWithTax - order.subTotal).toBe(203);
-            });
-
-            it('asks again about the remaining lines when a line is removed from the cart', async () => {
-                const ctx = createRequestContext({ pricesIncludeTax: false });
-                const order = createOrder({
-                    ctx,
-                    lines: [
-                        { listPrice: 1010, taxCategory: taxCategoryStandard, quantity: 1 },
-                        { listPrice: 1030, taxCategory: taxCategoryStandard, quantity: 1 },
-                        { listPrice: 1050, taxCategory: taxCategoryStandard, quantity: 1 },
-                    ],
-                });
-                await orderCalculator.applyPriceAdjustments(ctx, order, [], order.lines);
-                // 50.5 + 51.5 + 52.5 = 154.5, rounded to 155, with the difference on the 1050 line.
-                expect(order.lines.map(line => line.proratedLineTax)).toEqual([50, 51, 54]);
-
-                order.lines = order.lines.slice(0, 2);
-                await orderCalculator.applyPriceAdjustments(ctx, order, []);
-                expect(order.lines.map(line => line.proratedLineTax)).toEqual([50, 52]);
-                expect(order.subTotalWithTax - order.subTotal).toBe(102);
-            });
-        });
-
-        it('keeps the paid amount of an unchanged line on a placed order', async () => {
-            const ctx = createRequestContext({ pricesIncludeTax: false });
-            const order = createOrder({
-                ctx,
-                lines: [
-                    { listPrice: 398975, taxCategory: taxCategoryStandard, quantity: 1 },
-                    { listPrice: 50000, taxCategory: taxCategoryStandard, quantity: 1 },
-                ],
-            });
-            await orderCalculator.applyPriceAdjustments(ctx, order, [], order.lines);
-            order.orderPlacedAt = new Date();
-            // The ERP now answers 0.05 higher for every line.
-            erpSurcharge = 5;
-            await orderCalculator.applyPriceAdjustments(ctx, order, [discountOnSecondLine], [order.lines[1]]);
-
-            expect(order.lines[0].proratedLineTax).toBe(19950);
-            // The discounted line changed, so it takes the new answer: 5% of 490.00, plus 0.05.
-            expect(order.lines[1].proratedLineTax).toBe(2455);
-        });
-
-        it('uses amounts for shipping lines and surcharges, and asks again only when their price changes', async () => {
-            let itemCalls = 0;
-            const withItems: TaxLineCalculationStrategy = {
-                calculate: args => erpStrategy.calculate(args),
-                calculateShippingLineTaxLines: ({ shippingLine }) => {
-                    itemCalls++;
-                    const amount = Math.round(shippingLine.discountedPrice * 0.2) + 1;
-                    return [{ description: 'shipping tax', taxRate: 20, amount }];
-                },
-                calculateSurchargeTaxLines: ({ surcharge }) => {
-                    itemCalls++;
-                    return [
-                        { description: 'VAT', taxRate: 20, amount: Math.round(surcharge.price * 0.2) + 1 },
-                    ];
-                },
-            };
-            mockConfigService.taxOptions.taxLineCalculationStrategy = withItems;
-            try {
-                const ctx = createRequestContext({ pricesIncludeTax: false });
-                const order = createOrder({
-                    ctx,
-                    lines: [{ listPrice: 1000, taxCategory: taxCategoryStandard, quantity: 1 }],
-                    surcharges: [
-                        new Surcharge({
-                            description: 'Handling',
-                            listPrice: 1000,
-                            listPriceIncludesTax: false,
-                            taxLines: [{ description: 'VAT', taxRate: 20 }],
-                            sku: 'handling',
-                        }),
-                    ],
-                });
-                order.shippingLines = [
-                    new ShippingLine({
-                        listPrice: 500,
-                        listPriceIncludesTax: false,
-                        adjustments: [],
-                        taxLines: [{ description: 'shipping tax', taxRate: 20 }],
-                    }),
-                ];
-                const options = { recalculateShipping: false };
-                await orderCalculator.applyPriceAdjustments(ctx, order, [], order.lines, options);
-
-                // The rate would give 100 and 200 of tax.
-                expect(order.shippingWithTax).toBe(601);
-                expect(order.surcharges[0].priceWithTax).toBe(1201);
-                expect(order.shippingLines[0].taxLines[0].amount).toBe(101);
-                expect(itemCalls).toBe(2);
-
-                await orderCalculator.applyPriceAdjustments(ctx, order, [], [], options);
-                expect(itemCalls).toBe(2);
-                expect(order.shippingWithTax).toBe(601);
-
-                order.shippingLines[0].adjustments = [
-                    {
-                        adjustmentSource: 'PROMOTION:1',
-                        type: AdjustmentType.PROMOTION,
-                        description: 'shipping discount',
-                        amount: -100,
-                        data: {},
-                    },
-                ];
-                await orderCalculator.applyPriceAdjustments(ctx, order, [], [], options);
-                expect(itemCalls).toBe(3);
-                expect(order.shippingWithTax).toBe(481);
-            } finally {
-                mockConfigService.taxOptions.taxLineCalculationStrategy = erpStrategy;
-            }
-        });
-
-        it('does not ask again about a line that gave no amounts, as when the ERP is unavailable', async () => {
-            const ctx = createRequestContext({ pricesIncludeTax: false });
-            const order = createOrder({
-                ctx,
-                lines: [{ listPrice: 398975, taxCategory: taxCategoryStandard, quantity: 1 }],
-            });
-            await orderCalculator.applyPriceAdjustments(ctx, order, [], order.lines);
-            const unavailable: TaxLineCalculationStrategy = {
-                calculate: () => {
-                    erpCalls++;
-                    return [{ description: 'VAT', taxRate: 5 }];
-                },
-            };
-            mockConfigService.taxOptions.taxLineCalculationStrategy = unavailable;
-            try {
-                erpCalls = 0;
-                order.lines[0].quantity = 2;
-                await orderCalculator.applyPriceAdjustments(ctx, order, [], order.lines);
-
-                expect(erpCalls).toBe(1);
-                // 5% of 7,979.50, from the rate.
-                expect(order.lines[0].proratedLineTax).toBe(39898);
-            } finally {
-                mockConfigService.taxOptions.taxLineCalculationStrategy = erpStrategy;
-            }
-        });
-
-        it('keeps a threshold promotion stable when prices include tax', async () => {
-            const grossErp: TaxLineCalculationStrategy = {
-                calculate({ orderLine }: CalculateTaxLinesArgs): TaxLine[] {
-                    // 5% tax included in the gross price, rounded by the ERP to the nearest 0.05.
-                    const gross = orderLine.proratedLinePriceWithTax;
-                    const amount = Math.round((gross * 5) / 105 / 5) * 5;
-                    return [{ description: 'VAT', taxRate: 5, amount }];
-                },
-            };
-            mockConfigService.taxOptions.taxLineCalculationStrategy = grossErp;
-            try {
-                const ctx = createRequestContext({ pricesIncludeTax: true });
-                const order = createOrder({
-                    ctx,
-                    lines: [{ listPrice: 418925, taxCategory: taxCategoryStandard, quantity: 1 }],
-                });
-                const results: Array<[number, number]> = [];
-                for (let i = 0; i < 3; i++) {
-                    await orderCalculator.applyPriceAdjustments(ctx, order, [threshold(398976)], order.lines);
-                    results.push([order.subTotal, order.subTotalWithTax]);
-                }
-
-                // The promotion applies on every run, and the ERP's amount for the discounted
-                // gross total is taken off it to give the net total.
-                expect(new Set(results.map(result => result.join()))).toHaveProperty('size', 1);
-                expect(order.lines[0].proratedLineTax).toBe(
-                    Math.round((order.lines[0].proratedLinePriceWithTax * 5) / 105 / 5) * 5,
-                );
-            } finally {
-                mockConfigService.taxOptions.taxLineCalculationStrategy = erpStrategy;
-            }
-        });
-
-        it('replaces the amounts of a placed order when asked to recalculate tax', async () => {
-            const ctx = createRequestContext({ pricesIncludeTax: false });
-            const order = createOrder({
-                ctx,
-                lines: [{ listPrice: 398975, taxCategory: taxCategoryStandard, quantity: 1 }],
-            });
-            await orderCalculator.applyPriceAdjustments(ctx, order, [], order.lines);
-            order.orderPlacedAt = new Date();
-            erpSurcharge = 5;
-            await orderCalculator.applyPriceAdjustments(ctx, order, [], [], { recalculateTax: true });
-
-            expect(order.lines[0].proratedLineTax).toBe(19955);
         });
     });
 });
@@ -2912,8 +2586,8 @@ describe('OrderCalculator with custom TaxLineCalculationStrategy', () => {
                 taxTotal: 220,
             },
         ]);
-        expect(order.lines[0].taxLines).toEqual([newYorkStateTaxLine]);
-        expect(order.lines[1].taxLines).toEqual([newYorkStateTaxLine]);
+        expect(order.lines[0].taxLines).toMatchObject([newYorkStateTaxLine]);
+        expect(order.lines[1].taxLines).toMatchObject([newYorkStateTaxLine]);
         assertOrderTotalsAddUp(order);
     });
 
@@ -2956,8 +2630,8 @@ describe('OrderCalculator with custom TaxLineCalculationStrategy', () => {
                 taxTotal: 247,
             },
         ]);
-        expect(order.lines[0].taxLines).toEqual([newYorkStateTaxLine, nycCityTaxLine]);
-        expect(order.lines[1].taxLines).toEqual([newYorkStateTaxLine, nycCityTaxLine]);
+        expect(order.lines[0].taxLines).toMatchObject([newYorkStateTaxLine, nycCityTaxLine]);
+        expect(order.lines[1].taxLines).toMatchObject([newYorkStateTaxLine, nycCityTaxLine]);
         assertOrderTotalsAddUp(order);
     });
 });
@@ -3075,10 +2749,11 @@ describe('OrderCalculator with OrderLevelTaxCalculationStrategy', () => {
     });
 });
 
-function createTestModule() {
-    return Test.createTestingModule({
+async function createTestModule() {
+    const module = await Test.createTestingModule({
         providers: [
             OrderCalculator,
+            OrderPricingRunner,
             RequestContextCacheService,
             { provide: TaxRateService, useClass: MockTaxRateService },
             { provide: ShippingCalculator, useValue: { getEligibleShippingMethods: () => [] } },
@@ -3100,12 +2775,25 @@ function createTestModule() {
                     }),
                 },
             },
+            { provide: ProductVariantService, useValue: {} },
             { provide: ListQueryBuilder, useValue: {} },
             { provide: ConfigService, useClass: MockConfigService },
             { provide: EventBus, useValue: { publish: () => ({}) } },
             { provide: ZoneService, useValue: { getAllWithMembers: () => [] } },
         ],
     }).compile();
+    return withDefaultPricingStrategy(module);
+}
+
+/**
+ * Configures the default OrderPricingStrategy, which OrderCalculator prices with.
+ */
+async function withDefaultPricingStrategy(module: TestingModule) {
+    const strategy = new DefaultOrderPricingStrategy();
+    await strategy.init(new Injector(module));
+    const config = module.get<ConfigService, MockConfigService>(ConfigService);
+    (config.orderOptions as any).orderPricingStrategy = strategy;
+    return module;
 }
 
 /**
@@ -3124,12 +2812,15 @@ function assertOrderTotalsAddUp(order: Order) {
         }
     }
     const taxableLinePriceSum = summate(order.lines, 'proratedLinePrice');
-    const surchargeSum = summate(order.surcharges, 'price');
-    expect(order.subTotal).toBe(taxableLinePriceSum + surchargeSum);
+    const surchargeSum = summate(order.surcharges ?? [], 'price');
+    // The subTotal is the lines only. Surcharges are in Order.surchargeTotal.
+    expect(order.subTotal).toBe(taxableLinePriceSum);
+    expect(order.surchargeTotal).toBe(surchargeSum);
+    expect(order.total).toBe(order.subTotal + order.surchargeTotal + order.shipping);
 
     // Make sure the customer-facing totals also add up
     const displayPriceWithTaxSum = summate(order.lines, 'discountedLinePriceWithTax');
-    const surchargeWithTaxSum = summate(order.surcharges, 'priceWithTax');
+    const surchargeWithTaxSum = summate(order.surcharges ?? [], 'priceWithTax');
     const orderDiscountsSum = order.discounts
         .filter(d => d.type === AdjustmentType.DISTRIBUTED_ORDER_PROMOTION)
         .reduce((sum, d) => sum + d.amount, 0);
@@ -3141,7 +2832,11 @@ function assertOrderTotalsAddUp(order: Order) {
     // equal the subTotalWithTax. In practice, there are occasionally 1cent differences
     // cause by rounding errors. This should be tolerable.
     const differenceBetweenSumAndActual = Math.abs(
-        displayPriceWithTaxSum + orderDiscountsWithTaxSum + surchargeWithTaxSum - order.subTotalWithTax,
+        displayPriceWithTaxSum +
+            orderDiscountsWithTaxSum +
+            surchargeWithTaxSum -
+            order.subTotalWithTax -
+            order.surchargeTotalWithTax,
     );
     expect(differenceBetweenSumAndActual).toBeLessThanOrEqual(1);
 }

@@ -808,17 +808,28 @@ input NumberOperators {
   discounts which have been prorated (proportionally distributed) amongst the items of each OrderLine.
   To get a total of all OrderLines which does not account for prorated discounts, use the
   sum of \`OrderLine.discountedLinePrice\` values.
+  
+  It does not include the Surcharges: see \`surchargeTotal\`.
   """
   subTotal: NumberOperators
   """Same as subTotal, but inclusive of tax"""
   subTotalWithTax: NumberOperators
+  """The total of the Surcharges"""
+  surchargeTotal: NumberOperators
+  """Same as surchargeTotal, but inclusive of tax"""
+  surchargeTotalWithTax: NumberOperators
   currencyCode: StringOperators
   shipping: NumberOperators
   shippingWithTax: NumberOperators
-  """Equal to subTotal plus shipping"""
+  """Equal to subTotal plus surchargeTotal plus shipping"""
   total: NumberOperators
-  """The final payable amount. Equal to subTotalWithTax plus shippingWithTax"""
+  """The final payable amount. Equal to subTotalWithTax plus surchargeTotalWithTax plus shippingWithTax"""
   totalWithTax: NumberOperators
+  """
+  \`ESTIMATE\` while the prices may still change, for example while an external price service is
+  unavailable, and \`FINAL\` once they are settled.
+  """
+  pricingStatus: StringOperators
   _and: [OrderFilterParameter!]
   _or: [OrderFilterParameter!]
 }`}
@@ -881,15 +892,21 @@ input NumberOperators {
   discounts which have been prorated (proportionally distributed) amongst the items of each OrderLine.
   To get a total of all OrderLines which does not account for prorated discounts, use the
   sum of \`OrderLine.discountedLinePrice\` values.
+  
+  It does not include the Surcharges: see \`surchargeTotal\`.
   """
   subTotal: SortOrder
   """Same as subTotal, but inclusive of tax"""
   subTotalWithTax: SortOrder
+  """The total of the Surcharges"""
+  surchargeTotal: SortOrder
+  """Same as surchargeTotal, but inclusive of tax"""
+  surchargeTotalWithTax: SortOrder
   shipping: SortOrder
   shippingWithTax: SortOrder
-  """Equal to subTotal plus shipping"""
+  """Equal to subTotal plus surchargeTotal plus shipping"""
   total: SortOrder
-  """The final payable amount. Equal to subTotalWithTax plus shippingWithTax"""
+  """The final payable amount. Equal to subTotalWithTax plus surchargeTotalWithTax plus shippingWithTax"""
   totalWithTax: SortOrder
 }`}
 </GraphQLDoc>

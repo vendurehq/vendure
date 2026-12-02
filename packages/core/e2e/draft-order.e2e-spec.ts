@@ -400,7 +400,7 @@ describe('Draft Orders resolver', () => {
 
         expect(setDraftOrderShippingMethod.shippingWithTax).toBe(1000);
         expect(setDraftOrderShippingMethod.shippingLines.length).toBe(1);
-        expect(setDraftOrderShippingMethod.shippingLines[0].shippingMethod.id).toBe('T_2');
+        expect(setDraftOrderShippingMethod.shippingLines[0].shippingMethod?.id).toBe('T_2');
     });
 
     // https://github.com/vendurehq/vendure/issues/2105

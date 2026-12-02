@@ -673,6 +673,33 @@ type ChannelDefaultLanguageError {
 }`}
 </GraphQLDoc>
 
+<a name="charge"></a>
+
+## Charge
+
+<GraphQLDoc
+  type="type"
+  typeName="Charge"
+  typeLinks={{
+    String: '/reference/graphql-api/admin/object-types#string',
+    Money: '/reference/graphql-api/admin/object-types#money',
+    TaxLine: '/reference/graphql-api/admin/object-types#taxline',
+  }}
+>
+{`"""
+A positive amount on an OrderLine or ShippingLine that is not part of its price, such as a
+deposit or an eco fee. It counts towards the prorated price of the line.
+"""
+type Charge {
+  adjustmentSource: String!
+  description: String!
+  amount: Money!
+  amountWithTax: Money!
+  """The tax of the charge, when it is taxed apart from its line"""
+  taxLines: [TaxLine!]
+}`}
+</GraphQLDoc>
+
 <a name="collection"></a>
 
 ## Collection
@@ -2767,6 +2794,8 @@ type NothingToRefundError {
     Money: '/reference/graphql-api/admin/object-types#money',
     CurrencyCode: '/reference/graphql-api/admin/enums#currencycode',
     ShippingLine: '/reference/graphql-api/admin/object-types#shippingline',
+    Charge: '/reference/graphql-api/admin/object-types#charge',
+    OrderPricingStatus: '/reference/graphql-api/admin/enums#orderpricingstatus',
     OrderTaxSummary: '/reference/graphql-api/admin/object-types#ordertaxsummary',
     HistoryEntryList: '/reference/graphql-api/admin/object-types#historyentrylist',
     HistoryEntryListOptions: '/reference/graphql-api/admin/input-types#historyentrylistoptions',
@@ -2818,18 +2847,31 @@ type NothingToRefundError {
   discounts which have been prorated (proportionally distributed) amongst the items of each OrderLine.
   To get a total of all OrderLines which does not account for prorated discounts, use the
   sum of \`OrderLine.discountedLinePrice\` values.
+  
+  It does not include the Surcharges: see \`surchargeTotal\`.
   """
   subTotal: Money!
   """Same as subTotal, but inclusive of tax"""
   subTotalWithTax: Money!
+  """The total of the Surcharges"""
+  surchargeTotal: Money!
+  """Same as surchargeTotal, but inclusive of tax"""
+  surchargeTotalWithTax: Money!
   currencyCode: CurrencyCode!
   shippingLines: [ShippingLine!]!
   shipping: Money!
   shippingWithTax: Money!
-  """Equal to subTotal plus shipping"""
+  """Equal to subTotal plus surchargeTotal plus shipping"""
   total: Money!
-  """The final payable amount. Equal to subTotalWithTax plus shippingWithTax"""
+  """The final payable amount. Equal to subTotalWithTax plus surchargeTotalWithTax plus shippingWithTax"""
   totalWithTax: Money!
+  """The charges on the OrderLines and ShippingLines, such as deposits or eco fees"""
+  charges: [Charge!]!
+  """
+  \`ESTIMATE\` while the prices may still change, for example while an external price service is
+  unavailable, and \`FINAL\` once they are settled.
+  """
+  pricingStatus: OrderPricingStatus!
   """A summary of the taxes being applied to this Order"""
   taxSummary: [OrderTaxSummary!]!
   history(options: HistoryEntryListOptions): HistoryEntryList!
@@ -2921,6 +2963,7 @@ type OrderLimitError {
     Int: '/reference/graphql-api/admin/object-types#int',
     Float: '/reference/graphql-api/admin/object-types#float',
     Discount: '/reference/graphql-api/admin/object-types#discount',
+    Charge: '/reference/graphql-api/admin/object-types#charge',
     TaxLine: '/reference/graphql-api/admin/object-types#taxline',
     Order: '/reference/graphql-api/admin/object-types#order',
     FulfillmentLine: '/reference/graphql-api/admin/object-types#fulfillmentline',
@@ -2984,6 +3027,7 @@ type OrderLimitError {
   """The total tax on this line"""
   lineTax: Money!
   discounts: [Discount!]!
+  charges: [Charge!]!
   taxLines: [TaxLine!]!
   order: Order!
   fulfillmentLines: [FulfillmentLine!]
@@ -3168,6 +3212,8 @@ type OrderTaxSummary {
   taxBase: Money!
   """The total tax being applied to the Order at this taxRate"""
   taxTotal: Money!
+  """The tax code of an ERP or tax engine, if it sets one"""
+  code: String
 }`}
 </GraphQLDoc>
 
@@ -5053,6 +5099,7 @@ type SettlePaymentError {
     ShippingMethod: '/reference/graphql-api/admin/object-types#shippingmethod',
     Money: '/reference/graphql-api/admin/object-types#money',
     Discount: '/reference/graphql-api/admin/object-types#discount',
+    Charge: '/reference/graphql-api/admin/object-types#charge',
     String: '/reference/graphql-api/admin/object-types#string',
     TaxLine: '/reference/graphql-api/admin/object-types#taxline',
     JSON: '/reference/graphql-api/admin/object-types#json',
@@ -5060,12 +5107,17 @@ type SettlePaymentError {
 >
 {`type ShippingLine {
   id: ID!
-  shippingMethod: ShippingMethod!
+  """
+  Null for a shipping line with no ShippingMethod, such as the shipping of an order imported
+  from another platform. Its price is fixed.
+  """
+  shippingMethod: ShippingMethod
   price: Money!
   priceWithTax: Money!
   discountedPrice: Money!
   discountedPriceWithTax: Money!
   discounts: [Discount!]!
+  charges: [Charge!]!
   """The code of the chosen ShippingOption, as returned by the ShippingCalculator. Null when the calculator returns a single result without a code."""
   shippingOptionCode: String
   """The name of the chosen ShippingOption, as returned by the ShippingCalculator the last time the ShippingLine was priced"""
@@ -5639,6 +5691,8 @@ type Success {
   updatedAt: DateTime!
   description: String!
   sku: String
+  """\`surcharge\` by default, or a type that an OrderPricingStrategy sets, such as \`rounding\` or \`fee\`"""
+  type: String!
   taxLines: [TaxLine!]!
   price: Money!
   priceWithTax: Money!
@@ -5745,12 +5799,13 @@ type Success {
   description: String!
   taxRate: Float!
   """
-  The absolute tax of the whole item (OrderLine, ShippingLine or Surcharge) for this TaxLine, when
-  the TaxLineCalculationStrategy provides it, for example from an ERP. The item's tax then equals
-  this amount rather than being derived from the rate. After a partial cancellation it is the tax
-  of the remaining units. Null when the tax is derived from the rate.
+  The tax of the whole item (OrderLine, ShippingLine or Surcharge) for this TaxLine. The amounts
+  of an item's tax lines add up to its price with tax minus its price without tax. \`taxRate\` is
+  the nominal rate, for display. Null only on a tax line that was never priced.
   """
   amount: Money
+  """The tax code of an ERP or tax engine, if it sets one. The tax summary groups by it."""
+  code: String
 }`}
 </GraphQLDoc>
 

@@ -1,0 +1,55 @@
+---
+title: "OrderPricingSnapshotColumn"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_order_pricing_snapshot_columns.ts" sourceLine="21" packageName="@vendure/core" since="4.0.0" />
+
+A column that stores part of the price of an order.
+
+```ts title="Signature"
+interface OrderPricingSnapshotColumn {
+    entity: 'Order' | 'OrderLine' | 'ShippingLine' | 'Surcharge' | 'CancellationLine';
+    name: string;
+    kind: OrderPricingSnapshotColumnKind;
+    role: 'snapshot' | 'key';
+    nullable: boolean;
+    default?: string | number;
+}
+```
+
+<div className="members-wrapper">
+
+### entity
+
+<MemberInfo kind="property" type={`'<a href='/reference/typescript-api/entities/order#order'>Order</a>' | '<a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>' | '<a href='/reference/typescript-api/entities/shipping-line#shippingline'>ShippingLine</a>' | '<a href='/reference/typescript-api/entities/surcharge#surcharge'>Surcharge</a>' | 'CancellationLine'`}   />
+
+The entity class name. `CancellationLine` lives in the `order_line_reference` table.
+### name
+
+<MemberInfo kind="property" type={`string`}   />
+
+The property name, which is also the database column name.
+### kind
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/order-pricing-snapshot-column-kind#orderpricingsnapshotcolumnkind'>OrderPricingSnapshotColumnKind</a>`}   />
+
+
+### role
+
+<MemberInfo kind="property" type={`'snapshot' | 'key'`}   />
+
+`snapshot` columns hold the price of the order. A `key` column marks a line, and a backfill
+of the snapshot leaves it alone.
+### nullable
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### default
+
+<MemberInfo kind="property" type={`string | number`}   />
+
+The database default, if the column has one.
+
+
+</div>

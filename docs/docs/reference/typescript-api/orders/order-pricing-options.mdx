@@ -11,6 +11,7 @@ interface OrderPricingOptions {
     recalculateShipping?: boolean;
     recalculateShippingPromotions?: boolean;
     freezePromotions?: boolean;
+    recalculateTax?: boolean;
 }
 ```
 
@@ -48,6 +49,14 @@ relation being loaded, since it is kept rather than re-built.
 The OrderLines keep their discount amounts, so units added to an existing OrderLine get no
 discount. The shipping discounts are capped at the new shipping price, so a cheaper rate
 cannot make shipping negative.
+### recalculateTax
+
+<MemberInfo kind="property" type={`boolean`}  since="3.9.0"  />
+
+Asks the TaxLineCalculationStrategy again for the tax rates of every OrderLine of a placed
+Order, including the lines that did not change. Use it when the tax may differ for an
+unchanged line, for example after a change of address. Defaults to `false`, so a placed
+Order keeps the tax rates it was paid with. A cart always takes the current rates.
 
 
 </div>

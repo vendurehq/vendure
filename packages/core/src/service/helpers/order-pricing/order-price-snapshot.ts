@@ -8,13 +8,18 @@ import {
     SnapshotTaxLine,
     SnapshotTaxSummaryEntry,
 } from '../../../common/order-pricing/order-price-snapshot-types';
+import { orderLineUnitPriceChangeSinceAdded } from '../../../common/order-pricing/price-arithmetic';
+import { idsAreEqual } from '../../../common/utils';
 import {
     OrderLevelDiscount,
     OrderLinePriceResult,
     OrderPriceResult,
+    OrderPricingProblem,
     ShippingLinePriceResult,
     SurchargePriceResult,
 } from '../../../config/order/order-pricing-strategy';
+import { OrderLine } from '../../../entity/order-line/order-line.entity';
+import { Order } from '../../../entity/order/order.entity';
 import { Promotion } from '../../../entity/promotion/promotion.entity';
 
 export interface OrderLineSnapshot extends OrderLinePriceResult {
@@ -49,6 +54,7 @@ export interface OrderPriceSnapshot {
     taxSummary: SnapshotTaxSummaryEntry[];
     status: OrderPricingStatus;
     meta?: Record<string, any>;
+    problems?: OrderPricingProblem[];
     promotions: Promotion[];
     /**
      * The amount of each order-level discount before it was shared over the lines, in the
@@ -138,6 +144,7 @@ export function assembleOrderPriceSnapshot(
         taxSummary: [],
         status: result.status,
         meta: result.meta,
+        problems: result.problems,
         promotions: result.promotions,
         orderLevelDiscounts: result.orderLevelDiscounts,
         reducedLineIds: order?.reducedLineIds,
@@ -339,4 +346,157 @@ export function validateOrderPriceSnapshot(snapshot: OrderPriceSnapshot): OrderP
         fail('I7', 'Order', `totalWithTax is negative (${snapshot.totalWithTax})`);
     }
     return violations;
+}
+
+/**
+ * Finds a part by its ID. A part without an ID (one of a mock Order, or one not saved yet) is
+ * matched by its position, and only to a part which has no ID either.
+ */
+function findPart<T extends { id: ID }>(items: T[] | undefined, id: ID | undefined, index: number) {
+    if (id != null) {
+        return (items ?? []).find(part => idsAreEqual(part.id, id));
+    }
+    const item = items?.[index];
+    return item && item.id == null ? item : undefined;
+}
+
+/**
+ * The parts of the snapshot which the Order lacks, such as a Surcharge which the
+ * OrderPricingStrategy added without saving it.
+ */
+function unmatchedParts(order: Order, snapshot: OrderPriceSnapshot): string[] {
+    return [
+        ...snapshot.lines
+            .filter((ls, i) => !findPart(order.lines, ls.orderLineId, i))
+            .map(ls => `OrderLine:${String(ls.orderLineId)}`),
+        ...snapshot.shippingLines
+            .filter((ss, i) => !findPart(order.shippingLines, ss.shippingLineId, i))
+            .map(ss => `ShippingLine:${String(ss.shippingLineId)}`),
+        ...snapshot.surcharges
+            .filter((sur, i) => !findPart(order.surcharges, sur.surchargeId, i))
+            .map(sur => `Surcharge:${String(sur.surchargeId ?? sur.sku)}`),
+    ];
+}
+
+/**
+ * The change of the line's unit price since it was added, from the working copy line: its list
+ * price, the price it was added at and its rates.
+ */
+function unitPriceChangesSinceAdded(line: OrderLine | undefined) {
+    if (!line || line.initialListPrice == null) {
+        return { unitPriceChangeSinceAdded: 0, unitPriceWithTaxChangeSinceAdded: 0 };
+    }
+    return {
+        unitPriceChangeSinceAdded: orderLineUnitPriceChangeSinceAdded(line, false),
+        unitPriceWithTaxChangeSinceAdded: orderLineUnitPriceChangeSinceAdded(line, true),
+    };
+}
+
+/**
+ * @description
+ * Writes a pricing run to the persisted Order and its parts: first the inputs that the steps
+ * changed on the working copy (the line prices from step 1, the tax target, the currency and the
+ * chosen shipping), then the checked snapshot. A part is matched by its ID, or by its position
+ * when neither has one (a mock Order). A shipping line that the run removed is removed from
+ * `order.shippingLines`. Nothing is saved.
+ *
+ * Throws, before writing anything, when the snapshot has a part that the Order lacks: its price
+ * is in the totals, so storing the rest would leave totals that its parts don't add up to.
+ */
+export function storeOrderPriceSnapshot(order: Order, workingCopy: Order, snapshot: OrderPriceSnapshot) {
+    const unmatched = unmatchedParts(order, snapshot);
+    if (unmatched.length) {
+        throw new InternalServerError(
+            `Order ${String(order.id)}: the pricing result has parts the Order lacks: ${unmatched.join(', ')}`,
+        );
+    }
+    order.currencyCode = workingCopy.currencyCode;
+    order.taxZoneId = workingCopy.taxZoneId;
+    order.taxCountryCode = workingCopy.taxCountryCode;
+    (order.lines ?? []).forEach((line, i) => {
+        const source = findPart(workingCopy.lines, line.id, i);
+        if (!source) {
+            return;
+        }
+        line.listPrice = source.listPrice;
+        line.listPriceIncludesTax = source.listPriceIncludesTax;
+        line.initialListPrice = source.initialListPrice;
+        line.quotedLinePrice = source.quotedLinePrice;
+        line.quotedQuantity = source.quotedQuantity;
+    });
+    order.shippingLines = (order.shippingLines ?? []).filter((shippingLine, i) => {
+        const source = findPart(workingCopy.shippingLines, shippingLine.id, i);
+        if (!source) {
+            return false;
+        }
+        shippingLine.shippingMethod = source.shippingMethod;
+        shippingLine.shippingMethodId = source.shippingMethodId;
+        shippingLine.listPrice = source.listPrice;
+        shippingLine.listPriceIncludesTax = source.listPriceIncludesTax;
+        shippingLine.shippingOptionCode = source.shippingOptionCode;
+        shippingLine.shippingOptionName = source.shippingOptionName;
+        return true;
+    });
+
+    snapshot.lines.forEach((ls, i) => {
+        const line = findPart(order.lines, ls.orderLineId, i);
+        if (!line) {
+            return;
+        }
+        line.linePrice = ls.linePrice;
+        line.linePriceWithTax = ls.linePriceWithTax;
+        line.discountedLinePrice = ls.discountedLinePrice;
+        line.discountedLinePriceWithTax = ls.discountedLinePriceWithTax;
+        line.proratedLinePrice = ls.proratedLinePrice;
+        line.proratedLinePriceWithTax = ls.proratedLinePriceWithTax;
+        line.unitPrice = ls.unitPrice;
+        line.unitPriceWithTax = ls.unitPriceWithTax;
+        line.discountedUnitPrice = ls.discountedUnitPrice;
+        line.discountedUnitPriceWithTax = ls.discountedUnitPriceWithTax;
+        line.proratedUnitPrice = ls.proratedUnitPrice;
+        line.proratedUnitPriceWithTax = ls.proratedUnitPriceWithTax;
+        Object.assign(line, unitPriceChangesSinceAdded(findPart(workingCopy.lines, ls.orderLineId, i)));
+        // A fully cancelled line keeps its adjustments, the record of the discount that had applied
+        if (line.quantity > 0) {
+            line.adjustments = ls.adjustments;
+        }
+        line.charges = ls.charges;
+        line.taxLines = ls.taxLines;
+    });
+    snapshot.shippingLines.forEach((ss, i) => {
+        const shippingLine = findPart(order.shippingLines, ss.shippingLineId, i);
+        if (!shippingLine) {
+            return;
+        }
+        shippingLine.price = ss.price;
+        shippingLine.priceWithTax = ss.priceWithTax;
+        shippingLine.discountedPrice = ss.discountedPrice;
+        shippingLine.discountedPriceWithTax = ss.discountedPriceWithTax;
+        shippingLine.adjustments = ss.discounts;
+        shippingLine.charges = [];
+        shippingLine.taxLines = ss.taxLines;
+    });
+    snapshot.surcharges.forEach((sur, i) => {
+        const surcharge = findPart(order.surcharges, sur.surchargeId, i);
+        if (!surcharge) {
+            return;
+        }
+        surcharge.type = sur.type;
+        surcharge.price = sur.price;
+        surcharge.priceWithTax = sur.priceWithTax;
+        surcharge.taxLines = sur.taxLines;
+    });
+    order.subTotal = snapshot.subTotal;
+    order.subTotalWithTax = snapshot.subTotalWithTax;
+    order.surchargeTotal = snapshot.surchargeTotal;
+    order.surchargeTotalWithTax = snapshot.surchargeTotalWithTax;
+    order.shipping = snapshot.shipping;
+    order.shippingWithTax = snapshot.shippingWithTax;
+    order.total = snapshot.total;
+    order.totalWithTax = snapshot.totalWithTax;
+    order.pricingStatus = snapshot.status;
+    order.pricingMeta = snapshot.meta ?? null;
+    order.pricingProblems = snapshot.problems?.length ? snapshot.problems : null;
+    order.taxSummary = snapshot.taxSummary;
+    order.promotions = snapshot.promotions;
 }

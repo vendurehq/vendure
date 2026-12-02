@@ -81,6 +81,20 @@ const calculatorWithMetadata = new ShippingCalculator({
         };
     },
 });
+const calculatorCountingShippingLines = new ShippingCalculator({
+    code: 'calculator-counting-shipping-lines',
+    description: [{ languageCode: LanguageCode.en, value: 'Counts shipping lines' }],
+    args: {},
+    calculate: (ctx, order) => {
+        return {
+            price: 100,
+            priceIncludesTax: true,
+            taxRate: 0,
+            metadata: { shippingLineCount: order.shippingLines.length },
+        };
+    },
+});
+
 const shippingMethodGuard: ErrorResultGuard<
     NonNullable<ResultOf<typeof getShippingMethodDocument>['shippingMethod']>
 > = createErrorResultGuard(input => !!input);
@@ -97,7 +111,11 @@ describe('ShippingMethod resolver', () => {
         },
         shippingOptions: {
             shippingEligibilityCheckers: [defaultShippingEligibilityChecker],
-            shippingCalculators: [defaultShippingCalculator, calculatorWithMetadata],
+            shippingCalculators: [
+                defaultShippingCalculator,
+                calculatorWithMetadata,
+                calculatorCountingShippingLines,
+            ],
             fulfillmentHandlers: [coreManualFulfillmentHandler, otherFulfillmentHandler],
         },
     });
@@ -205,6 +223,11 @@ describe('ShippingMethod resolver', () => {
                 code: 'calculator-with-metadata',
                 description: 'Has metadata',
             },
+            {
+                args: [],
+                code: 'calculator-counting-shipping-lines',
+                description: 'Counts shipping lines',
+            },
         ]);
     });
 
@@ -299,6 +322,28 @@ describe('ShippingMethod resolver', () => {
                 metadata: TEST_METADATA,
             },
         });
+    });
+
+    it('testShippingMethod prices an order with no shipping lines', async () => {
+        const { testShippingMethod } = await adminClient.query(testShippingMethodDocument, {
+            input: {
+                calculator: {
+                    code: calculatorCountingShippingLines.code,
+                    arguments: [],
+                },
+                checker: {
+                    code: defaultShippingEligibilityChecker.code,
+                    arguments: [{ name: 'orderMinimum', value: '0' }],
+                },
+                lines: [{ productVariantId: 'T_1', quantity: 1 }],
+                shippingAddress: {
+                    streetLine1: '',
+                    countryCode: 'GB',
+                },
+            },
+        });
+
+        expect(testShippingMethod.quote?.metadata).toEqual({ shippingLineCount: 0 });
     });
 
     it('testEligibleShippingMethods', async () => {
@@ -629,7 +674,7 @@ describe('ShippingMethod resolver', () => {
                 // Verify shipping line is present and totals include shipping
                 const { activeOrder: orderBefore } = await shopClient.query(getActiveOrderDocument);
                 expect(orderBefore!.shippingLines).toHaveLength(1);
-                expect(orderBefore!.shippingLines[0].shippingMethod.id).toBe(shippingMethodId);
+                expect(orderBefore!.shippingLines[0].shippingMethod?.id).toBe(shippingMethodId);
                 expect(orderBefore!.shipping).toBe(500);
                 expect(orderBefore!.total).toBe(Number(orderBefore!.subTotal) + 500);
 
@@ -723,8 +768,8 @@ describe('ShippingMethod resolver', () => {
                     id: (completedOrder as { id: string }).id,
                 });
                 expect(order!.shippingLines).toHaveLength(1);
-                expect(order!.shippingLines[0].shippingMethod.id).toBe(shippingMethodId);
-                expect(order!.shippingLines[0].shippingMethod.name).toBe('Channel Test Method');
+                expect(order!.shippingLines[0].shippingMethod?.id).toBe(shippingMethodId);
+                expect(order!.shippingLines[0].shippingMethod?.name).toBe('Channel Test Method');
             } finally {
                 shopClient.setChannelToken('e2e-default-channel');
                 adminClient.setChannelToken('e2e-default-channel');
@@ -1038,7 +1083,7 @@ describe('ShippingMethod resolver', () => {
                 shopClient.setChannelToken(SECOND_CHANNEL_TOKEN);
                 const { activeOrder } = await shopClient.query(getActiveOrderDocument);
                 expect(activeOrder!.shippingLines).toHaveLength(1);
-                expect(activeOrder!.shippingLines[0].shippingMethod.id).toBe(rollbackMethodId);
+                expect(activeOrder!.shippingLines[0].shippingMethod?.id).toBe(rollbackMethodId);
                 expect(activeOrder!.shipping).toBe(500);
             } finally {
                 shopClient.setChannelToken('e2e-default-channel');

@@ -16,10 +16,9 @@ import { TransactionalConnection } from '../../connection/transactional-connecti
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
-import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
 import { ShippingMethod } from '../../entity/shipping-method/shipping-method.entity';
 import { ConfigArgService } from '../helpers/config-arg/config-arg.service';
-import { OrderCalculator } from '../helpers/order-calculator/order-calculator';
+import { OrderPricingRunner } from '../helpers/order-pricing/order-pricing-runner';
 import { ProductPriceApplicator } from '../helpers/product-price-applicator/product-price-applicator';
 import {
     ShippingCalculator,
@@ -41,7 +40,7 @@ import { setOrderLinePrices } from '../helpers/utils/set-order-line-price';
 export class OrderTestingService {
     constructor(
         private connection: TransactionalConnection,
-        private orderCalculator: OrderCalculator,
+        private orderPricingRunner: OrderPricingRunner,
         private shippingCalculator: ShippingCalculator,
         private configArgService: ConfigArgService,
         private configService: ConfigService,
@@ -135,15 +134,16 @@ export class OrderTestingService {
             entries.push({ line: orderLine, variant: productVariant });
         }
         await setOrderLinePrices(ctx, orderItemPriceCalculationStrategy, mockOrder, entries);
-        mockOrder.shippingLines = [
-            new ShippingLine({
-                listPrice: 0,
-                listPriceIncludesTax: ctx.channel.pricesIncludeTax,
-                taxLines: [],
-                adjustments: [],
-            }),
-        ];
-        await this.orderCalculator.applyPriceAdjustments(ctx, mockOrder, []);
+        // No ShippingLine: the ShippingMethods under test price the Order's lines
+        mockOrder.shippingLines = [];
+        // The lines were priced above. The mock Order has no IDs: its parts are matched by position.
+        await this.orderPricingRunner.priceAndStore(ctx, mockOrder, {
+            changedLineIds: [],
+            priceLines: false,
+            reason: 'recalculation',
+            options: {},
+            promotions: [],
+        });
         return mockOrder;
     }
 }

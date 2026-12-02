@@ -1,7 +1,7 @@
 import { OrderTaxSummary, TaxLine } from '@vendure/common/lib/generated-types';
 import { summate } from '@vendure/common/lib/shared-utils';
 
-import { v3OrderTotals } from '../../common/order-pricing/price-arithmetic';
+import { rateBasedOrderTotals } from '../../common/order-pricing/price-arithmetic';
 import { hasTaxAmounts, sumTaxAmounts } from '../../common/tax-utils';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
@@ -21,7 +21,7 @@ import { OrderTaxCalculationStrategy, OrderTotalsResult } from './order-tax-calc
  */
 export class DefaultOrderTaxCalculationStrategy implements OrderTaxCalculationStrategy {
     calculateOrderTotals(order: Order): OrderTotalsResult {
-        return v3OrderTotals(order);
+        return rateBasedOrderTotals(order);
     }
 
     calculateTaxSummary(order: Order): OrderTaxSummary[] {

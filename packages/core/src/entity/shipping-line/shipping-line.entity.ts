@@ -1,20 +1,17 @@
 import { Adjustment, Discount, TaxLine } from '@vendure/common/lib/generated-types';
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { summate } from '@vendure/common/lib/shared-utils';
-import { Column, Entity, Index, ManyToOne, OneToMany } from 'typeorm';
+import { BeforeInsert, Column, Entity, Index, ManyToOne, OneToMany } from 'typeorm';
 
 import { Calculated } from '../../common/calculated-decorator';
-import {
-    shippingLineDiscounts,
-    shippingLinePriceValues,
-    shippingLineTaxableTotal,
-} from '../../common/order-pricing/price-arithmetic';
+import { PricedCharge } from '../../common/order-pricing/order-price-snapshot-types';
+import { shippingLineTaxableTotal } from '../../common/order-pricing/price-arithmetic';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
 import { CustomShippingLineFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';
 import { Money } from '../money.decorator';
-import { OrderLine } from '../order-line/order-line.entity';
+import { groupDiscounts, OrderLine } from '../order-line/order-line.entity';
 import { Order } from '../order/order.entity';
 import { ShippingMethod } from '../shipping-method/shipping-method.entity';
 
@@ -32,12 +29,12 @@ export class ShippingLine extends VendureEntity implements HasCustomFields {
         super(input);
     }
 
-    @EntityId()
+    @EntityId({ nullable: true })
     shippingMethodId: ID | null;
 
     @Index()
     @ManyToOne(type => ShippingMethod)
-    shippingMethod: ShippingMethod;
+    shippingMethod: ShippingMethod | null;
 
     @Index()
     @ManyToOne(type => Order, order => order.shippingLines, { onDelete: 'CASCADE' })
@@ -82,34 +79,56 @@ export class ShippingLine extends VendureEntity implements HasCustomFields {
     @Column(type => CustomShippingLineFields)
     customFields: CustomShippingLineFields;
 
-    @Calculated()
-    get price(): number {
-        return shippingLinePriceValues(this).price;
-    }
+    /**
+     * @description
+     * The price of the shipping, excluding tax and discounts.
+     */
+    @Money({ default: 0 })
+    price: number;
 
-    @Calculated()
-    get priceWithTax(): number {
-        return shippingLinePriceValues(this).priceWithTax;
-    }
+    /**
+     * @description
+     * The price of the shipping, including tax but excluding discounts.
+     */
+    @Money({ default: 0 })
+    priceWithTax: number;
 
-    @Calculated()
-    get discountedPrice(): number {
-        return shippingLinePriceValues(this).discountedPrice;
-    }
+    /**
+     * @description
+     * The price of the shipping including its discounts, excluding tax.
+     */
+    @Money({ default: 0 })
+    discountedPrice: number;
 
-    @Calculated()
-    get discountedPriceWithTax(): number {
-        return shippingLinePriceValues(this).discountedPriceWithTax;
-    }
+    /**
+     * @description
+     * The price of the shipping including its discounts and tax.
+     */
+    @Money({ default: 0 })
+    discountedPriceWithTax: number;
+
+    /**
+     * @description
+     * Positive amounts on the shipping that are not part of its price.
+     *
+     * @since 4.0.0
+     */
+    @Column('simple-json')
+    charges: PricedCharge[];
 
     @Calculated()
     get taxRate(): number {
-        return summate(this.taxLines, 'taxRate');
+        return summate(this.taxLines ?? [], 'taxRate');
     }
 
     @Calculated()
     get discounts(): Discount[] {
-        return shippingLineDiscounts(this);
+        return groupDiscounts(this.adjustments);
+    }
+
+    @BeforeInsert()
+    protected setEmptyCharges() {
+        this.charges = this.charges ?? [];
     }
 
     addAdjustment(adjustment: Adjustment) {
