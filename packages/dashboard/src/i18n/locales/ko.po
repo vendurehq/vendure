@@ -1368,7 +1368,7 @@ msgstr ""
 
 #: src/lib/hooks/use-channel-availability-option.tsx
 msgid "Same as in <0/>"
-msgstr ""
+msgstr "<0/>와(과) 동일"
 
 #: src/lib/components/layout/channel-switcher.tsx
 msgid "Content:"
@@ -2473,7 +2473,7 @@ msgstr "생성일"
 #: src/lib/components/shared/channel-availability.tsx
 #: src/lib/hooks/use-channel-availability-option.tsx
 msgid "Hidden"
-msgstr ""
+msgstr "비공개"
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 msgid "Loading addresses..."
@@ -5258,7 +5258,7 @@ msgstr "새 상품"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "Failed for: {failedCodes}"
-msgstr ""
+msgstr "실패한 항목: {failedCodes}"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "When enabled, a product is available in the shop of every channel where it is not hidden"
@@ -5798,7 +5798,7 @@ msgstr "재고 수준"
 
 #: src/lib/hooks/use-channel-availability-option.tsx
 msgid "Visibility in the new channels"
-msgstr ""
+msgstr "새 채널의 공개 설정"
 
 #: src/lib/components/data-input/custom-field-list-input.tsx
 msgid "Add item"
@@ -6007,7 +6007,7 @@ msgstr "비밀번호가 업데이트되었습니다"
 
 #: src/lib/hooks/use-channel-availability-option.tsx
 msgid "Visible"
-msgstr ""
+msgstr "공개"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "does not contain"
@@ -7193,7 +7193,7 @@ msgstr "변형이 삭제되었습니다"
 
 #: src/lib/components/data-table/data-table-bulk-actions.tsx
 msgid "{selectedCount} selected"
-msgstr ""
+msgstr "{selectedCount}개 선택됨"
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Select a destination collection"
