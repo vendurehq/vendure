@@ -292,20 +292,25 @@ jobs:
           out_dir=$(mktemp -d "${RUNNER_TEMP}/nigel-output.XXXXXX")
           echo "dir=${out_dir}" >> "$GITHUB_OUTPUT"
 
-          if ! jq -e 'type == "object"' <<<"${REVIEW_JSON}" >/dev/null 2>&1; then
+          # Keep only the fields the publish job uses, so nothing else reaches the artifact.
+          review=$(jq -ce '
+            select(type == "object" and (.body | type == "string")
+              and ((.comments // []) | type == "array" and all(.[]; type == "object")))
+            | {body, comments: [(.comments // [])[] | {path, line, side, body}]}
+          ' <<<"${REVIEW_JSON}" 2>/dev/null) || {
             echo "::error::Nigel did not return a review"
             exit 1
-          fi
+          }
           # Anyone can download an artifact from a public repo, so check before the upload.
           # The check reads decoded strings, so a JSON escape cannot hide a match. It reads them
           # from a variable: in a pipeline, `grep -q` can exit early and `pipefail` would then
           # report the match as a failure of `jq`, which reads as no match.
-          strings=$(jq -r '.. | strings' <<<"${REVIEW_JSON}")
+          strings=$(jq -r '.. | strings' <<<"${review}")
           if grep -Eq -e "${CREDENTIAL_PATTERN}" <<<"${strings}"; then
             echo "::error::The review output looks like it contains a credential; it was not uploaded"
             exit 1
           fi
-          jq -c '.' <<<"${REVIEW_JSON}" > "${out_dir}/review.json"
+          printf '%s\n' "${review}" > "${out_dir}/review.json"
 
           # v1 writes an array of SDK messages; result.usage uses snake_case fields.
           # The init message carries the model that Claude Code resolved from --model.
