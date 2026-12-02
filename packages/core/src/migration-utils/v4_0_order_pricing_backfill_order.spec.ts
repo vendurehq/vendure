@@ -71,7 +71,7 @@ function surcharge(input: Partial<V3SurchargeRow> = {}): V3SurchargeRow {
     };
 }
 
-type OptionalPart = 'cancellationLines' | 'imported' | 'modified' | 'v38MigrationRan';
+type OptionalPart = 'cancellationLines' | 'imported' | 'placed' | 'modified' | 'v38MigrationRan';
 
 /** The order as v3 stored it: its totals come from the v3 getters, as v3 wrote them. */
 function v3Order(
@@ -84,6 +84,7 @@ function v3Order(
     return {
         cancellationLines: [],
         imported: false,
+        placed: true,
         modified: false,
         v38MigrationRan: true,
         ...parts,
@@ -548,6 +549,34 @@ describe('backfillV3Order() differences and imported orders', () => {
             listPrice: 500,
             listPriceIncludesTax: false,
         });
+    });
+
+    // An open cart with a stale stored total: v3 would have recalculated it on the next change.
+    it('gives an order that was not placed no difference surcharge, and totals that are its parts', () => {
+        const rows = withStored({});
+        rows.placed = false;
+        rows.order.subTotal += 50;
+        rows.order.subTotalWithTax += 60;
+        const result = backfillV3Order(rows);
+        expect(result.difference).toBeUndefined();
+        expect(result.repricedCart).toMatchObject({ kind: 'difference', price: 50, priceWithTax: 60 });
+        expect(result.snapshot.surcharges).toEqual([]);
+        const { snapshot } = result;
+        expect(snapshot.subTotal).toBe(rows.order.subTotal - 50);
+        expect(snapshot.total).toBe(snapshot.subTotal + snapshot.shipping);
+        expect(snapshot.totalWithTax).toBe(snapshot.subTotalWithTax + snapshot.shippingWithTax);
+        expect(result.violations).toEqual([]);
+        expect(v4ColumnValues(result).surcharges).toEqual([]);
+    });
+
+    it('gives a cart with a rounding difference no surcharge either', () => {
+        const rows = withStored({});
+        rows.placed = false;
+        rows.order.subTotal += 1;
+        const result = backfillV3Order(rows);
+        expect(result.difference).toBeUndefined();
+        expect(result.repricedCart?.kind).toBe('rounding');
+        expect(result.snapshot.surcharges).toEqual([]);
     });
 
     it('holds any difference of an imported order as an imported order difference', () => {

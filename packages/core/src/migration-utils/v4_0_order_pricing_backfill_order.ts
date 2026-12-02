@@ -132,6 +132,11 @@ export interface V3OrderRows {
     cancellationLines: V3CancellationLineRow[];
     /** Whether the Order was imported from another platform. */
     imported: boolean;
+    /**
+     * Whether the Order was placed (it has an `orderPlacedAt`). An Order that wasn't, such as an
+     * open cart, gets no difference surcharge.
+     */
+    placed: boolean;
     /** Whether the Order has an OrderModification. */
     modified: boolean;
     /**
@@ -239,6 +244,12 @@ export interface V4OrderBackfill {
     importedShippingLine?: ShippingLinePriceResult;
     /** The difference from v3's stored totals, which the snapshot holds as a surcharge. */
     difference?: V3BackfillDifference;
+    /**
+     * The difference from v3's stored totals of an Order that wasn't placed. It gets no surcharge:
+     * its totals become the sum of its parts, as v3 would have recalculated them on the cart's
+     * next change, and nothing has been paid. This is how far its stored totals moved.
+     */
+    repricedCart?: V3BackfillDifference;
     /**
      * The invariants the snapshot and the `CancellationLine` values break, as `<invariant> <part>`.
      * Empty for a good snapshot. Besides the snapshot's own, a `CancellationLine` must not be
@@ -877,8 +888,9 @@ function differenceSurcharge(difference: V3BackfillDifference): SurchargePriceRe
  * The v4 values of one v3 Order, from its stored rows, with v3's arithmetic and no strategy.
  *
  * An imported Order that has no shipping line gets one with no ShippingMethod, from its stored
- * `shipping` and `shippingWithTax`. When the parts don't add up to v3's stored totals, the
- * difference goes into a surcharge, so the totals stay as they were paid.
+ * `shipping` and `shippingWithTax`. When the parts of a placed Order don't add up to v3's stored
+ * totals, the difference goes into a surcharge, so the totals stay as they were paid. An Order
+ * that wasn't placed takes the sum of its parts instead.
  */
 export function backfillV3Order(rows: V3OrderRows): V4OrderBackfill {
     const { order } = rows;
@@ -918,7 +930,8 @@ export function backfillV3Order(rows: V3OrderRows): V4OrderBackfill {
             },
         );
     let snapshot = assemble();
-    const difference = v3Difference(order, snapshot, imported);
+    const stored = v3Difference(order, snapshot, imported);
+    const difference = rows.placed ? stored : undefined;
     if (difference) {
         surcharges.push(differenceSurcharge(difference));
         snapshot = assemble();
@@ -938,6 +951,7 @@ export function backfillV3Order(rows: V3OrderRows): V4OrderBackfill {
         imported,
         importedShippingLine: createdShippingLine,
         difference,
+        repricedCart: rows.placed ? undefined : stored,
         violations: [
             ...snapshotViolations(snapshot),
             ...cancellations.flatMap(c => c.values.flatMap(cancellationViolations)),
