@@ -113,7 +113,7 @@ export class ProductService {
         return this.listQueryBuilder
             .build(Product, options, {
                 relations: effectiveRelations,
-                channelId: ctx.channelId,
+                channelId: ctx.storeId,
                 where: { deletedAt: IsNull() },
                 ctx,
                 customPropertyMap,
@@ -143,7 +143,7 @@ export class ProductService {
             // when serving via the Shop API.
             effectiveRelations.push('facetValues.facet');
         }
-        const product = await this.connection.findOneInChannel(ctx, Product, productId, ctx.channelId, {
+        const product = await this.connection.findOneInChannel(ctx, Product, productId, ctx.storeId, {
             relations: unique(effectiveRelations),
             where: {
                 deletedAt: IsNull(),
@@ -166,17 +166,21 @@ export class ProductService {
             .setFindOptions({ relations: findOptionsArrayToObject<Product>(this.relations) });
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
         FindOptionsUtils.joinEagerRelations(qb, qb.alias, qb.expressionMap.mainAlias!.metadata);
-        return qb
-            .leftJoin('product.channels', 'channel')
-            .andWhere('product.deletedAt IS NULL')
-            .andWhere('product.id IN (:...ids)', { ids: productIds })
-            .andWhere('channel.id = :channelId', { channelId: ctx.channelId })
-            .getMany()
-            .then(products => {
-                return products.map(product =>
-                    this.translator.translate(product, ctx, ['facetValues', ['facetValues', 'facet']]),
-                );
-            });
+        return (
+            qb
+                .leftJoin('product.channels', 'channel')
+                .andWhere('product.deletedAt IS NULL')
+                .andWhere('product.id IN (:...ids)', { ids: productIds })
+                // TODO(v4-channels): Membership test against a channels relation: is the entity StoreAware,
+                //   in the CustomerPool, or something else? Likely ctx.storeId for a StoreAware entity.
+                .andWhere('channel.id = :channelId', { channelId: ctx.channelId })
+                .getMany()
+                .then(products => {
+                    return products.map(product =>
+                        this.translator.translate(product, ctx, ['facetValues', ['facetValues', 'facet']]),
+                    );
+                })
+        );
     }
 
     /**
@@ -186,7 +190,7 @@ export class ProductService {
     async getProductChannels(ctx: RequestContext, productId: ID): Promise<Channel[]> {
         const product = await this.connection.getEntityOrThrow(ctx, Product, productId, {
             relations: ['channels'],
-            channelId: ctx.channelId,
+            channelId: ctx.storeId,
         });
         return product.channels;
     }
@@ -240,7 +244,7 @@ export class ProductService {
 
     async update(ctx: RequestContext, input: UpdateProductInput): Promise<Translated<Product>> {
         const product = await this.connection.getEntityOrThrow(ctx, Product, input.id, {
-            channelId: ctx.channelId,
+            channelId: ctx.storeId,
             relations: ['facetValues', 'facetValues.channels'],
         });
         await this.slugValidator.validateSlugs(ctx, input, ProductTranslation);
@@ -252,6 +256,9 @@ export class ProductService {
             beforeSave: async p => {
                 if (input.facetValueIds) {
                     const facetValuesInOtherChannels = product.facetValues.filter(fv =>
+                        // TODO(v4-channels): Membership test against a channels relation: is the entity
+                        //   StoreAware, in the CustomerPool, or something else? Likely ctx.storeId for a
+                        //   StoreAware entity.
                         fv.channels.every(channel => !idsAreEqual(channel.id, ctx.channelId)),
                     );
                     p.facetValues = [
@@ -274,7 +281,7 @@ export class ProductService {
         const product = await this.connection.getEntityOrThrow(ctx, Product, productId, {
             relationLoadStrategy: 'query',
             loadEagerRelations: false,
-            channelId: ctx.channelId,
+            channelId: ctx.storeId,
             relations: ['variants', 'optionGroups'],
         });
         product.deletedAt = new Date();
@@ -324,7 +331,7 @@ export class ProductService {
             ctx,
             Product,
             input.productIds,
-            ctx.channelId,
+            ctx.storeId,
             {
                 relations: { variants: true, assets: true, optionGroups: { options: true } },
                 relationLoadStrategy: 'query',
@@ -386,6 +393,8 @@ export class ProductService {
             .getRepository(ctx, Product)
             .find({ where: { id: In(productIds) } });
         for (const product of products) {
+            // TODO(v4-channels): ProductChannelEvent is replaced by ProductStoreEvent(ctx, product, store,
+            //   listed: { before, after }). Likely ProductStoreEvent.
             await this.eventBus.publish(new ProductChannelEvent(ctx, product, input.channelId, 'assigned'));
         }
         return this.findByIds(
@@ -410,7 +419,7 @@ export class ProductService {
             ctx,
             Product,
             input.productIds,
-            ctx.channelId,
+            ctx.storeId,
             {
                 relations: { variants: true, optionGroups: { options: true } },
                 relationLoadStrategy: 'query',
@@ -466,6 +475,8 @@ export class ProductService {
             .getRepository(ctx, Product)
             .find({ where: { id: In(productIds) } });
         for (const product of products) {
+            // TODO(v4-channels): ProductChannelEvent is replaced by ProductStoreEvent(ctx, product, store,
+            //   listed: { before, after }). Likely ProductStoreEvent.
             await this.eventBus.publish(new ProductChannelEvent(ctx, product, input.channelId, 'removed'));
         }
         return this.findByIds(
@@ -484,7 +495,7 @@ export class ProductService {
             ctx,
             ProductOptionGroup,
             optionGroupId,
-            ctx.channelId,
+            ctx.storeId,
             {},
         );
         if (!optionGroup) {
@@ -549,7 +560,7 @@ export class ProductService {
         return this.connection.getEntityOrThrow(ctx, Product, productId, {
             relationLoadStrategy: 'query',
             loadEagerRelations: false,
-            channelId: ctx.channelId,
+            channelId: ctx.storeId,
             where: { deletedAt: IsNull() },
             relations: ['optionGroups', 'variants', 'variants.options'],
         });

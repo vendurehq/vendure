@@ -58,7 +58,7 @@ export class ProductOptionService {
         const qb = this.listQueryBuilder.build(ProductOption, options, {
             entityAlias: 'option',
             ctx,
-            channelId: ctx.channelId,
+            channelId: ctx.storeId,
             where: {
                 deletedAt: IsNull(),
             },
@@ -79,7 +79,7 @@ export class ProductOptionService {
         relations?: RelationPaths<ProductOption>,
     ): Promise<Translated<ProductOption> | undefined> {
         return this.connection
-            .findOneInChannel(ctx, ProductOption, id, ctx.channelId, {
+            .findOneInChannel(ctx, ProductOption, id, ctx.storeId, {
                 relations: relations ?? ['group'],
             })
             .then(option => {
@@ -99,7 +99,7 @@ export class ProductOptionService {
             group instanceof ProductOptionGroup
                 ? group
                 : await this.connection.getEntityOrThrow(ctx, ProductOptionGroup, group, {
-                      channelId: ctx.channelId,
+                      channelId: ctx.storeId,
                   });
         const option = await this.translatableSaver.create({
             ctx,
@@ -123,7 +123,7 @@ export class ProductOptionService {
 
     async update(ctx: RequestContext, input: UpdateProductOptionInput): Promise<Translated<ProductOption>> {
         // Ensure the entity belongs to the active channel before updating.
-        await this.connection.getEntityOrThrow(ctx, ProductOption, input.id, { channelId: ctx.channelId });
+        await this.connection.getEntityOrThrow(ctx, ProductOption, input.id, { channelId: ctx.storeId });
         const option = await this.translatableSaver.update({
             ctx,
             input,
@@ -146,7 +146,7 @@ export class ProductOptionService {
      */
     async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
         const productOption = await this.connection.getEntityOrThrow(ctx, ProductOption, id, {
-            channelId: ctx.channelId,
+            channelId: ctx.storeId,
         });
         const deletedProductOption = new ProductOption(productOption);
         const inUseByActiveVariants = await this.isInUse(ctx, productOption, 'active');

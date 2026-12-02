@@ -230,6 +230,8 @@ export class SlugValidator {
             .createQueryBuilder('translation')
             .innerJoin('translation.base', 'base')
             .innerJoin('base.channels', 'channel')
+            // TODO(v4-channels): Membership test against a channels relation: is the entity StoreAware, in
+            //   the CustomerPool, or something else? Likely ctx.storeId for a StoreAware entity.
             .where('channel.id = :channelId', { channelId: ctx.channelId })
             .andWhere('translation.slug = :slug', { slug })
             .andWhere(this.notDeleted(translationEntity))
@@ -244,6 +246,9 @@ export class SlugValidator {
             if (code === ctx.languageCode) {
                 return 2;
             }
+            // TODO(v4-channels): defaultLanguageCode moves to the Store, but slug lookups also run in a
+            //   global context, which has no Store and uses the default language in the config. Likely
+            //   ctx.isGlobal ? this.configService.defaultLanguageCode : ctx.store?.defaultLanguageCode.
             return code === ctx.channel.defaultLanguageCode ? 1 : 0;
         };
         const best = new Map<string, { id: ID; rank: number; createdAt: number }>();
@@ -304,10 +309,12 @@ export class SlugValidator {
                 .getRawMany();
             channelIds = rows.map(r => r.id);
             if (!channelIds.length) {
+                // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
                 channelIds = [ctx.channelId];
             }
         } else {
             // A new entity is assigned to the active channel and the default channel.
+            // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
             channelIds = [ctx.channelId];
         }
         const uniqueness = await this.getUniquenessScope(ctx, translationEntity, baseId, channelIds);

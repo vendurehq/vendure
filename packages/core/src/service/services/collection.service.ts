@@ -252,7 +252,7 @@ export class CollectionService implements OnModuleInit {
     ): Promise<PaginatedList<Translated<Collection>>> {
         const qb = this.listQueryBuilder.build(Collection, options, {
             relations: relations ?? ['featuredAsset', 'parent', 'channels'],
-            channelId: ctx.channelId,
+            channelId: ctx.storeId,
             where: { isRoot: false },
             orderBy: { position: 'ASC' },
             ctx,
@@ -284,7 +284,7 @@ export class CollectionService implements OnModuleInit {
             ctx,
             Collection,
             collectionId,
-            ctx.channelId,
+            ctx.storeId,
             {
                 relations: relations ?? ['featuredAsset', 'assets', 'channels', 'parent'],
                 loadEagerRelations: true,
@@ -301,7 +301,7 @@ export class CollectionService implements OnModuleInit {
         ids: ID[],
         relations?: RelationPaths<Collection>,
     ): Promise<Array<Translated<Collection>>> {
-        const collections = this.connection.findByIdsInChannel(ctx, Collection, ids, ctx.channelId, {
+        const collections = this.connection.findByIdsInChannel(ctx, Collection, ids, ctx.storeId, {
             relations: relations ?? ['featuredAsset', 'assets', 'channels', 'parent'],
             loadEagerRelations: true,
         });
@@ -370,7 +370,7 @@ export class CollectionService implements OnModuleInit {
             .select('collection.id', 'collectionId')
             .addSelect('COUNT(DISTINCT productvariant.id)', 'count')
             .innerJoin('productvariant.channels', 'channel', 'channel.id = :channelId', {
-                channelId: ctx.channelId,
+                channelId: ctx.storeId,
             })
             .innerJoin('productvariant.collections', 'collection', 'collection.id IN (:...collectionIds)', {
                 collectionIds,
@@ -688,7 +688,7 @@ export class CollectionService implements OnModuleInit {
         }
         let qb = this.listQueryBuilder.build(ProductVariant, options, {
             relations: relations ?? ['taxCategory'],
-            channelId: ctx.channelId,
+            channelId: ctx.storeId,
             where: { deletedAt: IsNull() },
             ctx,
             entityAlias: 'productVariant',
@@ -746,7 +746,7 @@ export class CollectionService implements OnModuleInit {
         // provides the previously-stored (encrypted) filter values, needed to preserve `secret`
         // filter args that were not re-entered by the caller.
         const existing = await this.connection.getEntityOrThrow(ctx, Collection, input.id, {
-            channelId: ctx.channelId,
+            channelId: ctx.storeId,
         });
         await this.slugValidator.validateSlugs(ctx, input, CollectionTranslation);
         const collection = await this.translatableSaver.update({
@@ -778,7 +778,7 @@ export class CollectionService implements OnModuleInit {
 
     async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
         const collection = await this.connection.getEntityOrThrow(ctx, Collection, id, {
-            channelId: ctx.channelId,
+            channelId: ctx.storeId,
         });
         const deletedCollection = new Collection(collection);
         const descendants = await this.getDescendants(ctx, collection.id);
@@ -814,7 +814,7 @@ export class CollectionService implements OnModuleInit {
      */
     async move(ctx: RequestContext, input: MoveCollectionInput): Promise<Translated<Collection>> {
         const target = await this.connection.getEntityOrThrow(ctx, Collection, input.collectionId, {
-            channelId: ctx.channelId,
+            channelId: ctx.storeId,
             relations: ['parent'],
         });
         const descendants = await this.getDescendants(ctx, input.collectionId);
@@ -926,6 +926,9 @@ export class CollectionService implements OnModuleInit {
             {
                 ctx: {
                     languageCode: ctx.languageCode,
+                    // TODO(v4-channels): The channel token becomes the SalesChannel token, but rebuilding a
+                    //   context needs the Store and Market ids, not a token. Likely ctx.salesChannel.token,
+                    //   or ctx.storeId and ctx.marketId in a job payload.
                     channelToken: ctx.channel.token,
                 },
                 applyToChangedVariantsOnly: options?.applyToChangedVariantsOnly,
@@ -1212,7 +1215,7 @@ export class CollectionService implements OnModuleInit {
                 .createQueryBuilder('collection')
                 .leftJoin('collection.channels', 'channel')
                 .where('collection.id = :id', { id: parentId })
-                .andWhere('channel.id = :channelId', { channelId: ctx.channelId })
+                .andWhere('channel.id = :channelId', { channelId: ctx.storeId })
                 .getOne()
                 .then(result => result ?? undefined);
         } else {
@@ -1292,7 +1295,7 @@ export class CollectionService implements OnModuleInit {
             ctx,
             Collection,
             input.collectionIds,
-            ctx.channelId,
+            ctx.storeId,
             { relations: ['assets'] },
         );
         if (collectionsToAssign.length === 0) {
@@ -1330,7 +1333,7 @@ export class CollectionService implements OnModuleInit {
                 ctx,
                 Collection,
                 collectionsToAssign.map(c => c.id),
-                ctx.channelId,
+                ctx.storeId,
                 {},
             )
             .then(collections => collections.map(collection => this.translator.translate(collection, ctx)));
@@ -1360,7 +1363,7 @@ export class CollectionService implements OnModuleInit {
             ctx,
             Collection,
             input.collectionIds,
-            ctx.channelId,
+            ctx.storeId,
             {},
         );
 
@@ -1381,7 +1384,7 @@ export class CollectionService implements OnModuleInit {
                 ctx,
                 Collection,
                 collectionsToRemove.map(c => c.id),
-                ctx.channelId,
+                ctx.storeId,
                 {},
             )
             .then(collections => collections.map(collection => this.translator.translate(collection, ctx)));

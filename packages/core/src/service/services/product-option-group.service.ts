@@ -68,7 +68,7 @@ export class ProductOptionGroupService {
             .build(ProductOptionGroup, options, {
                 relations: relations ?? ['options'],
                 ctx,
-                channelId: ctx.channelId,
+                channelId: ctx.storeId,
                 where: {
                     deletedAt: IsNull(),
                 },
@@ -87,7 +87,7 @@ export class ProductOptionGroupService {
         findOneOptions?: { includeSoftDeleted: boolean },
     ): Promise<Translated<ProductOptionGroup> | undefined> {
         return this.connection
-            .findOneInChannel(ctx, ProductOptionGroup, id, ctx.channelId, {
+            .findOneInChannel(ctx, ProductOptionGroup, id, ctx.storeId, {
                 relations: relations ?? ['options'],
             })
             .then(group => {
@@ -122,7 +122,7 @@ export class ProductOptionGroupService {
     async getOptionGroupChannels(ctx: RequestContext, optionGroupId: ID): Promise<Channel[]> {
         const optionGroup = await this.connection.getEntityOrThrow(ctx, ProductOptionGroup, optionGroupId, {
             relations: ['channels'],
-            channelId: ctx.channelId,
+            channelId: ctx.storeId,
         });
         return optionGroup.channels;
     }
@@ -140,7 +140,7 @@ export class ProductOptionGroupService {
                 optionGroupId,
             })
             .innerJoin('product.channels', 'channel', 'channel.id = :channelId', {
-                channelId: ctx.channelId,
+                channelId: ctx.storeId,
             })
             .where('product.deletedAt IS NULL')
             .getCount();
@@ -175,7 +175,7 @@ export class ProductOptionGroupService {
     ): Promise<Translated<ProductOptionGroup>> {
         // Ensure the entity belongs to the active channel before updating.
         await this.connection.getEntityOrThrow(ctx, ProductOptionGroup, input.id, {
-            channelId: ctx.channelId,
+            channelId: ctx.storeId,
         });
         const group = await this.translatableSaver.update({
             ctx,
@@ -198,7 +198,7 @@ export class ProductOptionGroupService {
             relationLoadStrategy: 'query',
             loadEagerRelations: false,
             relations: ['options', 'products'],
-            channelId: ctx.channelId,
+            channelId: ctx.storeId,
         });
         const productCount = optionGroup.products?.filter(p => p.deletedAt == null).length ?? 0;
         if (productCount > 0 && !force) {
@@ -268,7 +268,7 @@ export class ProductOptionGroupService {
             ctx,
             ProductOptionGroup,
             input.productOptionGroupIds,
-            ctx.channelId,
+            ctx.storeId,
             { relations: { options: true } },
         );
         // Soft-deleted options remain on the group. assignToChannels throws if given one.
@@ -290,7 +290,7 @@ export class ProductOptionGroupService {
                 ctx,
                 ProductOptionGroup,
                 groupsToAssign.map(g => g.id),
-                ctx.channelId,
+                ctx.storeId,
                 {},
             )
             .then(groups => groups.map(group => this.translator.translate(group, ctx, ['options'])));
@@ -322,7 +322,7 @@ export class ProductOptionGroupService {
             ctx,
             ProductOptionGroup,
             input.productOptionGroupIds,
-            ctx.channelId,
+            ctx.storeId,
             { relations: { options: true } },
         );
 

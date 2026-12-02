@@ -41,8 +41,8 @@ import { Asset } from '../../entity/asset/asset.entity';
 import { OrderableAsset } from '../../entity/asset/orderable-asset.entity';
 import { VendureEntity } from '../../entity/base/base.entity';
 import { Collection } from '../../entity/collection/collection.entity';
-import { Product } from '../../entity/product/product.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
+import { Product } from '../../entity/product/product.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { AssetChannelEvent } from '../../event-bus/events/asset-channel-event';
 import { AssetEvent } from '../../event-bus/events/asset-event';
@@ -114,13 +114,11 @@ export class AssetService {
         relations?: RelationPaths<Asset>,
     ): Promise<Translated<Asset> | undefined> {
         return this.connection
-            .findOneInChannel(ctx, Asset, id, ctx.channelId, {
+            .findOneInChannel(ctx, Asset, id, ctx.storeId, {
                 relations: relations ?? [],
             })
             .then(result =>
-                result?.usage === AssetUsage.LIBRARY
-                    ? this.translator.translate(result, ctx)
-                    : undefined,
+                result?.usage === AssetUsage.LIBRARY ? this.translator.translate(result, ctx) : undefined,
             );
     }
 
@@ -132,7 +130,7 @@ export class AssetService {
         const qb = this.listQueryBuilder.build(Asset, options, {
             ctx,
             relations: [...(relations ?? []), 'tags'],
-            channelId: ctx.channelId,
+            channelId: ctx.storeId,
         });
         qb.andWhere('asset.usage = :usage', { usage: AssetUsage.LIBRARY });
         const tags = options?.tags;
@@ -172,6 +170,7 @@ export class AssetService {
                 ctx,
                 entityType as Type<T & ChannelAware>,
                 entity.id,
+                // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
                 ctx.channelId,
                 {
                     relations: ['featuredAsset'],
@@ -214,6 +213,7 @@ export class AssetService {
                 .leftJoinAndSelect('asset.translations', 'asset_translations')
                 .leftJoinAndSelect('asset.channels', 'asset_channel')
                 .where('entity.id = :id', { id: entity.id })
+                // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
                 .andWhere('asset_channel.id = :channelId', { channelId: ctx.channelId })
                 .getOne();
 
@@ -228,7 +228,7 @@ export class AssetService {
                     .createQueryBuilder('asset')
                     .leftJoinAndSelect('asset.channels', 'asset_channel')
                     .where('asset.id IN (:...ids)', { ids: orderableAssets.map(a => a.assetId) })
-                    .andWhere('asset_channel.id = :channelId', { channelId: ctx.channelId })
+                    .andWhere('asset_channel.id = :channelId', { channelId: ctx.storeId })
                     .getMany();
 
                 orderableAssets = orderableAssets.filter(
@@ -283,7 +283,7 @@ export class AssetService {
         }
         const { assetIds } = input;
         if (assetIds && assetIds.length) {
-            const assets = await this.connection.findByIdsInChannel(ctx, Asset, assetIds, ctx.channelId, {});
+            const assets = await this.connection.findByIdsInChannel(ctx, Asset, assetIds, ctx.storeId, {});
             const sortedAssets = assetIds
                 .map(id => assets.find(a => idsAreEqual(a.id, id)))
                 .filter(asset => asset?.usage === AssetUsage.LIBRARY)
@@ -395,7 +395,7 @@ export class AssetService {
     async update(ctx: RequestContext, input: UpdateAssetInput): Promise<Translated<Asset>> {
         // Ensure the entity belongs to the active channel before updating.
         const asset = await this.connection.getEntityOrThrow(ctx, Asset, input.id, {
-            channelId: ctx.channelId,
+            channelId: ctx.storeId,
         });
         if (asset.usage !== AssetUsage.LIBRARY) {
             throw new EntityNotFoundError('Asset', input.id);
@@ -448,7 +448,7 @@ export class AssetService {
         deleteFromAllChannels: boolean = false,
     ): Promise<DeletionResponse> {
         const assets = (
-            await this.connection.findByIdsInChannel(ctx, Asset, ids, ctx.channelId, {
+            await this.connection.findByIdsInChannel(ctx, Asset, ids, ctx.storeId, {
                 relations: ['channels'],
             })
         ).filter(asset => asset.usage === AssetUsage.LIBRARY);
@@ -485,7 +485,11 @@ export class AssetService {
         if (!deleteFromAllChannels) {
             await Promise.all(
                 assets.map(async asset => {
+                    // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
                     await this.channelService.removeFromChannels(ctx, Asset, asset.id, [ctx.channelId]);
+                    // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
+                    // TODO(v4-channels): AssetChannelEvent is removed: a change of owner is an AssetEvent of
+                    //   type "updated". Likely AssetEvent.
                     await this.eventBus.publish(new AssetChannelEvent(ctx, asset, ctx.channelId, 'removed'));
                 }),
             );
@@ -502,6 +506,9 @@ export class AssetService {
         await Promise.all(
             assets.map(async asset => {
                 await this.channelService.removeFromChannels(ctx, Asset, asset.id, channelsOfAssets);
+                // TODO(v4-channels): ctx.channelId used with no recognisable intent. Likely ctx.storeId.
+                // TODO(v4-channels): AssetChannelEvent is removed: a change of owner is an AssetEvent of type
+                //   "updated". Likely AssetEvent.
                 await this.eventBus.publish(new AssetChannelEvent(ctx, asset, ctx.channelId, 'removed'));
             }),
         );
@@ -521,12 +528,14 @@ export class AssetService {
             throw new ForbiddenError();
         }
         const assets = (
-            await this.connection.findByIdsInChannel(ctx, Asset, input.assetIds, ctx.channelId, {})
+            await this.connection.findByIdsInChannel(ctx, Asset, input.assetIds, ctx.storeId, {})
         ).filter(asset => asset.usage === AssetUsage.LIBRARY);
         await Promise.all(
             assets.map(async asset => {
                 await this.channelService.assignToChannels(ctx, Asset, asset.id, [input.channelId]);
                 return await this.eventBus.publish(
+                    // TODO(v4-channels): AssetChannelEvent is removed: a change of owner is an AssetEvent of
+                    //   type "updated". Likely AssetEvent.
                     new AssetChannelEvent(ctx, asset, input.channelId, 'assigned'),
                 );
             }),
@@ -535,7 +544,7 @@ export class AssetService {
             ctx,
             Asset,
             assets.map(a => a.id),
-            ctx.channelId,
+            ctx.storeId,
             {},
         );
         return updatedAssets.map(asset => this.translator.translate(asset, ctx));
@@ -766,6 +775,8 @@ export class AssetService {
      * Requires `orderableAsset.asset.channels` to be loaded.
      */
     private isOrderableAssetInChannel(ctx: RequestContext, orderableAsset: OrderableAsset): boolean {
+        // TODO(v4-channels): Membership test against a channels relation: is the entity StoreAware, in the
+        //   CustomerPool, or something else? Likely ctx.storeId for a StoreAware entity.
         return orderableAsset.asset.channels.some(channel => idsAreEqual(channel.id, ctx.channelId));
     }
 
@@ -789,7 +800,7 @@ export class AssetService {
             ctx,
             Asset,
             featuredAsset.id,
-            ctx.channelId,
+            ctx.storeId,
         );
         return !featuredAssetInChannel;
     }

@@ -66,7 +66,7 @@ export class FacetService {
             .build(Facet, options, {
                 relations: relations ?? ['values', 'values.facet', 'channels'],
                 ctx,
-                channelId: ctx.channelId,
+                channelId: ctx.storeId,
             })
             .getManyAndCount()
             .then(([facets, totalItems]) => {
@@ -86,7 +86,7 @@ export class FacetService {
         relations?: RelationPaths<Facet>,
     ): Promise<Translated<Facet> | undefined> {
         return this.connection
-            .findOneInChannel(ctx, Facet, facetId, ctx.channelId, {
+            .findOneInChannel(ctx, Facet, facetId, ctx.storeId, {
                 relations: relations ?? ['values', 'values.facet', 'channels'],
             })
             .then(
@@ -105,6 +105,10 @@ export class FacetService {
         const repository = this.connection.getRepository(ctx, Facet);
         const languageCodes: [LanguageCode, ...LanguageCode[]] = [
             lang,
+            // TODO(v4-channels): defaultLanguageCode moves to the Store, but this read looks like a
+            //   translation fallback that also runs in a global context, which has no Store and uses the
+            //   default language in the config. Likely ctx.isGlobal ? <config default language> :
+            //   ctx.store.defaultLanguageCode.
             ctx.channel.defaultLanguageCode,
             this.configService.defaultLanguageCode,
         ];
@@ -163,7 +167,7 @@ export class FacetService {
 
     async update(ctx: RequestContext, input: UpdateFacetInput): Promise<Translated<Facet>> {
         // Ensure the entity belongs to the active channel before updating.
-        await this.connection.getEntityOrThrow(ctx, Facet, input.id, { channelId: ctx.channelId });
+        await this.connection.getEntityOrThrow(ctx, Facet, input.id, { channelId: ctx.storeId });
         const facet = await this.translatableSaver.update({
             ctx,
             input,
@@ -183,7 +187,7 @@ export class FacetService {
     async delete(ctx: RequestContext, id: ID, force: boolean = false): Promise<DeletionResponse> {
         const facet = await this.connection.getEntityOrThrow(ctx, Facet, id, {
             relations: ['values'],
-            channelId: ctx.channelId,
+            channelId: ctx.storeId,
         });
         let productCount = 0;
         let variantCount = 0;
@@ -271,7 +275,7 @@ export class FacetService {
             ctx,
             Facet,
             input.facetIds,
-            ctx.channelId,
+            ctx.storeId,
             { relations: { values: true } },
         );
         const valuesToAssign = facetsToAssign.reduce(
@@ -292,7 +296,7 @@ export class FacetService {
                 ctx,
                 Facet,
                 facetsToAssign.map(f => f.id),
-                ctx.channelId,
+                ctx.storeId,
                 {},
             )
             .then(facets => facets.map(facet => translateDeep(facet, ctx.languageCode)));
@@ -322,7 +326,7 @@ export class FacetService {
             ctx,
             Facet,
             input.facetIds,
-            ctx.channelId,
+            ctx.storeId,
             { relations: { values: true } },
         );
 
