@@ -108,11 +108,14 @@ export async function writeStoreMirror(
         return result;
     }
     const ids = channels.map(c => c.id);
+    await deleteCollidingOrphans(manager, channels);
     let poolId: ID | undefined;
     // Store first, then Market, then SalesChannel, for the foreign keys between them.
     for (const entityName of ['Store', 'Market', 'SalesChannel'] as const) {
         const entity = mirrorEntities[entityName];
+        const repository = manager.getRepository(entity);
         const rowsById = await loadMirrorRows(manager, entityName, ids);
+        const updates: Array<{ id: ID; values: Record<string, unknown> }> = [];
         const toInsert: Array<Record<string, unknown>> = [];
         for (const channel of channels) {
             const values = mirrorValues(entityName, channel);
@@ -120,10 +123,10 @@ export async function writeStoreMirror(
             if (row) {
                 const changed = differingFields(values, row);
                 if (changed.length) {
-                    await manager
-                        .getRepository(entity)
-                        .update(channel.id, Object.fromEntries(changed.map(field => [field, values[field]])));
-                    result.updated++;
+                    updates.push({
+                        id: channel.id,
+                        values: Object.fromEntries(changed.map(field => [field, values[field]])),
+                    });
                 }
             } else {
                 if (entityName === 'Store') {
@@ -133,12 +136,69 @@ export async function writeStoreMirror(
                 toInsert.push({ id: channel.id, ...values });
             }
         }
+        // A changed unique value may still be held by another row of this batch, as when Channels
+        // swap tokens, or one takes the code which another gives up. Every changing unique value
+        // is first set to a temporary one, which frees the old values before any is reused.
+        for (const { id, values } of updates) {
+            const freed = globallyUniqueColumns[entityName].filter(field => field in values);
+            if (freed.length) {
+                await repository.update(
+                    id,
+                    Object.fromEntries(freed.map(field => [field, `__mirror-${field}-${String(id)}__`])),
+                );
+            }
+        }
+        for (const { id, values } of updates) {
+            await repository.update(id, values);
+            result.updated++;
+        }
+        // After the updates, which may free a value that a new row takes.
         if (toInsert.length) {
             await insertWithIds(manager, entity, toInsert);
             result.created += toInsert.length;
         }
     }
     return result;
+}
+
+/** The mirrored columns which are unique across all rows of their table. */
+const globallyUniqueColumns: Record<MirrorEntityName, string[]> = {
+    Store: ['code'],
+    // Market.code and SalesChannel.code are unique per Store, and each mirrored Store has one.
+    Market: [],
+    SalesChannel: ['token'],
+};
+
+/**
+ * Deletes the mirror rows without a Channel which hold the code or token of a Channel about to be
+ * written, as left behind when a Channel is deleted without the ChannelService (by a v3 server
+ * during a rolling deployment, or through the repository). Otherwise the Channel's own rows
+ * could not be written. An orphaned Store is deleted with its Markets and SalesChannels.
+ *
+ * Nothing references the mirror rows yet, so deleting an orphan loses no data.
+ */
+async function deleteCollidingOrphans(manager: EntityManager, channels: Channel[]): Promise<void> {
+    const channelIds = new Set(
+        (await manager.getRepository(Channel).find({ select: { id: true } })).map(c => String(c.id)),
+    );
+    const codes = channels.map(c => c.code);
+    const tokens = channels.map(c => c.token);
+    const collisions: Array<[typeof SalesChannel | typeof Store, object]> = [
+        [SalesChannel, { token: In(tokens) }],
+        [Store, { code: In(codes) }],
+    ];
+    for (const [entity, where] of collisions) {
+        const rows = await manager.getRepository(entity).find({ where, select: { id: true } });
+        const orphanIds = rows.map(row => row.id).filter(id => !channelIds.has(String(id)));
+        if (!orphanIds.length) {
+            continue;
+        }
+        if (entity === Store) {
+            await manager.getRepository(SalesChannel).delete({ storeId: In(orphanIds) });
+            await manager.getRepository(Market).delete({ storeId: In(orphanIds) });
+        }
+        await manager.getRepository(entity).delete({ id: In(orphanIds) });
+    }
 }
 
 /**
@@ -327,6 +387,8 @@ async function insertWithIds(
         .insert()
         .into(entity, columns)
         .values(rows)
+        // The id is given, so the entities' check for a missing id (assertMirroredId) is not needed.
+        .callListeners(false)
         .updateEntity(false)
         .execute();
     await advancePostgresSequence(manager, metadata);

@@ -18,6 +18,7 @@ import { expect, it, vi } from 'vitest';
 import {
     createChannelDocument,
     deleteChannelDocument,
+    getChannelsDocument,
     getCountryListDocument,
     getZonesDocument,
     updateChannelDocument,
@@ -170,36 +171,66 @@ export function storeMirrorTests(env: { server: TestServer; adminClient: SimpleG
         await expectNoDrift();
     });
 
-    it('a Store, Market and SalesChannel saved without an id do not collide with the mirrored ones', async () => {
+    it('a Store, Market or SalesChannel can not be saved without an id', async () => {
         const pool = await dataSource().getRepository(CustomerPool).findOneByOrFail({ code: 'default' });
-        const channelIds = (await dataSource().getRepository(Channel).find()).map(c => String(c.id));
-
         const store = await dataSource()
             .getRepository(Store)
-            .save(new Store({ code: 'unmirrored-store', pool, defaultLanguageCode: LanguageCode.en }));
-        const market = await dataSource()
-            .getRepository(Market)
-            .save(
-                new Market({
-                    store,
-                    code: 'unmirrored-market',
-                    currencyCode: CurrencyCode.USD,
-                    defaultLanguageCode: LanguageCode.en,
-                    availableLanguageCodes: [LanguageCode.en],
-                    pricesIncludeTax: false,
-                    taxCountryCode: null,
-                }),
-            );
-        const salesChannel = await dataSource()
-            .getRepository(SalesChannel)
-            .save(new SalesChannel({ store, code: 'unmirrored', token: 'unmirrored-token' }));
+            .findOneByOrFail({ code: 'mirror-channel-renamed' });
+        const message = /A (Store|Market|SalesChannel) can't be created on its own yet/;
 
-        for (const row of [store, market, salesChannel]) {
-            expect(row.id).toBeDefined();
-            expect(channelIds).not.toContain(String(row.id));
+        await expect(
+            dataSource()
+                .getRepository(Store)
+                .save(new Store({ code: 'unmirrored-store', pool, defaultLanguageCode: LanguageCode.en })),
+        ).rejects.toThrow(message);
+        await expect(
+            dataSource()
+                .getRepository(Market)
+                .save(
+                    new Market({
+                        store,
+                        code: 'unmirrored-market',
+                        currencyCode: CurrencyCode.USD,
+                        defaultLanguageCode: LanguageCode.en,
+                        availableLanguageCodes: [LanguageCode.en],
+                        pricesIncludeTax: false,
+                        taxCountryCode: null,
+                    }),
+                ),
+        ).rejects.toThrow(message);
+        await expect(
+            dataSource()
+                .getRepository(SalesChannel)
+                .save(new SalesChannel({ store, code: 'unmirrored', token: 'unmirrored-token' })),
+        ).rejects.toThrow(message);
+        await expectNoDrift();
+    });
+
+    async function createTestChannel(code: string, token: string) {
+        const [zoneId] = await zoneIds();
+        const { createChannel } = await env.adminClient.query(createChannelDocument, {
+            input: {
+                code,
+                token,
+                defaultLanguageCode: LanguageCode.en,
+                defaultCurrencyCode: CurrencyCode.USD,
+                pricesIncludeTax: false,
+                defaultTaxZoneId: zoneId,
+                defaultShippingZoneId: zoneId,
+            },
+        });
+        if (!('id' in createChannel)) {
+            throw new Error(createChannel.message);
         }
+        return createChannel;
+    }
 
-        // A row which mirrors no Channel is reported, but is not an error.
+    it('a Channel deleted without the ChannelService leaves rows which a new Channel with its code and token replaces', async () => {
+        await createTestChannel('orphan-channel', 'orphan-token');
+        const orphanId = (await channelByCode('orphan-channel')).id;
+        await dataSource().getRepository(Channel).delete(orphanId);
+
+        // The rows without a Channel are reported, but are not an error.
         const warn = vi.fn();
         const queryRunner = dataSource().createQueryRunner();
         try {
@@ -208,11 +239,63 @@ export function storeMirrorTests(env: { server: TestServer; adminClient: SimpleG
             await queryRunner.release();
         }
         expect(warn).toHaveBeenCalledTimes(1);
-        expect(warn.mock.calls[0][0]).toContain('unmirrored-store');
+        expect(warn.mock.calls[0][0]).toContain('("orphan-channel") has no Channel');
 
-        await dataSource().getRepository(Store).delete(store.id);
+        // The new Channel takes the code and the token which the orphaned rows still hold.
+        await createTestChannel('orphan-channel', 'orphan-token');
+        const { channel } = await expectMirrorOf('orphan-channel');
+        expect(String(channel.id)).not.toBe(String(orphanId));
+        expect(await dataSource().getRepository(Store).findOneBy({ id: orphanId })).toBeNull();
+        expect(await dataSource().getRepository(Market).findOneBy({ id: orphanId })).toBeNull();
+        expect(await dataSource().getRepository(SalesChannel).findOneBy({ id: orphanId })).toBeNull();
         await expectNoDrift();
+
+        await env.adminClient.query(deleteChannelDocument, { id: await apiChannelId('orphan-channel') });
     });
+
+    it('a rename chain and a token swap between Channels are written', async () => {
+        await createTestChannel('chain-low', 'chain-low-token');
+        await createTestChannel('chain-high', 'chain-high-token');
+        const low = await channelByCode('chain-low');
+        const high = await channelByCode('chain-high');
+        // Written without the ChannelService: the lower id takes the code which the higher id gives
+        // up, and the two swap tokens.
+        const channels = dataSource().getRepository(Channel);
+        await channels.update(high.id, { code: 'chain-x' });
+        await channels.update(low.id, { code: 'chain-high' });
+        await channels.update(low.id, { token: 'chain-swap' });
+        await channels.update(high.id, { token: 'chain-low-token' });
+        await channels.update(low.id, { token: 'chain-high-token' });
+
+        const queryRunner = dataSource().createQueryRunner();
+        try {
+            const result = await migrateChannelsToStores(queryRunner);
+            // Store, Market and SalesChannel of each Channel
+            expect(result).toEqual({ created: 0, updated: 6, orphaned: [] });
+        } finally {
+            await queryRunner.release();
+        }
+        const lowMirror = await expectMirrorOf('chain-high');
+        const highMirror = await expectMirrorOf('chain-x');
+        expect(String(lowMirror.store.id)).toBe(String(low.id));
+        expect(lowMirror.salesChannel.token).toBe('chain-high-token');
+        expect(highMirror.salesChannel.token).toBe('chain-low-token');
+        await expectNoDrift();
+
+        for (const code of ['chain-high', 'chain-x']) {
+            await env.adminClient.query(deleteChannelDocument, { id: await apiChannelId(code) });
+        }
+    });
+
+    /** The id of a Channel as the Admin API encodes it. */
+    async function apiChannelId(code: string): Promise<string> {
+        const { channels } = await env.adminClient.query(getChannelsDocument);
+        const channel = channels.items.find(c => c.code === code);
+        if (!channel) {
+            throw new Error(`No Channel with the code "${code}"`);
+        }
+        return channel.id;
+    }
 
     it('migrateChannelsToStores writes missing rows and corrects different ones', async () => {
         const channel = await channelByCode('mirror-channel-renamed');
@@ -226,8 +309,7 @@ export function storeMirrorTests(env: { server: TestServer; adminClient: SimpleG
         const queryRunner = dataSource().createQueryRunner();
         try {
             const result = await migrateChannelsToStores(queryRunner);
-            expect(result.created).toBe(1);
-            expect(result.orphaned).toEqual([]);
+            expect(result).toEqual({ created: 1, updated: 1, orphaned: [] });
         } finally {
             await queryRunner.release();
         }

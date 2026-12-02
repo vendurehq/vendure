@@ -42,9 +42,11 @@ export interface ChannelsToStoresMigrationResult {
  * after the other data-migration helpers, which set Channel values that it copies (such as
  * `trackInventory`).
  *
- * Vendure v4 refuses to start until it has run. After that, Vendure writes any rows which are
- * missing or differ from their Channel on startup, and logs a warning. The helper can be run
- * again: it only writes what differs.
+ * Vendure v4 refuses to start until it has run, unless `synchronize` is enabled. Writing the rows
+ * of every Channel for the first time belongs in a migration that you review and run once, not in
+ * every server and worker as it boots. After that, Vendure writes any rows which are missing or
+ * differ from their Channel on startup, and logs a warning. The helper can be run again: it only
+ * writes what differs.
  *
  * @example
  * ```ts
@@ -79,8 +81,9 @@ export async function migrateChannelsToStores(
  * Checks that every Channel has its Store, Market and SalesChannel, with the Channel's values.
  *
  * - If no Store exists yet, the helper has never run. Without `synchronize` that is an error,
- *   which names the helper to call. With `synchronize` there is no migration to call it from, so
- *   the rows are written here instead.
+ *   which names the helper to call: mirroring every Channel for the first time belongs in a
+ *   reviewed migration, not in every server and worker as it boots. With `synchronize` there is
+ *   no migration to call it from, so the rows are written here instead.
  * - Missing or different rows of individual Channels are written, and logged as a warning which
  *   lists the Channels. They are expected during a rolling deployment, where v3 servers still
  *   write Channels, and when code writes a Channel without the ChannelService.
@@ -128,7 +131,19 @@ export async function ensureStoreMirrorInSync(
         // only fills in what it did not write, if anything.
         const remaining = (await findStoreMirrorDrift(manager)).filter(d => d.kind !== 'orphaned');
         if (remaining.length) {
-            await write();
+            try {
+                await write();
+            } catch (retryError) {
+                const stillOutOfSync = (await findStoreMirrorDrift(manager)).filter(
+                    d => d.kind !== 'orphaned',
+                );
+                const failedIds = unique(stillOutOfSync.map(d => String(d.id)));
+                throw new Error(
+                    `Could not write the Store, Market or SalesChannel of Channel(s) ${failedIds.join(', ')}: ` +
+                        `${retryError instanceof Error ? retryError.message : String(retryError)}\n` +
+                        formatStoreMirrorDrift(stillOutOfSync),
+                );
+            }
         }
     }
     options.warn(
