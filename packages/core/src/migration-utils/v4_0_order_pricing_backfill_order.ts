@@ -125,11 +125,8 @@ export interface V3OrderRows {
     surcharges: V3SurchargeRow[];
     /** The v3.9 `CancellationLine` rows of the order's lines. Empty before v3.9. */
     cancellationLines: V3CancellationLineRow[];
-    /**
-     * Whether the order was imported from another platform. Without it, an order with a stored
-     * `shipping` and no shipping line counts as imported.
-     */
-    imported?: boolean;
+    /** Whether the Order was imported from another platform. */
+    imported: boolean;
 }
 
 /**
@@ -247,11 +244,6 @@ const DIFFERENCE_PARTS: Record<V3BackfillDifferenceKind, { type: string; descrip
         },
     };
 
-/** The stored tax lines with their amounts when v3.9 wrote them, or as rates only. */
-function v3TaxLines(taxLines: TaxLine[] | null): TaxLine[] {
-    return taxLines ?? [];
-}
-
 /**
  * The tax lines of a part whose tax is `tax`. v3.9's stored amounts are kept when they add up to
  * it, which they do on the prorated value; otherwise the tax is split over the rates.
@@ -283,7 +275,7 @@ export function v3OrderLinePrice(row: V3OrderLineRow): {
     result: OrderLinePriceResult;
     line: V4OrderLineBackfill;
 } {
-    const taxLines = v3TaxLines(row.taxLines);
+    const taxLines = row.taxLines ?? [];
     const v3Line = (prefix: Adjustment[]) => new V3OrderLine({ ...row, taxLines, adjustments: prefix });
     const all = row.adjustments ?? [];
     const ordered = [
@@ -327,7 +319,7 @@ export function v3OrderLinePrice(row: V3OrderLineRow): {
 
 /** A shipping line, as v3 showed it, with each discount as the step it causes. */
 export function v3ShippingLinePrice(row: V3ShippingLineRow): ShippingLinePriceResult {
-    const taxLines = v3TaxLines(row.taxLines);
+    const taxLines = row.taxLines ?? [];
     const adjustments = row.adjustments ?? [];
     const v3Line = (prefix: Adjustment[]) => new V3ShippingLine({ ...row, taxLines, adjustments: prefix });
     const base = v3Line([]);
@@ -349,15 +341,17 @@ export function v3ShippingLinePrice(row: V3ShippingLineRow): ShippingLinePriceRe
     };
 }
 
-/** A surcharge, as v3 showed it. A v3 surcharge was added by an admin or plugin: `intent`. */
-export function v3SurchargePrice(row: V3SurchargeRow): SurchargePriceResult & { source: string } {
-    const taxLines = v3TaxLines(row.taxLines);
+/**
+ * A surcharge, as v3 showed it. A v3 surcharge was added by an admin or plugin, so it has no
+ * `source`, and a pricing run keeps it.
+ */
+export function v3SurchargePrice(row: V3SurchargeRow): SurchargePriceResult {
+    const taxLines = row.taxLines ?? [];
     const v3Surcharge = new V3Surcharge({ ...row, taxLines });
     const price = v3Surcharge.price;
     const priceWithTax = v3Surcharge.priceWithTax;
     return {
         surchargeId: row.id,
-        source: 'intent',
         type: 'surcharge',
         description: row.description,
         sku: row.sku,
@@ -673,8 +667,9 @@ function importedShippingLine(order: V3OrderRow): ShippingLinePriceResult {
                           description: 'Imported shipping tax',
                           taxRate: order.shipping ? Math.round((tax / order.shipping) * 10000) / 100 : 0,
                           amount: tax,
-                          // With its base, the amount stands, so a later pricing run keeps the
-                          // stored gross instead of deriving it from the rounded rate.
+                          // The amount and its base are what was paid; the rate is only a
+                          // rounded reconstruction. With its base, the amount stands, so a later
+                          // pricing run keeps the stored gross instead of deriving it from the rate.
                           taxBase: order.shipping,
                       },
                   ]
@@ -719,12 +714,11 @@ function v3Difference(
     };
 }
 
-/** The surcharge that holds a difference. It is `intent`, so a later pricing run keeps it. */
-function differenceSurcharge(difference: V3BackfillDifference): SurchargePriceResult & { source: string } {
+/** The surcharge that holds a difference. It has no `source`, so a later pricing run keeps it. */
+function differenceSurcharge(difference: V3BackfillDifference): SurchargePriceResult {
     const part = DIFFERENCE_PARTS[difference.kind];
     const tax = difference.priceWithTax - difference.price;
     return {
-        source: 'intent',
         type: part.type,
         description: part.description,
         sku: part.sku,
@@ -748,7 +742,7 @@ function differenceSurcharge(difference: V3BackfillDifference): SurchargePriceRe
 export function backfillV3Order(rows: V3OrderRows): V4OrderBackfill {
     const { order } = rows;
     const storedShipping = order.shipping !== 0 || order.shippingWithTax !== 0;
-    const imported = rows.imported ?? (rows.shippingLines.length === 0 && storedShipping);
+    const { imported } = rows;
     const priced = rows.lines.map(v3OrderLinePrice);
     const shippingLines = rows.shippingLines.map(v3ShippingLinePrice);
     const createdShippingLine =
@@ -900,7 +894,8 @@ export function v4ColumnValues(backfill: V4OrderBackfill): V4OrderColumnValues {
                   }
                 : {}),
             type: sur.type,
-            source: (sur as { source?: string }).source ?? 'intent',
+            // Added by an admin or plugin in v3, or by the backfill: a pricing run keeps it.
+            source: null,
             price: sur.price,
             priceWithTax: sur.priceWithTax,
             taxLines: sur.taxLines,

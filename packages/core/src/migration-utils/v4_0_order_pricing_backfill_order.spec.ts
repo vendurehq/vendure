@@ -246,7 +246,6 @@ describe('backfillV3Order()', () => {
                     expect(snapshot.surcharges[i]).toMatchObject({
                         price: v3.price,
                         priceWithTax: v3.priceWithTax,
-                        source: 'intent',
                     });
                 });
             });
@@ -485,7 +484,6 @@ describe('backfillV3Order() differences and imported orders', () => {
         expect(result.difference).toEqual({ kind: 'rounding', price: 0, priceWithTax: 1, cause: 'lines' });
         expect(result.snapshot.surcharges[0]).toMatchObject({
             type: 'rounding',
-            source: 'intent',
             description: V3_MIGRATION_ROUNDING,
             price: 0,
             priceWithTax: 1,
@@ -524,6 +522,8 @@ describe('backfillV3Order() differences and imported orders', () => {
         const [created] = v4ColumnValues(backfillV3Order(rows)).surcharges;
         expect(created).toMatchObject({ id: undefined, sku: 'V3_MIGRATION_DIFFERENCE', listPrice: 50 });
         expect(created.listPriceIncludesTax).toBe(false);
+        // Like a surcharge an admin or plugin adds, it has no source, so a pricing run keeps it.
+        expect(created.source).toBeNull();
     });
 
     it('gives an imported order without a shipping line one with no method', () => {
