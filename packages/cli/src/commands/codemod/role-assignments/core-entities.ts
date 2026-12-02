@@ -2,8 +2,6 @@ import { Type } from 'ts-morph';
 
 import { getCoreSymbolName } from '../shared/core-symbols.js';
 
-export { getCoreSymbolName };
-
 /**
  * The relations removed in v4, by entity: a User no longer has Roles and a Role no longer
  * has Channels. Both are replaced by the RoleAssignment entity, one row per

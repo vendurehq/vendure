@@ -1,17 +1,14 @@
 import { log, spinner } from '@clack/prompts';
-import path from 'node:path';
-import { Node, Project, PropertyAccessExpression, SourceFile, SyntaxKind } from 'ts-morph';
+import { Node, PropertyAccessExpression, SourceFile, SyntaxKind } from 'ts-morph';
 
-import { defaultManipulationSettings } from '../../../constants.js';
-import { findTsConfig } from '../shared/find-ts-config.js';
 import { FlagCollector } from '../shared/flag-collector.js';
+import { LoadedProject, loadProject } from '../shared/load-project.js';
 
 import { findChannelExtensionPoints } from './extension-points.js';
 import { ChannelReadIntent, decideChannelRead, isRequestContextType, TextEdit } from './rules.js';
 
 export const FLAG_PREFIX = '// TODO(v4-channels):';
 
-const SKIPPED_DIRECTORIES = new Set(['node_modules', 'dist', '.git']);
 const CHANNEL_PROPERTIES = new Set(['channel', 'channelId']);
 
 export interface ChannelRead {
@@ -59,30 +56,14 @@ export async function channelsMigration(targetPath?: string) {
     const s = spinner();
     s.start('Analyzing project...');
 
-    const projectDir = path.resolve(targetPath ?? process.cwd());
-    const tsConfigPath = findTsConfig(projectDir);
-
-    let project: Project;
+    let loaded: LoadedProject;
     try {
-        project = new Project({
-            tsConfigFilePath: tsConfigPath,
-            manipulationSettings: defaultManipulationSettings,
-            compilerOptions: {
-                skipLibCheck: true,
-            },
-        });
-        project.enableLogging(false);
+        loaded = loadProject(targetPath);
     } catch (e: unknown) {
         s.stop('Failed to initialize project');
-        const message = e instanceof Error ? e.message : String(e);
-        throw new Error(
-            `Could not load TypeScript project: ${message}\n` +
-                `Searched in: ${projectDir}\n` +
-                `Make sure the tsconfig.json at ${tsConfigPath} is valid.`,
-        );
+        throw e;
     }
-
-    const sourceFiles = project.getSourceFiles().filter(sf => isProjectFile(sf.getFilePath(), projectDir));
+    const { project, projectDir, tsConfigPath, sourceFiles } = loaded;
     s.stop(`Found ${sourceFiles.length} TypeScript files (using ${tsConfigPath})`);
 
     let rewritten = 0;
@@ -321,14 +302,4 @@ function shiftPosition(position: number, edits: TextEdit[]): number {
         }
     }
     return shifted;
-}
-
-function isProjectFile(filePath: string, projectDir: string): boolean {
-    if (!filePath.startsWith(projectDir + path.sep) || filePath.endsWith('.d.ts')) {
-        return false;
-    }
-    return !path
-        .relative(projectDir, filePath)
-        .split(path.sep)
-        .some(segment => SKIPPED_DIRECTORIES.has(segment));
 }
