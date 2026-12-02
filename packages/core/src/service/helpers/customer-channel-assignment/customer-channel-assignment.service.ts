@@ -43,8 +43,7 @@ export class CustomerChannelAssignmentService {
         const { disableAuth, customerChannelAssignmentStrategy } = this.configService.authOptions;
 
         // The default Channel and disableAuth dev mode always assign and never consult the strategy.
-        // TODO(v4-channels): every Customer is a member of the default Channel. This goes with the
-        // default Channel's Customer rows, when Customers move to pools.
+        // TODO(v4-channels P5-1): every Customer is a member of the default Channel; this goes with its Customer rows when Customers move to pools
         const defaultChannel = await this.channelService.getDefaultChannel(ctx);
         const isGated = !disableAuth && !idsAreEqual(ctx.channelId, defaultChannel.id);
 

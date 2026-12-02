@@ -602,7 +602,7 @@ export class ProductVariantService {
 
         const defaultChannel = await this.channelService.getDefaultChannel(ctx);
         await this.createOrUpdateProductVariantPrice(ctx, createdVariant.id, input.price, ctx.channelId);
-        // TODO(v4-channels): the default Channel's price row goes when prices move to price lists
+        // TODO(v4-channels P2-4): the default Channel's price row goes when prices move to price lists
         if (!idsAreEqual(ctx.channelId, defaultChannel.id)) {
             // When creating a ProductVariant _not_ in the default Channel, we still need to
             // create a ProductVariantPrice for it in the default Channel, otherwise errors will

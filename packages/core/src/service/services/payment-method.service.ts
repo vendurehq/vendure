@@ -177,8 +177,7 @@ export class PaymentMethodService {
             relations: ['channels'],
             channelId: ctx.channelId,
         });
-        // TODO(v4-channels): a PaymentMethod becomes Store-owned, and this hard delete from the
-        // default Channel goes with the default Channel's assignment rows
+        // TODO(v4-channels P3-7): the hard delete from the default Channel goes with its assignment rows when payment methods are Store-owned
         const defaultChannel = await this.channelService.getDefaultChannel(ctx);
         if (idsAreEqual(ctx.channelId, defaultChannel.id)) {
             const nonDefaultChannels = paymentMethod.channels.filter(
