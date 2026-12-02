@@ -2,7 +2,7 @@
 title: "DefaultOrderPricingStrategy"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/order/default-order-pricing-strategy.ts" sourceLine="60" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/order/default-order-pricing-strategy.ts" sourceLine="69" packageName="@vendure/core" since="4.0.0" />
 
 The default [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy). It runs six steps over the working copy, each calling
 a strategy configured under the same key:
@@ -20,7 +20,7 @@ Vendure recomputes the totals on the working copy after each step.
 class DefaultOrderPricingStrategy implements OrderPricingStrategy {
     init(injector: Injector) => ;
     priceOrder(ctx: RequestContext, input: OrderPricingInput) => Promise<OrderPriceResult>;
-    priceLine(line: OrderLine, providedTaxLines?: SnapshotTaxLine[], keepGross:  = false) => OrderLinePriceResult;
+    priceLine(line: OrderLine, tax?: LineTax) => OrderLinePriceResult;
     priceShippingLine(shippingLine: ShippingLine, providedTaxLines?: SnapshotTaxLine[]) => ShippingLinePriceResult;
     priceSurcharge(surcharge: Surcharge, providedTaxLines?: SnapshotTaxLine[]) => SurchargePriceResult;
 }
@@ -43,7 +43,7 @@ class DefaultOrderPricingStrategy implements OrderPricingStrategy {
 
 ### priceLine
 
-<MemberInfo kind="method" type={`(line: <a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>, providedTaxLines?: SnapshotTaxLine[], keepGross:  = false) => OrderLinePriceResult`}   />
+<MemberInfo kind="method" type={`(line: <a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>, tax?: LineTax) => OrderLinePriceResult`}   />
 
 
 ### priceShippingLine
