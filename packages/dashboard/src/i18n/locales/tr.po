@@ -133,9 +133,17 @@ msgstr "Tümünü değiştir"
 msgid "Edit JSON value"
 msgstr "JSON değerini düzenle"
 
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "item"
+msgstr "öğe"
+
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "Using external authentication strategy: {strategy}"
 msgstr "Harici kimlik doğrulama stratejisi kullanılıyor: {strategy}"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select payment methods"
+msgstr "Ödeme yöntemlerini seçin"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Select a reason..."
@@ -150,6 +158,18 @@ msgstr "Başlık 5"
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Failed to add payment"
 msgstr "Ödeme eklenemedi"
+
+#: src/lib/components/layout/nav-projects.tsx
+msgid "Delete Project"
+msgstr "Projeyi sil"
+
+#: src/lib/components/layout/nav-projects.tsx
+msgid "Projects"
+msgstr "Projeler"
+
+#: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-bulk-actions.tsx
+msgid "shipping methods"
+msgstr "kargo yöntemi"
 
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "Updated"
@@ -228,10 +248,8 @@ msgid "The default currency is chosen from this list."
 msgstr ""
 
 #. placeholder {0}: asset.name
-#. placeholder {0}: entityName.toLowerCase()
 #. placeholder {0}: group.name
 #: src/app/routes/_authenticated/_products/components/product-option-select.tsx
-#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Select {0}"
 msgstr "{0} seç"
@@ -253,9 +271,13 @@ msgstr "Daha fazla ekle ({0} seçildi)"
 msgid "Missing prices"
 msgstr "Eksik fiyatlar"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select promotion"
+msgstr "Promosyon seçin"
+
 #: src/lib/components/layout/command-palette.tsx
 msgid "Search (command palette)"
-msgstr ""
+msgstr "Ara (komut paleti)"
 
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Delete row"
@@ -614,6 +636,8 @@ msgid "Track inventory"
 msgstr ""
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
+#: src/lib/components/layout/nav-projects.tsx
+#: src/lib/components/layout/nav-projects.tsx
 #: src/lib/providers/format-messages.ts
 msgid "More"
 msgstr "Daha fazla"
@@ -733,14 +757,18 @@ msgstr "Vergi oranı"
 msgid "Order draft isn't ready to be completed"
 msgstr "Sipariş taslağı tamamlanmaya hazır değil"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select facet values"
+msgstr "Özellik değerlerini seçin"
+
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "New collection"
 msgstr "Yeni koleksiyon"
 
 #: src/app/routes/_authenticated/index.tsx
-msgid "Insights"
-msgstr "İçgörüler"
+#~ msgid "Insights"
+#~ msgstr "İçgörüler"
 
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 msgid "Failed to upload assets"
@@ -820,6 +848,10 @@ msgstr "Sonraki sayfaya git"
 msgid "Add role"
 msgstr "Rol ekle"
 
+#: src/lib/components/shared/channel-chip.tsx
+msgid "Remove from {channelName}"
+msgstr "{channelName} kanalından kaldır"
+
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
 msgid "Remove link"
 msgstr "Bağlantıyı kaldır"
@@ -836,13 +868,10 @@ msgstr "Kod bloğu"
 msgid "Search options..."
 msgstr "Seçenek ara..."
 
-#. placeholder {0}: succeeded.length
-#. placeholder {1}: succeeded.length
-#. placeholder {2}: succeeded.length
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "{0, plural, one {Assigned {entityIdsLength} {entityType} to {1} channel} other {Assigned {entityIdsLength} {entityType} to {2} channels}}"
-msgstr ""
+#~ msgid "{0, plural, one {Assigned {entityIdsLength} {entityType} to {1} channel} other {Assigned {entityIdsLength} {entityType} to {2} channels}}"
+#~ msgstr ""
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 msgid "Order Count"
@@ -879,6 +908,7 @@ msgstr "Tüm kullanıcılar tarafından görülebilen genel kaydedilmiş görün
 
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search payment methods..."
 msgstr "Ödeme yöntemlerini ara..."
 
@@ -939,6 +969,10 @@ msgstr "Seçenek değeri ekle"
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 msgid "Global Settings"
 msgstr "Genel Ayarlar"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select shipping methods"
+msgstr "Kargo yöntemlerini seçin"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is after"
@@ -1060,9 +1094,18 @@ msgstr ""
 msgid "Please add products and complete the shipping address to run the test."
 msgstr "Testi çalıştırmak için lütfen ürün ekleyin ve kargo adresini doldurun."
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select administrators"
+msgstr "Yöneticileri seçin"
+
 #: src/lib/graphql/copy-for-agent.ts
 msgid "Copy for agent"
 msgstr ""
+
+#. placeholder {0}: item.customers?.totalItems || 0
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "{0, plural, one {# customer} other {# customers}}"
+msgstr "{0, plural, one {# müşteri} other {# müşteri}}"
 
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Toggle header row"
@@ -1149,6 +1192,7 @@ msgstr "Mevcut para birimleri"
 
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 #: src/app/routes/_authenticated/_customers/customers.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Search customers..."
 msgstr "Müşteri ara..."
@@ -1293,6 +1337,10 @@ msgstr "(maks: {0})"
 msgid "Show dev mode details"
 msgstr ""
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Starts: {date}"
+msgstr "Başlangıç: {date}"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Company"
@@ -1365,6 +1413,10 @@ msgstr "Koleksiyon oluşturulamadı"
 #: src/lib/components/data-table/data-table-pagination.tsx
 #~ msgid "Go to first page"
 #~ msgstr "İlk sayfaya git"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Stock: {stock}"
+msgstr "Stok: {stock}"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "Copy API key"
@@ -1671,6 +1723,10 @@ msgstr "Kapsam"
 msgid "Applies to <0/> only. Each channel has its own value."
 msgstr ""
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select facet"
+msgstr "Özellik seçin"
+
 #: src/app/routes/_authenticated/_promotions/components/promotion-conditions-selector.tsx
 msgid "Add condition"
 msgstr "Koşul ekle"
@@ -1691,6 +1747,10 @@ msgstr "Gruptan kaldırıldı"
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Width"
 msgstr "Genişlik"
+
+#: src/app/routes/_authenticated/_facets/components/facet-bulk-actions.tsx
+msgid "facets"
+msgstr "özellik"
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
 msgid "Previous page"
@@ -1800,6 +1860,7 @@ msgstr "Kaynak alandan slug'ı yeniden oluştur"
 #~ msgstr "Genel ayarlardan miras al"
 
 #: src/app/routes/_authenticated/_facets/facets.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search facets..."
 msgstr "Özellik ara..."
 
@@ -1838,6 +1899,7 @@ msgid "Settings Store"
 msgstr "Ayarlar Deposu"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search product variants..."
 msgstr "Ürün varyantı ara..."
 
@@ -2090,6 +2152,7 @@ msgstr "Seçenek grubu oluşturulamadı"
 msgid "True"
 msgstr "Doğru"
 
+#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Select customer"
 msgstr "Müşteri seç"
@@ -2105,6 +2168,10 @@ msgstr "Sipariş geçiş yaptı"
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #~ msgid "This product has existing variants but no option groups defined. You need to add option groups before creating new variants."
 #~ msgstr "Bu ürünün mevcut varyantları var ancak seçenek grubu tanımlanmamış. Yeni varyantlar oluşturmadan önce seçenek grupları eklemeniz gerekir."
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select products"
+msgstr "Ürünleri seçin"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is before"
@@ -2123,6 +2190,10 @@ msgstr "Bu seçenek kombinasyonu zaten \"{0}\" tarafından kullanılıyor"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Delete draft order"
 msgstr "Taslak siparişi sil"
+
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "collections"
+msgstr "koleksiyon"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -2175,6 +2246,10 @@ msgstr "Teslimat detayları"
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Discard remaining stock"
 msgstr "Kalan stoku at"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "{sizeInKb} KB"
+msgstr "{sizeInKb} KB"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Store setup issue"
@@ -2252,6 +2327,10 @@ msgstr "{0, plural, one {# ülke bölgeden kaldırıldı} other {# ülke bölged
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Use as the default billing address"
 msgstr "Varsayılan fatura adresi olarak kullan"
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "Navigation shortcuts available. Press a highlighted key."
+msgstr "Gezinme kısayolları kullanılabilir. Vurgulanan bir tuşa basın."
 
 #: src/app/common/delete-bulk-action.tsx
 #: src/app/common/delete-bulk-action.tsx
@@ -2332,6 +2411,10 @@ msgstr "Filtreler"
 #~ msgid "selected collection"
 #~ msgstr "seçilen koleksiyon"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select asset"
+msgstr "Varlık seçin"
+
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Customer Groups"
@@ -2379,6 +2462,10 @@ msgstr ""
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Loading global settings..."
 msgstr "Genel ayarlar yükleniyor..."
+
+#: src/lib/components/layout/nav-projects.tsx
+msgid "Share Project"
+msgstr "Projeyi paylaş"
 
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 msgid "Address updated successfully"
@@ -2517,6 +2604,10 @@ msgstr "Önceki"
 msgid "Successfully created product variant"
 msgstr "Ürün varyantı başarıyla oluşturuldu"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select administrator"
+msgstr "Yönetici seçin"
+
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Refund from this method"
 msgstr "Bu yöntemden iade"
@@ -2531,6 +2622,10 @@ msgstr ""
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Postal Code"
 msgstr "Posta Kodu"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Inc. Tax"
+msgstr "Vergi dahil"
 
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #~ msgid "Add product options first"
@@ -2548,6 +2643,14 @@ msgstr "Yeni vergi kategorisi"
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #~ msgid "Partial refund completed"
 #~ msgstr "Kısmi iade tamamlandı"
+
+#. placeholder {0}: succeeded.length
+#. placeholder {1}: succeeded.length
+#. placeholder {2}: succeeded.length
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "{0, plural, one {Assigned {entityIdsLength} {entityLabel} to {1} channel} other {Assigned {entityIdsLength} {entityLabel} to {2} channels}}"
+msgstr "{0, plural, one {{entityIdsLength} {entityLabel} {1} kanala atandı} other {{entityIdsLength} {entityLabel} {2} kanala atandı}}"
 
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Discounts for the modified order"
@@ -2649,6 +2752,7 @@ msgstr "Müşteri Grupları"
 #: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/layout/nav-user.tsx
 #: src/lib/components/shared/channel-availability.tsx
 #: src/lib/hooks/use-channel-availability-list.tsx
@@ -2669,12 +2773,17 @@ msgid "{operator}"
 msgstr "{operator}"
 
 #: src/app/routes/_authenticated/_customer-groups/customer-groups.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search customer groups..."
 msgstr "Müşteri grubu ara..."
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Refund required"
 msgstr "İade gerekli"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select collections"
+msgstr "Koleksiyonları seçin"
 
 #: src/lib/providers/format-messages.ts
 msgid "{label} marked. Press Backspace again to remove it."
@@ -2790,6 +2899,10 @@ msgstr "Sipariş verildi"
 msgid "Successfully updated profile"
 msgstr "Profil başarıyla güncellendi"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select collection"
+msgstr "Koleksiyon seçin"
+
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 #: src/lib/components/data-table/data-table-filter-badge.tsx
@@ -2834,8 +2947,8 @@ msgid "Filter by collection name"
 msgstr "Koleksiyon adına göre filtrele"
 
 #: src/lib/components/shared/channel-chip.tsx
-msgid "Remove {channelName} from {channelToken}"
-msgstr "{channelName} kanalını {channelToken} içinden kaldır"
+#~ msgid "Remove {channelName} from {channelToken}"
+#~ msgstr "{channelName} kanalını {channelToken} içinden kaldır"
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
@@ -2859,6 +2972,10 @@ msgstr "Başlangıç"
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Duplicate"
 msgstr "Çoğalt"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select customer group"
+msgstr "Müşteri grubu seçin"
 
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/data-table/data-table.tsx
@@ -2940,6 +3057,10 @@ msgstr "Seçenek grubu atanamadı"
 msgid "Failed to update asset"
 msgstr "Varlık güncellenemedi"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select product"
+msgstr "Ürün seçin"
+
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Successfully updated stock location"
 msgstr "Stok konumu başarıyla güncellendi"
@@ -2990,6 +3111,10 @@ msgstr "Kargo iadesi"
 msgid "Readonly"
 msgstr "Salt Okunur"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select channel"
+msgstr "Kanal seçin"
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to duplicate global view"
 msgstr "Genel görünüm çoğaltılamadı"
@@ -3030,6 +3155,7 @@ msgstr "{0} müşteri"
 msgid "API Keys"
 msgstr "API Keys"
 
+#: src/lib/components/layout/language-dialog.tsx
 #: src/lib/components/shared/language-selector.tsx
 msgid "Select a language"
 msgstr "Bir dil seçin"
@@ -3645,6 +3771,10 @@ msgstr "Eldeki Stok"
 msgid "Search index rebuild could not be started"
 msgstr "Arama indeksi yeniden oluşturma başlatılamadı"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select order"
+msgstr "Sipariş seçin"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 msgid "Shipping Address"
 msgstr "Kargo Adresi"
@@ -3797,8 +3927,8 @@ msgid "Tax country outside the default zone"
 msgstr "Vergi ülkesi varsayılan bölgenin dışında"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "Failed to assign {entityIdsLength} {entityType} to the selected channels"
-msgstr ""
+#~ msgid "Failed to assign {entityIdsLength} {entityType} to the selected channels"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Add a new address to the customer."
@@ -4012,6 +4142,10 @@ msgstr ""
 msgid "Successfully created administrator"
 msgstr "Yönetici başarıyla oluşturuldu"
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "variants"
+msgstr "varyant"
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Product Options"
@@ -4049,6 +4183,11 @@ msgstr "Bu genel görünümü silmek istediğinizden emin misiniz? Bu işlem ger
 msgid "Force remove option group"
 msgstr "Seçenek grubunu zorla kaldır"
 
+#. js-lingui-explicit-id
+#: src/lib/framework/defaults.ts
+msgid "Home"
+msgstr "Ana sayfa"
+
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Added"
 msgstr "Eklendi"
@@ -4059,8 +4198,8 @@ msgid "Customer history"
 msgstr "Müşteri geçmişi"
 
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
-msgid "Successfully updated facet values for {entityIdsLength} {entityType}"
-msgstr "{entityIdsLength} {entityType} için özellik değerleri başarıyla güncellendi"
+#~ msgid "Successfully updated facet values for {entityIdsLength} {entityType}"
+#~ msgstr "{entityIdsLength} {entityType} için özellik değerleri başarıyla güncellendi"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to remove customer from group"
@@ -4082,6 +4221,10 @@ msgstr ""
 #: src/lib/components/shared/rich-text-editor/table-delete-menu.tsx
 msgid "Delete table"
 msgstr ""
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select product variants"
+msgstr "Ürün varyantlarını seçin"
 
 #: src/lib/providers/format-messages.ts
 msgid "Loading time"
@@ -4194,6 +4337,11 @@ msgstr "Seçenek değerleri"
 msgid "Default Billing Address"
 msgstr "Varsayılan Fatura Adresi"
 
+#: src/app/routes/_authenticated.tsx
+#: src/app/routes/_authenticated/index.tsx
+msgid "Home"
+msgstr "Ana sayfa"
+
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "No customer"
@@ -4202,6 +4350,10 @@ msgstr "Müşteri yok"
 #: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
 msgid "Failed to remove countries from zone"
 msgstr "Ülkeler bölgeden kaldırılamadı"
+
+#: src/app/routes/_authenticated/_promotions/components/promotion-bulk-actions.tsx
+msgid "promotions"
+msgstr "promosyon"
 
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
@@ -4237,7 +4389,7 @@ msgstr "{0} ek ücret ekleniyor"
 
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Set filter criteria for the {columnName} column"
-msgstr ""
+msgstr "{columnName} sütunu için filtre ölçütlerini belirleyin"
 
 #: src/lib/components/shared/rich-text-editor/link-dialog.tsx
 #~ msgid "Link href"
@@ -4264,6 +4416,10 @@ msgstr "Kanalı düzenle"
 #: src/lib/components/shared/alerts.tsx
 #~ msgid "Notifications"
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_orders/components/use-transition-order-to-state.tsx
+msgid "Select a state"
+msgstr "Bir durum seçin"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "+{hiddenCount} more"
@@ -4318,8 +4474,8 @@ msgstr "Gruba eklendi"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
-msgid "Insights"
-msgstr "İçgörüler"
+#~ msgid "Insights"
+#~ msgstr "İçgörüler"
 
 #: src/app/routes/_authenticated/_products/components/create-product-variants-dialog.tsx
 #~ msgid "Create Variants"
@@ -4367,6 +4523,7 @@ msgid "Save Changes"
 msgstr "Değişiklikleri Kaydet"
 
 #: src/app/routes/_authenticated/_products/products.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search products..."
 msgstr "Ürün ara..."
 
@@ -4462,9 +4619,17 @@ msgstr "Düzeni Kaydet"
 msgid "Password reset verified"
 msgstr "Şifre sıfırlama doğrulandı"
 
+#: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
+msgid "option groups"
+msgstr "seçenek grubu"
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to delete view"
 msgstr "Görünüm silinemedi"
+
+#: src/app/routes/_authenticated/_payment-methods/components/payment-method-bulk-actions.tsx
+msgid "payment methods"
+msgstr "ödeme yöntemi"
 
 #: src/lib/components/shared/navigation-confirmation.tsx
 msgid "Are you sure you want to navigate away from this page? Any unsaved changes will be lost."
@@ -4541,6 +4706,10 @@ msgstr ""
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Failed to update focal point"
 msgstr "Odak noktası güncellenemedi"
+
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "Failed to assign {entityIdsLength} {entityLabel} to the selected channels"
+msgstr "{entityIdsLength} {entityLabel} seçili kanallara atanamadı"
 
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 msgid "Successfully updated zone"
@@ -4667,6 +4836,10 @@ msgstr "içinde"
 msgid "Checking the store setup…"
 msgstr "Mağaza kurulumu kontrol ediliyor…"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select channels"
+msgstr "Kanalları seçin"
+
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "None of the {CANDIDATE_POOL_SIZE} sampled variants are at or below {threshold}. Others may still be low."
 msgstr "Örneklenen {CANDIDATE_POOL_SIZE} varyantın hiçbiri {threshold} veya altında değil. Diğerlerinin stoğu yine de düşük olabilir."
@@ -4727,6 +4900,10 @@ msgstr ""
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "Assign"
 msgstr "Ata"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select assets"
+msgstr "Varlıkları seçin"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "This server cannot check the store setup."
@@ -4796,6 +4973,7 @@ msgid "Choose what to do with any stock remaining in the {count, plural, one {# 
 msgstr "Sildiğiniz {count, plural, one {# stok konumunda} other {# stok konumunda}} kalan stokla ne yapılacağını seçin. Seçili tüm konumlar kalan stoklarını seçtiğiniz tek konuma aktarır veya stok atılır."
 
 #: src/app/routes/_authenticated/_facets/components/facet-values-table.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/shared/facet-value-selector.tsx
@@ -4974,6 +5152,7 @@ msgstr "Odak Noktasını Ayarla"
 msgid "end"
 msgstr "bitiş"
 
+#: src/lib/components/layout/language-dialog.tsx
 #: src/lib/components/shared/currency-selector.tsx
 msgid "Select a currency"
 msgstr "Bir para birimi seçin"
@@ -5180,6 +5359,10 @@ msgstr ""
 msgid "Failed to update fulfillment state"
 msgstr "Teslimat durumu güncellenemedi"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select orders"
+msgstr "Siparişleri seçin"
+
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 msgid "Create a new product variant with options, pricing, and stock"
 msgstr "Seçenekler, fiyatlandırma ve stokla yeni bir ürün varyantı oluşturun"
@@ -5195,6 +5378,10 @@ msgstr "Bir varlığa göz atın ve seçin"
 #: src/lib/components/shared/tax-category-selector.tsx
 msgid "Select a tax category"
 msgstr "Bir vergi kategorisi seçin"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Ends: {date}"
+msgstr "Bitiş: {date}"
 
 #: src/lib/components/layout/nav-user.tsx
 msgid "Plans"
@@ -5320,6 +5507,7 @@ msgstr ""
 msgid "Successfully created country"
 msgstr "Ülke başarıyla oluşturuldu"
 
+#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/seller-selector.tsx
 msgid "Select seller"
 msgstr "Satıcı seç"
@@ -5355,12 +5543,9 @@ msgstr "Ödeme tamamlanamadı"
 msgid "Total with Tax"
 msgstr ""
 
-#. placeholder {0}: failed.length
-#. placeholder {1}: failed.length
-#. placeholder {2}: failed.length
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "{0, plural, one {Failed to assign {entityIdsLength} {entityType} to {1} channel} other {Failed to assign {entityIdsLength} {entityType} to {2} channels}}"
-msgstr ""
+#~ msgid "{0, plural, one {Failed to assign {entityIdsLength} {entityType} to {1} channel} other {Failed to assign {entityIdsLength} {entityType} to {2} channels}}"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "No billing address"
@@ -5380,6 +5565,10 @@ msgstr "{0, plural, one {{1} stok konumu silinemedi} other {{2} stok konumu sili
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "Unsaved view"
 msgstr "Kaydedilmemiş görünüm"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select facet value"
+msgstr "Özellik değeri seçin"
 
 #: src/lib/components/platform-promotion/platform-promo.tsx
 msgid "Talk to sales"
@@ -5426,6 +5615,10 @@ msgstr "VE"
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Failed to create customer group"
 msgstr "Müşteri grubu oluşturulamadı"
+
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "stock locations"
+msgstr "stok konumu"
 
 #: src/lib/components/data-table/data-table-faceted-filter.tsx
 msgid "No results found."
@@ -5524,6 +5717,7 @@ msgid "Global view duplicated successfully"
 msgstr "Genel görünüm başarıyla çoğaltıldı"
 
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search administrators..."
 msgstr "Yönetici ara..."
 
@@ -5531,6 +5725,10 @@ msgstr "Yönetici ara..."
 #: src/app/routes/_authenticated/_api-keys/api-keys.tsx
 msgid "Created by"
 msgstr "Oluşturan"
+
+#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+msgid "{entityIdsLength, plural, one {Failed to update facet values for # product} other {Failed to update facet values for # products}}"
+msgstr "{entityIdsLength, plural, one {# ürün için özellik değerleri güncellenemedi} other {# ürün için özellik değerleri güncellenemedi}}"
 
 #: src/lib/components/data-table/data-table.tsx
 msgid "No items match your current filters. Try clearing them to see more."
@@ -5756,6 +5954,10 @@ msgstr "içinde"
 msgid "Email"
 msgstr "E-posta"
 
+#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+msgid "Please select at least one facet value or make changes to existing ones"
+msgstr "Lütfen en az bir özellik değeri seçin veya mevcut değerlerde değişiklik yapın"
+
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Add prices"
 msgstr "Fiyat ekle"
@@ -5871,6 +6073,10 @@ msgstr "Koleksiyonlar taşınamadı"
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Blockquote"
 msgstr "Alıntı bloğu"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select sellers"
+msgstr "Satıcıları seçin"
 
 #: src/lib/components/shared/rich-text-editor/table-grid-picker.tsx
 msgid "Select table size"
@@ -6088,6 +6294,10 @@ msgstr "Sipariş kalemi güncellenemedi: {0}"
 msgid "Edit layout"
 msgstr "Düzeni düzenle"
 
+#: src/app/routes/_authenticated/_products/products_.$id.tsx
+msgid "product"
+msgstr "ürün"
+
 #: src/lib/components/login/reset-password-form.tsx
 msgid "This link is invalid or has expired"
 msgstr "Bu bağlantı geçersiz veya süresi dolmuş"
@@ -6169,6 +6379,10 @@ msgstr "Beklemede"
 #: src/i18n/common-strings.ts
 msgid "paymentState.Settled"
 msgstr "Kapatıldı"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select customers"
+msgstr "Müşterileri seçin"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 msgid "Average Order Value"
@@ -6271,6 +6485,7 @@ msgid "This customer will belong to the default channel's customer base. To crea
 msgstr "Bu müşteri varsayılan kanalın müşteri tabanına ait olacak. Başka bir mağaza için müşteri oluşturmak üzere önce o kanala geçin."
 
 #: src/app/routes/_authenticated/_channels/channels.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search channels..."
 msgstr "Kanalları ara..."
 
@@ -6382,6 +6597,7 @@ msgstr "Varyantlar oluşturulamadı"
 #~ msgstr "Bu varyantın stokta olmadığı kabul edilen stok seviyesini ayarlar. Negatif değer kullanmak sipariş öncesi desteğini etkinleştirir. Ürün varyantları tarafından geçersiz kılınabilir."
 
 #: src/app/routes/_authenticated/_promotions/promotions.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search promotions..."
 msgstr "Promosyon ara..."
 
@@ -6455,6 +6671,10 @@ msgstr "İtalik"
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Removed coupon codes"
 msgstr "Kupon kodları kaldırıldı"
+
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "products"
+msgstr "ürün"
 
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Clear filter"
@@ -6566,6 +6786,10 @@ msgstr "Hiçbir zaman"
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Completed"
 msgstr ""
+
+#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+msgid "{entityIdsLength, plural, one {Successfully updated facet values for # product} other {Successfully updated facet values for # products}}"
+msgstr "{entityIdsLength, plural, one {# ürün için özellik değerleri güncellendi} other {# ürün için özellik değerleri güncellendi}}"
 
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 msgid "Failed to update facet value"
@@ -6695,6 +6919,7 @@ msgstr "büyük eşittir"
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 #: src/lib/components/shared/entity-assets.tsx
+#: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Preview"
 msgstr "Önizleme"
 
@@ -6876,6 +7101,10 @@ msgstr "Sipariş için adres ayarlanamadı: {0}"
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "State"
 msgstr "Durum"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select product variant"
+msgstr "Ürün varyantı seçin"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -7068,6 +7297,10 @@ msgstr "({maxRefundable} iade edilebilir)"
 msgid "Go to the pages of all selected collections first"
 msgstr ""
 
+#: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
+msgid "option group"
+msgstr "seçenek grubu"
+
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 msgid "Identifier"
 msgstr "Tanımlayıcı"
@@ -7075,6 +7308,10 @@ msgstr "Tanımlayıcı"
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Uploading assets"
 msgstr ""
+
+#: src/app/routes/_authenticated/_orders/components/use-transition-order-to-state.tsx
+msgid "Could not find the state the order was in before it entered Modifying"
+msgstr "Siparişin Modifying durumuna girmeden önceki durumu bulunamadı"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/fulfillment-handler-selector.tsx
 msgid "Select a fulfillment handler"
@@ -7143,6 +7380,10 @@ msgstr "Etiket ekle..."
 msgid "Search customer groups"
 msgstr ""
 
+#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+msgid "{entityIdsLength, plural, one {Failed to update facet values for # variant} other {Failed to update facet values for # variants}}"
+msgstr "{entityIdsLength, plural, one {# varyant için özellik değerleri güncellenemedi} other {# varyant için özellik değerleri güncellenemedi}}"
+
 #: src/app/routes/_authenticated/_products/products_.$productId.option-groups.$id.tsx
 #~ msgid "Failed to create product option group"
 #~ msgstr "Ürün seçenek grubu oluşturulamadı"
@@ -7178,6 +7419,10 @@ msgstr "Stok Konumları"
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Failed to update variant"
 msgstr "Varyant güncellenemedi"
+
+#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+msgid "{entityIdsLength, plural, one {Successfully updated facet values for # variant} other {Successfully updated facet values for # variants}}"
+msgstr "{entityIdsLength, plural, one {# varyant için özellik değerleri güncellendi} other {# varyant için özellik değerleri güncellendi}}"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Channel default"
@@ -7253,6 +7498,10 @@ msgstr "Müşteri güncellenemedi"
 #: src/lib/graphql/copy-for-agent.ts
 msgid "Copied the error for your agent"
 msgstr ""
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select promotions"
+msgstr "Promosyonları seçin"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Draw from"
@@ -7419,6 +7668,7 @@ msgid "Select a locale"
 msgstr "Bir yerel ayar seçin"
 
 #: src/app/routes/_authenticated/_collections/collections.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search collections..."
 msgstr "Koleksiyon ara..."
 
@@ -7738,10 +7988,13 @@ msgstr "Müşteri bulunamadı"
 #~ msgid "Inherit from global settings (Track)"
 #~ msgstr ""
 
-#. placeholder {0}: entityName.toLowerCase()
 #: src/lib/components/data-input/default-relation-input.tsx
-msgid "Select {0}s"
-msgstr "{0} seç"
+#~ msgid "Select {0}s"
+#~ msgstr "{0} seç"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "SKU: {sku}"
+msgstr "SKU: {sku}"
 
 #: src/lib/providers/format-messages.ts
 msgid "{start}–{end} of {total}"
@@ -7769,17 +8022,26 @@ msgstr "Ad"
 msgid "Add item to order"
 msgstr "Siparişe ürün ekle"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select customer groups"
+msgstr "Müşteri gruplarını seçin"
+
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "contains"
 msgstr "içerir"
 
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search shipping methods..."
 msgstr "Kargo yöntemi ara..."
 
 #: src/lib/components/login/forgot-password-form.tsx
 msgid "Check your email"
 msgstr "E-postanızı kontrol edin"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select shipping method"
+msgstr "Kargo yöntemi seçin"
 
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "No option groups found"
@@ -7821,6 +8083,17 @@ msgstr "Doğrulanmamış"
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "Quantity"
 msgstr "Miktar"
+
+#. placeholder {0}: failed.length
+#. placeholder {1}: failed.length
+#. placeholder {2}: failed.length
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "{0, plural, one {Failed to assign {entityIdsLength} {entityLabel} to {1} channel} other {Failed to assign {entityIdsLength} {entityLabel} to {2} channels}}"
+msgstr "{0, plural, one {{entityIdsLength} {entityLabel} {1} kanala atanamadı} other {{entityIdsLength} {entityLabel} {2} kanala atanamadı}}"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Enter {entityName} ID"
+msgstr "{entityName} kimliğini girin"
 
 #: src/lib/components/data-table/add-filter-menu.tsx
 #~ msgid "Add filter"
@@ -7869,6 +8142,11 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Reason"
 msgstr "Sebep"
+
+#. placeholder {0}: item.valueList?.totalItems || 0
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "{0, plural, one {# value} other {# values}}"
+msgstr "{0, plural, one {# değer} other {# değer}}"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Customer groups"
@@ -8174,6 +8452,10 @@ msgstr "Bu seçenek grubunu üründen kaldırmak istediğinizden emin misiniz?"
 msgid "Description (alt)"
 msgstr "Açıklama (alt)"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select payment method"
+msgstr "Ödeme yöntemi seçin"
+
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 #: src/app/routes/_authenticated/_assets/components/asset-tags-editor.tsx
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
@@ -8346,6 +8628,7 @@ msgstr "Sipariş Özeti"
 msgid "Search stock locations..."
 msgstr "Stok konumu ara..."
 
+#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Search assets..."
@@ -8417,6 +8700,10 @@ msgstr ""
 msgid "Failed to remove facet from channel: {message}"
 msgstr "Özellik kanaldan kaldırılamadı: {message}"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select facets"
+msgstr "Özellikleri seçin"
+
 #: src/lib/components/shared/rich-text-editor/link-dialog.tsx
 #~ msgid "Set link"
 #~ msgstr "Bağlantı ayarla"
@@ -8433,6 +8720,10 @@ msgstr "Yeni Satıcı"
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Search tax categories..."
 msgstr "Vergi kategorisi ara..."
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Ex. Tax"
+msgstr "Vergi hariç"
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload failed — invalid server response"
@@ -8565,6 +8856,7 @@ msgid "Failed to unset shipping address for order: {0}"
 msgstr "Siparişin kargo adresi kaldırılamadı: {0}"
 
 #: src/app/routes/_authenticated/_orders/orders.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search orders..."
 msgstr "Sipariş ara..."
 
@@ -8637,6 +8929,11 @@ msgstr "Vergi oranı başarıyla oluşturuldu"
 #~ msgid "Inherit from global settings (Do not track)"
 #~ msgstr ""
 
+#. placeholder {0}: item.productVariantCount || 0
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "{0, plural, one {# product} other {# products}}"
+msgstr "{0, plural, one {# ürün} other {# ürün}}"
+
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
 msgid "Remove option group {name}"
 msgstr "{name} seçenek grubunu kaldır"
@@ -8687,6 +8984,10 @@ msgstr ""
 #: src/app/common/duplicate-bulk-action.tsx
 msgid "Successfully duplicated {count} {entityName}"
 msgstr "{count} {entityName} başarıyla çoğaltıldı"
+
+#: src/lib/components/layout/nav-projects.tsx
+msgid "View Project"
+msgstr "Projeyi görüntüle"
 
 #: src/app/routes/_authenticated/_option-groups/option-groups.tsx
 msgid "New Option Group"
@@ -8781,7 +9082,7 @@ msgstr ""
 
 #: src/lib/components/layout/nav-main.tsx
 msgid "Show {title} pages"
-msgstr ""
+msgstr "{title} sayfalarını göster"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Custom out-of-stock threshold"
@@ -8887,6 +9188,7 @@ msgid "Failed to cancel order"
 msgstr ""
 
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/seller-selector.tsx
 msgid "Search sellers..."
 msgstr "Satıcıları ara..."

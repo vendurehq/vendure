@@ -133,9 +133,17 @@ msgstr "تغییر وضعیت همه"
 msgid "Edit JSON value"
 msgstr "ویرایش مقدار JSON"
 
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "item"
+msgstr "مورد"
+
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "Using external authentication strategy: {strategy}"
 msgstr "استفاده از استراتژی احراز هویت خارجی: {strategy}"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select payment methods"
+msgstr "انتخاب روش‌های پرداخت"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Select a reason..."
@@ -150,6 +158,18 @@ msgstr "سرفصل ۵"
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Failed to add payment"
 msgstr "افزودن پرداخت ناموفق بود"
+
+#: src/lib/components/layout/nav-projects.tsx
+msgid "Delete Project"
+msgstr "حذف پروژه"
+
+#: src/lib/components/layout/nav-projects.tsx
+msgid "Projects"
+msgstr "پروژه‌ها"
+
+#: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-bulk-actions.tsx
+msgid "shipping methods"
+msgstr "روش‌های ارسال"
 
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "Updated"
@@ -228,10 +248,8 @@ msgid "The default currency is chosen from this list."
 msgstr ""
 
 #. placeholder {0}: asset.name
-#. placeholder {0}: entityName.toLowerCase()
 #. placeholder {0}: group.name
 #: src/app/routes/_authenticated/_products/components/product-option-select.tsx
-#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Select {0}"
 msgstr "انتخاب {0}"
@@ -253,9 +271,13 @@ msgstr "افزودن موارد بیشتر ({0} انتخاب شده)"
 msgid "Missing prices"
 msgstr "قیمت‌های ناموجود"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select promotion"
+msgstr "انتخاب تبلیغ"
+
 #: src/lib/components/layout/command-palette.tsx
 msgid "Search (command palette)"
-msgstr ""
+msgstr "جستجو (پالت فرمان)"
 
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Delete row"
@@ -614,6 +636,8 @@ msgid "Track inventory"
 msgstr ""
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
+#: src/lib/components/layout/nav-projects.tsx
+#: src/lib/components/layout/nav-projects.tsx
 #: src/lib/providers/format-messages.ts
 msgid "More"
 msgstr "بیشتر"
@@ -733,14 +757,18 @@ msgstr "نرخ مالیات"
 msgid "Order draft isn't ready to be completed"
 msgstr "پیش‌نویس سفارش آماده تکمیل نیست"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select facet values"
+msgstr "انتخاب مقادیر ویژگی"
+
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "New collection"
 msgstr "مجموعه جدید"
 
 #: src/app/routes/_authenticated/index.tsx
-msgid "Insights"
-msgstr "بینش‌ها"
+#~ msgid "Insights"
+#~ msgstr "بینش‌ها"
 
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 msgid "Failed to upload assets"
@@ -820,6 +848,10 @@ msgstr "رفتن به صفحه بعدی"
 msgid "Add role"
 msgstr "افزودن نقش"
 
+#: src/lib/components/shared/channel-chip.tsx
+msgid "Remove from {channelName}"
+msgstr "حذف از {channelName}"
+
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
 msgid "Remove link"
 msgstr "حذف پیوند"
@@ -836,13 +868,10 @@ msgstr "بلوک کد"
 msgid "Search options..."
 msgstr "جستجوی گزینه‌ها..."
 
-#. placeholder {0}: succeeded.length
-#. placeholder {1}: succeeded.length
-#. placeholder {2}: succeeded.length
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "{0, plural, one {Assigned {entityIdsLength} {entityType} to {1} channel} other {Assigned {entityIdsLength} {entityType} to {2} channels}}"
-msgstr ""
+#~ msgid "{0, plural, one {Assigned {entityIdsLength} {entityType} to {1} channel} other {Assigned {entityIdsLength} {entityType} to {2} channels}}"
+#~ msgstr ""
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 msgid "Order Count"
@@ -879,6 +908,7 @@ msgstr "مدیریت نماهای ذخیره شده عمومی که برای ه�
 
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search payment methods..."
 msgstr "جستجوی روش‌های پرداخت..."
 
@@ -939,6 +969,10 @@ msgstr "افزودن مقدار گزینه"
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 msgid "Global Settings"
 msgstr "تنظیمات عمومی"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select shipping methods"
+msgstr "انتخاب روش‌های ارسال"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is after"
@@ -1060,9 +1094,18 @@ msgstr ""
 msgid "Please add products and complete the shipping address to run the test."
 msgstr "لطفا برای اجرای آزمون محصولات اضافه کنید و آدرس ارسال را تکمیل کنید."
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select administrators"
+msgstr "انتخاب مدیران"
+
 #: src/lib/graphql/copy-for-agent.ts
 msgid "Copy for agent"
 msgstr ""
+
+#. placeholder {0}: item.customers?.totalItems || 0
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "{0, plural, one {# customer} other {# customers}}"
+msgstr "{0, plural, one {# مشتری} other {# مشتری}}"
 
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Toggle header row"
@@ -1149,6 +1192,7 @@ msgstr "ارزهای موجود"
 
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 #: src/app/routes/_authenticated/_customers/customers.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Search customers..."
 msgstr "جستجوی مشتریان..."
@@ -1293,6 +1337,10 @@ msgstr "(حداکثر: {0})"
 msgid "Show dev mode details"
 msgstr ""
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Starts: {date}"
+msgstr "شروع: {date}"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Company"
@@ -1365,6 +1413,10 @@ msgstr "ایجاد مجموعه ناموفق بود"
 #: src/lib/components/data-table/data-table-pagination.tsx
 #~ msgid "Go to first page"
 #~ msgstr "رفتن به صفحه اول"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Stock: {stock}"
+msgstr "موجودی: {stock}"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "Copy API key"
@@ -1671,6 +1723,10 @@ msgstr "دامنه"
 msgid "Applies to <0/> only. Each channel has its own value."
 msgstr ""
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select facet"
+msgstr "انتخاب ویژگی"
+
 #: src/app/routes/_authenticated/_promotions/components/promotion-conditions-selector.tsx
 msgid "Add condition"
 msgstr "افزودن شرط"
@@ -1691,6 +1747,10 @@ msgstr "از گروه حذف شد"
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Width"
 msgstr "عرض"
+
+#: src/app/routes/_authenticated/_facets/components/facet-bulk-actions.tsx
+msgid "facets"
+msgstr "ویژگی‌ها"
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
 msgid "Previous page"
@@ -1800,6 +1860,7 @@ msgstr "بازسازی نامک از فیلد منبع"
 #~ msgstr "وراثت از تنظیمات عمومی"
 
 #: src/app/routes/_authenticated/_facets/facets.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search facets..."
 msgstr "جستجوی ویژگی‌ها..."
 
@@ -1838,6 +1899,7 @@ msgid "Settings Store"
 msgstr "فروشگاه تنظیمات"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search product variants..."
 msgstr "جستجوی انواع محصول..."
 
@@ -2090,6 +2152,7 @@ msgstr "ایجاد گروه گزینه ناموفق بود"
 msgid "True"
 msgstr "درست"
 
+#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Select customer"
 msgstr "انتخاب مشتری"
@@ -2105,6 +2168,10 @@ msgstr "سفارش منتقل شد"
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #~ msgid "This product has existing variants but no option groups defined. You need to add option groups before creating new variants."
 #~ msgstr "این محصول دارای انواع موجود است اما هیچ گروه گزینه‌ای تعریف نشده است. قبل از ایجاد انواع جدید باید گروه‌های گزینه اضافه کنید."
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select products"
+msgstr "انتخاب محصولات"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is before"
@@ -2123,6 +2190,10 @@ msgstr "این ترکیب گزینه‌ها قبلاً توسط «{0}» استف
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Delete draft order"
 msgstr "حذف سفارش پیش‌نویس"
+
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "collections"
+msgstr "مجموعه‌ها"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -2175,6 +2246,10 @@ msgstr "جزئیات تحویل"
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Discard remaining stock"
 msgstr "کنار گذاشتن موجودی باقی‌مانده"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "{sizeInKb} KB"
+msgstr "{sizeInKb} KB"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Store setup issue"
@@ -2252,6 +2327,10 @@ msgstr "{0, plural, one {# کشور از منطقه حذف شد} other {# کشو
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Use as the default billing address"
 msgstr "استفاده به عنوان آدرس صورتحساب پیش‌فرض"
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "Navigation shortcuts available. Press a highlighted key."
+msgstr "میانبرهای ناوبری در دسترس هستند. یک کلید برجسته را فشار دهید."
 
 #: src/app/common/delete-bulk-action.tsx
 #: src/app/common/delete-bulk-action.tsx
@@ -2332,6 +2411,10 @@ msgstr "فیلترها"
 #~ msgid "selected collection"
 #~ msgstr "مجموعه انتخاب‌شده"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select asset"
+msgstr "انتخاب فایل"
+
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Customer Groups"
@@ -2379,6 +2462,10 @@ msgstr ""
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Loading global settings..."
 msgstr "در حال بارگذاری تنظیمات عمومی..."
+
+#: src/lib/components/layout/nav-projects.tsx
+msgid "Share Project"
+msgstr "اشتراک‌گذاری پروژه"
 
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 msgid "Address updated successfully"
@@ -2517,6 +2604,10 @@ msgstr "قبلی"
 msgid "Successfully created product variant"
 msgstr "نوع محصول با موفقیت ایجاد شد"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select administrator"
+msgstr "انتخاب مدیر"
+
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Refund from this method"
 msgstr "بازپرداخت از این روش"
@@ -2531,6 +2622,10 @@ msgstr ""
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Postal Code"
 msgstr "کد پستی"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Inc. Tax"
+msgstr "با مالیات"
 
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #~ msgid "Add product options first"
@@ -2548,6 +2643,14 @@ msgstr "دسته‌بندی مالیاتی جدید"
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #~ msgid "Partial refund completed"
 #~ msgstr "بازپرداخت جزئی تکمیل شد"
+
+#. placeholder {0}: succeeded.length
+#. placeholder {1}: succeeded.length
+#. placeholder {2}: succeeded.length
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "{0, plural, one {Assigned {entityIdsLength} {entityLabel} to {1} channel} other {Assigned {entityIdsLength} {entityLabel} to {2} channels}}"
+msgstr "{0, plural, one {{entityIdsLength} {entityLabel} به {1} کانال اختصاص داده شد} other {{entityIdsLength} {entityLabel} به {2} کانال اختصاص داده شد}}"
 
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Discounts for the modified order"
@@ -2649,6 +2752,7 @@ msgstr "گروه‌های مشتری"
 #: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/layout/nav-user.tsx
 #: src/lib/components/shared/channel-availability.tsx
 #: src/lib/hooks/use-channel-availability-list.tsx
@@ -2669,12 +2773,17 @@ msgid "{operator}"
 msgstr "{operator}"
 
 #: src/app/routes/_authenticated/_customer-groups/customer-groups.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search customer groups..."
 msgstr "جستجوی گروه‌های مشتریان..."
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Refund required"
 msgstr "بازپرداخت مورد نیاز است"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select collections"
+msgstr "انتخاب مجموعه‌ها"
 
 #: src/lib/providers/format-messages.ts
 msgid "{label} marked. Press Backspace again to remove it."
@@ -2790,6 +2899,10 @@ msgstr "سفارش ثبت شد"
 msgid "Successfully updated profile"
 msgstr "پروفایل با موفقیت به‌روزرسانی شد"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select collection"
+msgstr "انتخاب مجموعه"
+
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 #: src/lib/components/data-table/data-table-filter-badge.tsx
@@ -2834,8 +2947,8 @@ msgid "Filter by collection name"
 msgstr "فیلتر بر اساس نام مجموعه"
 
 #: src/lib/components/shared/channel-chip.tsx
-msgid "Remove {channelName} from {channelToken}"
-msgstr "حذف {channelName} از {channelToken}"
+#~ msgid "Remove {channelName} from {channelToken}"
+#~ msgstr "حذف {channelName} از {channelToken}"
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
@@ -2859,6 +2972,10 @@ msgstr "شروع در"
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Duplicate"
 msgstr "تکثیر"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select customer group"
+msgstr "انتخاب گروه مشتری"
 
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/data-table/data-table.tsx
@@ -2940,6 +3057,10 @@ msgstr "تخصیص گروه گزینه ناموفق بود"
 msgid "Failed to update asset"
 msgstr "به‌روزرسانی فایل ناموفق بود"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select product"
+msgstr "انتخاب محصول"
+
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Successfully updated stock location"
 msgstr "محل انبار با موفقیت به‌روزرسانی شد"
@@ -2990,6 +3111,10 @@ msgstr "بازپرداخت هزینه ارسال"
 msgid "Readonly"
 msgstr "فقط خواندنی"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select channel"
+msgstr "انتخاب کانال"
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to duplicate global view"
 msgstr "تکثیر نمای عمومی ناموفق بود"
@@ -3030,6 +3155,7 @@ msgstr "{0} مشتری"
 msgid "API Keys"
 msgstr "کلیدهای API"
 
+#: src/lib/components/layout/language-dialog.tsx
 #: src/lib/components/shared/language-selector.tsx
 msgid "Select a language"
 msgstr "یک زبان انتخاب کنید"
@@ -3645,6 +3771,10 @@ msgstr "موجودی در دست"
 msgid "Search index rebuild could not be started"
 msgstr "بازسازی فهرست جستجو نتوانست شروع شود"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select order"
+msgstr "انتخاب سفارش"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 msgid "Shipping Address"
 msgstr "آدرس ارسال"
@@ -3797,8 +3927,8 @@ msgid "Tax country outside the default zone"
 msgstr "کشور مالیاتی خارج از منطقه پیش‌فرض است"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "Failed to assign {entityIdsLength} {entityType} to the selected channels"
-msgstr ""
+#~ msgid "Failed to assign {entityIdsLength} {entityType} to the selected channels"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Add a new address to the customer."
@@ -4012,6 +4142,10 @@ msgstr ""
 msgid "Successfully created administrator"
 msgstr "مدیر با موفقیت ایجاد شد"
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "variants"
+msgstr "انواع"
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Product Options"
@@ -4049,6 +4183,11 @@ msgstr "آیا مطمئن هستید که می‌خواهید این نمای ع
 msgid "Force remove option group"
 msgstr "حذف اجباری گروه گزینه"
 
+#. js-lingui-explicit-id
+#: src/lib/framework/defaults.ts
+msgid "Home"
+msgstr "خانه"
+
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Added"
 msgstr "اضافه شد"
@@ -4059,8 +4198,8 @@ msgid "Customer history"
 msgstr "تاریخچه مشتری"
 
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
-msgid "Successfully updated facet values for {entityIdsLength} {entityType}"
-msgstr "مقادیر ویژگی برای {entityIdsLength} {entityType} با موفقیت به‌روزرسانی شد"
+#~ msgid "Successfully updated facet values for {entityIdsLength} {entityType}"
+#~ msgstr "مقادیر ویژگی برای {entityIdsLength} {entityType} با موفقیت به‌روزرسانی شد"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to remove customer from group"
@@ -4082,6 +4221,10 @@ msgstr ""
 #: src/lib/components/shared/rich-text-editor/table-delete-menu.tsx
 msgid "Delete table"
 msgstr ""
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select product variants"
+msgstr "انتخاب انواع محصول"
 
 #: src/lib/providers/format-messages.ts
 msgid "Loading time"
@@ -4194,6 +4337,11 @@ msgstr "مقادیر گزینه"
 msgid "Default Billing Address"
 msgstr "آدرس صورتحساب پیش‌فرض"
 
+#: src/app/routes/_authenticated.tsx
+#: src/app/routes/_authenticated/index.tsx
+msgid "Home"
+msgstr "خانه"
+
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "No customer"
@@ -4202,6 +4350,10 @@ msgstr "مشتری وجود ندارد"
 #: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
 msgid "Failed to remove countries from zone"
 msgstr "حذف کشورها از منطقه ناموفق بود"
+
+#: src/app/routes/_authenticated/_promotions/components/promotion-bulk-actions.tsx
+msgid "promotions"
+msgstr "تبلیغات"
 
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
@@ -4237,7 +4389,7 @@ msgstr "در حال افزودن {0} هزینه اضافی"
 
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Set filter criteria for the {columnName} column"
-msgstr ""
+msgstr "تعیین معیارهای فیلتر برای ستون {columnName}"
 
 #: src/lib/components/shared/rich-text-editor/link-dialog.tsx
 #~ msgid "Link href"
@@ -4264,6 +4416,10 @@ msgstr "ویرایش کانال"
 #: src/lib/components/shared/alerts.tsx
 #~ msgid "Notifications"
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_orders/components/use-transition-order-to-state.tsx
+msgid "Select a state"
+msgstr "انتخاب وضعیت"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "+{hiddenCount} more"
@@ -4318,8 +4474,8 @@ msgstr "به گروه اضافه شد"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
-msgid "Insights"
-msgstr "بینش‌ها"
+#~ msgid "Insights"
+#~ msgstr "بینش‌ها"
 
 #: src/app/routes/_authenticated/_products/components/create-product-variants-dialog.tsx
 #~ msgid "Create Variants"
@@ -4367,6 +4523,7 @@ msgid "Save Changes"
 msgstr "ذخیره تغییرات"
 
 #: src/app/routes/_authenticated/_products/products.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search products..."
 msgstr "جستجوی محصولات..."
 
@@ -4462,9 +4619,17 @@ msgstr "ذخیره چیدمان"
 msgid "Password reset verified"
 msgstr "بازنشانی رمز عبور تایید شد"
 
+#: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
+msgid "option groups"
+msgstr "گروه‌های گزینه"
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to delete view"
 msgstr "حذف نما ناموفق بود"
+
+#: src/app/routes/_authenticated/_payment-methods/components/payment-method-bulk-actions.tsx
+msgid "payment methods"
+msgstr "روش‌های پرداخت"
 
 #: src/lib/components/shared/navigation-confirmation.tsx
 msgid "Are you sure you want to navigate away from this page? Any unsaved changes will be lost."
@@ -4541,6 +4706,10 @@ msgstr ""
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Failed to update focal point"
 msgstr "به‌روزرسانی نقطه کانونی ناموفق بود"
+
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "Failed to assign {entityIdsLength} {entityLabel} to the selected channels"
+msgstr "اختصاص {entityIdsLength} {entityLabel} به کانال‌های انتخاب‌شده ناموفق بود"
 
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 msgid "Successfully updated zone"
@@ -4667,6 +4836,10 @@ msgstr "در"
 msgid "Checking the store setup…"
 msgstr "در حال بررسی راه‌اندازی فروشگاه…"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select channels"
+msgstr "انتخاب کانال‌ها"
+
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "None of the {CANDIDATE_POOL_SIZE} sampled variants are at or below {threshold}. Others may still be low."
 msgstr "هیچ‌یک از {CANDIDATE_POOL_SIZE} نوع نمونه‌گیری‌شده در حد {threshold} یا کمتر نیستند. انواع دیگر ممکن است همچنان کم باشند."
@@ -4727,6 +4900,10 @@ msgstr ""
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "Assign"
 msgstr "اختصاص دادن"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select assets"
+msgstr "انتخاب فایل‌ها"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "This server cannot check the store setup."
@@ -4796,6 +4973,7 @@ msgid "Choose what to do with any stock remaining in the {count, plural, one {# 
 msgstr "انتخاب کنید با موجودی باقی‌مانده در {count, plural, one {# مکان موجودی} other {# مکان موجودی}} که حذف می‌کنید چه کاری انجام شود. همه مکان‌های انتخاب‌شده موجودی باقی‌مانده خود را به تنها مکانی که انتخاب می‌کنید منتقل می‌کنند یا آن را کنار می‌گذارند."
 
 #: src/app/routes/_authenticated/_facets/components/facet-values-table.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/shared/facet-value-selector.tsx
@@ -4974,6 +5152,7 @@ msgstr "تنظیم نقطه کانونی"
 msgid "end"
 msgstr "پایان"
 
+#: src/lib/components/layout/language-dialog.tsx
 #: src/lib/components/shared/currency-selector.tsx
 msgid "Select a currency"
 msgstr "یک ارز انتخاب کنید"
@@ -5180,6 +5359,10 @@ msgstr ""
 msgid "Failed to update fulfillment state"
 msgstr "به‌روزرسانی وضعیت تحویل ناموفق بود"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select orders"
+msgstr "انتخاب سفارش‌ها"
+
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 msgid "Create a new product variant with options, pricing, and stock"
 msgstr "ایجاد گونه محصول جدید با گزینه‌ها، قیمت‌گذاری و موجودی"
@@ -5195,6 +5378,10 @@ msgstr "مرور و انتخاب یک فایل"
 #: src/lib/components/shared/tax-category-selector.tsx
 msgid "Select a tax category"
 msgstr "یک دسته‌بندی مالیاتی انتخاب کنید"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Ends: {date}"
+msgstr "پایان: {date}"
 
 #: src/lib/components/layout/nav-user.tsx
 msgid "Plans"
@@ -5320,6 +5507,7 @@ msgstr ""
 msgid "Successfully created country"
 msgstr "کشور با موفقیت ایجاد شد"
 
+#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/seller-selector.tsx
 msgid "Select seller"
 msgstr "انتخاب فروشنده"
@@ -5355,12 +5543,9 @@ msgstr "تسویه پرداخت ناموفق بود"
 msgid "Total with Tax"
 msgstr ""
 
-#. placeholder {0}: failed.length
-#. placeholder {1}: failed.length
-#. placeholder {2}: failed.length
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "{0, plural, one {Failed to assign {entityIdsLength} {entityType} to {1} channel} other {Failed to assign {entityIdsLength} {entityType} to {2} channels}}"
-msgstr ""
+#~ msgid "{0, plural, one {Failed to assign {entityIdsLength} {entityType} to {1} channel} other {Failed to assign {entityIdsLength} {entityType} to {2} channels}}"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "No billing address"
@@ -5380,6 +5565,10 @@ msgstr "{0, plural, one {حذف {1} مکان موجودی ناموفق بود} o
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "Unsaved view"
 msgstr "نمای ذخیره‌نشده"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select facet value"
+msgstr "انتخاب مقدار ویژگی"
 
 #: src/lib/components/platform-promotion/platform-promo.tsx
 msgid "Talk to sales"
@@ -5426,6 +5615,10 @@ msgstr "و"
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Failed to create customer group"
 msgstr "ایجاد گروه مشتری ناموفق بود"
+
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "stock locations"
+msgstr "محل‌های انبار"
 
 #: src/lib/components/data-table/data-table-faceted-filter.tsx
 msgid "No results found."
@@ -5524,6 +5717,7 @@ msgid "Global view duplicated successfully"
 msgstr "نمای عمومی با موفقیت تکثیر شد"
 
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search administrators..."
 msgstr "جستجوی مدیران..."
 
@@ -5531,6 +5725,10 @@ msgstr "جستجوی مدیران..."
 #: src/app/routes/_authenticated/_api-keys/api-keys.tsx
 msgid "Created by"
 msgstr "ایجاد شده توسط"
+
+#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+msgid "{entityIdsLength, plural, one {Failed to update facet values for # product} other {Failed to update facet values for # products}}"
+msgstr "{entityIdsLength, plural, one {به‌روزرسانی مقادیر ویژگی برای # محصول ناموفق بود} other {به‌روزرسانی مقادیر ویژگی برای # محصول ناموفق بود}}"
 
 #: src/lib/components/data-table/data-table.tsx
 msgid "No items match your current filters. Try clearing them to see more."
@@ -5756,6 +5954,10 @@ msgstr "در است"
 msgid "Email"
 msgstr "ایمیل"
 
+#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+msgid "Please select at least one facet value or make changes to existing ones"
+msgstr "لطفاً حداقل یک مقدار ویژگی انتخاب کنید یا مقادیر موجود را تغییر دهید"
+
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Add prices"
 msgstr "افزودن قیمت‌ها"
@@ -5871,6 +6073,10 @@ msgstr "جابجایی مجموعه‌ها ناموفق بود"
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Blockquote"
 msgstr "نقل‌قول"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select sellers"
+msgstr "انتخاب فروشندگان"
 
 #: src/lib/components/shared/rich-text-editor/table-grid-picker.tsx
 msgid "Select table size"
@@ -6088,6 +6294,10 @@ msgstr "به‌روزرسانی ردیف سفارش ناموفق بود: {0}"
 msgid "Edit layout"
 msgstr "ویرایش چیدمان"
 
+#: src/app/routes/_authenticated/_products/products_.$id.tsx
+msgid "product"
+msgstr "محصول"
+
 #: src/lib/components/login/reset-password-form.tsx
 msgid "This link is invalid or has expired"
 msgstr "این لینک نامعتبر است یا منقضی شده است"
@@ -6169,6 +6379,10 @@ msgstr "در انتظار"
 #: src/i18n/common-strings.ts
 msgid "paymentState.Settled"
 msgstr "تسویه شده"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select customers"
+msgstr "انتخاب مشتریان"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 msgid "Average Order Value"
@@ -6271,6 +6485,7 @@ msgid "This customer will belong to the default channel's customer base. To crea
 msgstr "این مشتری به پایگاه مشتریان کانال پیش‌فرض تعلق خواهد داشت. برای ایجاد مشتری برای فروشگاه دیگر، ابتدا به آن کانال بروید."
 
 #: src/app/routes/_authenticated/_channels/channels.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search channels..."
 msgstr "جستجوی کانال‌ها..."
 
@@ -6382,6 +6597,7 @@ msgstr "ایجاد گونه‌ها ناموفق بود"
 #~ msgstr "سطح موجودی را تنظیم می‌کند که در آن این نوع اتمام موجودی در نظر گرفته می‌شود. استفاده از مقدار منفی پشتیبانی از پیش‌سفارش را فعال می‌کند. می‌تواند توسط انواع محصول لغو شود."
 
 #: src/app/routes/_authenticated/_promotions/promotions.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search promotions..."
 msgstr "جستجوی تبلیغات..."
 
@@ -6455,6 +6671,10 @@ msgstr "کج"
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Removed coupon codes"
 msgstr "کدهای کوپن حذف شده"
+
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "products"
+msgstr "محصولات"
 
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Clear filter"
@@ -6566,6 +6786,10 @@ msgstr "هرگز"
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Completed"
 msgstr ""
+
+#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+msgid "{entityIdsLength, plural, one {Successfully updated facet values for # product} other {Successfully updated facet values for # products}}"
+msgstr "{entityIdsLength, plural, one {مقادیر ویژگی برای # محصول با موفقیت به‌روزرسانی شد} other {مقادیر ویژگی برای # محصول با موفقیت به‌روزرسانی شد}}"
 
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 msgid "Failed to update facet value"
@@ -6695,6 +6919,7 @@ msgstr "بزرگتر یا مساوی است با"
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 #: src/lib/components/shared/entity-assets.tsx
+#: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Preview"
 msgstr "پیش‌نمایش"
 
@@ -6876,6 +7101,10 @@ msgstr "تنظیم آدرس برای سفارش ناموفق بود: {0}"
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "State"
 msgstr "وضعیت"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select product variant"
+msgstr "انتخاب نوع محصول"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -7068,6 +7297,10 @@ msgstr "({maxRefundable} قابل بازپرداخت)"
 msgid "Go to the pages of all selected collections first"
 msgstr ""
 
+#: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
+msgid "option group"
+msgstr "گروه گزینه"
+
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 msgid "Identifier"
 msgstr "شناسه"
@@ -7075,6 +7308,10 @@ msgstr "شناسه"
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Uploading assets"
 msgstr ""
+
+#: src/app/routes/_authenticated/_orders/components/use-transition-order-to-state.tsx
+msgid "Could not find the state the order was in before it entered Modifying"
+msgstr "وضعیتی که سفارش پیش از ورود به «در حال تغییر» در آن بود پیدا نشد"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/fulfillment-handler-selector.tsx
 msgid "Select a fulfillment handler"
@@ -7143,6 +7380,10 @@ msgstr "افزودن برچسب‌ها..."
 msgid "Search customer groups"
 msgstr ""
 
+#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+msgid "{entityIdsLength, plural, one {Failed to update facet values for # variant} other {Failed to update facet values for # variants}}"
+msgstr "{entityIdsLength, plural, one {به‌روزرسانی مقادیر ویژگی برای # نوع ناموفق بود} other {به‌روزرسانی مقادیر ویژگی برای # نوع ناموفق بود}}"
+
 #: src/app/routes/_authenticated/_products/products_.$productId.option-groups.$id.tsx
 #~ msgid "Failed to create product option group"
 #~ msgstr "ایجاد گروه گزینه‌های محصول ناموفق بود"
@@ -7178,6 +7419,10 @@ msgstr "محل‌های انبار"
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Failed to update variant"
 msgstr "به‌روزرسانی متغیر ناموفق بود"
+
+#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+msgid "{entityIdsLength, plural, one {Successfully updated facet values for # variant} other {Successfully updated facet values for # variants}}"
+msgstr "{entityIdsLength, plural, one {مقادیر ویژگی برای # نوع با موفقیت به‌روزرسانی شد} other {مقادیر ویژگی برای # نوع با موفقیت به‌روزرسانی شد}}"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Channel default"
@@ -7253,6 +7498,10 @@ msgstr "به‌روزرسانی مشتری ناموفق بود"
 #: src/lib/graphql/copy-for-agent.ts
 msgid "Copied the error for your agent"
 msgstr ""
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select promotions"
+msgstr "انتخاب تبلیغات"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Draw from"
@@ -7419,6 +7668,7 @@ msgid "Select a locale"
 msgstr "یک تنظیم محلی انتخاب کنید"
 
 #: src/app/routes/_authenticated/_collections/collections.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search collections..."
 msgstr "جستجوی مجموعه‌ها..."
 
@@ -7738,10 +7988,13 @@ msgstr "مشتری یافت نشد"
 #~ msgid "Inherit from global settings (Track)"
 #~ msgstr ""
 
-#. placeholder {0}: entityName.toLowerCase()
 #: src/lib/components/data-input/default-relation-input.tsx
-msgid "Select {0}s"
-msgstr "انتخاب {0}"
+#~ msgid "Select {0}s"
+#~ msgstr "انتخاب {0}"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "SKU: {sku}"
+msgstr "SKU: {sku}"
 
 #: src/lib/providers/format-messages.ts
 msgid "{start}–{end} of {total}"
@@ -7769,17 +8022,26 @@ msgstr "نام"
 msgid "Add item to order"
 msgstr "افزودن مورد به سفارش"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select customer groups"
+msgstr "انتخاب گروه‌های مشتری"
+
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "contains"
 msgstr "شامل"
 
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search shipping methods..."
 msgstr "جستجوی روش‌های ارسال..."
 
 #: src/lib/components/login/forgot-password-form.tsx
 msgid "Check your email"
 msgstr "ایمیل خود را بررسی کنید"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select shipping method"
+msgstr "انتخاب روش ارسال"
 
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "No option groups found"
@@ -7821,6 +8083,17 @@ msgstr "تایید نشده"
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "Quantity"
 msgstr "تعداد"
+
+#. placeholder {0}: failed.length
+#. placeholder {1}: failed.length
+#. placeholder {2}: failed.length
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "{0, plural, one {Failed to assign {entityIdsLength} {entityLabel} to {1} channel} other {Failed to assign {entityIdsLength} {entityLabel} to {2} channels}}"
+msgstr "{0, plural, one {اختصاص {entityIdsLength} {entityLabel} به {1} کانال ناموفق بود} other {اختصاص {entityIdsLength} {entityLabel} به {2} کانال ناموفق بود}}"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Enter {entityName} ID"
+msgstr "ورود شناسه {entityName}"
 
 #: src/lib/components/data-table/add-filter-menu.tsx
 #~ msgid "Add filter"
@@ -7869,6 +8142,11 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Reason"
 msgstr "دلیل"
+
+#. placeholder {0}: item.valueList?.totalItems || 0
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "{0, plural, one {# value} other {# values}}"
+msgstr "{0, plural, one {# مقدار} other {# مقدار}}"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Customer groups"
@@ -8174,6 +8452,10 @@ msgstr "آیا مطمئن هستید که می‌خواهید این گروه گ
 msgid "Description (alt)"
 msgstr "توضیحات (متن جایگزین)"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select payment method"
+msgstr "انتخاب روش پرداخت"
+
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 #: src/app/routes/_authenticated/_assets/components/asset-tags-editor.tsx
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
@@ -8346,6 +8628,7 @@ msgstr "خلاصه سفارش‌ها"
 msgid "Search stock locations..."
 msgstr "جستجوی محل‌های انبار..."
 
+#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Search assets..."
@@ -8417,6 +8700,10 @@ msgstr ""
 msgid "Failed to remove facet from channel: {message}"
 msgstr "حذف ویژگی از کانال ناموفق بود: {message}"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select facets"
+msgstr "انتخاب ویژگی‌ها"
+
 #: src/lib/components/shared/rich-text-editor/link-dialog.tsx
 #~ msgid "Set link"
 #~ msgstr "تنظیم پیوند"
@@ -8433,6 +8720,10 @@ msgstr "فروشنده جدید"
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Search tax categories..."
 msgstr "جستجوی دسته‌های مالیاتی..."
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Ex. Tax"
+msgstr "بدون مالیات"
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload failed — invalid server response"
@@ -8565,6 +8856,7 @@ msgid "Failed to unset shipping address for order: {0}"
 msgstr "حذف آدرس ارسال سفارش ناموفق بود: {0}"
 
 #: src/app/routes/_authenticated/_orders/orders.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search orders..."
 msgstr "جستجوی سفارش‌ها..."
 
@@ -8637,6 +8929,11 @@ msgstr "نرخ مالیات با موفقیت ایجاد شد"
 #~ msgid "Inherit from global settings (Do not track)"
 #~ msgstr ""
 
+#. placeholder {0}: item.productVariantCount || 0
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "{0, plural, one {# product} other {# products}}"
+msgstr "{0, plural, one {# محصول} other {# محصول}}"
+
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
 msgid "Remove option group {name}"
 msgstr "حذف گروه گزینه‌های {name}"
@@ -8687,6 +8984,10 @@ msgstr ""
 #: src/app/common/duplicate-bulk-action.tsx
 msgid "Successfully duplicated {count} {entityName}"
 msgstr "{count} {entityName} با موفقیت تکثیر شد"
+
+#: src/lib/components/layout/nav-projects.tsx
+msgid "View Project"
+msgstr "مشاهده پروژه"
 
 #: src/app/routes/_authenticated/_option-groups/option-groups.tsx
 msgid "New Option Group"
@@ -8781,7 +9082,7 @@ msgstr ""
 
 #: src/lib/components/layout/nav-main.tsx
 msgid "Show {title} pages"
-msgstr ""
+msgstr "نمایش صفحات {title}"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Custom out-of-stock threshold"
@@ -8887,6 +9188,7 @@ msgid "Failed to cancel order"
 msgstr ""
 
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/seller-selector.tsx
 msgid "Search sellers..."
 msgstr "جستجوی فروشندگان..."
