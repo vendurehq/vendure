@@ -131,6 +131,15 @@ describe('distributeOrderDiscount()', () => {
         expect(reported).toEqual([-1500]);
     });
 
+    it('keeps the part a line with cancelled units cannot take with those units', async () => {
+        const cancelled = netLine(0);
+        cancelled.quantity = 0;
+        cancelled.orderPlacedQuantity = 1;
+        const { shares, reported } = await distribute([netLine(1000), cancelled], [1, 1], -400);
+        expect(shares).toEqual([-200, 0]);
+        expect(reported).toEqual([-200]);
+    });
+
     it('gives nothing to a line that weighs 0', async () => {
         const { shares, reported } = await distribute([netLine(1000), netLine(1000)], [1, 0], -1500);
         expect(shares).toEqual([-1000, 0]);

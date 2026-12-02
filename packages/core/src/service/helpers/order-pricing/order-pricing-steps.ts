@@ -172,7 +172,9 @@ export async function applyOrderPromotions(
  *
  * A line takes no more discount than its prorated price. What a line can't take goes to the
  * other lines by their weights, until the whole discount is placed or no line with a weight can
- * take more. The sum of the shares placed is reported to `onOrderLevelDiscount`.
+ * take more. A line with fewer units than were placed keeps the part it can't take with its
+ * cancelled units, so a strategy that weights lines by their placed quantity keeps the shares
+ * of the other lines stable. The sum of the shares placed is reported to `onOrderLevelDiscount`.
  */
 export async function distributeOrderDiscount(
     deps: OrderPricingStepDeps,
@@ -225,7 +227,10 @@ function shareOrderDiscount(
     // As in prorate(), lines that all weigh 0 share the discount equally. Otherwise a line that
     // weighs 0 takes none of it.
     const lineWeights = weights.every(weight => weight === 0) ? weights.map(() => 1) : weights;
-    let open = lines.map((_, i) => i).filter(i => 0 < lineWeights[i] && room[i] < 0);
+    // A line with cancelled units takes part even without room, to hold its cancelled units' part.
+    let open = lines
+        .map((_, i) => i)
+        .filter(i => 0 < lineWeights[i] && (room[i] < 0 || hasCancelledUnits(lines[i])));
     let remaining = amount;
     // Each round either places the rest or fills at least one line, so it ends within lines.length rounds.
     while (remaining < 0 && open.length) {
@@ -239,8 +244,12 @@ function shareOrderDiscount(
             const inLineBasis = adjustmentAmount(deps, lines[i], inChannelBasis, includesTax);
             if (inLineBasis <= room[i]) {
                 // The line takes only its prorated price; the rest of its share goes to the others.
+                // On a line with fewer units than were placed, the rest belongs to the cancelled
+                // units, so it stays with them (OSS-1820 stores it on the CancellationLine).
                 shares[i] = room[i];
-                placedInChannelBasis[i] = amountInChannelBasis(deps, lines[i], room[i], includesTax);
+                placedInChannelBasis[i] = hasCancelledUnits(lines[i])
+                    ? inChannelBasis
+                    : amountInChannelBasis(deps, lines[i], room[i], includesTax);
                 filled.push(i);
             } else {
                 shares[i] = inLineBasis;
@@ -254,6 +263,10 @@ function shareOrderDiscount(
         open = open.filter(i => !filled.includes(i));
     }
     return shares;
+}
+
+function hasCancelledUnits(line: OrderLine): boolean {
+    return (line.orderPlacedQuantity ?? 0) > line.quantity;
 }
 
 /**
