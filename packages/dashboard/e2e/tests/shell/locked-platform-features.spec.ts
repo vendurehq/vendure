@@ -130,7 +130,7 @@ test.describe('Locked Platform features', () => {
         });
         await page.goto('/customers');
         const topMenu = page.locator('[data-slot="sidebar"] [data-sidebar="menu"]').filter({
-            has: page.getByRole('link', { name: 'Insights' }),
+            has: page.getByRole('link', { name: 'Home' }),
         });
         const rows = topMenu.locator(':scope > li');
         await expect(rows.getByTestId('locked-nav-icon').first()).toBeVisible();

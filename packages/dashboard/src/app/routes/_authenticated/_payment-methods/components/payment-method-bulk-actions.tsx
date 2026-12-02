@@ -10,6 +10,7 @@ import {
     deletePaymentMethodsDocument,
     removePaymentMethodsFromChannelDocument,
 } from '../payment-methods.graphql.js';
+import { useLingui } from '@lingui/react/macro';
 
 export const DeletePaymentMethodsBulkAction: BulkActionComponent<any> = ({ selection, selectedRowIds, table }) => {
     return (
@@ -25,12 +26,13 @@ export const DeletePaymentMethodsBulkAction: BulkActionComponent<any> = ({ selec
 };
 
 export const AssignPaymentMethodsToChannelBulkAction: BulkActionComponent<any> = ({ selection, selectedRowIds, table }) => {
+    const { t } = useLingui();
     return (
         <AssignToChannelBulkAction
             selection={selection}
             selectedRowIds={selectedRowIds}
             table={table}
-            entityType="payment methods"
+            entityType={t`payment methods`}
             mutationFn={api.mutate(assignPaymentMethodsToChannelDocument)}
             requiredPermissions={['UpdatePaymentMethod']}
             buildInput={(channelId: string) => ({

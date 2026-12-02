@@ -51,7 +51,7 @@ export function LanguageDialog() {
     };
 
     return (
-        <DialogContent>
+        <DialogContent size="lg">
             <DialogHeader>
                 <DialogTitle>
                     <Trans>Select display language</Trans>
@@ -81,7 +81,7 @@ export function LanguageDialog() {
                         }}
                     >
                         <SelectTrigger className="w-full">
-                            <SelectValue placeholder="Select a language" />
+                            <SelectValue placeholder={t`Select a language`} />
                         </SelectTrigger>
                         <SelectContent>
                             {sortedLanguages.map(({ code, label }) => (
@@ -139,7 +139,7 @@ export function LanguageDialog() {
                     }}
                 >
                     <SelectTrigger>
-                        <SelectValue placeholder="Select a currency" />
+                        <SelectValue placeholder={t`Select a currency`} />
                     </SelectTrigger>
                     <SelectContent>
                         {availableCurrencyCodes.map(currency => (

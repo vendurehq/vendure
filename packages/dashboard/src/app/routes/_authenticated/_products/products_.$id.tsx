@@ -422,7 +422,7 @@ function ProductDetailPage() {
                         <AssignedChannels
                             channels={entity.channels}
                             entityId={entity.id}
-                            entityType="product"
+                            entityType={t`product`}
                             canUpdate={!creatingNewEntity}
                             assignMutationFn={api.mutate(assignProductsToChannelDocument)}
                             removeMutationFn={api.mutate(removeProductsFromChannelDocument)}

@@ -133,9 +133,17 @@ msgstr "सबै टगल गर्नुहोस्"
 msgid "Edit JSON value"
 msgstr "JSON मान सम्पादन गर्नुहोस्"
 
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+#~ msgid "item"
+#~ msgstr "वस्तु"
+
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "Using external authentication strategy: {strategy}"
 msgstr "बाह्य प्रमाणीकरण रणनीति प्रयोग गर्दै: {strategy}"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select payment methods"
+msgstr "भुक्तानी विधिहरू चयन गर्नुहोस्"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Select a reason..."
@@ -150,6 +158,18 @@ msgstr "शीर्षक ५"
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Failed to add payment"
 msgstr "भुक्तानी थप्न असफल"
+
+#: src/lib/components/layout/nav-projects.tsx
+msgid "Delete Project"
+msgstr "प्रोजेक्ट मेट्नुहोस्"
+
+#: src/lib/components/layout/nav-projects.tsx
+msgid "Projects"
+msgstr "प्रोजेक्टहरू"
+
+#: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-bulk-actions.tsx
+msgid "shipping methods"
+msgstr "ढुवानी विधिहरू"
 
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "Updated"
@@ -228,10 +248,8 @@ msgid "The default currency is chosen from this list."
 msgstr ""
 
 #. placeholder {0}: asset.name
-#. placeholder {0}: entityName.toLowerCase()
 #. placeholder {0}: group.name
 #: src/app/routes/_authenticated/_products/components/product-option-select.tsx
-#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Select {0}"
 msgstr "{0} चयन गर्नुहोस्"
@@ -253,9 +271,13 @@ msgstr "थप थप्नुहोस् ({0} चयन गरिएको)"
 msgid "Missing prices"
 msgstr "मूल्य छुटेको छ"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select promotion"
+msgstr "प्रमोशन चयन गर्नुहोस्"
+
 #: src/lib/components/layout/command-palette.tsx
 msgid "Search (command palette)"
-msgstr ""
+msgstr "खोज्नुहोस् (कमाण्ड प्यालेट)"
 
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Delete row"
@@ -614,6 +636,8 @@ msgid "Track inventory"
 msgstr ""
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
+#: src/lib/components/layout/nav-projects.tsx
+#: src/lib/components/layout/nav-projects.tsx
 #: src/lib/providers/format-messages.ts
 msgid "More"
 msgstr "थप"
@@ -733,14 +757,18 @@ msgstr "कर दर"
 msgid "Order draft isn't ready to be completed"
 msgstr "अर्डर ड्राफ्ट पूरा गर्न तयार छैन"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select facet values"
+msgstr "विशेषता मानहरू चयन गर्नुहोस्"
+
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "New collection"
 msgstr "नयाँ संग्रह"
 
 #: src/app/routes/_authenticated/index.tsx
-msgid "Insights"
-msgstr "अन्तर्दृष्टि"
+#~ msgid "Insights"
+#~ msgstr "अन्तर्दृष्टि"
 
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 msgid "Failed to upload assets"
@@ -820,6 +848,10 @@ msgstr "अर्को पृष्ठमा जानुहोस्"
 msgid "Add role"
 msgstr "भूमिका थप्नुहोस्"
 
+#: src/lib/components/shared/channel-chip.tsx
+msgid "Remove from {channelName}"
+msgstr "{channelName} बाट हटाउनुहोस्"
+
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
 msgid "Remove link"
 msgstr "लिङ्क हटाउनुहोस्"
@@ -836,13 +868,10 @@ msgstr "कोड ब्लक"
 msgid "Search options..."
 msgstr "विकल्पहरू खोज्नुहोस्..."
 
-#. placeholder {0}: succeeded.length
-#. placeholder {1}: succeeded.length
-#. placeholder {2}: succeeded.length
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "{0, plural, one {Assigned {entityIdsLength} {entityType} to {1} channel} other {Assigned {entityIdsLength} {entityType} to {2} channels}}"
-msgstr ""
+#~ msgid "{0, plural, one {Assigned {entityIdsLength} {entityType} to {1} channel} other {Assigned {entityIdsLength} {entityType} to {2} channels}}"
+#~ msgstr ""
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 msgid "Order Count"
@@ -879,6 +908,7 @@ msgstr "सबै प्रयोगकर्ताहरूलाई देख�
 
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search payment methods..."
 msgstr "भुक्तानी विधिहरू खोज्नुहोस्..."
 
@@ -939,6 +969,10 @@ msgstr "विकल्प मान थप्नुहोस्"
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 msgid "Global Settings"
 msgstr "ग्लोबल सेटिङहरू"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select shipping methods"
+msgstr "ढुवानी विधिहरू चयन गर्नुहोस्"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is after"
@@ -1060,9 +1094,18 @@ msgstr ""
 msgid "Please add products and complete the shipping address to run the test."
 msgstr "कृपया परीक्षण चलाउन उत्पादनहरू थप्नुहोस् र ढुवानी ठेगाना पूरा गर्नुहोस्।"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select administrators"
+msgstr "प्रशासकहरू चयन गर्नुहोस्"
+
 #: src/lib/graphql/copy-for-agent.ts
 msgid "Copy for agent"
 msgstr ""
+
+#. placeholder {0}: item.customers?.totalItems || 0
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "{0, plural, one {# customer} other {# customers}}"
+msgstr "{0, plural, one {# ग्राहक} other {# ग्राहकहरू}}"
 
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Toggle header row"
@@ -1149,6 +1192,7 @@ msgstr "उपलब्ध मुद्राहरू"
 
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 #: src/app/routes/_authenticated/_customers/customers.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Search customers..."
 msgstr "ग्राहकहरू खोज्नुहोस्..."
@@ -1293,6 +1337,10 @@ msgstr "(अधिकतम: {0})"
 msgid "Show dev mode details"
 msgstr ""
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Starts: {date}"
+msgstr "सुरु हुने: {date}"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Company"
@@ -1332,7 +1380,7 @@ msgstr ""
 
 #: src/lib/hooks/use-channel-availability-option.tsx
 msgid "Same as in <0/>"
-msgstr ""
+msgstr "<0/> मा जस्तै"
 
 #: src/lib/components/layout/channel-switcher.tsx
 msgid "Content:"
@@ -1365,6 +1413,10 @@ msgstr "संग्रह सिर्जना गर्न असफल"
 #: src/lib/components/data-table/data-table-pagination.tsx
 #~ msgid "Go to first page"
 #~ msgstr "पहिलो पृष्ठमा जानुहोस्"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Stock: {stock}"
+msgstr "स्टक: {stock}"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "Copy API key"
@@ -1671,6 +1723,10 @@ msgstr "दायरा"
 msgid "Applies to <0/> only. Each channel has its own value."
 msgstr ""
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select facet"
+msgstr "विशेषता चयन गर्नुहोस्"
+
 #: src/app/routes/_authenticated/_promotions/components/promotion-conditions-selector.tsx
 msgid "Add condition"
 msgstr "सर्त थप्नुहोस्"
@@ -1691,6 +1747,10 @@ msgstr "समूहबाट हटाइयो"
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Width"
 msgstr "चौडाइ"
+
+#: src/app/routes/_authenticated/_facets/components/facet-bulk-actions.tsx
+msgid "facets"
+msgstr "विशेषताहरू"
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
 msgid "Previous page"
@@ -1800,6 +1860,7 @@ msgstr "स्रोत फिल्डबाट स्लग पुन: उत�
 #~ msgstr "ग्लोबल सेटिङहरूबाट विरासतमा प्राप्त गर्नुहोस्"
 
 #: src/app/routes/_authenticated/_facets/facets.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search facets..."
 msgstr "विशेषताहरू खोज्नुहोस्..."
 
@@ -1838,6 +1899,7 @@ msgid "Settings Store"
 msgstr "सेटिङ स्टोर"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search product variants..."
 msgstr "उत्पादन भेरियन्टहरू खोज्नुहोस्..."
 
@@ -2090,6 +2152,7 @@ msgstr "विकल्प समूह सिर्जना गर्न अ�
 msgid "True"
 msgstr "सत्य"
 
+#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Select customer"
 msgstr "ग्राहक चयन गर्नुहोस्"
@@ -2105,6 +2168,10 @@ msgstr "अर्डर संक्रमण भयो"
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #~ msgid "This product has existing variants but no option groups defined. You need to add option groups before creating new variants."
 #~ msgstr "यो उत्पादनमा अवस्थित भेरियन्टहरू छन् तर कुनै विकल्प समूहहरू परिभाषित छैनन्। नयाँ भेरियन्टहरू सिर्जना गर्नु अघि तपाईंले विकल्प समूहहरू थप्नुपर्छ।"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select products"
+msgstr "उत्पादनहरू चयन गर्नुहोस्"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is before"
@@ -2123,6 +2190,10 @@ msgstr "यो विकल्प संयोजन पहिले नै \"{0
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Delete draft order"
 msgstr "मस्यौदा अर्डर मेट्नुहोस्"
+
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "collections"
+msgstr "संग्रहहरू"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -2175,6 +2246,10 @@ msgstr "पूर्ति विवरणहरू"
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Discard remaining stock"
 msgstr "बाँकी स्टक हटाउनुहोस्"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "{sizeInKb} KB"
+msgstr "{sizeInKb} KB"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Store setup issue"
@@ -2252,6 +2327,10 @@ msgstr "{0, plural, one {क्षेत्रबाट # देश हटाइ
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Use as the default billing address"
 msgstr "पूर्वनिर्धारित बिलिङ ठेगानाको रूपमा प्रयोग गर्नुहोस्"
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "Navigation shortcuts available. Press a highlighted key."
+msgstr "नेभिगेसन सर्टकटहरू उपलब्ध छन्। हाइलाइट गरिएको कुञ्जी थिच्नुहोस्।"
 
 #: src/app/common/delete-bulk-action.tsx
 #: src/app/common/delete-bulk-action.tsx
@@ -2332,6 +2411,10 @@ msgstr "फिल्टरहरू"
 #~ msgid "selected collection"
 #~ msgstr "चयन गरिएको संग्रह"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select asset"
+msgstr "सम्पत्ति चयन गर्नुहोस्"
+
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Customer Groups"
@@ -2380,6 +2463,10 @@ msgstr ""
 msgid "Loading global settings..."
 msgstr "ग्लोबल सेटिङहरू लोड गर्दै..."
 
+#: src/lib/components/layout/nav-projects.tsx
+msgid "Share Project"
+msgstr "प्रोजेक्ट साझा गर्नुहोस्"
+
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 msgid "Address updated successfully"
 msgstr "ठेगाना सफलतापूर्वक अपडेट गरियो"
@@ -2394,7 +2481,7 @@ msgstr "सिर्जना गरिएको"
 #: src/lib/components/shared/channel-availability.tsx
 #: src/lib/hooks/use-channel-availability-option.tsx
 msgid "Hidden"
-msgstr ""
+msgstr "लुकेको"
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 msgid "Loading addresses..."
@@ -2517,6 +2604,10 @@ msgstr "अघिल्लो"
 msgid "Successfully created product variant"
 msgstr "उत्पादन भेरियन्ट सफलतापूर्वक सिर्जना गरियो"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select administrator"
+msgstr "प्रशासक चयन गर्नुहोस्"
+
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Refund from this method"
 msgstr "यो विधिबाट रिफन्ड"
@@ -2531,6 +2622,10 @@ msgstr ""
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Postal Code"
 msgstr "हुलाक कोड"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Inc. Tax"
+msgstr "करसहित"
 
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #~ msgid "Add product options first"
@@ -2548,6 +2643,11 @@ msgstr "नयाँ कर वर्ग"
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #~ msgid "Partial refund completed"
 #~ msgstr "आंशिक फिर्ता सम्पन्न"
+
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+#~ msgid "{0, plural, one {Assigned {entityIdsLength} {entityLabel} to {1} channel} other {Assigned {entityIdsLength} {entityLabel} to {2} channels}}"
+#~ msgstr "{0, plural, one {{entityIdsLength} {entityLabel} {1} च्यानलमा असाइन गरियो} other {{entityIdsLength} {entityLabel} {2} च्यानलहरूमा असाइन गरियो}}"
 
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Discounts for the modified order"
@@ -2649,6 +2749,7 @@ msgstr "ग्राहक समूहहरू"
 #: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/layout/nav-user.tsx
 #: src/lib/components/shared/channel-availability.tsx
 #: src/lib/hooks/use-channel-availability-list.tsx
@@ -2669,12 +2770,17 @@ msgid "{operator}"
 msgstr "{operator}"
 
 #: src/app/routes/_authenticated/_customer-groups/customer-groups.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search customer groups..."
 msgstr "ग्राहक समूहहरू खोज्नुहोस्..."
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Refund required"
 msgstr "रिफन्ड आवश्यक"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select collections"
+msgstr "संग्रहहरू चयन गर्नुहोस्"
 
 #: src/lib/providers/format-messages.ts
 msgid "{label} marked. Press Backspace again to remove it."
@@ -2790,6 +2896,10 @@ msgstr "अर्डर राखियो"
 msgid "Successfully updated profile"
 msgstr "प्रोफाइल सफलतापूर्वक अपडेट गरियो"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select collection"
+msgstr "संग्रह चयन गर्नुहोस्"
+
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 #: src/lib/components/data-table/data-table-filter-badge.tsx
@@ -2834,8 +2944,8 @@ msgid "Filter by collection name"
 msgstr "संग्रह नामद्वारा फिल्टर गर्नुहोस्"
 
 #: src/lib/components/shared/channel-chip.tsx
-msgid "Remove {channelName} from {channelToken}"
-msgstr "{channelToken} बाट {channelName} हटाउनुहोस्"
+#~ msgid "Remove {channelName} from {channelToken}"
+#~ msgstr "{channelToken} बाट {channelName} हटाउनुहोस्"
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
@@ -2859,6 +2969,10 @@ msgstr "सुरु हुन्छ"
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Duplicate"
 msgstr "नक्कल गर्नुहोस्"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select customer group"
+msgstr "ग्राहक समूह चयन गर्नुहोस्"
 
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/data-table/data-table.tsx
@@ -2940,6 +3054,10 @@ msgstr "विकल्प समूह तोक्न असफल भयो"
 msgid "Failed to update asset"
 msgstr "सम्पत्ति अपडेट गर्न असफल"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select product"
+msgstr "उत्पादन चयन गर्नुहोस्"
+
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Successfully updated stock location"
 msgstr "स्टक स्थान सफलतापूर्वक अपडेट गरियो"
@@ -2990,6 +3108,10 @@ msgstr "ढुवानी फिर्ता"
 msgid "Readonly"
 msgstr "पढ्न मात्र"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select channel"
+msgstr "च्यानल चयन गर्नुहोस्"
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to duplicate global view"
 msgstr "ग्लोबल दृश्य नक्कल गर्न असफल"
@@ -3030,6 +3152,7 @@ msgstr "{0} ग्राहकहरू"
 msgid "API Keys"
 msgstr "API Keys"
 
+#: src/lib/components/layout/language-dialog.tsx
 #: src/lib/components/shared/language-selector.tsx
 msgid "Select a language"
 msgstr "भाषा चयन गर्नुहोस्"
@@ -3645,6 +3768,10 @@ msgstr "हातमा स्टक"
 msgid "Search index rebuild could not be started"
 msgstr "खोज सूचकांक पुनर्निर्माण सुरु गर्न सकिएन"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select order"
+msgstr "अर्डर चयन गर्नुहोस्"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 msgid "Shipping Address"
 msgstr "ढुवानी ठेगाना"
@@ -3797,8 +3924,8 @@ msgid "Tax country outside the default zone"
 msgstr "कर देश पूर्वनिर्धारित क्षेत्रभन्दा बाहिर छ"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "Failed to assign {entityIdsLength} {entityType} to the selected channels"
-msgstr ""
+#~ msgid "Failed to assign {entityIdsLength} {entityType} to the selected channels"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Add a new address to the customer."
@@ -4012,6 +4139,10 @@ msgstr ""
 msgid "Successfully created administrator"
 msgstr "प्रशासक सफलतापूर्वक सिर्जना गरियो"
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "variants"
+msgstr "भेरियन्टहरू"
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Product Options"
@@ -4045,9 +4176,19 @@ msgstr "सिर्जना गर्दै..."
 msgid "Are you sure you want to delete this global view? This action cannot be undone and will affect all users."
 msgstr "के तपाईं निश्चित हुनुहुन्छ कि तपाईं यो ग्लोबल दृश्य मेट्न चाहनुहुन्छ? यो कार्य पूर्ववत गर्न सकिँदैन र सबै प्रयोगकर्ताहरूलाई असर गर्नेछ।"
 
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "Assigned {items} to {succeededChannels}"
+msgstr "{items} {succeededChannels} मा तोकियो"
+
 #: src/app/routes/_authenticated/_products/components/force-remove-option-group-dialog.tsx
 msgid "Force remove option group"
 msgstr "विकल्प समूह बलपूर्वक हटाउनुहोस्"
+
+#. js-lingui-explicit-id
+#: src/lib/framework/defaults.ts
+msgid "Home"
+msgstr "गृहपृष्ठ"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Added"
@@ -4059,8 +4200,8 @@ msgid "Customer history"
 msgstr "ग्राहक इतिहास"
 
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
-msgid "Successfully updated facet values for {entityIdsLength} {entityType}"
-msgstr "{entityIdsLength} {entityType} को लागि विशेषता मानहरू सफलतापूर्वक अपडेट गरियो"
+#~ msgid "Successfully updated facet values for {entityIdsLength} {entityType}"
+#~ msgstr "{entityIdsLength} {entityType} को लागि विशेषता मानहरू सफलतापूर्वक अपडेट गरियो"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to remove customer from group"
@@ -4082,6 +4223,10 @@ msgstr ""
 #: src/lib/components/shared/rich-text-editor/table-delete-menu.tsx
 msgid "Delete table"
 msgstr ""
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select product variants"
+msgstr "उत्पादन भेरियन्टहरू चयन गर्नुहोस्"
 
 #: src/lib/providers/format-messages.ts
 msgid "Loading time"
@@ -4194,6 +4339,11 @@ msgstr "विकल्प मानहरू"
 msgid "Default Billing Address"
 msgstr "पूर्वनिर्धारित बिलिङ ठेगाना"
 
+#: src/app/routes/_authenticated.tsx
+#: src/app/routes/_authenticated/index.tsx
+msgid "Home"
+msgstr "गृहपृष्ठ"
+
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "No customer"
@@ -4202,6 +4352,10 @@ msgstr "कुनै ग्राहक छैन"
 #: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
 msgid "Failed to remove countries from zone"
 msgstr "क्षेत्रबाट देशहरू हटाउन असफल"
+
+#: src/app/routes/_authenticated/_promotions/components/promotion-bulk-actions.tsx
+msgid "promotions"
+msgstr "प्रमोशनहरू"
 
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
@@ -4237,7 +4391,7 @@ msgstr "{0} अतिरिक्त शुल्क(हरू) थप्दै"
 
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Set filter criteria for the {columnName} column"
-msgstr ""
+msgstr "{columnName} स्तम्भका लागि फिल्टर मापदण्ड सेट गर्नुहोस्"
 
 #: src/lib/components/shared/rich-text-editor/link-dialog.tsx
 #~ msgid "Link href"
@@ -4264,6 +4418,10 @@ msgstr "च्यानल सम्पादन गर्नुहोस्"
 #: src/lib/components/shared/alerts.tsx
 #~ msgid "Notifications"
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_orders/components/use-transition-order-to-state.tsx
+msgid "Select a state"
+msgstr "अवस्था चयन गर्नुहोस्"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "+{hiddenCount} more"
@@ -4318,8 +4476,8 @@ msgstr "समूहमा थपियो"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
-msgid "Insights"
-msgstr "अन्तर्दृष्टि"
+#~ msgid "Insights"
+#~ msgstr "अन्तर्दृष्टि"
 
 #: src/app/routes/_authenticated/_products/components/create-product-variants-dialog.tsx
 #~ msgid "Create Variants"
@@ -4367,6 +4525,7 @@ msgid "Save Changes"
 msgstr "परिवर्तनहरू सुरक्षित गर्नुहोस्"
 
 #: src/app/routes/_authenticated/_products/products.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search products..."
 msgstr "उत्पादनहरू खोज्नुहोस्..."
 
@@ -4462,9 +4621,17 @@ msgstr "लेआउट सुरक्षित गर्नुहोस्"
 msgid "Password reset verified"
 msgstr "पासवर्ड रिसेट प्रमाणित गरियो"
 
+#: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
+msgid "option groups"
+msgstr "विकल्प समूहहरू"
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to delete view"
 msgstr "दृश्य मेट्न असफल"
+
+#: src/app/routes/_authenticated/_payment-methods/components/payment-method-bulk-actions.tsx
+msgid "payment methods"
+msgstr "भुक्तानी विधिहरू"
 
 #: src/lib/components/shared/navigation-confirmation.tsx
 msgid "Are you sure you want to navigate away from this page? Any unsaved changes will be lost."
@@ -4541,6 +4708,10 @@ msgstr ""
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Failed to update focal point"
 msgstr "फोकल पोइन्ट अद्यावधिक गर्न असफल भयो"
+
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+#~ msgid "Failed to assign {entityIdsLength} {entityLabel} to the selected channels"
+#~ msgstr "चयन गरिएका च्यानलहरूमा {entityIdsLength} {entityLabel} असाइन गर्न असफल भयो"
 
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 msgid "Successfully updated zone"
@@ -4667,6 +4838,10 @@ msgstr "मा"
 msgid "Checking the store setup…"
 msgstr "स्टोर सेटअप जाँच गर्दै…"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select channels"
+msgstr "च्यानलहरू चयन गर्नुहोस्"
+
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "None of the {CANDIDATE_POOL_SIZE} sampled variants are at or below {threshold}. Others may still be low."
 msgstr "नमूना गरिएका {CANDIDATE_POOL_SIZE} भेरियन्टहरूमध्ये कुनै पनि {threshold} मा वा त्यसभन्दा तल छैनन्। अरूहरू अझै कम हुन सक्छन्।"
@@ -4727,6 +4902,10 @@ msgstr ""
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "Assign"
 msgstr "असाइन गर्नुहोस्"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select assets"
+msgstr "सम्पत्तिहरू चयन गर्नुहोस्"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "This server cannot check the store setup."
@@ -4796,6 +4975,7 @@ msgid "Choose what to do with any stock remaining in the {count, plural, one {# 
 msgstr "तपाईंले मेट्न लाग्नुभएको {count, plural, one {# स्टक स्थान} other {# स्टक स्थानहरू}} मा बाँकी रहेको स्टकको के गर्ने भन्ने छान्नुहोस्। चयन गरिएका सबै स्थानहरूले आफ्नो बाँकी स्टक तपाईंले छान्नुभएको एउटै स्थानमा सार्छन्, वा त्यसलाई हटाउँछन्।"
 
 #: src/app/routes/_authenticated/_facets/components/facet-values-table.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/shared/facet-value-selector.tsx
@@ -4974,6 +5154,7 @@ msgstr "फोकल पोइन्ट सेट गर्नुहोस्"
 msgid "end"
 msgstr "अन्त्य"
 
+#: src/lib/components/layout/language-dialog.tsx
 #: src/lib/components/shared/currency-selector.tsx
 msgid "Select a currency"
 msgstr "मुद्रा चयन गर्नुहोस्"
@@ -5101,7 +5282,7 @@ msgstr "नयाँ उत्पादन"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "Failed for: {failedCodes}"
-msgstr ""
+msgstr "असफल भएका: {failedCodes}"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "When enabled, a product is available in the shop of every channel where it is not hidden"
@@ -5180,6 +5361,10 @@ msgstr ""
 msgid "Failed to update fulfillment state"
 msgstr "पूर्ति स्थिति अपडेट गर्न असफल"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select orders"
+msgstr "अर्डरहरू चयन गर्नुहोस्"
+
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 msgid "Create a new product variant with options, pricing, and stock"
 msgstr "विकल्पहरू, मूल्य निर्धारण, र स्टकसहित नयाँ उत्पादन भेरियन्ट सिर्जना गर्नुहोस्"
@@ -5195,6 +5380,10 @@ msgstr "सम्पत्ति ब्राउज गरी चयन गर�
 #: src/lib/components/shared/tax-category-selector.tsx
 msgid "Select a tax category"
 msgstr "कर वर्ग चयन गर्नुहोस्"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Ends: {date}"
+msgstr "समाप्त हुने: {date}"
 
 #: src/lib/components/layout/nav-user.tsx
 msgid "Plans"
@@ -5320,6 +5509,7 @@ msgstr ""
 msgid "Successfully created country"
 msgstr "देश सफलतापूर्वक सिर्जना गरियो"
 
+#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/seller-selector.tsx
 msgid "Select seller"
 msgstr "विक्रेता चयन गर्नुहोस्"
@@ -5355,12 +5545,9 @@ msgstr "भुक्तानी सम्पन्न गर्न असफल
 msgid "Total with Tax"
 msgstr ""
 
-#. placeholder {0}: failed.length
-#. placeholder {1}: failed.length
-#. placeholder {2}: failed.length
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "{0, plural, one {Failed to assign {entityIdsLength} {entityType} to {1} channel} other {Failed to assign {entityIdsLength} {entityType} to {2} channels}}"
-msgstr ""
+#~ msgid "{0, plural, one {Failed to assign {entityIdsLength} {entityType} to {1} channel} other {Failed to assign {entityIdsLength} {entityType} to {2} channels}}"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "No billing address"
@@ -5380,6 +5567,10 @@ msgstr "{0, plural, one {{1} स्टक स्थान मेट्न सक
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "Unsaved view"
 msgstr "सुरक्षित नगरिएको दृश्य"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select facet value"
+msgstr "विशेषता मान चयन गर्नुहोस्"
 
 #: src/lib/components/platform-promotion/platform-promo.tsx
 msgid "Talk to sales"
@@ -5426,6 +5617,10 @@ msgstr "र"
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Failed to create customer group"
 msgstr "ग्राहक समूह सिर्जना गर्न असफल"
+
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "stock locations"
+msgstr "स्टक स्थानहरू"
 
 #: src/lib/components/data-table/data-table-faceted-filter.tsx
 msgid "No results found."
@@ -5498,6 +5693,10 @@ msgstr "{0} फिर्ता"
 msgid "Enter slug manually"
 msgstr "स्लग म्यानुअल रूपमा प्रविष्ट गर्नुहोस्"
 
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "Failed to assign {items} to {failedChannels}"
+msgstr "{items} {failedChannels} मा तोक्न सकिएन"
+
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Items included in this fulfillment."
 msgstr "यस पूर्तिमा समावेश गरिएका वस्तुहरू।"
@@ -5524,6 +5723,7 @@ msgid "Global view duplicated successfully"
 msgstr "ग्लोबल दृश्य सफलतापूर्वक नक्कल गरियो"
 
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search administrators..."
 msgstr "प्रशासकहरू खोज्नुहोस्..."
 
@@ -5531,6 +5731,10 @@ msgstr "प्रशासकहरू खोज्नुहोस्..."
 #: src/app/routes/_authenticated/_api-keys/api-keys.tsx
 msgid "Created by"
 msgstr "द्वारा सिर्जित"
+
+#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+msgid "{entityIdsLength, plural, one {Failed to update facet values for # product} other {Failed to update facet values for # products}}"
+msgstr "{entityIdsLength, plural, one {# उत्पादनका लागि विशेषता मान अद्यावधिक गर्न असफल भयो} other {# उत्पादनहरूका लागि विशेषता मान अद्यावधिक गर्न असफल भयो}}"
 
 #: src/lib/components/data-table/data-table.tsx
 msgid "No items match your current filters. Try clearing them to see more."
@@ -5633,7 +5837,7 @@ msgstr "स्टक स्तर"
 
 #: src/lib/hooks/use-channel-availability-option.tsx
 msgid "Visibility in the new channels"
-msgstr ""
+msgstr "नयाँ च्यानलहरूमा दृश्यता"
 
 #: src/lib/components/data-input/custom-field-list-input.tsx
 msgid "Add item"
@@ -5756,6 +5960,14 @@ msgstr "मा छ"
 msgid "Email"
 msgstr "इमेल"
 
+#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+msgid "Please select at least one facet value or make changes to existing ones"
+msgstr "कृपया कम्तीमा एउटा विशेषता मान चयन गर्नुहोस् वा विद्यमान मानहरूमा परिवर्तन गर्नुहोस्"
+
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "{entityIdsLength, plural, one {# item} other {# {entityType}}}"
+msgstr "{entityIdsLength, plural, one {# वस्तु} other {# {entityType}}}"
+
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Add prices"
 msgstr "मूल्य थप्नुहोस्"
@@ -5842,7 +6054,7 @@ msgstr "पासवर्ड अपडेट गरियो"
 
 #: src/lib/hooks/use-channel-availability-option.tsx
 msgid "Visible"
-msgstr ""
+msgstr "देखिने"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "does not contain"
@@ -5871,6 +6083,10 @@ msgstr "संग्रहहरू सार्न असफल"
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Blockquote"
 msgstr "ब्लककोट"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select sellers"
+msgstr "विक्रेताहरू चयन गर्नुहोस्"
 
 #: src/lib/components/shared/rich-text-editor/table-grid-picker.tsx
 msgid "Select table size"
@@ -6088,6 +6304,10 @@ msgstr "अर्डर लाइन अद्यावधिक गर्न �
 msgid "Edit layout"
 msgstr "लेआउट सम्पादन गर्नुहोस्"
 
+#: src/app/routes/_authenticated/_products/products_.$id.tsx
+msgid "product"
+msgstr "उत्पादन"
+
 #: src/lib/components/login/reset-password-form.tsx
 msgid "This link is invalid or has expired"
 msgstr "यो लिङ्क अमान्य छ वा म्याद सकिएको छ"
@@ -6170,6 +6390,10 @@ msgstr "पेन्डिङमा"
 msgid "paymentState.Settled"
 msgstr "मिलान गरिएको"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select customers"
+msgstr "ग्राहकहरू चयन गर्नुहोस्"
+
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 msgid "Average Order Value"
 msgstr "औसत अर्डर मूल्य"
@@ -6214,7 +6438,7 @@ msgstr "उचाइ"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "Assign {entityType} to channels"
-msgstr ""
+msgstr "{entityType} च्यानलहरूमा तोक्नुहोस्"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "A refund of {formattedDiff} is required. Select payment amounts and enter a note to proceed."
@@ -6271,6 +6495,7 @@ msgid "This customer will belong to the default channel's customer base. To crea
 msgstr "यो ग्राहक पूर्वनिर्धारित च्यानलको ग्राहक आधारमा पर्नेछ। अर्को स्टोरफ्रन्टका लागि ग्राहक सिर्जना गर्न, पहिले त्यो च्यानलमा स्विच गर्नुहोस्।"
 
 #: src/app/routes/_authenticated/_channels/channels.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search channels..."
 msgstr "च्यानलहरू खोज्नुहोस्..."
 
@@ -6321,7 +6546,7 @@ msgstr "भुक्तानी योग्यता जाँचकर्त�
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "Select one or more channels"
-msgstr ""
+msgstr "एक वा बढी च्यानल चयन गर्नुहोस्"
 
 #: src/lib/components/data-table/filters/data-table-enum-filter.tsx
 msgid "Select operator"
@@ -6382,6 +6607,7 @@ msgstr "भेरियन्टहरू सिर्जना गर्न अ
 #~ msgstr "यो भेरियन्ट स्टक बाहिर मानिने स्टक स्तर सेट गर्दछ। नकारात्मक मान प्रयोग गर्दा ब्याकअर्डर समर्थन सक्षम हुन्छ। उत्पादन भेरियन्टहरूद्वारा ओभरराइड गर्न सकिन्छ।"
 
 #: src/app/routes/_authenticated/_promotions/promotions.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search promotions..."
 msgstr "प्रमोशनहरू खोज्नुहोस्..."
 
@@ -6455,6 +6681,10 @@ msgstr "इटालिक"
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Removed coupon codes"
 msgstr "कुपन कोडहरू हटाइयो"
+
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "products"
+msgstr "उत्पादनहरू"
 
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Clear filter"
@@ -6566,6 +6796,10 @@ msgstr "कहिल्यै पनि"
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Completed"
 msgstr ""
+
+#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+msgid "{entityIdsLength, plural, one {Successfully updated facet values for # product} other {Successfully updated facet values for # products}}"
+msgstr "{entityIdsLength, plural, one {# उत्पादनका लागि विशेषता मान सफलतापूर्वक अद्यावधिक गरियो} other {# उत्पादनहरूका लागि विशेषता मान सफलतापूर्वक अद्यावधिक गरियो}}"
 
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 msgid "Failed to update facet value"
@@ -6695,6 +6929,7 @@ msgstr "बराबर वा बढी छ"
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 #: src/lib/components/shared/entity-assets.tsx
+#: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Preview"
 msgstr "पूर्वावलोकन"
 
@@ -6877,6 +7112,10 @@ msgstr "अर्डरका लागि ठेगाना सेट गर�
 msgid "State"
 msgstr "अवस्था"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select product variant"
+msgstr "उत्पादन भेरियन्ट चयन गर्नुहोस्"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -7005,7 +7244,7 @@ msgstr "भेरियन्ट सफलतापूर्वक मेटि�
 
 #: src/lib/components/data-table/data-table-bulk-actions.tsx
 msgid "{selectedCount} selected"
-msgstr ""
+msgstr "{selectedCount} चयन गरिएको"
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Select a destination collection"
@@ -7068,6 +7307,10 @@ msgstr "({maxRefundable} फिर्ता गर्न मिल्ने)"
 msgid "Go to the pages of all selected collections first"
 msgstr ""
 
+#: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
+msgid "option group"
+msgstr "विकल्प समूह"
+
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 msgid "Identifier"
 msgstr "पहिचानकर्ता"
@@ -7075,6 +7318,10 @@ msgstr "पहिचानकर्ता"
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Uploading assets"
 msgstr ""
+
+#: src/app/routes/_authenticated/_orders/components/use-transition-order-to-state.tsx
+msgid "Could not find the state the order was in before it entered Modifying"
+msgstr "अर्डर \"परिमार्जन गर्दै\" अवस्थामा प्रवेश गर्नुअघि रहेको अवस्था फेला पार्न सकिएन"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/fulfillment-handler-selector.tsx
 msgid "Select a fulfillment handler"
@@ -7143,6 +7390,10 @@ msgstr "ट्यागहरू थप्नुहोस्..."
 msgid "Search customer groups"
 msgstr ""
 
+#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+msgid "{entityIdsLength, plural, one {Failed to update facet values for # variant} other {Failed to update facet values for # variants}}"
+msgstr "{entityIdsLength, plural, one {# भेरियन्टका लागि विशेषता मान अद्यावधिक गर्न असफल भयो} other {# भेरियन्टहरूका लागि विशेषता मान अद्यावधिक गर्न असफल भयो}}"
+
 #: src/app/routes/_authenticated/_products/products_.$productId.option-groups.$id.tsx
 #~ msgid "Failed to create product option group"
 #~ msgstr "उत्पादन विकल्प समूह सिर्जना गर्न असफल"
@@ -7178,6 +7429,10 @@ msgstr "स्टक स्थानहरू"
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Failed to update variant"
 msgstr "भेरियन्ट अद्यावधिक गर्न असफल भयो"
+
+#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+msgid "{entityIdsLength, plural, one {Successfully updated facet values for # variant} other {Successfully updated facet values for # variants}}"
+msgstr "{entityIdsLength, plural, one {# भेरियन्टका लागि विशेषता मान सफलतापूर्वक अद्यावधिक गरियो} other {# भेरियन्टहरूका लागि विशेषता मान सफलतापूर्वक अद्यावधिक गरियो}}"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Channel default"
@@ -7253,6 +7508,10 @@ msgstr "ग्राहक अपडेट गर्न असफल"
 #: src/lib/graphql/copy-for-agent.ts
 msgid "Copied the error for your agent"
 msgstr ""
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select promotions"
+msgstr "प्रमोशनहरू चयन गर्नुहोस्"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Draw from"
@@ -7419,6 +7678,7 @@ msgid "Select a locale"
 msgstr "लोकेल चयन गर्नुहोस्"
 
 #: src/app/routes/_authenticated/_collections/collections.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search collections..."
 msgstr "संग्रहहरू खोज्नुहोस्..."
 
@@ -7738,10 +7998,13 @@ msgstr "ग्राहक फेला परेन"
 #~ msgid "Inherit from global settings (Track)"
 #~ msgstr ""
 
-#. placeholder {0}: entityName.toLowerCase()
 #: src/lib/components/data-input/default-relation-input.tsx
-msgid "Select {0}s"
-msgstr "{0} चयन गर्नुहोस्"
+#~ msgid "Select {0}s"
+#~ msgstr "{0} चयन गर्नुहोस्"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "SKU: {sku}"
+msgstr "SKU: {sku}"
 
 #: src/lib/providers/format-messages.ts
 msgid "{start}–{end} of {total}"
@@ -7769,17 +8032,26 @@ msgstr "पहिलो नाम"
 msgid "Add item to order"
 msgstr "अर्डरमा वस्तु थप्नुहोस्"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select customer groups"
+msgstr "ग्राहक समूहहरू चयन गर्नुहोस्"
+
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "contains"
 msgstr "समावेश गर्दछ"
 
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search shipping methods..."
 msgstr "ढुवानी विधिहरू खोज्नुहोस्..."
 
 #: src/lib/components/login/forgot-password-form.tsx
 msgid "Check your email"
 msgstr "आफ्नो इमेल जाँच गर्नुहोस्"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select shipping method"
+msgstr "ढुवानी विधि चयन गर्नुहोस्"
 
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "No option groups found"
@@ -7821,6 +8093,14 @@ msgstr "प्रमाणित नगरिएको"
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "Quantity"
 msgstr "मात्रा"
+
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+#~ msgid "{0, plural, one {Failed to assign {entityIdsLength} {entityLabel} to {1} channel} other {Failed to assign {entityIdsLength} {entityLabel} to {2} channels}}"
+#~ msgstr "{0, plural, one {{1} च्यानलमा {entityIdsLength} {entityLabel} असाइन गर्न असफल भयो} other {{2} च्यानलहरूमा {entityIdsLength} {entityLabel} असाइन गर्न असफल भयो}}"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Enter {entityName} ID"
+msgstr "{entityName} ID प्रविष्ट गर्नुहोस्"
 
 #: src/lib/components/data-table/add-filter-menu.tsx
 #~ msgid "Add filter"
@@ -7869,6 +8149,11 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Reason"
 msgstr "कारण"
+
+#. placeholder {0}: item.valueList?.totalItems || 0
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "{0, plural, one {# value} other {# values}}"
+msgstr "{0, plural, one {# मान} other {# मानहरू}}"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Customer groups"
@@ -8174,6 +8459,10 @@ msgstr "के तपाईं यो विकल्प समूहलाई �
 msgid "Description (alt)"
 msgstr "विवरण (वैकल्पिक पाठ)"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select payment method"
+msgstr "भुक्तानी विधि चयन गर्नुहोस्"
+
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 #: src/app/routes/_authenticated/_assets/components/asset-tags-editor.tsx
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
@@ -8346,6 +8635,7 @@ msgstr "अर्डर सारांश"
 msgid "Search stock locations..."
 msgstr "स्टक स्थानहरू खोज्नुहोस्..."
 
+#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Search assets..."
@@ -8417,6 +8707,10 @@ msgstr ""
 msgid "Failed to remove facet from channel: {message}"
 msgstr "च्यानलबाट विशेषता हटाउन असफल: {message}"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select facets"
+msgstr "विशेषताहरू चयन गर्नुहोस्"
+
 #: src/lib/components/shared/rich-text-editor/link-dialog.tsx
 #~ msgid "Set link"
 #~ msgstr "लिङ्क सेट गर्नुहोस्"
@@ -8433,6 +8727,10 @@ msgstr "नयाँ विक्रेता"
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Search tax categories..."
 msgstr "कर वर्गहरू खोज्नुहोस्..."
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Ex. Tax"
+msgstr "करबाहेक"
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload failed — invalid server response"
@@ -8481,6 +8779,10 @@ msgstr ""
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload cancelled"
 msgstr ""
+
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "{count, plural, one {# channel} other {# channels}}"
+msgstr "{count, plural, one {# च्यानल} other {# च्यानलहरू}}"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
@@ -8565,6 +8867,7 @@ msgid "Failed to unset shipping address for order: {0}"
 msgstr "अर्डरको ढुवानी ठेगाना हटाउन असफल भयो: {0}"
 
 #: src/app/routes/_authenticated/_orders/orders.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search orders..."
 msgstr "अर्डरहरू खोज्नुहोस्..."
 
@@ -8609,6 +8912,10 @@ msgstr "उपलब्ध:"
 msgid "Created at"
 msgstr "सिर्जना मिति"
 
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+msgid "Failed to assign {items} to the selected channels"
+msgstr "{items} चयन गरिएका च्यानलहरूमा तोक्न सकिएन"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 msgid "Failed to create product variant"
@@ -8636,6 +8943,11 @@ msgstr "कर दर सफलतापूर्वक सिर्जना �
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Inherit from global settings (Do not track)"
 #~ msgstr ""
+
+#. placeholder {0}: item.productVariantCount || 0
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "{0, plural, one {# product} other {# products}}"
+msgstr "{0, plural, one {# उत्पादन} other {# उत्पादनहरू}}"
 
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
 msgid "Remove option group {name}"
@@ -8687,6 +8999,10 @@ msgstr ""
 #: src/app/common/duplicate-bulk-action.tsx
 msgid "Successfully duplicated {count} {entityName}"
 msgstr "{count} {entityName} सफलतापूर्वक नक्कल गरियो"
+
+#: src/lib/components/layout/nav-projects.tsx
+msgid "View Project"
+msgstr "प्रोजेक्ट हेर्नुहोस्"
 
 #: src/app/routes/_authenticated/_option-groups/option-groups.tsx
 msgid "New Option Group"
@@ -8781,7 +9097,7 @@ msgstr ""
 
 #: src/lib/components/layout/nav-main.tsx
 msgid "Show {title} pages"
-msgstr ""
+msgstr "{title} पृष्ठहरू देखाउनुहोस्"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Custom out-of-stock threshold"
@@ -8887,6 +9203,7 @@ msgid "Failed to cancel order"
 msgstr ""
 
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/seller-selector.tsx
 msgid "Search sellers..."
 msgstr "विक्रेताहरू खोज्नुहोस्..."

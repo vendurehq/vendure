@@ -15,7 +15,7 @@ export function registerDefaults() {
         sections: [
             {
                 id: BUILT_IN_NAV_SECTION_IDS.Insights,
-                title: /* i18n*/ 'Insights',
+                title: /* i18n*/ 'Home',
                 placement: 'top',
                 icon: ChartLine,
                 url: '/',

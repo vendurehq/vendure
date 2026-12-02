@@ -55,6 +55,7 @@ import {
 import { DataTableFilterChipLabel } from './data-table-filter-chip-label.js';
 import { DataTableFilterEditor } from './data-table-filter-editor.js';
 import { createPaginationState, syncPaginationState } from './data-table-pagination-state.js';
+import { SORTING_TABLE_OPTIONS } from './data-table-utils.js';
 
 // Skeleton rows are capped so a large pageSize doesn't bloat the DOM during
 // the initial fetch.
@@ -587,8 +588,7 @@ export function DataTable<TData>({
     const bridgeSetTableOptions = (options: TableOptions<TData>): TableOptions<TData> => {
         let merged: TableOptions<TData> = {
             ...options,
-            enableSorting: true,
-            manualSorting: true,
+            ...SORTING_TABLE_OPTIONS,
             onSortingChange: setSorting,
             onColumnVisibilityChange: setColumnVisibility,
             state: {

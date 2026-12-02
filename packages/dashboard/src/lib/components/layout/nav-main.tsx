@@ -524,7 +524,7 @@ export function NavMain({ items: allItems }: Readonly<{ items: Array<NavMenuSect
     return (
         <>
             <span className="sr-only" aria-live="polite">
-                {navigationChordActive ? 'Navigation shortcuts available. Press a highlighted key.' : ''}
+                {navigationChordActive ? t`Navigation shortcuts available. Press a highlighted key.` : ''}
             </span>
             <NavSearch collapsed={isCollapsed} />
 

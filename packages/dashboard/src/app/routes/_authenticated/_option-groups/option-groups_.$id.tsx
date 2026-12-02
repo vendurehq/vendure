@@ -237,7 +237,7 @@ function OptionGroupDetailPage() {
                         <AssignedChannels
                             channels={entity.channels}
                             entityId={entity.id}
-                            entityType="option group"
+                            entityType={t`option group`}
                             canUpdate={!creatingNewEntity}
                             assignMutationFn={api.mutate(assignOptionGroupsToChannelDocument)}
                             removeMutationFn={api.mutate(removeOptionGroupsFromChannelDocument)}

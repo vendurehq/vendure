@@ -32,12 +32,13 @@ export const AssignOptionGroupsToChannelBulkAction: BulkActionComponent<any> = (
     selectedRowIds,
     table,
 }) => {
+    const { t } = useLingui();
     return (
         <AssignToChannelBulkAction
             selection={selection}
             selectedRowIds={selectedRowIds}
             table={table}
-            entityType="option groups"
+            entityType={t`option groups`}
             mutationFn={api.mutate(assignOptionGroupsToChannelDocument)}
             requiredPermissions={['UpdateCatalog', 'UpdateProduct']}
             buildInput={(channelId: string) => ({

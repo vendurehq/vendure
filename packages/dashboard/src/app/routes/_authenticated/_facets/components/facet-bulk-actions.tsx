@@ -30,12 +30,13 @@ export const DeleteFacetsBulkAction: BulkActionComponent<any> = ({ selection, se
 };
 
 export const AssignFacetsToChannelBulkAction: BulkActionComponent<any> = ({ selection, selectedRowIds, table }) => {
+    const { t } = useLingui();
     return (
         <AssignToChannelBulkAction
             selection={selection}
             selectedRowIds={selectedRowIds}
             table={table}
-            entityType="facets"
+            entityType={t`facets`}
             mutationFn={api.mutate(assignFacetsToChannelDocument)}
             requiredPermissions={['UpdateCatalog', 'UpdateFacet']}
             buildInput={(channelId: string) => ({

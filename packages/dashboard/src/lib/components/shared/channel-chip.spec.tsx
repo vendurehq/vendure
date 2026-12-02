@@ -31,9 +31,8 @@ describe('ChannelChip', () => {
         );
 
         expect(container.textContent).toBe(name);
-        expect(container.querySelector('button')?.getAttribute('aria-label')).toBe(
-            `Remove ${name} from a-token`,
-        );
+        // OSS-1842 — the accessible name of the remove button had the channel token in it
+        expect(container.querySelector('button')?.getAttribute('aria-label')).toBe(`Remove from ${name}`);
         act(() => root.unmount());
     });
 });

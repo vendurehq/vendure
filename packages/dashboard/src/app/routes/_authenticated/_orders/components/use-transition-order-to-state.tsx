@@ -10,7 +10,7 @@ import {
 } from '@/vdb/components/ui/dialog.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
 import { api } from '@/vdb/graphql/api.js';
-import { Trans } from '@lingui/react/macro';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ResultOf } from 'gql.tada';
 import { useState } from 'react';
@@ -22,6 +22,7 @@ import { orderHistoryDocument, transitionOrderToStateDocument } from '../orders.
  * @param orderId The order ID
  */
 export function useTransitionOrderToState(orderId: string | undefined) {
+    const { t } = useLingui();
     const [selectStateOpen, setSelectStateOpen] = useState(false);
     const [onSuccessFn, setOnSuccessFn] = useState<() => void>(() => {});
     const { data, isLoading, error } = useQuery({
@@ -62,7 +63,7 @@ export function useTransitionOrderToState(orderId: string | undefined) {
         if (data && orderId) {
             return transitionToState(data);
         } else {
-            return 'Could not find the state the order was in before it entered Modifying';
+            return t`Could not find the state the order was in before it entered Modifying`;
         }
     };
 
@@ -123,6 +124,7 @@ function NextStateForm({
     onSuccess,
     availableStates,
 }: Readonly<Omit<ManuallySelectNextStateProps, 'open' | 'orderId'> & { orderId: string }>) {
+    const { t } = useLingui();
     const [selectedState, setSelectedState] = useState<string | null>(null);
     const [transitionError, setTransitionError] = useState<string | undefined>(undefined);
     const manuallyTransition = useMutation({
@@ -167,7 +169,7 @@ function NextStateForm({
                 }}
             >
                 <SelectTrigger>
-                    <SelectValue placeholder="Select a state" />
+                    <SelectValue placeholder={t`Select a state`} />
                 </SelectTrigger>
                 <SelectContent>
                     {availableStates.map(state => (

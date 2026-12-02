@@ -103,7 +103,8 @@ describe('AssignToChannelDialog', () => {
         expect(document.body.textContent).toContain('Select channels to assign 1 item to');
     });
 
-    // OSS-1803 — the failure toast must not show the code of the default channel
+    // OSS-1803 — the failure toast must not show the code of the default channel.
+    // OSS-1842 — one entity reads "1 item", not "1 products"
     it('names the default channel when assigning to it fails', async () => {
         vi.spyOn(console, 'error').mockImplementation(() => undefined);
         mutationFn.mockRejectedValueOnce(new Error('nope'));
@@ -114,7 +115,7 @@ describe('AssignToChannelDialog', () => {
         await act(async () => assign.click());
 
         await vi.waitFor(() =>
-            expect(toastError).toHaveBeenCalledWith('Failed to assign 1 products to 1 channel', {
+            expect(toastError).toHaveBeenCalledWith('Failed to assign 1 item to 1 channel', {
                 description: 'Default channel',
             }),
         );

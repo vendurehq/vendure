@@ -20,12 +20,11 @@ export function ChannelChip({ channel, removable = true, onRemove }: Readonly<Ch
     const { t } = useLingui();
     const channelCodeLabel = useChannelCodeLabel();
     const channelName = channelCodeLabel(channel.code);
-    const channelToken = channel.token;
     const removeProps: ChipRemoveProps =
         removable && onRemove
             ? {
                   onRemove: () => onRemove(channel.id),
-                  removeLabel: t`Remove ${channelName} from ${channelToken}`,
+                  removeLabel: t`Remove from ${channelName}`,
               }
             : {};
     return <Chip {...removeProps}>{channelName}</Chip>;
