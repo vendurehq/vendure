@@ -251,6 +251,11 @@ export interface PaginatedListDataTableProps<
     itemsPerPage: number;
     sorting: SortingState;
     columnFilters?: ColumnFiltersState;
+    /**
+     * Use columnFilters as the current filters. Handle edits and any pagination
+     * reset in onFilterChange.
+     */
+    controlledColumnFilters?: boolean;
     onPageChange: (table: Table<any>, page: number, perPage: number) => void;
     onSortChange: (table: Table<any>, sorting: SortingState) => void;
     /**
@@ -532,6 +537,7 @@ export function PaginatedListDataTable<
     itemsPerPage,
     sorting,
     columnFilters,
+    controlledColumnFilters,
     onPageChange,
     onSortChange,
     onFilterChange,
@@ -717,6 +723,7 @@ export function PaginatedListDataTable<
                         itemsPerPage={itemsPerPage}
                         sorting={sorting}
                         columnFilters={columnFilters}
+                        controlledColumnFilters={controlledColumnFilters}
                         totalItems={loaded ? (listData?.totalItems ?? 0) : null}
                         onPageChange={onPageChange}
                         onSortChange={onSortChange}
