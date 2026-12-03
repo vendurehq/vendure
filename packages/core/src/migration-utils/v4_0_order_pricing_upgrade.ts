@@ -2,6 +2,8 @@ import { DataSource, EntityMetadata, QueryRunner, TableColumn } from 'typeorm';
 import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
 import { TableUtils } from 'typeorm/schema-builder/util/TableUtils';
 
+import { coreEntitiesMap } from '../entity/entities';
+
 import { BackfillTables } from './v4_0_order_pricing_backfill_tables';
 import {
     OrderPricingSnapshotColumn,
@@ -242,7 +244,8 @@ function metadataNullable(t: BackfillTables): boolean {
  * @internal
  */
 export async function assertNoV3OrdersToSynchronize(queryRunner: QueryRunner): Promise<void> {
-    if (!(await hasV3OrderTable(queryRunner))) {
+    // A DataSource with only some of the entities, as some tests make, has no orders to check
+    if (!queryRunner.connection.hasMetadata(coreEntitiesMap.Order) || !(await hasV3OrderTable(queryRunner))) {
         return;
     }
     const t = new BackfillTables(queryRunner);
