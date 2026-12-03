@@ -265,6 +265,29 @@ export class FastImporterService {
 
     /**
      * @description
+     * Returns the ids of those of the given ProductOptionGroups which a Product other than the given
+     * one also uses, so that an import does not add options to a group another Product shares.
+     *
+     * @since 4.0.0
+     */
+    async getOptionGroupIdsOfOtherProducts(productId: ID, groupIds: ID[]): Promise<Set<string>> {
+        this.ensureInitialized();
+        if (!groupIds.length) {
+            return new Set();
+        }
+        const rows: Array<{ groupId: ID }> = await this.connection
+            .getRepository(this.importCtx, Product)
+            .createQueryBuilder('product')
+            .innerJoin('product.optionGroups', 'optionGroup')
+            .select('optionGroup.id', 'groupId')
+            .where('optionGroup.id IN (:...groupIds)', { groupIds })
+            .andWhere('product.id != :productId', { productId })
+            .getRawMany();
+        return new Set(rows.map(row => String(row.groupId)));
+    }
+
+    /**
+     * @description
      * Returns the ProductOptionGroup with the given code and the owner of the import (global in a
      * shared import, the Store otherwise), with its options and the translations of both. With
      * several, the oldest.

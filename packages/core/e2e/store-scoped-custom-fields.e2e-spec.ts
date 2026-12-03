@@ -1249,16 +1249,15 @@ describe('Store-scoped custom fields (#490)', () => {
                 channelGallery: [{ id: 1 }, { id: 2 }],
             },
         } as any);
-        const ctx = ctxB;
         const values = await server.app
             .get(ChannelAssignmentService)
-            .getCustomFieldValues(ctx, 'Product', productId, ['channelNote']);
+            .getCustomFieldValues(ctxB, 'Product', productId, ['channelNote']);
         expect(values).toEqual({ channelNote: 'imported' });
         const product = await server.app
             .get(TransactionalConnection)
-            .getRepository(ctx, Product)
+            .getRepository(ctxB, Product)
             .findOne({ where: { id: productId } });
-        const withRelations: any = await product!.getChannelCustomFields(ctx, {
+        const withRelations: any = await product!.getChannelCustomFields(ctxB, {
             relations: ['channelGallery'] as any,
         });
         expect((withRelations as any)?.channelFeaturedAssetId).toBe(1);

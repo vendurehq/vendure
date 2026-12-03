@@ -68,6 +68,8 @@ export class Importer {
     // from being created.
     private facetMap = new Map<string, Facet>();
     private facetValueMap = new Map<string, FacetValue>();
+    // The imports in progress, which run one at a time
+    private importQueue: Promise<unknown> = Promise.resolve();
 
     /** @internal */
     constructor(
@@ -126,7 +128,10 @@ export class Importer {
         const parsed = await this.importParser.parseProducts(input, ctx.languageCode);
         if (parsed && parsed.results.length) {
             try {
+                // Rows which are not imported are not counted
+                let imported = 0;
                 const importErrors = await this.importProducts(ctx, parsed.results, progess => {
+                    imported = progess.imported;
                     onProgress({
                         ...progess,
                         processed: parsed.processed,
@@ -134,7 +139,7 @@ export class Importer {
                 });
                 return {
                     errors: parsed.errors.concat(importErrors),
-                    imported: parsed.results.length,
+                    imported,
                     processed: parsed.processed,
                 };
             } catch (err: any) {
@@ -181,6 +186,17 @@ export class Importer {
         rows: ParsedProductWithVariants[],
         onProgress: OnProgressFn,
     ): Promise<string[]> {
+        // TODO(v4-channels P11-2): imports run one at a time, because they share the context of the FastImporterService; drop this once it takes the context per call.
+        const run = this.importQueue.then(() => this.importProductsInContext(ctx, rows, onProgress));
+        this.importQueue = run.catch(() => undefined);
+        return run;
+    }
+
+    private async importProductsInContext(
+        ctx: RequestContext,
+        rows: ParsedProductWithVariants[],
+        onProgress: OnProgressFn,
+    ): Promise<string[]> {
         // Clear caches to avoid stale references from previous imports
         // (e.g. when importing into a different channel)
         this.facetMap.clear();
@@ -222,24 +238,24 @@ export class Importer {
             if (createProductAssets.errors.length) {
                 errors = errors.concat(createProductAssets.errors);
             }
-            const customFields = this.processCustomFieldValues(
-                product.translations[0].customFields,
-                this.configService.customFields.Product,
-            );
             const variantMatches = await this.findExistingVariants(variants, createdVariantIds);
             const existingVariants = unique([...variantMatches.values()], 'id');
             const notYetUpdated = existingVariants.filter(v => !updatedVariantIds.has(String(v.id)));
-            if (existingVariants.length && !notYetUpdated.length) {
-                errors.push(
-                    `The SKUs of product "${productMainTranslation.name}" were imported by an earlier row ` +
-                        'of the file, so the row is not imported',
-                );
+            const rowError = this.getProductRowError(
+                productMainTranslation.name,
+                existingVariants,
+                notYetUpdated,
+            );
+            if (rowError) {
+                errors.push(rowError);
                 continue;
             }
             const existingProductId = notYetUpdated[0]?.productId;
             // An update leaves out every field which the row does not supply: an absent column or a
             // blank cell leaves the value unchanged, as an Admin API update input does
             const isUpdate = existingProductId != null;
+            const productCustomFields = (fields: { [name: string]: string }) =>
+                this.processRowCustomFields(fields, this.configService.customFields.Product, isUpdate);
             const productFacetValueIds = await this.getFacetValueIds(ctx, product.facets, ctx.languageCode);
             const productInput = {
                 featuredAssetId: productAssets.length ? productAssets[0].id : undefined,
@@ -250,30 +266,31 @@ export class Importer {
                         name: translation.name,
                         description:
                             isUpdate && !translation.description ? undefined : translation.description,
-                        slug: translation.slug,
-                        customFields: this.processCustomFieldValues(
-                            translation.customFields,
-                            this.configService.customFields.Product,
-                        ),
+                        slug:
+                            translation.slug ||
+                            (isUpdate ? undefined : normalizeString(translation.name, '-')),
+                        customFields: productCustomFields(translation.customFields),
                     };
                 }),
-                customFields,
+                customFields: productCustomFields(product.translations[0].customFields),
             };
-            const productId =
-                existingProductId != null
-                    ? await this.fastImporter.updateProduct({
-                          ...productInput,
-                          id: existingProductId,
-                          // Assets are replaced only by a row which names some
-                          assetIds: productAssets.length ? productAssets.map(a => a.id) : undefined,
-                      })
-                    : await this.fastImporter.createProduct({
-                          ...productInput,
-                          assetIds: productAssets.map(a => a.id),
-                      });
-            const existingGroups =
-                existingProductId != null ? await this.fastImporter.getProductOptionGroups(productId) : [];
-            const sharedGroupIds = new Set([...sharedGroupMap.values()].map(g => String(g.groupId)));
+            const productId = isUpdate
+                ? await this.fastImporter.updateProduct({
+                      ...productInput,
+                      id: existingProductId,
+                      // Assets are replaced only by a row which names some
+                      assetIds: productAssets.length ? productAssets.map(a => a.id) : undefined,
+                  })
+                : await this.fastImporter.createProduct({
+                      ...productInput,
+                      assetIds: productAssets.map(a => a.id),
+                  });
+            const existingGroups = isUpdate ? await this.fastImporter.getProductOptionGroups(productId) : [];
+            // A group which other Products also use, such as a shared group, is never this Product's own
+            const groupsOfOtherProducts = await this.fastImporter.getOptionGroupIdsOfOtherProducts(
+                productId,
+                existingGroups.map(g => g.id),
+            );
 
             const optionsMap: { [optionName: string]: ID } = {};
             for (const [optionGroup, optionGroupIndex] of product.optionGroups.map(
@@ -304,11 +321,11 @@ export class Importer {
                         `${productMainTranslation.name}-${optionGroupMainTranslation.name}`,
                         '-',
                     );
-                    // Not a shared group, which the Product may also have: its options are not this
-                    // Product's own
+                    // Matched by its code, or by its name when the Product was renamed. Only a group
+                    // which no other Product uses: the options of a shared group are not this Product's
                     const existingGroup = existingGroups.find(
                         g =>
-                            !sharedGroupIds.has(String(g.id)) &&
+                            !groupsOfOtherProducts.has(String(g.id)) &&
                             (g.code === code ||
                                 g.translations.some(t => t.name === optionGroupMainTranslation.name)),
                     );
@@ -324,7 +341,7 @@ export class Importer {
                                 };
                             }),
                         }));
-                    const optionIds = await this.getOrCreateOptions(groupId, optionGroup, existingGroup, ctx);
+                    const optionIds = await this.getOrCreateOptions(ctx, groupId, optionGroup, existingGroup);
                     for (const [value, optionId] of optionIds) {
                         optionsMap[`${optionGroupIndex}_${value}`] = optionId;
                     }
@@ -348,19 +365,21 @@ export class Importer {
                 if (0 < variant.facets.length) {
                     facetValueIds = await this.getFacetValueIds(ctx, variant.facets, languageCode);
                 }
-                const variantCustomFields = this.processCustomFieldValues(
-                    variantMainTranslation.customFields,
-                    this.configService.customFields.ProductVariant,
-                );
+                const existingVariant = variant.sku ? variantMatches.get(variant.sku) : undefined;
+                const variantCustomFieldValues = (fields: { [name: string]: string }) =>
+                    this.processRowCustomFields(
+                        fields,
+                        this.configService.customFields.ProductVariant,
+                        !!existingVariant,
+                    );
+                const variantCustomFields = variantCustomFieldValues(variantMainTranslation.customFields);
                 const optionIds = variantMainTranslation.optionValues.map(
                     (v, index) => optionsMap[`${index}_${v}`],
                 );
-                const existingVariant = variant.sku ? variantMatches.get(variant.sku) : undefined;
                 const variantError = this.getVariantRowError(
                     variant,
                     productMainTranslation.name,
-                    productId,
-                    existingProductId,
+                    isUpdate,
                     existingVariant,
                     updatedVariantIds,
                 );
@@ -393,10 +412,7 @@ export class Importer {
                         return {
                             languageCode: translation.languageCode,
                             name: [productTranslation.name, ...translation.optionValues].join(' '),
-                            customFields: this.processCustomFieldValues(
-                                translation.customFields,
-                                this.configService.customFields.ProductVariant,
-                            ),
+                            customFields: variantCustomFieldValues(translation.customFields),
                         };
                     }),
                     // An empty cell is undefined: 0 for a new variant, unchanged for an existing one
@@ -528,28 +544,65 @@ export class Importer {
     }
 
     /**
-     * Why a variant row is not imported, if it is not: its SKU belongs to a variant of another
-     * Product, an earlier row of the file updated that variant already, or it has no SKU although
-     * its Product is updated, so it cannot be matched to one of the Product's variants.
+     * Why a product row is not imported, if it is not: its SKUs match variants of several Products,
+     * so it is not clear which one to update, or every variant they match was updated by an earlier
+     * row of the file.
+     */
+    private getProductRowError(
+        productName: string,
+        existingVariants: Array<{ productId: ID }>,
+        notYetUpdated: Array<{ productId: ID }>,
+    ): string | undefined {
+        const productIds = unique(existingVariants.map(v => String(v.productId)));
+        if (productIds.length > 1) {
+            return (
+                `The SKUs of product "${productName}" belong to variants of several Products ` +
+                `(ids ${productIds.join(', ')}), so the row is not imported`
+            );
+        }
+        if (existingVariants.length && !notYetUpdated.length) {
+            return `The SKUs of product "${productName}" were imported by an earlier row of the file, so the row is not imported`;
+        }
+        return undefined;
+    }
+
+    /**
+     * Values of the custom field columns, as {@link Importer} `processCustomFieldValues()` gives
+     * them, but for an update without the fields whose cell is blank or whose column is absent, so
+     * that they are left unchanged.
+     */
+    private processRowCustomFields(
+        fields: { [name: string]: string },
+        config: CustomFieldConfig[],
+        isUpdate: boolean,
+    ) {
+        const processed = this.processCustomFieldValues(fields, config);
+        if (isUpdate) {
+            for (const name of Object.keys(processed)) {
+                if (fields[name] == null || fields[name].trim() === '') {
+                    delete processed[name];
+                }
+            }
+        }
+        return processed;
+    }
+
+    /**
+     * Why a variant row is not imported, if it is not: an earlier row of the file updated its
+     * variant already, or it has no SKU although its Product is updated, so it cannot be matched to
+     * one of the Product's variants.
      */
     private getVariantRowError(
         variant: ParsedProductVariant,
         productName: string,
-        productId: ID,
-        existingProductId: ID | undefined,
+        isUpdate: boolean,
         existingVariant: { id: ID; productId: ID } | undefined,
         updatedVariantIds: Set<string>,
     ): string | undefined {
-        if (!variant.sku && existingProductId != null) {
+        if (!variant.sku && isUpdate) {
             return (
                 `A variant of product "${productName}" has no SKU, so it cannot be matched to a variant of ` +
                 'the existing Product, and the row is not imported'
-            );
-        }
-        if (existingVariant && !idsAreEqual(existingVariant.productId, productId)) {
-            return (
-                `The SKU "${variant.sku}" of product "${productName}" belongs to another ` +
-                `Product (id ${String(existingVariant.productId)}), so the row is not imported`
             );
         }
         if (existingVariant && updatedVariantIds.has(String(existingVariant.id))) {
@@ -579,10 +632,10 @@ export class Importer {
      * options, matched by code or by name, and new ones for the other values.
      */
     private async getOrCreateOptions(
+        ctx: RequestContext,
         groupId: ID,
         optionGroup: ParsedOptionGroup,
         existingGroup: ProductOptionGroup | undefined,
-        ctx: RequestContext,
     ): Promise<Map<string, ID>> {
         const mainTranslation = this.getTranslationByCodeOrFirst(optionGroup.translations, ctx.languageCode);
         const optionIds = new Map<string, ID>();
@@ -723,7 +776,7 @@ export class Importer {
                         name: translation.name,
                     })),
                 }));
-            const optionIds = await this.getOrCreateOptions(groupId, optionGroup, existingGroup, ctx);
+            const optionIds = await this.getOrCreateOptions(ctx, groupId, optionGroup, existingGroup);
             sharedGroupMap.set(code, { groupId, optionIds });
         }
 

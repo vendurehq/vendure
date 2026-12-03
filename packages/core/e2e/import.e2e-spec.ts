@@ -516,7 +516,8 @@ describe('Import resolver', () => {
     // A shared import runs in a global context and writes only global data, so the state a Store
     // keeps for a global variant survives a reimport (the "supplier import" sequence of the v4
     // Channel redesign). Store A sells the whole global catalog (globalCatalog ALL); the default
-    // Store stands for a second Store which keeps no state of its own.
+    // Store stands for a second Store which keeps no state of its own. The tests run in order: each
+    // builds on the data the tests before it imported.
     describe('shared and Store imports', () => {
         const STORE_A_TOKEN = 'import-store-a';
         let storeAId: string;
@@ -844,11 +845,13 @@ describe('Import resolver', () => {
 
             const result = await importCsv('product-import-row-errors.csv');
             expect(result.errors).toEqual([
-                `The SKU "BETA-1" of product "Alpha" belongs to another Product (id ${String(beta.productId)}), so the row is not imported`,
                 'A variant of product "Alpha" has no SKU, so it cannot be matched to a variant of the existing ' +
                     'Product, and the row is not imported',
                 'The SKUs of product "Alpha again" were imported by an earlier row of the file, so the row is not imported',
+                expect.stringContaining('The SKUs of product "Mixed" belong to variants of several Products'),
             ]);
+            // Only the first row is imported
+            expect(result.imported).toBe(1);
             // ALPHA-1 is updated once, by the first row; BETA-1 stays with its own Product
             const [alpha] = await variantsBySku('ALPHA-1');
             expect((await variantsBySku('ALPHA-1')).length).toBe(1);
@@ -858,8 +861,65 @@ describe('Import resolver', () => {
             ).toBe(1100);
             expect((await variantsBySku('BETA-1')).map(v => v.productId)).toEqual([beta.productId]);
             expect(
+                (await adminVariant(beta.id, E2E_DEFAULT_CHANNEL_TOKEN, storeVariantWithPriceDocument))
+                    ?.price,
+            ).toBe(2000);
+            expect(
                 await repository(ProductVariant).countBy({ productId: alpha.productId, deletedAt: IsNull() }),
             ).toBe(1);
+        });
+
+        it('a product-specific group of a reimport does not add options to a group other Products share', async () => {
+            expect((await importCsv('product-import-shared-size.csv')).errors).toEqual([]);
+            const [jumperS] = await variantsBySku('JUMPER-S');
+            const [scarfS] = await variantsBySku('SCARF-S');
+            const groupsOf = async (productId: ID) =>
+                (
+                    await repository(Product).findOneOrFail({
+                        where: { id: productId },
+                        relations: { optionGroups: { options: { translations: true } } },
+                    })
+                ).optionGroups.map(g => ({
+                    id: g.id,
+                    code: g.code,
+                    options: g.options
+                        .filter(o => o.deletedAt == null)
+                        .map(o => o.translations[0].name)
+                        .sort(),
+                }));
+            const [sharedGroup] = await groupsOf(scarfS.productId);
+            expect(sharedGroup.code).toBe('size');
+            expect((await groupsOf(jumperS.productId)).map(g => g.id)).toEqual([sharedGroup.id]);
+
+            // The second file names the group "size" without a code: a product-specific group
+            const result = await importCsv('product-import-shared-size-2.csv');
+            expect(result.errors).toEqual([]);
+            expect(result.imported).toBe(1);
+
+            expect(await groupsOf(scarfS.productId)).toEqual([sharedGroup]);
+            const jumperGroups = await groupsOf(jumperS.productId);
+            expect(jumperGroups.length).toBe(2);
+            const ownGroup = jumperGroups.find(g => g.id !== sharedGroup.id);
+            expect(ownGroup?.code).toBe('wool-jumper-size');
+            expect(ownGroup?.options).toEqual(['S', 'XL']);
+        });
+
+        it('a blank list custom field cell leaves the value unchanged', async () => {
+            // Imported by the files of the test above: the second leaves the cell blank
+            const [jumperS] = await variantsBySku('JUMPER-S');
+            const { product } = await adminClient.query(
+                gql`
+                    query ($id: ID!) {
+                        product(id: $id) {
+                            customFields {
+                                keywords
+                            }
+                        }
+                    }
+                `,
+                { id: apiId(jumperS.productId) },
+            );
+            expect(product.customFields.keywords).toEqual(['warm', 'wool']);
         });
     });
 });

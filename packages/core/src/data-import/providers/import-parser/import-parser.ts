@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { GlobalFlag, LanguageCode } from '@vendure/common/lib/generated-types';
-import { normalizeString } from '@vendure/common/lib/normalize-string';
 import { unique } from '@vendure/common/lib/unique';
 import { Options, parse } from 'csv-parse';
 import { Stream } from 'stream';
@@ -127,6 +126,9 @@ export interface ParsedProduct {
     translations: Array<{
         languageCode: LanguageCode;
         name: string;
+        /**
+         * Empty for an empty cell. Since v4.0; before, it was generated from the name.
+         */
         slug: string;
         description: string;
         customFields: {
@@ -436,9 +438,8 @@ export class ImportParser {
             } else {
                 slug = parseString(r.slug);
             }
-            if (slug.length === 0) {
-                slug = normalizeString(name, '-');
-            }
+            // A blank slug stays blank: the Importer generates one from the name for a new Product,
+            // and leaves an existing Product's slug unchanged
             return {
                 languageCode,
                 name,
