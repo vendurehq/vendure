@@ -236,7 +236,7 @@
           "title": "Custom Fields",
           "slug": "custom-fields",
           "file": "docs/guides/developer-guide/custom-fields/index.mdx",
-          "lastModified": "2026-11-17T11:14:10+01:00"
+          "lastModified": "2026-12-03T08:56:09+01:00"
         },
         {
           "title": "Secret Fields",
@@ -307,7 +307,7 @@
               "title": "Database Migration",
               "slug": "database-migration",
               "file": "docs/guides/developer-guide/migrating-from-v3/database-migration.mdx",
-              "lastModified": "2026-12-02T19:30:16+01:00"
+              "lastModified": "2026-12-03T08:56:09+01:00"
             },
             {
               "title": "Breaking API Changes",
