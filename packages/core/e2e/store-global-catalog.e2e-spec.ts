@@ -714,4 +714,45 @@ describe('Store globalCatalog', () => {
             });
         });
     });
+
+    // The filters of a global Collection run once, in a global context, which has no Store when
+    // there are several. The search index still gets the Collection in each Store which sells the
+    // variants.
+    describe("a global Collection's filters", () => {
+        async function searchCollectionProductIds(collectionId: string) {
+            await awaitRunningJobs(adminClient, 30_000);
+            const { search } = await shopClient.query(searchProductsShopDocument, {
+                input: { collectionId, groupByProduct: true },
+            });
+            return search.items.map(i => i.productId);
+        }
+
+        it('are indexed in every Store which sells the variants', async () => {
+            const { createCollection } = await adminClient.query(createCollectionDocument, {
+                input: {
+                    filters: [
+                        {
+                            code: 'product-id-filter',
+                            arguments: [{ name: 'productIds', value: '["T_2"]' }],
+                        },
+                    ],
+                    translations: [
+                        {
+                            languageCode: LanguageCode.en,
+                            name: 'Curvy',
+                            slug: 'curvy-collection',
+                            description: '',
+                        },
+                    ],
+                },
+            });
+
+            expect(await searchCollectionProductIds(createCollection.id)).toEqual(['T_2']);
+            asChannel('all-store');
+            expect(await searchCollectionProductIds(createCollection.id)).toEqual(['T_2']);
+            // Neither the Collection nor the Product is in the SELECTED Store
+            asChannel('selected-store');
+            expect(await searchCollectionProductIds(createCollection.id)).toEqual([]);
+        });
+    });
 });

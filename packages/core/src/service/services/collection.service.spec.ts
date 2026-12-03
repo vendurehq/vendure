@@ -56,13 +56,14 @@ describe('CollectionService apply-collection-filters job', () => {
     /** One entry per QueryBuilder created inside the write transaction. */
     let writeQueryBuilders: RecordedCall[][];
     let process: (job: any) => Promise<any>;
+    let createContext: ReturnType<typeof vi.fn>;
 
     function mockJob(data: Partial<ApplyCollectionFiltersJobData> = {}) {
         return {
             state: JobState.RUNNING,
             setProgress: vi.fn(),
             data: {
-                ctx: { channelToken: 'test-channel', languageCode: 'en' },
+                ctx: { languageCode: 'en' },
                 collectionIds: collections.map(c => c.id),
                 ...data,
             },
@@ -122,9 +123,15 @@ describe('CollectionService apply-collection-filters job', () => {
             }),
         } as any;
 
+        // Each context records the options it was created with
+        createContext = vi.fn((config: any) => Promise.resolve({ createdWith: config }));
+        const mockChannelService = {
+            findOne: (ctx: any, id: ID) => Promise.resolve({ id, token: `store-${String(id)}` }),
+        };
+
         const service = new CollectionService(
             mockConnection,
-            {} as any,
+            mockChannelService as any,
             {} as any,
             {} as any,
             {} as any,
@@ -136,7 +143,7 @@ describe('CollectionService apply-collection-filters job', () => {
             {} as any,
             { translate: (collection: Collection) => collection } as any,
             {} as any,
-            { create: () => Promise.resolve({}) } as any,
+            { create: createContext } as any,
             {} as any,
         );
         await service.onModuleInit();
@@ -244,6 +251,48 @@ describe('CollectionService apply-collection-filters job', () => {
             expect(methods).not.toContain('orIgnore');
             expect(methods).not.toContain('orUpdate');
             expect(methods).toContain('execute');
+        });
+    });
+
+    describe('the context of each Collection', () => {
+        function eventContexts() {
+            return publish.mock.calls.map(([event]) => (event as CollectionModificationEvent).ctx as any);
+        }
+
+        it('applies a global Collection in a global context', async () => {
+            await process(mockJob());
+
+            expect(eventContexts().map(ctx => ctx.createdWith)).toEqual([
+                { apiType: 'admin', languageCode: 'en', isGlobal: true },
+            ]);
+        });
+
+        it("applies a Store's Collection in that Store's context", async () => {
+            collections = [new Collection({ id: 42, inheritFilters: false, filters: [], ownerStoreId: 7 })];
+
+            await process(mockJob({ ctx: { languageCode: 'en' as any, storeId: 7, marketId: 7 } }));
+
+            expect(eventContexts().map(ctx => ctx.createdWith)).toEqual([
+                { apiType: 'admin', languageCode: 'en', channelOrToken: 'store-7' },
+            ]);
+        });
+
+        it('creates one context per owner when a buffer has merged the jobs of several owners', async () => {
+            collections = [
+                new Collection({ id: 42, inheritFilters: false, filters: [] }),
+                new Collection({ id: 43, inheritFilters: false, filters: [], ownerStoreId: 7 }),
+                new Collection({ id: 44, inheritFilters: false, filters: [], ownerStoreId: 7 }),
+            ];
+
+            await process(mockJob());
+
+            expect(eventContexts().map(ctx => ctx.createdWith.channelOrToken)).toEqual([
+                undefined,
+                'store-7',
+                'store-7',
+            ]);
+            // The global context, and the Store's (which starts from a global one)
+            expect(createContext.mock.calls.filter(([config]) => config.channelOrToken)).toHaveLength(1);
         });
     });
 });

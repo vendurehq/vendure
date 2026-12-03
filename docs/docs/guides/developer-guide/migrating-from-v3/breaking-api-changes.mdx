@@ -262,6 +262,15 @@ A ProductVariant is no longer assigned to Channels through a join table. A `List
 
 Search your code for `ProductVariantChannel`, `ProductVariantChannelEvent` and `variant.channels`. `npx vendure codemod channels` flags each use of `ProductVariantChannelEvent` with a comment.
 
+## Collection filters run once per owner
+
+A Collection's filters give the same variants in every Store, so the `apply-collection-filters` job applies them once per Collection, not once per Store. Each Store's reads keep only the variants it sells.
+
+- **The job runs in the context of the Collection's owner.** A global Collection's filters are applied in a global context, whichever Store the change came from. With several Stores, that context has no Store, so a `CollectionModificationEvent` subscriber that reads `ctx.storeId` throws. A Store's own Collection is applied in that Store's context.
+- **The job data names the owner, not a Channel.** `ApplyCollectionFiltersJobData.ctx` has `languageCode`, and `storeId` and `marketId` for a Store's Collections. `channelToken` is gone. One change enqueues one job per owner: one for the global Collections, and one for each Store whose Collections it affects. An empty `collectionIds` means every Collection of that owner. A job enqueued before the upgrade is applied as a global job.
+- **A `JobBuffer` for this queue should merge jobs per owner**, as `CollectionJobBuffer` of the `DefaultSearchPlugin` does: group them by `ctx.storeId`. A buffer that merges the jobs of several owners still works, because the job applies each Collection in its own owner's context.
+- **Assigning a Collection to a Store no longer applies its filters again.** It still publishes a `CollectionModificationEvent` with the Collection's variants, so search indexes add the Store.
+
 ## Changed defaults
 
 Some defaults which were kept for compatibility during v3 have changed. Set the old value to keep the v3 behaviour.

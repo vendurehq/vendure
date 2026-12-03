@@ -68,14 +68,29 @@ import { AssetService } from './asset.service';
 import { ChannelService } from './channel.service';
 import { RoleService } from './role.service';
 
+/**
+ * @description
+ * The data of an `apply-collection-filters` job.
+ *
+ * A job applies the filters of the Collections of one owner. A global Collection is applied once,
+ * in a global context, however many Stores list it. A Collection owned by a Store is applied in
+ * that Store's context. So `ctx.storeId` and `ctx.marketId` name the Store and its Market, and are
+ * absent for global Collections. An empty `collectionIds` means every Collection of that owner.
+ *
+ * Before v4.0 the job named a Channel by its token, and ran in that Channel. A job enqueued by an
+ * earlier version is applied as a global job.
+ *
+ * @docsCategory services
+ */
 export type ApplyCollectionFiltersJobData = {
-    // We store this channel data inside a `ctx` object for backward-compatible reasons
-    // since there is a chance that some external plugins assume the existence of a `ctx`
-    // property on this payload. Notably, the AdvancedSearchPlugin defines its own
-    // CollectionJobBuffer which makes this assumption.
+    // The scope is kept inside a ctx object, because plugins which define their own JobBuffer for
+    // this queue, such as the AdvancedSearchPlugin, assume that the payload has a ctx property.
     ctx: {
-        channelToken: string;
         languageCode: LanguageCode;
+        // The Store which owns the Collections. Absent for global Collections.
+        storeId?: ID;
+        // The Market of that Store. Absent for global Collections.
+        marketId?: ID;
     };
     collectionIds: ID[];
     applyToChangedVariantsOnly?: boolean;
@@ -181,18 +196,31 @@ export class CollectionService implements OnModuleInit {
         this.applyFiltersQueue = await this.jobQueueService.createQueue({
             name: 'apply-collection-filters',
             process: async job => {
-                const ctx = await this.requestContextService.create({
-                    apiType: 'admin',
-                    languageCode: job.data.ctx.languageCode,
-                    channelOrToken: job.data.ctx.channelToken,
-                });
+                const { languageCode, storeId } = job.data.ctx;
+                // A context per owner: a buffer may have merged the jobs of several owners
+                const contexts = new Map<string, Promise<RequestContext>>();
+                const contextOf = (ownerStoreId: ID | null | undefined) => {
+                    const key = ownerStoreId == null ? '' : String(ownerStoreId);
+                    let ctx = contexts.get(key);
+                    if (!ctx) {
+                        ctx = this.createApplyFiltersContext(languageCode, ownerStoreId);
+                        contexts.set(key, ctx);
+                    }
+                    return ctx;
+                };
                 let collectionIds = job.data.collectionIds;
                 if (collectionIds.length === 0) {
-                    // An empty array means that all collections should be updated
+                    // An empty array means that all collections of the owner should be updated
                     const collections = await this.connection.rawConnection
                         .getRepository(Collection)
                         .createQueryBuilder('collection')
                         .select('collection.id', 'id')
+                        .where(
+                            storeId == null
+                                ? 'collection.ownerStoreId IS NULL'
+                                : 'collection.ownerStoreId = :storeId',
+                            { storeId },
+                        )
                         .getRawMany();
                     collectionIds = collections.map(c => c.id);
                 }
@@ -205,15 +233,20 @@ export class CollectionService implements OnModuleInit {
                     }
                     let collection: Collection | undefined;
                     try {
-                        collection = await this.connection.getEntityOrThrow(ctx, Collection, collectionId, {
-                            retries: 5,
-                            retryDelay: 50,
-                        });
+                        // Read by id with no Store condition, since a global context has no Store
+                        // when there are several
+                        collection = await this.connection.getEntityOrThrow(
+                            await contextOf(storeId),
+                            Collection,
+                            collectionId,
+                            { retries: 5, retryDelay: 50 },
+                        );
                     } catch (err: any) {
                         Logger.warn(`Could not find Collection with id ${collectionId}, skipping`);
                     }
                     completed++;
                     if (collection !== undefined) {
+                        const ctx = await contextOf(collection.ownerStoreId);
                         let affectedVariantIds: ID[] = [];
                         try {
                             affectedVariantIds = await this.applyCollectionFiltersInternal(
@@ -967,22 +1000,97 @@ export class CollectionService implements OnModuleInit {
             });
     }
 
+    /**
+     * Enqueues one job per owner of the Collections: one for the global Collections, and one for
+     * the Collections of each Store. So a global Collection is applied once, in a global context,
+     * whichever Store the change came from.
+     */
     private async addApplyFiltersJob(
         ctx: RequestContext,
         options?: { collectionIds?: ID[]; applyToChangedVariantsOnly?: boolean },
     ) {
-        await this.applyFiltersQueue.add(
-            {
-                ctx: {
-                    languageCode: ctx.languageCode,
-                    // TODO(v4-channels P1-7): the filters job rebuilds its context from the Channel token; pass the Store and Market ids in the job payload instead.
-                    channelToken: ctx.channel.token,
+        const collectionIds = options?.collectionIds ?? [];
+        const owners = this.connection
+            .getRepository(ctx, Collection)
+            .createQueryBuilder('collection')
+            .select('collection.ownerStoreId', 'ownerStoreId');
+        if (collectionIds.length) {
+            owners.addSelect('collection.id', 'id').where('collection.id IN (:...collectionIds)', {
+                collectionIds,
+            });
+        } else {
+            owners.distinct(true);
+        }
+        const rows = await owners.getRawMany<{ ownerStoreId: ID | null; id?: ID }>();
+        // A Collection which is not found is left to the global job, which logs and skips it
+        const idsByOwner = new Map<string, { storeId?: ID; ids: ID[] }>([['', { ids: [] }]]);
+        for (const row of rows) {
+            const key = row.ownerStoreId == null ? '' : String(row.ownerStoreId);
+            if (!idsByOwner.has(key)) {
+                idsByOwner.set(key, { storeId: row.ownerStoreId ?? undefined, ids: [] });
+            }
+        }
+        if (collectionIds.length) {
+            const ownerOf = new Map(rows.map(row => [String(row.id), row.ownerStoreId]));
+            for (const id of collectionIds) {
+                const owner = ownerOf.get(String(id));
+                idsByOwner.get(owner == null ? '' : String(owner))?.ids.push(id);
+            }
+        }
+        for (const { storeId, ids } of idsByOwner.values()) {
+            if (collectionIds.length && ids.length === 0) {
+                continue;
+            }
+            await this.applyFiltersQueue.add(
+                {
+                    ctx: {
+                        languageCode: ctx.languageCode,
+                        storeId,
+                        marketId: storeId == null ? undefined : await this.getMarketIdOfStore(ctx, storeId),
+                    },
+                    applyToChangedVariantsOnly: options?.applyToChangedVariantsOnly,
+                    collectionIds: ids,
                 },
-                applyToChangedVariantsOnly: options?.applyToChangedVariantsOnly,
-                collectionIds: options?.collectionIds ?? [],
-            },
-            { ctx },
-        );
+                { ctx },
+            );
+        }
+    }
+
+    private async getMarketIdOfStore(ctx: RequestContext, storeId: ID): Promise<ID | undefined> {
+        // TODO(v4-channels P11-2): the Market which mirrors the Store's Channel; use the Store's default Market once a Store has several.
+        const { market } = await this.channelService.getStoreMirror(ctx, storeId);
+        return market?.id;
+    }
+
+    /**
+     * The context in which the filters of a Collection are applied: a global context for a global
+     * Collection, and the owner Store's context for a Store's Collection.
+     */
+    private async createApplyFiltersContext(
+        languageCode: LanguageCode,
+        ownerStoreId: ID | null | undefined,
+    ): Promise<RequestContext> {
+        const globalCtx = await this.requestContextService.create({
+            apiType: 'admin',
+            languageCode,
+            isGlobal: true,
+        });
+        if (ownerStoreId == null) {
+            return globalCtx;
+        }
+        // TODO(v4-channels P11-2): finds the Channel which shares the Store's id, to scope the context to the Store; build it from the Store once Channel goes.
+        const channel = await this.channelService.findOne(globalCtx, ownerStoreId);
+        if (!channel) {
+            throw new InternalServerError('error.entity-with-id-not-found', {
+                entityName: 'Store',
+                id: ownerStoreId,
+            });
+        }
+        return this.requestContextService.create({
+            apiType: 'admin',
+            languageCode,
+            channelOrToken: channel.token,
+        });
     }
 
     private getCollectionFiltersFromInput(
@@ -1445,12 +1553,10 @@ export class CollectionService implements OnModuleInit {
             ([] as ID[]).concat(...collectionsToAssign.map(c => c.assets.map(a => a.assetId))),
         );
         await this.assetService.assignToChannel(ctx, { channelId: input.channelId, assetIds });
-        await this.triggerApplyFiltersJob(ctx, {
-            collectionIds: collectionsToAssign.map(collection => collection.id),
-        });
         const changeOf = await listingChanges();
-        // The variants do not change, so the filters job publishes no event. Search indexes
-        // record collections per channel, so they need to hear about the new channel.
+        // Filters match the same variants in every Store, and a Store's reads keep only the ones it
+        // sells, so the filters are not applied again. Search indexes record collections per channel, so they need to hear about the new
+        // channel.
         for (const collection of collectionsToAssign) {
             const affectedVariantIds = await this.getCollectionProductVariantIds(collection, ctx);
             await this.eventBus.publish(new CollectionModificationEvent(ctx, collection, affectedVariantIds));
