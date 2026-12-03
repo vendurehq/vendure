@@ -1,0 +1,14 @@
+---
+title: "EntityOwner"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/connection/types.ts" sourceLine="113" packageName="@vendure/core" since="4.0.0" />
+
+An owner of an [Owned](/reference/typescript-api/entities/interfaces#owned) entity, used to limit queries to entities with given owners:
+entities owned globally (both owner columns null), by a Store, or by a Seller.
+
+```ts title="Signature"
+type EntityOwner = | { kind: 'global' }
+    | { kind: 'store'; storeId: ID }
+    | { kind: 'seller'; sellerId: ID }
+```

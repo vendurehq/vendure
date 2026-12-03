@@ -1,0 +1,49 @@
+---
+title: "DeletedStoreMirrorOrphan"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/service/helpers/store-mirror/store-mirror.ts" sourceLine="79" packageName="@vendure/core" since="4.0.0" />
+
+A mirror row without a Channel which held the code or token of a Channel being written, and
+was deleted. An orphaned Store is deleted with its Markets and SalesChannels.
+
+```ts title="Signature"
+interface DeletedStoreMirrorOrphan {
+    entity: 'Store' | 'SalesChannel';
+    id: ID;
+    field: 'code' | 'token';
+    value: string;
+    channelId: ID;
+}
+```
+
+<div className="members-wrapper">
+
+### entity
+
+<MemberInfo kind="property" type={`'<a href='/reference/typescript-api/entities/store#store'>Store</a>' | '<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>'`}   />
+
+
+### id
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### field
+
+<MemberInfo kind="property" type={`'code' | 'token'`}   />
+
+
+### value
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### channelId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+
+
+</div>

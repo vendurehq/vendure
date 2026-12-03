@@ -2,7 +2,7 @@
 title: "TransactionalConnection"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/connection/transactional-connection.ts" sourceLine="151" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/connection/transactional-connection.ts" sourceLine="152" packageName="@vendure/core" />
 
 The TransactionalConnection is a wrapper around the TypeORM `Connection` object which works in conjunction
 with the [Transaction](/reference/typescript-api/request/transaction-decorator#transaction) decorator to implement per-request transactions. All services which access the
@@ -33,6 +33,8 @@ class TransactionalConnection {
     findOneInChannel(ctx: RequestContext, entity: Type<T>, id: ID, channelId: ID, options: VendureFindOneOptions<T> = {}) => ;
     findInChannel(ctx: RequestContext, entity: Type<T>, channelId: ID, options: VendureFindManyOptions<T> = {}) => Promise<T[]>;
     findByIdsInChannel(ctx: RequestContext, entity: Type<T>, ids: ID[], channelId: ID, options: VendureFindManyOptions<T>) => ;
+    findOneOwnedBy(ctx: RequestContext, entity: Type<T>, id: ID, owners: readonly EntityOwner[], options: VendureFindOneOptions<T> = {}) => Promise<T | undefined>;
+    findOwnedBy(ctx: RequestContext, entity: Type<T>, owners: readonly EntityOwner[], options: VendureFindManyOptions<T> = {}) => Promise<T[]>;
 }
 ```
 
@@ -230,6 +232,17 @@ Channel, and eager relations of different entities are not multiplied in one res
 
 Like the TypeOrm `Repository.findByIds()` method, but limits the results to
 the given Channel.
+### findOneOwnedBy
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entity: Type<T>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>, owners: readonly <a href='/reference/typescript-api/data-access/entity-owner#entityowner'>EntityOwner</a>[], options: <a href='/reference/typescript-api/data-access/vendure-find-one-options#vendurefindoneoptions'>VendureFindOneOptions</a><T> = {}) => Promise<T | undefined>`}  since="4.0.0"  />
+
+Like the TypeOrm `Repository.findOne()` method, but limits the result to an [Owned](/reference/typescript-api/entities/interfaces#owned)entity with one of the given owners. For example, the owners a Store admin may edit could be
+`[{ kind: 'global' }, { kind: 'store', storeId }]`. No owners find nothing.
+### findOwnedBy
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entity: Type<T>, owners: readonly <a href='/reference/typescript-api/data-access/entity-owner#entityowner'>EntityOwner</a>[], options: <a href='/reference/typescript-api/data-access/vendure-find-many-options#vendurefindmanyoptions'>VendureFindManyOptions</a><T> = {}) => Promise<T[]>`}  since="4.0.0"  />
+
+Like the TypeOrm `Repository.find()` method, but limits the results to [Owned](/reference/typescript-api/entities/interfaces#owned)entities with any of the given owners. No owners find nothing.
 
 
 </div>
