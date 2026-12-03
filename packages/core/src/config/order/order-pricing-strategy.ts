@@ -1,3 +1,4 @@
+import { SurchargeSource } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
@@ -79,6 +80,8 @@ export interface OrderPricingOptions {
  * @description
  * What the customer asked for. `order` is a working copy: a detached `Order` with its lines,
  * shipping lines, surcharges, promotions and customer. Saving it, or any of its parts, throws.
+ * Its surcharges are the ones an admin or plugin added (`source` `INTENT`): the strategy's own
+ * parts from the last run aren't in it.
  */
 export interface OrderPricingInput {
     order: Order;
@@ -98,6 +101,14 @@ export interface OrderPricingInput {
     priceLines?: boolean;
     reason: OrderPricingReason;
     options: OrderPricingOptions;
+    /**
+     * The lines of a placed Order whose quantity a modification lowers, with their stored values
+     * after the removed units were cancelled. A kept line keeps the per-unit value that was paid,
+     * with the cumulative rounding of a cancellation: the strategy returns it as it is, unless
+     * `options.recalculateTax` is set, the tax target changed, or the promotions change the
+     * line. Missing on other runs.
+     */
+    keptLines?: ReadonlyArray<Readonly<OrderLinePriceResult>>;
     /**
      * The promotions that may apply, as loaded by core (active in the channel, without the ones
      * that reached their usage limits).
@@ -171,10 +182,18 @@ export interface ShippingLinePriceResult {
 
 export interface SurchargePriceResult {
     /**
-     * Set for a surcharge an admin or plugin added. Missing for a part the strategy adds, such
-     * as a `rounding` surcharge.
+     * The ID of a surcharge of `order`, which an admin or plugin added. A surcharge that isn't
+     * saved yet has a temporary ID in the working copy. Missing for a part the strategy adds,
+     * such as a `rounding` surcharge.
      */
     surchargeId?: ID;
+    /**
+     * Who owns the surcharge. Vendure sets it on the result: `INTENT` for a surcharge of `order`,
+     * `PRICING` for a part the strategy adds. A strategy may change the tax of an `INTENT`
+     * surcharge, never its price. Each run replaces the values of the `PRICING` surcharges, so a
+     * strategy returns its parts on every run. They keep their IDs while it returns as many.
+     */
+    source?: SurchargeSource;
     type: SurchargeType;
     description: string;
     sku: string;

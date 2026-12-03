@@ -1,4 +1,4 @@
-import { AdjustmentType } from '@vendure/common/lib/generated-types';
+import { AdjustmentType, SurchargeSource } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { InternalServerError } from '../../../common/error/errors';
@@ -9,6 +9,7 @@ import {
     SnapshotTaxSummaryEntry,
 } from '../../../common/order-pricing/order-price-snapshot-types';
 import { orderLineUnitPriceChangeSinceAdded } from '../../../common/order-pricing/price-arithmetic';
+import { roundMoney } from '../../../common/round-money';
 import { sumTaxAmounts } from '../../../common/tax-utils';
 import { idsAreEqual } from '../../../common/utils';
 import {
@@ -22,6 +23,7 @@ import {
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { Promotion } from '../../../entity/promotion/promotion.entity';
+import type { Surcharge } from '../../../entity/surcharge/surcharge.entity';
 
 export interface OrderLineSnapshot extends OrderLinePriceResult {
     discountedLinePrice: number;
@@ -69,7 +71,7 @@ export interface OrderPriceSnapshot {
 }
 
 export interface OrderPricingViolation {
-    invariant: 'I1' | 'I2' | 'I3' | 'I4' | 'I5' | 'I6' | 'I7';
+    invariant: 'I1' | 'I2' | 'I3' | 'I4' | 'I5' | 'I6' | 'I7' | 'intent-surcharge';
     part: string;
     message: string;
 }
@@ -419,7 +421,12 @@ function findPart<T extends { id: ID }>(items: T[] | undefined, id: ID | undefin
  * The parts of the snapshot which the Order lacks, such as a Surcharge which the
  * OrderPricingStrategy added without saving it.
  */
-function unmatchedParts(order: Order, snapshot: OrderPriceSnapshot): string[] {
+function unmatchedParts(
+    order: Order,
+    snapshot: OrderPriceSnapshot,
+    places: Array<Surcharge | null | undefined>,
+    canCreate: boolean,
+): string[] {
     return [
         ...snapshot.lines
             .filter((ls, i) => !findPart(order.lines, ls.orderLineId, i))
@@ -428,9 +435,144 @@ function unmatchedParts(order: Order, snapshot: OrderPriceSnapshot): string[] {
             .filter((ss, i) => !findPart(order.shippingLines, ss.shippingLineId, i))
             .map(ss => `ShippingLine:${String(ss.shippingLineId)}`),
         ...snapshot.surcharges
-            .filter((sur, i) => !findPart(order.surcharges, sur.surchargeId, i))
+            .filter((sur, i) => places[i] === null || (places[i] === undefined && !canCreate))
             .map(sur => `Surcharge:${String(sur.surchargeId ?? sur.sku)}`),
     ];
+}
+
+/** A part the strategy returned in this run, without the ID of a stored row. */
+function isNewPart(sur: SurchargePriceResult) {
+    return sur.source === SurchargeSource.PRICING && sur.surchargeId == null;
+}
+
+const UNSAVED_SURCHARGE_KEY = 'unsaved-surcharge:';
+
+/**
+ * @description
+ * The temporary ID that the working copy gives a Surcharge that isn't saved yet: its position
+ * among the Order's `INTENT` surcharges.
+ *
+ * @internal
+ */
+export function unsavedSurchargeKey(index: number): string {
+    return `${UNSAVED_SURCHARGE_KEY}${index}`;
+}
+
+/**
+ * The stored surcharge of an `INTENT` result surcharge: by its ID, by the temporary ID of a
+ * surcharge that isn't saved yet, or by its position when neither has an ID (a mock Order).
+ */
+function findIntentSurcharge(order: Order, sur: SurchargePriceResult, index: number) {
+    const intent = intentSurcharges(order);
+    const id = sur.surchargeId;
+    if (typeof id === 'string' && id.startsWith(UNSAVED_SURCHARGE_KEY)) {
+        const unsaved = intent[Number(id.slice(UNSAVED_SURCHARGE_KEY.length))];
+        return unsaved && unsaved.id == null ? unsaved : undefined;
+    }
+    return findPart(intent, id, index);
+}
+
+/**
+ * Where each surcharge of the snapshot is stored: an `INTENT` one on its row, a part of the
+ * strategy on the row with its ID (a cancellation lists them as stored), and a new part of the
+ * strategy on one of the strategy's rows from the last run: the one with its sku and type, or
+ * else the next one, so that their IDs stay the same while the strategy returns as many parts.
+ * `undefined` marks a new part that needs a new row, `null` a surcharge that the Order lacks.
+ * Also returns the strategy's rows that no part takes, which are deleted.
+ */
+function placeSurcharges(order: Order, snapshot: OrderPriceSnapshot) {
+    const stored = (order.surcharges ?? []).filter(s => s.source === SurchargeSource.PRICING);
+    const listed = new Set(
+        snapshot.surcharges.filter(sur => sur.source === SurchargeSource.PRICING && sur.surchargeId != null),
+    );
+    const free = stored.filter(row => ![...listed].some(sur => idsAreEqual(sur.surchargeId, row.id)));
+    const sameKind = snapshot.surcharges.map(sur => {
+        const row = isNewPart(sur) ? free.find(r => r.sku === sur.sku && r.type === sur.type) : undefined;
+        if (row) {
+            free.splice(free.indexOf(row), 1);
+        }
+        return row;
+    });
+    const places = snapshot.surcharges.map((sur, i): Surcharge | null | undefined => {
+        if (isNewPart(sur)) {
+            return sameKind[i] ?? free.shift();
+        }
+        if (sur.source === SurchargeSource.PRICING) {
+            return stored.find(row => idsAreEqual(row.id, sur.surchargeId)) ?? null;
+        }
+        return findIntentSurcharge(order, sur, i) ?? null;
+    });
+    return { places, removed: free };
+}
+
+/**
+ * @description
+ * The surcharges that an admin or a plugin added: every surcharge but the
+ * {@link OrderPricingStrategy}'s own parts. A surcharge without a `source` was stored before v4,
+ * and counts as `INTENT`.
+ */
+export function intentSurcharges(order: Order): Surcharge[] {
+    return (order.surcharges ?? []).filter(surcharge => surcharge.source !== SurchargeSource.PRICING);
+}
+
+const removedSurcharges = new WeakMap<Order, Surcharge[]>();
+
+/**
+ * @description
+ * The strategy's surcharges that pricing runs removed from the Order since they were last
+ * taken. `saveSurchargePrices()` deletes them.
+ *
+ * @internal
+ */
+export function takeRemovedSurcharges(order: Order): Surcharge[] {
+    const removed = removedSurcharges.get(order) ?? [];
+    removedSurcharges.delete(order);
+    return removed;
+}
+
+/**
+ * @description
+ * Sets the `source` of each surcharge in a strategy's result, and checks the `INTENT` ones. A
+ * result surcharge with an ID is `INTENT`, unless the strategy set `PRICING`: it must be a
+ * surcharge of the working copy (a surcharge that isn't saved yet has a temporary ID there), and
+ * the strategy may change its tax, never its list price on its own tax basis. A result
+ * surcharge without an ID is a part of the strategy (`PRICING`).
+ *
+ * @internal
+ */
+export function assignSurchargeSources(
+    workingCopy: Order,
+    surcharges: SurchargePriceResult[],
+): OrderPricingViolation[] {
+    const intent = workingCopy.surcharges ?? [];
+    const violations: OrderPricingViolation[] = [];
+    surcharges.forEach(sur => {
+        if (sur.source === SurchargeSource.PRICING || sur.surchargeId == null) {
+            sur.source = SurchargeSource.PRICING;
+            return;
+        }
+        sur.source = SurchargeSource.INTENT;
+        const part = `Surcharge:${String(sur.surchargeId)}`;
+        const surcharge = intent.find(s => idsAreEqual(s.id, sur.surchargeId));
+        if (!surcharge) {
+            violations.push({
+                invariant: 'intent-surcharge',
+                part,
+                message: 'the result lists a surcharge that the Order does not have',
+            });
+            return;
+        }
+        const listPrice = roundMoney(surcharge.listPrice);
+        const priced = surcharge.listPriceIncludesTax ? sur.priceWithTax : sur.price;
+        if (priced !== listPrice) {
+            violations.push({
+                invariant: 'intent-surcharge',
+                part,
+                message: `the price of a surcharge the strategy doesn't own changed (${priced} != ${listPrice})`,
+            });
+        }
+    });
+    return violations;
 }
 
 /**
@@ -453,13 +595,25 @@ function unitPriceChangesSinceAdded(line: OrderLine | undefined) {
  * changed on the working copy (the line prices and line custom fields from step 1, the tax target,
  * the currency and the chosen shipping), then the checked snapshot. A part is matched by its ID,
  * or by its position when neither has one (a mock Order). A shipping line that the run removed
- * is removed from `order.shippingLines`. Nothing is saved.
+ * is removed from `order.shippingLines`. Nothing is saved: save the Surcharges with
+ * {@link saveSurchargePrices}, which also deletes the strategy's surcharges that the run removed.
+ *
+ * The {@link OrderPricingStrategy}'s own surcharges (`source` `PRICING`) take its surcharges from
+ * the last run, matched by sku and type and then in order, so their IDs stay the same while it
+ * returns as many. When it returns more, `createSurcharge` makes the new ones, which have no ID
+ * until they are saved.
  *
  * Throws, before writing anything, when the snapshot has a part that the Order lacks: its price
  * is in the totals, so storing the rest would leave totals that its parts don't add up to.
  */
-export function storeOrderPriceSnapshot(order: Order, workingCopy: Order, snapshot: OrderPriceSnapshot) {
-    const unmatched = unmatchedParts(order, snapshot);
+export function storeOrderPriceSnapshot(
+    order: Order,
+    workingCopy: Order,
+    snapshot: OrderPriceSnapshot,
+    createSurcharge?: (input: Partial<Surcharge>) => Surcharge,
+) {
+    const { places, removed } = placeSurcharges(order, snapshot);
+    const unmatched = unmatchedParts(order, snapshot, places, !!createSurcharge);
     if (unmatched.length) {
         throw new InternalServerError(
             `Order ${String(order.id)}: the pricing result has parts the Order lacks: ${unmatched.join(', ')}`,
@@ -503,25 +657,8 @@ export function storeOrderPriceSnapshot(order: Order, workingCopy: Order, snapsh
         if (!line) {
             return;
         }
-        line.linePrice = ls.linePrice;
-        line.linePriceWithTax = ls.linePriceWithTax;
-        line.discountedLinePrice = ls.discountedLinePrice;
-        line.discountedLinePriceWithTax = ls.discountedLinePriceWithTax;
-        line.proratedLinePrice = ls.proratedLinePrice;
-        line.proratedLinePriceWithTax = ls.proratedLinePriceWithTax;
-        line.unitPrice = ls.unitPrice;
-        line.unitPriceWithTax = ls.unitPriceWithTax;
-        line.discountedUnitPrice = ls.discountedUnitPrice;
-        line.discountedUnitPriceWithTax = ls.discountedUnitPriceWithTax;
-        line.proratedUnitPrice = ls.proratedUnitPrice;
-        line.proratedUnitPriceWithTax = ls.proratedUnitPriceWithTax;
+        writeOrderLineSnapshot(line, ls);
         Object.assign(line, unitPriceChangesSinceAdded(findPart(workingCopy.lines, ls.orderLineId, i)));
-        // A fully cancelled line keeps its adjustments, the record of the discount that had applied
-        if (line.quantity > 0) {
-            line.adjustments = ls.adjustments;
-        }
-        line.charges = ls.charges;
-        line.taxLines = ls.taxLines;
     });
     snapshot.shippingLines.forEach((ss, i) => {
         const shippingLine = findPart(order.shippingLines, ss.shippingLineId, i);
@@ -536,16 +673,39 @@ export function storeOrderPriceSnapshot(order: Order, workingCopy: Order, snapsh
         shippingLine.charges = [];
         shippingLine.taxLines = ss.taxLines;
     });
+    // The surcharges of the result are updated in place. The strategy's parts take its rows from
+    // the last run, and new rows when it returns more; the rows that no part takes are removed.
+    const parts: Surcharge[] = [];
     snapshot.surcharges.forEach((sur, i) => {
-        const surcharge = findPart(order.surcharges, sur.surchargeId, i);
+        const surcharge =
+            places[i] ??
+            createSurcharge?.({
+                source: SurchargeSource.PRICING,
+                description: sur.description,
+                sku: sur.sku,
+            });
         if (!surcharge) {
             return;
+        }
+        if (sur.source === SurchargeSource.PRICING) {
+            parts.push(surcharge);
+            surcharge.source = SurchargeSource.PRICING;
+            surcharge.description = sur.description;
+            surcharge.sku = sur.sku;
+            surcharge.listPrice = sur.price;
+            surcharge.listPriceIncludesTax = false;
         }
         surcharge.type = sur.type;
         surcharge.price = sur.price;
         surcharge.priceWithTax = sur.priceWithTax;
         surcharge.taxLines = sur.taxLines;
     });
+    if (order.surcharges) {
+        order.surcharges = [...intentSurcharges(order), ...parts];
+        if (removed.length) {
+            removedSurcharges.set(order, [...(removedSurcharges.get(order) ?? []), ...removed]);
+        }
+    }
     order.subTotal = snapshot.subTotal;
     order.subTotalWithTax = snapshot.subTotalWithTax;
     order.surchargeTotal = snapshot.surchargeTotal;
@@ -559,4 +719,29 @@ export function storeOrderPriceSnapshot(order: Order, workingCopy: Order, snapsh
     order.pricingProblems = snapshot.problems?.length ? snapshot.problems : null;
     order.taxSummary = snapshot.taxSummary;
     order.promotions = snapshot.promotions;
+}
+
+/**
+ * @description
+ * Writes the stored values of a line from its snapshot. A fully cancelled line keeps its
+ * adjustments, the record of the discount that had applied.
+ */
+export function writeOrderLineSnapshot(line: OrderLine, ls: OrderLineSnapshot) {
+    line.linePrice = ls.linePrice;
+    line.linePriceWithTax = ls.linePriceWithTax;
+    line.discountedLinePrice = ls.discountedLinePrice;
+    line.discountedLinePriceWithTax = ls.discountedLinePriceWithTax;
+    line.proratedLinePrice = ls.proratedLinePrice;
+    line.proratedLinePriceWithTax = ls.proratedLinePriceWithTax;
+    line.unitPrice = ls.unitPrice;
+    line.unitPriceWithTax = ls.unitPriceWithTax;
+    line.discountedUnitPrice = ls.discountedUnitPrice;
+    line.discountedUnitPriceWithTax = ls.discountedUnitPriceWithTax;
+    line.proratedUnitPrice = ls.proratedUnitPrice;
+    line.proratedUnitPriceWithTax = ls.proratedUnitPriceWithTax;
+    if (line.quantity > 0) {
+        line.adjustments = ls.adjustments;
+    }
+    line.charges = ls.charges;
+    line.taxLines = ls.taxLines;
 }

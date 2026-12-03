@@ -16,6 +16,8 @@ import { Order } from '../../../entity/order/order.entity';
 import { ShippingLine } from '../../../entity/shipping-line/shipping-line.entity';
 import { Surcharge } from '../../../entity/surcharge/surcharge.entity';
 
+import { intentSurcharges, unsavedSurchargeKey } from './order-price-snapshot';
+
 /**
  * The marker on a working copy and its parts. It is an enumerable string property, so that it
  * survives `omit()` and object spread, which copy only own enumerable keys. TypeORM ignores it,
@@ -196,9 +198,15 @@ export function createPricingWorkingCopy(order: Order): Order {
         recordStoredLineValues(lineCopy, line);
         return mark(lineCopy);
     });
-    copy.surcharges = (order.surcharges ?? []).map(surcharge => {
+    // The strategy's own parts from the last run aren't part of what the customer asked for: the
+    // run returns them again.
+    copy.surcharges = intentSurcharges(order).map((surcharge, i) => {
         const sCopy = new Surcharge();
         copyData(surcharge, sCopy, key => SURCHARGE_RELATIONS_SKIPPED.has(key));
+        // A Surcharge that isn't saved yet gets a temporary ID, which the strategy returns
+        if (sCopy.id == null) {
+            sCopy.id = unsavedSurchargeKey(i);
+        }
         return mark(sCopy);
     });
     for (const part of [...copy.lines, ...copy.shippingLines]) {

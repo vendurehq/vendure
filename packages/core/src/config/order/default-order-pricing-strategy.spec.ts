@@ -12,6 +12,7 @@ import { Surcharge } from '../../entity/surcharge/surcharge.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { ListQueryBuilder } from '../../service/helpers/list-query-builder/list-query-builder';
 import { OrderCalculator } from '../../service/helpers/order-calculator/order-calculator';
+import { readStoredPriceResult } from '../../service/helpers/order-pricing/order-cancellation';
 import { storeOrderPriceSnapshot } from '../../service/helpers/order-pricing/order-price-snapshot';
 import { OrderPricingRunner } from '../../service/helpers/order-pricing/order-pricing-runner';
 import { ShippingCalculator } from '../../service/helpers/shipping-calculator/shipping-calculator';
@@ -757,6 +758,57 @@ describe('DefaultOrderPricingStrategy', () => {
                     }
                 });
             }
+        });
+
+        // OSS-1821: a modification that lowers the line passes it as a kept line, which keeps the
+        // values its cancellation stored
+        it('keeps a quoted line that a modification lowered as its cancellation stored it', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            setTax(undefined, erp({ 1: 99 }).strategy);
+            const order = await placedOrder(ctx, [20], 1000, { quote: { price: 100, quantity: 3 } });
+            await cancelUnits(ctx, order, 1);
+            const paid = await cancelUnits(ctx, order, 1);
+            const kept = readStoredPriceResult(order).lines[0];
+            const { snapshot } = await runner.priceOrder(ctx, order, {
+                ...run([]),
+                priceLines: false,
+                keptLines: [kept],
+            });
+            expect(snapshot.lines[0].proratedLinePrice).toBe(34);
+            expect(snapshot.lines[0].taxLines).toEqual(paid);
+        });
+
+        // OSS-1821
+        it('prices a kept line again when asked to recalculate tax', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            setTax(undefined, erp({ 1: 99 }).strategy);
+            const order = await placedOrder(ctx, [20], 1000, { quote: { price: 100, quantity: 3 } });
+            await cancelUnits(ctx, order, 1);
+            await cancelUnits(ctx, order, 1);
+            const kept = readStoredPriceResult(order).lines[0];
+            const { snapshot } = await runner.priceOrder(ctx, order, {
+                ...run([], { recalculateTax: true }),
+                priceLines: false,
+                keptLines: [kept],
+            });
+            expect(snapshot.lines[0].proratedLinePrice).toBe(33);
+            expect(snapshot.lines[0].taxLines).toEqual(vat(99));
+        });
+
+        // OSS-1821
+        it('prices a kept line again when the promotions change its adjustments', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            setTax(undefined, erp({ 1: 605 }).strategy);
+            const order = await placedOrder(ctx, [605]);
+            await cancelUnits(ctx, order, 1);
+            const kept = readStoredPriceResult(order).lines[0];
+            const { snapshot } = await runner.priceOrder(ctx, order, {
+                ...run([itemPromotion(10)]),
+                priceLines: false,
+                keptLines: [kept],
+            });
+            expect(snapshot.lines[0].adjustments.map(a => a.amount)).toEqual([-200]);
+            expect(snapshot.lines[0].proratedLinePrice).toBe(1800);
         });
 
         it('keeps the paid tax of a line and its charge after a partial cancellation', async () => {

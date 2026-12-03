@@ -385,6 +385,17 @@ type CancelActiveOrderError implements ErrorResult {
 }
 
 """
+Returned when a Surcharge that the operation adds would make the Order's total negative, for
+example a voucher booked as a negative Surcharge that is larger than the Order. Nothing is changed.
+"""
+type OrderTotalWouldBeNegativeError implements ErrorResult {
+    errorCode: ErrorCode!
+    message: String!
+    "The totalWithTax that the Order would have with the Surcharge."
+    totalWithTax: Money!
+}
+
+"""
 Returned if a cancellation would raise the Order's totalWithTax or the value of one of its
 OrderLines, for example when an OrderPricingStrategy prices the remaining units at a worse
 price break. Nothing is cancelled. A cancellation of every unit of the line brings it to 0, so it
@@ -596,5 +607,6 @@ union ModifyOrderResult =
     | CouponCodeInvalidError
     | CouponCodeLimitError
     | IneligibleShippingMethodError
+    | OrderTotalWouldBeNegativeError
 union AddManualPaymentToOrderResult = Order | ManualPaymentStateError
 union SetCustomerForDraftOrderResult = Order | EmailAddressConflictError

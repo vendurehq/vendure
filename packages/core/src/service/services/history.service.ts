@@ -117,6 +117,14 @@ export interface OrderHistoryEntryData {
          * {@link PromotionFreezeStrategy}. Absent on entries created before v4.0.
          */
         promotionsFrozen?: boolean;
+        /**
+         * The Order's `total` and `totalWithTax` before and after the modification. Absent on
+         * entries created before v4.0.
+         */
+        previousTotal?: number;
+        previousTotalWithTax?: number;
+        total?: number;
+        totalWithTax?: number;
     };
     [HistoryEntryType.ORDER_CUSTOMER_UPDATED]: {
         previousCustomerId?: ID;

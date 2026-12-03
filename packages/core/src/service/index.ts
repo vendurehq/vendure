@@ -42,6 +42,7 @@ export * from './helpers/translatable-saver/translatable-saver';
 export * from './helpers/translator/translator.service';
 export * from './helpers/utils/order-utils';
 export * from './helpers/utils/patch-entity';
+export * from './helpers/utils/save-surcharge-prices';
 export * from './helpers/utils/translate-entity';
 export * from './helpers/verification-token-generator/verification-token-generator';
 export * from './services/administrator.service';

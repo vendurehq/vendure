@@ -1,13 +1,16 @@
 import { Injectable } from '@nestjs/common';
+import { SurchargeSource } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import { createHash } from 'crypto';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { InternalServerError } from '../../../common/error/errors';
+import { OrderTotalWouldBeNegativeError } from '../../../common/error/generated-graphql-admin-errors';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import {
     CancelledOrderLine,
+    OrderLinePriceResult,
     OrderPriceResult,
     OrderPricingOptions,
     OrderPricingReason,
@@ -15,6 +18,7 @@ import {
 } from '../../../config/order/order-pricing-strategy';
 import { Order } from '../../../entity/order/order.entity';
 import { Promotion } from '../../../entity/promotion/promotion.entity';
+import { Surcharge } from '../../../entity/surcharge/surcharge.entity';
 
 import {
     cancellationIncrease,
@@ -23,12 +27,14 @@ import {
     cancellationValues,
     cancelOrderUnits,
     readStoredPriceResult,
-    STRATEGY_SURCHARGE_SOURCE,
 } from './order-cancellation';
 import {
     assembleOrderPriceSnapshot,
+    assignSurchargeSources,
+    intentSurcharges,
     OrderPriceSnapshot,
     OrderPricingValidationError,
+    OrderPricingViolation,
     storeOrderPriceSnapshot,
     validateOrderPriceSnapshot,
 } from './order-price-snapshot';
@@ -52,6 +58,16 @@ export interface OrderPricingRun {
     reason: OrderPricingReason;
     options: OrderPricingOptions;
     promotions: Promotion[];
+    /** See `OrderPricingInput.keptLines`. */
+    keptLines?: OrderLinePriceResult[];
+}
+
+/** A pricing run before its invariants are checked: see `OrderPricingRunner.checked()`. */
+interface UncheckedRun {
+    runResult: OrderPricingRunResult;
+    violations: OrderPricingViolation[];
+    /** Caches the run, once it is checked. */
+    remember?: () => void;
 }
 
 /**
@@ -86,6 +102,45 @@ export class OrderPricingRunner {
         run: OrderPricingRun,
         strategy: OrderPricingStrategy = this.configService.orderOptions.orderPricingStrategy,
     ): Promise<OrderPricingRunResult> {
+        return this.checked(await this.runStrategy(ctx, order, run, strategy));
+    }
+
+    /**
+     * @description
+     * Prices an Order to which the caller adds a Surcharge that isn't saved yet, and writes the
+     * result to it as {@link OrderPricingRunner.priceAndStore} does. When the Order's
+     * `totalWithTax` would be negative, returns an {@link OrderTotalWouldBeNegativeError} and
+     * writes nothing, so the caller doesn't save the Surcharge. Every other broken invariant still
+     * throws an {@link OrderPricingValidationError}.
+     */
+    async priceAndStoreWithNewSurcharge(
+        ctx: RequestContext,
+        order: Order,
+        run: OrderPricingRun,
+        strategy: OrderPricingStrategy = this.configService.orderOptions.orderPricingStrategy,
+    ): Promise<OrderPricingRunResult | OrderTotalWouldBeNegativeError> {
+        const priced = await this.runStrategy(ctx, order, run, strategy);
+        // A negative total can have a business reason when the run adds a Surcharge, such as a
+        // voucher larger than the Order. Otherwise it is a bug in the strategy, which I7 reports.
+        const { totalWithTax } = priced.runResult.snapshot;
+        if (totalWithTax < 0) {
+            return new OrderTotalWouldBeNegativeError({ totalWithTax });
+        }
+        const runResult = this.checked(priced);
+        this.store(order, runResult);
+        return runResult;
+    }
+
+    /**
+     * Runs the strategy, or takes the run from the request cache, and assembles the snapshot. The
+     * result isn't checked yet: see `checked()`.
+     */
+    private async runStrategy(
+        ctx: RequestContext,
+        order: Order,
+        run: OrderPricingRun,
+        strategy: OrderPricingStrategy,
+    ): Promise<UncheckedRun> {
         const fingerprint = orderPricingFingerprint(ctx, run.workingCopy ?? order, run);
         // A caller that brings its own working copy needs that copy priced, so it isn't cached.
         const cache =
@@ -97,7 +152,7 @@ export class OrderPricingRunner {
         const cacheKey = `${String(order.id)}:${fingerprint}`;
         const cached = cache?.get(cacheKey);
         if (cached) {
-            return copyRunResult(cached);
+            return { runResult: copyRunResult(cached), violations: [] };
         }
         const workingCopy = run.workingCopy ?? createPricingWorkingCopy(order);
         const result = await strategy.priceOrder(ctx, {
@@ -108,28 +163,45 @@ export class OrderPricingRunner {
             reason: run.reason,
             options: run.options,
             promotions: run.promotions,
+            ...(run.keptLines?.length ? { keptLines: structuredClone(run.keptLines) } : {}),
             fingerprint,
         });
+        const sourceViolations = assignSurchargeSources(workingCopy, result.surcharges);
         const lines = workingCopy.lines ?? [];
         const snapshot = assembleOrderPriceSnapshot(result, {
             grossPricedLineIds: lines.filter(line => line.listPriceIncludesTax).map(line => line.id),
         });
-        const violations = validateOrderPriceSnapshot(snapshot);
+        const runResult: OrderPricingRunResult = { result, snapshot, workingCopy };
+        return {
+            runResult,
+            violations: [...sourceViolations, ...validateOrderPriceSnapshot(snapshot)],
+            remember: cache ? () => cache.set(cacheKey, copyRunResult(runResult)) : undefined,
+        };
+    }
+
+    /** Throws when the run broke an invariant, and caches a good run. */
+    private checked({ runResult, violations, remember }: UncheckedRun): OrderPricingRunResult {
         if (violations.length) {
             throw new OrderPricingValidationError(violations);
         }
-        const runResult: OrderPricingRunResult = { result, snapshot, workingCopy };
-        if (cache) {
-            cache.set(cacheKey, copyRunResult(runResult));
-        }
+        remember?.();
         return runResult;
+    }
+
+    private store(order: Order, runResult: OrderPricingRunResult) {
+        storeOrderPriceSnapshot(
+            order,
+            runResult.workingCopy,
+            runResult.snapshot,
+            input => new Surcharge(input),
+        );
     }
 
     /**
      * @description
      * Prices the Order and writes the result to it and its parts: the inputs the steps changed
      * (line prices, line custom fields, tax target, currency, chosen shipping) and the snapshot.
-     * The caller saves them.
+     * The caller saves them, and saves the Surcharges with {@link saveSurchargePrices}.
      */
     async priceAndStore(
         ctx: RequestContext,
@@ -138,7 +210,7 @@ export class OrderPricingRunner {
         strategy?: OrderPricingStrategy,
     ): Promise<OrderPricingRunResult> {
         const runResult = await this.priceOrder(ctx, order, run, strategy);
-        storeOrderPriceSnapshot(order, runResult.workingCopy, runResult.snapshot);
+        this.store(order, runResult);
         return runResult;
     }
 
@@ -205,7 +277,7 @@ async function priceOrderCancellation(
               cancelled: request.cancelled,
               cancelShipping: request.cancelShipping,
               strategySurchargeIds: (order.surcharges ?? [])
-                  .filter(surcharge => surcharge.source === STRATEGY_SURCHARGE_SOURCE)
+                  .filter(surcharge => surcharge.source === SurchargeSource.PRICING)
                   .map(surcharge => surcharge.id),
           });
     const problems = cancellationResultProblems(order, stored, next, request);
@@ -368,7 +440,13 @@ export function orderPricingFingerprint(
     order: Order,
     run: Pick<
         OrderPricingRun,
-        'reason' | 'options' | 'changedLineIds' | 'shippingSelectionChanged' | 'priceLines' | 'promotions'
+        | 'reason'
+        | 'options'
+        | 'changedLineIds'
+        | 'shippingSelectionChanged'
+        | 'priceLines'
+        | 'promotions'
+        | 'keptLines'
     >,
 ): string {
     const adjustments = (items: Array<{ adjustmentSource: string; type: string; amount: number }> = []) =>
@@ -408,7 +486,8 @@ export function orderPricingFingerprint(
             taxLines(s.taxLines),
             s.customFields,
         ]),
-        surcharges: (order.surcharges ?? []).map(s => [
+        // The strategy's own surcharges are its output, not part of the intent.
+        surcharges: intentSurcharges(order).map(s => [
             id(s.id),
             s.sku,
             s.description,
@@ -432,6 +511,7 @@ export function orderPricingFingerprint(
         reason: run.reason,
         options: run.options,
         changedLineIds: (run.changedLineIds ?? []).map(String),
+        keptLineIds: (run.keptLines ?? []).map(l => String(l.orderLineId)),
         shippingSelectionChanged: run.shippingSelectionChanged ?? false,
         priceLines: run.priceLines !== false,
         promotions: (run.promotions ?? []).map(p => [id(p.id), p.updatedAt?.valueOf() ?? null]),
