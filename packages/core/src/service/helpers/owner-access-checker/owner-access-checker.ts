@@ -131,7 +131,7 @@ export class OwnerAccessChecker {
     }
 
     private async changesBaseData(ctx: RequestContext, options: OwnedUpdateCheck): Promise<boolean> {
-        const { entity, entityType, input, storeFields, currentValues = {}, orderedFields = [] } = options;
+        const { entity, input, storeFields, currentValues = {}, orderedFields = [] } = options;
         const ignored = new Set(['id', 'customFields', 'translations', ...storeFields]);
         for (const [key, value] of Object.entries(input)) {
             if (value === undefined || ignored.has(key)) {
@@ -162,7 +162,7 @@ export class OwnerAccessChecker {
                     return Object.entries((value as Record<string, unknown>) ?? {}).some(
                         ([field, fieldValue]) =>
                             fieldValue !== undefined &&
-                            !valuesEqual(fieldValue, current.customFields?.[field]),
+                            !valuesEqual(fieldValue, current.customFields?.[field], true),
                     );
                 }
                 return !valuesEqual(value, current[key]);
@@ -193,7 +193,8 @@ export class OwnerAccessChecker {
                 relationNames.push(name);
                 continue;
             }
-            if (!valuesEqual(value, (entity as any).customFields?.[name])) {
+            // A list custom field keeps its order, so a reordered list is a change
+            if (!valuesEqual(value, (entity as any).customFields?.[name], true)) {
                 return true;
             }
         }

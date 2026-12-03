@@ -647,9 +647,16 @@ export class ProductVariantService {
             loadEagerRelations: false,
         });
         if (product) {
-            const additionalChannelIds = product.channels
-                .map(c => c.id)
-                .filter(id => !idsAreEqual(id, ctx.channelId) && !idsAreEqual(id, defaultChannel.id));
+            // The owner Store of the Product always gets the variant, with a price row, so that it
+            // can price and stock a variant which a global admin added.
+            // TODO(v4-channels P1-2): the owner Store's Channel has the Store's id while Channel exists.
+            const ownerChannelIds = product.ownerStoreId != null ? [product.ownerStoreId] : [];
+            const additionalChannelIds = [...product.channels.map(c => c.id), ...ownerChannelIds].filter(
+                (id, i, ids) =>
+                    !idsAreEqual(id, ctx.channelId) &&
+                    !idsAreEqual(id, defaultChannel.id) &&
+                    ids.findIndex(other => idsAreEqual(other, id)) === i,
+            );
 
             for (const additionalChannelId of additionalChannelIds) {
                 await this.assignProductVariantsToChannel(ctx, {

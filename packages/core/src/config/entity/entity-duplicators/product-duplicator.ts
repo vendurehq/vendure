@@ -12,6 +12,8 @@ import { IsNull } from 'typeorm';
 import { idsAreEqual } from '../../../common';
 import { Injector } from '../../../common/injector';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
+import { ProductOptionGroup } from '../../../entity/product-option-group/product-option-group.entity';
+import { ProductOption } from '../../../entity/product-option/product-option.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
 import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
@@ -135,7 +137,9 @@ export const productDuplicator = new EntityDuplicator({
                 },
             });
             // Share option groups with the duplicated product instead of copying them. A product
-            // uses only global groups or its owner's, so a group of another owner is copied.
+            // uses only global groups or its owner's, so a group of another owner is copied, with
+            // its options. Each duplicate makes its own copies: a second duplicate of the same
+            // product copies those groups again, under the same codes.
             const copiedOptionIds = new Map<string, ID>();
             for (const optionGroup of product.optionGroups ?? []) {
                 if (optionGroup.deletedAt) {
@@ -150,7 +154,13 @@ export const productDuplicator = new EntityDuplicator({
                     translations: optionGroup.translations.map(t => ({
                         languageCode: t.languageCode,
                         name: t.name,
+                        customFields: t.customFields,
                     })),
+                    customFields: await channelAssignmentService.getCustomFieldsToCopy(
+                        ctx,
+                        ProductOptionGroup,
+                        optionGroup,
+                    ),
                 });
                 for (const option of optionGroup.options.filter(o => !o.deletedAt)) {
                     const optionCopy = await productOptionService.create(ctx, groupCopy.id, {
@@ -158,7 +168,13 @@ export const productDuplicator = new EntityDuplicator({
                         translations: option.translations.map(t => ({
                             languageCode: t.languageCode,
                             name: t.name,
+                            customFields: t.customFields,
                         })),
+                        customFields: await channelAssignmentService.getCustomFieldsToCopy(
+                            ctx,
+                            ProductOption,
+                            option,
+                        ),
                     });
                     copiedOptionIds.set(option.id.toString(), optionCopy.id);
                 }

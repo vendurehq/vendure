@@ -1,15 +1,68 @@
+import { Brackets, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
+
 import { RequestContext } from '../../../api/common/request-context';
+import { buildOwnerCondition } from '../../../connection/owner-filter';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { ProductOptionGroup } from '../../../entity/product-option-group/product-option-group.entity';
 import { Product } from '../../../entity/product/product.entity';
 
-import { isReadableOwned } from './owner-scope';
+import { getReadableOwners } from './owner-scope';
 
 /**
  * @description
- * True if the option group can be read in the context. A group is readable where its owner is
- * readable, and also wherever a Product which uses it is readable: a Store which lists another
- * Store's Product reads that Product's option groups. Edits still follow the group's owner.
+ * Limits a query to the option groups which can be read in the context. A group is readable where
+ * its owner is readable, and also wherever a Product which uses it is readable: a Store which
+ * lists another Store's Product reads that Product's option groups. Edits still follow the
+ * group's owner.
+ *
+ * `groupAlias` is the alias of the ProductOptionGroup in the query. Lists and single lookups use
+ * this one condition, so that a list never leaves out a group which can be fetched by id.
+ *
+ * @internal
+ */
+export function applyReadableOptionGroupFilter<T extends ObjectLiteral>(
+    ctx: RequestContext,
+    qb: SelectQueryBuilder<T>,
+    groupAlias: string,
+): SelectQueryBuilder<T> {
+    const owners = getReadableOwners(ctx);
+    if (!owners) {
+        return qb;
+    }
+    const { condition, parameters } = buildOwnerCondition(groupAlias, owners);
+    const storeId = ctx.store?.id;
+    if (storeId == null) {
+        return qb.andWhere(new Brackets(where => where.where(condition, parameters)));
+    }
+    const productAlias = `${groupAlias}_rp`;
+    const productGroupAlias = `${groupAlias}_rpg`;
+    const channelParameter = `${groupAlias}_rpChannelId`;
+    // TODO(v4-channels P1-2): the Products of the Store come from its ProductStore rows and its globalCatalog setting.
+    const groupsOfReadableProducts = qb
+        .subQuery()
+        .select(`${productGroupAlias}.id`)
+        .from(Product, productAlias)
+        .innerJoin(`${productAlias}.optionGroups`, productGroupAlias)
+        .innerJoin(
+            `${productAlias}.channels`,
+            `${productAlias}c`,
+            `${productAlias}c.id = :${channelParameter}`,
+        )
+        .where(`${productAlias}.deletedAt IS NULL`)
+        .getQuery();
+    return qb.andWhere(
+        new Brackets(where =>
+            where
+                .where(condition, parameters)
+                .orWhere(`${groupAlias}.id IN ${groupsOfReadableProducts}`, { [channelParameter]: storeId }),
+        ),
+    );
+}
+
+/**
+ * @description
+ * True if the option group can be read in the context, as {@link applyReadableOptionGroupFilter}
+ * defines it.
  *
  * @internal
  */
@@ -18,22 +71,12 @@ export async function isOptionGroupReadable(
     connection: TransactionalConnection,
     group: ProductOptionGroup,
 ): Promise<boolean> {
-    if (isReadableOwned(ctx, group)) {
+    if (!getReadableOwners(ctx)) {
         return true;
     }
-    const storeId = ctx.store?.id;
-    if (storeId == null) {
-        return false;
-    }
-    // TODO(v4-channels P1-2): the Products of the Store come from its ProductStore rows and its globalCatalog setting.
-    const productCount = await connection
-        .getRepository(ctx, Product)
-        .createQueryBuilder('product')
-        .innerJoin('product.optionGroups', 'optionGroup', 'optionGroup.id = :optionGroupId', {
-            optionGroupId: group.id,
-        })
-        .innerJoin('product.channels', 'channel', 'channel.id = :channelId', { channelId: storeId })
-        .where('product.deletedAt IS NULL')
-        .getCount();
-    return productCount > 0;
+    const qb = connection
+        .getRepository(ctx, ProductOptionGroup)
+        .createQueryBuilder('readableGroup')
+        .where('readableGroup.id = :readableGroupId', { readableGroupId: group.id });
+    return (await applyReadableOptionGroupFilter(ctx, qb, 'readableGroup').getCount()) > 0;
 }

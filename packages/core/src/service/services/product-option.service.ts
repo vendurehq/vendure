@@ -17,7 +17,6 @@ import { Instrument } from '../../common/instrument-decorator';
 import { Translated } from '../../common/types/locale-types';
 import { assertFound } from '../../common/utils';
 import { Logger } from '../../config/logger/vendure-logger';
-import { applyOwnerFilter } from '../../connection/owner-filter';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { ProductOptionGroup } from '../../entity/product-option-group/product-option-group.entity';
 import { ProductOptionTranslation } from '../../entity/product-option/product-option-translation.entity';
@@ -30,8 +29,10 @@ import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-build
 import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
-import { isOptionGroupReadable } from '../helpers/utils/option-group-readability';
-import { getReadableOwners } from '../helpers/utils/owner-scope';
+import {
+    applyReadableOptionGroupFilter,
+    isOptionGroupReadable,
+} from '../helpers/utils/option-group-readability';
 import { assignToOwnerStoreChannel } from '../helpers/utils/owner-store-channel';
 
 import { ChannelService } from './channel.service';
@@ -82,12 +83,9 @@ export class ProductOptionService {
             }
             qb.andWhere('option.groupId = :groupId', { groupId });
         } else {
-            // Otherwise an option follows the owner of its group.
-            const owners = getReadableOwners(ctx);
-            if (owners) {
-                qb.innerJoin('option.group', 'option_owner_group');
-                applyOwnerFilter(qb, owners, 'option_owner_group');
-            }
+            // Otherwise an option is readable where its group is.
+            qb.innerJoin('option.group', 'option_readable_group');
+            applyReadableOptionGroupFilter(ctx, qb, 'option_readable_group');
         }
         const [items, totalItems] = await qb.getManyAndCount();
         return {
@@ -156,10 +154,17 @@ export class ProductOptionService {
     }
 
     async update(ctx: RequestContext, input: UpdateProductOptionInput): Promise<Translated<ProductOption>> {
-        await this.getEditableOptionOrThrow(ctx, input.id, [
-            Permission.UpdateCatalog,
-            Permission.UpdateProduct,
-        ]);
+        // Only the group's owner, or a global admin, may edit the option's base data. Any Store
+        // which reads the option may set its channel-scoped custom fields.
+        const existing = await this.getReadableOptionOrThrow(ctx, input.id);
+        await this.ownerAccessChecker.assertCanUpdate(ctx, {
+            owner: existing.group,
+            entityType: ProductOption,
+            entity: existing,
+            input,
+            storeFields: [],
+            permissions: [Permission.UpdateCatalog, Permission.UpdateProduct],
+        });
         const option = await this.translatableSaver.update({
             ctx,
             input,
@@ -246,11 +251,19 @@ export class ProductOptionService {
         id: ID,
         permissions: Permission[],
     ): Promise<ProductOption> {
-        const option = await this.findOneInChannel(ctx, id, ['group']);
+        const option = await this.getReadableOptionOrThrow(ctx, id);
+        await this.ownerAccessChecker.assertCanEdit(ctx, option.group, permissions);
+        return option;
+    }
+
+    /**
+     * Loads an option, with its group and translations, which can be read in the context.
+     */
+    private async getReadableOptionOrThrow(ctx: RequestContext, id: ID): Promise<ProductOption> {
+        const option = await this.findOneInChannel(ctx, id, ['group', 'translations']);
         if (!option || !option.group || !(await isOptionGroupReadable(ctx, this.connection, option.group))) {
             throw new EntityNotFoundError('ProductOption', id);
         }
-        await this.ownerAccessChecker.assertCanEdit(ctx, option.group, permissions);
         return option;
     }
 

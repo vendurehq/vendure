@@ -1,5 +1,7 @@
 import { CurrencyCode, GlobalFlag, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
+import { mergeConfig } from '@vendure/core';
 import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -205,6 +207,7 @@ const dashboardProductDocument = graphql(`
                     id
                 }
                 price
+                priceWithTax
                 prices {
                     currencyCode
                     price
@@ -227,6 +230,62 @@ const dashboardProductDocument = graphql(`
         }
     }
 `);
+
+const listOwnedOptionGroupsDocument = graphql(`
+    query ListOwnedOptionGroups {
+        productOptionGroups(options: { take: 100 }) {
+            items {
+                id
+            }
+            totalItems
+        }
+    }
+`);
+
+const listOwnedOptionsDocument = graphql(`
+    query ListOwnedOptions {
+        productOptions(options: { take: 100 }) {
+            items {
+                id
+            }
+            totalItems
+        }
+    }
+`);
+
+// The custom fields are only in this suite's config, so these documents are not typed.
+const updateOptionGroupCustomFieldsDocument = gql`
+    mutation UpdateOptionGroupCustomFields($input: UpdateProductOptionGroupInput!) {
+        updateProductOptionGroup(input: $input) {
+            id
+            customFields {
+                storeLabel
+            }
+        }
+    }
+`;
+
+const updateOptionCustomFieldsDocument = gql`
+    mutation UpdateOptionCustomFields($input: UpdateProductOptionInput!) {
+        updateProductOption(input: $input) {
+            id
+            customFields {
+                storeLabel
+            }
+        }
+    }
+`;
+
+const updateProductTagsDocument = gql`
+    mutation UpdateProductTags($input: UpdateProductInput!) {
+        updateProduct(input: $input) {
+            id
+            customFields {
+                tags
+            }
+        }
+    }
+`;
 
 const deleteVariantDocument = graphql(`
     mutation DeleteOwnedVariant($id: ID!) {
@@ -337,7 +396,17 @@ const shopProductOptionsDocument = shopGraphql(`
  * global scope.
  */
 describe('Catalog ownership: Products and ProductOptionGroups', () => {
-    const { server, adminClient, shopClient } = createTestEnvironment(testConfig());
+    const { server, adminClient, shopClient } = createTestEnvironment(
+        mergeConfig(testConfig(), {
+            customFields: {
+                Product: [{ name: 'tags', type: 'string', list: true, nullable: true }],
+                ProductOptionGroup: [
+                    { name: 'storeLabel', type: 'string', scope: 'channel', nullable: true },
+                ],
+                ProductOption: [{ name: 'storeLabel', type: 'string', scope: 'channel', nullable: true }],
+            },
+        }),
+    );
     const SECOND_CHANNEL_TOKEN = 'ownership_second_channel';
     const THIRD_CHANNEL_TOKEN = 'ownership_third_channel';
     const SECOND_STORE_ID = 'T_2';
@@ -352,6 +421,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
     let globalVariantId: string;
     let storeProductId: string;
     let storeShirtId: string;
+    let giftLampId: string;
     let globalGroupId: string;
     let storeGroupId: string;
     let globalOptionId: string;
@@ -579,6 +649,45 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
             });
             expect(updateProduct.name).toBe('Gift Lamp Wrapped');
             expect(updateProduct.owner).toEqual({ kind: 'STORE', storeId: SECOND_STORE_ID });
+            giftLampId = createProduct.id;
+        });
+
+        it("a variant which a global admin adds to a Store's product is in the owner Store, with a price", async () => {
+            await asGlobalAdmin();
+            await adminClient.query(createVariantsDocument, {
+                input: [
+                    {
+                        productId: giftLampId,
+                        sku: 'GIFT-LAMP',
+                        price: 900,
+                        translations: [{ languageCode: LanguageCode.en, name: 'Gift Lamp' }],
+                    },
+                ],
+            });
+
+            await asStoreAdmin();
+            const { product } = await adminClient.query(getOwnedProductDocument, { id: giftLampId });
+            const variant = product?.variants.find(v => v.sku === 'GIFT-LAMP');
+            expect(variant).toBeDefined();
+            expect(variant?.price).toBeGreaterThan(0);
+        });
+
+        it("a Store admin can't reorder a list custom field of a global product", async () => {
+            await asGlobalAdmin();
+            await adminClient.query(updateProductTagsDocument, {
+                input: { id: globalProductId, customFields: { tags: ['bright', 'warm'] } },
+            });
+
+            await asStoreAdmin();
+            const { updateProduct } = await adminClient.query(updateProductTagsDocument, {
+                input: { id: globalProductId, customFields: { tags: ['bright', 'warm'] } },
+            });
+            expect(updateProduct.customFields.tags).toEqual(['bright', 'warm']);
+            await expect(
+                adminClient.query(updateProductTagsDocument, {
+                    input: { id: globalProductId, customFields: { tags: ['warm', 'bright'] } },
+                }),
+            ).rejects.toThrow(FORBIDDEN);
         });
 
         it('a Store-owned product can be listed in another Store, which still cannot edit its base data', async () => {
@@ -691,7 +800,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                         assetIds: variant.assets.map(a => a.id),
                         facetValueIds: variant.facetValues.map(fv => fv.id),
                         taxCategoryId: variant.taxCategory.id,
-                        price: variant.price + 100,
+                        price: variant.priceWithTax + 100,
                         trackInventory: variant.trackInventory,
                         outOfStockThreshold: variant.outOfStockThreshold,
                         useGlobalOutOfStockThreshold: variant.useGlobalOutOfStockThreshold,
@@ -708,6 +817,8 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                 ],
             });
             expect(updateProductVariants[0].sku).toBe(variant.sku);
+            // The second channel's prices include tax.
+            expect(updateProductVariants[0].priceWithTax).toBe(variant.priceWithTax + 100);
         });
 
         it(
@@ -958,6 +1069,14 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                 id: storeShirtId,
             });
             expect(product?.optionGroups.map(g => g.id)).toContain(storeGroupId);
+
+            // The lists follow the same rule as the single lookups.
+            const { productOptionGroups } = await adminClient.query(listOwnedOptionGroupsDocument);
+            expect(productOptionGroups.items.map(g => g.id)).toContain(storeGroupId);
+            expect(productOptionGroups.totalItems).toBe(productOptionGroups.items.length);
+            const { productOptions } = await adminClient.query(listOwnedOptionsDocument);
+            expect(productOptions.items.map(o => o.id)).toContain(storeOptionId);
+            expect(productOptions.totalItems).toBe(productOptions.items.length);
         });
 
         it(
@@ -993,6 +1112,23 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                 id: createProductOptionGroup.id,
             });
             expect(productOptionGroup).toBeNull();
+            const { productOptionGroups } = await adminClient.query(listOwnedOptionGroupsDocument);
+            expect(productOptionGroups.items.map(g => g.id)).not.toContain(createProductOptionGroup.id);
+        });
+
+        it('a Store admin may set the channel-scoped custom fields of a global option group and option', async () => {
+            await asStoreAdmin();
+            const { updateProductOptionGroup } = await adminClient.query(
+                updateOptionGroupCustomFieldsDocument,
+                {
+                    input: { id: globalGroupId, customFields: { storeLabel: 'Shade' } },
+                },
+            );
+            expect(updateProductOptionGroup.customFields.storeLabel).toBe('Shade');
+            const { updateProductOption } = await adminClient.query(updateOptionCustomFieldsDocument, {
+                input: { id: globalOptionId, customFields: { storeLabel: 'Crimson' } },
+            });
+            expect(updateProductOption.customFields.storeLabel).toBe('Crimson');
         });
     });
 
@@ -1049,6 +1185,8 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                 input: { id: copy.id, translations: translations('Store Shirt Copy') },
             });
             expect(updateProduct.name).toBe('Store Shirt Copy');
+            const { product } = await adminClient.query(getOwnedProductDocument, { id: copy.id });
+            expect(product?.variants.map(v => v.sku)).toEqual(['STORE-SHIRT-RED-S-copy']);
         });
     });
 });

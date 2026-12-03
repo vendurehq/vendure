@@ -35,8 +35,10 @@ import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-build
 import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
-import { isOptionGroupReadable } from '../helpers/utils/option-group-readability';
-import { getReadableOwners } from '../helpers/utils/owner-scope';
+import {
+    applyReadableOptionGroupFilter,
+    isOptionGroupReadable,
+} from '../helpers/utils/option-group-readability';
 import { assignToOwnerStoreChannel } from '../helpers/utils/owner-store-channel';
 
 import { ChannelService } from './channel.service';
@@ -71,16 +73,15 @@ export class ProductOptionGroupService {
         relations?: RelationPaths<ProductOptionGroup>,
     ): Promise<PaginatedList<Translated<ProductOptionGroup>>> {
         // TODO(v4-channels P11-2): the option group channel table stays as a filter next to the owner filter until Channel goes.
-        return this.listQueryBuilder
-            .build(ProductOptionGroup, options, {
-                relations: relations ?? ['options'],
-                ctx,
-                channelId: ctx.storeId,
-                owners: getReadableOwners(ctx),
-                where: {
-                    deletedAt: IsNull(),
-                },
-            })
+        const qb = this.listQueryBuilder.build(ProductOptionGroup, options, {
+            relations: relations ?? ['options'],
+            ctx,
+            channelId: ctx.storeId,
+            where: {
+                deletedAt: IsNull(),
+            },
+        });
+        return applyReadableOptionGroupFilter(ctx, qb, qb.alias)
             .getManyAndCount()
             .then(([groups, totalItems]) => ({
                 items: groups.map(group => this.translator.translate(group, ctx, ['options'])),
@@ -189,12 +190,17 @@ export class ProductOptionGroupService {
         ctx: RequestContext,
         input: UpdateProductOptionGroupInput,
     ): Promise<Translated<ProductOptionGroup>> {
-        // Only the owner, or a global admin, may edit the group.
-        const existing = await this.getReadableGroupOrThrow(ctx, input.id);
-        await this.ownerAccessChecker.assertCanEdit(ctx, existing, [
-            Permission.UpdateCatalog,
-            Permission.UpdateProduct,
-        ]);
+        // Only the owner, or a global admin, may edit the group's base data. Any Store which reads
+        // the group may set its channel-scoped custom fields.
+        const existing = await this.getReadableGroupOrThrow(ctx, input.id, { relations: ['translations'] });
+        await this.ownerAccessChecker.assertCanUpdate(ctx, {
+            owner: existing,
+            entityType: ProductOptionGroup,
+            entity: existing,
+            input,
+            storeFields: [],
+            permissions: [Permission.UpdateCatalog, Permission.UpdateProduct],
+        });
         const group = await this.translatableSaver.update({
             ctx,
             input,
