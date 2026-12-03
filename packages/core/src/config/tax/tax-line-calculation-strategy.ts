@@ -131,7 +131,12 @@ export interface OrderTaxLinesResult {
         charges?: ChargeTaxLines[];
     }>;
     shippingLines: Array<{ shippingLineId: ID; taxLines: SnapshotTaxLine[] }>;
-    surcharges: Array<{ surchargeId: ID; taxLines: SnapshotTaxLine[] }>;
+    /**
+     * A Surcharge that isn't saved yet (one that the Order is priced with before it is saved) has
+     * no ID: its entry has no `surchargeId`, and stands at the Surcharge's position in
+     * `order.surcharges`.
+     */
+    surcharges: Array<{ surchargeId?: ID; taxLines: SnapshotTaxLine[] }>;
 }
 
 /**

@@ -9,7 +9,8 @@ import { Surcharge } from '../../../entity/surcharge/surcharge.entity';
 /**
  * @description
  * Saves the Surcharges of the Order, which are not saved together with it: the stored prices of
- * the saved ones, and the new rows of the parts that the {@link OrderPricingStrategy} returned.
+ * the saved ones, and a new row for each one without an ID (a Surcharge that was priced before it
+ * was saved, or a part that the {@link OrderPricingStrategy} returned).
  * The strategy's parts from an earlier run that the Order no longer has are deleted. An Order
  * loaded without its Surcharges is left as it is.
  */
@@ -30,7 +31,7 @@ export async function saveSurchargePrices(
                 priceWithTax: surcharge.priceWithTax,
                 taxLines: surcharge.taxLines,
             });
-        } else if (surcharge.source === 'pricing') {
+        } else {
             surcharge.order = { id: order.id } as Order;
             await repository.save(surcharge);
         }

@@ -1950,6 +1950,7 @@ export enum ErrorCode {
   ORDER_MODIFICATION_ERROR = 'ORDER_MODIFICATION_ERROR',
   ORDER_MODIFICATION_STATE_ERROR = 'ORDER_MODIFICATION_STATE_ERROR',
   ORDER_STATE_TRANSITION_ERROR = 'ORDER_STATE_TRANSITION_ERROR',
+  ORDER_TOTAL_WOULD_BE_NEGATIVE_ERROR = 'ORDER_TOTAL_WOULD_BE_NEGATIVE_ERROR',
   PASSWORD_ALREADY_SET_ERROR = 'PASSWORD_ALREADY_SET_ERROR',
   PASSWORD_RESET_TOKEN_EXPIRED_ERROR = 'PASSWORD_RESET_TOKEN_EXPIRED_ERROR',
   PASSWORD_RESET_TOKEN_INVALID_ERROR = 'PASSWORD_RESET_TOKEN_INVALID_ERROR',
@@ -2986,7 +2987,7 @@ export type ModifyOrderOptions = {
   recalculateTax?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
-export type ModifyOrderResult = CouponCodeExpiredError | CouponCodeInvalidError | CouponCodeLimitError | IneligibleShippingMethodError | InsufficientStockError | NegativeQuantityError | NoChangesSpecifiedError | Order | OrderLimitError | OrderModificationStateError | PaymentMethodMissingError | RefundPaymentIdMissingError;
+export type ModifyOrderResult = CouponCodeExpiredError | CouponCodeInvalidError | CouponCodeLimitError | IneligibleShippingMethodError | InsufficientStockError | NegativeQuantityError | NoChangesSpecifiedError | Order | OrderLimitError | OrderModificationStateError | OrderTotalWouldBeNegativeError | PaymentMethodMissingError | RefundPaymentIdMissingError;
 
 export type MoveCollectionInput = {
   collectionId: Scalars['ID']['input'];
@@ -4806,6 +4807,18 @@ export type OrderTaxSummary = {
   taxRate: Scalars['Float']['output'];
   /** The total tax being applied to the Order at this taxRate */
   taxTotal: Scalars['Money']['output'];
+};
+
+/**
+ * Returned when a Surcharge that the operation adds would make the Order's total negative, for
+ * example a voucher booked as a negative Surcharge that is larger than the Order. Nothing is changed.
+ */
+export type OrderTotalWouldBeNegativeError = ErrorResult & {
+  __typename?: 'OrderTotalWouldBeNegativeError';
+  errorCode: ErrorCode;
+  message: Scalars['String']['output'];
+  /** The totalWithTax that the Order would have with the Surcharge. */
+  totalWithTax: Scalars['Money']['output'];
 };
 
 export enum OrderType {

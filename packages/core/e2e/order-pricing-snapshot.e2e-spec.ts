@@ -29,6 +29,7 @@ import {
     addItemToOrderDocument,
     adjustItemQuantityDocument,
     applyCouponCodeDocument,
+    removeAllOrderLinesDocument,
     setShippingAddressDocument,
     setShippingMethodDocument,
 } from './graphql/shop-definitions';
@@ -785,6 +786,93 @@ describe('Order pricing snapshot', () => {
             await connection.rawConnection.getRepository('Surcharge').update(row.id, { source: null });
             const { order } = await adminClient.query(orderSurchargesDocument, { id: placed.id });
             expect(order!.surcharges).toEqual([{ sku: 'WRAP', source: 'intent', priceWithTax: 300 }]);
+        });
+    });
+
+    // OSS-1821
+    describe('a negative total', () => {
+        const modifyOrderWithErrorDocument = adminGraphql(`
+            mutation ModifyOrderWithNegativeTotal($input: ModifyOrderInput!) {
+                modifyOrder(input: $input) {
+                    ... on Order {
+                        id
+                    }
+                    ... on OrderTotalWouldBeNegativeError {
+                        errorCode
+                        totalWithTax
+                    }
+                    ... on ErrorResult {
+                        errorCode
+                        message
+                    }
+                }
+            }
+        `);
+
+        it('refuses a modification whose voucher surcharge is larger than the Order, and stores nothing', async () => {
+            const placed = await placeOrder([{ variantId: 'T_1', quantity: 1 }]);
+            await adminClient.query(adminTransitionToStateDocument, { id: placed.id, state: 'Modifying' });
+            const before = await loadOrder(placed.id);
+            const modifications = await connection.rawConnection
+                .getRepository('OrderModification')
+                .count({ where: { order: { id: before.id } } });
+            const { modifyOrder } = await adminClient.query(modifyOrderWithErrorDocument, {
+                input: {
+                    dryRun: false,
+                    orderId: placed.id,
+                    surcharges: [
+                        { description: 'Voucher', sku: 'VOUCHER', price: -1_000_000, priceIncludesTax: true },
+                    ],
+                },
+            });
+            expect(modifyOrder).toEqual({
+                errorCode: 'ORDER_TOTAL_WOULD_BE_NEGATIVE_ERROR',
+                totalWithTax: before.totalWithTax - 1_000_000,
+                message: 'The Surcharge would make the total of the Order negative',
+            });
+            const after = await loadOrder(placed.id);
+            expect(snapshotOf(after)).toEqual(snapshotOf(before));
+            expect(
+                await connection.rawConnection
+                    .getRepository('OrderModification')
+                    .count({ where: { order: { id: before.id } } }),
+            ).toBe(modifications);
+        });
+
+        it('refuses a surcharge from addSurchargeToOrder outside a transaction, without saving it', async () => {
+            await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
+            const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: 'T_1',
+                quantity: 1,
+            });
+            const orderId = String((addItemToOrder as any).id).replace('T_', '');
+            const orderService = server.app.get(OrderService);
+            const before = await loadOrder(orderId);
+
+            const refused = await orderService.addSurchargeToOrder(ctx, orderId, {
+                description: 'Voucher',
+                listPrice: -1_000_000,
+                listPriceIncludesTax: true,
+            });
+            expect(refused).toMatchObject({
+                errorCode: 'ORDER_TOTAL_WOULD_BE_NEGATIVE_ERROR',
+                totalWithTax: before.totalWithTax - 1_000_000,
+            });
+            expect(snapshotOf(await loadOrder(orderId))).toEqual(snapshotOf(before));
+
+            const added = await orderService.addSurchargeToOrder(ctx, orderId, {
+                description: 'Voucher',
+                listPrice: -100,
+                listPriceIncludesTax: true,
+            });
+            expect((added as Order).totalWithTax).toBe(before.totalWithTax - 100);
+            const stored = await loadOrder(orderId);
+            expect(stored.surcharges.map(s => [s.source, s.priceWithTax])).toEqual([['intent', -100]]);
+            expect(stored.totalWithTax).toBe(before.totalWithTax - 100);
+            expect(stored.surchargeTotalWithTax).toBe(-100);
+            await orderService.removeSurchargeFromOrder(ctx, orderId, stored.surcharges[0].id);
+            // Leaves the active Order empty for the tests below
+            await shopClient.query(removeAllOrderLinesDocument);
         });
     });
 

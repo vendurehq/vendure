@@ -73,6 +73,7 @@ import {
     ManualPaymentStateError,
     MultipleOrderError,
     NothingToRefundError,
+    OrderTotalWouldBeNegativeError,
     PaymentOrderMismatchError,
     RefundOrderStateError,
     RefundStateTransitionError,
@@ -136,7 +137,11 @@ import { OrderMerger } from '../helpers/order-merger/order-merger';
 import { OrderModifier } from '../helpers/order-modifier/order-modifier';
 import { CANCELLATION_ORDER_RELATIONS } from '../helpers/order-pricing/order-cancellation';
 import { storeOrderPriceSnapshot } from '../helpers/order-pricing/order-price-snapshot';
-import { OrderCancellationPricing, OrderPricingRunner } from '../helpers/order-pricing/order-pricing-runner';
+import {
+    OrderCancellationPricing,
+    OrderPricingRun,
+    OrderPricingRunner,
+} from '../helpers/order-pricing/order-pricing-runner';
 import { OrderState } from '../helpers/order-state-machine/order-state';
 import { OrderStateMachine } from '../helpers/order-state-machine/order-state-machine';
 import { PaymentState } from '../helpers/payment-state-machine/payment-state';
@@ -1127,28 +1132,27 @@ export class OrderService implements OnApplicationBootstrap {
 
     /**
      * @description
-     * Adds a {@link Surcharge} to the Order.
+     * Adds a {@link Surcharge} to the Order. The Order is priced with the Surcharge before the
+     * Surcharge is saved: when it would make the Order's `totalWithTax` negative, this returns an
+     * {@link OrderTotalWouldBeNegativeError} and saves nothing, inside a transaction or not.
+     *
+     * @since 4.0.0 returns an {@link OrderTotalWouldBeNegativeError} for a negative total
      */
     async addSurchargeToOrder(
         ctx: RequestContext,
         orderId: ID,
         surchargeInput: Partial<Omit<Surcharge, 'id' | 'createdAt' | 'updatedAt' | 'order'>>,
-    ): Promise<Order> {
+    ): Promise<Order | OrderTotalWouldBeNegativeError> {
         const order = await this.getOrderOrThrow(ctx, orderId);
-        const surcharge = await this.connection.getRepository(ctx, Surcharge).save(
-            new Surcharge({
-                taxLines: [],
-                sku: '',
-                // TODO(v4-channels P3-2): the Surcharge keeps the Channel's pricesIncludeTax so the order never mixes Market and Channel.
-                listPriceIncludesTax: ctx.channel.pricesIncludeTax,
-                order,
-                ...surchargeInput,
-                source: 'intent',
-            }),
-        );
-        order.surcharges.push(surcharge);
-        const updatedOrder = await this.applyPriceAdjustments(ctx, order);
-        return updatedOrder;
+        const surcharge = new Surcharge({
+            taxLines: [],
+            sku: '',
+            // TODO(v4-channels P3-2): the Surcharge keeps the Channel's pricesIncludeTax so the order never mixes Market and Channel.
+            listPriceIncludesTax: ctx.channel.pricesIncludeTax,
+            ...surchargeInput,
+            source: 'intent',
+        });
+        return this.priceAndSave(ctx, order, undefined, undefined, undefined, [surcharge]);
     }
 
     /**
@@ -2870,6 +2874,22 @@ export class OrderService implements OnApplicationBootstrap {
         relations?: RelationPaths<Order>,
         options?: ApplyPriceAdjustmentsOptions,
     ): Promise<Order> {
+        // Without a new Surcharge, the run doesn't return an OrderTotalWouldBeNegativeError
+        return this.priceAndSave(ctx, order, updatedOrderLines, relations, options, []) as Promise<Order>;
+    }
+
+    /**
+     * Prices the Order and saves it. `newSurcharges` are added to the Order unsaved, and are saved
+     * with their priced values only when the Order's total stays at or above 0.
+     */
+    private async priceAndSave(
+        ctx: RequestContext,
+        order: Order,
+        updatedOrderLines: OrderLine[] | undefined,
+        relations: RelationPaths<Order> | undefined,
+        options: ApplyPriceAdjustmentsOptions | undefined,
+        newSurcharges: Surcharge[],
+    ): Promise<Order | OrderTotalWouldBeNegativeError> {
         const allPromotions = await this.promotionService.getActivePromotionsInChannel(ctx);
         const activePromotionsPre = await this.promotionService.getActivePromotionsOnOrder(ctx, order.id);
 
@@ -2886,9 +2906,12 @@ export class OrderService implements OnApplicationBootstrap {
 
         // A blocking event handler or a concurrent request can add or remove a Surcharge after
         // this Order was loaded. Reload them so the totals include every persisted row.
-        order.surcharges = await this.connection.getRepository(ctx, Surcharge).find({
-            where: { order: { id: order.id } },
-        });
+        order.surcharges = [
+            ...(await this.connection.getRepository(ctx, Surcharge).find({
+                where: { order: { id: order.id } },
+            })),
+            ...newSurcharges,
+        ];
 
         // Get the shipping line IDs before pricing, which can remove shipping lines.
         const shippingLineIdsPre = order.shippingLines.map(l => l.id);
@@ -2896,12 +2919,21 @@ export class OrderService implements OnApplicationBootstrap {
         // The configured OrderPricingStrategy prices a working copy (including the line prices of
         // the updated lines, or of every line when the currency or the tax target changed), and
         // the checked snapshot is written to the Order.
-        await this.orderPricingRunner.priceAndStore(ctx, order, {
+        const run: OrderPricingRun = {
             changedLineIds: (updatedOrderLines ?? []).map(line => line.id),
             reason: 'cart',
             options: options ?? {},
             promotions,
-        });
+        };
+        if (newSurcharges.length) {
+            const priced = await this.orderPricingRunner.priceAndStoreWithNewSurcharge(ctx, order, run);
+            if (priced instanceof OrderTotalWouldBeNegativeError) {
+                order.surcharges = order.surcharges.filter(s => !newSurcharges.includes(s));
+                return priced;
+            }
+        } else {
+            await this.orderPricingRunner.priceAndStore(ctx, order, run);
+        }
         const updatedOrder = order;
 
         const shippingLineIdsPost = updatedOrder.shippingLines.map(l => l.id);

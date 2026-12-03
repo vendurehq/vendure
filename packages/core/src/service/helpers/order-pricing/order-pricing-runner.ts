@@ -4,6 +4,7 @@ import { createHash } from 'crypto';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { InternalServerError } from '../../../common/error/errors';
+import { OrderTotalWouldBeNegativeError } from '../../../common/error/generated-graphql-admin-errors';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import {
@@ -88,6 +89,38 @@ export class OrderPricingRunner {
         run: OrderPricingRun,
         strategy: OrderPricingStrategy = this.configService.orderOptions.orderPricingStrategy,
     ): Promise<OrderPricingRunResult> {
+        return this.price(ctx, order, run, strategy, false) as Promise<OrderPricingRunResult>;
+    }
+
+    /**
+     * @description
+     * Prices an Order to which the caller adds a Surcharge that isn't saved yet, and writes the
+     * result to it as {@link OrderPricingRunner.priceAndStore} does. When the Order's
+     * `totalWithTax` would be negative, returns an {@link OrderTotalWouldBeNegativeError} and
+     * writes nothing, so the caller doesn't save the Surcharge. Every other broken invariant still
+     * throws an {@link OrderPricingValidationError}.
+     */
+    async priceAndStoreWithNewSurcharge(
+        ctx: RequestContext,
+        order: Order,
+        run: OrderPricingRun,
+        strategy: OrderPricingStrategy = this.configService.orderOptions.orderPricingStrategy,
+    ): Promise<OrderPricingRunResult | OrderTotalWouldBeNegativeError> {
+        const runResult = await this.price(ctx, order, run, strategy, true);
+        if (runResult instanceof OrderTotalWouldBeNegativeError) {
+            return runResult;
+        }
+        storeOrderPriceSnapshot(order, runResult.workingCopy, runResult.snapshot);
+        return runResult;
+    }
+
+    private async price(
+        ctx: RequestContext,
+        order: Order,
+        run: OrderPricingRun,
+        strategy: OrderPricingStrategy,
+        refuseNegativeTotal: boolean,
+    ): Promise<OrderPricingRunResult | OrderTotalWouldBeNegativeError> {
         const fingerprint = orderPricingFingerprint(ctx, run.workingCopy ?? order, run);
         // A caller that brings its own working copy needs that copy priced, so it isn't cached.
         const cache =
@@ -117,6 +150,11 @@ export class OrderPricingRunner {
         const snapshot = assembleOrderPriceSnapshot(result, {
             grossPricedLineIds: lines.filter(line => line.listPriceIncludesTax).map(line => line.id),
         });
+        // A negative total can have a business reason, such as a voucher larger than the Order,
+        // when the run adds a Surcharge. Otherwise it is a bug in the strategy, which I7 reports.
+        if (refuseNegativeTotal && snapshot.totalWithTax < 0) {
+            return new OrderTotalWouldBeNegativeError({ totalWithTax: snapshot.totalWithTax });
+        }
         const violations = [...sourceViolations, ...validateOrderPriceSnapshot(snapshot)];
         if (violations.length) {
             throw new OrderPricingValidationError(violations);

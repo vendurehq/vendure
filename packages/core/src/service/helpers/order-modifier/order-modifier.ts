@@ -28,6 +28,7 @@ import {
     MultipleOrderError,
     NoChangesSpecifiedError,
     OrderModificationStateError,
+    OrderTotalWouldBeNegativeError,
     QuantityTooGreatError,
     RefundPaymentIdMissingError,
 } from '../../../common/error/generated-graphql-admin-errors';
@@ -73,7 +74,11 @@ import { StockMovementService } from '../../services/stock-movement.service';
 import { CustomFieldRelationService } from '../custom-field-relation/custom-field-relation.service';
 import { CANCELLATION_ORDER_RELATIONS } from '../order-pricing/order-cancellation';
 import { storeOrderPriceSnapshot } from '../order-pricing/order-price-snapshot';
-import { OrderCancellationPricing, OrderPricingRunner } from '../order-pricing/order-pricing-runner';
+import {
+    OrderCancellationPricing,
+    OrderPricingRun,
+    OrderPricingRunner,
+} from '../order-pricing/order-pricing-runner';
 import { RequestContextService } from '../request-context/request-context.service';
 import {
     SelectedShippingLine,
@@ -679,6 +684,7 @@ export class OrderModifier {
             updatedOrderLineIds.push(orderLine.id);
         }
 
+        const newSurcharges: Surcharge[] = [];
         for (const surchargeInput of input.surcharges ?? []) {
             const taxLines =
                 surchargeInput.taxRate != null
@@ -689,22 +695,18 @@ export class OrderModifier {
                           },
                       ]
                     : [];
-            const surcharge = await this.connection.getRepository(ctx, Surcharge).save(
-                new Surcharge({
-                    sku: surchargeInput.sku || '',
-                    description: surchargeInput.description,
-                    listPrice: surchargeInput.price,
-                    listPriceIncludesTax: surchargeInput.priceIncludesTax,
-                    taxLines,
-                    source: 'intent',
-                    order,
-                }),
-            );
+            // Saved once the Order is priced with it, so a Surcharge that would make the total
+            // negative is refused before it is written
+            const surcharge = new Surcharge({
+                sku: surchargeInput.sku || '',
+                description: surchargeInput.description,
+                listPrice: surchargeInput.price,
+                listPriceIncludesTax: surchargeInput.priceIncludesTax,
+                taxLines,
+                source: 'intent',
+            });
             order.surcharges.push(surcharge);
-            modification.surcharges.push(surcharge);
-        }
-        if (input.surcharges?.length) {
-            await this.connection.getRepository(ctx, Order).save(order, { reload: false });
+            newSurcharges.push(surcharge);
         }
 
         if (input.updateShippingAddress) {
@@ -846,7 +848,7 @@ export class OrderModifier {
         // are rated again; the other lines keep the rates they were paid with, unless
         // `recalculateTax` is set.
         const shippingRecalculated = input.options?.recalculateShipping !== false;
-        const { result: pricingResult } = await this.orderPricingRunner.priceAndStore(ctx, order, {
+        const pricingRun: OrderPricingRun = {
             changedLineIds: updatedOrderLines.map(line => line.id),
             shippingSelectionChanged: !!shippingMethodsSet,
             priceLines: false,
@@ -857,7 +859,20 @@ export class OrderModifier {
                 recalculateTax: input.options?.recalculateTax ?? undefined,
             },
             promotions,
-        });
+        };
+        const priced = newSurcharges.length
+            ? await this.orderPricingRunner.priceAndStoreWithNewSurcharge(ctx, order, pricingRun)
+            : await this.orderPricingRunner.priceAndStore(ctx, order, pricingRun);
+        if (priced instanceof OrderTotalWouldBeNegativeError) {
+            // The resolver rolls the modification back
+            return priced;
+        }
+        const pricingResult = priced.result;
+        for (const surcharge of newSurcharges) {
+            surcharge.order = order;
+            await this.connection.getRepository(ctx, Surcharge).save(surcharge);
+            modification.surcharges.push(surcharge);
+        }
         if (shippingMethodsSet) {
             // applyShipping() falls back to another option or method when the chosen option is not
             // offered, and the chosen options of an Order whose shipping is kept may no longer be

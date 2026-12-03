@@ -528,10 +528,16 @@ function matchOrderTaxLines(
     const match = <T extends PricedPart>(
         kind: string,
         parts: T[],
-        entries: Array<{ id: ID; taxLines: SnapshotTaxLine[] }>,
+        entries: Array<{ id?: ID; taxLines: SnapshotTaxLine[] }>,
     ) => {
-        for (const entry of entries) {
-            const part = parts.find(p => idsAreEqual(p.id, entry.id));
+        entries.forEach((entry, i) => {
+            // A part that isn't saved yet, such as a new Surcharge, is returned at its position
+            const part =
+                entry.id == null
+                    ? parts[i]?.id == null
+                        ? parts[i]
+                        : undefined
+                    : parts.find(p => idsAreEqual(p.id, entry.id));
             if (!part) {
                 problems.push(`${kind} ${String(entry.id)} is not on the Order`);
             } else if (matched.has(part)) {
@@ -539,7 +545,7 @@ function matchOrderTaxLines(
             } else {
                 matched.set(part, entry.taxLines);
             }
-        }
+        });
         for (const part of parts) {
             if (!matched.has(part)) {
                 problems.push(`${kind} ${String(part.id)} has no tax lines`);
