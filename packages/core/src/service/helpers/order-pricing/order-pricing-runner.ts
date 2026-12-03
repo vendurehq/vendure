@@ -9,6 +9,7 @@ import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import {
     CancelledOrderLine,
+    OrderLinePriceResult,
     OrderPriceResult,
     OrderPricingOptions,
     OrderPricingReason,
@@ -55,6 +56,8 @@ export interface OrderPricingRun {
     reason: OrderPricingReason;
     options: OrderPricingOptions;
     promotions: Promotion[];
+    /** See `OrderPricingInput.keptLines`. */
+    keptLines?: OrderLinePriceResult[];
 }
 
 /**
@@ -143,6 +146,7 @@ export class OrderPricingRunner {
             reason: run.reason,
             options: run.options,
             promotions: run.promotions,
+            ...(run.keptLines?.length ? { keptLines: structuredClone(run.keptLines) } : {}),
             fingerprint,
         });
         const sourceViolations = assignSurchargeSources(workingCopy, result.surcharges);
@@ -409,7 +413,13 @@ export function orderPricingFingerprint(
     order: Order,
     run: Pick<
         OrderPricingRun,
-        'reason' | 'options' | 'changedLineIds' | 'shippingSelectionChanged' | 'priceLines' | 'promotions'
+        | 'reason'
+        | 'options'
+        | 'changedLineIds'
+        | 'shippingSelectionChanged'
+        | 'priceLines'
+        | 'promotions'
+        | 'keptLines'
     >,
 ): string {
     const adjustments = (items: Array<{ adjustmentSource: string; type: string; amount: number }> = []) =>
@@ -473,6 +483,7 @@ export function orderPricingFingerprint(
         reason: run.reason,
         options: run.options,
         changedLineIds: (run.changedLineIds ?? []).map(String),
+        keptLineIds: (run.keptLines ?? []).map(l => String(l.orderLineId)),
         shippingSelectionChanged: run.shippingSelectionChanged ?? false,
         priceLines: run.priceLines !== false,
         promotions: (run.promotions ?? []).map(p => [id(p.id), p.updatedAt?.valueOf() ?? null]),

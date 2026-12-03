@@ -42,6 +42,7 @@ import { Instrument } from '../../../common/instrument-decorator';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { CustomFieldConfig } from '../../../config/custom-field/custom-field-types';
+import { OrderLinePriceResult } from '../../../config/order/order-pricing-strategy';
 import { findOptionsArrayToObject } from '../../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { VendureEntity } from '../../../entity/base/base.entity';
@@ -73,7 +74,7 @@ import { StockLevelReadOptions, StockLevelService } from '../../services/stock-l
 import { StockMovementService } from '../../services/stock-movement.service';
 import { CustomFieldRelationService } from '../custom-field-relation/custom-field-relation.service';
 import { CANCELLATION_ORDER_RELATIONS } from '../order-pricing/order-cancellation';
-import { storeOrderPriceSnapshot } from '../order-pricing/order-price-snapshot';
+import { storeOrderPriceSnapshot, writeOrderLineSnapshot } from '../order-pricing/order-price-snapshot';
 import {
     OrderCancellationPricing,
     OrderPricingRun,
@@ -619,6 +620,8 @@ export class OrderModifier {
             }
         }
 
+        // The lowered lines, which keep the values that the cancellation stored
+        const keptLines: OrderLinePriceResult[] = [];
         for (const row of input.adjustOrderLines ?? []) {
             const { orderLineId, quantity } = row;
             if (quantity < 0) {
@@ -655,13 +658,20 @@ export class OrderModifier {
                 if (customFields) {
                     patchEntity(orderLine, { customFields });
                 }
-                if (quantity < initialLineQuantity) {
+                const kept =
+                    quantity < initialLineQuantity && reductionPricing && 'snapshot' in reductionPricing
+                        ? reductionPricing.snapshot.lines.find(l => idsAreEqual(l.orderLineId, orderLine.id))
+                        : undefined;
+                if (kept) {
                     // The units were cancelled above, with the other lowered quantities.
                     // cancelOrderByOrderLines() stores the reduced line on its own copy of the
-                    // line. This copy is saved below, so its adjustments are rescaled too: frozen
-                    // Promotions do not recompute them.
-                    // OSS-1821: stays until modifications keep the reduced lines' paid values
-                    orderLine.setQuantityRescalingAdjustments(quantity);
+                    // line. This copy is saved below, so it takes the same stored values. The
+                    // strategy keeps them, unless the line's custom fields changed.
+                    orderLine.quantity = quantity;
+                    writeOrderLineSnapshot(orderLine, structuredClone(kept));
+                    if (!customFields) {
+                        keptLines.push(kept);
+                    }
                 } else {
                     await this.updateOrderLineQuantity(ctx, orderLine, quantity, order);
                 }
@@ -681,7 +691,9 @@ export class OrderModifier {
                     });
                 }
             }
-            updatedOrderLineIds.push(orderLine.id);
+            if (!keptLines.some(l => idsAreEqual(l.orderLineId, orderLine.id))) {
+                updatedOrderLineIds.push(orderLine.id);
+            }
         }
 
         const newSurcharges: Surcharge[] = [];
@@ -853,6 +865,7 @@ export class OrderModifier {
             shippingSelectionChanged: !!shippingMethodsSet,
             priceLines: false,
             reason: 'modification',
+            keptLines,
             options: {
                 recalculateShipping: input.options?.recalculateShipping,
                 freezePromotions,

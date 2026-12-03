@@ -102,6 +102,14 @@ export interface OrderPricingInput {
     reason: OrderPricingReason;
     options: OrderPricingOptions;
     /**
+     * The lines of a placed Order whose quantity a modification lowers, with their stored values
+     * after the removed units were cancelled. A kept line keeps the per-unit value that was paid,
+     * with the cumulative rounding of a cancellation: the strategy returns it as it is, unless
+     * `options.recalculateTax` is set, the tax target changed, or the promotions change the
+     * line. Missing on other runs.
+     */
+    keptLines?: ReadonlyArray<Readonly<OrderLinePriceResult>>;
+    /**
      * The promotions that may apply, as loaded by core (active in the channel, without the ones
      * that reached their usage limits).
      */

@@ -114,12 +114,20 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         const taxTarget = await this.resolveTaxTarget(ctx, order);
         // Step 2: tax for promotions, from the rates
         const paidTaxLines = await this.applyRates(ctx, input, taxTarget);
+        const keptLines = this.keptLinesBeforePromotions(input, taxTarget);
         // Step 3: promotions
         await this.applyPromotionsStep(deps, ctx, input, freezePromotions);
         // Step 4: shipping, then the shipping promotions
         const problems = await this.applyShippingStep(deps, ctx, input, freezePromotions);
         // Step 5: final tax
         const priced = await this.applyFinalTax(ctx, order, paidTaxLines);
+        // A line that a modification lowered keeps its stored values, unless the promotions
+        // changed its adjustments
+        priced.lines = priced.lines.map(result => {
+            const line = order.lines.find(l => idsAreEqual(l.id, result.orderLineId));
+            const kept = line && keptLines.get(line);
+            return kept && kept.adjustments === adjustmentsKey(line) ? structuredClone(kept.result) : result;
+        });
 
         // Step 6: the tax summary is left to Vendure, which groups the tax lines.
         return {
@@ -129,6 +137,27 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
             orderLevelDiscounts,
             ...(problems.length ? { problems } : {}),
         };
+    }
+
+    /**
+     * The lines that keep their stored values (`input.keptLines`), with their adjustments before
+     * the promotions step. None when the tax is recalculated or the tax target changed.
+     */
+    private keptLinesBeforePromotions(
+        input: OrderPricingInput,
+        taxTarget: TaxTarget,
+    ): Map<OrderLine, { result: OrderLinePriceResult; adjustments: string }> {
+        const kept = new Map<OrderLine, { result: OrderLinePriceResult; adjustments: string }>();
+        if (input.options.recalculateTax === true || taxTarget.changed) {
+            return kept;
+        }
+        for (const result of input.keptLines ?? []) {
+            const line = input.order.lines.find(l => idsAreEqual(l.id, result.orderLineId));
+            if (line) {
+                kept.set(line, { result, adjustments: adjustmentsKey(line) });
+            }
+        }
+        return kept;
     }
 
     /** The tax target, resolved as OrderCalculator resolves it, and stored on the Order when it changed. */
@@ -876,4 +905,9 @@ function pricedStateKey(line: OrderLine): string {
         line.listPriceIncludesTax ? v.proratedLinePriceWithTax : v.proratedLinePrice,
         (line.charges ?? []).map(c => [c.adjustmentSource, c.amount, c.amountWithTax]),
     ]);
+}
+
+/** The adjustments of a working copy line, to tell whether the promotions step changed them. */
+function adjustmentsKey(line: OrderLine): string {
+    return JSON.stringify((line.adjustments ?? []).map(a => [a.adjustmentSource, a.type, a.amount]));
 }

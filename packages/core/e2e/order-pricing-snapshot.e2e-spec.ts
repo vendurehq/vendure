@@ -73,8 +73,10 @@ describe('Order pricing snapshot', () => {
     // When set, the strategy adds a handling fee of this price as its own part on every run
     let handlingFee: number | undefined;
     const priceOrder = strategy.priceOrder.bind(strategy);
+    let lastPriceOrderInput: { keptLines?: any[]; changedLineIds: any[] } | undefined;
     strategy.priceOrder = async (requestContext, input) => {
         priceOrderCalls++;
+        lastPriceOrderInput = { keptLines: input.keptLines as any[], changedLineIds: input.changedLineIds };
         const result = await priceOrder(requestContext, input);
         if (handlingFee != null) {
             result.surcharges.push({
@@ -715,6 +717,60 @@ describe('Order pricing snapshot', () => {
     });
 
     // OSS-1819
+    // OSS-1821
+    describe('modifications that lower a quantity', () => {
+        async function lowerQuantity(placed: { id: string; lines: Array<{ id: string }> }, options: any) {
+            const payment: any = await connection.rawConnection
+                .getRepository('Payment')
+                .findOneOrFail({ where: { order: { id: placed.id.replace('T_', '') } } });
+            await adminClient.query(adminTransitionToStateDocument, { id: placed.id, state: 'Modifying' });
+            const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                input: {
+                    dryRun: false,
+                    orderId: placed.id,
+                    adjustOrderLines: [{ orderLineId: placed.lines[0].id, quantity: 1 }],
+                    refund: { paymentId: `T_${String(payment.id)}` },
+                    options,
+                },
+            });
+            expect(modifyOrder).toMatchObject({ id: placed.id });
+        }
+
+        it('keeps the paid per-unit value of a lowered line, to the cent', async () => {
+            const placed = await placeOrder([{ variantId: 'T_1', quantity: 3 }], 'ONE_OFF');
+            const paid = await loadOrder(placed.id);
+            const paidLine = paid.lines[0];
+            await lowerQuantity(placed, { freezePromotions: true });
+
+            expect(lastPriceOrderInput!.keptLines!.map(l => String(l.orderLineId))).toEqual([
+                String(paidLine.id),
+            ]);
+            expect(lastPriceOrderInput!.changedLineIds).toEqual([]);
+            const rows = await cancellationLines(paidLine.id);
+            expect(rows.map(r => r.quantity)).toEqual([2]);
+            const after = await loadOrder(placed.id);
+            const line = after.lines[0];
+            expect(line.quantity).toBe(1);
+            expect(line.proratedLinePriceWithTax).toBe(
+                paidLine.proratedLinePriceWithTax - rows[0].priceWithTax,
+            );
+            expect(line.proratedLinePrice).toBe(paidLine.proratedLinePrice - rows[0].price);
+            expect(line.taxLines[0].amount).toBe(paidLine.taxLines[0].amount! - rows[0].taxLines[0].amount);
+            expect(line.adjustments[0].amount).toBe(
+                paidLine.adjustments[0].amount - rows[0].adjustments[0].amount,
+            );
+            expect(after.totalWithTax).toBe(paid.totalWithTax - rows[0].priceWithTax);
+        });
+
+        it('passes the lowered line as kept with recalculateTax, for the strategy to price again', async () => {
+            const placed = await placeOrder([{ variantId: 'T_1', quantity: 3 }], 'ONE_OFF');
+            await lowerQuantity(placed, { freezePromotions: true, recalculateTax: true });
+            expect(lastPriceOrderInput!.keptLines).toHaveLength(1);
+            const after = await loadOrder(placed.id);
+            expect(after.lines[0].quantity).toBe(1);
+        });
+    });
+
     // OSS-1821
     describe('surcharge ownership', () => {
         const orderSurchargesDocument = adminGraphql(`

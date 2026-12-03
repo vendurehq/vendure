@@ -564,25 +564,8 @@ export function storeOrderPriceSnapshot(order: Order, workingCopy: Order, snapsh
         if (!line) {
             return;
         }
-        line.linePrice = ls.linePrice;
-        line.linePriceWithTax = ls.linePriceWithTax;
-        line.discountedLinePrice = ls.discountedLinePrice;
-        line.discountedLinePriceWithTax = ls.discountedLinePriceWithTax;
-        line.proratedLinePrice = ls.proratedLinePrice;
-        line.proratedLinePriceWithTax = ls.proratedLinePriceWithTax;
-        line.unitPrice = ls.unitPrice;
-        line.unitPriceWithTax = ls.unitPriceWithTax;
-        line.discountedUnitPrice = ls.discountedUnitPrice;
-        line.discountedUnitPriceWithTax = ls.discountedUnitPriceWithTax;
-        line.proratedUnitPrice = ls.proratedUnitPrice;
-        line.proratedUnitPriceWithTax = ls.proratedUnitPriceWithTax;
+        writeOrderLineSnapshot(line, ls);
         Object.assign(line, unitPriceChangesSinceAdded(findPart(workingCopy.lines, ls.orderLineId, i)));
-        // A fully cancelled line keeps its adjustments, the record of the discount that had applied
-        if (line.quantity > 0) {
-            line.adjustments = ls.adjustments;
-        }
-        line.charges = ls.charges;
-        line.taxLines = ls.taxLines;
     });
     snapshot.shippingLines.forEach((ss, i) => {
         const shippingLine = findPart(order.shippingLines, ss.shippingLineId, i);
@@ -636,4 +619,29 @@ export function storeOrderPriceSnapshot(order: Order, workingCopy: Order, snapsh
     order.pricingProblems = snapshot.problems?.length ? snapshot.problems : null;
     order.taxSummary = snapshot.taxSummary;
     order.promotions = snapshot.promotions;
+}
+
+/**
+ * @description
+ * Writes the stored values of a line from its snapshot. A fully cancelled line keeps its
+ * adjustments, the record of the discount that had applied.
+ */
+export function writeOrderLineSnapshot(line: OrderLine, ls: OrderLineSnapshot) {
+    line.linePrice = ls.linePrice;
+    line.linePriceWithTax = ls.linePriceWithTax;
+    line.discountedLinePrice = ls.discountedLinePrice;
+    line.discountedLinePriceWithTax = ls.discountedLinePriceWithTax;
+    line.proratedLinePrice = ls.proratedLinePrice;
+    line.proratedLinePriceWithTax = ls.proratedLinePriceWithTax;
+    line.unitPrice = ls.unitPrice;
+    line.unitPriceWithTax = ls.unitPriceWithTax;
+    line.discountedUnitPrice = ls.discountedUnitPrice;
+    line.discountedUnitPriceWithTax = ls.discountedUnitPriceWithTax;
+    line.proratedUnitPrice = ls.proratedUnitPrice;
+    line.proratedUnitPriceWithTax = ls.proratedUnitPriceWithTax;
+    if (line.quantity > 0) {
+        line.adjustments = ls.adjustments;
+    }
+    line.charges = ls.charges;
+    line.taxLines = ls.taxLines;
 }
