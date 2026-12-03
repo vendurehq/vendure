@@ -16,9 +16,11 @@ import {
 } from '../../../config/custom-field/custom-field-types';
 import { getMoneyPrecision } from '../../../config/entity/money-strategy';
 import { Logger } from '../../../config/index';
+import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { FacetValue } from '../../../entity/facet-value/facet-value.entity';
 import { Facet } from '../../../entity/facet/facet.entity';
 import { ProductOptionGroup } from '../../../entity/product-option-group/product-option-group.entity';
+import { Product } from '../../../entity/product/product.entity';
 import { TaxCategory } from '../../../entity/tax-category/tax-category.entity';
 import { RequestContextService } from '../../../service/helpers/request-context/request-context.service';
 import { ChannelService } from '../../../service/services/channel.service';
@@ -30,11 +32,12 @@ import {
     ImportParser,
     ParsedFacet,
     ParsedOptionGroup,
+    ParsedProduct,
     ParsedProductVariant,
     ParsedProductWithVariants,
 } from '../import-parser/import-parser';
 
-import { FastImporterService } from './fast-importer.service';
+import { FastImporterService, ProductVariantSkuMatch } from './fast-importer.service';
 import { ProgressBar } from './progress-bar';
 
 export interface ImportProgress extends ImportInfo {
@@ -42,6 +45,9 @@ export interface ImportProgress extends ImportInfo {
 }
 
 export type OnProgressFn = (progess: ImportProgress) => void;
+
+// The shared option groups of an import by code, with the ids of their options by name
+type SharedOptionGroupMap = Map<string, { groupId: ID; optionIds: Map<string, ID> }>;
 
 /**
  * @description
@@ -82,6 +88,7 @@ export class Importer {
         private assetImporter: AssetImporter,
         private fastImporter: FastImporterService,
         private requestContextService: RequestContextService,
+        private connection: TransactionalConnection,
     ) {}
 
     /**
@@ -233,11 +240,6 @@ export class Importer {
                 product.translations,
                 ctx.languageCode,
             );
-            const createProductAssets = await this.assetImporter.getAssets(product.assetPaths, ctx);
-            const productAssets = createProductAssets.assets;
-            if (createProductAssets.errors.length) {
-                errors = errors.concat(createProductAssets.errors);
-            }
             const variantMatches = await this.findExistingVariants(variants, createdVariantIds);
             const existingVariants = unique([...variantMatches.values()], 'id');
             const notYetUpdated = existingVariants.filter(v => !updatedVariantIds.has(String(v.id)));
@@ -254,6 +256,27 @@ export class Importer {
             // An update leaves out every field which the row does not supply: an absent column or a
             // blank cell leaves the value unchanged, as an Admin API update input does
             const isUpdate = existingProductId != null;
+            const existingGroups =
+                existingProductId != null
+                    ? await this.fastImporter.getProductOptionGroups(existingProductId)
+                    : [];
+            const groupMatches = await this.matchOptionGroups(
+                ctx,
+                product,
+                existingProductId,
+                existingGroups,
+                sharedGroupMap,
+            );
+            if (typeof groupMatches === 'string') {
+                errors.push(groupMatches);
+                continue;
+            }
+            // The row is imported: from here on it writes
+            const createProductAssets = await this.assetImporter.getAssets(product.assetPaths, ctx);
+            const productAssets = createProductAssets.assets;
+            if (createProductAssets.errors.length) {
+                errors = errors.concat(createProductAssets.errors);
+            }
             const productCustomFields = (fields: { [name: string]: string }) =>
                 this.processRowCustomFields(fields, this.configService.customFields.Product, isUpdate);
             const productFacetValueIds = await this.getFacetValueIds(ctx, product.facets, ctx.languageCode);
@@ -285,12 +308,6 @@ export class Importer {
                       ...productInput,
                       assetIds: productAssets.map(a => a.id),
                   });
-            const existingGroups = isUpdate ? await this.fastImporter.getProductOptionGroups(productId) : [];
-            // A group which other Products also use, such as a shared group, is never this Product's own
-            const groupsOfOtherProducts = await this.fastImporter.getOptionGroupIdsOfOtherProducts(
-                productId,
-                existingGroups.map(g => g.id),
-            );
 
             const optionsMap: { [optionName: string]: ID } = {};
             for (const [optionGroup, optionGroupIndex] of product.optionGroups.map(
@@ -321,13 +338,8 @@ export class Importer {
                         `${productMainTranslation.name}-${optionGroupMainTranslation.name}`,
                         '-',
                     );
-                    // Matched by its code, or by its name when the Product was renamed. Only a group
-                    // which no other Product uses: the options of a shared group are not this Product's
-                    const existingGroup = existingGroups.find(
-                        g =>
-                            !groupsOfOtherProducts.has(String(g.id)) &&
-                            (g.code === code ||
-                                g.translations.some(t => t.name === optionGroupMainTranslation.name)),
+                    const existingGroup = existingGroups.find(g =>
+                        idsAreEqual(g.id, groupMatches[optionGroupIndex]),
                     );
                     const groupId =
                         existingGroup?.id ??
@@ -356,26 +368,7 @@ export class Importer {
                     variant.translations,
                     ctx.languageCode,
                 );
-                const createVariantAssets = await this.assetImporter.getAssets(variant.assetPaths, ctx);
-                const variantAssets = createVariantAssets.assets;
-                if (createVariantAssets.errors.length) {
-                    errors = errors.concat(createVariantAssets.errors);
-                }
-                let facetValueIds: ID[] = [];
-                if (0 < variant.facets.length) {
-                    facetValueIds = await this.getFacetValueIds(ctx, variant.facets, languageCode);
-                }
                 const existingVariant = variant.sku ? variantMatches.get(variant.sku) : undefined;
-                const variantCustomFieldValues = (fields: { [name: string]: string }) =>
-                    this.processRowCustomFields(
-                        fields,
-                        this.configService.customFields.ProductVariant,
-                        !!existingVariant,
-                    );
-                const variantCustomFields = variantCustomFieldValues(variantMainTranslation.customFields);
-                const optionIds = variantMainTranslation.optionValues.map(
-                    (v, index) => optionsMap[`${index}_${v}`],
-                );
                 const variantError = this.getVariantRowError(
                     variant,
                     productMainTranslation.name,
@@ -387,6 +380,25 @@ export class Importer {
                     errors.push(variantError);
                     continue;
                 }
+                const createVariantAssets = await this.assetImporter.getAssets(variant.assetPaths, ctx);
+                const variantAssets = createVariantAssets.assets;
+                if (createVariantAssets.errors.length) {
+                    errors = errors.concat(createVariantAssets.errors);
+                }
+                let facetValueIds: ID[] = [];
+                if (0 < variant.facets.length) {
+                    facetValueIds = await this.getFacetValueIds(ctx, variant.facets, languageCode);
+                }
+                const variantCustomFieldValues = (fields: { [name: string]: string }) =>
+                    this.processRowCustomFields(
+                        fields,
+                        this.configService.customFields.ProductVariant,
+                        !!existingVariant,
+                    );
+                const variantCustomFields = variantCustomFieldValues(variantMainTranslation.customFields);
+                const optionIds = variantMainTranslation.optionValues.map(
+                    (v, index) => optionsMap[`${index}_${v}`],
+                );
                 const variantInput = {
                     facetValueIds: existingVariant && !variant.facets.length ? undefined : facetValueIds,
                     featuredAssetId: variantAssets.length ? variantAssets[0].id : undefined,
@@ -406,7 +418,7 @@ export class Importer {
                         );
                         if (!productTranslation) {
                             throw new InternalServerError(
-                                `No translation '${translation.languageCode}' for product with slug '${productMainTranslation.slug}'`,
+                                `No translation '${translation.languageCode}' for product "${productMainTranslation.name}"`,
                             );
                         }
                         return {
@@ -523,12 +535,12 @@ export class Importer {
     private async findExistingVariants(
         variants: ParsedProductVariant[],
         createdVariantIds: Set<string>,
-    ): Promise<Map<string, { id: ID; sku: string; productId: ID }>> {
+    ): Promise<Map<string, ProductVariantSkuMatch>> {
         const skus = unique(variants.map(v => v.sku).filter(sku => !!sku));
-        const notCreated = (found: Array<{ id: ID; sku: string; productId: ID }>) =>
+        const notCreated = (found: ProductVariantSkuMatch[]) =>
             found.filter(v => !createdVariantIds.has(String(v.id)));
         const rows = notCreated(await this.fastImporter.findProductVariantsBySku(skus));
-        const matches = new Map<string, { id: ID; sku: string; productId: ID }>();
+        const matches = new Map<string, ProductVariantSkuMatch>();
         const inexact = rows.some(row => !skus.includes(row.sku));
         for (const sku of skus) {
             const match =
@@ -541,6 +553,82 @@ export class Importer {
             }
         }
         return matches;
+    }
+
+    /**
+     * For each option group of the row, the id of the existing group it updates, or undefined for a
+     * group to create. A shared group (with a code) is matched by its code. A product-specific
+     * group is matched among the Product's own groups by its derived code, or by its name when the
+     * Product was renamed, and never to a group which other Products also use. An update must match
+     * every group of the Product, and add none: otherwise the Product would have more groups than
+     * its variants have options, so the row is reported instead.
+     */
+    private async matchOptionGroups(
+        ctx: RequestContext,
+        product: ParsedProduct,
+        existingProductId: ID | undefined,
+        existingGroups: ProductOptionGroup[],
+        sharedGroupMap: SharedOptionGroupMap,
+    ): Promise<Array<ID | undefined> | string> {
+        const productName = this.getTranslationByCodeOrFirst(product.translations, ctx.languageCode).name;
+        const groupsOfOtherProducts =
+            existingProductId != null
+                ? await this.getOptionGroupIdsOfOtherProducts(
+                      ctx,
+                      existingProductId,
+                      existingGroups.map(g => g.id),
+                  )
+                : new Set<string>();
+        const matches = product.optionGroups.map(optionGroup => {
+            const shared = optionGroup.code ? sharedGroupMap.get(optionGroup.code) : undefined;
+            if (shared) {
+                return existingProductId == null ||
+                    existingGroups.some(g => idsAreEqual(g.id, shared.groupId))
+                    ? shared.groupId
+                    : undefined;
+            }
+            const name = this.getTranslationByCodeOrFirst(optionGroup.translations, ctx.languageCode).name;
+            const code = normalizeString(`${productName}-${name}`, '-');
+            return existingGroups.find(
+                g =>
+                    !groupsOfOtherProducts.has(String(g.id)) &&
+                    (g.code === code || g.translations.some(t => t.name === name)),
+            )?.id;
+        });
+        if (existingProductId == null) {
+            return matches;
+        }
+        const matched = unique(matches.filter(id => id != null).map(String));
+        if (matched.length !== matches.length || matched.length !== existingGroups.length) {
+            return (
+                `The option groups of product "${productName}" do not match those of the existing Product, so ` +
+                "the row is not imported. Change the Product's options in the Admin."
+            );
+        }
+        return matches;
+    }
+
+    /**
+     * The ids of those of the given ProductOptionGroups which a Product other than the given one also
+     * uses, such as a shared group.
+     */
+    private async getOptionGroupIdsOfOtherProducts(
+        ctx: RequestContext,
+        productId: ID,
+        groupIds: ID[],
+    ): Promise<Set<string>> {
+        if (!groupIds.length) {
+            return new Set();
+        }
+        const found: Array<{ groupId: ID }> = await this.connection
+            .getRepository(ctx, Product)
+            .createQueryBuilder('product')
+            .innerJoin('product.optionGroups', 'optionGroup')
+            .select('optionGroup.id', 'groupId')
+            .where('optionGroup.id IN (:...groupIds)', { groupIds })
+            .andWhere('product.id != :productId', { productId })
+            .getRawMany();
+        return new Set(found.map(row => String(row.groupId)));
     }
 
     /**
@@ -596,7 +684,7 @@ export class Importer {
         variant: ParsedProductVariant,
         productName: string,
         isUpdate: boolean,
-        existingVariant: { id: ID; productId: ID } | undefined,
+        existingVariant: ProductVariantSkuMatch | undefined,
         updatedVariantIds: Set<string>,
     ): string | undefined {
         if (!variant.sku && isUpdate) {
@@ -746,8 +834,8 @@ export class Importer {
     private async buildSharedOptionGroupMap(
         ctx: RequestContext,
         rows: ParsedProductWithVariants[],
-    ): Promise<Map<string, { groupId: ID; optionIds: Map<string, ID> }>> {
-        const sharedGroupMap = new Map<string, { groupId: ID; optionIds: Map<string, ID> }>();
+    ): Promise<SharedOptionGroupMap> {
+        const sharedGroupMap: SharedOptionGroupMap = new Map();
 
         // Collect the first occurrence of each explicit-code option group
         const codeEntries = new Map<string, ParsedOptionGroup>();

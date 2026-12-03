@@ -70,6 +70,15 @@ import { StockMovementService } from '../../../service/services/stock-movement.s
  *
  * @docsCategory import-export
  */
+/**
+ * @description
+ * A ProductVariant which {@link FastImporterService} `findProductVariantsBySku()` found.
+ *
+ * @docsCategory import-export
+ * @since 4.0.0
+ */
+export type ProductVariantSkuMatch = { id: ID; sku: string; productId: ID };
+
 @Injectable()
 export class FastImporterService {
     private defaultChannel: Channel;
@@ -93,10 +102,11 @@ export class FastImporterService {
      * This should be called prior to any of the import methods, as it establishes the
      * default Channel as well as the context in which the new entities will be created.
      *
-     * Without an argument, or with the default Channel, the import is a shared import in a global
-     * context. With another Channel, or a RequestContext which is not global, the import is for
-     * that Channel's Store. See the description of this service. Since v4.0, it accepts a
-     * RequestContext, and an import without a Channel writes global data only.
+     * Without an argument, the import runs in the default Channel, in a global context: a shared
+     * import. A global RequestContext, or the default Channel, also gives a shared import. Another
+     * Channel, or a RequestContext which is not global, gives an import for that Channel's Store.
+     * See the description of this service. Since v4.0, it accepts a RequestContext, and an import
+     * without a Channel writes global data only.
      */
     async initialize(channelOrCtx?: Channel | RequestContext) {
         if (channelOrCtx instanceof RequestContext) {
@@ -104,7 +114,7 @@ export class FastImporterService {
         } else {
             this.importCtx = await this.requestContextService.create({
                 apiType: 'admin',
-                channelOrToken: channelOrCtx,
+                channelOrToken: channelOrCtx ?? (await this.channelService.getDefaultChannel()),
                 isGlobal: channelOrCtx ? undefined : true,
             });
         }
@@ -265,29 +275,6 @@ export class FastImporterService {
 
     /**
      * @description
-     * Returns the ids of those of the given ProductOptionGroups which a Product other than the given
-     * one also uses, so that an import does not add options to a group another Product shares.
-     *
-     * @since 4.0.0
-     */
-    async getOptionGroupIdsOfOtherProducts(productId: ID, groupIds: ID[]): Promise<Set<string>> {
-        this.ensureInitialized();
-        if (!groupIds.length) {
-            return new Set();
-        }
-        const rows: Array<{ groupId: ID }> = await this.connection
-            .getRepository(this.importCtx, Product)
-            .createQueryBuilder('product')
-            .innerJoin('product.optionGroups', 'optionGroup')
-            .select('optionGroup.id', 'groupId')
-            .where('optionGroup.id IN (:...groupIds)', { groupIds })
-            .andWhere('product.id != :productId', { productId })
-            .getRawMany();
-        return new Set(rows.map(row => String(row.groupId)));
-    }
-
-    /**
-     * @description
      * Returns the ProductOptionGroup with the given code and the owner of the import (global in a
      * shared import, the Store otherwise), with its options and the translations of both. With
      * several, the oldest.
@@ -319,7 +306,7 @@ export class FastImporterService {
      *
      * @since 4.0.0
      */
-    async findProductVariantsBySku(skus: string[]): Promise<Array<{ id: ID; sku: string; productId: ID }>> {
+    async findProductVariantsBySku(skus: string[]): Promise<ProductVariantSkuMatch[]> {
         this.ensureInitialized();
         const wanted = unique(skus.filter(sku => !!sku));
         if (!wanted.length) {

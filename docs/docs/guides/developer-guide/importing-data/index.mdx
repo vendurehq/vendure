@@ -91,18 +91,23 @@ Use of language codes has to be consistent throughout the file. You don't have t
 
 ### Reimporting
 
-An import upserts. A row whose `sku` matches an existing product variant updates that variant and its product in place, rather than creating new ones: their names, descriptions, slugs, facets, custom fields, price, tax category and stock are set from the file, and their option groups and options are reused. A new option value is added to the product's own option group, matched by its code (or by its name, when the product was renamed); a group which other products also use, such as a shared option group, is never matched that way, so a plain `size` group in the file gets a group of its own rather than adding to a shared `size` group. The match is among the variants with the same owner as the import: global products for a shared import, the Store's own products for an import in a Store. If an earlier import created several variants with one SKU, the oldest is updated. Variants which the file does not mention are left as they are.
+An import upserts. A row whose `sku` matches an existing product variant updates that variant and its product in place, rather than creating new ones. Their names, descriptions, slugs, facets, custom fields, price, tax category and stock are set from the file. Variants which the file does not mention are left as they are.
 
-* **What the row doesn't supply is left unchanged.** On an update, an absent column or a blank cell leaves the value as it is, as an Admin API `update` input does. That covers `description`, `facets`, `price`, `taxCategory`, `stockOnHand`, `trackInventory`, `variantFacets`, `assets`, `variantAssets` and custom field columns, list custom fields included. A new variant gets a price and stock of 0, `trackInventory` `INHERIT` and the first tax category. A blank `slug` is left unchanged too; a new product gets one generated from its name.
+The match is among the variants with the same owner as the import: global products for a shared import, the Store's own products for an import in a Store. If an earlier import created several variants with one SKU, the oldest is updated.
+
+* **What the row doesn't supply is left unchanged.** On an update, an absent column or a blank cell leaves the value as it is, as an Admin API `update` input does. That covers `slug`, `description`, `facets`, `price`, `taxCategory`, `stockOnHand`, `trackInventory`, `variantFacets`, `assets`, `variantAssets` and the custom field columns, list custom fields included. A new product gets a slug generated from its name. A new variant gets a price and stock of 0, `trackInventory` `INHERIT` and the first tax category.
+* **Option groups are reused, and not changed.** A shared option group (`name:code`) is matched by its code. A product-specific group is matched among the product's own groups by its code, or by its name when the product was renamed. It is never matched to a group which other products also use, such as a shared option group. A new option value is added to the matched group. A reimport does not add or remove option groups: change a product's option groups in the Admin.
 * **SKUs are compared as the database compares them.** On MySQL and MariaDB with their default collations that ignores case, so `abc-1` updates the variant `ABC-1`.
-* **Only `price` is written.** It is the price in the default Channel's currency. A Store's own prices are not touched.
-* **Rows which cannot be matched are reported**, and the rest of the file is imported:
-  * a variant row without a SKU, under a product which another row's SKU matched: it can't be matched to one of the product's variants. Give it a SKU. Products whose variants have no SKUs at all are created anew on every import.
-  * a product row whose SKUs match the variants of more than one product: the whole row is skipped, since it is not clear which product to update;
+* **Only `price` is written.** A shared import writes the price in the default Channel's currency, and leaves every Store's own prices as they are. An import in a Store also writes the price in that Store.
+* **Rows which cannot be matched are reported**, and the rest of the file is imported. A reported row writes nothing. These rows are reported:
+  * a variant row without a SKU, under a product which another row's SKU matched. It can't be matched to one of the product's variants, so give it a SKU. Products whose variants have no SKUs at all are created anew on every import.
+  * a product row whose SKUs match the variants of more than one product. It is not clear which product to update, so the whole row is skipped.
+  * a product row whose option groups don't match the existing product's groups, for example a group the product does not have. The whole row is skipped. Change the product's options in the Admin.
   * a product row, or a variant, whose SKUs an earlier row of the same file already updated.
 * **The `imported` count** of the result counts the product rows the import created or updated. The rows it skipped are not counted.
 * **Imports run one at a time.** The `Importer` queues an import which starts while another one runs, as they share the `FastImporterService`.
-* **Rebuild the search index after a reimport.** The import publishes no events, so the search index keeps the old names and prices until it is rebuilt, for example with the `reindex` mutation. The CSV has no `id` column. A custom importer which knows the ids can update by id with the `updateProduct()` and `updateProductVariant()` methods of the [FastImporterService](/reference/typescript-api/import-export/fast-importer-service/).
+* **Rebuild the search index after a reimport.** The import publishes no events, so the search index keeps the old names and prices until it is rebuilt, for example with the `reindex` mutation.
+* **There is no `id` column.** A custom importer which knows the ids can update by id with the `updateProduct()` and `updateProductVariant()` methods of the [FastImporterService](/reference/typescript-api/import-export/fast-importer-service/).
 
 ### Shared imports and Stores
 

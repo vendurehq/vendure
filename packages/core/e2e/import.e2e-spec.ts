@@ -5,6 +5,7 @@ import { CurrencyCode, LanguageCode, StoreGlobalCatalog } from '@vendure/common/
 import { ID, Type } from '@vendure/common/lib/shared-types';
 import {
     DefaultAssetImportStrategy,
+    FacetValue,
     Listing,
     ListingStatus,
     Product,
@@ -869,7 +870,7 @@ describe('Import resolver', () => {
             ).toBe(1);
         });
 
-        it('a product-specific group of a reimport does not add options to a group other Products share', async () => {
+        it('a reimport whose option groups differ from the Product\'s is reported, and writes nothing', async () => {
             expect((await importCsv('product-import-shared-size.csv')).errors).toEqual([]);
             const [jumperS] = await variantsBySku('JUMPER-S');
             const [scarfS] = await variantsBySku('SCARF-S');
@@ -891,21 +892,27 @@ describe('Import resolver', () => {
             expect(sharedGroup.code).toBe('size');
             expect((await groupsOf(jumperS.productId)).map(g => g.id)).toEqual([sharedGroup.id]);
 
-            // The second file names the group "size" without a code: a product-specific group
+            // The second file names the group "size" without a code: a product-specific group, which
+            // the Product does not have
             const result = await importCsv('product-import-shared-size-2.csv');
-            expect(result.errors).toEqual([]);
-            expect(result.imported).toBe(1);
+            expect(result.errors).toEqual([
+                'The option groups of product "Wool Jumper" do not match those of the existing Product, so ' +
+                    "the row is not imported. Change the Product's options in the Admin.",
+            ]);
+            expect(result.imported).toBe(0);
 
             expect(await groupsOf(scarfS.productId)).toEqual([sharedGroup]);
-            const jumperGroups = await groupsOf(jumperS.productId);
-            expect(jumperGroups.length).toBe(2);
-            const ownGroup = jumperGroups.find(g => g.id !== sharedGroup.id);
-            expect(ownGroup?.code).toBe('wool-jumper-size');
-            expect(ownGroup?.options).toEqual(['S', 'XL']);
+            expect(await groupsOf(jumperS.productId)).toEqual([sharedGroup]);
+            expect(await variantsBySku('JUMPER-XL')).toEqual([]);
+            // The skipped row creates no Facets or FacetValues
+            expect(await repository(FacetValue).countBy({ code: In(['cashmere', 'merino']) })).toBe(0);
         });
 
         it('a blank list custom field cell leaves the value unchanged', async () => {
-            // Imported by the files of the test above: the second leaves the cell blank
+            // The Product was imported by the test above, with keywords
+            const result = await importCsv('product-import-shared-size-3.csv');
+            expect(result.errors).toEqual([]);
+            expect(result.imported).toBe(1);
             const [jumperS] = await variantsBySku('JUMPER-S');
             const { product } = await adminClient.query(
                 gql`
