@@ -32,10 +32,12 @@ import { ProductOption } from '../../entity/product-option/product-option.entity
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { ProductTranslation } from '../../entity/product/product-translation.entity';
 import { Product } from '../../entity/product/product.entity';
+import { Store } from '../../entity/store/store.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { ProductEvent } from '../../event-bus/events/product-event';
 import { ProductOptionGroupChangeEvent } from '../../event-bus/events/product-option-group-change-event';
 import { ProductStoreEvent } from '../../event-bus/events/product-store-event';
+import { StoreListingChange } from '../../event-bus/events/store-listing-change';
 import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
 import { ChannelEnabledChecker } from '../helpers/channel-enabled-checker/channel-enabled-checker';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
@@ -382,7 +384,7 @@ export class ProductService {
             input.channelId,
         );
         const store = await this.channelAssignmentService.getStoreOfChannel(ctx, input.channelId);
-        const listedBefore = await this.channelAssignmentService.getIdsListedInStore(
+        const listingChanges = await this.channelAssignmentService.trackStoreListing(
             ctx,
             Product,
             productIds,
@@ -429,23 +431,7 @@ export class ProductService {
                 this.channelService.assignToChannels(ctx, ProductOption, id, [input.channelId]),
             ),
         ]);
-        const products = await this.connection
-            .getRepository(ctx, Product)
-            .find({ where: { id: In(productIds) } });
-        const listedAfter = await this.channelAssignmentService.getIdsListedInStore(
-            ctx,
-            Product,
-            productIds,
-            store.id,
-        );
-        for (const product of products) {
-            await this.eventBus.publish(
-                new ProductStoreEvent(ctx, product, store, {
-                    before: listedBefore.has(String(product.id)),
-                    after: listedAfter.has(String(product.id)),
-                }),
-            );
-        }
+        await this.publishProductStoreEvents(ctx, store, productIds, await listingChanges());
         return this.findByIds(
             ctx,
             productsWithVariants.map(p => p.id),
@@ -483,7 +469,7 @@ export class ProductService {
         // the Product from the Store too.
         const productIds = unique(productsWithVariants.map(p => p.id));
         const store = await this.channelAssignmentService.getStoreOfChannel(ctx, input.channelId);
-        const listedBefore = await this.channelAssignmentService.getIdsListedInStore(
+        const listingChanges = await this.channelAssignmentService.trackStoreListing(
             ctx,
             Product,
             productIds,
@@ -530,27 +516,25 @@ export class ProductService {
         await Promise.all(
             productIds.map(id => this.channelService.removeFromChannels(ctx, Product, id, [input.channelId])),
         );
-        const products = await this.connection
-            .getRepository(ctx, Product)
-            .find({ where: { id: In(productIds) } });
-        const listedAfter = await this.channelAssignmentService.getIdsListedInStore(
-            ctx,
-            Product,
-            productIds,
-            store.id,
-        );
-        for (const product of products) {
-            await this.eventBus.publish(
-                new ProductStoreEvent(ctx, product, store, {
-                    before: listedBefore.has(String(product.id)),
-                    after: listedAfter.has(String(product.id)),
-                }),
-            );
-        }
+        await this.publishProductStoreEvents(ctx, store, productIds, await listingChanges());
         return this.findByIds(
             ctx,
             productsWithVariants.map(p => p.id),
         );
+    }
+
+    private async publishProductStoreEvents(
+        ctx: RequestContext,
+        store: Store,
+        productIds: ID[],
+        changeOf: (productId: ID) => StoreListingChange,
+    ) {
+        const products = await this.connection
+            .getRepository(ctx, Product)
+            .find({ where: { id: In(productIds) } });
+        for (const product of products) {
+            await this.eventBus.publish(new ProductStoreEvent(ctx, product, store, changeOf(product.id)));
+        }
     }
 
     async addOptionGroupToProduct(

@@ -1401,7 +1401,7 @@ export class CollectionService implements OnModuleInit {
         );
 
         const store = await this.channelAssignmentService.getStoreOfChannel(ctx, input.channelId);
-        const listedBefore = await this.channelAssignmentService.getIdsListedInStore(
+        const listingChanges = await this.channelAssignmentService.trackStoreListing(
             ctx,
             Collection,
             collectionsToAssign.map(c => c.id),
@@ -1420,22 +1420,14 @@ export class CollectionService implements OnModuleInit {
         await this.triggerApplyFiltersJob(ctx, {
             collectionIds: collectionsToAssign.map(collection => collection.id),
         });
-        const listedAfter = await this.channelAssignmentService.getIdsListedInStore(
-            ctx,
-            Collection,
-            collectionsToAssign.map(c => c.id),
-            store.id,
-        );
+        const changeOf = await listingChanges();
         // The variants do not change, so the filters job publishes no event. Search indexes
         // record collections per channel, so they need to hear about the new channel.
         for (const collection of collectionsToAssign) {
             const affectedVariantIds = await this.getCollectionProductVariantIds(collection, ctx);
             await this.eventBus.publish(new CollectionModificationEvent(ctx, collection, affectedVariantIds));
             await this.eventBus.publish(
-                new CollectionStoreEvent(ctx, collection, store, {
-                    before: listedBefore.has(String(collection.id)),
-                    after: listedAfter.has(String(collection.id)),
-                }),
+                new CollectionStoreEvent(ctx, collection, store, changeOf(collection.id)),
             );
         }
 
@@ -1479,7 +1471,7 @@ export class CollectionService implements OnModuleInit {
         );
 
         const store = await this.channelAssignmentService.getStoreOfChannel(ctx, input.channelId);
-        const listedBefore = await this.channelAssignmentService.getIdsListedInStore(
+        const listingChanges = await this.channelAssignmentService.trackStoreListing(
             ctx,
             Collection,
             collectionsToRemove.map(c => c.id),
@@ -1496,18 +1488,10 @@ export class CollectionService implements OnModuleInit {
                 );
             }),
         );
-        const listedAfter = await this.channelAssignmentService.getIdsListedInStore(
-            ctx,
-            Collection,
-            collectionsToRemove.map(c => c.id),
-            store.id,
-        );
+        const changeOf = await listingChanges();
         for (const collection of collectionsToRemove) {
             await this.eventBus.publish(
-                new CollectionStoreEvent(ctx, collection, store, {
-                    before: listedBefore.has(String(collection.id)),
-                    after: listedAfter.has(String(collection.id)),
-                }),
+                new CollectionStoreEvent(ctx, collection, store, changeOf(collection.id)),
             );
         }
 
