@@ -363,8 +363,8 @@ const storeFields = await product.getChannelCustomFields(ctx, {
 });
 ```
 
-It returns `undefined` if the entity has no row in the Store. Calls without `relations` made in the same tick are
-batched into one query.
+It returns `undefined` if the entity is not in the Store, and the `defaultValue`s for an entity which is in the Store
+without a row there. Calls made in the same tick without `relations` are batched into one query.
 
 Code which does not run in a request for one Store, such as a search plugin which indexes each Store separately,
 should read the values of the Store it is indexing: either by loading the entities with a `RequestContext` for

@@ -195,7 +195,27 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
             }
         }
         const entityId = typeof entityOrId === 'object' ? entityOrId.id : entityOrId;
-        const batch = this.getBatch(ctx, entityType, channelId);
+        return this.loadBatched(
+            ctx,
+            `ChannelAssignmentService.${entityType.name}`,
+            channelId,
+            entityId,
+            ids => this.getAssignments<T>(ctx, entityType, ids, channelId),
+        );
+    }
+
+    /**
+     * Loads the value of one entity id with `load`, batching the calls made in the same tick for
+     * the same `cacheKey` and Store (or Channel) into one call.
+     */
+    private loadBatched<V>(
+        ctx: RequestContext,
+        cacheKey: string,
+        scopeId: ID,
+        entityId: ID,
+        load: (ids: string[]) => Promise<Map<string, V>>,
+    ): Promise<V | undefined> {
+        const batch = this.getBatch(ctx, cacheKey, scopeId);
         const key = String(entityId);
         let promise = batch.pending.get(key);
         if (!promise) {
@@ -203,10 +223,10 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
             batch.pending.set(key, promise);
             if (!batch.scheduled) {
                 batch.scheduled = true;
-                process.nextTick(() => this.flush(ctx, entityType, channelId, batch));
+                process.nextTick(() => this.flush(batch, load));
             }
         }
-        return promise as Promise<T | undefined>;
+        return promise as Promise<V | undefined>;
     }
 
     /**
@@ -910,13 +930,13 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         }
         if (!row) {
             // A member of the Store without a row reads the values its first row will start with
-            const withoutRow = await this.getValuesOfMembersWithoutRow(
+            return this.loadBatched(
                 ctx,
-                entityType,
-                [entityId],
+                `ChannelAssignmentService.withoutRow.${entityType.name}`,
                 channelId,
+                entityId,
+                ids => this.getValuesOfMembersWithoutRow(ctx, entityType, ids, channelId),
             );
-            return withoutRow.get(String(entityId));
         }
         // A copy, so that changing it does not change a row loaded with a list
         return { ...row.customFields };
@@ -1001,10 +1021,8 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
                     : await this.getValuesOfMembersWithoutRow(ctx, type, withoutRow, scopeId);
             for (const [id, entities] of byId) {
                 const row = rows.get(id);
+                const values = row?.customFields ?? defaults.get(id);
                 for (const entity of entities) {
-                    // Each entity gets its own copy of the defaults, so that changing a list or
-                    // struct value changes neither another entity nor the config
-                    const values = row?.customFields ?? structuredClone(defaults.get(id));
                     if (row) {
                         // So that getChannelCustomFields() and the GraphQL resolver reuse it
                         entity[LOADED_CHANNEL_ASSIGNMENT_PROPERTY] = row;
@@ -1089,7 +1107,9 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         const implicit = await this.getStoreIdsWithImplicitMembership(ctx, type, entityIds, [scopeId]);
         for (const [id, storeIds] of implicit) {
             if (storeIds.length) {
-                result.set(id, { ...values });
+                // Each entity gets its own copy, so that changing a list or struct value changes
+                // neither another entity nor the config
+                result.set(id, structuredClone(values));
             }
         }
         return result;
@@ -1155,39 +1175,11 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
                 e != null && typeof e === 'object' && e.id != null,
         );
         for (const entity of entities) {
-            const type = (entity instanceof VendureEntity ? entity.constructor : entityType) as AnyEntity;
-            const fields = fieldsByType.get(type);
-            const customFields: Record<string, any> | undefined = (entity as any).customFields;
-            if (!fields || !customFields) {
+            const changes = this.getChangedStoreScopedValues(entity, entityType);
+            if (!changes) {
                 continue;
             }
-            const loaded = this.loadedChannelValues.get(customFields) ?? {};
-            const has = (name: string) => Object.prototype.hasOwnProperty.call(customFields, name);
-            const changed = (name: string) =>
-                has(name) && JSON.stringify(customFields[name] ?? null) !== (loaded[name] ?? 'null');
-            const values: Record<string, unknown> = {};
-            for (const name of fields.singleRelations) {
-                if (has(name) && customFields[name] !== undefined) {
-                    values[name] = customFields[name];
-                } else if (changed(`${name}Id`)) {
-                    const id = customFields[`${name}Id`];
-                    values[name] = id == null ? null : { id };
-                }
-            }
-            for (const name of fields.listRelations) {
-                if (has(name) && Array.isArray(customFields[name])) {
-                    values[name] = customFields[name];
-                }
-            }
-            for (const name of fields.columns) {
-                const isRelationId = fields.singleRelations.some(relation => `${relation}Id` === name);
-                if (!isRelationId && changed(name)) {
-                    values[name] = customFields[name];
-                }
-            }
-            if (!Object.keys(values).length) {
-                continue;
-            }
+            const { type, fields, customFields, loaded, values } = changes;
             const meta = this.getMetadataOrThrow(type);
             // A context without a Store (or Channel) has no row to write to: an error, not a lost value
             const channelId = requireAssignmentScopeId(ctx, meta.scopeIdProperty, type.name);
@@ -1203,7 +1195,9 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
                 (entity as any)[LOADED_CHANNEL_ASSIGNMENT_PROPERTY] = row;
             }
             const written: Record<string, string> = { ...loaded };
-            for (const name of fields.columns.filter(has)) {
+            for (const name of fields.columns.filter(n =>
+                Object.prototype.hasOwnProperty.call(customFields, n),
+            )) {
                 written[name] = JSON.stringify(customFields[name] ?? null);
             }
             for (const name of fields.singleRelations.filter(relation => relation in values)) {
@@ -1211,6 +1205,68 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
             }
             this.loadedChannelValues.set(customFields, written);
         }
+    }
+
+    /**
+     * @internal
+     * Throws, before anything is saved, if a Store-scoped custom field value changed on the
+     * entities to save (see {@link ChannelAssignmentService.persistChannelCustomFields}) and the
+     * context has no Store to write it to. The TransactionalConnection calls this before `save()`,
+     * so that a save without a Store writes neither the entity nor its values.
+     */
+    assertChannelCustomFieldsWritable(ctx: RequestContext, input: unknown, entityType?: AnyEntity): void {
+        if (ctx.channelId == null || input == null || !this.getStoreScopedFieldsByType().size) {
+            return;
+        }
+        for (const entity of Array.isArray(input) ? input : [input]) {
+            const changes =
+                entity != null && typeof entity === 'object'
+                    ? this.getChangedStoreScopedValues(entity, entityType)
+                    : undefined;
+            if (changes) {
+                const meta = this.getMetadataOrThrow(changes.type);
+                requireAssignmentScopeId(ctx, meta.scopeIdProperty, changes.type.name);
+            }
+        }
+    }
+
+    /**
+     * The Store-scoped custom field values which code has changed on the entity's `customFields`
+     * since it was loaded, keyed by field name, with single relations as the related entity (or
+     * `{ id }`, or `null`). `undefined` if there are none.
+     */
+    private getChangedStoreScopedValues(entity: object, entityType: AnyEntity | undefined) {
+        const type = (entity instanceof VendureEntity ? entity.constructor : entityType) as AnyEntity;
+        const fields = this.getStoreScopedFieldsByType().get(type);
+        const customFields: Record<string, any> | undefined = (entity as any).customFields;
+        if (!fields || !customFields) {
+            return undefined;
+        }
+        const loaded = this.loadedChannelValues.get(customFields) ?? {};
+        const has = (name: string) => Object.prototype.hasOwnProperty.call(customFields, name);
+        const changed = (name: string) =>
+            has(name) && JSON.stringify(customFields[name] ?? null) !== (loaded[name] ?? 'null');
+        const values: Record<string, unknown> = {};
+        for (const name of fields.singleRelations) {
+            if (has(name) && customFields[name] !== undefined) {
+                values[name] = customFields[name];
+            } else if (changed(`${name}Id`)) {
+                const id = customFields[`${name}Id`];
+                values[name] = id == null ? null : { id };
+            }
+        }
+        for (const name of fields.listRelations) {
+            if (has(name) && Array.isArray(customFields[name])) {
+                values[name] = customFields[name];
+            }
+        }
+        for (const name of fields.columns) {
+            const isRelationId = fields.singleRelations.some(relation => `${relation}Id` === name);
+            if (!isRelationId && changed(name)) {
+                values[name] = customFields[name];
+            }
+        }
+        return Object.keys(values).length ? { type, fields, customFields, loaded, values } : undefined;
     }
 
     /**
@@ -1384,12 +1440,8 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         return meta && idsAreEqual((loaded as any)[meta.scopeIdProperty], channelId) ? loaded : undefined;
     }
 
-    private getBatch(ctx: RequestContext, entityType: AnyEntity, channelId: ID): Batch {
-        const byChannel = this.requestContextCache.get(
-            ctx,
-            `ChannelAssignmentService.${entityType.name}`,
-            () => new Map(),
-        ) as Map<string, Batch>;
+    private getBatch(ctx: RequestContext, cacheKey: string, channelId: ID): Batch {
+        const byChannel = this.requestContextCache.get(ctx, cacheKey, () => new Map()) as Map<string, Batch>;
         let batch = byChannel.get(String(channelId));
         if (!batch) {
             batch = { pending: new Map(), queue: [], scheduled: false };
@@ -1398,7 +1450,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         return batch;
     }
 
-    private async flush(ctx: RequestContext, entityType: AnyEntity, channelId: ID, batch: Batch) {
+    private async flush(batch: Batch, load: (ids: string[]) => Promise<Map<string, unknown>>) {
         const queue = batch.queue;
         batch.queue = [];
         batch.scheduled = false;
@@ -1407,13 +1459,8 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
             batch.pending.delete(item.id);
         }
         try {
-            const rows = await this.getAssignments(
-                ctx,
-                entityType,
-                queue.map(q => q.id),
-                channelId,
-            );
-            queue.forEach(item => item.resolve(rows.get(item.id)));
+            const values = await load(queue.map(q => q.id));
+            queue.forEach(item => item.resolve(values.get(item.id)));
         } catch (e: any) {
             queue.forEach(item => item.reject(e));
         }
@@ -1475,7 +1522,7 @@ function ownDataValues(value: object): unknown[] {
 }
 
 interface Batch {
-    pending: Map<string, Promise<AnyAssignment | undefined>>;
+    pending: Map<string, Promise<unknown>>;
     queue: Array<{ id: string; resolve: (v: any) => void; reject: (e: any) => void }>;
     scheduled: boolean;
 }

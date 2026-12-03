@@ -52,6 +52,7 @@ interface ChannelCustomFieldsStore {
     ): Promise<Record<string, unknown> | undefined>;
     applyChannelCustomFields(ctx: RequestContext, result: unknown): Promise<void>;
     persistChannelCustomFields(ctx: RequestContext, result: unknown, entityType?: unknown): Promise<void>;
+    assertChannelCustomFieldsWritable(ctx: RequestContext, input: unknown, entityType?: unknown): void;
 }
 
 /**
@@ -130,4 +131,17 @@ export async function persistChannelCustomFields(
     if (store) {
         await store.persistChannelCustomFields(ctx, result, entityType);
     }
+}
+
+/**
+ * @internal
+ * Throws if a Store-scoped custom field value changed on the entities to save and `ctx` has no
+ * Store. Called by the TransactionalConnection before `save()`, so that nothing is written then.
+ */
+export function assertChannelCustomFieldsWritable(
+    ctx: RequestContext,
+    input: unknown,
+    entityType?: unknown,
+): void {
+    stores[stores.length - 1]?.assertChannelCustomFieldsWritable(ctx, input, entityType);
 }

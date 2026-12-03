@@ -1754,26 +1754,38 @@ describe('Store-scoped custom fields (#490)', () => {
 
         it('list filter and sort read the defaultValue of a member without a row', async () => {
             asChannel(CHANNEL_C_TOKEN);
-            await adminClient.query(
-                gql`
-                    mutation ($input: UpdateProductInput!) {
-                        updateProduct(input: $input) {
-                            id
+            // T_9 below the default, T_12 above it, T_13 an explicit null on its row; T_8 has no row
+            for (const [id, channelPriority] of [
+                ['T_9', 1],
+                ['T_12', 7],
+                ['T_13', null],
+            ] as const) {
+                await adminClient.query(
+                    gql`
+                        mutation ($input: UpdateProductInput!) {
+                            updateProduct(input: $input) {
+                                id
+                            }
                         }
-                    }
-                `,
-                { input: { id: 'T_9', customFields: { channelPriority: 1 } } },
-            );
-            const { products: withDefault } = await adminClient.query(ADMIN_PRODUCTS, {
-                options: { filter: { channelPriority: { eq: 5 } }, take: 100 },
-            });
-            const ids = withDefault.items.map((p: { id: string }) => p.id);
-            expect(ids).toContain('T_8');
-            expect(ids).not.toContain('T_9');
-            const { products: sorted } = await adminClient.query(ADMIN_PRODUCTS, {
-                options: { sort: { channelPriority: 'ASC' }, take: 3 },
-            });
-            expect(sorted.items[0].id).toBe('T_9');
+                    `,
+                    { input: { id, customFields: { channelPriority } } },
+                );
+            }
+            const idsOf = async (options: Record<string, unknown>) =>
+                (
+                    await adminClient.query(ADMIN_PRODUCTS, { options: { ...options, take: 100 } })
+                ).products.items.map((p: { id: string }) => p.id);
+            const withDefault = await idsOf({ filter: { channelPriority: { eq: 5 } } });
+            expect(withDefault).toContain('T_8');
+            expect(withDefault).not.toContain('T_9');
+            // An explicit null on an existing row is not the default
+            expect(withDefault).not.toContain('T_13');
+            const isNull = await idsOf({ filter: { channelPriority: { isNull: true } } });
+            expect(isNull).toContain('T_13');
+            expect(isNull).not.toContain('T_8');
+            const sorted = await idsOf({ sort: { channelPriority: 'ASC' } });
+            expect(sorted.indexOf('T_9')).toBeLessThan(sorted.indexOf('T_8'));
+            expect(sorted.indexOf('T_8')).toBeLessThan(sorted.indexOf('T_12'));
         });
 
         // With more than one Store, a global context without a Store header has no Store
@@ -1799,7 +1811,14 @@ describe('Store-scoped custom fields (#490)', () => {
                 .getManyAndCount();
             expect(items).toEqual([]);
             loaded!.customFields.channelNote = 'lost';
+            loaded!.customFields.globalNote = 'not saved either';
             await expect(repo.save(loaded!)).rejects.toThrow(message);
+            // The check runs before the save, so the entity's own columns are not written either
+            const raw = await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(Product)
+                .findOne({ where: { id: 5 } });
+            expect(raw!.customFields.globalNote).not.toBe('not saved either');
             await expect(
                 server.app
                     .get(CustomFieldRelationService)
@@ -1871,6 +1890,10 @@ describe('Store-scoped custom fields (#490)', () => {
                 expect((second.customFields as any).channelLabels).toEqual(['new']);
                 const reloaded = await repo.findOne({ where: { id: ids[0] } });
                 expect((reloaded!.customFields as any).channelLabels).toEqual(['new']);
+                // getChannelCustomFields() returns a copy too
+                const read = await first.getChannelCustomFields(ctxC);
+                (read as any).channelLabels.push('changed');
+                expect(((await second.getChannelCustomFields(ctxC)) as any).channelLabels).toEqual(['new']);
                 const config = server.app.get(ConfigService).customFields.Collection!;
                 expect(config.find(f => f.name === 'channelLabels')?.defaultValue).toEqual(['new']);
             },

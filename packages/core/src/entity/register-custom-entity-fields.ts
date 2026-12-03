@@ -241,8 +241,8 @@ export function registerCustomFieldsForEntity(
                         default: getDefault(customField, dbEngine, getTimestampColumnType(config)),
                         name,
                         nullable: nullable === false ? false : true,
-                        // A Store-scoped field is unique within each Channel, by an index which
-                        // also covers the Channel (see registerStoreScopedCustomFields)
+                        // A Store-scoped field is unique within each Store, by an index which also
+                        // covers the Store, or Channel (see registerStoreScopedCustomFields)
                         unique: !storeScoped && (customField.unique ?? false),
                     };
                     if ((customField.type === 'string' || customField.type === 'localeString') && !list) {

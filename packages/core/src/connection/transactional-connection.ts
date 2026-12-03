@@ -38,6 +38,7 @@ import {
 } from '../entity/channel-assignment/channel-assignment-registry';
 import {
     applyChannelCustomFields,
+    assertChannelCustomFieldsWritable,
     persistChannelCustomFields,
 } from '../entity/channel-assignment/channel-custom-fields';
 import { restrictToChannel } from '../service/helpers/channel-assignment/store-catalog-membership';
@@ -947,6 +948,8 @@ function wrapWithChannelCustomFields<Entity extends ObjectLiteral>(
             if (prop === 'save' && hasStoreScopedFields) {
                 // Writes the Store-scoped values changed on the saved entities to the ctx Store
                 return async (...args: any[]) => {
+                    // Before the save, so that a save without a Store writes nothing
+                    assertChannelCustomFieldsWritable(ctx, args[0], obj.metadata.target);
                     const result = await (obj as any).save(...args);
                     await persistChannelCustomFields(ctx, result, obj.metadata.target);
                     return result;

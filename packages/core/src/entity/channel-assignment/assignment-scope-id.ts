@@ -38,7 +38,8 @@ export function requireAssignmentScopeId(
         throw new InternalServerError(
             `The Store-scoped custom fields of ${entityName} are read and written for a Store, but the ` +
                 'RequestContext has no Channel (e.g. RequestContext.empty()). Use a RequestContext of a ' +
-                'Channel, or pass a channelId.',
+                'Channel, or pass the Store id (options.channelId of getChannelCustomFields(), the ' +
+                'scopeId of updateStoreScopedFields()).',
         );
     }
     return scopeId;

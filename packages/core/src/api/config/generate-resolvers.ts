@@ -239,8 +239,8 @@ function generateCustomFieldResolvers(
         // In order to resolve the relations in the CustomFields type, we need
         // access to the entity id. Therefore, we attach it to the resolved value
         // so that it is available to the `relationResolver` below.
-        // Store-scoped custom fields are stored on the entity's channel assignment row, so their
-        // values for the active Channel are merged in. Relation fields resolve via relationResolver.
+        // Store-scoped custom fields are stored on the entity's assignment row, so their values
+        // for the active Store are merged in. Relation fields resolve via relationResolver.
         // Including the `<name>Id` of single relations, which relationResolver resolves the relation of
         const storeScopedFieldNames = customFields
             .filter(isStoreScopedCustomField)
