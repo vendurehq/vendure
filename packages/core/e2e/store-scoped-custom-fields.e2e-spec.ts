@@ -1230,9 +1230,14 @@ describe('Store-scoped custom fields (#490)', () => {
         expect(customers.items[0].customFields.channelNickname).toBe('nick');
     });
 
-    it('saves the values of a Product created by the FastImporterService', async () => {
+    // A Store import writes the values for its Store. A shared import (in a global context) writes
+    // none: see import.e2e-spec.ts.
+    it('saves the values of a Product created by the FastImporterService in a Store import', async () => {
         const importer = server.app.get(FastImporterService);
-        await importer.initialize();
+        const ctxB = await server.app
+            .get(RequestContextService)
+            .create({ apiType: 'admin', channelOrToken: CHANNEL_B_TOKEN });
+        await importer.initialize(ctxB);
         const productId = await importer.createProduct({
             translations: [
                 { languageCode: LanguageCode.en, name: 'Imported', slug: 'imported', description: '' },
@@ -1244,7 +1249,7 @@ describe('Store-scoped custom fields (#490)', () => {
                 channelGallery: [{ id: 1 }, { id: 2 }],
             },
         } as any);
-        const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+        const ctx = ctxB;
         const values = await server.app
             .get(ChannelAssignmentService)
             .getCustomFieldValues(ctx, 'Product', productId, ['channelNote']);

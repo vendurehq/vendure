@@ -1,18 +1,23 @@
 import { Injectable } from '@nestjs/common';
 import { ImportInfo, LanguageCode } from '@vendure/common/lib/generated-types';
 import { normalizeString } from '@vendure/common/lib/normalize-string';
-import { ID } from '@vendure/common/lib/shared-types';
+import { ID, Type } from '@vendure/common/lib/shared-types';
 import { Observable } from 'rxjs';
 import { Stream } from 'stream';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { InternalServerError } from '../../../common/error/errors';
+import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
-import { CustomFieldConfig } from '../../../config/custom-field/custom-field-types';
+import {
+    CustomFieldConfig,
+    getChannelScopedCustomFields,
+} from '../../../config/custom-field/custom-field-types';
 import { getMoneyPrecision } from '../../../config/entity/money-strategy';
 import { Logger } from '../../../config/index';
 import { FacetValue } from '../../../entity/facet-value/facet-value.entity';
 import { Facet } from '../../../entity/facet/facet.entity';
+import { ProductOptionGroup } from '../../../entity/product-option-group/product-option-group.entity';
 import { TaxCategory } from '../../../entity/tax-category/tax-category.entity';
 import { RequestContextService } from '../../../service/helpers/request-context/request-context.service';
 import { ChannelService } from '../../../service/services/channel.service';
@@ -43,6 +48,14 @@ export type OnProgressFn = (progess: ImportProgress) => void;
  * Internally it is using the {@link ImportParser} to parse the CSV file, and then the
  * {@link FastImporterService} and the {@link AssetImporter} to actually create the resulting
  * entities in the Vendure database.
+ *
+ * An import upserts: a ProductVariant whose SKU matches an existing ProductVariant with the same
+ * owner (global in a global context, the Store otherwise) updates it, and its Product, in place.
+ * Other rows create new Products and ProductVariants. Rows without a SKU always create new ones.
+ *
+ * An import in a global context, which is the default, is a shared import: it writes only global
+ * data, and never a Store's rows, so a Store's pauses and channel-scoped custom field values
+ * survive it. See {@link FastImporterService}.
  *
  * @docsCategory import-export
  */
@@ -187,8 +200,10 @@ export class Importer {
             );
         }
         const priceFactor = 10 ** getMoneyPrecision(this.configService.entityOptions.moneyStrategy);
-        // TODO(v4-channels P1-8): the fast importer takes the import Channel to assign entities to; shared imports will write global data only.
-        await this.fastImporter.initialize(ctx.channel);
+        await this.fastImporter.initialize(ctx);
+        errors = errors.concat(this.getSkippedStoreValueErrors(rows));
+        // The ProductVariants this import creates: a later row with the same SKU does not update them
+        const createdVariantIds = new Set<string>();
 
         // Build a map of shared option groups (only groups with an explicit code are shared)
         const sharedGroupMap = await this.buildSharedOptionGroupMap(ctx, rows);
@@ -207,9 +222,12 @@ export class Importer {
                 product.translations[0].customFields,
                 this.configService.customFields.Product,
             );
-            const createdProductId = await this.fastImporter.createProduct({
+            const existingVariants = (
+                await this.fastImporter.findProductVariantsBySku(variants.map(v => v.sku))
+            ).filter(v => !createdVariantIds.has(String(v.id)));
+            const existingProductId = existingVariants[0]?.productId;
+            const productInput = {
                 featuredAssetId: productAssets.length ? productAssets[0].id : undefined,
-                assetIds: productAssets.map(a => a.id),
                 facetValueIds: await this.getFacetValueIds(ctx, product.facets, ctx.languageCode),
                 translations: product.translations.map(translation => {
                     return {
@@ -224,7 +242,21 @@ export class Importer {
                     };
                 }),
                 customFields,
-            });
+            };
+            const productId =
+                existingProductId != null
+                    ? await this.fastImporter.updateProduct({
+                          ...productInput,
+                          id: existingProductId,
+                          // Assets are replaced only by a row which names some
+                          assetIds: productAssets.length ? productAssets.map(a => a.id) : undefined,
+                      })
+                    : await this.fastImporter.createProduct({
+                          ...productInput,
+                          assetIds: productAssets.map(a => a.id),
+                      });
+            const existingGroups =
+                existingProductId != null ? await this.fastImporter.getProductOptionGroups(productId) : [];
 
             const optionsMap: { [optionName: string]: ID } = {};
             for (const [optionGroup, optionGroupIndex] of product.optionGroups.map(
@@ -237,7 +269,9 @@ export class Importer {
                 const shared = optionGroup.code ? sharedGroupMap.get(optionGroup.code) : undefined;
                 if (shared) {
                     // Use the pre-created shared option group
-                    await this.fastImporter.addOptionGroupToProduct(createdProductId, shared.groupId);
+                    if (!existingGroups.some(g => idsAreEqual(g.id, shared.groupId))) {
+                        await this.fastImporter.addOptionGroupToProduct(productId, shared.groupId);
+                    }
                     for (const value of optionGroupMainTranslation.values) {
                         const optionId = shared.optionIds.get(value);
                         if (!optionId) {
@@ -248,37 +282,35 @@ export class Importer {
                         optionsMap[`${optionGroupIndex}_${value}`] = optionId;
                     }
                 } else {
-                    // Create a product-specific option group (original behaviour)
+                    // A product-specific option group: the Product's own when it is updated, or a new one
                     const code = normalizeString(
                         `${productMainTranslation.name}-${optionGroupMainTranslation.name}`,
                         '-',
                     );
-                    const groupId = await this.fastImporter.createProductOptionGroup({
-                        code,
-                        options: optionGroupMainTranslation.values.map(name => ({}) as any),
-                        translations: optionGroup.translations.map(translation => {
-                            return {
-                                languageCode: translation.languageCode,
-                                name: translation.name,
-                            };
-                        }),
-                    });
-                    for (const [optionIndex, value] of optionGroupMainTranslation.values.map(
-                        (val, index) => [index, val] as const,
-                    )) {
-                        const createdOptionId = await this.fastImporter.createProductOption({
-                            productOptionGroupId: groupId,
-                            code: normalizeString(value, '-'),
+                    const existingGroup = existingGroups.find(
+                        g =>
+                            g.code === code ||
+                            g.translations.some(t => t.name === optionGroupMainTranslation.name),
+                    );
+                    const groupId =
+                        existingGroup?.id ??
+                        (await this.fastImporter.createProductOptionGroup({
+                            code,
+                            options: optionGroupMainTranslation.values.map(name => ({}) as any),
                             translations: optionGroup.translations.map(translation => {
                                 return {
                                     languageCode: translation.languageCode,
-                                    name: translation.values[optionIndex],
+                                    name: translation.name,
                                 };
                             }),
-                        });
-                        optionsMap[`${optionGroupIndex}_${value}`] = createdOptionId;
+                        }));
+                    const optionIds = await this.getOrCreateOptions(groupId, optionGroup, existingGroup, ctx);
+                    for (const [value, optionId] of optionIds) {
+                        optionsMap[`${optionGroupIndex}_${value}`] = optionId;
                     }
-                    await this.fastImporter.addOptionGroupToProduct(createdProductId, groupId);
+                    if (!existingGroup) {
+                        await this.fastImporter.addOptionGroupToProduct(productId, groupId);
+                    }
                 }
             }
 
@@ -303,8 +335,17 @@ export class Importer {
                 const optionIds = variantMainTranslation.optionValues.map(
                     (v, index) => optionsMap[`${index}_${v}`],
                 );
-                const createdVariant = await this.fastImporter.createProductVariant({
-                    productId: createdProductId,
+                const existingVariant = variant.sku
+                    ? existingVariants.find(v => v.sku === variant.sku)
+                    : undefined;
+                if (existingVariant && !idsAreEqual(existingVariant.productId, productId)) {
+                    errors.push(
+                        `The SKU "${variant.sku}" of product "${productMainTranslation.name}" belongs to another ` +
+                            `Product (id ${String(existingVariant.productId)}), so the row is not imported`,
+                    );
+                    continue;
+                }
+                const variantInput = {
                     facetValueIds,
                     featuredAssetId: variantAssets.length ? variantAssets[0].id : undefined,
                     assetIds: variantAssets.map(a => a.id),
@@ -333,7 +374,21 @@ export class Importer {
                     }),
                     price: Math.round(variant.price * priceFactor),
                     customFields: variantCustomFields,
-                });
+                };
+                if (existingVariant) {
+                    await this.fastImporter.updateProductVariant({
+                        ...variantInput,
+                        id: existingVariant.id,
+                        // Assets are replaced only by a row which names some
+                        assetIds: variantAssets.length ? variantInput.assetIds : undefined,
+                    });
+                } else {
+                    const createdVariantId = await this.fastImporter.createProductVariant({
+                        ...variantInput,
+                        productId,
+                    });
+                    createdVariantIds.add(String(createdVariantId));
+                }
             }
             imported++;
             onProgress({
@@ -369,13 +424,7 @@ export class Importer {
                 );
                 if (existing) {
                     facetEntity = existing;
-                    await this.channelService.assignToChannels(
-                        ctx,
-                        Facet,
-                        facetEntity.id,
-                        // TODO(v4-channels P1-8): imported Facets are assigned to the import channel; shared imports will write global data only.
-                        [ctx.channelId],
-                    );
+                    await this.assignToImportChannel(ctx, Facet, facetEntity.id);
                 } else {
                     facetEntity = await this.facetService.create(ctx, {
                         isPrivate: false,
@@ -400,13 +449,7 @@ export class Importer {
                 const existing = facetEntity.values.find(v => v.name === valueName);
                 if (existing) {
                     facetValueEntity = existing;
-                    await this.channelService.assignToChannels(
-                        ctx,
-                        FacetValue,
-                        facetValueEntity.id,
-                        // TODO(v4-channels P1-8): imported FacetValues are assigned to the import channel; shared imports will write global data only.
-                        [ctx.channelId],
-                    );
+                    await this.assignToImportChannel(ctx, FacetValue, facetValueEntity.id);
                 } else {
                     facetValueEntity = await this.facetValueService.create(ctx, facetEntity, {
                         code: normalizeString(valueName, '-'),
@@ -424,6 +467,86 @@ export class Importer {
         }
 
         return facetValueIds;
+    }
+
+    /**
+     * An existing Facet or FacetValue which a Store import uses is assigned to the import Channel,
+     * so that the Store sees it. A shared import assigns nothing: it writes no Store rows.
+     */
+    private async assignToImportChannel<T extends Facet | FacetValue>(
+        ctx: RequestContext,
+        entityType: Type<T>,
+        id: ID,
+    ) {
+        if (ctx.isGlobal) {
+            return;
+        }
+        // TODO(v4-channels P11-2): the Facet and FacetValue Channel tables filter next to the owner until Channel goes; then this assigns nothing.
+        await this.channelService.assignToChannels(ctx, entityType, id, [ctx.channelId]);
+    }
+
+    /**
+     * The options of an option group for the given values, keyed by value: the group's existing
+     * options, matched by code or by name, and new ones for the other values.
+     */
+    private async getOrCreateOptions(
+        groupId: ID,
+        optionGroup: ParsedOptionGroup,
+        existingGroup: ProductOptionGroup | undefined,
+        ctx: RequestContext,
+    ): Promise<Map<string, ID>> {
+        const mainTranslation = this.getTranslationByCodeOrFirst(optionGroup.translations, ctx.languageCode);
+        const optionIds = new Map<string, ID>();
+        for (const [optionIndex, value] of mainTranslation.values.map(
+            (val, index) => [index, val] as const,
+        )) {
+            const code = normalizeString(value, '-');
+            const existingOption = existingGroup?.options.find(
+                o => o.deletedAt == null && (o.code === code || o.translations.some(t => t.name === value)),
+            );
+            const optionId =
+                existingOption?.id ??
+                (await this.fastImporter.createProductOption({
+                    productOptionGroupId: groupId,
+                    code,
+                    translations: optionGroup.translations.map(translation => ({
+                        languageCode: translation.languageCode,
+                        name: translation.values[optionIndex],
+                    })),
+                }));
+            optionIds.set(value, optionId);
+        }
+        return optionIds;
+    }
+
+    /**
+     * A shared import does not write the values of channel-scoped custom fields, which belong to a
+     * Store. One error for each such field which has a value in the rows.
+     */
+    private getSkippedStoreValueErrors(rows: ParsedProductWithVariants[]): string[] {
+        if (!this.fastImporter.isSharedImport) {
+            return [];
+        }
+        const errors: string[] = [];
+        const check = (entityName: 'Product' | 'ProductVariant', values: Array<Record<string, string>>) => {
+            for (const field of getChannelScopedCustomFields(this.configService.customFields, entityName)) {
+                if (values.some(v => v[field.name] != null && v[field.name] !== '')) {
+                    errors.push(
+                        `The channel-scoped custom field "${entityName}.${field.name}" is not imported in a global ` +
+                            'context. Import it in the context of the Store it is for.',
+                    );
+                }
+            }
+        };
+        check(
+            'Product',
+            rows.flatMap(r => r.product.translations.map(t => t.customFields)),
+        );
+        check(
+            'ProductVariant',
+            rows.flatMap(r => r.variants.flatMap(v => v.translations.map(t => t.customFields))),
+        );
+        return errors;
     }
 
     protected processCustomFieldValues(
@@ -494,37 +617,24 @@ export class Importer {
             }
         }
 
-        // Pre-create each shared option group
+        // Pre-create each shared option group, or reuse the one an earlier import created
         for (const [code, optionGroup] of codeEntries) {
             const ogMainTranslation = this.getTranslationByCodeOrFirst(
                 optionGroup.translations,
                 ctx.languageCode,
             );
-
-            const groupId = await this.fastImporter.createProductOptionGroup({
-                code,
-                options: ogMainTranslation.values.map(() => ({}) as any),
-                translations: optionGroup.translations.map(translation => ({
-                    languageCode: translation.languageCode,
-                    name: translation.name,
-                })),
-            });
-
-            const optionIds = new Map<string, ID>();
-            for (const [optionIndex, value] of ogMainTranslation.values.map(
-                (val, index) => [index, val] as const,
-            )) {
-                const createdOptionId = await this.fastImporter.createProductOption({
-                    productOptionGroupId: groupId,
-                    code: normalizeString(value, '-'),
+            const existingGroup = await this.fastImporter.findProductOptionGroupByCode(code);
+            const groupId =
+                existingGroup?.id ??
+                (await this.fastImporter.createProductOptionGroup({
+                    code,
+                    options: ogMainTranslation.values.map(() => ({}) as any),
                     translations: optionGroup.translations.map(translation => ({
                         languageCode: translation.languageCode,
-                        name: translation.values[optionIndex],
+                        name: translation.name,
                     })),
-                });
-                optionIds.set(value, createdOptionId);
-            }
-
+                }));
+            const optionIds = await this.getOrCreateOptions(groupId, optionGroup, existingGroup, ctx);
             sharedGroupMap.set(code, { groupId, optionIds });
         }
 

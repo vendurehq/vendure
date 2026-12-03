@@ -1,5 +1,5 @@
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
-import { User } from '@vendure/core';
+import { Listing, ProductStore, TransactionalConnection, User } from '@vendure/core';
 import { populate } from '@vendure/core/cli';
 import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
@@ -159,6 +159,13 @@ describe('populate() function', () => {
         it('populates collections', async () => {
             const { collections } = await adminClient.query(getCollectionsDocument);
             expect(collections.items.map(i => i.name).sort()).toEqual(['Collection 1']);
+        });
+
+        // Products imported without a Channel are global: the default Store lists them without rows
+        it('writes no ProductStore or Listing rows for the products', async () => {
+            const rawConnection = server.app.get(TransactionalConnection).rawConnection;
+            expect(await rawConnection.getRepository(ProductStore).count()).toBe(0);
+            expect(await rawConnection.getRepository(Listing).count()).toBe(0);
         });
     });
 

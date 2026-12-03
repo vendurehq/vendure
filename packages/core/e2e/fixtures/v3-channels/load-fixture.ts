@@ -1,6 +1,15 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
-import { mergeConfig, SettingsStoreScopes, VendureConfig } from '@vendure/core';
+import {
+    Listing,
+    mergeConfig,
+    Product,
+    ProductStore,
+    ProductVariant,
+    SettingsStoreScopes,
+    TransactionalConnection,
+    VendureConfig,
+} from '@vendure/core';
 import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
 
@@ -84,11 +93,41 @@ export async function loadFixture(
         databaseName: `fixture_${config.apiOptions.port}_${fixture.name}`,
     });
     try {
+        await assignCatalogToDefaultStore(env.server.app.get(TransactionalConnection));
         const channels = await buildFixture(fixture, env);
         return { ...env, channels };
     } catch (e) {
         await env.server.destroy();
         throw e;
+    }
+}
+
+/**
+ * The seed is a shared import, which writes no Store rows. In a v3 database every Product and
+ * ProductVariant is assigned to the default Channel, so the fixture writes those rows: the default
+ * Store has the default Channel's id.
+ */
+async function assignCatalogToDefaultStore(connection: TransactionalConnection) {
+    const manager = connection.rawConnection.manager;
+    const productIds = (await manager.find(Product, { select: { id: true } })).map(p => p.id);
+    const variantIds = (await manager.find(ProductVariant, { select: { id: true } })).map(v => v.id);
+    if (productIds.length) {
+        await manager
+            .createQueryBuilder()
+            .insert()
+            .into(ProductStore)
+            .values(productIds.map(productId => ({ productId, storeId: 1 })))
+            .orIgnore()
+            .execute();
+    }
+    if (variantIds.length) {
+        await manager
+            .createQueryBuilder()
+            .insert()
+            .into(Listing)
+            .values(variantIds.map(productVariantId => ({ productVariantId, storeId: 1, sellerId: null })))
+            .orIgnore()
+            .execute();
     }
 }
 

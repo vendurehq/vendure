@@ -46,7 +46,7 @@ Here's an explanation of each column:
   "size"              , 4GB          , ...
   ```
 * `optionValues`: For each optionGroup defined, a corresponding value must be specified for each variant. Applies only to products with more than one variant.
-* `sku`: The Stock Keeping Unit (unique product code) for this product variant. The import does not check that SKUs are unique, although the Admin API requires a SKU to be unique per owner.
+* `sku`: The Stock Keeping Unit (unique product code) for this product variant. A row whose SKU matches an existing variant updates it: see [Reimporting](#reimporting). The import does not check that SKUs are unique, although the Admin API requires a SKU to be unique per owner.
 * `price`: The price can be either with or without taxes, depending on your channel settings (can be set later).
 * `taxCategory`: The name of an existing tax category. Tax categories can be also be imported using the InitialData object.
 * `stockOnHand`: The number of units in stock.
@@ -88,6 +88,22 @@ To import custom fields with `list` set to `true`, the data should be separated 
 If a field is translatable (i.e. of `localeString` type), you can use column names with an appended language code (e.g. `name:en`, `name:de`, `product:keywords:en`, `product:keywords:de`) to specify its value in multiple languages.
 
 Use of language codes has to be consistent throughout the file. You don't have to translate every translatable field. If there are no translated columns for a field, the generic column's value will be used for all languages. But when you do translate columns, the set of languages for each of them needs to be the same. As an example, you cannot use `name:en` and `name:de`, but only provide `slug:en` (it's okay to use only a `slug` column though, in which case this slug will be used for both the English and the German version).
+
+### Reimporting
+
+An import upserts. A row whose `sku` matches an existing product variant updates that variant and its product in place, rather than creating new ones: their names, descriptions, slugs, facets, custom fields, price, tax category and stock are set from the file, and their option groups and options are reused. Assets are replaced only when the row lists some. The match is among the variants with the same owner as the import: global products for a shared import, the Store's own products for an import in a Store. Rows without a SKU always create new products. Variants which the file does not mention are left as they are.
+
+### Shared imports and Stores
+
+An import in a global context is a **shared import**. The `importProducts` mutation in the default Channel, `populate()` without a Channel token, and the `Importer` with a `LanguageCode` all run in a global context. A shared import writes only global data: products, variants, option groups, the global price and stock. It writes no Store rows, so:
+
+* a new product is on sale at once in every Store whose `globalCatalog` is `ALL`, and waits for the merchant to list it in a Store whose `globalCatalog` is `SELECTED`;
+* what a Store keeps for a product survives every reimport: its pause, its own price and its values of channel-scoped custom fields;
+* channel-scoped custom field columns are not imported, and the import reports one error for each. Import them in the context of the Store they are for.
+
+Deleting a variant and importing it again creates a **new** variant. Every Store's pause, price and channel-scoped values for the old variant are gone, so update variants in place rather than deleting them before a reimport.
+
+An import in the context of another Channel's Store (the `importProducts` mutation with that Channel's token, or `populate()` with it) creates products owned by that Store, and writes their channel-scoped custom field values for that Store.
 
 ## Initial Data
 
@@ -211,8 +227,9 @@ populate(
     () => bootstrap(populateConfig),
     initialData,
     productsCsvFile,
-    'my-channel-token' // optional - used to assign imported 
-)                      // entities to the specified Channel
+    'my-channel-token' // optional - imports the products for the
+)                      // Store of this Channel. Without it, the
+                       // import is a shared import of global data
 
     .then(app => {
         return app.close();

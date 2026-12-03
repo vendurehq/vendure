@@ -69,7 +69,8 @@ export class Populator {
      * @description
      * Should be run *before* populating the products, so that there are TaxRates by which
      * product prices can be set. If the `channel` argument is set, then any {@link ChannelAware}
-     * entities will be assigned to that Channel.
+     * entities will be assigned to that Channel. Without it, the data is populated in a global
+     * context, in the default Channel.
      */
     async populateInitialData(data: InitialData, channel?: Channel) {
         const ctx = await this.createRequestContext(data, channel);
@@ -117,7 +118,8 @@ export class Populator {
     /**
      * @description
      * Should be run *after* the products have been populated, otherwise the expected FacetValues will not
-     * yet exist.
+     * yet exist. Without a `channel`, the Collections are created in a global context, so they are
+     * global; with one, they are owned by the Channel's Store.
      */
     async populateCollections(data: InitialData, channel?: Channel) {
         const ctx = await this.createRequestContext(data, channel);

@@ -66,6 +66,12 @@ describe('migrateProductOptionGroupData()', () => {
         secondChannelId = newChannels[0].id;
         // Product assignments refer to the Channel's Store
         await migrateChannelsToStores(queryRunner);
+        // The seed is a shared import, which writes no product_store rows. In a v3 database every
+        // Product is assigned to the default Channel, so write those rows.
+        await queryRunner.query(
+            `INSERT INTO ${esc('product_store')} (${esc('productId')}, ${esc('storeId')})
+             SELECT ${esc('id')}, ${defaultChannelId} FROM ${esc('product')}`,
+        );
 
         // Assign the product to the second channel
         const products: Array<{ id: number }> = await queryRunner.query(

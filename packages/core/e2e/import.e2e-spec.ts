@@ -1,23 +1,37 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 
+import { CurrencyCode, LanguageCode, StoreGlobalCatalog } from '@vendure/common/lib/generated-types';
 import { omit } from '@vendure/common/lib/omit';
-import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
-import { DefaultAssetImportStrategy, User } from '@vendure/core';
+import { ID, Type } from '@vendure/common/lib/shared-types';
+import {
+    DefaultAssetImportStrategy,
+    Listing,
+    ListingStatus,
+    Product,
+    ProductOptionGroup,
+    ProductStore,
+    ProductVariant,
+    TransactionalConnection,
+    User,
+} from '@vendure/core';
 import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import gql from 'graphql-tag';
 import * as fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { In, IsNull, ObjectLiteral } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { graphql } from './graphql/graphql-admin';
-import { createChannelDocument } from './graphql/shared-definitions';
+import { graphql as shopGraphql } from './graphql/graphql-shop';
+import { createChannelDocument, deleteProductVariantDocument } from './graphql/shared-definitions';
 
 describe('Import resolver', () => {
     const baseConfig = testConfig();
-    const { server, adminClient } = createTestEnvironment({
+    const { server, adminClient, shopClient } = createTestEnvironment({
         ...baseConfig,
         importExportOptions: {
             ...baseConfig.importExportOptions,
@@ -53,6 +67,7 @@ describe('Import resolver', () => {
             ProductVariant: [
                 { type: 'boolean', name: 'valid' },
                 { type: 'int', name: 'weight' },
+                { type: 'string', name: 'storeNote', scope: 'channel', nullable: true },
             ],
         },
     });
@@ -102,6 +117,11 @@ describe('Import resolver', () => {
         });
 
         expect(productResult.products.totalItems).toBe(4);
+        // An import in the default Channel is a shared import: a single-Store install lists the
+        // global catalog with no Store rows
+        const rawConnection = server.app.get(TransactionalConnection).rawConnection;
+        expect(await rawConnection.getRepository(ProductStore).count()).toBe(0);
+        expect(await rawConnection.getRepository(Listing).count()).toBe(0);
 
         const paperStretcher = productResult.products.items.find(
             (p: any) => p.name === 'Perfect Paper Stretcher',
@@ -319,21 +339,15 @@ describe('Import resolver', () => {
         // channel (created by the earlier 'imports products' test) so we can assert the
         // re-import REUSES them rather than creating duplicates in the new channel.
         const defaultResult = await adminClient.query(getProductsDocument1, { options: {} });
-        const defaultSmock = defaultResult.products.items.find(
-            (p: any) => p.name === 'Artists Smock',
-        );
+        const defaultSmock = defaultResult.products.items.find((p: any) => p.name === 'Artists Smock');
         const defaultPaper = defaultResult.products.items.find(
             (p: any) => p.name === 'Perfect Paper Stretcher',
         );
         if (!defaultSmock || !defaultPaper) {
-            throw new Error(
-                'Expected products to exist in the default channel from the earlier import',
-            );
+            throw new Error('Expected products to exist in the default channel from the earlier import');
         }
         const defaultSmockFacetValueIds = idsByName(defaultSmock.facetValues);
-        const defaultPaperVariantFacetValueIds = idsByName(
-            defaultPaper.variants[0].facetValues,
-        );
+        const defaultPaperVariantFacetValueIds = idsByName(defaultPaper.variants[0].facetValues);
 
         // Create a new channel
         await adminClient.query(createChannelDocument, {
@@ -376,9 +390,7 @@ describe('Import resolver', () => {
             const paperStretcher = productResult.products.items.find(
                 (p: any) => p.name === 'Perfect Paper Stretcher',
             );
-            const smock = productResult.products.items.find(
-                (p: any) => p.name === 'Artists Smock',
-            );
+            const smock = productResult.products.items.find((p: any) => p.name === 'Artists Smock');
 
             if (!paperStretcher || !smock) {
                 throw new Error('Expected products to be found in second channel');
@@ -388,10 +400,7 @@ describe('Import resolver', () => {
             expect(smock.facetValues.map(byName).sort()).toEqual(['Denim', 'clothes']);
 
             // Verify variant-level facets are present in the new channel
-            expect(paperStretcher.variants[0].facetValues.map(byName).sort()).toEqual([
-                'Accessory',
-                'KB',
-            ]);
+            expect(paperStretcher.variants[0].facetValues.map(byName).sort()).toEqual(['Accessory', 'KB']);
 
             // Assert the facets/facetValues are the SAME entities as the default channel
             // (reused and assigned to this channel), not freshly-created duplicates.
@@ -409,20 +418,13 @@ describe('Import resolver', () => {
 
         // The default channel must be unharmed by the re-import (entities shared, not moved).
         const defaultAfter = await adminClient.query(getProductsDocument1, { options: {} });
-        const smockAfter = defaultAfter.products.items.find(
-            (p: any) => p.name === 'Artists Smock',
-        );
-        const paperAfter = defaultAfter.products.items.find(
-            (p: any) => p.name === 'Perfect Paper Stretcher',
-        );
+        const smockAfter = defaultAfter.products.items.find((p: any) => p.name === 'Artists Smock');
+        const paperAfter = defaultAfter.products.items.find((p: any) => p.name === 'Perfect Paper Stretcher');
         if (!smockAfter || !paperAfter) {
             throw new Error('Expected products to still exist in the default channel after re-import');
         }
         expect(smockAfter.facetValues.map(byName).sort()).toEqual(['Denim', 'clothes']);
-        expect(paperAfter.variants[0].facetValues.map(byName).sort()).toEqual([
-            'Accessory',
-            'KB',
-        ]);
+        expect(paperAfter.variants[0].facetValues.map(byName).sort()).toEqual(['Accessory', 'KB']);
     }, 30000);
 
     describe('asset urls', () => {
@@ -489,6 +491,239 @@ describe('Import resolver', () => {
             expect(productResult.products.items[0].featuredAsset!.preview).toBe(
                 'test-url/test-assets/guitar__preview.jpg',
             );
+        });
+    });
+
+    // A shared import runs in a global context and writes only global data, so the state a Store
+    // keeps for a global variant survives a reimport (the "supplier import" sequence of the v4
+    // Channel redesign). Store A sells the whole global catalog (globalCatalog ALL); the default
+    // Store stands for a second Store which keeps no state of its own.
+    describe('shared and Store imports', () => {
+        const STORE_A_TOKEN = 'import-store-a';
+        let storeAId: string;
+
+        const numericId = (id: string) => Number(String(id).replace('T_', ''));
+        // The e2e config gives the API ids a prefix; the rows read from the database have none
+        const apiId = (id: ID) => `T_${String(id)}`;
+        const repository = <T extends ObjectLiteral>(entity: Type<T>) =>
+            server.app.get(TransactionalConnection).rawConnection.getRepository(entity);
+
+        async function importCsv(fileName: string, channelToken = E2E_DEFAULT_CHANNEL_TOKEN) {
+            adminClient.setChannelToken(channelToken);
+            try {
+                const result = await adminClient.fileUploadMutation({
+                    mutation: importProductsDocument1,
+                    filePaths: [path.join(__dirname, 'fixtures', fileName)],
+                    mapVariables: () => ({ csvFile: null }),
+                });
+                return result.importProducts as { errors: string[]; imported: number };
+            } finally {
+                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            }
+        }
+
+        async function variantsBySku(sku: string) {
+            return repository(ProductVariant).find({
+                where: { sku, deletedAt: IsNull() },
+                relations: { product: true },
+                order: { id: 'ASC' },
+            });
+        }
+
+        // Without a price, which a variant does not have in a Store that has not priced it
+        async function adminVariant(id: ID, channelToken: string, document = storeVariantDocument) {
+            adminClient.setChannelToken(channelToken);
+            try {
+                const { productVariant } = await adminClient.query(document, { id: apiId(id) });
+                return productVariant;
+            } finally {
+                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            }
+        }
+
+        async function shopVariants(slug: string, channelToken: string) {
+            shopClient.setChannelToken(channelToken);
+            const { product } = await shopClient.query(shopProductDocument, { slug });
+            return (product?.variants ?? []) as Array<{ id: string; sku: string; price: number }>;
+        }
+
+        function listing(variantId: ID, storeId: string) {
+            return repository(Listing).findOneBy({
+                productVariantId: numericId(String(variantId)),
+                storeId: numericId(storeId),
+            });
+        }
+
+        beforeAll(async () => {
+            const { createChannel } = await adminClient.query(createChannelDocument, {
+                input: {
+                    code: STORE_A_TOKEN,
+                    token: STORE_A_TOKEN,
+                    defaultLanguageCode: LanguageCode.en,
+                    defaultCurrencyCode: CurrencyCode.USD,
+                    pricesIncludeTax: false,
+                    defaultShippingZoneId: 'T_1',
+                    defaultTaxZoneId: 'T_1',
+                },
+            });
+            storeAId = (createChannel as { id: string }).id;
+            await adminClient.query(setGlobalCatalogDocument, {
+                id: storeAId,
+                globalCatalog: StoreGlobalCatalog.ALL,
+            });
+        });
+
+        it('a shared import writes global Products and variants with no Store rows', async () => {
+            const result = await importCsv('product-import-store-state.csv');
+            expect(result.errors).toEqual([]);
+
+            const [black, white] = await variantsBySku('KETTLE-B').then(async b => [
+                b[0],
+                (await variantsBySku('KETTLE-W'))[0],
+            ]);
+            expect(black.product.ownerStoreId).toBeNull();
+            expect(await repository(ProductStore).countBy({ productId: black.productId })).toBe(0);
+            expect(await repository(Listing).countBy({ productVariantId: In([black.id, white.id]) })).toBe(0);
+            // Both ALL Stores list the variants without a row. The default Store sells them at the
+            // global price.
+            expect(await shopVariants('shared-kettle', E2E_DEFAULT_CHANNEL_TOKEN)).toEqual([
+                expect.objectContaining({ sku: 'KETTLE-B', price: 10000 }),
+                expect.objectContaining({ sku: 'KETTLE-W', price: 10000 }),
+            ]);
+            expect((await adminVariant(black.id, STORE_A_TOKEN))?.enabledInChannel).toBe(true);
+        });
+
+        it("a Store's pause, price and channel-scoped value survive a reimport", async () => {
+            const [black] = await variantsBySku('KETTLE-B');
+            adminClient.setChannelToken(STORE_A_TOKEN);
+            try {
+                await adminClient.query(updateStoreVariantDocument, {
+                    input: [
+                        {
+                            id: apiId(black.id),
+                            price: 12000,
+                            enabledInChannel: false,
+                            customFields: { storeNote: 'A note' },
+                        },
+                    ],
+                });
+            } finally {
+                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            }
+            expect((await listing(black.id, storeAId))?.status).toBe(ListingStatus.PAUSED);
+            expect(await shopVariants('shared-kettle', STORE_A_TOKEN)).not.toContainEqual(
+                expect.objectContaining({ sku: 'KETTLE-B' }),
+            );
+
+            const result = await importCsv('product-import-store-state-2.csv');
+            expect(result.errors).toEqual([]);
+
+            // Upserted by SKU: the same variants, updated in place, with no new option group
+            const after = await variantsBySku('KETTLE-B');
+            expect(after.map(v => v.id)).toEqual([black.id]);
+            const product = await repository(Product).findOneOrFail({
+                where: { id: black.productId },
+                relations: { optionGroups: true, variants: true, translations: true },
+            });
+            expect(product.translations.map(t => t.name)).toEqual(['Shared Kettle 2']);
+            expect(product.optionGroups.length).toBe(1);
+            expect(product.variants.filter(v => v.deletedAt == null).length).toBe(2);
+            expect(await repository(ProductStore).countBy({ productId: black.productId })).toBe(0);
+
+            // The global price and stock change, so the default Store sells at the new price
+            expect(await shopVariants('shared-kettle', E2E_DEFAULT_CHANNEL_TOKEN)).toEqual([
+                expect.objectContaining({ sku: 'KETTLE-B', price: 9000 }),
+                expect.objectContaining({ sku: 'KETTLE-W', price: 9000 }),
+            ]);
+            expect((await adminVariant(black.id, E2E_DEFAULT_CHANNEL_TOKEN))?.stockOnHand).toBe(5);
+
+            // Store A's pause, its own price and its channel-scoped value are unchanged
+            expect((await listing(black.id, storeAId))?.status).toBe(ListingStatus.PAUSED);
+            const inStoreA = await adminVariant(black.id, STORE_A_TOKEN, storeVariantWithPriceDocument);
+            expect(inStoreA).toMatchObject({
+                name: 'Shared Kettle 2 Black',
+                enabledInChannel: false,
+                price: 12000,
+                customFields: { storeNote: 'A note' },
+            });
+            // TODO(v4-channels P2-4): Store A's price is a ProductVariantPrice of its Channel for now; check its price list survives the reimport.
+
+            // Unpaused, Store A sells it at its own price again
+            adminClient.setChannelToken(STORE_A_TOKEN);
+            try {
+                await adminClient.query(updateStoreVariantDocument, {
+                    input: [{ id: apiId(black.id), enabledInChannel: true }],
+                });
+            } finally {
+                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            }
+            expect(await shopVariants('shared-kettle', STORE_A_TOKEN)).toContainEqual(
+                expect.objectContaining({ sku: 'KETTLE-B', price: 12000 }),
+            );
+        });
+
+        it("deleting and recreating a variant drops every Store's exceptions", async () => {
+            const [black] = await variantsBySku('KETTLE-B');
+            adminClient.setChannelToken(STORE_A_TOKEN);
+            try {
+                await adminClient.query(updateStoreVariantDocument, {
+                    input: [{ id: apiId(black.id), enabledInChannel: false }],
+                });
+            } finally {
+                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            }
+            await adminClient.query(deleteProductVariantDocument, { id: apiId(black.id) });
+
+            const result = await importCsv('product-import-store-state-2.csv');
+            expect(result.errors).toEqual([]);
+
+            const [recreated] = await variantsBySku('KETTLE-B');
+            expect(recreated.id).not.toEqual(black.id);
+            expect(recreated.productId).toEqual(black.productId);
+            expect(await listing(recreated.id, storeAId)).toBeNull();
+            expect(await adminVariant(recreated.id, STORE_A_TOKEN)).toMatchObject({
+                enabledInChannel: true,
+                customFields: { storeNote: null },
+            });
+        });
+
+        it('a shared import does not write channel-scoped values', async () => {
+            const result = await importCsv('product-import-store-values.csv');
+            expect(result.errors).toEqual([
+                'The channel-scoped custom field "ProductVariant.storeNote" is not imported in a global ' +
+                    'context. Import it in the context of the Store it is for.',
+            ]);
+            expect(result.imported).toBe(1);
+            const [mug] = await variantsBySku('MUG-1');
+            expect(mug.product.ownerStoreId).toBeNull();
+            expect(await repository(Listing).countBy({ productVariantId: mug.id })).toBe(0);
+            expect(
+                (await adminVariant(mug.id, E2E_DEFAULT_CHANNEL_TOKEN))?.customFields.storeNote,
+            ).toBeNull();
+        });
+
+        it('a Store import writes Store-owned rows and its channel-scoped values', async () => {
+            const result = await importCsv('product-import-store-values.csv', STORE_A_TOKEN);
+            expect(result.errors).toEqual([]);
+
+            const storeOwned = (await variantsBySku('MUG-1')).filter(v => v.product.ownerStoreId != null);
+            expect(storeOwned.length).toBe(1);
+            const [mug] = storeOwned;
+            expect(String(mug.product.ownerStoreId)).toBe(String(numericId(storeAId)));
+            expect((await listing(mug.id, storeAId))?.status).toBe(ListingStatus.APPROVED);
+            expect((await adminVariant(mug.id, STORE_A_TOKEN))?.customFields.storeNote).toBe('partner value');
+
+            // A Store import upserts among the Store's own variants
+            await importCsv('product-import-store-values.csv', STORE_A_TOKEN);
+            const again = (await variantsBySku('MUG-1')).filter(v => v.product.ownerStoreId != null);
+            expect(again.map(v => v.id)).toEqual([mug.id]);
+        });
+
+        it('reimporting shared option groups reuses them', async () => {
+            const before = await repository(ProductOptionGroup).countBy({ deletedAt: IsNull() });
+            const result = await importCsv('product-import-shared-options.csv');
+            expect(result.errors).toEqual([]);
+            expect(await repository(ProductOptionGroup).countBy({ deletedAt: IsNull() })).toBe(before);
         });
     });
 });
@@ -757,6 +992,66 @@ const getProductsDocument3 = graphql(`
                     name
                     preview
                 }
+            }
+        }
+    }
+`);
+
+// Custom fields are not in the generated e2e schema, so these documents are untyped
+const storeVariantDocument = gql`
+    query ImportStoreVariant($id: ID!) {
+        productVariant(id: $id) {
+            id
+            name
+            stockOnHand
+            enabledInChannel
+            customFields {
+                storeNote
+            }
+        }
+    }
+`;
+
+const storeVariantWithPriceDocument = gql`
+    query ImportStoreVariantWithPrice($id: ID!) {
+        productVariant(id: $id) {
+            id
+            name
+            price
+            enabledInChannel
+            customFields {
+                storeNote
+            }
+        }
+    }
+`;
+
+const updateStoreVariantDocument = gql`
+    mutation ImportUpdateStoreVariant($input: [UpdateProductVariantInput!]!) {
+        updateProductVariants(input: $input) {
+            id
+        }
+    }
+`;
+
+const setGlobalCatalogDocument = graphql(`
+    mutation ImportSetGlobalCatalog($id: ID!, $globalCatalog: StoreGlobalCatalog!) {
+        updateChannel(input: { id: $id, globalCatalog: $globalCatalog }) {
+            ... on Channel {
+                id
+            }
+        }
+    }
+`);
+
+const shopProductDocument = shopGraphql(`
+    query ImportShopProduct($slug: String!) {
+        product(slug: $slug) {
+            id
+            variants {
+                id
+                sku
+                price
             }
         }
     }

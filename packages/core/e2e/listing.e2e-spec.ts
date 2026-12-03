@@ -479,16 +479,22 @@ describe('Listing', () => {
 
     // A unique index over (variant, Store, Seller) treats a NULL Seller as distinct; the scope key does not
     it('allows only one shop Listing per variant and Store', async () => {
-        const existing = await listings().findOneByOrFail({ productVariantId: 2, storeId: 1 });
-        expect(existing.sellerId).toBeNull();
-        await expect(listings().insert({ productVariantId: 2, storeId: 1, sellerId: null })).rejects.toThrow(
-            /unique|duplicate/i,
-        );
-        // The same variant in another Store is a Listing of its own
-        const otherStore = { productVariantId: 2, storeId: numericId(selectedChannelId) };
-        expect(await listings().findOneBy(otherStore)).toBeNull();
-        await listings().insert({ ...otherStore, sellerId: null });
-        await listings().delete(otherStore);
+        // The seed is a shared import, which writes no Listings, so the test writes its own
+        const defaultStore = { productVariantId: 2, storeId: 1 };
+        expect(await listings().findOneBy(defaultStore)).toBeNull();
+        await listings().insert({ ...defaultStore, sellerId: null });
+        try {
+            await expect(listings().insert({ ...defaultStore, sellerId: null })).rejects.toThrow(
+                /unique|duplicate/i,
+            );
+            // The same variant in another Store is a Listing of its own
+            const otherStore = { productVariantId: 2, storeId: numericId(selectedChannelId) };
+            expect(await listings().findOneBy(otherStore)).toBeNull();
+            await listings().insert({ ...otherStore, sellerId: null });
+            await listings().delete(otherStore);
+        } finally {
+            await listings().delete(defaultStore);
+        }
     });
 
     it('deleting a Channel deletes the Listings of its Store', async () => {
