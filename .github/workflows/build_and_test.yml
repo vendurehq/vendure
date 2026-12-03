@@ -491,7 +491,13 @@ jobs:
     e2e-mysql:
         name: e2e (mysql) (${{ matrix.node }}, ${{ matrix.part.id }})
         needs: detect-changes
-        if: needs.detect-changes.outputs.e2e-mysql != '[]' && needs.detect-changes.outputs.e2e-mysql != ''
+        # Pull requests skip mysql: it goes through the same TypeORM driver as mariadb, so it
+        # rarely finds a failure mariadb misses, and its seven jobs compete for runners with
+        # the rest of the run. Every push still runs it, so a mysql-only break shows up after
+        # the merge.
+        if: >-
+            needs.detect-changes.outputs.e2e-mysql != '[]' && needs.detect-changes.outputs.e2e-mysql != ''
+            && github.event_name != 'pull_request'
         runs-on: ubuntu-latest
         timeout-minutes: 30
         permissions:
