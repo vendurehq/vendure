@@ -9,6 +9,8 @@ import { VendureEntity } from './entity/base/base.entity';
 import {
     flattenReplication,
     generateMigration,
+    getOrderPricingBackfillTemplate,
+    getOrderPricingConstraintsTemplate,
     getTemplate,
     getTranslationTablesGainingUniqueConstraint,
     withDatabase,
@@ -456,6 +458,41 @@ describe('getTemplate()', () => {
         expect(template).not.toContain('deduplicateTranslations');
         expect(template).not.toContain('@vendure/core');
         expect(template).toContain(upSqls[0]);
+    });
+});
+
+// OSS-1835: the migrations that the generator adds after the schema migration of a v3 database.
+describe('getOrderPricingBackfillTemplate()', () => {
+    const backfill = (upgrade: { v37: boolean; rescaledLines: number }) =>
+        getOrderPricingBackfillTemplate('v4-order-pricing-backfill', 1700000000001, upgrade);
+
+    it('runs the backfill outside a transaction', () => {
+        const template = backfill({ v37: false, rescaledLines: 0 });
+        expect(template).toContain('export class V4OrderPricingBackfill1700000000001');
+        expect(template).toContain('transaction = false as const;');
+        expect(template).toContain('await backfillOrderPricingSnapshot(queryRunner, {');
+        expect(template).toContain('import { backfillOrderPricingSnapshot } from "@vendure/core";');
+        expect(template).not.toContain('v38RescaleRan');
+    });
+
+    it('passes v38RescaleRan: false on a database from before 3.8', () => {
+        expect(backfill({ v37: true, rescaledLines: 0 })).toMatch(/^ {12}v38RescaleRan: false,$/m);
+    });
+
+    it('asks for v38RescaleRan when lines were partly cancelled before 3.8', () => {
+        const template = backfill({ v37: false, rescaledLines: 3 });
+        expect(template).toContain('3 order line(s) were partly cancelled before Vendure 3.8');
+        expect(template).toMatch(/^ {12}\/\/ v38RescaleRan: true,$/m);
+    });
+});
+
+describe('getOrderPricingConstraintsTemplate()', () => {
+    it('sets the constraints, and reverts them', () => {
+        const template = getOrderPricingConstraintsTemplate('v4-order-pricing-constraints', 1700000000002);
+        expect(template).toContain('export class V4OrderPricingConstraints1700000000002');
+        expect(template).toContain('await finishOrderPricingSnapshotColumns(queryRunner);');
+        expect(template).toContain('await revertOrderPricingSnapshotColumns(queryRunner);');
+        expect(template).not.toContain('transaction = false');
     });
 });
 

@@ -20,6 +20,8 @@ import {
     TranslationTableColumnNames,
     TranslationTableToDeduplicate,
 } from './migration-utils/translation-deduplication';
+import { findV38RescaledLines } from './migration-utils/v4_0_order_pricing_backfill';
+import { hasV3OrderTable, withSnapshotColumnsNullable } from './migration-utils/v4_0_order_pricing_upgrade';
 
 /**
  * @description
@@ -310,7 +312,12 @@ export async function generateMigration(
     try {
         // TODO: This can hopefully be simplified if/when TypeORM exposes this CLI command directly.
         // See https://github.com/typeorm/typeorm/issues/4494
-        const sqlInMemory = await logSchemaChanges(connection);
+        const pricingUpgrade = options.fromEmpty ? undefined : await getOrderPricingUpgrade(connection);
+        // On a v3 database the order pricing columns are added nullable: the backfill finds the
+        // orders it hasn't converted by `total IS NULL`, and the last migration sets the constraints.
+        const sqlInMemory = pricingUpgrade
+            ? await withSnapshotColumnsNullable(connection, () => logSchemaChanges(connection))
+            : await logSchemaChanges(connection);
         // mysql escapes identifiers with backticks, so its migration query strings are wrapped in
         // double quotes; every other driver uses template-literal backticks.
         const isMysql = connection.driver instanceof MysqlDriver;
@@ -328,21 +335,45 @@ export async function generateMigration(
                 const timestamp = new Date().getTime();
                 const filename = timestamp.toString() + '-' + options.name + '.ts';
                 const directory = options.outputDir;
+                const outputPath = (file: string) =>
+                    directory ? path.join(directory, file) : path.join(process.cwd(), file);
+                const files: Array<{ file: string; content: string }> = [];
+                if (pricingUpgrade) {
+                    const backfillName = `${options.name}-order-pricing-backfill`;
+                    const constraintsName = `${options.name}-order-pricing-constraints`;
+                    files.push(
+                        {
+                            file: `${timestamp + 1}-${backfillName}.ts`,
+                            content: getOrderPricingBackfillTemplate(
+                                backfillName,
+                                timestamp + 1,
+                                pricingUpgrade,
+                            ),
+                        },
+                        {
+                            file: `${timestamp + 2}-${constraintsName}.ts`,
+                            content: getOrderPricingConstraintsTemplate(constraintsName, timestamp + 2),
+                        },
+                    );
+                }
                 const fileContent = getTemplate(
                     options.name as any,
                     timestamp,
                     upSqls,
                     downSqls.reverse(),
                     translationTablesToDeduplicate,
+                    files.length
+                        ? `// The order pricing columns are added nullable here. The migrations after this one fill\n` +
+                              `// them and then set their constraints: ${files.map(f => f.file).join(', ')}.\n`
+                        : '',
                 );
-                const outputPath = directory
-                    ? path.join(directory, filename)
-                    : path.join(process.cwd(), filename);
-                await fs.ensureFile(outputPath);
-                fs.writeFileSync(outputPath, fileContent);
-
-                log(pc.green(`Migration ${pc.blue(outputPath)} has been generated successfully.`));
-                migrationName = outputPath;
+                files.unshift({ file: filename, content: fileContent });
+                for (const { file, content } of files) {
+                    await fs.ensureFile(outputPath(file));
+                    fs.writeFileSync(outputPath(file), content);
+                    log(pc.green(`Migration ${pc.blue(outputPath(file))} has been generated successfully.`));
+                }
+                migrationName = outputPath(filename);
             }
         } else {
             log(pc.yellow('No changes in database schema were found - cannot generate a migration.'));
@@ -361,6 +392,27 @@ export async function generateMigration(
         }
     }
     return migrationName;
+}
+
+/** What the generated migration of a v3 database needs to know for the order pricing backfill. */
+interface OrderPricingUpgrade {
+    /** The database is from before 3.8: it has no `pricingUpdatedAt`. */
+    v37: boolean;
+    /** The lines the 3.8 rescale changed, for which the backfill needs `v38RescaleRan`. */
+    rescaledLines: number;
+}
+
+async function getOrderPricingUpgrade(connection: DataSource): Promise<OrderPricingUpgrade | undefined> {
+    const queryRunner = connection.createQueryRunner();
+    try {
+        if (!(await hasV3OrderTable(queryRunner))) {
+            return;
+        }
+        const { ran, lines } = await findV38RescaledLines(queryRunner);
+        return { v37: !ran, rescaledLines: lines };
+    } finally {
+        await queryRunner.release();
+    }
 }
 
 function createDataSourceOptions(userConfig: Partial<VendureConfig>): DataSourceOptions {
@@ -701,6 +753,7 @@ export function getTemplate(
     upSqls: string[],
     downSqls: string[],
     translationTablesToDeduplicate: TranslationTableToDeduplicate[] = [],
+    comment = '',
 ): string {
     const deduplicateImport = translationTablesToDeduplicate.length
         ? `import { deduplicateTranslations } from "@vendure/core";
@@ -717,7 +770,7 @@ export function getTemplate(
         : '';
     return `import {MigrationInterface, QueryRunner} from "typeorm";
 ${deduplicateImport}
-export class ${camelCase(name, true)}${timestamp} implements MigrationInterface {
+${comment}export class ${camelCase(name, true)}${timestamp} implements MigrationInterface {
 
    public async up(queryRunner: QueryRunner): Promise<any> {
 ${deduplicateCall}${upSqls.join(`
@@ -727,6 +780,83 @@ ${deduplicateCall}${upSqls.join(`
    public async down(queryRunner: QueryRunner): Promise<any> {
 ${downSqls.join(`
 `)}
+   }
+
+}
+`;
+}
+
+/**
+ * The migration that fills the order pricing snapshot of a v3 database, after the schema migration
+ * has added its columns.
+ *
+ * @internal
+ */
+export function getOrderPricingBackfillTemplate(
+    name: string,
+    timestamp: number,
+    upgrade: OrderPricingUpgrade,
+): string {
+    const options = [
+        ...(upgrade.v37
+            ? [
+                  `            // This database is from before Vendure 3.8, so the 3.8 migration`,
+                  `            // rescaleOrderLinePromotionAdjustments() never ran on it.`,
+                  `            v38RescaleRan: false,`,
+              ]
+            : upgrade.rescaledLines > 0
+              ? [
+                    `            // ${upgrade.rescaledLines} order line(s) were partly cancelled before Vendure 3.8. Say whether the`,
+                    `            // 3.8 migration rescaleOrderLinePromotionAdjustments() ran on this database:`,
+                    `            // the backfill stops until this is set.`,
+                    `            // v38RescaleRan: true,`,
+                ]
+              : []),
+        `            // Orders imported from another platform, if any, for example:`,
+        `            // isImportedOrder: order => order.customFields.isLegacyOrder === true,`,
+        `            log: message => console.log(message),`,
+    ];
+    return `import { backfillOrderPricingSnapshot } from "@vendure/core";
+import { MigrationInterface, QueryRunner } from "typeorm";
+
+export class ${camelCase(name, true)}${timestamp} implements MigrationInterface {
+   // The backfill commits each chunk of orders on its own, on parallel workers, so it runs outside
+   // a transaction. If it stops, running the migrations again continues with the orders that are
+   // left. With migrationsTransactionMode 'all', pass { workers: 1 }.
+   transaction = false as const;
+
+   public async up(queryRunner: QueryRunner): Promise<any> {
+        const result = await backfillOrderPricingSnapshot(queryRunner, {
+${options.join('\n')}
+        });
+        console.log(\`The order pricing backfill converted \${result.orders} orders in \${result.seconds} s.\`);
+   }
+
+   public async down(queryRunner: QueryRunner): Promise<any> {
+        // The backfill overwrites v3 values, so it can't be undone.
+   }
+
+}
+`;
+}
+
+/**
+ * The migration that sets the constraints of the order pricing snapshot columns after the backfill.
+ *
+ * @internal
+ */
+export function getOrderPricingConstraintsTemplate(name: string, timestamp: number): string {
+    return `import { finishOrderPricingSnapshotColumns, revertOrderPricingSnapshotColumns } from "@vendure/core";
+import { MigrationInterface, QueryRunner } from "typeorm";
+
+export class ${camelCase(name, true)}${timestamp} implements MigrationInterface {
+
+   public async up(queryRunner: QueryRunner): Promise<any> {
+        await finishOrderPricingSnapshotColumns(queryRunner);
+   }
+
+   public async down(queryRunner: QueryRunner): Promise<any> {
+        await revertOrderPricingSnapshotColumns(queryRunner);
    }
 
 }
