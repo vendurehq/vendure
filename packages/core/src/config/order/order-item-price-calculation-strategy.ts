@@ -192,7 +192,8 @@ export interface LinePriceResult extends PriceCalculationResult {
      * @description
      * Positive amounts on the line that are not part of its price, such as a deposit or a freight
      * charge spread over the items. They count towards the line's prorated price, not its
-     * discounted price. Each `adjustmentSource` must be unique within the line.
+     * discounted price, and are left out of the order totals that promotions test and discount.
+     * Each `adjustmentSource` must be unique within the line.
      */
     charges?: LinePriceCharge[];
 }

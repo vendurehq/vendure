@@ -400,22 +400,18 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
      * current values. Uses the configured `OrderTaxCalculationStrategy`. With
      * `OrderLevelTaxCalculationStrategy` the totals follow the rule of the stored prices: a
      * gross-priced part keeps its gross and the group-rounded tax moves its net. The line charges
-     * count towards `subTotal`, as in the stored totals.
+     * are left out under both, so a promotion tests and discounts the goods only, while the stored
+     * `subTotal` includes the charges.
      */
     private recalculateTotals(order: Order) {
         if (this.isOrderLevelTax()) {
-            const { parts: tax, charges: chargeTax } = this.groupRoundedTax(order);
+            const tax = this.groupRoundedTax(order, false).parts;
             const totals = (
-                parts: Array<{
-                    part: OrderLine | ShippingLine | Surcharge;
-                    net: number;
-                    gross: number;
-                    chargeTax?: number;
-                }>,
+                parts: Array<{ part: OrderLine | ShippingLine | Surcharge; net: number; gross: number }>,
             ) =>
                 parts.reduce(
-                    (t, { part, net, gross, chargeTax: ownChargeTax = 0 }) => {
-                        const partTax = sumTaxAmounts(tax.get(part) ?? []) + ownChargeTax;
+                    (t, { part, net, gross }) => {
+                        const partTax = sumTaxAmounts(tax.get(part) ?? []);
                         return part.listPriceIncludesTax
                             ? { net: t.net + gross - partTax, gross: t.gross + gross }
                             : { net: t.net + net, gross: t.gross + net + partTax };
@@ -425,16 +421,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
             const sub = totals([
                 ...order.lines.map(part => {
                     const v = orderLinePriceValues(part);
-                    const charges = priceChargesFromRates(part);
-                    return {
-                        part,
-                        net: v.proratedLinePrice + summate(charges, 'amount'),
-                        gross: v.proratedLinePriceWithTax + summate(charges, 'amountWithTax'),
-                        chargeTax: (chargeTax.get(part) ?? []).reduce(
-                            (total, c) => total + sumTaxAmounts(c.taxLines),
-                            0,
-                        ),
-                    };
+                    return { part, net: v.proratedLinePrice, gross: v.proratedLinePriceWithTax };
                 }),
             ]);
             const shipping = totals(
@@ -451,10 +438,8 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         }
         const strategy = this.configService.taxOptions.orderTaxCalculationStrategy;
         const result = readWithFrozenPriceInputs(order, () => strategy.calculateOrderTotals(order));
-        // The line charges are part of the stored subTotal, but not of the rate-based totals.
-        const charges = order.lines.flatMap(line => priceChargesFromRates(line));
-        order.subTotal = result.subTotal + summate(charges, 'amount');
-        order.subTotalWithTax = result.subTotalWithTax + summate(charges, 'amountWithTax');
+        order.subTotal = result.subTotal;
+        order.subTotalWithTax = result.subTotalWithTax;
         order.shipping = result.shipping;
         order.shippingWithTax = result.shippingWithTax;
     }
@@ -487,15 +472,16 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
      * a part, so the group's tax is spread over its parts by largest remainder. Lines (with the
      * charges taxed like them), the charges with their own tax lines and the surcharges form one
      * set of groups, and shipping lines another, as that strategy groups them. The tax of a charge
-     * with its own tax lines is returned in `charges`.
+     * with its own tax lines is returned in `charges`. Without `withCharges`, the charges are left
+     * out, as for the totals that promotions test.
      */
-    private groupRoundedTax(order: Order): GroupRoundedTax {
+    private groupRoundedTax(order: Order, withCharges = true): GroupRoundedTax {
         type Part = { key: object; taxLines: readonly TaxLine[]; net: number };
         type Entry = { key: object; taxLine: TaxLine; exact: number };
         const amounts = new Map<object, SnapshotTaxLine[]>();
-        const run = (parts: Part[]) => {
+        const run = (entriesToRound: Part[]) => {
             const groups = new Map<string, Entry[]>();
-            for (const { key, taxLines, net } of parts) {
+            for (const { key, taxLines, net } of entriesToRound) {
                 amounts.set(key, []);
                 for (const taxLine of taxLines) {
                     const group = `${taxLine.description}:${taxLine.taxRate}`;
@@ -522,14 +508,14 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         const ownTaxCharges: Array<{ line: OrderLine; key: object; adjustmentSource: string }> = [];
         const lineParts: Part[] = [];
         for (const line of order.lines) {
-            const charges = priceChargesFromRates(line);
-            const taxedLikeLine = charges.filter(c => !c.taxLines?.length);
+            const lineCharges = withCharges ? priceChargesFromRates(line) : [];
+            const taxedLikeLine = lineCharges.filter(c => !c.taxLines?.length);
             lineParts.push({
                 key: line,
                 taxLines: line.taxLines ?? [],
                 net: orderLinePriceValues(line).proratedLinePrice + summate(taxedLikeLine, 'amount'),
             });
-            for (const charge of charges.filter(c => c.taxLines?.length)) {
+            for (const charge of lineCharges.filter(c => c.taxLines?.length)) {
                 const key = {};
                 ownTaxCharges.push({ line, key, adjustmentSource: charge.adjustmentSource });
                 lineParts.push({ key, taxLines: charge.taxLines ?? [], net: charge.amount });
@@ -982,7 +968,9 @@ function hasStoredValue(line: OrderLine, storedCharges: PricedCharge[]): boolean
 
 /**
  * What the tax of a line depends on, apart from its rates: its quantity, its prorated value and its
- * charges, each with its value on the kept side and its own tax rates.
+ * charges, each with its value on the kept side and its own tax rates. A placed line keeps the
+ * rates it was paid with, but its charges come from the strategy's latest answer, so a charge
+ * quoted at another rate takes the new tax. A renamed charge keeps its paid tax.
  */
 function pricedStateKey(line: OrderLine, charges: PricedCharge[] = line.charges ?? []): string {
     // The prorated value on the kept side of the line's price, read through the price arithmetic,
@@ -994,9 +982,8 @@ function pricedStateKey(line: OrderLine, charges: PricedCharge[] = line.charges 
         gross ? v.proratedLinePriceWithTax : v.proratedLinePrice,
         charges.map(c => [
             c.adjustmentSource,
-            c.description,
             gross ? c.amountWithTax : c.amount,
-            (c.taxLines ?? []).map(t => [t.description, t.taxRate]),
+            (c.taxLines ?? []).map(t => t.taxRate),
         ]),
     ]);
 }
