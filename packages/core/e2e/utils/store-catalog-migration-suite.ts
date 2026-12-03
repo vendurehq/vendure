@@ -5,6 +5,7 @@ import {
     Facet,
     FacetValue,
     findSkuConflicts,
+    migrateCatalogAssignmentsToStores,
     migrateStoreCatalog,
     Product,
     ProductOptionGroup,
@@ -25,7 +26,24 @@ import { FixtureDefinition, LoadedFixture, loadFixture } from '../fixtures/v3-ch
 const silent = { info: () => undefined, warn: () => undefined };
 
 /** What a Store lists: the slugs of its Products and Collections, and the SKUs of its variants. */
-type StoreView = Record<string, { products: string[]; variants: string[]; collections: string[] }>;
+/**
+ * What a Store lists: the slugs of its Products and Collections, and the SKUs of its variants, and
+ * what it sees of them: the Assets and FacetValues they use which are readable in the Store.
+ */
+type StoreView = Record<
+    string,
+    { products: string[]; variants: string[]; collections: string[]; assets: string[]; facetValues: string[] }
+>;
+
+/** The `globalCatalog` of each Store after the migration, by fixture. */
+const expectedStores: Record<string, { all: string[]; selected: string[] }> = {
+    single_shop: { all: ['__default_channel__'], selected: [] },
+    regions: { all: ['__default_channel__', 'at', 'de'], selected: ['ch'] },
+    touchpoints: { all: ['__default_channel__'], selected: ['app', 'web'] },
+    tenants: { all: ['__default_channel__'], selected: ['acme', 'globex'] },
+    b2b_segments: { all: ['__default_channel__', 'education', 'wholesale'], selected: ['trade'] },
+    multivendor: { all: ['__default_channel__'], selected: ['alices-wares', 'bobs-parts'] },
+};
 
 /**
  * Runs `migrateStoreCatalog()` over each fixture. The fixtures are built with the v4 API, so the
@@ -88,10 +106,8 @@ export function storeCatalogMigrationSuite(fixtures: FixtureDefinition[], config
                     expect(row.endsWith(' APPROVED') && row.includes('global')).toBe(false);
                 }
             }
-            const views = await readStoreViews(queryRunner);
-            for (const code of result.selectedStores) {
-                expect(views[code]).toBeDefined();
-            }
+            expect(result.allStores).toEqual(expectedStores[fixture.name].all);
+            expect(result.selectedStores).toEqual(expectedStores[fixture.name].selected);
         });
 
         if (!fixture.channels?.length && !fixture.productAssignments?.length) {
@@ -103,34 +119,62 @@ export function storeCatalogMigrationSuite(fixtures: FixtureDefinition[], config
             });
         }
 
-        it('a second run changes nothing', async () => {
+        it('a second run changes nothing, also after an admin makes every Store SELECTED', async () => {
             const rows = await readRows(queryRunner);
             expect((await migrateStoreCatalog(queryRunner, { log: silent })).migrated).toBe(false);
+            expect(await readRows(queryRunner)).toEqual(rows);
+            // The guide's path for a database already started with synchronize: true
+            expect(await migrateCatalogAssignmentsToStores(queryRunner, { log: silent })).toMatchObject({
+                products: 0,
+                collections: 0,
+            });
+            expect(await readRows(queryRunner)).toEqual(rows);
+
+            const allIds = (await readStores(queryRunner))
+                .filter(s => result.allStores.includes(s.code))
+                .map(s => s.id);
+            const stores = esc('store');
+            await queryRunner.query(`UPDATE ${stores} SET ${esc('globalCatalog')} = 'SELECTED'`);
+            try {
+                expect(
+                    await ensureCatalogAssignmentsMigrated(queryRunner, { synchronize: false }),
+                ).toBeUndefined();
+                expect((await migrateStoreCatalog(queryRunner, { log: silent })).migrated).toBe(false);
+            } finally {
+                await queryRunner.query(
+                    `UPDATE ${stores} SET ${esc('globalCatalog')} = 'ALL' WHERE ${esc('id')} IN (${allIds.join(', ')})`,
+                );
+            }
             expect(await readRows(queryRunner)).toEqual(rows);
         });
 
         it('findSkuConflicts() lists SKUs which are not unique per owner', async () => {
             expect(await findSkuConflicts(queryRunner)).toEqual([]);
             const variants = esc('product_variant');
-            const [lamp] = await queryRunner.query(
-                `SELECT ${esc('id')} AS ${esc('id')} FROM ${variants} WHERE ${esc('sku')} = 'LAMP'`,
+            const tshirts: Array<{ id: unknown }> = await queryRunner.query(
+                `SELECT ${esc('id')} AS ${esc('id')} FROM ${variants} WHERE ${esc('sku')} IN ('TSHIRT', 'TSHIRT-L')`,
             );
+            // Two variants of one Product always have the same owner
             await queryRunner.query(
-                `UPDATE ${variants} SET ${esc('sku')} = 'POSTER' WHERE ${esc('sku')} = 'LAMP'`,
+                `UPDATE ${variants} SET ${esc('sku')} = 'TSHIRT' WHERE ${esc('sku')} = 'TSHIRT-L'`,
             );
             try {
-                const conflicts = await findSkuConflicts(queryRunner);
-                const owners = await readOwners(queryRunner);
-                // Global POSTER and LAMP collide; a Store's own LAMP does not collide with a global POSTER
-                const sameOwner = owners.products.poster === owners.products.lamp;
-                expect(conflicts.length).toBe(sameOwner ? 1 : 0);
-                if (sameOwner) {
-                    expect(conflicts[0]).toMatchObject({ sku: 'POSTER' });
-                    expect(conflicts[0].variantIds).toContain(String(lamp.id));
-                }
+                const tshirtOwner = (await readOwners(queryRunner)).products.tshirt;
+                expect(await findSkuConflicts(queryRunner)).toEqual([
+                    {
+                        isGlobal: tshirtOwner === 'global',
+                        ownerStoreId: tshirtOwner === 'global' ? null : expect.any(String),
+                        ownerStoreCode: tshirtOwner === 'global' ? null : tshirtOwner,
+                        ownerSellerId: null,
+                        sku: 'TSHIRT',
+                        variantIds: tshirts
+                            .map(t => String(t.id))
+                            .sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
+                    },
+                ]);
             } finally {
                 await queryRunner.query(
-                    `UPDATE ${variants} SET ${esc('sku')} = 'LAMP' WHERE ${esc('id')} = ${String(lamp.id)}`,
+                    `UPDATE ${variants} SET ${esc('sku')} = 'TSHIRT-L' WHERE ${esc('id')} = ${String(tshirts[1].id)}`,
                 );
             }
         });
@@ -143,6 +187,7 @@ export function storeCatalogMigrationSuite(fixtures: FixtureDefinition[], config
                 'product_channels_channel',
                 'collection_channels_channel',
                 'product_variant_channels_channel',
+                'store_catalog_migration',
             ]) {
                 expect(await queryRunner.hasTable(table)).toBe(false);
             }
@@ -160,33 +205,65 @@ export async function readStores(queryRunner: QueryRunner): Promise<Array<{ id: 
     return rows.map(r => ({ id: String(r.id), code: r.code })).sort((a, b) => a.code.localeCompare(b.code));
 }
 
-/** What each Store lists, by the v4 rules of the server. */
+/** The ids of the entities which the Store lists, by the v4 rules of the server. */
+async function listedIds(
+    queryRunner: QueryRunner,
+    entity: typeof Product | typeof Collection | typeof ProductVariant,
+    storeId: string,
+): Promise<string[]> {
+    const qb = queryRunner.manager.getRepository(entity).createQueryBuilder('e').select('e.id', 'id');
+    qb.where(storeCatalogCondition(qb, entity, 'e', storeId, 'listed') as string);
+    return (await qb.getRawMany()).map(r => String(r.id));
+}
+
+/** What each Store lists and sees, by the v4 rules of the server. */
 async function readStoreViews(queryRunner: QueryRunner): Promise<StoreView> {
     const manager = queryRunner.manager;
-    const listed = async (
-        entity: typeof Product | typeof Collection | typeof ProductVariant,
-        storeId: string,
-    ) => {
-        const qb = manager.getRepository(entity).createQueryBuilder('e').select('e.id', 'id');
-        qb.where(storeCatalogCondition(qb, entity, 'e', storeId, 'listed') as string);
-        if (entity === Collection) {
-            qb.andWhere('e.isRoot = :isRoot', { isRoot: false });
-        } else {
-            qb.andWhere('e.deletedAt IS NULL');
-        }
-        return (await qb.getRawMany()).map(r => String(r.id));
+    const assetRelations = {
+        featuredAsset: { translations: true },
+        assets: { asset: { translations: true } },
     };
-    const products = await manager.getRepository(Product).find({ relations: { translations: true } });
-    const collections = await manager.getRepository(Collection).find({ relations: { translations: true } });
-    const variants = await manager.getRepository(ProductVariant).find();
-    const names = (ids: string[], entities: Array<{ id: unknown }>, name: (e: any) => string) =>
-        ids.map(id => name(entities.find(e => String(e.id) === id))).sort((a, b) => a.localeCompare(b));
+    const products = await manager.getRepository(Product).find({
+        relations: { translations: true, facetValues: { facet: true }, ...assetRelations },
+    });
+    const collections = await manager.getRepository(Collection).find({
+        relations: { translations: true, ...assetRelations },
+    });
+    const variants = await manager.getRepository(ProductVariant).find({
+        relations: { facetValues: { facet: true }, ...assetRelations },
+    });
+    type Used = {
+        featuredAsset?: Asset | null;
+        assets?: Array<{ asset: Asset }>;
+        facetValues?: FacetValue[];
+    };
     const views: StoreView = {};
     for (const store of await readStores(queryRunner)) {
+        const visible = (e: { ownerStoreId: ID | null; ownerSellerId: ID | null }) =>
+            e.ownerSellerId == null && (e.ownerStoreId == null || String(e.ownerStoreId) === store.id);
+        const listedOf = async <T extends { id: ID }>(entity: any, all: T[]) => {
+            const ids = await listedIds(queryRunner, entity, store.id);
+            return all.filter(e => ids.includes(String(e.id)));
+        };
+        const listedProducts = (await listedOf(Product, products)).filter(p => !p.deletedAt);
+        const listedVariants = (await listedOf(ProductVariant, variants)).filter(v => !v.deletedAt);
+        const listedCollections = (await listedOf(Collection, collections)).filter(c => !c.isRoot);
+        const used: Used[] = [...listedProducts, ...listedVariants, ...listedCollections];
+        const assets = used
+            .flatMap(e => [e.featuredAsset, ...(e.assets ?? []).map(a => a.asset)])
+            .filter((a): a is Asset => !!a && visible(a))
+            .map(a => a.translations[0].name);
+        const facetValues = used
+            .flatMap(e => e.facetValues ?? [])
+            .filter(v => visible(v))
+            .map(v => `${v.facet.code}:${v.code}`);
+        const sorted = (list: string[]) => [...new Set(list)].sort((a, b) => a.localeCompare(b));
         views[store.code] = {
-            products: names(await listed(Product, store.id), products, p => p.translations[0].slug),
-            variants: names(await listed(ProductVariant, store.id), variants, v => v.sku),
-            collections: names(await listed(Collection, store.id), collections, c => c.translations[0].slug),
+            products: sorted(listedProducts.map(p => p.translations[0].slug)),
+            variants: sorted(listedVariants.map(v => v.sku)),
+            collections: sorted(listedCollections.map(c => c.translations[0].slug)),
+            assets: sorted(assets),
+            facetValues: sorted(facetValues),
         };
     }
     return views;
@@ -316,28 +393,22 @@ export async function rewindStoreCatalogToV3(queryRunner: QueryRunner): Promise<
     }
 }
 
-/** Like {@link readStoreViews}, by id. The root Collection is in every Channel in v3. */
+/** The ids which each Store lists. The root Collection is in every Channel in v3. */
 async function readStoreViewIds(queryRunner: QueryRunner) {
-    const manager = queryRunner.manager;
-    const member = async (
-        entity: typeof Product | typeof Collection | typeof ProductVariant,
-        storeId: string,
-    ) => {
-        const qb = manager.getRepository(entity).createQueryBuilder('e').select('e.id', 'id');
-        qb.where(storeCatalogCondition(qb, entity, 'e', storeId, 'listed') as string);
-        return (await qb.getRawMany()).map(r => Number(r.id));
-    };
-    const root = await manager.getRepository(Collection).findOneOrFail({ where: { isRoot: true } });
+    const root = await queryRunner.manager
+        .getRepository(Collection)
+        .findOneOrFail({ where: { isRoot: true } });
     const result: Array<{ storeId: string; ids: Record<'products' | 'collections' | 'variants', number[]> }> =
         [];
     for (const store of await readStores(queryRunner)) {
-        const collections = await member(Collection, store.id);
+        const ids = async (entity: typeof Product | typeof Collection | typeof ProductVariant) =>
+            (await listedIds(queryRunner, entity, store.id)).map(Number);
         result.push({
             storeId: store.id,
             ids: {
-                products: await member(Product, store.id),
-                collections: [...new Set([...collections, Number(root.id)])],
-                variants: await member(ProductVariant, store.id),
+                products: await ids(Product),
+                collections: [...new Set([...(await ids(Collection)), Number(root.id)])],
+                variants: await ids(ProductVariant),
             },
         });
     }

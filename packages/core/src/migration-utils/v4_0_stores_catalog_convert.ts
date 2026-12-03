@@ -1,7 +1,8 @@
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
-import { ObjectLiteral, QueryResult, QueryRunner } from 'typeorm';
+import { ObjectLiteral, QueryResult, QueryRunner, Table, TableColumn } from 'typeorm';
 
-import { escTable, getExplicitIdClauses, qualifiedTableName } from './v4_0_role_assignments';
+import { getExplicitIdClauses } from './migration-sql';
+import { escTable, qualifiedTableName } from './v4_0_role_assignments';
 
 // The steps of migrateStoreCatalog() in v4_0_stores_catalog.ts: the owners of the catalog rows,
 // the globalCatalog of each Store, and the exception rows and Listings which follow from them.
@@ -27,50 +28,29 @@ interface OwnedCatalogTable {
     entityIdColumn: string;
 }
 
-const ownedCatalogTables: OwnedCatalogTable[] = [
-    {
-        key: 'products',
-        table: 'product',
-        assignments: 'product_store',
-        scopeIdColumn: 'storeId',
-        entityIdColumn: 'productId',
-    },
-    {
-        key: 'collections',
-        table: 'collection',
-        assignments: 'collection_store',
-        scopeIdColumn: 'storeId',
-        entityIdColumn: 'collectionId',
-    },
-    {
-        key: 'facets',
-        table: 'facet',
-        assignments: 'facet_channels_channel',
-        scopeIdColumn: 'channelId',
-        entityIdColumn: 'facetId',
-    },
-    {
-        key: 'facetValues',
-        table: 'facet_value',
-        assignments: 'facet_value_channels_channel',
-        scopeIdColumn: 'channelId',
-        entityIdColumn: 'facetValueId',
-    },
-    {
-        key: 'assets',
-        table: 'asset',
-        assignments: 'asset_channels_channel',
-        scopeIdColumn: 'channelId',
-        entityIdColumn: 'assetId',
-    },
-    {
-        key: 'productOptionGroups',
-        table: 'product_option_group',
-        assignments: 'product_option_group_channels_channel',
-        scopeIdColumn: 'channelId',
-        entityIdColumn: 'productOptionGroupId',
-    },
-];
+// [key, table, assignment table, its Store or Channel id column, its entity id column]
+const ownedCatalogTables: OwnedCatalogTable[] = (
+    [
+        ['products', 'product', 'product_store', 'storeId', 'productId'],
+        ['collections', 'collection', 'collection_store', 'storeId', 'collectionId'],
+        ['facets', 'facet', 'facet_channels_channel', 'channelId', 'facetId'],
+        ['facetValues', 'facet_value', 'facet_value_channels_channel', 'channelId', 'facetValueId'],
+        ['assets', 'asset', 'asset_channels_channel', 'channelId', 'assetId'],
+        [
+            'productOptionGroups',
+            'product_option_group',
+            'product_option_group_channels_channel',
+            'channelId',
+            'productOptionGroupId',
+        ],
+    ] as const
+).map(([key, table, assignments, scopeIdColumn, entityIdColumn]) => ({
+    key,
+    table,
+    assignments,
+    scopeIdColumn,
+    entityIdColumn,
+}));
 
 /** The columns of a Store assignment or Listing table which hold no per-Store value. */
 const KEY_COLUMNS = new Set([
@@ -93,8 +73,8 @@ export interface StoreCatalogConversion {
     allStores: string[];
     selectedStores: string[];
     owned: Record<OwnedCatalogKey, number>;
-    madeGlobal: { collections: number; facets: number; productOptionGroups: number };
-    productStoreRows: { removed: number };
+    madeGlobal: Record<'collections' | 'facets' | 'productOptionGroups' | 'assets' | 'facetValues', number>;
+    productStoreRows: { hidden: number; removed: number };
     collectionStoreRows: { hidden: number; removed: number };
     listings: { approved: number; paused: number };
 }
@@ -116,20 +96,26 @@ class CatalogSql {
         return this.queryRunner.hasTable(this.qualified(name));
     }
 
+    async tableColumns(name: string): Promise<TableColumn[]> {
+        return (await this.queryRunner.getTable(this.qualified(name)))?.columns ?? [];
+    }
+
     async columns(name: string): Promise<string[]> {
         return ((await this.queryRunner.getTable(this.qualified(name)))?.columns ?? []).map(c => c.name);
     }
 
     /** Runs a statement with named parameters (`:name`, `:...names`) and returns the rows it changed. */
     async run(sql: string, parameters: ObjectLiteral = {}): Promise<number> {
-        const [query, values] = this.queryRunner.connection.driver.escapeQueryWithParameters(sql, parameters);
-        const result: QueryResult = await this.queryRunner.query(query, values, true);
+        const result: QueryResult = await this.queryRunner.query(...this.escape(sql, parameters), true);
         return result.affected ?? 0;
     }
 
-    async rows<T>(sql: string, parameters: ObjectLiteral = {}): Promise<T[]> {
-        const [query, values] = this.queryRunner.connection.driver.escapeQueryWithParameters(sql, parameters);
-        return this.queryRunner.query(query, values);
+    rows<T>(sql: string, parameters: ObjectLiteral = {}): Promise<T[]> {
+        return this.queryRunner.query(...this.escape(sql, parameters));
+    }
+
+    private escape(sql: string, parameters: ObjectLiteral): [string, any[]] {
+        return this.queryRunner.connection.driver.escapeQueryWithParameters(sql, parameters);
     }
 
     async exists(sql: string, parameters: ObjectLiteral = {}): Promise<boolean> {
@@ -154,9 +140,9 @@ class CatalogSql {
 }
 
 /**
- * The condition that a v3 assignment row (`rowAlias`, whose Channel id is in `scopeIdColumn`) of a
- * Product, Collection or ProductVariant is a member of its Store without a row. For the other
- * catalog tables, undefined.
+ * The condition that an assignment row (`rowAlias`, whose Store or Channel id is in
+ * `scopeIdColumn`) of a Product, Collection or ProductVariant is for a Store which lists the
+ * entity without a row: the Store owns it, or it is global and the Store is `ALL`.
  *
  * @internal
  */
@@ -181,25 +167,66 @@ export function implicitMemberOfRow(
 }
 
 /**
+ * @internal The table in which `migrateStoreCatalog()` records that it has run. It is dropped with
+ * the v3 tables.
+ */
+export const STORE_CATALOG_MIGRATION_TABLE = 'store_catalog_migration';
+
+/**
  * Whether the catalog of a v3 database still has to be converted: the v3 ProductVariant table
- * exists, no Store has `globalCatalog: ALL` and no shop Listing has been written. After the
- * conversion, the default Channel's Store, which had every product in v3, is `ALL`.
+ * exists, and the conversion has not recorded that it ran.
  *
  * @internal
  */
 export async function isStoreCatalogConversionPending(queryRunner: QueryRunner): Promise<boolean> {
     const sql = new CatalogSql(queryRunner);
-    const e = sql.esc;
     if (!(await sql.hasTable(LEGACY_VARIANT_TABLE)) || !(await sql.hasTable('listing'))) {
         return false;
     }
-    const hasAllStore = await sql.exists(
-        `SELECT 1 FROM ${sql.tbl('store')} WHERE ${e('globalCatalog')} = 'ALL' LIMIT 1`,
+    return !(await hasRecordedStoreCatalogMigration(queryRunner));
+}
+
+/**
+ * Whether `migrateStoreCatalog()` has recorded that it ran.
+ *
+ * @internal
+ */
+export async function hasRecordedStoreCatalogMigration(queryRunner: QueryRunner): Promise<boolean> {
+    const sql = new CatalogSql(queryRunner);
+    return (
+        (await sql.hasTable(STORE_CATALOG_MIGRATION_TABLE)) &&
+        (await sql.exists(`SELECT 1 FROM ${sql.tbl(STORE_CATALOG_MIGRATION_TABLE)}`))
     );
-    const hasListing = await sql.exists(
-        `SELECT 1 FROM ${sql.tbl('listing')} WHERE ${e('sellerId')} IS NULL LIMIT 1`,
-    );
-    return !hasAllStore && !hasListing;
+}
+
+/**
+ * Creates the table which records the conversion, if it does not exist. Called before any data is
+ * written: on MySQL and MariaDB a CREATE TABLE commits the open transaction.
+ *
+ * @internal
+ */
+export async function prepareStoreCatalogMigrationRecord(queryRunner: QueryRunner): Promise<void> {
+    const table = qualifiedTableName(queryRunner, STORE_CATALOG_MIGRATION_TABLE);
+    if (!(await queryRunner.hasTable(table))) {
+        await queryRunner.createTable(
+            new Table({
+                name: table,
+                // A primary key, which some managed MySQL servers require on every table
+                columns: [{ name: 'id', type: 'integer', isPrimary: true }],
+            }),
+        );
+    }
+}
+
+/**
+ * Records that the conversion has run. Written last, so that a run which stopped earlier is not
+ * recorded.
+ *
+ * @internal
+ */
+export async function recordStoreCatalogMigration(queryRunner: QueryRunner): Promise<void> {
+    const sql = new CatalogSql(queryRunner);
+    await sql.run(`INSERT INTO ${sql.tbl(STORE_CATALOG_MIGRATION_TABLE)} (${sql.esc('id')}) VALUES (1)`);
 }
 
 /**
@@ -215,7 +242,8 @@ export async function convertStoreCatalog(queryRunner: QueryRunner): Promise<Sto
     const madeGlobal = await makeSharedOwnersGlobal(sql);
     const { allStores, selectedStores, allStoreIds } = await setGlobalCatalogs(sql, defaultStoreId);
     // The hidden rows first: the cleanup below removes rows which only repeat what ALL lists
-    const hidden = await hideUnassignedCollections(sql, allStoreIds);
+    const productsHidden = await hideUnassigned(sql, allStoreIds, 'product');
+    const hidden = await hideUnassigned(sql, allStoreIds, 'collection');
     const productRowsRemoved = await removeImplicitRows(sql, 'product_store');
     const collectionRowsRemoved = await removeImplicitRows(sql, 'collection_store');
     const listings = await writeListings(sql);
@@ -224,7 +252,7 @@ export async function convertStoreCatalog(queryRunner: QueryRunner): Promise<Sto
         selectedStores,
         owned,
         madeGlobal,
-        productStoreRows: { removed: productRowsRemoved },
+        productStoreRows: { hidden: productsHidden, removed: productRowsRemoved },
         collectionStoreRows: { hidden, removed: collectionRowsRemoved },
         listings,
     };
@@ -255,10 +283,6 @@ async function deriveOwners(
     defaultStoreId: string,
 ): Promise<Record<OwnedCatalogKey, number>> {
     const e = sql.esc;
-    const stores = await sql.rows<{ id: string | number }>(
-        `SELECT ${e('id')} AS ${e('id')} FROM ${sql.tbl('store')} WHERE ${e('id')} <> :defaultStoreId`,
-        { defaultStoreId },
-    );
     const owned = Object.fromEntries(ownedCatalogTables.map(t => [t.key, 0])) as Record<
         OwnedCatalogKey,
         number
@@ -267,52 +291,40 @@ async function deriveOwners(
         if (!(await sql.hasTable(t.assignments))) {
             continue;
         }
-        const assignments = sql.tbl(t.assignments);
+        const target = sql.tbl(t.table);
         const id = e(t.entityIdColumn);
         const scope = e(t.scopeIdColumn);
-        const notRoot = t.table === 'collection' ? `AND ${e('isRoot')} = FALSE` : '';
-        for (const store of stores) {
-            owned[t.key] += await sql.run(
-                `UPDATE ${sql.tbl(t.table)} SET ${e('ownerStoreId')} = :storeId
-                 WHERE ${e('ownerStoreId')} IS NULL AND ${e('ownerSellerId')} IS NULL ${notRoot}
-                 AND ${e('id')} IN (SELECT j.${id} FROM ${assignments} j WHERE j.${scope} = :storeId)
-                 AND ${e('id')} IN (
-                     SELECT j.${id} FROM ${assignments} j WHERE j.${scope} <> :defaultStoreId
-                     GROUP BY j.${id} HAVING COUNT(*) = 1
-                 )`,
-                { storeId: store.id, defaultStoreId },
-            );
-        }
+        // The assignments to Stores other than the default Channel's
+        const otherStores = `${sql.tbl(t.assignments)} j
+             INNER JOIN ${sql.tbl('store')} s ON s.${e('id')} = j.${scope}
+             WHERE j.${scope} <> :defaultStoreId`;
+        const notRoot = t.table === 'collection' ? `AND ${target}.${e('isRoot')} = FALSE` : '';
+        owned[t.key] = await sql.run(
+            `UPDATE ${target} SET ${e('ownerStoreId')} = (
+                 SELECT j.${scope} FROM ${otherStores} AND j.${id} = ${target}.${e('id')} LIMIT 1
+             )
+             WHERE ${target}.${e('ownerStoreId')} IS NULL AND ${target}.${e('ownerSellerId')} IS NULL ${notRoot}
+             AND ${target}.${e('id')} IN (SELECT j.${id} FROM ${otherStores} GROUP BY j.${id} HAVING COUNT(*) = 1)`,
+            { defaultStoreId },
+        );
     }
     return owned;
 }
 
 /**
- * A Store-owned row which a row of another owner depends on becomes global again: a Collection
- * with a child of another owner, a Facet with a value of another owner, and a ProductOptionGroup
- * used by a Product of another owner.
+ * A Store-owned row which is used outside its Store becomes global again, so that every Store
+ * which lists a row also sees what the row shows:
+ *
+ * - a Collection with a child of another owner;
+ * - a ProductOptionGroup, Asset or FacetValue used by a Product, ProductVariant or Collection
+ *   which is in another Store;
+ * - a Facet with a value of another owner.
+ *
+ * Expects the v3 assignments in `product_store` and `collection_store`, and in the v3
+ * ProductVariant table, so before any of them are removed.
  */
 async function makeSharedOwnersGlobal(sql: CatalogSql): Promise<StoreCatalogConversion['madeGlobal']> {
     const e = sql.esc;
-    const otherOwner = (dependent: string, owner: string) =>
-        `${owner}.${e('ownerStoreId')} IS NOT NULL AND (${dependent}.${e('ownerStoreId')} IS NULL
-             OR ${dependent}.${e('ownerStoreId')} <> ${owner}.${e('ownerStoreId')})`;
-    const facets = await clearOwners(
-        sql,
-        'facet',
-        `SELECT DISTINCT f.${e('id')} AS ${e('id')} FROM ${sql.tbl('facet')} f
-         INNER JOIN ${sql.tbl('facet_value')} v ON v.${e('facetId')} = f.${e('id')}
-         WHERE ${otherOwner('v', 'f')}`,
-    );
-    const productOptionGroups = await clearOwners(
-        sql,
-        'product_option_group',
-        `SELECT DISTINCT g.${e('id')} AS ${e('id')} FROM ${sql.tbl('product_option_group')} g
-         INNER JOIN ${sql.tbl('product_option_groups_product_option_group')} pg
-             ON pg.${e('productOptionGroupId')} = g.${e('id')}
-         INNER JOIN ${sql.tbl('product')} p ON p.${e('id')} = pg.${e('productId')}
-         WHERE ${otherOwner('p', 'g')}`,
-    );
     // A parent made global can make its own parent shared, so repeat up the tree
     let collections = 0;
     for (;;) {
@@ -321,14 +333,81 @@ async function makeSharedOwnersGlobal(sql: CatalogSql): Promise<StoreCatalogConv
             'collection',
             `SELECT DISTINCT p.${e('id')} AS ${e('id')} FROM ${sql.tbl('collection')} p
              INNER JOIN ${sql.tbl('collection')} c ON c.${e('parentId')} = p.${e('id')}
-             WHERE ${otherOwner('c', 'p')}`,
+             WHERE p.${e('ownerStoreId')} IS NOT NULL AND (c.${e('ownerStoreId')} IS NULL
+                 OR c.${e('ownerStoreId')} <> p.${e('ownerStoreId')})`,
         );
         if (!cleared) {
             break;
         }
         collections += cleared;
     }
-    return { collections, facets, productOptionGroups };
+    // The Stores of each Product, ProductVariant and Collection, by the uses of a related row:
+    // (the related row's id, a Store which lists the row using it)
+    const inStoresOf =
+        (assignments: string, idColumn: string, scopeIdColumn: string) => (join: string, column: string) =>
+            `SELECT ${column} AS ${e('targetId')}, r.${e(scopeIdColumn)} AS ${e('storeId')} FROM ${join}
+             INNER JOIN ${sql.tbl(assignments)} r ON r.${e(idColumn)} = x.${e(idColumn)}`;
+    const inStores = {
+        product: inStoresOf('product_store', 'productId', 'storeId'),
+        variant: inStoresOf(LEGACY_VARIANT_TABLE, 'productVariantId', 'channelId'),
+        collection: inStoresOf('collection_store', 'collectionId', 'storeId'),
+    };
+    // An entity's own row, aliased as x with its id as the join column
+    const self = (table: string, idColumn: string, column: string) =>
+        `(SELECT ${e('id')} AS ${e(idColumn)}, ${e(column)} AS ${e(column)} FROM ${sql.tbl(table)}) x`;
+    const junction = (table: string) => `${sql.tbl(table)} x`;
+    const productOptionGroups = await clearOwnersUsedElsewhere(sql, 'product_option_group', [
+        inStores.product(
+            junction('product_option_groups_product_option_group'),
+            `x.${e('productOptionGroupId')}`,
+        ),
+    ]);
+    const assets = await clearOwnersUsedElsewhere(sql, 'asset', [
+        inStores.product(self('product', 'productId', 'featuredAssetId'), `x.${e('featuredAssetId')}`),
+        inStores.product(junction('product_asset'), `x.${e('assetId')}`),
+        inStores.variant(
+            self('product_variant', 'productVariantId', 'featuredAssetId'),
+            `x.${e('featuredAssetId')}`,
+        ),
+        inStores.variant(junction('product_variant_asset'), `x.${e('assetId')}`),
+        inStores.collection(
+            self('collection', 'collectionId', 'featuredAssetId'),
+            `x.${e('featuredAssetId')}`,
+        ),
+        inStores.collection(junction('collection_asset'), `x.${e('assetId')}`),
+    ]);
+    const facetValues = await clearOwnersUsedElsewhere(sql, 'facet_value', [
+        inStores.product(junction('product_facet_values_facet_value'), `x.${e('facetValueId')}`),
+        inStores.variant(junction('product_variant_facet_values_facet_value'), `x.${e('facetValueId')}`),
+    ]);
+    const facets = await clearOwners(
+        sql,
+        'facet',
+        `SELECT DISTINCT f.${e('id')} AS ${e('id')} FROM ${sql.tbl('facet')} f
+         INNER JOIN ${sql.tbl('facet_value')} v ON v.${e('facetId')} = f.${e('id')}
+         WHERE f.${e('ownerStoreId')} IS NOT NULL AND (v.${e('ownerStoreId')} IS NULL
+             OR v.${e('ownerStoreId')} <> f.${e('ownerStoreId')})`,
+    );
+    return { collections, facets, productOptionGroups, assets, facetValues };
+}
+
+/**
+ * Makes global the Store-owned rows of the table which one of the uses puts in another Store. Each
+ * use selects `targetId` (the row of the table) and `storeId` (a Store where it is used).
+ */
+async function clearOwnersUsedElsewhere(sql: CatalogSql, table: string, uses: string[]): Promise<number> {
+    const e = sql.esc;
+    let cleared = 0;
+    for (const use of uses) {
+        cleared += await clearOwners(
+            sql,
+            table,
+            `SELECT DISTINCT o.${e('id')} AS ${e('id')} FROM ${sql.tbl(table)} o
+             INNER JOIN (${use}) u ON u.${e('targetId')} = o.${e('id')}
+             WHERE o.${e('ownerStoreId')} IS NOT NULL AND u.${e('storeId')} <> o.${e('ownerStoreId')}`,
+        );
+    }
+    return cleared;
 }
 
 async function clearOwners(sql: CatalogSql, table: string, idsQuery: string): Promise<number> {
@@ -345,29 +424,31 @@ async function clearOwners(sql: CatalogSql, table: string, idsQuery: string): Pr
 }
 
 /**
- * A Store whose Channel had every global Product becomes `ALL`, and the others stay `SELECTED`.
- * With no global Product at all, only the default Channel's Store becomes `ALL`, so that the
- * others do not start listing global Products which are created later.
+ * The default Channel's Store becomes `ALL`, and so does every other Store whose Channel had every
+ * global Product which is in some Channel. The others stay `SELECTED`. With no such global
+ * Product, only the default Channel's Store becomes `ALL`, so that the others do not start listing
+ * global Products which are created later.
  */
 async function setGlobalCatalogs(
     sql: CatalogSql,
     defaultStoreId: string,
 ): Promise<{ allStores: string[]; selectedStores: string[]; allStoreIds: string[] }> {
     const e = sql.esc;
-    const globalProduct = `p.${e('deletedAt')} IS NULL AND ${sql.isGlobal('p')}`;
+    const assignedGlobalProduct = `p.${e('deletedAt')} IS NULL AND ${sql.isGlobal('p')}
+         AND EXISTS (SELECT 1 FROM ${sql.tbl('product_store')} a WHERE a.${e('productId')} = p.${e('id')})`;
     const [{ count }] = await sql.rows<{ count: string | number }>(
-        `SELECT COUNT(*) AS ${e('count')} FROM ${sql.tbl('product')} p WHERE ${globalProduct}`,
+        `SELECT COUNT(*) AS ${e('count')} FROM ${sql.tbl('product')} p WHERE ${assignedGlobalProduct}`,
     );
     const stores = await sql.rows<{ id: string | number; code: string; missing: string | number }>(
         `SELECT s.${e('id')} AS ${e('id')}, s.${e('code')} AS ${e('code')},
-            (SELECT COUNT(*) FROM ${sql.tbl('product')} p WHERE ${globalProduct}
+            (SELECT COUNT(*) FROM ${sql.tbl('product')} p WHERE ${assignedGlobalProduct}
                 AND NOT EXISTS (SELECT 1 FROM ${sql.tbl('product_store')} r
                     WHERE r.${e('productId')} = p.${e('id')} AND r.${e('storeId')} = s.${e('id')})
             ) AS ${e('missing')}
          FROM ${sql.tbl('store')} s`,
     );
     const isAll = (store: (typeof stores)[number]) =>
-        Number(store.missing) === 0 && (Number(count) > 0 || String(store.id) === defaultStoreId);
+        String(store.id) === defaultStoreId || (Number(store.missing) === 0 && Number(count) > 0);
     const all = stores.filter(isAll);
     for (const chunk of chunks(all.map(s => s.id))) {
         await sql.run(
@@ -384,21 +465,30 @@ async function setGlobalCatalogs(
 }
 
 /**
- * In each `ALL` Store, writes a row with `enabled: false` for every global Collection which its
- * Channel did not have, so that the Store does not start showing it.
+ * In each `ALL` Store, writes a row with `enabled: false` for every global Product or Collection
+ * which its Channel did not have, so that the Store does not start showing it: a Product the
+ * default Channel lacked, a Product in no Channel, or a Collection.
  */
-async function hideUnassignedCollections(sql: CatalogSql, allStoreIds: string[]): Promise<number> {
+async function hideUnassigned(
+    sql: CatalogSql,
+    allStoreIds: string[],
+    entity: 'product' | 'collection',
+): Promise<number> {
     const e = sql.esc;
+    const [table, idColumn, condition] =
+        entity === 'product'
+            ? ['product_store', 'productId', `c.${e('deletedAt')} IS NULL`]
+            : ['collection_store', 'collectionId', `c.${e('isRoot')} = FALSE`];
     let hidden = 0;
     for (const chunk of chunks(allStoreIds)) {
         hidden += await sql.run(
-            `INSERT INTO ${sql.tbl('collection_store')} (${e('collectionId')}, ${e('storeId')}, ${e('enabled')})
+            `INSERT INTO ${sql.tbl(table)} (${e(idColumn)}, ${e('storeId')}, ${e('enabled')})
              SELECT c.${e('id')}, s.${e('id')}, FALSE
-             FROM ${sql.tbl('collection')} c
+             FROM ${sql.tbl(entity)} c
              INNER JOIN ${sql.tbl('store')} s ON s.${e('id')} IN (:...ids)
-             WHERE c.${e('isRoot')} = FALSE AND ${sql.isGlobal('c')}
-             AND NOT EXISTS (SELECT 1 FROM ${sql.tbl('collection_store')} r
-                 WHERE r.${e('collectionId')} = c.${e('id')} AND r.${e('storeId')} = s.${e('id')})`,
+             WHERE ${condition} AND ${sql.isGlobal('c')}
+             AND NOT EXISTS (SELECT 1 FROM ${sql.tbl(table)} r
+                 WHERE r.${e(idColumn)} = c.${e('id')} AND r.${e('storeId')} = s.${e('id')})`,
             { ids: chunk },
         );
     }
@@ -413,22 +503,64 @@ async function removeImplicitRows(
     sql: CatalogSql,
     table: 'product_store' | 'collection_store',
 ): Promise<number> {
-    const e = sql.esc;
     const target = sql.tbl(table);
-    const holdsNothing = (await sql.columns(table))
-        .filter(name => !KEY_COLUMNS.has(name))
-        .map(name => `AND ${target}.${e(name)} IS NULL`)
-        .join(' ');
     return sql.run(
-        `DELETE FROM ${target} WHERE ${target}.${e('enabled')} = TRUE ${holdsNothing}
-         AND ${implicitMemberOfRow(sql.queryRunner, table, target, 'storeId')}`,
+        `DELETE FROM ${target} WHERE ${await redundantRow(sql.queryRunner, table, table, target, 'storeId')}`,
     );
+}
+
+/**
+ * The condition that a row (`rowAlias`) of `rowTable` holds no value of its own: it is enabled,
+ * and each other column, such as a channel-scoped custom field, is empty or holds its default.
+ *
+ * @internal
+ */
+export async function holdsNoValue(
+    queryRunner: QueryRunner,
+    rowTable: string,
+    rowAlias: string,
+): Promise<string> {
+    const sql = new CatalogSql(queryRunner);
+    const conditions = (await sql.tableColumns(rowTable)).flatMap(column => {
+        const value = `${rowAlias}.${sql.esc(column.name)}`;
+        if (column.name === 'enabled') {
+            return [`${value} = TRUE`];
+        }
+        if (KEY_COLUMNS.has(column.name)) {
+            return [];
+        }
+        // A custom field with a default value holds it unless it was set
+        return [
+            column.default == null
+                ? `${value} IS NULL`
+                : `(${value} IS NULL OR ${value} = ${String(column.default)})`,
+        ];
+    });
+    return conditions.length ? `(${conditions.join(' AND ')})` : '1 = 1';
+}
+
+/**
+ * The condition that an assignment row (`rowAlias` of `rowTable`) needs no row in `table`: the
+ * Store lists the entity without a row, and the row holds no value of its own.
+ *
+ * @internal
+ */
+export async function redundantRow(
+    queryRunner: QueryRunner,
+    table: 'product_store' | 'collection_store' | 'listing',
+    rowTable: string,
+    rowAlias: string,
+    scopeIdColumn: 'storeId' | 'channelId',
+): Promise<string> {
+    return `(${implicitMemberOfRow(queryRunner, table, rowAlias, scopeIdColumn)}
+        AND ${await holdsNoValue(queryRunner, rowTable, rowAlias)})`;
 }
 
 /**
  * Writes the shop Listings of the v3 ProductVariant assignments: an `APPROVED` Listing for each
  * variant which is not in its Store without a row, and a `PAUSED` one for each variant which is
- * in its Store without a row but was not in the Channel. Values of a later v4 table, an `enabled`
+ * in its Store without a row but was not in the Channel, unless its Product is hidden in the
+ * Store. Values of a later v4 table, an `enabled`
  * column and channel-scoped custom fields, are copied, and a row which has any is written
  * whatever the Store.
  */
@@ -447,10 +579,6 @@ async function writeListings(sql: CatalogSql): Promise<StoreCatalogConversion['l
     const status = hasEnabled
         ? `CASE WHEN l.${e('enabled')} = FALSE THEN 'PAUSED' ELSE 'APPROVED' END`
         : `'APPROVED'`;
-    const holdsValues = [
-        ...(hasEnabled ? [`l.${e('enabled')} = FALSE`] : []),
-        ...customFields.map(name => `l.${e(name)} IS NOT NULL`),
-    ];
     const insertColumns = [e('productVariantId'), e('storeId'), e('status'), ...customFields.map(e)].join(
         ', ',
     );
@@ -462,11 +590,11 @@ async function writeListings(sql: CatalogSql): Promise<StoreCatalogConversion['l
          INNER JOIN ${sql.tbl('product_variant')} pv ON pv.${e('id')} = l.${e('productVariantId')}
          WHERE pv.${e('deletedAt')} IS NULL
          AND EXISTS (SELECT 1 FROM ${sql.tbl('store')} s WHERE s.${e('id')} = l.${e('channelId')})
-         AND (NOT ${implicitMemberOfRow(sql.queryRunner, 'listing', 'l', 'channelId')}
-             ${holdsValues.length ? `OR ${holdsValues.join(' OR ')}` : ''})
+         AND NOT ${await redundantRow(sql.queryRunner, 'listing', LEGACY_VARIANT_TABLE, 'l', 'channelId')}
          AND ${noShopListing(`l.${e('productVariantId')}`, `l.${e('channelId')}`)}`,
     );
-    // A variant in its Store without a row, which was not in the Channel in v3
+    // A variant in its Store without a row, which was not in the Channel in v3. A Product hidden
+    // in the Store needs none: the Store does not show its variants anyway.
     await sql.run(
         `INSERT INTO ${listing} (${idInsert.columns}${e('productVariantId')}, ${e('storeId')}, ${e('status')})
          SELECT ${idInsert.select}pv.${e('id')}, s.${e('id')}, 'PAUSED'
@@ -477,6 +605,8 @@ async function writeListings(sql: CatalogSql): Promise<StoreCatalogConversion['l
          WHERE pv.${e('deletedAt')} IS NULL AND p.${e('deletedAt')} IS NULL
          AND NOT EXISTS (SELECT 1 FROM ${legacy} l
              WHERE l.${e('productVariantId')} = pv.${e('id')} AND l.${e('channelId')} = s.${e('id')})
+         AND NOT EXISTS (SELECT 1 FROM ${sql.tbl('product_store')} h WHERE h.${e('productId')} = p.${e('id')}
+             AND h.${e('storeId')} = s.${e('id')} AND h.${e('enabled')} = FALSE)
          AND ${noShopListing(`pv.${e('id')}`, `s.${e('id')}`)}`,
     );
     const counts = await sql.rows<{ status: string; count: string | number }>(

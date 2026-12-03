@@ -17,7 +17,9 @@ exports[`migrateStoreCatalog() > 'b2b_segments' > migrates the catalog and repor
       "paused": 0,
     },
     "madeGlobal": {
+      "assets": 0,
       "collections": 0,
+      "facetValues": 0,
       "facets": 0,
       "productOptionGroups": 0,
     },
@@ -31,6 +33,7 @@ exports[`migrateStoreCatalog() > 'b2b_segments' > migrates the catalog and repor
       "products": 0,
     },
     "productStoreRows": {
+      "hidden": 0,
       "removed": 12,
     },
     "selectedStores": [
@@ -99,7 +102,9 @@ exports[`migrateStoreCatalog() > 'regions' > migrates the catalog and reports th
       "paused": 0,
     },
     "madeGlobal": {
+      "assets": 0,
       "collections": 0,
+      "facetValues": 0,
       "facets": 0,
       "productOptionGroups": 0,
     },
@@ -113,6 +118,7 @@ exports[`migrateStoreCatalog() > 'regions' > migrates the catalog and reports th
       "products": 1,
     },
     "productStoreRows": {
+      "hidden": 0,
       "removed": 10,
     },
     "selectedStores": [
@@ -183,7 +189,9 @@ exports[`migrateStoreCatalog() > 'single_shop' > migrates the catalog and report
       "paused": 0,
     },
     "madeGlobal": {
+      "assets": 0,
       "collections": 0,
+      "facetValues": 0,
       "facets": 0,
       "productOptionGroups": 0,
     },
@@ -197,6 +205,7 @@ exports[`migrateStoreCatalog() > 'single_shop' > migrates the catalog and report
       "products": 0,
     },
     "productStoreRows": {
+      "hidden": 0,
       "removed": 4,
     },
     "selectedStores": [],
@@ -251,9 +260,11 @@ exports[`migrateStoreCatalog() > 'tenants' > migrates the catalog and reports th
       "paused": 0,
     },
     "madeGlobal": {
+      "assets": 1,
       "collections": 0,
+      "facetValues": 0,
       "facets": 0,
-      "productOptionGroups": 0,
+      "productOptionGroups": 1,
     },
     "migrated": true,
     "owned": {
@@ -265,6 +276,7 @@ exports[`migrateStoreCatalog() > 'tenants' > migrates the catalog and reports th
       "products": 4,
     },
     "productStoreRows": {
+      "hidden": 0,
       "removed": 4,
     },
     "selectedStores": [
@@ -288,7 +300,7 @@ exports[`migrateStoreCatalog() > 'tenants' > migrates the catalog and reports th
     ],
     "owners": {
       "assets": {
-        "derick-david-409858-unsplash.jpg": "acme",
+        "derick-david-409858-unsplash.jpg": "global",
       },
       "collections": {
         "(root)": "global",
@@ -305,7 +317,7 @@ exports[`migrateStoreCatalog() > 'tenants' > migrates the catalog and reports th
         "category": "global",
       },
       "optionGroups": {
-        "tshirt-size": "acme",
+        "tshirt-size": "global",
       },
       "products": {
         "lamp": "globex",
@@ -339,7 +351,9 @@ exports[`migrateStoreCatalog() > 'touchpoints' > migrates the catalog and report
       "paused": 0,
     },
     "madeGlobal": {
+      "assets": 0,
       "collections": 0,
+      "facetValues": 0,
       "facets": 0,
       "productOptionGroups": 0,
     },
@@ -353,6 +367,7 @@ exports[`migrateStoreCatalog() > 'touchpoints' > migrates the catalog and report
       "products": 0,
     },
     "productStoreRows": {
+      "hidden": 0,
       "removed": 4,
     },
     "selectedStores": [

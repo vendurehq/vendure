@@ -161,17 +161,23 @@ describe('migrateCatalogAssignmentsToStores()', () => {
         expect(productRows.some(r => r.enabled === false)).toBe(true);
         expect(collectionRows.some(r => r.storeId === storeB())).toBe(true);
         await rewindToV3Tables();
+        // The default Store is ALL, so it lists the global Products and Collections without a row,
+        // and the copy leaves those rows out
+        const [defaultStore] = await queryRunner.query(
+            `SELECT ${esc('id')} AS ${esc('id')} FROM ${esc('store')} WHERE ${esc('code')} = '__default_channel__'`,
+        );
+        const notImplicit = (rows: Row[]) => rows.filter(r => r.storeId !== String(defaultStore.id));
 
         const result = await migrateCatalogAssignmentsToStores(queryRunner);
 
         expect(result).toEqual({
-            products: productRows.length,
-            collections: collectionRows.length,
+            products: notImplicit(productRows).length,
+            collections: notImplicit(collectionRows).length,
             skipped: 0,
             skippedChannelIds: [],
         });
-        expect(await readProductRows()).toEqual(productRows);
-        expect(await readCollectionRows()).toEqual(collectionRows);
+        expect(await readProductRows()).toEqual(notImplicit(productRows));
+        expect(await readCollectionRows()).toEqual(notImplicit(collectionRows));
         // Running it again writes nothing
         expect(await migrateCatalogAssignmentsToStores(queryRunner)).toMatchObject({
             products: 0,

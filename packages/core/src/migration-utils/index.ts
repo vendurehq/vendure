@@ -45,14 +45,8 @@ export {
     formatRoleAssignmentMigrationPreview,
     previewRoleAssignmentMigration,
 } from './v4_0_role_assignments_preview';
-export {
-    SkuConflict,
-    SlugConflict,
-    findSkuConflicts,
-    findSlugConflicts,
-    formatSkuConflicts,
-    formatSlugConflicts,
-} from './v4_0_slug_conflicts';
+export { SkuConflict, findSkuConflicts, formatSkuConflicts } from './v4_0_sku_conflicts';
+export { SlugConflict, findSlugConflicts, formatSlugConflicts } from './v4_0_slug_conflicts';
 export {
     CatalogAssignmentsMigrationOptions,
     CatalogAssignmentsMigrationResult,

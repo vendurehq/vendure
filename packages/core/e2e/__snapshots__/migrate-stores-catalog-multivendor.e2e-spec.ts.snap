@@ -15,9 +15,11 @@ exports[`migrateStoreCatalog() with the multivendor fixture > 'multivendor' > mi
       "paused": 0,
     },
     "madeGlobal": {
+      "assets": 1,
       "collections": 0,
+      "facetValues": 0,
       "facets": 0,
-      "productOptionGroups": 0,
+      "productOptionGroups": 1,
     },
     "migrated": true,
     "owned": {
@@ -29,6 +31,7 @@ exports[`migrateStoreCatalog() with the multivendor fixture > 'multivendor' > mi
       "products": 3,
     },
     "productStoreRows": {
+      "hidden": 0,
       "removed": 4,
     },
     "selectedStores": [
@@ -49,7 +52,7 @@ exports[`migrateStoreCatalog() with the multivendor fixture > 'multivendor' > mi
     ],
     "owners": {
       "assets": {
-        "derick-david-409858-unsplash.jpg": "bobs-parts",
+        "derick-david-409858-unsplash.jpg": "global",
       },
       "collections": {
         "(root)": "global",
@@ -65,7 +68,7 @@ exports[`migrateStoreCatalog() with the multivendor fixture > 'multivendor' > mi
         "category": "global",
       },
       "optionGroups": {
-        "tshirt-size": "bobs-parts",
+        "tshirt-size": "global",
       },
       "products": {
         "lamp": "global",

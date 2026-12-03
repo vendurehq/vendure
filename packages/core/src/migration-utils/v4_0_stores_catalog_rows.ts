@@ -1,7 +1,11 @@
 import { QueryResult, QueryRunner } from 'typeorm';
 
 import { escTable, qualifiedTableName } from './v4_0_role_assignments';
-import { implicitMemberOfRow, LEGACY_VARIANT_TABLE } from './v4_0_stores_catalog_convert';
+import {
+    hasRecordedStoreCatalogMigration,
+    LEGACY_VARIANT_TABLE,
+    redundantRow,
+} from './v4_0_stores_catalog_convert';
 
 // The reads and writes of the v3 and v4 Product and Collection assignment tables, shared by the
 // upgrade helpers in v4_0_stores_catalog.ts and the Store mirror, which copies the v3 rows of a
@@ -34,8 +38,8 @@ export const catalogEntities: CatalogEntity[] = ['product', 'collection'];
 
 /**
  * Whether the v4 table, which exists, has no rows, and the v3 table has a row which needs one. A
- * row of an entity which is in its Store without a row, such as every row of a single-channel
- * install once `migrateStoreCatalog()` has made its Store `ALL`, needs none.
+ * row of an entity which is in its Store without a row needs none. Once `migrateStoreCatalog()` has
+ * run, nothing does: it may have removed every v4 row, as in a single-channel install.
  */
 export async function needsCopy(queryRunner: QueryRunner, config: CatalogAssignmentTable): Promise<boolean> {
     const table = qualifiedTableName(queryRunner, config.table);
@@ -43,13 +47,14 @@ export async function needsCopy(queryRunner: QueryRunner, config: CatalogAssignm
     if (
         !(await queryRunner.hasTable(legacyTable)) ||
         !(await queryRunner.hasTable(table)) ||
-        (await hasRows(queryRunner, table))
+        (await hasRows(queryRunner, table)) ||
+        (await hasRecordedStoreCatalogMigration(queryRunner))
     ) {
         return false;
     }
     const rows: unknown[] = await queryRunner.query(
         `SELECT 1 FROM ${escTable(queryRunner, legacyTable)} l
-         WHERE NOT ${implicitMemberOfRow(queryRunner, config.table, 'l', 'channelId')} LIMIT 1`,
+         WHERE NOT ${await redundantRow(queryRunner, config.table, config.legacyTable, 'l', 'channelId')} LIMIT 1`,
     );
     return rows.length > 0;
 }
@@ -61,7 +66,8 @@ export async function hasRows(queryRunner: QueryRunner, table: string): Promise<
 
 /**
  * Copies the v3 rows which are missing from the v4 table, of every Channel which has a Store, or
- * only of the given Channels.
+ * only of the given Channels. A row of an entity which is in its Store without a row is not
+ * copied, so that running the copy again after `migrateStoreCatalog()` writes nothing it removed.
  */
 export async function copyLegacyRows(
     queryRunner: QueryRunner,
@@ -95,6 +101,7 @@ export async function copyLegacyRows(
         `INSERT INTO ${target} (${insertColumns})
          SELECT ${selectColumns} FROM ${source} l
          WHERE EXISTS (SELECT 1 FROM ${store} s WHERE s.${esc('id')} = l.${esc('channelId')})
+         AND NOT ${await redundantRow(queryRunner, config.table, config.legacyTable, 'l', 'channelId')}
          ${onlyChannelIds ? `AND l.${esc('channelId')} IN (${onlyChannelIds.map(idLiteral).join(', ')})` : ''}
          AND NOT EXISTS (
              SELECT 1 FROM ${target} t
@@ -151,7 +158,7 @@ export async function findMissingRows(
              SELECT 1 FROM ${target} t
              WHERE t.${entityId} = l.${entityId} AND t.${esc('storeId')} = l.${esc('channelId')}
          )
-         AND NOT ${implicitMemberOfRow(queryRunner, config.table, 'l', 'channelId')}
+         AND NOT ${await redundantRow(queryRunner, config.table, config.legacyTable, 'l', 'channelId')}
          ORDER BY l.${esc('channelId')}, l.${entityId}`,
     );
     return rows.map(row => ({ entityId: String(row.entityId), channelId: String(row.channelId) }));
@@ -179,7 +186,7 @@ export async function findMissingVariantRows(
              WHERE t.${esc('productVariantId')} = l.${esc('productVariantId')}
              AND t.${esc('storeId')} = l.${esc('channelId')} AND t.${esc('sellerId')} IS NULL
          )
-         AND NOT ${implicitMemberOfRow(queryRunner, 'listing', 'l', 'channelId')}
+         AND NOT ${await redundantRow(queryRunner, 'listing', LEGACY_VARIANT_TABLE, 'l', 'channelId')}
          ORDER BY l.${esc('channelId')}, l.${esc('productVariantId')}`,
     );
     return rows.map(row => ({ entityId: String(row.entityId), channelId: String(row.channelId) }));

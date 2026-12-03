@@ -149,9 +149,9 @@ export class InitializerService {
     }
 
     /**
-     * Refuses to start on a v3 database whose Product and Collection assignments have not been
-     * copied to their Stores, unless synchronize is enabled, in which case it copies them (see
-     * ensureCatalogAssignmentsMigrated).
+     * Refuses to start on a v3 database whose catalog has not been migrated to the Stores, unless
+     * synchronize is enabled, in which case it migrates it (see ensureCatalogAssignmentsMigrated).
+     * The counts it returns are ignored: the helpers log what they do.
      */
     private async ensureCatalogAssignmentsMigrated() {
         const queryRunner = this.connection.rawConnection.createQueryRunner();
