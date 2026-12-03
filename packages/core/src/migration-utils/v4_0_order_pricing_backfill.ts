@@ -1015,6 +1015,33 @@ async function assertRescaleRan(qr: QueryRunner, t: BackfillTables, options: Run
         return;
     }
     const { since } = v38;
+    const count = await countRescaledLines(qr, t, since);
+    if (count > 0) {
+        const cutoff = since ? since.toISOString() : 'now: no order has a pricingUpdatedAt';
+        throw new Error(
+            `${count} order line(s) were partly cancelled before Vendure 3.8 (taken as before ${cutoff}). ` +
+                'The order pricing backfill reads their promotions as the 3.8 migration ' +
+                'rescaleOrderLinePromotionAdjustments() left them. Pass { v38RescaleRan: true } if it ran, ' +
+                'or { v38RescaleRan: false } if it did not. If this database never ran 3.8, pass ' +
+                '{ v38RescaleRan: false }.',
+        );
+    }
+}
+
+/**
+ * For the generated v4 migration: whether the database ran 3.8 (it has `pricingUpdatedAt`), and
+ * how many lines the 3.8 rescale changed, for which the backfill needs `v38RescaleRan`.
+ *
+ * @internal
+ */
+export async function findV38RescaledLines(qr: QueryRunner): Promise<{ ran: boolean; lines: number }> {
+    const t = new BackfillTables(qr);
+    const v38 = await v38Cutoff(qr, t, {});
+    return { ran: v38.ran, lines: v38.ran ? await countRescaledLines(qr, t, v38.since) : 0 };
+}
+
+/** The lines the 3.8 rescale changed: reduced, with an item promotion, and cancelled before 3.8. */
+async function countRescaledLines(qr: QueryRunner, t: BackfillTables, since: Date | undefined) {
     const l = (p: string) => `ol.${t.col(t.line, p)}`;
     const h = (p: string) => `h.${t.col(t.history, p)}`;
     const m = (p: string) => `m.${t.col(t.modification, p)}`;
@@ -1044,17 +1071,7 @@ async function assertRescaleRan(qr: QueryRunner, t: BackfillTables, options: Run
            )`,
         params,
     );
-    const count = Number(row?.count ?? 0);
-    if (count > 0) {
-        const cutoff = since ? since.toISOString() : 'now: no order has a pricingUpdatedAt';
-        throw new Error(
-            `${count} order line(s) were partly cancelled before Vendure 3.8 (taken as before ${cutoff}). ` +
-                'The order pricing backfill reads their promotions as the 3.8 migration ' +
-                'rescaleOrderLinePromotionAdjustments() left them. Pass { v38RescaleRan: true } if it ran, ' +
-                'or { v38RescaleRan: false } if it did not. If this database never ran 3.8, pass ' +
-                '{ v38RescaleRan: false }.',
-        );
-    }
+    return Number(row?.count ?? 0);
 }
 
 /**

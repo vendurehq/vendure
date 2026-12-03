@@ -6,6 +6,7 @@ import { Administrator } from '../entity/administrator/administrator.entity';
 import { EventBus } from '../event-bus';
 import { InitializerEvent } from '../event-bus/events/initializer-event';
 import { assertGlobalStockSettingsMigrated } from '../migration-utils/v4_0_global_stock_settings';
+import { assertOrderPricingSnapshotComplete } from '../migration-utils/v4_0_order_pricing_upgrade';
 import {
     ensureRoleAssignmentDataMigrated,
     hasLegacyRoleTables,
@@ -53,6 +54,7 @@ export class InitializerService {
         await this.awaitDbSchemaGeneration();
         await this.ensureRoleAssignmentDataMigrated();
         await this.assertStockSettingsMigrated();
+        await this.assertOrderPricingSnapshotComplete();
         // IMPORTANT - why manually invoke these init methods rather than just relying on
         // Nest's "onModuleInit" lifecycle hook within each individual service class?
         // The reason is that the order of invocation matters. By explicitly invoking the
@@ -109,6 +111,19 @@ export class InitializerService {
         const queryRunner = this.connection.rawConnection.createQueryRunner();
         try {
             await assertGlobalStockSettingsMigrated(queryRunner);
+        } finally {
+            await queryRunner.release();
+        }
+    }
+
+    /**
+     * Refuses to start while an order has no order pricing snapshot, i.e. the v4 migration's
+     * backfill hasn't run or finished (see assertOrderPricingSnapshotComplete).
+     */
+    private async assertOrderPricingSnapshotComplete() {
+        const queryRunner = this.connection.rawConnection.createQueryRunner();
+        try {
+            await assertOrderPricingSnapshotComplete(queryRunner, { warn: message => Logger.warn(message) });
         } finally {
             await queryRunner.release();
         }
