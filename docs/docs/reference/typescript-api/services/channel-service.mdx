@@ -2,7 +2,7 @@
 title: "ChannelService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/channel.service.ts" sourceLine="85" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/channel.service.ts" sourceLine="87" packageName="@vendure/core" />
 
 Contains methods relating to [Channel](/reference/typescript-api/entities/channel#channel) entities.
 
@@ -39,6 +39,8 @@ assigns the `channels` property of the entity.
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: Type<T>, entityId: <a href='/reference/typescript-api/common/id#id'>ID</a>, channelIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], assignmentData?: Record<string, unknown>) => Promise<T>`}   />
 
 Assigns the entity to the given Channels and saves all changes to the database.
+
+For a StoreAware entity, use `StoreAssignmentService.assignToStores()`.
 
 If the entity has a channel assignment entity with per-channel data (see
 [ChannelAssignment](/reference/typescript-api/entities/channel-assignment#channelassignment)), each new assignment starts with a copy of the entity's data from an

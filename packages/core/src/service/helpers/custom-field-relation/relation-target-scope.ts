@@ -3,6 +3,7 @@ import { DataSource } from 'typeorm';
 
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
+import { getStoreScope, StoreScope } from '../utils/store-scope';
 
 /**
  * How the target entity of a relation custom field is scoped. Decides which related entities a
@@ -23,6 +24,12 @@ export interface RelationTargetScope {
      * active Channel (see `ChannelEnabledChecker`).
      */
     channelEnabled: boolean;
+    /**
+     * The target is a StoreAware entity or a Store record. Only entities in the Store of the
+     * context can be linked, and only those are returned, except in a global admin context (see
+     * `getReadStoreId()`). Product and Collection are `channelAware` instead.
+     */
+    storeScope?: Exclude<StoreScope, 'storeAssignment'>;
 }
 
 const cache = new WeakMap<DataSource, Map<Type<any>, RelationTargetScope>>();
@@ -36,10 +43,12 @@ export function getRelationTargetScope(dataSource: DataSource, entity: Type<any>
     let scope = byEntity.get(entity);
     if (!scope) {
         const metadata = dataSource.getMetadata(entity);
+        const storeScope = getStoreScope(metadata);
         scope = {
             channelAware: metadata.relations.some(r => r.propertyPath === 'channels'),
             softDeletable: metadata.columns.some(c => c.propertyPath === 'deletedAt'),
             channelEnabled: entity === Product || entity === ProductVariant,
+            storeScope: storeScope === 'storeAssignment' ? undefined : storeScope,
         };
         byEntity.set(entity, scope);
     }
@@ -51,5 +60,5 @@ export function getRelationTargetScope(dataSource: DataSource, entity: Type<any>
  * eager-loaded value as it is.
  */
 export function isScopedRelationTarget(scope: RelationTargetScope): boolean {
-    return scope.channelAware || scope.softDeletable || scope.channelEnabled;
+    return scope.channelAware || scope.softDeletable || scope.channelEnabled || !!scope.storeScope;
 }

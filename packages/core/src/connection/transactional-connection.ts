@@ -23,7 +23,7 @@ import {
     TRANSACTION_MANAGER_KEY,
     TRANSACTION_NO_RETRY_KEY,
 } from '../common/constants';
-import { EntityNotFoundError } from '../common/error/errors';
+import { EntityNotFoundError, InternalServerError } from '../common/error/errors';
 import { ChannelAware, Owned, SoftDeletable } from '../common/types/common-types';
 import { EntityAccessControlStrategy } from '../config/auth/entity-access-control-strategy';
 import { ConfigService } from '../config/config.service';
@@ -38,6 +38,7 @@ import {
     applyChannelCustomFields,
     persistChannelCustomFields,
 } from '../entity/channel-assignment/channel-custom-fields';
+import { getStoreScope, restrictToStore } from '../service/helpers/utils/store-scope';
 import { joinTreeRelationsDynamically } from '../service/helpers/utils/tree-relations-qb-joiner';
 
 import { getDatabaseType } from './database-type';
@@ -518,10 +519,12 @@ export class TransactionalConnection {
         options: GetEntityOrThrowOptions = {},
     ): Promise<T> {
         let entity: T | undefined;
+        if ([options.owners, options.channelId, options.storeId].filter(o => o != null).length > 1) {
+            throw new InternalServerError(
+                'getEntityOrThrow() takes only one of owners, channelId and storeId',
+            );
+        }
         if (options.owners) {
-            if (options.channelId != null) {
-                throw new Error('getEntityOrThrow() takes either owners or channelId, not both');
-            }
             const { owners, ...optionsWithoutOwners } = options;
             entity = await this.findOneOwnedBy(
                 ctx,
@@ -530,6 +533,9 @@ export class TransactionalConnection {
                 owners,
                 optionsWithoutOwners,
             );
+        } else if (options.storeId != null) {
+            const { storeId, ...optionsWithoutStoreId } = options;
+            entity = await this.findOneInStore(ctx, entityType, id, storeId, optionsWithoutStoreId);
         } else if (options.channelId != null) {
             const { channelId, ...optionsWithoutChannelId } = options;
             entity = await this.findOneInChannel(
@@ -564,8 +570,87 @@ export class TransactionalConnection {
 
     /**
      * @description
+     * Like the TypeOrm `Repository.findOne()` method, but limits the result to an entity in the
+     * given Store: a {@link StoreAware} entity assigned to it, or a {@link StoreRecord} which
+     * belongs to it. Product and Collection, whose `channels` relation is keyed by Store, are found
+     * as `findOneInChannel()` finds them, since each Store has the id of the Channel it mirrors.
+     * Throws an error for an entity which is not scoped to Stores.
+     *
+     * To scope a read to the active Store, pass `ctx.storeId`, which throws in a global context
+     * without a Store.
+     *
+     * @since 4.0.0
+     */
+    async findOneInStore<T extends VendureEntity>(
+        ctx: RequestContext,
+        entity: Type<T>,
+        id: ID,
+        storeId: ID,
+        options: VendureFindOneOptions<T> = {},
+    ): Promise<T | undefined> {
+        const scope = this.getStoreScopeOrThrow(entity);
+        if (scope === 'storeAssignment') {
+            return await this.findOneInChannel<T & ChannelAware>(
+                ctx,
+                entity as Type<T & ChannelAware>,
+                id,
+                storeId,
+                options as VendureFindOneOptions<T & ChannelAware>,
+            );
+        }
+        const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
+        this.setScopedQueryFindOptions(qb, entity, options);
+        qb.andWhere('entity.id = :id', { id });
+        restrictToStore(qb, scope, 'entity', storeId);
+        return (await qb.getOne()) ?? undefined;
+    }
+
+    /**
+     * @description
+     * Like the TypeOrm `Repository.find()` method, but limits the results to entities in the given
+     * Store, as {@link TransactionalConnection}`.findOneInStore()` does.
+     *
+     * @since 4.0.0
+     */
+    async findInStore<T extends VendureEntity>(
+        ctx: RequestContext,
+        entity: Type<T>,
+        storeId: ID,
+        options: VendureFindManyOptions<T> = {},
+    ): Promise<T[]> {
+        const scope = this.getStoreScopeOrThrow(entity);
+        if (scope === 'storeAssignment') {
+            return await this.findInChannel<T & ChannelAware>(
+                ctx,
+                entity as Type<T & ChannelAware>,
+                storeId,
+                options as VendureFindManyOptions<T & ChannelAware>,
+            );
+        }
+        const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
+        this.setScopedQueryFindOptions(qb, entity, options);
+        restrictToStore(qb, scope, 'entity', storeId);
+        return await qb.getMany();
+    }
+
+    private getStoreScopeOrThrow(entity: Type<any>) {
+        const scope = getStoreScope(this.rawConnection.getMetadata(entity));
+        if (!scope) {
+            throw new InternalServerError(
+                `${entity.name} is not scoped to Stores: it is neither StoreAware nor a StoreRecord`,
+            );
+        }
+        return scope;
+    }
+
+    /**
+     * @description
      * Like the TypeOrm `Repository.findOne()` method, but limits the results to
      * the given Channel.
+     *
+     * @deprecated Use `findOneInStore()` for an entity which is assigned to Stores, and
+     * `findOneOwnedBy()` for an {@link Owned} entity. Channel is being replaced by Store, Market and
+     * SalesChannel.
      */
     findOneInChannel<T extends ChannelAware & VendureEntity>(
         ctx: RequestContext,
@@ -593,6 +678,9 @@ export class TransactionalConnection {
      * 'query'`), so a relation such as `channels` is loaded in full rather than limited to the
      * Channel, and eager relations of different entities are not multiplied in one result set.
      *
+     * @deprecated Use `findInStore()` for an entity which is assigned to Stores. Channel is being
+     * replaced by Store, Market and SalesChannel.
+     *
      * @since 4.0.0
      */
     findInChannel<T extends ChannelAware & VendureEntity>(
@@ -613,6 +701,9 @@ export class TransactionalConnection {
      * @description
      * Like the TypeOrm `Repository.findByIds()` method, but limits the results to
      * the given Channel.
+     *
+     * @deprecated Use `findInStore()` with an `id` condition for an entity which is assigned to
+     * Stores. Channel is being replaced by Store, Market and SalesChannel.
      */
     findByIdsInChannel<T extends ChannelAware | VendureEntity>(
         ctx: RequestContext,
@@ -679,9 +770,9 @@ export class TransactionalConnection {
     }
 
     /**
-     * Sets the find options of the `*InChannel()` and `*OwnedBy()` queries. Relations of the 'collection' tree are
-     * joined separately, so that they are not joined twice, and the other relations are loaded with
-     * separate queries (`relationLoadStrategy: 'query'`) for performance.
+     * Sets the find options of the `*InStore()`, `*InChannel()` and `*OwnedBy()` queries. Relations
+     * of the 'collection' tree are joined separately, so that they are not joined twice, and the other
+     * relations are loaded with separate queries (`relationLoadStrategy: 'query'`) for performance.
      */
     private setScopedQueryFindOptions<T extends ObjectLiteral>(
         qb: SelectQueryBuilder<T>,

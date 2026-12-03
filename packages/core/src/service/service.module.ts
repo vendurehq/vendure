@@ -41,6 +41,7 @@ import { SettingsStoreService } from './helpers/settings-store/settings-store.se
 import { ShippingCalculator } from './helpers/shipping-calculator/shipping-calculator';
 import { SlugValidator } from './helpers/slug-validator/slug-validator';
 import { SlugService } from './helpers/slug.service';
+import { StoreAssignmentService } from './helpers/store-assignment/store-assignment.service';
 import { StoredMediaService } from './helpers/stored-media/stored-media.service';
 import { TranslatableSaver } from './helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from './helpers/translator/translator.service';
@@ -162,6 +163,7 @@ const helpers = [
     IdentityScopeService,
     ChannelEnabledChecker,
     OwnerAccessChecker,
+    StoreAssignmentService,
     TranslatorService,
     EntityDuplicatorService,
     FacetValueChecker,

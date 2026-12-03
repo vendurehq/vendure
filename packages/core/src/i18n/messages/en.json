@@ -15,6 +15,7 @@
     "email-address-already-exists-for-administrator": "An administrator with this email address already exists",
     "cannot-delete-default-channel": "The default Channel cannot be deleted",
     "cannot-delete-owner-of-entities": "The { ownerType } cannot be deleted because it still owns rows in { tables }",
+    "cannot-delete-store-with-records": "The { ownerType } cannot be deleted because its Store still has records in { tables }",
     "cannot-locate-customer-for-user": "Cannot locate a Customer for the user",
     "cannot-modify-role": "The role \"{ roleCode }\" cannot be modified",
     "cannot-move-collection-into-self": "Cannot move a Collection into itself",

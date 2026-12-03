@@ -1295,7 +1295,7 @@ export class CollectionService implements OnModuleInit {
         id: ID,
         options: VendureFindOneOptions<Collection> = {},
     ): Promise<Collection> {
-        const collection = await this.connection.findOneInChannel(ctx, Collection, id, ctx.storeId, options);
+        const collection = await this.connection.findOneInStore(ctx, Collection, id, ctx.storeId, options);
         if (!collection) {
             throw new EntityNotFoundError('Collection', id);
         }

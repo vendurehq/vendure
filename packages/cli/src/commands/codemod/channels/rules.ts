@@ -109,12 +109,18 @@ export const OWNER_FILTER_NOTE: RewriteNote = {
  * A query builder rewrite keeps the SQL: `{ channelId: ctx.storeId }` still binds to a join on
  * `<alias>.channels`, which changes when the entity's Store relation replaces its channels.
  */
-export function joinPathNote(joinPath: string): RewriteNote {
+export function joinPathNote(joinPath: string, entityName: string): RewriteNote {
+    // findInStore() accepts Product and Collection, whose rows are keyed by Store. Other entities have no Store shape yet
+    const fix = STORE_ASSIGNED_ENTITIES.has(entityName)
+        ? 'use findInStore() or the ListQueryBuilder storeId option'
+        : 'update the join with it';
     return {
         prefix: '// TODO(v4-channels P1-6):',
-        message: `the join on ${joinPath} changes with the entity's Store relation; update the join with it`,
+        message: `the join on ${joinPath} changes with the entity's Store relation; ${fix}`,
     };
 }
+
+const STORE_ASSIGNED_ENTITIES = new Set(['Product', 'Collection']);
 
 const POOL_ENTITIES = new Set(['Customer', 'CustomerGroup', 'Address']);
 const PRICE_ENTITIES = new Set(['ProductVariantPrice']);
@@ -381,7 +387,7 @@ function decideChannelId(read: ReadContext, name: Node): ChannelReadDecision {
             reason: `${entity.name} is Store-scoped`,
             notes: [
                 ...(OWNED_ENTITIES.has(entity.name) ? [OWNER_FILTER_NOTE] : []),
-                ...(entity.joinPath ? [joinPathNote(entity.joinPath)] : []),
+                ...(entity.joinPath ? [joinPathNote(entity.joinPath, entity.name)] : []),
             ],
         };
     }

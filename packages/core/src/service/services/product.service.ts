@@ -154,7 +154,7 @@ export class ProductService {
             effectiveRelations.push('facetValues.facet');
         }
         // TODO(v4-channels P1-2): a Store's products come from its ProductStore rows and its globalCatalog setting.
-        const product = await this.connection.findOneInChannel(ctx, Product, productId, ctx.storeId, {
+        const product = await this.connection.findOneInStore(ctx, Product, productId, ctx.storeId, {
             relations: unique(effectiveRelations),
             where: {
                 deletedAt: IsNull(),

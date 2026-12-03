@@ -194,6 +194,36 @@ Products and Collections are assigned to Stores (see [Product and Collection ass
 
 Search your code for `ProductChannelEvent` and update each subscriber by hand, since the payload changes.
 
+## Plugin entities scoped to Stores
+
+`ChannelAware` is deprecated. v4 gives a plugin entity one of these shapes instead, by what it is:
+
+- **`StoreAware`**, for an entity assigned to any number of Stores. It has a many-to-many `stores` relation to `Store`. Read it with `TransactionalConnection.findOneInStore()` and `findInStore()`, the `storeId` option of `getEntityOrThrow()`, or the `storeId` option of the `ListQueryBuilder`. Assign it with `StoreAssignmentService`: `assignToStore()` adds the active Store to a new entity before it is saved, and `assignToStores()` and `removeFromStores()` save the change.
+- **A Store record**, for order-book data which belongs to one Store, such as a quote or a shopping list. Declare its non-null `storeId` and `store` relation with the `@StoreRecordColumns()` decorator, and implement `StoreRecord`. The same `findOneInStore()`, `findInStore()` and `storeId` options limit it to its Store. Deleting a Channel whose Store still has records returns `NOT_DELETED`.
+- **`Owned`**, for a definition one Store or Seller edits, with `@OwnerColumns()`.
+
+```ts
+@Entity()
+export class Brand extends VendureEntity implements StoreAware {
+    @ManyToMany(type => Store)
+    @JoinTable()
+    stores: Store[];
+}
+
+@StoreRecordColumns()
+@Entity()
+export class ShoppingList extends VendureEntity implements StoreRecord {
+    storeId: ID;
+    store?: Store;
+}
+```
+
+While Channels still exist, each Store has the id of its Channel, and Product and Collection keep their `channels` relation, whose rows are keyed by Store. `findOneInStore()`, `findInStore()` and the `storeId` options read them too. Assign them with `ProductService.assignProductsToChannel()` and `CollectionService.assignCollectionsToChannel()`, which also update their variants, prices, assets and listing: `StoreAssignmentService` throws for them.
+
+- **`StoreAssignmentEvent` replaces `ChangeChannelEvent`** for entities assigned to Stores. It has the entity, its type, the ids of the Stores whose assignment changed, and `assigned` or `removed`. `ChannelService` publishes both events for a Product or Collection until `ChangeChannelEvent` is removed. Assign Products and Collections through `ProductService` and `CollectionService`, which also publish the `ProductStoreEvent` or `CollectionStoreEvent` that the search index listens for.
+- **`ChannelAware`, `findOneInChannel()`, `findInChannel()`, `findByIdsInChannel()`, `ChannelService.assignToCurrentChannel()` and `ChangeChannelEvent` still work**, and are deprecated. They are removed with Channel.
+- **A relation custom field to a `StoreAware` entity or a Store record** accepts and returns only entities in the active Store. A global Admin API context sees those of every Store.
+
 ## Changed defaults
 
 Some defaults which were kept for compatibility during v3 have changed. Set the old value to keep the v3 behaviour.
