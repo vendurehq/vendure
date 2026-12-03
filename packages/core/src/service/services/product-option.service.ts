@@ -16,7 +16,6 @@ import { EntityNotFoundError, ListQueryOptions } from '../../common';
 import { Instrument } from '../../common/instrument-decorator';
 import { Translated } from '../../common/types/locale-types';
 import { assertFound } from '../../common/utils';
-import { Logger } from '../../config/logger/vendure-logger';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { ProductOptionGroup } from '../../entity/product-option-group/product-option-group.entity';
 import { ProductOptionTranslation } from '../../entity/product-option/product-option-translation.entity';
@@ -211,7 +210,10 @@ export class ProductOptionService {
             try {
                 await this.connection.getRepository(ctx, ProductOption).remove(productOption);
             } catch (e: any) {
-                Logger.error(e.message, undefined, e.stack);
+                return {
+                    result: DeletionResult.NOT_DELETED,
+                    message: e.message,
+                };
             }
         }
         await this.eventBus.publish(new ProductOptionEvent(ctx, deletedProductOption, 'deleted', id));

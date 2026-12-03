@@ -35,7 +35,8 @@ export interface EntityInterceptorUpdateContext<T extends VendureEntity> {
  *
  * Each method returns nothing to let the change through, or a message to reject it. A rejection
  * throws a `UserInputError` with that message, so the transaction is rolled back and nothing
- * which the request wrote is saved.
+ * which the request wrote is saved. A few delete methods of Vendure core catch the error and
+ * return a `NOT_DELETED` result with the message instead. The Entity Interceptors guide lists them.
  *
  * Interceptors are registered in `entityOptions.entityInterceptors`. Each one runs only for the
  * entities listed in its `entities` array, in the order the interceptors were registered, and the
@@ -95,8 +96,9 @@ export interface EntityInterceptorUpdateContext<T extends VendureEntity> {
 export interface EntityInterceptor<T extends VendureEntity = VendureEntity> extends InjectableStrategy {
     /**
      * @description
-     * The entities which this interceptor runs for. An entity matches when it is an instance of
-     * one of these classes.
+     * The entities which this interceptor runs for. An entity matches when its class is one of
+     * these classes. A subclass does not match its parent class, so to run for every kind of
+     * Session, list both `AuthenticatedSession` and `AnonymousSession`.
      */
     entities: Array<Type<T>>;
 

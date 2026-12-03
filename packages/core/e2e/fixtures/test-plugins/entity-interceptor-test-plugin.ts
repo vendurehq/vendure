@@ -73,6 +73,14 @@ class InterceptedNoteResolver extends ShopInterceptedNoteResolver {
         );
     }
 
+    @Mutation()
+    createInterceptedNoteWithoutTransaction(
+        @Ctx() ctx: RequestContext,
+        @Args() { value }: { value: string },
+    ) {
+        return this.connection.getRepository(ctx, InterceptedNote).save(new InterceptedNote({ value }));
+    }
+
     @Transaction()
     @Mutation()
     async updateInterceptedNote(
@@ -120,6 +128,7 @@ class InterceptedNoteResolver extends ShopInterceptedNoteResolver {
             }
             extend type Mutation {
                 createInterceptedNotes(values: [String!]!): [InterceptedNote!]!
+                createInterceptedNoteWithoutTransaction(value: String!): InterceptedNote!
                 updateInterceptedNote(id: ID!, value: String!): InterceptedNote!
                 deleteInterceptedNote(id: ID!): Boolean!
             }

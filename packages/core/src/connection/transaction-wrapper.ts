@@ -122,11 +122,14 @@ export class TransactionWrapper {
     /**
      * @description
      * Returns the RequestContext of the transaction which the current call runs in, while the work
-     * of that transaction runs and the given QueryRunner is the one of that transaction.
+     * of that transaction runs, the given QueryRunner is the one of that transaction, and the
+     * transaction is active on it.
      */
     getRequestContext(queryRunner: QueryRunner): RequestContext | undefined {
         const transaction = this.transactionStorage.getStore();
-        return transaction?.open && transaction.queryRunner === queryRunner ? transaction.ctx : undefined;
+        return transaction?.open && transaction.queryRunner === queryRunner && queryRunner.isTransactionActive
+            ? transaction.ctx
+            : undefined;
     }
 
     private async runAttempt<T>(

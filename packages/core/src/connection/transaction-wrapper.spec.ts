@@ -13,7 +13,8 @@ import { TransactionWrapper } from './transaction-wrapper';
 
 /**
  * A minimal stand-in for a TypeORM QueryRunner which records the transaction lifecycle, so a test
- * can assert that a retry actually rolled back and started a fresh transaction.
+ * can assert that a retry actually rolled back and started a fresh transaction. Like TypeORM, it
+ * keeps the transaction active until the outermost one ends.
  */
 function mockQueryRunner() {
     const calls: string[] = [];
@@ -21,6 +22,7 @@ function mockQueryRunner() {
         calls,
         isReleased: false,
         isTransactionActive: false,
+        transactionDepth: 0,
         manager: {},
         data: {} as Record<string, unknown>,
         query: vi.fn(async (sql: string) => {
@@ -28,15 +30,18 @@ function mockQueryRunner() {
         }),
         startTransaction: vi.fn(async () => {
             calls.push('start');
+            self.transactionDepth += 1;
             self.isTransactionActive = true;
         }),
         commitTransaction: vi.fn(async () => {
             calls.push('commit');
-            self.isTransactionActive = false;
+            self.transactionDepth -= 1;
+            self.isTransactionActive = self.transactionDepth > 0;
         }),
         rollbackTransaction: vi.fn(async () => {
             calls.push('rollback');
-            self.isTransactionActive = false;
+            self.transactionDepth -= 1;
+            self.isTransactionActive = self.transactionDepth > 0;
         }),
         release: vi.fn(async () => {
             calls.push('release');
@@ -370,6 +375,29 @@ describe('TransactionWrapper', () => {
             );
 
             expect(await afterWork).toBeUndefined();
+        });
+
+        it('returns nothing while the QueryRunner of a manual transaction has no active transaction', async () => {
+            const connection = mockConnection();
+            const w = wrapper();
+            const seen: Array<RequestContext | undefined> = [];
+            let workCtx: RequestContext | undefined;
+            await w.executeInTransaction(
+                ctx,
+                async c => {
+                    workCtx = c;
+                    seen.push(w.getRequestContext(runner));
+                    await runner.startTransaction();
+                    seen.push(w.getRequestContext(runner));
+                    await runner.commitTransaction();
+                    seen.push(w.getRequestContext(runner));
+                },
+                'manual',
+                undefined,
+                connection,
+            );
+
+            expect(seen).toEqual([undefined, workCtx, undefined]);
         });
 
         it('returns the context of the current attempt when the work is retried', async () => {

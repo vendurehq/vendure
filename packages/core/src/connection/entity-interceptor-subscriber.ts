@@ -78,9 +78,7 @@ export class EntityInterceptorSubscriber implements EntitySubscriberInterface {
             return;
         }
         const interceptors = this.configService.entityOptions.entityInterceptors.filter(interceptor =>
-            interceptor.entities.some(
-                entityType => entityType === metadata.target || entityType.isPrototypeOf(metadata.target),
-            ),
+            interceptor.entities.some(entityType => entityType === metadata.target),
         );
         for (const interceptor of interceptors) {
             const rejection = await callHook(interceptor, ctx);

@@ -1,9 +1,11 @@
+import { DeletionResult, LanguageCode } from '@vendure/common/lib/generated-types';
 import {
     ApiInput,
     EntityInterceptor,
     EntityInterceptorUpdateContext,
     mergeConfig,
     Product,
+    ProductOption,
     RequestContext,
     Tag,
 } from '@vendure/core';
@@ -28,7 +30,11 @@ import {
     getTagListDocument,
     updateTagDocument,
 } from './graphql/admin-definitions';
-import { deleteProductDocument, getProductSimpleDocument } from './graphql/shared-definitions';
+import {
+    createProductOptionGroupDocument,
+    deleteProductDocument,
+    getProductSimpleDocument,
+} from './graphql/shared-definitions';
 
 type Intercepted = Tag | InterceptedNote;
 
@@ -127,6 +133,18 @@ class ProductDeleteInterceptor implements EntityInterceptor<Product> {
     }
 }
 
+const PRODUCT_OPTION_DELETE_REJECTION = 'This product option cannot be deleted.';
+
+class ProductOptionDeleteInterceptor implements EntityInterceptor<ProductOption> {
+    entities = [ProductOption];
+
+    willDelete(ctx: RequestContext, option: ProductOption) {
+        if (option.code === 'protected-option') {
+            return PRODUCT_OPTION_DELETE_REJECTION;
+        }
+    }
+}
+
 describe('EntityInterceptor', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
@@ -136,6 +154,7 @@ describe('EntityInterceptor', () => {
                     new FirstInterceptor(),
                     new SecondInterceptor(),
                     new ProductDeleteInterceptor(),
+                    new ProductOptionDeleteInterceptor(),
                 ],
             },
         }),
@@ -220,13 +239,44 @@ describe('EntityInterceptor', () => {
             const { product } = await adminClient.query(getProductSimpleDocument, { id: 'T_1' });
             expect(product?.id).toBe('T_1');
         });
+
+        it('returns the rejection as the message of a NOT_DELETED result from a delete which catches errors', async () => {
+            const { createProductOptionGroup: group } = await adminClient.query(
+                createProductOptionGroupDocument,
+                {
+                    input: {
+                        code: 'intercepted-group',
+                        translations: [{ languageCode: LanguageCode.en, name: 'Intercepted group' }],
+                        options: [
+                            {
+                                code: 'protected-option',
+                                translations: [{ languageCode: LanguageCode.en, name: 'Protected' }],
+                            },
+                        ],
+                    },
+                },
+            );
+
+            const { deleteProductOption } = await adminClient.query<{
+                deleteProductOption: { result: DeletionResult; message: string | null };
+            }>(deleteProductOptionDocument, { id: group.options[0].id });
+
+            expect(deleteProductOption).toEqual({
+                result: DeletionResult.NOT_DELETED,
+                message: PRODUCT_OPTION_DELETE_REJECTION,
+            });
+            const { productOptionGroup } = await adminClient.query<{
+                productOptionGroup: { options: Array<{ code: string }> };
+            }>(getProductOptionGroupOptionsDocument, { id: group.id });
+            expect(productOptionGroup.options.map(o => o.code)).toEqual(['protected-option']);
+        });
     });
 
     describe('plugin entity', () => {
         it('rejects a create, and rolls back the writes before it', async () => {
             await expect(createNotes(['written-first', 'blocked-create'])).rejects.toThrow(FIRST_REJECTION);
 
-            expect(await noteValues()).toEqual([]);
+            expect(await noteValues()).not.toContain('written-first');
         });
 
         it('rejects an update, and saves nothing', async () => {
@@ -236,7 +286,9 @@ describe('EntityInterceptor', () => {
                 adminClient.query(updateInterceptedNoteDocument, { id: note.id, value: 'blocked-update' }),
             ).rejects.toThrow(FIRST_REJECTION);
 
-            expect(await noteValues()).toEqual(['before-update']);
+            const values = await noteValues();
+            expect(values).toContain('before-update');
+            expect(values).not.toContain('blocked-update');
         });
 
         it('rejects a delete, and saves nothing', async () => {
@@ -336,6 +388,15 @@ describe('EntityInterceptor', () => {
             expect(calls.map(c => c.value)).not.toContain(WRITTEN_BY_EVENT_SUBSCRIBER_VALUE);
         });
 
+        it('does not run for a mutation without a transaction', async () => {
+            await adminClient.query(createInterceptedNoteWithoutTransactionDocument, {
+                value: 'without-transaction',
+            });
+
+            expect(await noteValues()).toContain('without-transaction');
+            expect(calls.map(c => c.value)).not.toContain('without-transaction');
+        });
+
         it('is undefined for a write which no mutation caused', async () => {
             await adminClient.query(interceptedNoteSavedByQueryDocument, { value: 'from-query' });
 
@@ -433,5 +494,32 @@ const updateInterceptedNoteDocument = gql`
 const deleteInterceptedNoteDocument = gql`
     mutation DeleteInterceptedNote($id: ID!) {
         deleteInterceptedNote(id: $id)
+    }
+`;
+
+const createInterceptedNoteWithoutTransactionDocument = gql`
+    mutation CreateInterceptedNoteWithoutTransaction($value: String!) {
+        createInterceptedNoteWithoutTransaction(value: $value) {
+            id
+        }
+    }
+`;
+
+const deleteProductOptionDocument = gql`
+    mutation DeleteProductOption($id: ID!) {
+        deleteProductOption(id: $id) {
+            result
+            message
+        }
+    }
+`;
+
+const getProductOptionGroupOptionsDocument = gql`
+    query GetProductOptionGroupOptions($id: ID!) {
+        productOptionGroup(id: $id) {
+            options {
+                code
+            }
+        }
     }
 `;

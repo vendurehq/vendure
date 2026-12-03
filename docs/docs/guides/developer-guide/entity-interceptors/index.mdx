@@ -64,14 +64,14 @@ In `willCreate()` the entity has no `id` yet when the database generates it.
 
 ## When interceptors run
 
-Interceptors run in the order of the `entityInterceptors` array, and only for the entities listed in their `entities` array. An entity matches when it is an instance of one of those classes. The first rejection stops the change, and the interceptors after it are not called.
+Interceptors run in the order of the `entityInterceptors` array, and only for the entities listed in their `entities` array. An entity matches when its class is listed. A subclass does not match its parent class, so to run for every kind of Session, list both `AuthenticatedSession` and `AnonymousSession`. The first rejection stops the change, and the interceptors after it are not called.
 
-Interceptors run for writes inside a database transaction which has a `RequestContext`. That covers every resolver with the [`Transaction` decorator](/reference/typescript-api/request/transaction-decorator/), which all of Vendure's own mutations use apart from the ones listed below, and every call to `TransactionalConnection.withTransaction()`. Outside a transaction, a rejection cannot undo the writes the request made before it, so interceptors do not run there.
+Interceptors run for writes inside a database transaction which has a `RequestContext`. That covers every call to `TransactionalConnection.withTransaction()` and every resolver with the [`Transaction` decorator](/reference/typescript-api/request/transaction-decorator/). All of Vendure's own mutations use the decorator, apart from the ones listed below. Outside a transaction, a rejection cannot undo the writes the request made before it, so interceptors do not run there.
 
 Interceptors do not run for:
 
 - writes without a `RequestContext`, such as the ones Vendure makes when it starts and in migrations.
-- writes outside a transaction. Jobs only run interceptors when they use `withTransaction()`. These Admin API mutations have no transaction: `reindex`, `runPendingSearchIndexUpdates`, `importProducts`, `updateScheduledTask`, `runScheduledTask`, `setSettingsStoreValue`, `setSettingsStoreValues`, `removeSettledJobs`, `cancelJob` and `flushBufferedJobs`.
+- writes outside a transaction. With `@Transaction('manual')`, that means the writes before `startTransaction()` and after `commitOpenTransaction()`. Jobs only run interceptors when they use `withTransaction()`. These Admin API mutations have no transaction: `reindex`, `runPendingSearchIndexUpdates`, `importProducts`, `updateScheduledTask`, `runScheduledTask`, `setSettingsStoreValue`, `setSettingsStoreValues`, `removeSettledJobs`, `cancelJob` and `flushBufferedJobs`.
 
 Imports and seed scripts do run interceptors for the writes which core wraps in `withTransaction()`. Stock adjustments always run in `withTransaction()`, and presets and seed scenarios run all their writes in one transaction. An interceptor which rejects those changes makes the import or the seed fail.
 
@@ -155,6 +155,15 @@ willUpdate(ctx: RequestContext, product: Product, { changedFields }: EntityInter
 ```
 
 Customers, Administrators, Users, API keys and Promotions are deleted with `update()`, so interceptors do not see their deletion. See the table above.
+
+### Delete mutations which return a result instead of an error
+
+These Admin API mutations catch the error which a rejection in `willDelete()` throws. They return `result: NOT_DELETED` with your message instead, and the transaction is committed:
+
+- `deleteCustomerGroup`, `deletePaymentMethod`, `deleteProductOption`, `deleteStockLocation`, `deleteTaxCategory` and `deleteTaxRate`
+- `deleteCustomerNote` and `deleteOrderNote`
+
+The entity is not deleted, but the writes which the mutation made before the deletion are saved. For example, when `deleteStockLocation` gets a `transferToLocationId`, it first moves the stock levels to that location, and they stay there.
 
 ### Other gaps
 
