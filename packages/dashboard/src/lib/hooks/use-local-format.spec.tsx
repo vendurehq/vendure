@@ -50,6 +50,10 @@ describe('useLocalFormat().formatRelativeDate', () => {
         expect(formatRelativeDate(tomorrow, { numeric: 'auto' })).toBe('morgen');
     });
 
+    it('rounds a future date between whole hours down to the previous hour', () => {
+        expect(formatRelativeDate(new Date(now.getTime() + 33_420_000))).toBe('in 9 hours');
+    });
+
     it('keeps the existing rounding for past dates between whole units', () => {
         expect(formatRelativeDate(new Date(now.getTime() - 61_000))).toBe('2 minutes ago');
     });
