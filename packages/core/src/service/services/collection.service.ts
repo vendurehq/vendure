@@ -51,6 +51,7 @@ import { CollectionModificationEvent } from '../../event-bus/events/collection-m
 import { CollectionStoreEvent } from '../../event-bus/events/collection-store-event';
 import { ProductEvent } from '../../event-bus/events/product-event';
 import { ProductVariantEvent } from '../../event-bus/events/product-variant-event';
+import { Job } from '../../job-queue/job';
 import { JobQueue } from '../../job-queue/job-queue';
 import { JobQueueService } from '../../job-queue/job-queue.service';
 import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
@@ -202,109 +203,123 @@ export class CollectionService implements OnModuleInit {
 
         this.applyFiltersQueue = await this.jobQueueService.createQueue({
             name: 'apply-collection-filters',
-            process: async job => {
-                const { languageCode } = job.data.ctx;
-                // Collections are loaded by id with no Store condition, so a global context will do
-                const globalCtx = await this.requestContextService.create({
-                    apiType: 'admin',
-                    languageCode,
-                    isGlobal: true,
-                });
-                // A context per owner, created when its first Collection is applied
-                const contexts = new Map<string, Promise<RequestContext>>();
-                const contextOf = (ownerStoreId: ID | null): Promise<RequestContext> => {
-                    if (ownerStoreId == null) {
-                        return Promise.resolve(globalCtx);
-                    }
-                    const key = String(ownerStoreId);
-                    let ownerCtx = contexts.get(key);
-                    if (!ownerCtx) {
-                        ownerCtx = this.createStoreContext(globalCtx, ownerStoreId);
-                        contexts.set(key, ownerCtx);
-                    }
-                    return ownerCtx;
-                };
-                let collectionIds = job.data.collectionIds;
-                if (collectionIds.length === 0) {
-                    // An empty array means that all collections should be updated
-                    const collections = await this.connection.rawConnection
-                        .getRepository(Collection)
-                        .createQueryBuilder('collection')
-                        .select('collection.id', 'id')
-                        .getRawMany();
-                    collectionIds = collections.map(c => c.id);
-                }
-                Logger.verbose(`Processing ${collectionIds.length} Collections`);
-                let completed = 0;
-                const failures: Array<{ id: ID; error: string }> = [];
-                for (const collectionId of collectionIds) {
-                    if (job.state === JobState.CANCELLED) {
-                        throw new Error(`Job was cancelled`);
-                    }
-                    let collection: Collection | undefined;
-                    try {
-                        collection = await this.connection.getEntityOrThrow(
-                            globalCtx,
-                            Collection,
-                            collectionId,
-                            {
-                                retries: 5,
-                                retryDelay: 50,
-                            },
-                        );
-                    } catch (err: any) {
-                        Logger.warn(`Could not find Collection with id ${collectionId}, skipping`);
-                    }
-                    completed++;
-                    if (collection !== undefined) {
-                        let ctx = globalCtx;
-                        let affectedVariantIds: ID[] = [];
-                        try {
-                            ctx = await contextOf(collection.ownerStoreId);
-                            affectedVariantIds = await this.applyCollectionFiltersInternal(
-                                collection,
-                                job.data.applyToChangedVariantsOnly,
-                            );
-                            if (collection.ownerStoreId != null) {
-                                // The filters match variants of every Store. The event is in the
-                                // owner Store's context, so it reports only the Store's catalog.
-                                affectedVariantIds = await this.getVariantIdsInStoreCatalog(
-                                    ctx,
-                                    affectedVariantIds,
-                                    collection.ownerStoreId,
-                                );
-                            }
-                        } catch (e: any) {
-                            const translatedCollection = this.translator.translate(collection, ctx);
-                            Logger.error(
-                                'An error occurred when processing the filters for ' +
-                                    `the collection "${translatedCollection.name}" (id: ${collection.id})`,
-                            );
-                            Logger.error(e.message);
-                            failures.push({ id: collection.id, error: summarizeError(e) });
-                            continue;
-                        }
-                        job.setProgress(Math.ceil((completed / collectionIds.length) * 100));
-                        if (affectedVariantIds.length) {
-                            // To avoid performance issues on huge collections we first split the affected variant ids into chunks
-                            this.chunkArray(affectedVariantIds, 50000).forEach(chunk =>
-                                this.eventBus.publish(
-                                    new CollectionModificationEvent(ctx, collection, chunk),
-                                ),
-                            );
-                        }
-                    }
-                }
-                if (failures.length) {
-                    // The other Collections were still processed, but the contents of these ones are
-                    // now out of sync with their filters and will stay that way until the job is run
-                    // again. Failing the job makes that visible, rather than reporting a successful
-                    // run which silently left stale Collection contents behind.
-                    throw new Error(summarizeCollectionFilterFailures(failures, collectionIds.length));
-                }
-                return { processedCollections: completed };
-            },
+            process: job => this.processApplyFiltersJob(job),
         });
+    }
+
+    private async processApplyFiltersJob(job: Job<ApplyCollectionFiltersJobData>) {
+        // Collections are loaded by id with no Store condition, so a global context will do
+        const globalCtx = await this.requestContextService.create({
+            apiType: 'admin',
+            languageCode: job.data.ctx.languageCode,
+            isGlobal: true,
+        });
+        const contextOf = this.ownerContexts(globalCtx);
+        let collectionIds = job.data.collectionIds;
+        if (collectionIds.length === 0) {
+            // An empty array means that all collections should be updated
+            const collections = await this.connection.rawConnection
+                .getRepository(Collection)
+                .createQueryBuilder('collection')
+                .select('collection.id', 'id')
+                .getRawMany();
+            collectionIds = collections.map(c => c.id);
+        }
+        Logger.verbose(`Processing ${collectionIds.length} Collections`);
+        let completed = 0;
+        const failures: Array<{ id: ID; error: string }> = [];
+        for (const collectionId of collectionIds) {
+            if (job.state === JobState.CANCELLED) {
+                throw new Error(`Job was cancelled`);
+            }
+            const collection = await this.connection
+                .getEntityOrThrow(globalCtx, Collection, collectionId, { retries: 5, retryDelay: 50 })
+                .catch(() => {
+                    Logger.warn(`Could not find Collection with id ${collectionId}, skipping`);
+                    return undefined;
+                });
+            completed++;
+            if (collection === undefined) {
+                continue;
+            }
+            try {
+                const { ctx, affectedVariantIds } = await this.applyFiltersOfCollection(
+                    collection,
+                    contextOf,
+                    job.data.applyToChangedVariantsOnly,
+                );
+                job.setProgress(Math.ceil((completed / collectionIds.length) * 100));
+                // To avoid performance issues on huge collections we first split the affected variant ids into chunks
+                this.chunkArray(affectedVariantIds, 50000).forEach(chunk =>
+                    this.eventBus.publish(new CollectionModificationEvent(ctx, collection, chunk)),
+                );
+            } catch (e: any) {
+                const translatedCollection = this.translator.translate(collection, globalCtx);
+                Logger.error(
+                    'An error occurred when processing the filters for ' +
+                        `the collection "${translatedCollection.name}" (id: ${collection.id})`,
+                );
+                Logger.error(e.message);
+                failures.push({ id: collection.id, error: summarizeError(e) });
+            }
+        }
+        if (failures.length) {
+            // The other Collections were still processed, but the contents of these ones are
+            // now out of sync with their filters and will stay that way until the job is run
+            // again. Failing the job makes that visible, rather than reporting a successful
+            // run which silently left stale Collection contents behind.
+            throw new Error(summarizeCollectionFilterFailures(failures, collectionIds.length));
+        }
+        return { processedCollections: completed };
+    }
+
+    /**
+     * Returns the context of a Collection's owner: the global context for a global Collection,
+     * and the owner Store's context, created once per Store, for a Store's Collection.
+     */
+    private ownerContexts(globalCtx: RequestContext): (ownerStoreId: ID | null) => Promise<RequestContext> {
+        const contexts = new Map<string, Promise<RequestContext>>();
+        return ownerStoreId => {
+            if (ownerStoreId == null) {
+                return Promise.resolve(globalCtx);
+            }
+            const key = String(ownerStoreId);
+            let ownerCtx = contexts.get(key);
+            if (!ownerCtx) {
+                ownerCtx = this.createStoreContext(globalCtx, ownerStoreId);
+                contexts.set(key, ownerCtx);
+            }
+            return ownerCtx;
+        };
+    }
+
+    /**
+     * Applies the filters of the Collection, and returns its owner's context with the ids of the
+     * variants that its CollectionModificationEvent reports.
+     */
+    private async applyFiltersOfCollection(
+        collection: Collection,
+        contextOf: (ownerStoreId: ID | null) => Promise<RequestContext>,
+        applyToChangedVariantsOnly: boolean | undefined,
+    ): Promise<{ ctx: RequestContext; affectedVariantIds: ID[] }> {
+        const ctx = await contextOf(collection.ownerStoreId);
+        const affectedVariantIds = await this.applyCollectionFiltersInternal(
+            collection,
+            applyToChangedVariantsOnly,
+        );
+        if (collection.ownerStoreId == null) {
+            return { ctx, affectedVariantIds };
+        }
+        // The filters match variants of every Store. The event is in the owner Store's context,
+        // so it reports only the Store's catalog.
+        return {
+            ctx,
+            affectedVariantIds: await this.getVariantIdsInStoreCatalog(
+                ctx,
+                affectedVariantIds,
+                collection.ownerStoreId,
+            ),
+        };
     }
 
     async findAll(
