@@ -295,8 +295,10 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
     }
 
     /**
-     * Step 1. When the strategy implements `calculateLinePrices`, it gets every line whenever any
-     * line changes. Otherwise only the changed lines are priced.
+     * Step 1. When the strategy implements `calculateLinePrices`, it gets every line of an active
+     * Order on every run, because a change anywhere, such as to the shipping address or the
+     * customer, can change an external system's price of any line. On a placed Order it gets every
+     * line whenever a line changes. Otherwise only the changed lines are priced.
      */
     private async priceLines(ctx: RequestContext, order: Order, changedLineIds: ID[]) {
         const { setOrderLinePrices } = await import('../../service/helpers/utils/set-order-line-price.js');
@@ -311,11 +313,9 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
             ctx.channel.pricesIncludeTax &&
             (await this.orderCalculator.taxTargetChangedSinceLastCalculation(ctx, order));
         let lines = order.lines.filter(line => changedLineIds.some(id => idsAreEqual(id, line.id)));
-        if (
-            currencyChanged ||
-            taxTargetChanged ||
-            (lines.length && orderItemPriceCalculationStrategy.calculateLinePrices)
-        ) {
+        const quotesEveryLine =
+            (lines.length > 0 || order.active) && !!orderItemPriceCalculationStrategy?.calculateLinePrices;
+        if (currencyChanged || taxTargetChanged || quotesEveryLine) {
             lines = order.lines;
         }
         if (!lines.length) {
