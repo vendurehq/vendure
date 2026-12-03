@@ -33,6 +33,7 @@ const ownedProductFragment = graphql(`
             id
             sku
             price
+            priceWithTax
         }
     }
 `);
@@ -287,6 +288,39 @@ const updateProductTagsDocument = gql`
     }
 `;
 
+const addOwnedItemToOrderDocument = shopGraphql(`
+    mutation AddOwnedItemToOrder($productVariantId: ID!, $quantity: Int!) {
+        addItemToOrder(productVariantId: $productVariantId, quantity: $quantity) {
+            ... on Order {
+                id
+            }
+            ... on ErrorResult {
+                errorCode
+                message
+            }
+        }
+    }
+`);
+
+const getOrderOptionGroupsDocument = graphql(`
+    query GetOwnedOrderOptionGroups($id: ID!) {
+        order(id: $id) {
+            id
+            lines {
+                productVariant {
+                    id
+                    options {
+                        code
+                        group {
+                            code
+                        }
+                    }
+                }
+            }
+        }
+    }
+`);
+
 const deleteVariantDocument = graphql(`
     mutation DeleteOwnedVariant($id: ID!) {
         deleteProductVariant(id: $id) {
@@ -411,6 +445,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
     const THIRD_CHANNEL_TOKEN = 'ownership_third_channel';
     const SECOND_STORE_ID = 'T_2';
     const THIRD_STORE_ID = 'T_3';
+    const DEFAULT_STORE_ID = 'T_1';
     const FORBIDDEN = 'You are not currently authorized to perform this action';
 
     const translations = (name: string) => [
@@ -422,6 +457,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
     let storeProductId: string;
     let storeShirtId: string;
     let giftLampId: string;
+    let storeShirtVariantId: string;
     let globalGroupId: string;
     let storeGroupId: string;
     let globalOptionId: string;
@@ -435,6 +471,11 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
     async function asThirdStoreAdmin() {
         await adminClient.asUserWithCredentials('third-store-admin@test.com', 'test');
         adminClient.setChannelToken(THIRD_CHANNEL_TOKEN);
+    }
+
+    async function asGlobalCatalogAdmin() {
+        await adminClient.asUserWithCredentials('global-catalog@test.com', 'test');
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
     }
 
     async function asGlobalAdmin(token = E2E_DEFAULT_CHANNEL_TOKEN) {
@@ -493,6 +534,30 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                 emailAddress: 'third-store-admin@test.com',
                 password: 'test',
                 roleAssignments: [{ roleId: createRole.id, channelId: THIRD_STORE_ID }],
+            },
+        });
+        // Global admins which are not SuperAdmins: the role is in the default Channel, which is the
+        // global scope while Channel exists. The second one also has the role in the third Store,
+        // so that it can work in that Store's context.
+        await adminClient.query(createAdministratorDocument, {
+            input: {
+                firstName: 'Global',
+                lastName: 'Catalog',
+                emailAddress: 'global-catalog@test.com',
+                password: 'test',
+                roleAssignments: [{ roleId: createRole.id, channelId: DEFAULT_STORE_ID }],
+            },
+        });
+        await adminClient.query(createAdministratorDocument, {
+            input: {
+                firstName: 'Global',
+                lastName: 'Third',
+                emailAddress: 'global-third@test.com',
+                password: 'test',
+                roleAssignments: [
+                    { roleId: createRole.id, channelId: DEFAULT_STORE_ID },
+                    { roleId: createRole.id, channelId: THIRD_STORE_ID },
+                ],
             },
         });
     }, TEST_SETUP_TIMEOUT_MS);
@@ -665,11 +730,17 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                 ],
             });
 
+            const { product: inDefault } = await adminClient.query(getOwnedProductDocument, {
+                id: giftLampId,
+            });
+            const defaultVariant = inDefault?.variants.find(v => v.sku === 'GIFT-LAMP');
+            expect(defaultVariant?.price).toBe(900);
+
             await asStoreAdmin();
             const { product } = await adminClient.query(getOwnedProductDocument, { id: giftLampId });
             const variant = product?.variants.find(v => v.sku === 'GIFT-LAMP');
-            expect(variant).toBeDefined();
-            expect(variant?.price).toBeGreaterThan(0);
+            // The owner Store's prices include tax, so its price row holds the gross price.
+            expect(variant?.priceWithTax).toBe(defaultVariant?.priceWithTax);
         });
 
         it("a Store admin can't reorder a list custom field of a global product", async () => {
@@ -1026,6 +1097,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                     {
                         productId: storeShirtId,
                         sku: 'STORE-SHIRT-RED-S',
+                        trackInventory: GlobalFlag.FALSE,
                         price: 700,
                         optionIds: [globalOptionId, storeOptionId],
                         translations: [{ languageCode: LanguageCode.en, name: 'Store Shirt red S' }],
@@ -1033,6 +1105,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                 ],
             });
             expect(createProductVariants[0].sku).toBe('STORE-SHIRT-RED-S');
+            storeShirtVariantId = createProductVariants[0].id;
             // Lists the product with its new variant and option groups in the third Store.
             await asGlobalAdmin();
             await adminClient.query(assignProductToChannelDocument, {
@@ -1187,6 +1260,95 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
             expect(updateProduct.name).toBe('Store Shirt Copy');
             const { product } = await adminClient.query(getOwnedProductDocument, { id: copy.id });
             expect(product?.variants.map(v => v.sku)).toEqual(['STORE-SHIRT-RED-S-copy']);
+        });
+    });
+
+    describe('a global admin which is not a SuperAdmin', () => {
+        let productId: string;
+
+        it('creates a product for a Store and adds a variant, which the Store reads with a price', async () => {
+            await asGlobalCatalogAdmin();
+            const { createProduct } = await adminClient.query(createOwnedProductDocument, {
+                input: {
+                    translations: translations('Desk Lamp'),
+                    owner: { kind: 'STORE', storeId: SECOND_STORE_ID },
+                },
+            });
+            expect(createProduct.owner).toEqual({ kind: 'STORE', storeId: SECOND_STORE_ID });
+            productId = createProduct.id;
+            // The admin has no role in the owner Store, and the variant still goes there.
+            await adminClient.query(createVariantsDocument, {
+                input: [
+                    {
+                        productId,
+                        sku: 'DESK-LAMP',
+                        price: 1200,
+                        translations: [{ languageCode: LanguageCode.en, name: 'Desk Lamp' }],
+                    },
+                ],
+            });
+
+            await asStoreAdmin();
+            const { product } = await adminClient.query(getOwnedProductDocument, { id: productId });
+            expect(product?.variants.map(v => v.sku)).toEqual(['DESK-LAMP']);
+        });
+
+        it("edits another Store's product in a Store context", async () => {
+            await adminClient.asUserWithCredentials('global-third@test.com', 'test');
+            adminClient.setChannelToken(THIRD_CHANNEL_TOKEN);
+            const { updateProduct } = await adminClient.query(updateOwnedProductDocument, {
+                input: { id: storeProductId, translations: translations('Store Lamp Edited Globally') },
+            });
+            expect(updateProduct.name).toBe('Store Lamp Edited Globally');
+            expect(updateProduct.owner).toEqual({ kind: 'STORE', storeId: SECOND_STORE_ID });
+        });
+
+        it("duplicates a Store's product, and the copy keeps its owner and reaches the Store with its variants", async () => {
+            await asGlobalCatalogAdmin();
+            const { duplicateEntity } = await adminClient.query(duplicateEntityDocument, {
+                input: {
+                    entityName: 'Product',
+                    entityId: productId,
+                    duplicatorInput: {
+                        code: 'product-duplicator',
+                        arguments: [{ name: 'includeVariants', value: 'true' }],
+                    },
+                },
+            });
+            if (!('newEntityId' in duplicateEntity) || !duplicateEntity.newEntityId) {
+                throw new Error(`Duplication failed: ${JSON.stringify(duplicateEntity)}`);
+            }
+
+            await asStoreAdmin();
+            const { product } = await adminClient.query(getOwnedProductDocument, {
+                id: duplicateEntity.newEntityId,
+            });
+            expect(product?.owner).toEqual({ kind: 'STORE', storeId: SECOND_STORE_ID });
+            expect(product?.variants.map(v => v.sku)).toEqual(['DESK-LAMP-copy']);
+        });
+    });
+
+    describe('order history after a product is deleted', () => {
+        it("an old order line in the listing Store still resolves the variant's option groups", async () => {
+            shopClient.setChannelToken(THIRD_CHANNEL_TOKEN);
+            const { addItemToOrder } = await shopClient.query(addOwnedItemToOrderDocument, {
+                productVariantId: storeShirtVariantId,
+                quantity: 1,
+            });
+            if (!('id' in addItemToOrder)) {
+                throw new Error(`Could not add the item: ${JSON.stringify(addItemToOrder)}`);
+            }
+
+            await asGlobalAdmin();
+            await adminClient.query(deleteOwnedProductDocument, { id: storeShirtId });
+
+            // The third Store's catalog admin can't read orders, so a SuperAdmin reads it in that Store.
+            await asGlobalAdmin(THIRD_CHANNEL_TOKEN);
+            const { order } = await adminClient.query(getOrderOptionGroupsDocument, {
+                id: addItemToOrder.id,
+            });
+            const groupCodes = order?.lines[0].productVariant.options.map(o => o.group.code).sort();
+            expect(groupCodes).toEqual(['global-colour', 'store-size-renamed']);
         });
     });
 });

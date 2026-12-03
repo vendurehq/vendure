@@ -5304,8 +5304,11 @@ export type Product = Node & {
   languageCode: LanguageCode;
   name: Scalars['String']['output'];
   optionGroups: Array<ProductOptionGroup>;
-  /** The owner of the Product, who may edit its base data and its variants. Since 4.0.0 */
-  owner: Owner;
+  /**
+   * The owner of the Product, who may edit its base data and its variants. It is null for a Product
+   * owned by a Seller, which this version of the Admin API cannot describe yet. Since 4.0.0
+   */
+  owner?: Maybe<Owner>;
   slug: Scalars['String']['output'];
   translations: Array<ProductTranslation>;
   updatedAt: Scalars['DateTime']['output'];
@@ -5396,8 +5399,11 @@ export type ProductOptionGroup = Node & {
   languageCode: LanguageCode;
   name: Scalars['String']['output'];
   options: Array<ProductOption>;
-  /** The owner of the ProductOptionGroup, who may edit it and its options. Since 4.0.0 */
-  owner: Owner;
+  /**
+   * The owner of the ProductOptionGroup, who may edit it and its options. It is null for a group
+   * owned by a Seller, which this version of the Admin API cannot describe yet. Since 4.0.0
+   */
+  owner?: Maybe<Owner>;
   /** The number of products that use this option group */
   productCount: Scalars['Int']['output'];
   translations: Array<ProductOptionGroupTranslation>;

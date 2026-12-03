@@ -24,6 +24,7 @@ export function applyReadableOptionGroupFilter<T extends ObjectLiteral>(
     ctx: RequestContext,
     qb: SelectQueryBuilder<T>,
     groupAlias: string,
+    options: ReadableOptionGroupOptions = {},
 ): SelectQueryBuilder<T> {
     const owners = getReadableOwners(ctx);
     if (!owners) {
@@ -38,7 +39,7 @@ export function applyReadableOptionGroupFilter<T extends ObjectLiteral>(
     const productGroupAlias = `${groupAlias}_rpg`;
     const channelParameter = `${groupAlias}_rpChannelId`;
     // TODO(v4-channels P1-2): the Products of the Store come from its ProductStore rows and its globalCatalog setting.
-    const groupsOfReadableProducts = qb
+    const productsQb = qb
         .subQuery()
         .select(`${productGroupAlias}.id`)
         .from(Product, productAlias)
@@ -47,9 +48,11 @@ export function applyReadableOptionGroupFilter<T extends ObjectLiteral>(
             `${productAlias}.channels`,
             `${productAlias}c`,
             `${productAlias}c.id = :${channelParameter}`,
-        )
-        .where(`${productAlias}.deletedAt IS NULL`)
-        .getQuery();
+        );
+    if (!options.includeSoftDeletedProducts) {
+        productsQb.andWhere(`${productAlias}.deletedAt IS NULL`);
+    }
+    const groupsOfReadableProducts = productsQb.getQuery();
     return qb.andWhere(
         new Brackets(where =>
             where
@@ -70,6 +73,7 @@ export async function isOptionGroupReadable(
     ctx: RequestContext,
     connection: TransactionalConnection,
     group: ProductOptionGroup,
+    options: ReadableOptionGroupOptions = {},
 ): Promise<boolean> {
     if (!getReadableOwners(ctx)) {
         return true;
@@ -78,5 +82,19 @@ export async function isOptionGroupReadable(
         .getRepository(ctx, ProductOptionGroup)
         .createQueryBuilder('readableGroup')
         .where('readableGroup.id = :readableGroupId', { readableGroupId: group.id });
-    return (await applyReadableOptionGroupFilter(ctx, qb, 'readableGroup').getCount()) > 0;
+    return (await applyReadableOptionGroupFilter(ctx, qb, 'readableGroup', options).getCount()) > 0;
+}
+
+/**
+ * @description
+ * Options of {@link applyReadableOptionGroupFilter}.
+ *
+ * @internal
+ */
+export interface ReadableOptionGroupOptions {
+    /**
+     * Also counts soft-deleted Products which use the group, for reads of historical data such as
+     * the variants of old order lines.
+     */
+    includeSoftDeletedProducts?: boolean;
 }

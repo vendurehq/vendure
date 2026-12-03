@@ -2,7 +2,6 @@ import { OwnerKind } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../../api/common/request-context';
-import { InternalServerError } from '../../../common/error/errors';
 import { Owned } from '../../../common/types/common-types';
 import { idsAreEqual } from '../../../common/utils';
 import { EntityOwner } from '../../../connection/types';
@@ -73,38 +72,19 @@ export function canEditOwned(ctx: RequestContext, entity: Owned): boolean {
 
 /**
  * @description
- * The owner of an entity as the Admin API `Owner` type returns it.
+ * The owner of an entity as the Admin API `Owner` type returns it, or null for an entity owned by a
+ * Seller, which the Admin API cannot describe yet.
  *
  * @internal
  */
-export function toOwnerResult(entity: Owned): { kind: OwnerKind; storeId: ID | null } {
+export function toOwnerResult(entity: Owned): { kind: OwnerKind; storeId: ID | null } | null {
     // TODO(v4-channels P4-1): add a SELLER owner kind to the Admin API once Seller contexts can create rows.
     if (entity.ownerSellerId != null) {
-        throw new InternalServerError('error.seller-owner-not-supported');
+        return null;
     }
     return entity.ownerStoreId != null
         ? { kind: OwnerKind.STORE, storeId: entity.ownerStoreId }
         : { kind: OwnerKind.GLOBAL, storeId: null };
-}
-
-/**
- * @description
- * True if the entity can be read in the context, as {@link getReadableOwners} defines it.
- *
- * @internal
- */
-export function isReadableOwned(ctx: RequestContext, entity: Owned): boolean {
-    if (readsEveryOwner(ctx)) {
-        return true;
-    }
-    if (entity.ownerSellerId != null) {
-        return false;
-    }
-    if (entity.ownerStoreId == null) {
-        return true;
-    }
-    const storeId = ctx.store?.id;
-    return storeId != null && idsAreEqual(entity.ownerStoreId, storeId);
 }
 
 /**

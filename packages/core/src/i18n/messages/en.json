@@ -93,7 +93,6 @@
     "role-ids-and-role-assignments-are-mutually-exclusive": "The roleIds and roleAssignments inputs cannot be used together",
     "role-not-assignable-on-channel": "The role \"{ roleCode }\" can only be assigned on the channel which owns it",
     "secret-custom-field-value-required": "A value must be provided for the secret field \"{ name }\"",
-    "seller-owner-not-supported": "Entities owned by a Seller are not supported in this version",
     "secret-value-required": "A value must be provided for the secret argument \"{ name }\"",
     "stockonhand-cannot-be-negative": "stockOnHand cannot be a negative value",
     "store-mirror-not-found": "The Channel \"{ channelCode }\" (id { channelId }) has no Store, Market or SalesChannel. Call migrateChannelsToStores() in a migration to write the missing rows",

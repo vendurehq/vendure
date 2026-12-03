@@ -101,14 +101,40 @@ export class ProductOptionGroupService {
                 relations: relations ?? ['options'],
             })
             .then(async group => {
-                if (!group || !(await isOptionGroupReadable(ctx, this.connection, group))) {
+                const includeSoftDeleted = findOneOptions?.includeSoftDeleted ?? false;
+                if (
+                    !group ||
+                    !(await isOptionGroupReadable(ctx, this.connection, group, {
+                        includeSoftDeletedProducts: includeSoftDeleted,
+                    }))
+                ) {
                     return undefined;
                 }
-                if (group.deletedAt && !findOneOptions?.includeSoftDeleted) {
+                if (group.deletedAt && !includeSoftDeleted) {
                     return undefined;
                 }
                 return this.translator.translate(group, ctx, ['options']);
             });
+    }
+
+    /**
+     * @description
+     * The group of a ProductOption which was already read in the context, even if the group is
+     * soft-deleted. An option is readable only where its group is, so the group is not checked
+     * again: it may be readable only through a Product which has since been deleted, as for the
+     * variants of old order lines.
+     *
+     * @since 4.0.0
+     */
+    async findGroupOfReadableOption(
+        ctx: RequestContext,
+        groupId: ID,
+    ): Promise<Translated<ProductOptionGroup> | undefined> {
+        const group = await this.connection.getRepository(ctx, ProductOptionGroup).findOne({
+            where: { id: groupId },
+            relations: { options: true },
+        });
+        return group ? this.translator.translate(group, ctx, ['options']) : undefined;
     }
 
     getOptionGroupsByProductId(ctx: RequestContext, id: ID): Promise<Array<Translated<ProductOptionGroup>>> {
@@ -405,10 +431,18 @@ export class ProductOptionGroupService {
         const groups = await this.connection.findByIdsInChannel(ctx, ProductOptionGroup, ids, ctx.storeId, {
             relations: { options: true },
         });
-        const readable = await Promise.all(
-            groups.map(group => isOptionGroupReadable(ctx, this.connection, group)),
-        );
-        return groups.filter((_, i) => readable[i]);
+        if (!groups.length) {
+            return groups;
+        }
+        const qb = this.connection
+            .getRepository(ctx, ProductOptionGroup)
+            .createQueryBuilder('readableGroup')
+            .select('readableGroup.id')
+            .where('readableGroup.id IN (:...readableGroupIds)', {
+                readableGroupIds: groups.map(group => group.id),
+            });
+        const readable = await applyReadableOptionGroupFilter(ctx, qb, 'readableGroup').getMany();
+        return groups.filter(group => readable.some(r => idsAreEqual(r.id, group.id)));
     }
 
     private async getReadableGroupOrThrow(

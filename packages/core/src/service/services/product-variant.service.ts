@@ -44,6 +44,8 @@ import {
     StockLocation,
     TaxCategory,
 } from '../../entity';
+import { AssetUsage } from '../../entity/asset/asset-usage';
+import { Asset } from '../../entity/asset/asset.entity';
 import { FacetValue } from '../../entity/facet-value/facet-value.entity';
 import { ProductOption } from '../../entity/product-option/product-option.entity';
 import { ProductVariantTranslation } from '../../entity/product-variant/product-variant-translation.entity';
@@ -51,6 +53,7 @@ import { ProductVariant } from '../../entity/product-variant/product-variant.ent
 import { ProductTranslation } from '../../entity/product/product-translation.entity';
 import { Product } from '../../entity/product/product.entity';
 import { EventBus } from '../../event-bus/event-bus';
+import { AssetChannelEvent } from '../../event-bus/events/asset-channel-event';
 import { ProductVariantChannelEvent } from '../../event-bus/events/product-variant-channel-event';
 import { ProductVariantEvent } from '../../event-bus/events/product-variant-event';
 import { ProductVariantPriceEvent } from '../../event-bus/events/product-variant-price-event';
@@ -647,16 +650,24 @@ export class ProductVariantService {
             loadEagerRelations: false,
         });
         if (product) {
+            const isOtherChannel = (id: ID) =>
+                !idsAreEqual(id, ctx.channelId) && !idsAreEqual(id, defaultChannel.id);
             // The owner Store of the Product always gets the variant, with a price row, so that it
-            // can price and stock a variant which a global admin added.
+            // can price and stock a variant which a global admin added. The owner check above has
+            // allowed the variant, so the user needs no permission in the owner Store's Channel.
             // TODO(v4-channels P1-2): the owner Store's Channel has the Store's id while Channel exists.
-            const ownerChannelIds = product.ownerStoreId != null ? [product.ownerStoreId] : [];
-            const additionalChannelIds = [...product.channels.map(c => c.id), ...ownerChannelIds].filter(
-                (id, i, ids) =>
-                    !idsAreEqual(id, ctx.channelId) &&
-                    !idsAreEqual(id, defaultChannel.id) &&
-                    ids.findIndex(other => idsAreEqual(other, id)) === i,
-            );
+            const ownerChannelId = product.ownerStoreId;
+            if (ownerChannelId != null && isOtherChannel(ownerChannelId)) {
+                await this.assignVariantsToChannelUnchecked(ctx, {
+                    productVariantIds: [createdVariant.id],
+                    channelId: ownerChannelId,
+                });
+            }
+            const additionalChannelIds = product.channels
+                .map(c => c.id)
+                .filter(
+                    id => isOtherChannel(id) && (ownerChannelId == null || !idsAreEqual(id, ownerChannelId)),
+                );
 
             for (const additionalChannelId of additionalChannelIds) {
                 await this.assignProductVariantsToChannel(ctx, {
@@ -1245,6 +1256,36 @@ export class ProductVariantService {
         if (!hasPermission) {
             throw new ForbiddenError();
         }
+        return this.assignVariantsToChannelUnchecked(ctx, input);
+    }
+
+    /**
+     * Assigns the variants to the Channel, as {@link ProductVariantService.assignProductVariantsToChannel}
+     * does, without checking the user's permission in that Channel. The caller has already checked
+     * that the user may do it.
+     */
+    /**
+     * Assigns the variant's library Assets to the Channel, as `AssetService.assignToChannel()` does,
+     * without checking the user's permission in that Channel. The caller has already checked it.
+     */
+    // TODO(v4-channels P1-1): an Asset's owner decides where it can be read, so this assignment goes.
+    private async assignAssetsToChannelUnchecked(ctx: RequestContext, assetIds: ID[], channelId: ID) {
+        if (!assetIds.length) {
+            return;
+        }
+        const assets = (
+            await this.connection.findByIdsInChannel(ctx, Asset, assetIds, ctx.storeId, {})
+        ).filter(asset => asset.usage === AssetUsage.LIBRARY);
+        for (const asset of assets) {
+            await this.channelService.assignToChannels(ctx, Asset, asset.id, [channelId]);
+            await this.eventBus.publish(new AssetChannelEvent(ctx, asset, channelId, 'assigned'));
+        }
+    }
+
+    private async assignVariantsToChannelUnchecked(
+        ctx: RequestContext,
+        input: AssignProductVariantsToChannelInput,
+    ): Promise<Array<Translated<ProductVariant>>> {
         // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
         const variants = await this.connection.findByIdsInChannel(
             ctx,
@@ -1284,7 +1325,7 @@ export class ProductVariantService {
                 targetChannel.defaultCurrencyCode,
             );
             const assetIds = variant.assets?.map(a => a.assetId) || [];
-            await this.assetService.assignToChannel(ctx, { channelId: input.channelId, assetIds });
+            await this.assignAssetsToChannelUnchecked(ctx, assetIds, input.channelId);
             // An active variant can still reference a soft-deleted option or group.
             // assignToChannels throws on those, so they are skipped.
             for (const option of variant.options ?? []) {

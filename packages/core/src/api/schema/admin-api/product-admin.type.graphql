@@ -5,8 +5,11 @@ type Product implements Node {
     also enabled globally (`enabled`).
     """
     enabledInChannel: Boolean!
-    "The owner of the Product, who may edit its base data and its variants. Since 4.0.0"
-    owner: Owner!
+    """
+    The owner of the Product, who may edit its base data and its variants. It is null for a Product
+    owned by a Seller, which this version of the Admin API cannot describe yet. Since 4.0.0
+    """
+    owner: Owner
 }
 
 type ProductVariantPrice {

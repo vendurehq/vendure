@@ -177,7 +177,6 @@
         "core.role-not-assignable-on-channel",
         "core.secret-custom-field-value-required",
         "core.secret-value-required",
-        "core.seller-owner-not-supported",
         "core.set-order-shipping-method-arguments-invalid",
         "core.settle-payment-error",
         "core.slug-conflict-in-channel",
