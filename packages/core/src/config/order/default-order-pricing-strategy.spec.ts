@@ -33,13 +33,16 @@ import { MockConfigService } from '../config.service.mock';
 import { Logger } from '../logger/vendure-logger';
 import { PromotionItemAction, PromotionOrderAction } from '../promotion/promotion-action';
 import { PromotionCondition } from '../promotion/promotion-condition';
+
 import { DefaultOrderTaxCalculationStrategy } from '../tax/default-order-tax-calculation-strategy';
 import { DefaultTaxLineCalculationStrategy } from '../tax/default-tax-line-calculation-strategy';
 import { DefaultTaxZoneStrategy } from '../tax/default-tax-zone-strategy';
 import { OrderLevelTaxCalculationStrategy } from '../tax/order-level-tax-calculation-strategy';
 import { OrderTaxLinesResult } from '../tax/tax-line-calculation-strategy';
+import { LinePriceCharge } from './order-item-price-calculation-strategy';
 
 import { DefaultOrderPricingStrategy } from './default-order-pricing-strategy';
+import { LinePriceCharge } from './order-item-price-calculation-strategy';
 import { OrderPricingOptions } from './order-pricing-strategy';
 
 describe('DefaultOrderPricingStrategy', () => {
@@ -132,7 +135,7 @@ describe('DefaultOrderPricingStrategy', () => {
         });
     }
 
-    function orderPromotion(percent: number, condition = always) {
+    function orderPromotion(percent: number, condition: PromotionCondition<any, string, any> = always) {
         const action = new PromotionOrderAction({
             code: 'order_percent',
             description: [{ languageCode: LanguageCode.en, value: '' }],
@@ -685,11 +688,11 @@ describe('DefaultOrderPricingStrategy', () => {
         // line's charge, and a changed charge takes the new answer.
         describe('a requote of a placed order with a deposit', () => {
             // A new answer for the deposit's tax is its rate plus 2 cents; the paid tax is 7.
-            const cases = [
+            const cases: Array<[string, Partial<LinePriceCharge>, number, number]> = [
                 ['unchanged', {}, 7, 7],
                 ['renamed', { description: 'Pfand' }, 7, 7],
                 ['at another rate', { taxLines: [{ description: 'Deposit VAT', taxRate: 19 }] }, 19, 21],
-            ] as const;
+            ];
             for (const [name, change, rate, unchangedTax] of cases) {
                 it(`gives the deposit of the unchanged line ${unchangedTax === 7 ? 'its paid' : 'the new'} tax when it is ${name}`, async () => {
                     const ctx = createRequestContext({ pricesIncludeTax: false });
