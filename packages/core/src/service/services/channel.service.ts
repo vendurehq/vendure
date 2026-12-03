@@ -43,7 +43,7 @@ import { Country } from '../../entity/region/country.entity';
 import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { Seller } from '../../entity/seller/seller.entity';
 import { Session } from '../../entity/session/session.entity';
-import { Store } from '../../entity/store/store.entity';
+import { Store, StoreGlobalCatalog } from '../../entity/store/store.entity';
 import { Zone } from '../../entity/zone/zone.entity';
 import { EventBus } from '../../event-bus';
 import { ChangeChannelEvent } from '../../event-bus/events/change-channel-event';
@@ -149,6 +149,7 @@ export class ChannelService {
     ): Promise<T> {
         const defaultChannel = await this.getDefaultChannel(ctx);
         const channelIds = unique([ctx.channelId, defaultChannel.id]);
+        // TODO(v4-channels P1-2): an ALL Store lists a global Product or Collection without a row; kept for per-Store custom fields and enabledInChannel.
         entity.channels = channelIds.map(id => ({ id })) as any;
         // TODO(v4-channels P11-2): ChangeChannelEvent goes with Channel. The entity is unsaved, so no StoreAssignmentEvent.
         await this.eventBus.publish(new ChangeChannelEvent(ctx, entity, [ctx.channelId], 'assigned'));
@@ -296,6 +297,22 @@ export class ChannelService {
         return entity;
     }
 
+    // TODO(v4-channels P11-2): the Channel ids are also the ids of their Stores while Channel exists.
+    private async getStoresWithImplicitMembership(
+        ctx: RequestContext,
+        entityType: Type<any>,
+        entityId: ID,
+        channelIds: ID[],
+    ): Promise<ID[]> {
+        const storeIds = await this.channelAssignmentService.getStoreIdsWithImplicitMembership(
+            ctx,
+            entityType,
+            [entityId],
+            channelIds,
+        );
+        return storeIds.get(String(entityId)) ?? [];
+    }
+
     private async getAssignmentSourceChannelId(ctx: RequestContext, assignedChannelIds: ID[]) {
         if (!assignedChannelIds.length) {
             return;
@@ -332,13 +349,32 @@ export class ChannelService {
             return;
         }
         const assignedChannels = await this.getAssignedEntityChannels(ctx, entityType, entityId);
+        // A Product or Collection is still in a Store which lists it without a row, such as a
+        // Store with `globalCatalog: ALL`, so removing it there writes a row with `enabled: false`,
+        // which takes it off sale, instead of deleting its row. A Product's row also says whether it
+        // is disabled in the Store (`enabledInChannel`), so there, removing and disabling a Product
+        // write the same row.
+        const implicitStoreIds = await this.getStoresWithImplicitMembership(
+            ctx,
+            entityType,
+            entityId,
+            channelIds,
+        );
+        if (implicitStoreIds.length) {
+            // Inserts the row first where there is none
+            await this.channelAssignmentService.update(ctx, entityType, [entityId], implicitStoreIds, {
+                enabled: false,
+            });
+        }
 
-        const existingChannelIds = channelIds.filter(id =>
-            assignedChannels.some(ec => idsAreEqual(ec.channelId, id)),
+        const existingChannelIds = channelIds.filter(
+            id =>
+                assignedChannels.some(ec => idsAreEqual(ec.channelId, id)) &&
+                !implicitStoreIds.some(storeId => idsAreEqual(storeId, id)),
         );
 
         if (!existingChannelIds.length) {
-            return;
+            return implicitStoreIds.length ? entity : undefined;
         }
         await this.connection
             .getRepository(ctx, entityType)
@@ -657,6 +693,13 @@ export class ChannelService {
         await this.customFieldRelationService.updateRelations(ctx, Channel, input, updatedChannel);
         if (storeMirrorInputFields.some(field => input[field] !== undefined)) {
             await writeStoreMirror(this.connection.getRepository(ctx, Channel).manager, [updatedChannel.id]);
+        }
+        if (input.globalCatalog) {
+            // TODO(v4-channels P11-2): the Store has the Channel's id, and globalCatalog moves to the Store's own input.
+            // TODO(v4-channels P1-2): changing globalCatalog publishes no listing events and leaves the search index as it is.
+            await this.connection.getRepository(ctx, Store).update(updatedChannel.id, {
+                globalCatalog: StoreGlobalCatalog[input.globalCatalog],
+            });
         }
         this.clearCache(ctx);
         // TODO(v4-channels P0-1): ChannelEvent is replaced by StoreEvent, MarketEvent, SalesChannelEvent and CustomerPoolEvent.
@@ -1067,8 +1110,10 @@ export class ChannelService {
         });
 
         let writeMirror = false;
+        let createdDefaultChannel = false;
         if (!defaultChannel) {
             writeMirror = true;
+            createdDefaultChannel = true;
             defaultChannel = new Channel({
                 code: DEFAULT_CHANNEL_CODE,
                 defaultLanguageCode: this.configService.defaultLanguageCode,
@@ -1100,6 +1145,17 @@ export class ChannelService {
                 select: { id: true },
             });
             await writeStoreMirror(manager, [id]);
+            if (createdDefaultChannel) {
+                // The first Store of a new install sells the whole global catalog. Stores mirrored
+                // from other Channels, or from the default Channel of an existing database, start
+                // with SELECTED.
+                await manager
+                    .createQueryBuilder()
+                    .update(Store)
+                    .set({ globalCatalog: StoreGlobalCatalog.ALL })
+                    .where('id = :id', { id })
+                    .execute();
+            }
         }
     }
 

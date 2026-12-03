@@ -545,6 +545,8 @@ export type Channel = Node & {
   defaultLanguageCode: LanguageCode;
   defaultShippingZone?: Maybe<Zone>;
   defaultTaxZone?: Maybe<Zone>;
+  /** Which global Products and Collections the Channel's Store sells. Null if the Channel has no Store. Since 4.0.0 */
+  globalCatalog?: Maybe<StoreGlobalCatalog>;
   id: Scalars['ID']['output'];
   /** The stock level below which a ProductVariant with `useGlobalOutOfStockThreshold` may not be sold in this Channel. Since 4.0.0 */
   outOfStockThreshold?: Maybe<Scalars['Int']['output']>;
@@ -577,6 +579,8 @@ export type ChannelFilterParameter = {
   createdAt?: InputMaybe<DateOperators>;
   defaultCurrencyCode?: InputMaybe<StringOperators>;
   defaultLanguageCode?: InputMaybe<StringOperators>;
+  /** Which global Products and Collections the Channel's Store sells. Null if the Channel has no Store. Since 4.0.0 */
+  globalCatalog?: InputMaybe<StringOperators>;
   id?: InputMaybe<IdOperators>;
   /** The stock level below which a ProductVariant with `useGlobalOutOfStockThreshold` may not be sold in this Channel. Since 4.0.0 */
   outOfStockThreshold?: InputMaybe<NumberOperators>;
@@ -7281,6 +7285,14 @@ export enum StockMovementType {
   SALE = 'SALE'
 }
 
+/** Which global Products and Collections, those without an owner, a Store sells. Since 4.0.0 */
+export enum StoreGlobalCatalog {
+  /** Every global Product and Collection, also those without a row in the Store. A row with enabled false takes one off sale. */
+  ALL = 'ALL',
+  /** Only those with a row in the Store, as Channels did in v3. */
+  SELECTED = 'SELECTED'
+}
+
 export type StoreReadinessFinding = {
   __typename?: 'StoreReadinessFinding';
   channelId?: Maybe<Scalars['ID']['output']>;
@@ -7762,6 +7774,8 @@ export type UpdateChannelInput = {
   defaultLanguageCode?: InputMaybe<LanguageCode>;
   defaultShippingZoneId?: InputMaybe<Scalars['ID']['input']>;
   defaultTaxZoneId?: InputMaybe<Scalars['ID']['input']>;
+  /** Which global Products and Collections the Channel's Store sells. Since 4.0.0 */
+  globalCatalog?: InputMaybe<StoreGlobalCatalog>;
   id: Scalars['ID']['input'];
   outOfStockThreshold?: InputMaybe<Scalars['Int']['input']>;
   pricesIncludeTax?: InputMaybe<Scalars['Boolean']['input']>;

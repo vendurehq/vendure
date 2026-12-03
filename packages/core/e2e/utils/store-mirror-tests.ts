@@ -16,6 +16,7 @@ import {
     ShippingMethodService,
     StockLocationService,
     Store,
+    StoreGlobalCatalog,
     TaxRateService,
     TransactionalConnection,
     ZoneService,
@@ -70,7 +71,8 @@ export function storeMirrorTests(env: { server: TestServer; adminClient: SimpleG
         expect(store).toMatchObject({
             code: channel.code,
             defaultLanguageCode: channel.defaultLanguageCode,
-            globalCatalog: 'ALL',
+            // The first Store of a new install sells the whole global catalog
+            globalCatalog: code === DEFAULT_CHANNEL_CODE ? 'ALL' : 'SELECTED',
             trackInventory: channel.trackInventory,
             outOfStockThreshold: channel.outOfStockThreshold,
         });
@@ -634,6 +636,11 @@ export function storeMirrorTests(env: { server: TestServer; adminClient: SimpleG
                 }
                 await channels.update(original.id, { code: DEFAULT_CHANNEL_CODE, token: original.token });
                 await writeStoreMirror(dataSource().manager, [original.id]);
+                // A Store which the mirror creates again starts with SELECTED. The original was
+                // the first Store of the new install.
+                await dataSource()
+                    .getRepository(Store)
+                    .update(original.id, { globalCatalog: StoreGlobalCatalog.ALL });
             }
             await expectMirrorOf(DEFAULT_CHANNEL_CODE);
             await expectNoDrift();

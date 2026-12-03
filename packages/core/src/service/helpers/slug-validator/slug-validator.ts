@@ -12,6 +12,7 @@ import { SlugUniquenessScope } from '../../../config/entity/slug-strategy';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { VendureEntity } from '../../../entity/base/base.entity';
 import { ChannelService } from '../../services/channel.service';
+import { ChannelAssignmentService } from '../channel-assignment/channel-assignment.service';
 
 /**
  * @docsCategory service-helpers
@@ -63,6 +64,7 @@ export class SlugValidator {
         private connection: TransactionalConnection,
         private configService: ConfigService,
         private channelService: ChannelService,
+        private channelAssignmentService: ChannelAssignmentService,
     ) {}
 
     /**
@@ -227,11 +229,27 @@ export class SlugValidator {
     ): Promise<ID | undefined> {
         const repo = this.connection.getRepository(ctx, translationEntity);
         // TODO(v4-channels P1-5): resolveSlug is generic over entity types and runs in global contexts, where ctx.storeId throws.
-        const rows: Array<{ id: ID; languageCode: LanguageCode; createdAt: Date | string }> = await repo
-            .createQueryBuilder('translation')
-            .innerJoin('translation.base', 'base')
-            .innerJoin('base.channels', 'channel')
-            .where('channel.id = :channelId', { channelId: ctx.channelId })
+        const qb = repo.createQueryBuilder('translation').innerJoin('translation.base', 'base');
+        const baseType = repo.metadata.findRelationWithPropertyPath('base')?.inverseEntityMetadata.target;
+        // In the Shop API, a Product or Collection which is off sale in the Store must not hide a
+        // listed one with the same slug.
+        // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
+        const listed =
+            ctx.apiType === 'shop'
+                ? this.channelAssignmentService.storeCatalogCondition(
+                      qb,
+                      baseType as Type<any>,
+                      'base',
+                      ctx.channelId,
+                      'listed',
+                  )
+                : undefined;
+        if (listed) {
+            qb.andWhere(listed);
+        } else {
+            this.channelAssignmentService.restrictToChannel(qb, baseType as Type<any>, 'base', ctx.channelId);
+        }
+        const rows: Array<{ id: ID; languageCode: LanguageCode; createdAt: Date | string }> = await qb
             .andWhere('translation.slug = :slug', { slug })
             .andWhere(this.notDeleted(translationEntity))
             .select('base.id', 'id')

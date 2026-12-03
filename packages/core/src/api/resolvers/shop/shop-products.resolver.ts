@@ -26,10 +26,7 @@ import { Collection } from '../../../entity/collection/collection.entity';
 import { Facet } from '../../../entity/facet/facet.entity';
 import { Product } from '../../../entity/product/product.entity';
 import { CollectionService, FacetService } from '../../../service';
-import {
-    ChannelEnabledChecker,
-    enabledInChannelFilter,
-} from '../../../service/helpers/channel-enabled-checker/channel-enabled-checker';
+import { ChannelEnabledChecker } from '../../../service/helpers/channel-enabled-checker/channel-enabled-checker';
 import { FacetValueService } from '../../../service/services/facet-value.service';
 import { BuyerPriceResult, ProductVariantService } from '../../../service/services/product-variant.service';
 import { ProductService } from '../../../service/services/product.service';
@@ -57,7 +54,8 @@ export class ShopProductsResolver {
         @Args() args: QueryProductsArgs,
         @Relations({ entity: Product, omit: ['variants', 'assets'] }) relations: RelationPaths<Product>,
     ): Promise<PaginatedList<Translated<Product>>> {
-        const options = this.enforceGuardFilter<Product>(args.options, enabledInChannelFilter());
+        // ProductService.findAll() leaves out the Products which are not listed in the Store
+        const options = this.enforceGuardFilter<Product>(args.options, { enabled: { eq: true } });
         return this.productService.findAll(ctx, options, relations);
     }
 

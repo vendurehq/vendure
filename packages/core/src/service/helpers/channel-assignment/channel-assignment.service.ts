@@ -1,6 +1,6 @@
 import { Injectable, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
 import { ID, Type } from '@vendure/common/lib/shared-types';
-import { EntityMetadata, In } from 'typeorm';
+import { EntityMetadata, In, SelectQueryBuilder } from 'typeorm';
 import type {
     ChannelAssignment,
     StoreAssignment,
@@ -27,6 +27,14 @@ import {
     unregisterChannelCustomFieldsStore,
 } from '../../../entity/channel-assignment/channel-custom-fields';
 import { Store } from '../../../entity/store/store.entity';
+
+import {
+    getStoreIdsOf,
+    restrictToChannel,
+    StoreCatalogCondition,
+    storeCatalogCondition,
+    storeCatalogConditionOrThrow,
+} from './store-catalog-membership';
 
 /**
  * Describes how a ChannelAware entity's channel assignment rows are stored.
@@ -63,6 +71,8 @@ type AnyEntity = Type<any>;
  * A row of a channel assignment entity or of a Store assignment entity.
  */
 export type AnyAssignment = ChannelAssignment | StoreAssignment;
+
+export type { StoreCatalogCondition } from './store-catalog-membership';
 
 type AssignmentKeys = 'channelId' | 'channel' | 'storeId' | 'store';
 
@@ -190,8 +200,11 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
 
     /**
      * @description
-     * Returns the ids of the given entities which the Store lists: those with an assignment row in
-     * the Store. ProductStoreEvent and CollectionStoreEvent report it before and after a change.
+     * Returns the ids of the given entities which the Store lists. A Product or Collection is listed
+     * when it is a member of the Store and its row there, if it has one, is enabled: see
+     * {@link ChannelAssignmentService.storeCatalogCondition}. Any other entity is listed when it has
+     * a row in the Store. ProductStoreEvent and CollectionStoreEvent report it before and after a
+     * change.
      *
      * @since 4.0.0
      */
@@ -201,7 +214,43 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         entityIds: ID[],
         storeId: ID,
     ): Promise<Set<string>> {
-        return new Set((await this.getAssignments(ctx, entityType, entityIds, storeId)).keys());
+        if (!entityIds.length) {
+            return new Set();
+        }
+        const qb = this.connection
+            .getRepository(ctx, entityType)
+            .createQueryBuilder('entity')
+            .select('entity.id', 'id')
+            .where('entity.id IN (:...ids)', { ids: entityIds });
+        const listed = storeCatalogCondition(qb, entityType, 'entity', storeId, 'listed');
+        if (!listed) {
+            return new Set((await this.getAssignments(ctx, entityType, entityIds, storeId)).keys());
+        }
+        const rows: Array<{ id: ID }> = await qb.andWhere(listed).getRawMany();
+        return new Set(rows.map(row => String(row.id)));
+    }
+
+    /**
+     * @description
+     * Adds the parameters of an SQL condition to the query, and returns the condition: that the
+     * Product or Collection at `alias` is a member of the Store (`'member'`), or is listed in it
+     * (`'listed'`). Returns undefined for any other entity.
+     *
+     * - A member has a row in the Store, or is owned by the Store, or is global (has no owner) and
+     *   the Store's `globalCatalog` is `ALL`. The Admin API lists and finds the members of a Store.
+     * - A member is listed unless its row in the Store has `enabled: false`, which takes it off sale.
+     *   The Shop API also requires the entity's own `enabled` flag, where it has one.
+     *
+     * @since 4.0.0
+     */
+    storeCatalogCondition(
+        qb: SelectQueryBuilder<any>,
+        entityType: AnyEntity,
+        alias: string,
+        storeId: ID,
+        condition: StoreCatalogCondition,
+    ): string | undefined {
+        return storeCatalogCondition(qb, entityType, alias, storeId, condition);
     }
 
     /**
@@ -232,6 +281,150 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
             const after = await this.getIdsListedInStore(ctx, entityType, entityIds, storeId);
             return entityId => ({ before: before.has(String(entityId)), after: after.has(String(entityId)) });
         };
+    }
+
+    /**
+     * @description
+     * Limits the query to the entities at `alias` which are in the Channel: for a Product or
+     * Collection, the members of the Store with the Channel's id (see
+     * {@link ChannelAssignmentService.storeCatalogCondition}); for any other ChannelAware entity,
+     * those assigned to the Channel.
+     *
+     * @since 4.0.0
+     */
+    restrictToChannel(
+        qb: SelectQueryBuilder<any>,
+        entityType: AnyEntity,
+        alias: string,
+        channelId: ID,
+    ): void {
+        restrictToChannel(qb, entityType, alias, channelId);
+    }
+
+    /**
+     * @description
+     * Like {@link ChannelAssignmentService.storeCatalogCondition}, but throws for an entity other
+     * than a Product or Collection.
+     *
+     * @since 4.0.0
+     */
+    storeCatalogConditionOrThrow(
+        qb: SelectQueryBuilder<any>,
+        entityType: AnyEntity,
+        alias: string,
+        storeId: ID,
+        condition: StoreCatalogCondition,
+    ): string {
+        return storeCatalogConditionOrThrow(qb, entityType, alias, storeId, condition);
+    }
+
+    /**
+     * @description
+     * Returns the ids of the Stores of which each of the given Products or Collections is a member
+     * (see {@link ChannelAssignmentService.storeCatalogCondition}), keyed by entity id, in one query.
+     * Limited to the given Stores, if any.
+     *
+     * @since 4.0.0
+     */
+    getStoreIdsOfMembers(
+        ctx: RequestContext,
+        entityType: AnyEntity,
+        entityIds: ID[],
+        storeIds?: ID[],
+    ): Promise<Map<string, string[]>> {
+        return getStoreIdsOf(
+            this.connection.getRepository(ctx, Store).manager,
+            entityType,
+            entityIds,
+            'member',
+            storeIds,
+        );
+    }
+
+    /**
+     * @description
+     * Returns the ids of the given Stores of which each of the given Products or Collections is a
+     * member even without a row there, keyed by entity id: its owner Store, and every Store whose
+     * `globalCatalog` is `ALL` if it is global. Deleting its row there would not take it out of the
+     * Store, so it is taken off sale with a row with `enabled: false` instead.
+     *
+     * @since 4.0.0
+     */
+    getStoreIdsWithImplicitMembership(
+        ctx: RequestContext,
+        entityType: AnyEntity,
+        entityIds: ID[],
+        storeIds: ID[],
+    ): Promise<Map<string, string[]>> {
+        return getStoreIdsOf(
+            this.connection.getRepository(ctx, Store).manager,
+            entityType,
+            entityIds,
+            'implicit',
+            storeIds,
+        );
+    }
+
+    /**
+     * @description
+     * Puts the given Products or Collections back on sale in a Store which lists them without a
+     * row, by setting `enabled: true` on their rows there. Removing one from such a Store wrote a
+     * row with `enabled: false` (see `ChannelService.removeFromChannels()`). Disabling a Product in
+     * the Store writes the same row, so this also undoes an earlier `enabledInChannel: false`.
+     *
+     * @since 4.0.0
+     */
+    async relistInStore(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], storeId: ID) {
+        const implicit = await this.getStoreIdsWithImplicitMembership(ctx, entityType, entityIds, [storeId]);
+        const rows = await this.getAssignments(ctx, entityType, entityIds, storeId);
+        // Only rows which exist: without one, the entity is listed already
+        const ids = [...implicit]
+            .filter(([id, storeIds]) => storeIds.length && rows.has(id))
+            .map(([id]) => id);
+        await this.update(ctx, entityType, ids, [storeId], { enabled: true });
+    }
+
+    /**
+     * Inserts the rows which the given entities lack in Stores of which they are members without a
+     * row (see `getStoreIdsWithImplicitMembership()`), so that per-Store values such as `enabled`
+     * or channel-scoped custom fields can be written there. A new row has the column defaults,
+     * which is what a member without a row has.
+     */
+    private async insertMissingRowsOfImplicitMembers(
+        ctx: RequestContext,
+        entityType: AnyEntity,
+        entityIds: ID[],
+        storeIds: ID[],
+    ) {
+        const meta = this.getMetadataOrThrow(entityType);
+        if (meta.scopeIdProperty !== 'storeId') {
+            return;
+        }
+        const implicit = await this.getStoreIdsWithImplicitMembership(ctx, entityType, entityIds, storeIds);
+        if (![...implicit.values()].some(ids => ids.length)) {
+            return;
+        }
+        const rows = await this.connection.getRepository(ctx, meta.target).find({
+            where: { [meta.entityIdProperty]: In(entityIds), [meta.scopeIdProperty]: In(storeIds) },
+        });
+        for (const [entityId, implicitStoreIds] of implicit) {
+            const storesMissingRow = implicitStoreIds.filter(
+                storeId =>
+                    !rows.some(
+                        (row: any) =>
+                            String(row[meta.entityIdProperty]) === entityId &&
+                            String(row[meta.scopeIdProperty]) === storeId,
+                    ),
+            );
+            if (storesMissingRow.length) {
+                await this.connection
+                    .getRepository(ctx, entityType)
+                    .createQueryBuilder()
+                    .relation('channels')
+                    .of(entityId)
+                    .add(storesMissingRow);
+            }
+        }
     }
 
     /**
@@ -290,6 +483,8 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         if (!entityIds.length || !channelIds.length || !Object.keys(values).length) {
             return;
         }
+        // A Product or Collection can be in a Store without a row there
+        await this.insertMissingRowsOfImplicitMembers(ctx, entityType, entityIds, channelIds);
         await this.connection
             .getRepository(ctx, meta.target)
             .update(
@@ -673,10 +868,17 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
             }
             const meta = this.getMetadataOrThrow(type);
             const repo = this.connection.getRepository(ctx, meta.target);
-            const row: any = await repo.findOne({
-                where: { [meta.entityIdProperty]: entity.id, [meta.scopeIdProperty]: channelId },
-                relations: findOptionsArrayToObject(meta.dataRelations),
-            });
+            const findRow = () =>
+                repo.findOne({
+                    where: { [meta.entityIdProperty]: entity.id, [meta.scopeIdProperty]: channelId },
+                    relations: findOptionsArrayToObject(meta.dataRelations),
+                });
+            let row: any = await findRow();
+            if (!row) {
+                // A Product or Collection can be in a Store without a row there
+                await this.insertMissingRowsOfImplicitMembers(ctx, type, [entity.id], [channelId]);
+                row = await findRow();
+            }
             if (!row) {
                 continue;
             }

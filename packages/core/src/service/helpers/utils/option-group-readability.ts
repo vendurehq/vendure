@@ -5,6 +5,7 @@ import { buildOwnerCondition } from '../../../connection/owner-filter';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { ProductOptionGroup } from '../../../entity/product-option-group/product-option-group.entity';
 import { Product } from '../../../entity/product/product.entity';
+import { storeCatalogConditionOrThrow } from '../channel-assignment/store-catalog-membership';
 
 import { getReadableOwners } from './owner-scope';
 
@@ -37,27 +38,19 @@ export function applyReadableOptionGroupFilter<T extends ObjectLiteral>(
     }
     const productAlias = `${groupAlias}_rp`;
     const productGroupAlias = `${groupAlias}_rpg`;
-    const channelParameter = `${groupAlias}_rpChannelId`;
-    // TODO(v4-channels P1-2): the Products of the Store come from its ProductStore rows and its globalCatalog setting.
     const productsQb = qb
         .subQuery()
         .select(`${productGroupAlias}.id`)
         .from(Product, productAlias)
-        .innerJoin(`${productAlias}.optionGroups`, productGroupAlias)
-        .innerJoin(
-            `${productAlias}.channels`,
-            `${productAlias}c`,
-            `${productAlias}c.id = :${channelParameter}`,
-        );
+        .innerJoin(`${productAlias}.optionGroups`, productGroupAlias);
+    productsQb.andWhere(storeCatalogConditionOrThrow(productsQb, Product, productAlias, storeId, 'member'));
     if (!options.includeSoftDeletedProducts) {
         productsQb.andWhere(`${productAlias}.deletedAt IS NULL`);
     }
     const groupsOfReadableProducts = productsQb.getQuery();
     return qb.andWhere(
         new Brackets(where =>
-            where
-                .where(condition, parameters)
-                .orWhere(`${groupAlias}.id IN ${groupsOfReadableProducts}`, { [channelParameter]: storeId }),
+            where.where(condition, parameters).orWhere(`${groupAlias}.id IN ${groupsOfReadableProducts}`),
         ),
     );
 }

@@ -630,6 +630,7 @@ type CancellationWouldIncreaseTotalError {
   type="type"
   typeName="Channel"
   typeLinks={{
+    StoreGlobalCatalog: '/reference/graphql-api/admin/enums#storeglobalcatalog',
     ID: '/reference/graphql-api/admin/object-types#id',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     String: '/reference/graphql-api/admin/object-types#string',
@@ -643,6 +644,8 @@ type CancellationWouldIncreaseTotalError {
   }}
 >
 {`type Channel {
+  """Which global Products and Collections the Channel's Store sells. Null if the Channel has no Store. Since 4.0.0"""
+  globalCatalog: StoreGlobalCatalog
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!

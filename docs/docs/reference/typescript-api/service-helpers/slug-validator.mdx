@@ -4,7 +4,7 @@ generated: true
 ---
 ## SlugValidator
 
-<GenerationInfo sourceFile="packages/core/src/service/helpers/slug-validator/slug-validator.ts" sourceLine="60" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/slug-validator/slug-validator.ts" sourceLine="61" packageName="@vendure/core" />
 
 Used to validate slugs to ensure they are URL-safe and unique. Designed to be used with translatable
 entities such as [Product](/reference/typescript-api/entities/product#product) and [Collection](/reference/typescript-api/entities/collection#collection).
@@ -17,7 +17,7 @@ behaving exactly as before.
 
 ```ts title="Signature"
 class SlugValidator {
-    constructor(connection: TransactionalConnection, configService: ConfigService, channelService: ChannelService)
+    constructor(connection: TransactionalConnection, configService: ConfigService, channelService: ChannelService, channelAssignmentService: ChannelAssignmentService)
     validateSlugs(ctx: RequestContext, input: T, translationEntity: Type<E>) => Promise<T>;
     assertNoConflictsInChannel(ctx: RequestContext, translationEntity: Type<E>, entityIds: ID[], channelId: ID) => Promise<void>;
     resolveSlug(ctx: RequestContext, translationEntity: Type<E>, slug: string) => Promise<ID | undefined>;
@@ -66,7 +66,7 @@ the validation.
 </div>
 ## InputWithSlug
 
-<GenerationInfo sourceFile="packages/core/src/service/helpers/slug-validator/slug-validator.ts" sourceLine="20" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/slug-validator/slug-validator.ts" sourceLine="21" packageName="@vendure/core" />
 
 
 
@@ -98,7 +98,7 @@ type InputWithSlug = {
 </div>
 ## TranslationEntity
 
-<GenerationInfo sourceFile="packages/core/src/service/helpers/slug-validator/slug-validator.ts" sourceLine="33" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/slug-validator/slug-validator.ts" sourceLine="34" packageName="@vendure/core" />
 
 
 
