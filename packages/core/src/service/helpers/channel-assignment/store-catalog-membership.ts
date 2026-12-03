@@ -1,5 +1,5 @@
 import { ID, Type } from '@vendure/common/lib/shared-types';
-import { EntityManager, SelectQueryBuilder } from 'typeorm';
+import { EntityManager, In, SelectQueryBuilder } from 'typeorm';
 
 import { InternalServerError } from '../../../common/error/errors';
 import { getChannelAssignmentEntities } from '../../../entity/channel-assignment/channel-assignment-registry';
@@ -22,10 +22,10 @@ import { Store, StoreGlobalCatalog } from '../../../entity/store/store.entity';
 export type StoreCatalogCondition = 'member' | 'listed';
 
 /**
- * `withoutRow`: the entity is a member of the Store even without a row there: the Store owns it,
- * or it is global and the Store is `ALL`.
+ * `implicit`: the entity is a member of the Store even without a row there: the Store owns it, or
+ * it is global and the Store is `ALL`.
  */
-type ConditionKind = StoreCatalogCondition | 'withoutRow';
+type ConditionKind = StoreCatalogCondition | 'implicit';
 
 /**
  * The Store assignment entity of a catalog entity (Product or Collection), and its key column.
@@ -132,8 +132,12 @@ export function restrictToChannel(
 
 /**
  * Returns the ids of the Stores of which each of the entities is a member (`member`), or a member
- * without a row (`withoutRow`), keyed by entity id. Limited to the given Stores, if any. One query,
- * built on the same condition as {@link storeCatalogCondition}.
+ * without needing a row (`implicit`), keyed by entity id. Limited to the given Stores, if any.
+ *
+ * The Stores come from three simple queries, rather than from testing every Store against
+ * {@link storeCatalogCondition}: the Stores of the entities' rows (for `member`), their owner Stores,
+ * and, for global entities, the Stores whose `globalCatalog` is `ALL`. Together they are the
+ * members that `buildCondition()` describes, which keep the two in step.
  *
  * @internal Injectables use `ChannelAssignmentService.getStoreIdsOfMembers()`.
  */
@@ -141,32 +145,55 @@ export async function getStoreIdsOf(
     manager: EntityManager,
     entityType: Type<any>,
     entityIds: ID[],
-    condition: 'member' | 'withoutRow',
+    condition: 'member' | 'implicit',
     storeIds?: ID[],
 ): Promise<Map<string, string[]>> {
-    const result = new Map<string, string[]>(entityIds.map(id => [String(id), []]));
+    const result = new Map<string, Set<string>>(entityIds.map(id => [String(id), new Set<string>()]));
     const assignment = getStoreCatalogAssignment(entityType);
     if (!assignment || !entityIds.length || storeIds?.length === 0) {
-        return result;
+        return new Map();
     }
-    const qb = manager
-        .getRepository(Store)
-        .createQueryBuilder('store')
-        .select('store.id', 'storeId')
-        .addSelect('entity.id', 'entityId')
-        .innerJoin(entityType, 'entity', 'entity.id IN (:...storeCatalogEntityIds)', {
-            storeCatalogEntityIds: entityIds,
+    const inStores = (id: ID | null | undefined) =>
+        id != null && (!storeIds || storeIds.some(storeId => String(storeId) === String(id)));
+    const add = (entityId: ID, storeId: ID) => result.get(String(entityId))?.add(String(storeId));
+
+    if (condition === 'member') {
+        const rows: Array<Record<string, ID>> = await manager.getRepository(assignment.target).find({
+            where: {
+                [assignment.entityIdProperty]: In(entityIds),
+                ...(storeIds ? { storeId: In(storeIds) } : {}),
+            },
+            select: { [assignment.entityIdProperty]: true, storeId: true } as any,
         });
-    if (storeIds) {
-        qb.andWhere('store.id IN (:...storeCatalogStoreIds)', { storeCatalogStoreIds: storeIds });
+        for (const row of rows) {
+            add(row[assignment.entityIdProperty], row.storeId);
+        }
     }
-    const n = nextSuffix(qb);
-    qb.andWhere(buildCondition(qb, assignment, 'entity', 'store.id', condition, n));
-    const rows: Array<{ storeId: ID; entityId: ID }> = await qb.getRawMany();
-    for (const row of rows) {
-        result.get(String(row.entityId))?.push(String(row.storeId));
+    const entities: Array<{ id: ID; ownerStoreId: ID | null; ownerSellerId: ID | null }> = await manager
+        .getRepository(entityType)
+        .find({
+            where: { id: In(entityIds) },
+            select: { id: true, ownerStoreId: true, ownerSellerId: true },
+            loadEagerRelations: false,
+        });
+    const global = entities.filter(e => e.ownerStoreId == null && e.ownerSellerId == null);
+    for (const entity of entities) {
+        if (inStores(entity.ownerStoreId)) {
+            add(entity.id, entity.ownerStoreId as ID);
+        }
     }
-    return result;
+    if (global.length) {
+        const allStores = await manager.getRepository(Store).find({
+            where: { globalCatalog: StoreGlobalCatalog.ALL, ...(storeIds ? { id: In(storeIds) } : {}) },
+            select: { id: true },
+        });
+        for (const entity of global) {
+            for (const store of allStores) {
+                add(entity.id, store.id);
+            }
+        }
+    }
+    return new Map([...result].map(([id, set]) => [id, [...set]]));
 }
 
 /**
@@ -207,24 +234,26 @@ function buildCondition(
         .where(`${storeAlias}.id = ${storeRef}`)
         .andWhere(`${storeAlias}.globalCatalog = :${allParam}`)
         .getQuery()}`;
-    const withoutRow =
+    const implicitMember =
         `${alias}.ownerStoreId = ${storeRef} OR ` +
         `(${alias}.ownerStoreId IS NULL AND ${alias}.ownerSellerId IS NULL AND ${storeIsAll})`;
 
     // TODO(v4-channels P1-3): a listed Product's variants are in a Store only through their own Channel rows, so in an ALL Store it may have none.
     switch (condition) {
-        case 'withoutRow':
-            return `(${withoutRow})`;
+        case 'implicit':
+            return `(${implicitMember})`;
         case 'member':
-            return `(${row(false)} OR ${withoutRow})`;
+            return `(${row(false)} OR ${implicitMember})`;
         case 'listed':
-            return `(${row(true)} OR (NOT ${row(false)} AND (${withoutRow})))`;
+            return `(${row(true)} OR (NOT ${row(false)} AND (${implicitMember})))`;
     }
 }
 
 /**
- * A suffix for the parameter and alias names of one condition, unused in the query and the
- * queries it is a subquery of. The same query gives the same SQL text on every call.
+ * A number for the parameter and alias names of one condition, so that several conditions can be
+ * added to one query. It is the lowest number not yet used by the query, or by the queries it is a
+ * subquery of, whose parameters TypeORM shares. A counter would give different SQL text on every
+ * call; this gives the same text for the same query.
  */
 function nextSuffix(qb: SelectQueryBuilder<any>): number {
     let root: any = qb;

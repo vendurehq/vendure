@@ -350,7 +350,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
      *
      * @since 4.0.0
      */
-    getStoreIdsListingWithoutRow(
+    getStoreIdsWithImplicitMembership(
         ctx: RequestContext,
         entityType: AnyEntity,
         entityIds: ID[],
@@ -360,7 +360,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
             this.connection.getRepository(ctx, Store).manager,
             entityType,
             entityIds,
-            'withoutRow',
+            'implicit',
             storeIds,
         );
     }
@@ -369,15 +369,62 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
      * @description
      * Puts the given Products or Collections back on sale in a Store which lists them without a
      * row, by setting `enabled: true` on their rows there. Removing one from such a Store wrote a
-     * row with `enabled: false` (see `ChannelService.removeFromChannels()`). Disabling it in the
-     * Store writes the same row, so this also undoes an earlier `enabledInChannel: false`.
+     * row with `enabled: false` (see `ChannelService.removeFromChannels()`). Disabling a Product in
+     * the Store writes the same row, so this also undoes an earlier `enabledInChannel: false`.
      *
      * @since 4.0.0
      */
     async relistInStore(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], storeId: ID) {
-        const withoutRow = await this.getStoreIdsListingWithoutRow(ctx, entityType, entityIds, [storeId]);
-        const ids = [...withoutRow].filter(([, storeIds]) => storeIds.length).map(([id]) => id);
+        const implicit = await this.getStoreIdsWithImplicitMembership(ctx, entityType, entityIds, [storeId]);
+        const rows = await this.getAssignments(ctx, entityType, entityIds, storeId);
+        // Only rows which exist: without one, the entity is listed already
+        const ids = [...implicit]
+            .filter(([id, storeIds]) => storeIds.length && rows.has(id))
+            .map(([id]) => id);
         await this.update(ctx, entityType, ids, [storeId], { enabled: true });
+    }
+
+    /**
+     * Inserts the rows which the given entities lack in Stores of which they are members without a
+     * row (see `getStoreIdsWithImplicitMembership()`), so that per-Store values such as `enabled`
+     * or channel-scoped custom fields can be written there. A new row has the column defaults,
+     * which is what a member without a row has.
+     */
+    private async insertMissingRowsOfImplicitMembers(
+        ctx: RequestContext,
+        entityType: AnyEntity,
+        entityIds: ID[],
+        storeIds: ID[],
+    ) {
+        const meta = this.getMetadataOrThrow(entityType);
+        if (meta.scopeIdProperty !== 'storeId') {
+            return;
+        }
+        const implicit = await this.getStoreIdsWithImplicitMembership(ctx, entityType, entityIds, storeIds);
+        if (![...implicit.values()].some(ids => ids.length)) {
+            return;
+        }
+        const rows = await this.connection.getRepository(ctx, meta.target).find({
+            where: { [meta.entityIdProperty]: In(entityIds), [meta.scopeIdProperty]: In(storeIds) },
+        });
+        for (const [entityId, implicitStoreIds] of implicit) {
+            const storesMissingRow = implicitStoreIds.filter(
+                storeId =>
+                    !rows.some(
+                        (row: any) =>
+                            String(row[meta.entityIdProperty]) === entityId &&
+                            String(row[meta.scopeIdProperty]) === storeId,
+                    ),
+            );
+            if (storesMissingRow.length) {
+                await this.connection
+                    .getRepository(ctx, entityType)
+                    .createQueryBuilder()
+                    .relation('channels')
+                    .of(entityId)
+                    .add(storesMissingRow);
+            }
+        }
     }
 
     /**
@@ -436,6 +483,8 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         if (!entityIds.length || !channelIds.length || !Object.keys(values).length) {
             return;
         }
+        // A Product or Collection can be in a Store without a row there
+        await this.insertMissingRowsOfImplicitMembers(ctx, entityType, entityIds, channelIds);
         await this.connection
             .getRepository(ctx, meta.target)
             .update(
@@ -819,10 +868,17 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
             }
             const meta = this.getMetadataOrThrow(type);
             const repo = this.connection.getRepository(ctx, meta.target);
-            const row: any = await repo.findOne({
-                where: { [meta.entityIdProperty]: entity.id, [meta.scopeIdProperty]: channelId },
-                relations: findOptionsArrayToObject(meta.dataRelations),
-            });
+            const findRow = () =>
+                repo.findOne({
+                    where: { [meta.entityIdProperty]: entity.id, [meta.scopeIdProperty]: channelId },
+                    relations: findOptionsArrayToObject(meta.dataRelations),
+                });
+            let row: any = await findRow();
+            if (!row) {
+                // A Product or Collection can be in a Store without a row there
+                await this.insertMissingRowsOfImplicitMembers(ctx, type, [entity.id], [channelId]);
+                row = await findRow();
+            }
             if (!row) {
                 continue;
             }

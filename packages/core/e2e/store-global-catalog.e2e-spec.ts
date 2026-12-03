@@ -12,6 +12,7 @@ import {
     TransactionalConnection,
 } from '@vendure/core';
 import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -22,11 +23,15 @@ import { reindexDocument } from './graphql/admin-definitions';
 import { graphql } from './graphql/graphql-admin';
 import { graphql as shopGraphql } from './graphql/graphql-shop';
 import {
+    assignCollectionsToChannelDocument,
     assignProductToChannelDocument,
     assignProductVariantToChannelDocument,
     createChannelDocument,
     createCollectionDocument,
+    createProductDocument,
     removeProductFromChannelDocument,
+    removeProductVariantFromChannelDocument,
+    updateProductDocument,
 } from './graphql/shared-definitions';
 import { searchProductsShopDocument } from './graphql/shop-definitions';
 import { awaitRunningJobs } from './utils/await-running-jobs';
@@ -111,15 +116,38 @@ const shopCollectionsDocument = shopGraphql(`
     }
 `);
 
+const updateStoreNoteDocument = gql`
+    mutation GlobalCatalogUpdateStoreNote($id: ID!, $storeNote: String) {
+        updateProduct(input: { id: $id, customFields: { storeNote: $storeNote } }) {
+            id
+        }
+    }
+`;
+
+const storeNoteDocument = gql`
+    query GlobalCatalogStoreNote($id: ID!) {
+        product(id: $id) {
+            id
+            customFields {
+                storeNote
+            }
+        }
+    }
+`;
+
 // A Store with globalCatalog ALL lists every global Product and Collection, also without a row.
 // A row with enabled false takes it off sale. A Store with SELECTED lists only those with a row.
 describe('Store globalCatalog', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
             plugins: [DefaultSearchPlugin.init({ bufferUpdates: false }), DefaultJobQueuePlugin],
+            customFields: {
+                Product: [{ name: 'storeNote', type: 'string', scope: 'channel', nullable: true }],
+            },
         }),
     );
     const productEvents: ProductStoreEvent[] = [];
+    let selectedChannelId: string;
     let allChannelId: string;
     let collectionId: string;
 
@@ -147,6 +175,14 @@ describe('Store globalCatalog', () => {
             },
         });
         return (channel as { id: string }).id;
+    }
+
+    async function deleteDefaultStoreRow(productId: number) {
+        await repository(ProductStore).delete({ productId, storeId: 1 });
+    }
+
+    async function productRow(productId: number, channelId: string) {
+        return repository(ProductStore).findOneBy({ productId, storeId: numericId(channelId) });
     }
 
     async function shopProductIds() {
@@ -181,7 +217,7 @@ describe('Store globalCatalog', () => {
             .get(EventBus)
             .ofType(ProductStoreEvent)
             .subscribe(event => productEvents.push(event));
-        await createChannel('selected-store');
+        selectedChannelId = await createChannel('selected-store');
         allChannelId = await createChannel('all-store');
         await repository(Store).update(numericId(allChannelId), { globalCatalog: StoreGlobalCatalog.ALL });
         const { createCollection } = await adminClient.query(createCollectionDocument, {
@@ -256,6 +292,38 @@ describe('Store globalCatalog', () => {
         });
     });
 
+    describe('writes for a global Product without a row', () => {
+        it('a disabled Product is not on sale', async () => {
+            await deleteDefaultStoreRow(4);
+            await adminClient.query(updateProductDocument, { input: { id: 'T_4', enabled: false } });
+
+            const { product } = await shopClient.query(shopProductDocument, { id: 'T_4' });
+            expect(product).toBeNull();
+            expect(await shopProductIds()).not.toContain('T_4');
+        });
+
+        it('updateProduct with enabledInChannel false writes a row which takes it off sale', async () => {
+            await deleteDefaultStoreRow(5);
+            await adminClient.query(updateProductDocument, { input: { id: 'T_5', enabledInChannel: false } });
+
+            expect((await productRow(5, 'T_1'))?.enabled).toBe(false);
+            const { product } = await adminClient.query(adminProductDocument, { id: 'T_5' });
+            expect(product?.enabledInChannel).toBe(false);
+            const { product: shopProduct } = await shopClient.query(shopProductDocument, { id: 'T_5' });
+            expect(shopProduct).toBeNull();
+        });
+
+        it('a channel-scoped custom field is written to a new row', async () => {
+            await deleteDefaultStoreRow(6);
+            await adminClient.query(updateStoreNoteDocument, { id: 'T_6', storeNote: 'only here' });
+
+            const row = await productRow(6, 'T_1');
+            expect(row?.enabled).toBe(true);
+            const { product } = await adminClient.query(storeNoteDocument, { id: 'T_6' });
+            expect(product.customFields.storeNote).toBe('only here');
+        });
+    });
+
     // The default Store refuses removals, so these run in the other ALL Store.
     describe('removing a global Product from an ALL Store', () => {
         beforeAll(async () => {
@@ -309,6 +377,71 @@ describe('Store globalCatalog', () => {
             const { product } = await shopClient.query(shopProductDocument, { id: 'T_2' });
             expect(product?.id).toBe('T_2');
             expect(await searchProductIds('curvy')).toContain('T_2');
+        });
+    });
+
+    describe('removing the last variant of a global Product from an ALL Store', () => {
+        let variantIds: string[];
+
+        beforeAll(async () => {
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.query(assignProductToChannelDocument, {
+                input: { channelId: allChannelId, productIds: ['T_7'], priceFactor: 1 },
+            });
+            const { product } = await adminClient.query(adminProductDocument, { id: 'T_7' });
+            variantIds = product?.variants.map(v => v.id) ?? [];
+            expect(variantIds.length).toBeGreaterThan(0);
+        });
+
+        it('leaves the Product listed, without variants to buy', async () => {
+            await adminClient.query(removeProductVariantFromChannelDocument, {
+                input: { channelId: allChannelId, productVariantIds: variantIds },
+            });
+            expect((await productRow(7, allChannelId))?.enabled).toBe(true);
+
+            asChannel('all-store');
+            const { product } = await shopClient.query(shopProductDocument, { id: 'T_7' });
+            expect(product?.id).toBe('T_7');
+            expect(product?.variants).toEqual([]);
+        });
+
+        it('assigning the variants again makes it purchasable', async () => {
+            await adminClient.query(assignProductVariantToChannelDocument, {
+                input: { channelId: allChannelId, productVariantIds: variantIds, priceFactor: 1 },
+            });
+            asChannel('all-store');
+            const { product } = await shopClient.query(shopProductDocument, { id: 'T_7' });
+            expect(product?.variants.map(v => v.id).sort()).toEqual([...variantIds].sort());
+        });
+    });
+
+    describe('removing a Product from the Store which owns it', () => {
+        let ownedId: string;
+
+        it('writes a row with enabled false: the Product stays in the Store, off sale', async () => {
+            asChannel('selected-store');
+            const { createProduct } = await adminClient.query(createProductDocument, {
+                input: {
+                    translations: [
+                        {
+                            languageCode: LanguageCode.en,
+                            name: 'Own product',
+                            slug: 'own-product',
+                            description: '',
+                        },
+                    ],
+                },
+            });
+            ownedId = createProduct.id;
+            await adminClient.query(removeProductFromChannelDocument, {
+                input: { channelId: selectedChannelId, productIds: [ownedId] },
+            });
+
+            expect((await productRow(numericId(ownedId), selectedChannelId))?.enabled).toBe(false);
+            const { product } = await adminClient.query(adminProductDocument, { id: ownedId });
+            expect(product?.enabledInChannel).toBe(false);
+            const { product: shopProduct } = await shopClient.query(shopProductDocument, { id: ownedId });
+            expect(shopProduct).toBeNull();
         });
     });
 
@@ -392,6 +525,15 @@ describe('Store globalCatalog', () => {
                 id: collectionId,
             });
             expect(adminCollection?.id).toBe(collectionId);
+        });
+
+        it('assigning it again lists it again', async () => {
+            await adminClient.query(assignCollectionsToChannelDocument, {
+                input: { channelId: allChannelId, collectionIds: [collectionId] },
+            });
+            asChannel('all-store');
+            const { collection } = await shopClient.query(shopCollectionDocument, { id: collectionId });
+            expect(collection?.id).toBe(collectionId);
         });
 
         it('is not in a SELECTED Store', async () => {

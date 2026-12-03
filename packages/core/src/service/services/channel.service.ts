@@ -298,13 +298,13 @@ export class ChannelService {
     }
 
     // TODO(v4-channels P11-2): the Channel ids are also the ids of their Stores while Channel exists.
-    private async getStoresListingWithoutRow(
+    private async getStoresWithImplicitMembership(
         ctx: RequestContext,
         entityType: Type<any>,
         entityId: ID,
         channelIds: ID[],
     ): Promise<ID[]> {
-        const storeIds = await this.channelAssignmentService.getStoreIdsListingWithoutRow(
+        const storeIds = await this.channelAssignmentService.getStoreIdsWithImplicitMembership(
             ctx,
             entityType,
             [entityId],
@@ -351,28 +351,18 @@ export class ChannelService {
         const assignedChannels = await this.getAssignedEntityChannels(ctx, entityType, entityId);
         // A Product or Collection is still in a Store which lists it without a row, such as a
         // Store with `globalCatalog: ALL`, so removing it there writes a row with `enabled: false`,
-        // which takes it off sale, instead of deleting its row. The row also says whether the entity
-        // is disabled in the Store (`enabledInChannel`), so there, removing and disabling it write
-        // the same row.
-        const exceptionStoreIds = await this.getStoresListingWithoutRow(
+        // which takes it off sale, instead of deleting its row. A Product's row also says whether it
+        // is disabled in the Store (`enabledInChannel`), so there, removing and disabling a Product
+        // write the same row.
+        const implicitStoreIds = await this.getStoresWithImplicitMembership(
             ctx,
             entityType,
             entityId,
             channelIds,
         );
-        if (exceptionStoreIds.length) {
-            const withoutRow = exceptionStoreIds.filter(
-                id => !assignedChannels.some(ec => idsAreEqual(ec.channelId, id)),
-            );
-            if (withoutRow.length) {
-                await this.connection
-                    .getRepository(ctx, entityType)
-                    .createQueryBuilder()
-                    .relation('channels')
-                    .of(entity.id)
-                    .add(withoutRow);
-            }
-            await this.channelAssignmentService.update(ctx, entityType, [entityId], exceptionStoreIds, {
+        if (implicitStoreIds.length) {
+            // Inserts the row first where there is none
+            await this.channelAssignmentService.update(ctx, entityType, [entityId], implicitStoreIds, {
                 enabled: false,
             });
         }
@@ -380,11 +370,11 @@ export class ChannelService {
         const existingChannelIds = channelIds.filter(
             id =>
                 assignedChannels.some(ec => idsAreEqual(ec.channelId, id)) &&
-                !exceptionStoreIds.some(storeId => idsAreEqual(storeId, id)),
+                !implicitStoreIds.some(storeId => idsAreEqual(storeId, id)),
         );
 
         if (!existingChannelIds.length) {
-            return exceptionStoreIds.length ? entity : undefined;
+            return implicitStoreIds.length ? entity : undefined;
         }
         await this.connection
             .getRepository(ctx, entityType)

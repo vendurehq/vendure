@@ -230,7 +230,7 @@ A Store's `globalCatalog` setting decides which global Products and Collections 
 
 - **`SELECTED`:** the Store sells those assigned to it, which have a `ProductStore` or `CollectionStore` row there, as Channels did in v3. A Store of an upgraded database starts with `SELECTED`, and so does each new Store.
 - **`ALL`:** the Store sells every global Product and Collection, also without a row. The first Store of a new install has `ALL`.
-- **Off sale:** in either case, a row with `enabled: false` takes a Product off sale in the Store, or hides a Collection there. The Admin API still lists it, with `enabledInChannel: false`, and the Shop API and search leave it out.
+- **Off sale:** in either case, a row with `enabled: false` takes a Product off sale in the Store, or hides a Collection there. The Admin API still lists it, and the Shop API and search leave it out. A Product shows `enabledInChannel: false`.
 - **A Store's own Products and Collections** are in it, with or without a row.
 - **Variants are not listed this way.** They are assigned to Channels with their prices, as before. An `ALL` Store lists a global Product which was never assigned to it, but shows none of its variants. It can't be bought there, and search doesn't find it, until its variants are assigned to the Store, which sets the Store's own prices.
 - **Removing in an `ALL` Store:** `removeProductsFromChannel` or `removeCollectionsFromChannel` can't take a global Product or Collection out of an `ALL` Store. It writes a row with `enabled: false`, and the Product or Collection goes off sale. Assigning it again puts it back on sale. In a `SELECTED` Store, removing deletes the row, as before.

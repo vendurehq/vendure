@@ -162,6 +162,16 @@ export class ProductAdminEntityResolver {
      */
     @ResolveField()
     async enabledInChannel(@Ctx() ctx: RequestContext, @Parent() product: Product): Promise<boolean> {
+        // The row loaded with a list of the Store's Products
+        // TODO(v4-channels P11-2): ctx.channelId is also the id of its Store while Channel exists.
+        const loaded = this.channelAssignmentService.getLoadedAssignment<ProductStore>(
+            Product,
+            product,
+            ctx.channelId,
+        );
+        if (loaded) {
+            return loaded.enabled;
+        }
         return this.requestContextCache
             .get(
                 ctx,

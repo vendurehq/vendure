@@ -115,8 +115,9 @@ export class ChannelEnabledChecker {
      * Returns whether the entity is available in the active Channel: enabled globally, and enabled
      * in the active Channel. A ProductVariant must be assigned to the Channel. A Product must be
      * listed in the Store of the Channel, with or without a row there (see
-     * `ChannelAssignmentService.storeCatalogCondition()`). Calls made in the same tick are batched
-     * into one query per entity type.
+     * `ChannelAssignmentService.storeCatalogCondition()`). The row lookups of calls made in the
+     * same tick are batched into one query per entity type. A Product without a row costs one more
+     * query.
      */
     async isEnabled(
         ctx: RequestContext,
@@ -139,7 +140,7 @@ export class ChannelEnabledChecker {
             [entity.id],
             ctx.storeId,
         );
-        return listed.has(String(entity.id));
+        return entity.enabled && listed.has(String(entity.id));
     }
 
     /**
