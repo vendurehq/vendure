@@ -9,6 +9,7 @@ import {
     orderLinePrice,
     pricingInputOf,
 } from '../../../common/order-pricing/price-arithmetic';
+import { isPromotionAdjustment } from '../../../common/order-pricing/promotion-adjustments';
 import { roundMoney } from '../../../common/round-money';
 import { grossPriceOf, netPriceOf } from '../../../common/tax-utils';
 import { idsAreEqual } from '../../../common/utils';
@@ -25,7 +26,6 @@ import {
     setShippingLineOption,
     ShippingCalculator,
 } from '../shipping-calculator/shipping-calculator';
-import { isPromotionAdjustment } from '../utils/set-order-line-price';
 
 /**
  * The services that the promotion and shipping steps of order pricing use. `recalculateTotals`

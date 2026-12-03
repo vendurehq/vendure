@@ -1,4 +1,5 @@
 import { AdjustmentType } from '@vendure/common/lib/generated-types';
+import { summate } from '@vendure/common/lib/shared-utils';
 import type { OrderLinePriceResult } from '../../config/order/order-pricing-strategy';
 import type { ChargeTaxLines, PricedCharge, SnapshotTaxLine } from './order-price-snapshot-types';
 
@@ -126,9 +127,8 @@ export function reconcileGrossAmounts(
     // is the tax of the line and of every charge.
     const lastLevel = steps.length;
     const promotionLevel = line.adjustments.filter(a => a.type === AdjustmentType.PROMOTION).length;
-    const ownChargeTax = sumBy(charges, c =>
-        ownTaxLines.has(c.adjustmentSource) ? c.amountWithTax - c.amount : 0,
-    );
+    const ownCharges = charges.filter(c => ownTaxLines.has(c.adjustmentSource));
+    const ownChargeTax = summate(ownCharges, 'amountWithTax') - summate(ownCharges, 'amount');
     const levelTax = [
         gross[0] - net[0],
         gross[promotionLevel] - net[promotionLevel],
@@ -186,8 +186,4 @@ export function spreadTaxOverLevels(
     return keepGross
         ? { net: rateGross.map((g, i) => g - taxes[i]), gross: rateGross }
         : { net: rateNet, gross: rateNet.map((n, i) => n + taxes[i]) };
-}
-
-function sumBy<T>(items: T[], value: (item: T) => number): number {
-    return items.reduce((total, item) => total + value(item), 0);
 }

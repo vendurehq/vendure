@@ -268,7 +268,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         // changes the stored tax, and other OrderTaxCalculationStrategy implementations affect
         // only the totals that promotions and shipping see during the run.
         const groupRounded = !provided && this.isOrderLevelTax() ? this.groupRoundedTax(order) : undefined;
-        const strategyTax = provided?.taxLines ?? groupRounded;
+        const strategyTax = provided?.taxLines ?? groupRounded?.parts;
         const lines = order.lines.map(line => {
             const paid = provided ? paidTaxLines.get(line) : undefined;
             if (paid && paid.key === pricedStateKey(line)) {
@@ -280,8 +280,11 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
                     charges: provided.charges.get(line) ?? [],
                 });
             }
-            const rounded = groupRounded?.get(line);
-            return this.priceLine(line, rounded ? { taxLines: rounded } : undefined);
+            const rounded = groupRounded?.parts.get(line);
+            return this.priceLine(
+                line,
+                rounded ? { taxLines: rounded, charges: groupRounded?.charges.get(line) } : undefined,
+            );
         });
         return {
             lines,
@@ -395,7 +398,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
      */
     private recalculateTotals(order: Order) {
         if (this.isOrderLevelTax()) {
-            const tax = this.groupRoundedTax(order);
+            const tax = this.groupRoundedTax(order).parts;
             const totals = (
                 parts: Array<{ part: OrderLine | ShippingLine | Surcharge; net: number; gross: number }>,
             ) =>
@@ -459,63 +462,95 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
 
     /**
      * `OrderLevelTaxCalculationStrategy` rounds the tax once per rate group. Every cent must be on
-     * a part, so the group's tax is spread over its parts by largest remainder. Lines and
-     * surcharges form one set of groups and shipping lines another, as that strategy groups them.
+     * a part, so the group's tax is spread over its parts by largest remainder. Lines (with the
+     * charges taxed like them), the charges with their own tax lines and the surcharges form one
+     * set of groups, and shipping lines another, as that strategy groups them. The tax of a charge
+     * with its own tax lines is returned in `charges`.
      */
-    private groupRoundedTax(order: Order): Map<OrderLine | ShippingLine | Surcharge, SnapshotTaxLine[]> {
-        type Entry = { part: OrderLine | ShippingLine | Surcharge; taxLine: TaxLine; exact: number };
-        const result = new Map<OrderLine | ShippingLine | Surcharge, SnapshotTaxLine[]>();
-        const run = (parts: Array<{ part: OrderLine | ShippingLine | Surcharge; net: number }>) => {
+    private groupRoundedTax(order: Order): GroupRoundedTax {
+        type Part = { key: object; taxLines: readonly TaxLine[]; net: number };
+        type Entry = { key: object; taxLine: TaxLine; exact: number };
+        const amounts = new Map<object, SnapshotTaxLine[]>();
+        const run = (parts: Part[]) => {
             const groups = new Map<string, Entry[]>();
-            for (const { part, net } of parts) {
-                result.set(part, []);
-                for (const taxLine of part.taxLines ?? []) {
-                    const key = `${taxLine.description}:${taxLine.taxRate}`;
-                    const entries = groups.get(key) ?? [];
-                    entries.push({ part, taxLine, exact: (net * taxLine.taxRate) / 100 });
-                    groups.set(key, entries);
+            for (const { key, taxLines, net } of parts) {
+                amounts.set(key, []);
+                for (const taxLine of taxLines) {
+                    const group = `${taxLine.description}:${taxLine.taxRate}`;
+                    const entries = groups.get(group) ?? [];
+                    entries.push({ key, taxLine, exact: (net * taxLine.taxRate) / 100 });
+                    groups.set(group, entries);
                 }
             }
             for (const entries of groups.values()) {
                 const target = Math.round(entries.reduce((total, e) => total + e.exact, 0));
-                const amounts = largestRemainder(
+                const spread = largestRemainder(
                     entries.map(e => e.exact),
                     target,
                 );
                 entries.forEach((e, i) =>
-                    result.get(e.part)?.push({
+                    amounts.get(e.key)?.push({
                         description: e.taxLine.description,
                         taxRate: e.taxLine.taxRate,
-                        amount: amounts[i],
+                        amount: spread[i],
                     }),
                 );
             }
         };
+        const ownTaxCharges: Array<{ line: OrderLine; key: object; adjustmentSource: string }> = [];
+        const lineParts: Part[] = [];
+        for (const line of order.lines) {
+            const charges = priceChargesFromRates(line);
+            const taxedLikeLine = charges.filter(c => !c.taxLines?.length);
+            lineParts.push({
+                key: line,
+                taxLines: line.taxLines ?? [],
+                net: orderLinePriceValues(line).proratedLinePrice + summate(taxedLikeLine, 'amount'),
+            });
+            for (const charge of charges.filter(c => c.taxLines?.length)) {
+                const key = {};
+                ownTaxCharges.push({ line, key, adjustmentSource: charge.adjustmentSource });
+                lineParts.push({ key, taxLines: charge.taxLines ?? [], net: charge.amount });
+            }
+        }
         run([
-            ...order.lines.map(part => ({
-                part,
-                net:
-                    orderLinePriceValues(part).proratedLinePrice +
-                    summate(chargesTaxedLikeLine(part), 'amount'),
+            ...lineParts,
+            ...(order.surcharges ?? []).map(part => ({
+                key: part,
+                taxLines: part.taxLines ?? [],
+                net: surchargePriceValues(part).price,
             })),
-            ...(order.surcharges ?? []).map(part => ({ part, net: surchargePriceValues(part).price })),
         ]);
         run(
             (order.shippingLines ?? []).map(part => ({
-                part,
+                key: part,
+                taxLines: part.taxLines ?? [],
                 net: shippingLinePriceValues(part).discountedPrice,
             })),
         );
-        return result;
+        const chargeTax = new Map<OrderLine, ChargeTaxLines[]>();
+        for (const { line, key, adjustmentSource } of ownTaxCharges) {
+            chargeTax.set(line, [
+                ...(chargeTax.get(line) ?? []),
+                { adjustmentSource, taxLines: amounts.get(key) ?? [] },
+            ]);
+        }
+        return { parts: amounts as Map<PricedPart, SnapshotTaxLine[]>, charges: chargeTax };
     }
+}
+
+/** The group-rounded tax of each part, and of each charge with its own tax lines. */
+interface GroupRoundedTax {
+    parts: Map<PricedPart, SnapshotTaxLine[]>;
+    charges: Map<OrderLine, ChargeTaxLines[]>;
 }
 
 type PricedPart = OrderLine | ShippingLine | Surcharge;
 
 /**
- * Tax amounts for an order line. `charges` is set only for tax from `calculateOrderTaxLines`: it
- * holds the tax lines of the charges with their own tax, and without it the line's charges are
- * left out.
+ * Tax amounts for an order line. `taxLines` is the tax of the line and of the charges taxed like
+ * it. `charges` holds the tax lines of the charges with their own tax that the source gives; a
+ * charge with its own tax lines that it leaves out is taxed from its rates.
  *
  * @internal
  */
@@ -760,11 +795,6 @@ function priceChargesFromRates(line: OrderLine): PricedCharge[] {
             ? { ...rest, amount, amountWithTax, taxLines: splitTax(own, amountWithTax - amount) }
             : { ...rest, amount, amountWithTax };
     });
-}
-
-/** The charges of the line that are taxed like it, priced from the rates. */
-function chargesTaxedLikeLine(line: OrderLine): PricedCharge[] {
-    return priceChargesFromRates(line).filter(c => !c.taxLines?.length);
 }
 
 /**

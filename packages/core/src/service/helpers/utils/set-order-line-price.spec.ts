@@ -150,6 +150,60 @@ describe('setOrderLinePrices()', () => {
             expect(e.line.charges).toEqual([{ ...erpCharge, amountWithTax: 60 }]);
         });
 
+        // Review of the OSS-1825 change: an unchanged line of a placed order keeps its paid tax
+        it('keeps the stored values of a part the quote returns unchanged', async () => {
+            const deposit = {
+                adjustmentSource: 'erp:DEPO',
+                description: 'Deposit',
+                amount: 100,
+                taxLines: [{ description: 'Deposit tax', taxRate: 7 }],
+            };
+            const paidDeposit = {
+                ...deposit,
+                amountWithTax: 107,
+                taxLines: [{ ...deposit.taxLines[0], amount: 7 }],
+            };
+            const paidDiscount = { ...erpDiscount, amountWithTax: -120, data: {} };
+            const e = entry(20);
+            e.line.adjustments = [paidDiscount];
+            e.line.charges = [paidDeposit];
+
+            await setOrderLinePrices(
+                ctx(),
+                quoting({
+                    price: 2470,
+                    priceIncludesTax: false,
+                    adjustments: [erpDiscount],
+                    charges: [deposit],
+                }),
+                new Order(),
+                [e],
+            );
+            expect(e.line.adjustments).toEqual([paidDiscount]);
+            expect(e.line.charges).toEqual([paidDeposit]);
+
+            await setOrderLinePrices(
+                ctx(),
+                quoting({
+                    price: 2470,
+                    priceIncludesTax: false,
+                    adjustments: [{ ...erpDiscount, amount: -110 }],
+                    charges: [{ ...deposit, amount: 120 }],
+                }),
+                new Order(),
+                [e],
+            );
+            expect(e.line.adjustments).toEqual([{ ...erpDiscount, amount: -110, data: {} }]);
+            expect(e.line.charges).toEqual([
+                {
+                    ...deposit,
+                    amount: 120,
+                    amountWithTax: 120,
+                    taxLines: [{ ...deposit.taxLines[0], amount: 0 }],
+                },
+            ]);
+        });
+
         it.each([
             [{ adjustments: [{ ...erpDiscount, adjustmentSource: 'PROMOTION:7' }] }, "a promotion's source"],
             [{ adjustments: [{ ...erpDiscount, type: AdjustmentType.OTHER }] }, 'of type PROMOTION or'],

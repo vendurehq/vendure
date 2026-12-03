@@ -891,6 +891,33 @@ describe('DefaultOrderPricingStrategy', () => {
             expect(snapshot.subTotalWithTax).toBe(1320);
         });
 
+        // OSS-1825 review: the deposit tax is rounded once for the order, not once per line
+        it('rounds the tax of charges with their own tax lines once per group under OrderLevelTaxCalculationStrategy', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            setTax(new OrderLevelTaxCalculationStrategy());
+            const order = testOrder(ctx, [{ listPrice: 1000 }, { listPrice: 1000 }, { listPrice: 1000 }]);
+            for (const l of order.lines) {
+                // 7% of 0.25 is 0.0175: 0.02 per line, but 0.05 for the three together
+                l.charges = [
+                    {
+                        ...deposit,
+                        amount: 25,
+                        amountWithTax: 25,
+                        taxLines: [{ ...depositTax[0], amount: 0 }],
+                    },
+                ];
+            }
+            const { result, snapshot } = await runner.priceOrder(ctx, order, run([]));
+            const chargeTax = result.lines.map(l => l.charges[0].taxLines?.[0].amount);
+            expect(chargeTax.reduce((a, b) => (a ?? 0) + (b ?? 0), 0)).toBe(5);
+            expect([...chargeTax].sort()).toEqual([1, 2, 2]);
+            expect(result.lines.map(l => l.charges[0].amountWithTax - l.charges[0].amount)).toEqual(
+                chargeTax,
+            );
+            expect(result.lines.map(l => l.taxLines.map(t => t.amount))).toEqual([[200], [200], [200]]);
+            expect(snapshot.subTotalWithTax).toBe(3600 + 75 + 5);
+        });
+
         it('throws for a charge that is not on the line or is returned twice', async () => {
             const ctx = createRequestContext({ pricesIncludeTax: false });
             setTax(

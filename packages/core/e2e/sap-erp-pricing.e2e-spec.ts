@@ -25,7 +25,7 @@ const materials: FakeSapConfig['materials'] = {
     JAN: { rate: 3989750, taxCode: 'A5' },
     SCREW: { rate: 1235, taxCode: 'A19', group: 'G1' },
     NUT: { rate: 1010, taxCode: 'A19', group: 'G1' },
-    BOTTLE: { rate: 10000, taxCode: 'A19', deposit: 25, depositTaxCode: 'A0', cost: 40 },
+    BOTTLE: { rate: 10000, taxCode: 'A19', deposit: 25, depositTaxCode: 'A5', cost: 40 },
 };
 /** A rounding unit of 0.01, so there is no DIFF. The tests of DIFF set SAP's 0.05. */
 const baseConfig = () => defaultFakeSapConfig({ materials, roundingUnit: 1 });
@@ -154,6 +154,28 @@ const ADD_PAYMENT = gql`
 `;
 const ADMIN_ORDER = gql`
     query SapAdminOrder($id: ID!) { order(id: $id) { ${ORDER_FIELDS} payments { id amount refunds { total reason } } } }
+`;
+const ADMIN_TRANSITION = gql`
+    mutation SapAdminTransition($id: ID!, $state: String!) {
+        transitionOrderToState(id: $id, state: $state) {
+            ... on Order {
+                id
+                state
+            }
+            ... on OrderStateTransitionError {
+                errorCode
+                transitionError
+            }
+        }
+    }
+`;
+const MODIFY = gql`
+    mutation SapModify($input: ModifyOrderInput!) {
+        modifyOrder(input: $input) {
+            ... on Order { ${ORDER_FIELDS} }
+            ... on ErrorResult { errorCode message }
+        }
+    }
 `;
 const CANCEL = gql`
     mutation SapCancel($input: CancelOrderInput!) {
@@ -630,12 +652,13 @@ describe('SAP-style ERP pricing', () => {
                     adjustmentSource: 'erp:DEPO',
                     description: 'Deposit',
                     amount: 150,
-                    amountWithTax: 150,
-                    taxLines: [{ taxRate: 0, amount: 0 }],
+                    // MWST A5 on the deposit: 5% of 1.50 is 0.075, rounded to 0.08
+                    amountWithTax: 158,
+                    taxLines: [{ taxRate: 5, amount: 8 }],
                 },
             ]);
             expect(bottle.taxLines).toEqual([{ description: 'MWST A19', taxRate: 19, amount: 1140 }]);
-            expect(order.totalWithTax).toBe(6000 + 1140 + 150);
+            expect(order.totalWithTax).toBe(6000 + 1140 + 158);
             expect(bottle.discounts).toEqual([]);
         });
 
@@ -651,6 +674,32 @@ describe('SAP-style ERP pricing', () => {
             expect(order.lines.length).toBe(1);
         });
 
+        // A modification requotes every line: the unchanged line keeps the deposit tax it was paid with.
+        it('keeps the paid deposit tax of an unchanged line when a modification adds a line', async () => {
+            await add(BOTTLE, 6);
+            const placed = await placeOrder();
+            const paid = line(placed, 'BOTTLE');
+            expect(paid.charges[0].taxLines).toEqual([{ taxRate: 5, amount: 8 }]);
+            const { transitionOrderToState } = await adminClient.query(ADMIN_TRANSITION, {
+                id: placed.id,
+                state: 'Modifying',
+            });
+            expect(transitionOrderToState.state).toBe('Modifying');
+            const { modifyOrder } = await adminClient.query(MODIFY, {
+                input: {
+                    orderId: placed.id,
+                    dryRun: true,
+                    addItems: [{ productVariantId: NUT, quantity: 1 }],
+                },
+            });
+            expect(modifyOrder.errorCode).toBeUndefined();
+            const bottle = line(modifyOrder, 'BOTTLE');
+            expect(bottle.charges).toEqual(paid.charges);
+            expect(bottle.taxLines).toEqual(paid.taxLines);
+            expect(line(modifyOrder, 'NUT').linePrice).toBe(101);
+            await adminClient.query(ADMIN_TRANSITION, { id: placed.id, state: 'PaymentSettled' });
+        });
+
         it('a charge follows its line on a cancellation, and empties are refunded without one', async () => {
             await add(BOTTLE, 6);
             const placed = await placeOrder();
@@ -662,9 +711,11 @@ describe('SAP-style ERP pricing', () => {
             const afterCancel = (await adminClient.query(ADMIN_ORDER, { id: placed.id })).order;
             const remaining = line(afterCancel, 'BOTTLE');
             expect(remaining.linePrice).toBe(4000);
-            expect(remaining.charges.map((c: any) => [c.amount, c.amountWithTax])).toEqual([[100, 100]]);
+            const [charge] = remaining.charges;
+            expect(charge.amount).toBe(100);
+            expect(charge.amountWithTax).toBe(100 + charge.taxLines[0].amount);
             expect(remaining.taxLines[0].amount).toBe(760);
-            expect(afterCancel.subTotalWithTax).toBe(4000 + 760 + 100);
+            expect(afterCancel.subTotalWithTax).toBe(4000 + 760 + charge.amountWithTax);
 
             // The 4 remaining bottles come back empty: the deposit is refunded with a refund that
             // names the line, without cancelling it.

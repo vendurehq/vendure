@@ -2,6 +2,7 @@ import { AdjustmentType } from '@vendure/common/lib/generated-types';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { InternalServerError } from '../../../common/error/errors';
+import { isPromotionAdjustment } from '../../../common/order-pricing/promotion-adjustments';
 import { roundMoney } from '../../../common/round-money';
 import { PriceCalculationResult } from '../../../common/types/common-types';
 import { ChangedPriceHandlingStrategy } from '../../../config/order/changed-price-handling-strategy';
@@ -135,33 +136,53 @@ async function applyPrice(
 /**
  * Replaces the line's own discounts and charges with those of its quote. The amounts are in the
  * basis of the line's price; the step that prices the line works out the other basis and the tax.
+ * A part that the quote returns unchanged keeps its stored values, so an unchanged line of a placed
+ * order keeps the tax it was paid with.
  */
 function setLineParts(line: OrderLine, quote: LinePriceResult | undefined) {
+    const gross = !!quote?.priceIncludesTax;
+    const storedAdjustments = (line.adjustments ?? []).filter(a => !isPromotionAdjustment(a));
     line.adjustments = [
         ...(line.adjustments ?? []).filter(isPromotionAdjustment),
-        ...(quote?.adjustments ?? []).map(a => ({
-            adjustmentSource: a.adjustmentSource,
-            type: a.type,
-            description: a.description,
-            amount: a.amount,
-            data: {},
-        })),
+        ...(quote?.adjustments ?? []).map(
+            a =>
+                storedAdjustments.find(
+                    s =>
+                        s.adjustmentSource === a.adjustmentSource &&
+                        s.description === a.description &&
+                        s.type === a.type &&
+                        s.amount === a.amount,
+                ) ?? {
+                    adjustmentSource: a.adjustmentSource,
+                    type: a.type,
+                    description: a.description,
+                    amount: a.amount,
+                    data: {},
+                },
+        ),
     ];
-    line.charges = (quote?.charges ?? []).map(c => ({
-        adjustmentSource: c.adjustmentSource,
-        description: c.description,
-        amount: c.amount,
-        amountWithTax: c.amount,
-        ...(c.taxLines?.length
-            ? {
-                  taxLines: c.taxLines.map(t => ({
-                      description: t.description,
-                      taxRate: t.taxRate,
-                      amount: 0,
-                  })),
-              }
-            : {}),
-    }));
+    const storedCharges = line.charges ?? [];
+    line.charges = (quote?.charges ?? []).map(c => {
+        const taxLines = (c.taxLines ?? []).map(t => ({ description: t.description, taxRate: t.taxRate }));
+        const stored = storedCharges.find(
+            s =>
+                s.adjustmentSource === c.adjustmentSource &&
+                s.description === c.description &&
+                (gross ? s.amountWithTax : s.amount) === c.amount &&
+                JSON.stringify(
+                    (s.taxLines ?? []).map(t => ({ description: t.description, taxRate: t.taxRate })),
+                ) === JSON.stringify(taxLines),
+        );
+        return (
+            stored ?? {
+                adjustmentSource: c.adjustmentSource,
+                description: c.description,
+                amount: c.amount,
+                amountWithTax: c.amount,
+                ...(taxLines.length ? { taxLines: taxLines.map(t => ({ ...t, amount: 0 })) } : {}),
+            }
+        );
+    });
 }
 
 function checkLineParts(quote: LinePriceResult) {
@@ -197,15 +218,4 @@ function checkLineParts(quote: LinePriceResult) {
         }
         sources.add(charge.adjustmentSource);
     }
-}
-
-/**
- * @description
- * Whether an adjustment comes from one of Vendure's promotions, which the promotions step owns.
- * Any other adjustment on a line is one that a price strategy returned, such as an ERP's discount.
- *
- * @internal
- */
-export function isPromotionAdjustment(adjustment: { adjustmentSource: string }): boolean {
-    return adjustment.adjustmentSource.startsWith(`${AdjustmentType.PROMOTION}:`);
 }
