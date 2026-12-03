@@ -911,7 +911,9 @@ its Store-scoped values are written, so a few options are restricted:
 - The `onDelete` of a relation applies to that row rather than to the entity. A single relation cannot use
   `'CASCADE'`, which would remove the entity from the Store when the related entity is deleted, and a list
   relation only supports `'CASCADE'`.
-- As for other list fields, MySQL and MariaDB do not support a `defaultValue` on a list field.
+- MySQL and MariaDB have no column default for a list field, so on these databases the row of an entity created
+  in a Store starts with `null` for a list field, as for other list fields. An override row (see above) is written
+  with the `defaultValue` on every database.
 
 :::caution
 Changing an existing custom field to `scope: 'store'` moves its column from the entity's table to the assignment

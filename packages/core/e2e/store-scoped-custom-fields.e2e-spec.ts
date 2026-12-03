@@ -44,7 +44,6 @@ import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
 
 const CHANNEL_B_TOKEN = 'cf_channel_b_token';
-const LIST_DEFAULTS_SUPPORTED = !['mysql', 'mariadb'].includes(process.env.DB ?? '');
 const CHANNEL_C_TOKEN = 'cf_channel_c_token';
 
 const CREATE_CHANNEL = gql`
@@ -293,18 +292,14 @@ describe('Store-scoped custom fields (#490)', () => {
                 Promotion: [{ name: 'channelLabel', type: 'string', scope: 'store', nullable: true }],
                 Collection: [
                     { name: 'channelLabel', type: 'string', scope: 'store', nullable: true },
-                    // MySQL and MariaDB support no defaultValue on a list field
-                    ...(LIST_DEFAULTS_SUPPORTED
-                        ? [
-                              {
-                                  name: 'channelLabels',
-                                  type: 'string' as const,
-                                  list: true,
-                                  scope: 'store' as const,
-                                  defaultValue: ['new'],
-                              },
-                          ]
-                        : []),
+                    // MySQL and MariaDB have no column default for a list field
+                    {
+                        name: 'channelLabels',
+                        type: 'string',
+                        list: true,
+                        scope: 'store',
+                        defaultValue: ['new'],
+                    },
                 ],
                 StockLocation: [{ name: 'channelLabel', type: 'string', scope: 'store', nullable: true }],
                 Customer: [{ name: 'channelNickname', type: 'string', scope: 'store', nullable: true }],
@@ -1797,8 +1792,9 @@ describe('Store-scoped custom fields (#490)', () => {
             const message = 'error.request-context-global-without-store';
             const repo = server.app.get(TransactionalConnection).getRepository(ctx, Product);
             const loaded = await repo.findOne({ where: { id: 5 } });
+            const globalNoteBefore = (loaded!.customFields as any).globalNote;
             // T_5 has a value in channel C's Store, but this context has no Store
-            expect(loaded!.customFields.channelNote).toBeNull();
+            expect((loaded!.customFields as any).channelNote).toBeNull();
             expect(await loaded!.getChannelCustomFields(ctx)).toBeUndefined();
             const values = await server.app
                 .get(ChannelAssignmentService)
@@ -1810,15 +1806,13 @@ describe('Store-scoped custom fields (#490)', () => {
                 .build(Product, { filter: { channelNote: { eq: 'override in C' } } } as any, { ctx })
                 .getManyAndCount();
             expect(items).toEqual([]);
-            loaded!.customFields.channelNote = 'lost';
-            loaded!.customFields.globalNote = 'not saved either';
+            (loaded!.customFields as any).channelNote = 'lost';
+            (loaded!.customFields as any).globalNote = 'not saved either';
             await expect(repo.save(loaded!)).rejects.toThrow(message);
             // The check runs before the save, so the entity's own columns are not written either
-            const raw = await server.app
-                .get(TransactionalConnection)
-                .rawConnection.getRepository(Product)
-                .findOne({ where: { id: 5 } });
-            expect(raw!.customFields.globalNote).not.toBe('not saved either');
+            const rawRepo = server.app.get(TransactionalConnection).rawConnection.getRepository(Product);
+            const raw = await rawRepo.findOne({ where: { id: 5 } });
+            expect((raw!.customFields as any).globalNote).toBe(globalNoteBefore);
             await expect(
                 server.app
                     .get(CustomFieldRelationService)
@@ -1826,8 +1820,10 @@ describe('Store-scoped custom fields (#490)', () => {
             ).rejects.toThrow(message);
             // Saving without a changed Store-scoped value works
             const unchanged = await repo.findOne({ where: { id: 5 } });
-            unchanged!.customFields.globalNote = 'global value';
-            await expect(repo.save(unchanged!)).resolves.toBeDefined();
+            (unchanged!.customFields as any).globalNote = 'global value';
+            await repo.save(unchanged!);
+            const saved = await rawRepo.findOne({ where: { id: 5 } });
+            expect((saved!.customFields as any).globalNote).toBe('global value');
             asChannel(CHANNEL_C_TOKEN);
             const { product: inC } = await adminClient.query(ADMIN_PRODUCT, { id: 'T_5' });
             expect(inC.customFields.channelNote).toBe('override in C');
@@ -1854,49 +1850,103 @@ describe('Store-scoped custom fields (#490)', () => {
             ]);
         });
 
-        it.skipIf(!LIST_DEFAULTS_SUPPORTED)(
-            'each entity without a row gets its own copy of a list defaultValue',
-            async () => {
-                const ctxC = await server.app
-                    .get(RequestContextService)
-                    .create({ apiType: 'admin', channelOrToken: CHANNEL_C_TOKEN });
-                // Two global Collections, which channel C's Store lists without a row
-                asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
-                const ids: number[] = [];
-                for (const name of ['Defaults one', 'Defaults two']) {
-                    const { createCollection } = await adminClient.query(
-                        gql`
-                            mutation ($input: CreateCollectionInput!) {
-                                createCollection(input: $input) {
-                                    id
-                                }
+        it('each entity without a row gets its own copy of a list defaultValue', async () => {
+            const ctxC = await server.app
+                .get(RequestContextService)
+                .create({ apiType: 'admin', channelOrToken: CHANNEL_C_TOKEN });
+            // Two global Collections, which channel C's Store lists without a row
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            const ids: number[] = [];
+            for (const name of ['Defaults one', 'Defaults two']) {
+                const { createCollection } = await adminClient.query(
+                    gql`
+                        mutation ($input: CreateCollectionInput!) {
+                            createCollection(input: $input) {
+                                id
                             }
-                        `,
-                        {
-                            input: {
-                                filters: [],
-                                translations: [
-                                    { languageCode: LanguageCode.en, name, slug: name, description: '' },
-                                ],
-                            },
+                        }
+                    `,
+                    {
+                        input: {
+                            filters: [],
+                            translations: [
+                                { languageCode: LanguageCode.en, name, slug: name, description: '' },
+                            ],
                         },
-                    );
-                    ids.push(Number(createCollection.id.replace('T_', '')));
-                }
-                const repo = server.app.get(TransactionalConnection).getRepository(ctxC, Collection);
-                const [first, second] = await repo.find({ where: { id: In(ids) }, order: { id: 'ASC' } });
-                expect((first.customFields as any).channelLabels).toEqual(['new']);
-                (first.customFields as any).channelLabels.push('changed');
-                expect((second.customFields as any).channelLabels).toEqual(['new']);
-                const reloaded = await repo.findOne({ where: { id: ids[0] } });
-                expect((reloaded!.customFields as any).channelLabels).toEqual(['new']);
-                // getChannelCustomFields() returns a copy too
-                const read = await first.getChannelCustomFields(ctxC);
-                (read as any).channelLabels.push('changed');
-                expect(((await second.getChannelCustomFields(ctxC)) as any).channelLabels).toEqual(['new']);
-                const config = server.app.get(ConfigService).customFields.Collection!;
-                expect(config.find(f => f.name === 'channelLabels')?.defaultValue).toEqual(['new']);
-            },
-        );
+                    },
+                );
+                ids.push(Number(createCollection.id.replace('T_', '')));
+            }
+            const repo = server.app.get(TransactionalConnection).getRepository(ctxC, Collection);
+            const [first, second] = await repo.find({ where: { id: In(ids) }, order: { id: 'ASC' } });
+            expect((first.customFields as any).channelLabels).toEqual(['new']);
+            (first.customFields as any).channelLabels.push('changed');
+            expect((second.customFields as any).channelLabels).toEqual(['new']);
+            const reloaded = await repo.findOne({ where: { id: ids[0] } });
+            expect((reloaded!.customFields as any).channelLabels).toEqual(['new']);
+            // getChannelCustomFields() returns a copy too
+            const read = await first.getChannelCustomFields(ctxC);
+            (read as any).channelLabels.push('changed');
+            expect(((await second.getChannelCustomFields(ctxC)) as any).channelLabels).toEqual(['new']);
+            // Callers in the same tick, whose reads are batched, get a copy each
+            const [one, other] = await Promise.all([
+                second.getChannelCustomFields(ctxC),
+                second.getChannelCustomFields(ctxC),
+            ]);
+            (one as any).channelLabels.push('changed');
+            expect((other as any).channelLabels).toEqual(['new']);
+            const config = server.app.get(ConfigService).customFields.Collection!;
+            expect(config.find(f => f.name === 'channelLabels')?.defaultValue).toEqual(['new']);
+        });
+
+        // The override row is written with the defaults, as MySQL and MariaDB have no column default
+        // for a list field
+        it('the first write of another field keeps a list defaultValue', async () => {
+            const ctxC = await server.app
+                .get(RequestContextService)
+                .create({ apiType: 'admin', channelOrToken: CHANNEL_C_TOKEN });
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            const { createCollection } = await adminClient.query(
+                gql`
+                    mutation ($input: CreateCollectionInput!) {
+                        createCollection(input: $input) {
+                            id
+                        }
+                    }
+                `,
+                {
+                    input: {
+                        filters: [],
+                        translations: [
+                            {
+                                languageCode: LanguageCode.en,
+                                name: 'Defaults three',
+                                slug: 'defaults-three',
+                                description: '',
+                            },
+                        ],
+                    },
+                },
+            );
+            const id = Number(createCollection.id.replace('T_', ''));
+            const repo = server.app.get(TransactionalConnection).getRepository(ctxC, Collection);
+            const before = await repo.findOne({ where: { id } });
+            expect((before!.customFields as any).channelLabels).toEqual(['new']);
+            asChannel(CHANNEL_C_TOKEN);
+            await adminClient.query(
+                gql`
+                    mutation ($input: UpdateCollectionInput!) {
+                        updateCollection(input: $input) {
+                            id
+                        }
+                    }
+                `,
+                { input: { id: createCollection.id, customFields: { channelLabel: 'first write' } } },
+            );
+            expect(await rowsOf('CollectionStore', { collectionId: id, storeId: storeC })).toHaveLength(1);
+            const after = await repo.findOne({ where: { id } });
+            expect((after!.customFields as any).channelLabel).toBe('first write');
+            expect((after!.customFields as any).channelLabels).toEqual(['new']);
+        });
     });
 });

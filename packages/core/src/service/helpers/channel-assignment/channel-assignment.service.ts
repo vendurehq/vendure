@@ -527,8 +527,10 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
     /**
      * Inserts the rows which the given entities lack in Stores of which they are members without a
      * row (see `getStoreIdsWithImplicitMembership()`), so that per-Store values such as `enabled`
-     * or Store-scoped custom fields can be written there. A new row has the column defaults,
-     * which is what a member without a row has.
+     * or Store-scoped custom fields can be written there. A new row starts with the values a
+     * member without a row reads: the column defaults, and the `defaultValue` of each Store-scoped
+     * custom field, which is written explicitly because MySQL and MariaDB have no column default
+     * for a list field.
      */
     private async insertMissingRowsOfImplicitMembers(
         ctx: RequestContext,
@@ -557,7 +559,29 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
                     ),
             );
             await this.insertRows(ctx, entityType, entityId, storesMissingRow);
+            await this.writeStoreScopedDefaults(ctx, entityType, entityId, storesMissingRow);
         }
+    }
+
+    private async writeStoreScopedDefaults(
+        ctx: RequestContext,
+        entityType: AnyEntity,
+        entityId: ID,
+        storeIds: ID[],
+    ) {
+        const columns = this.getStoreScopedFieldsByType().get(entityType)?.columns ?? [];
+        const defaults = Object.entries(this.getStoreScopedDefaults(entityType)).filter(([name]) =>
+            columns.includes(name),
+        );
+        if (!storeIds.length || !defaults.length) {
+            return;
+        }
+        const meta = this.getMetadataOrThrow(entityType);
+        // The Store-scoped custom fields are an embedded column of the assignment entity
+        const values: Record<string, unknown> = { customFields: Object.fromEntries(defaults) };
+        await this.connection
+            .getRepository(ctx, meta.target)
+            .update(rowWhere(meta, entityId, In(storeIds)), values);
     }
 
     /**
@@ -822,8 +846,11 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
 
     /**
      * @description
-     * Writes Store-scoped custom field values to the entity's assignment row in the given Channel.
-     * Relation fields take the related entity (or `{ id }`), or `null`.
+     * Writes Store-scoped custom field values to the entity's assignment row in the given Store
+     * (or, for Channel rows, Channel). Relation fields take the related entity (or `{ id }`), or
+     * `null`. A global entity in a Store whose `globalCatalog` is `ALL` has no row there: the
+     * first write inserts one (an override row), which makes it an explicit member of the Store,
+     * so it stays in the Store if `globalCatalog` later becomes `SELECTED`.
      */
     async updateCustomFields(
         ctx: RequestContext,
@@ -929,14 +956,16 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
             });
         }
         if (!row) {
-            // A member of the Store without a row reads the values its first row will start with
-            return this.loadBatched(
+            // A member of the Store without a row reads the values its first row will start with.
+            // A copy, because callers in the same tick share the batch's result for the entity.
+            const values = await this.loadBatched(
                 ctx,
                 `ChannelAssignmentService.withoutRow.${entityType.name}`,
                 channelId,
                 entityId,
                 ids => this.getValuesOfMembersWithoutRow(ctx, entityType, ids, channelId),
             );
+            return values && structuredClone(values);
         }
         // A copy, so that changing it does not change a row loaded with a list
         return { ...row.customFields };
