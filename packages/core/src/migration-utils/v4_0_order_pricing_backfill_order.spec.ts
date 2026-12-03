@@ -1,8 +1,9 @@
-import { Adjustment, AdjustmentType, TaxLine } from '@vendure/common/lib/generated-types';
+import { Adjustment, AdjustmentType } from '@vendure/common/lib/generated-types';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { orderLinePriceValues } from '../common/order-pricing/price-arithmetic';
 import { roundMoney } from '../common/round-money';
+import { StoredTaxLine } from '../common/tax-utils';
 import { ensureConfigLoaded } from '../config/config-helpers';
 import { OrderLine } from '../entity/order-line/order-line.entity';
 
@@ -28,7 +29,7 @@ const adj = (type: AdjustmentType, amount: number, source = `PROMOTION:${type}`)
     description: type,
     amount,
 });
-const vat = (taxRate: number, extra: Partial<TaxLine> = {}): TaxLine => ({
+const vat = (taxRate: number, extra: Partial<StoredTaxLine> = {}): StoredTaxLine => ({
     description: `VAT ${taxRate}`,
     taxRate,
     ...extra,
@@ -187,12 +188,12 @@ const fixtures: Record<string, () => FixtureParts> = {
                 quantity: 3,
                 orderPlacedQuantity: 3,
                 taxLines: [
-                    vat(10, { amount: 150, taxBase: 3003 } as any),
-                    vat(5, { amount: 151, taxBase: 3003 } as any),
+                    vat(10, { amount: 150, taxBase: 3003 }),
+                    vat(5, { amount: 151, taxBase: 3003 }),
                 ],
             }),
         ],
-        shippingLines: [shippingLine({ taxLines: [vat(20, { amount: 101, taxBase: 500 } as any)] })],
+        shippingLines: [shippingLine({ taxLines: [vat(20, { amount: 101, taxBase: 500 })] })],
         surcharges: [],
     }),
 };
@@ -267,7 +268,7 @@ describe('backfillV3Order()', () => {
                         new OrderLine({
                             ...row,
                             adjustments: stored.adjustments as Adjustment[],
-                            taxLines: stored.taxLines as TaxLine[],
+                            taxLines: stored.taxLines as StoredTaxLine[],
                         }),
                     );
                     expect(v4.proratedLinePrice).toBe(snapshot.lines[i].proratedLinePrice);

@@ -64,7 +64,7 @@ const adjustmentSets: Array<(qty: number) => Adjustment[]> = [
 
 interface LineFixture {
     name: string;
-    input: Partial<OrderLine>;
+    input: Omit<Partial<OrderLine>, 'taxLines'> & { taxLines?: StoredTaxLine[] };
 }
 
 function lineFixtures(): LineFixture[] {
