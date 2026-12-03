@@ -1218,7 +1218,7 @@
                   "title": "CurrencyCode",
                   "slug": "currency-code",
                   "file": "docs/reference/typescript-api/common/currency-code.mdx",
-                  "lastModified": "2026-12-02T15:25:18Z"
+                  "lastModified": "2026-12-03T08:27:59Z"
                 },
                 {
                   "title": "EntityRelationPaths",
@@ -1254,7 +1254,7 @@
                   "title": "JobState",
                   "slug": "job-state",
                   "file": "docs/reference/typescript-api/common/job-state.mdx",
-                  "lastModified": "2026-12-02T15:25:18Z"
+                  "lastModified": "2026-12-03T08:27:59Z"
                 },
                 {
                   "title": "JsonCompatible",
@@ -1266,7 +1266,7 @@
                   "title": "LanguageCode",
                   "slug": "language-code",
                   "file": "docs/reference/typescript-api/common/language-code.mdx",
-                  "lastModified": "2026-12-02T15:25:18Z"
+                  "lastModified": "2026-12-03T08:27:59Z"
                 },
                 {
                   "title": "Middleware",
@@ -1284,7 +1284,7 @@
                   "title": "Permission",
                   "slug": "permission",
                   "file": "docs/reference/typescript-api/common/permission.mdx",
-                  "lastModified": "2026-12-02T15:25:18Z"
+                  "lastModified": "2026-12-03T08:27:59Z"
                 },
                 {
                   "title": "PriceCalculationResult",
@@ -1980,7 +1980,7 @@
                   "title": "OwnerColumns",
                   "slug": "owner-columns",
                   "file": "docs/reference/typescript-api/entities/owner-columns.mdx",
-                  "lastModified": "2026-12-03T06:32:43Z"
+                  "lastModified": "2026-12-03T08:27:59Z"
                 },
                 {
                   "title": "Payment",
@@ -2004,7 +2004,7 @@
                   "title": "Product",
                   "slug": "product",
                   "file": "docs/reference/typescript-api/entities/product.mdx",
-                  "lastModified": "2026-12-03T07:57:37Z"
+                  "lastModified": "2026-12-03T08:27:59Z"
                 },
                 {
                   "title": "ProductOption",
@@ -2022,7 +2022,7 @@
                   "title": "ProductOptionGroup",
                   "slug": "product-option-group",
                   "file": "docs/reference/typescript-api/entities/product-option-group.mdx",
-                  "lastModified": "2026-11-16T14:25:32Z"
+                  "lastModified": "2026-12-03T08:27:59Z"
                 },
                 {
                   "title": "ProductOptionGroupChannel",
@@ -3611,6 +3611,18 @@
                   "lastModified": "2026-12-03T06:32:43Z"
                 },
                 {
+                  "title": "OwnedUpdateCheck",
+                  "slug": "owned-update-check",
+                  "file": "docs/reference/typescript-api/service-helpers/owned-update-check.mdx",
+                  "lastModified": "2026-12-03T08:27:59Z"
+                },
+                {
+                  "title": "OwnerAccessChecker",
+                  "slug": "owner-access-checker",
+                  "file": "docs/reference/typescript-api/service-helpers/owner-access-checker.mdx",
+                  "lastModified": "2026-12-03T08:27:59Z"
+                },
+                {
                   "title": "ProductPriceApplicator",
                   "slug": "product-price-applicator",
                   "file": "docs/reference/typescript-api/service-helpers/product-price-applicator.mdx",
@@ -3676,19 +3688,19 @@
                   "title": "BuyerPriceForOrderOptions",
                   "slug": "buyer-price-for-order-options",
                   "file": "docs/reference/typescript-api/services/buyer-price-for-order-options.mdx",
-                  "lastModified": "2026-12-03T06:32:43Z"
+                  "lastModified": "2026-12-03T08:27:59Z"
                 },
                 {
                   "title": "BuyerPriceOptions",
                   "slug": "buyer-price-options",
                   "file": "docs/reference/typescript-api/services/buyer-price-options.mdx",
-                  "lastModified": "2026-12-03T06:32:43Z"
+                  "lastModified": "2026-12-03T08:27:59Z"
                 },
                 {
                   "title": "BuyerPriceResult",
                   "slug": "buyer-price-result",
                   "file": "docs/reference/typescript-api/services/buyer-price-result.mdx",
-                  "lastModified": "2026-12-03T06:32:43Z"
+                  "lastModified": "2026-12-03T08:27:59Z"
                 },
                 {
                   "title": "ChannelAssignmentService",
@@ -3808,25 +3820,25 @@
                   "title": "ProductOptionGroupService",
                   "slug": "product-option-group-service",
                   "file": "docs/reference/typescript-api/services/product-option-group-service.mdx",
-                  "lastModified": "2026-11-17T10:15:18Z"
+                  "lastModified": "2026-12-03T08:27:59Z"
                 },
                 {
                   "title": "ProductOptionService",
                   "slug": "product-option-service",
                   "file": "docs/reference/typescript-api/services/product-option-service.mdx",
-                  "lastModified": "2026-04-20T16:08:16+02:00"
+                  "lastModified": "2026-12-03T08:27:59Z"
                 },
                 {
                   "title": "ProductService",
                   "slug": "product-service",
                   "file": "docs/reference/typescript-api/services/product-service.mdx",
-                  "lastModified": "2026-11-12T16:36:24Z"
+                  "lastModified": "2026-12-03T08:27:59Z"
                 },
                 {
                   "title": "ProductVariantService",
                   "slug": "product-variant-service",
                   "file": "docs/reference/typescript-api/services/product-variant-service.mdx",
-                  "lastModified": "2026-12-03T06:32:43Z"
+                  "lastModified": "2026-12-03T08:27:59Z"
                 },
                 {
                   "title": "PromotionService",
@@ -4986,13 +4998,13 @@
                   "title": "Enums",
                   "slug": "enums",
                   "file": "docs/reference/graphql-api/admin/enums.mdx",
-                  "lastModified": "2026-12-02T15:25:18Z"
+                  "lastModified": "2026-12-03T08:27:59Z"
                 },
                 {
                   "title": "Input Objects",
                   "slug": "input-types",
                   "file": "docs/reference/graphql-api/admin/input-types.mdx",
-                  "lastModified": "2026-12-02T10:22:15Z"
+                  "lastModified": "2026-12-03T08:27:59Z"
                 },
                 {
                   "title": "Mutations",
@@ -5010,7 +5022,7 @@
                   "title": "Types",
                   "slug": "object-types",
                   "file": "docs/reference/graphql-api/admin/object-types.mdx",
-                  "lastModified": "2026-12-02T15:25:18Z"
+                  "lastModified": "2026-12-03T08:27:59Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
