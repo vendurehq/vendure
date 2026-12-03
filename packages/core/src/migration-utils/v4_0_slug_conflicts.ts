@@ -207,7 +207,9 @@ function findConflictsInRows(
 
     const globalConflicts = groupRows(rows.filter(isGlobal), r => [r.languageCode, r.slug]).map(group => {
         const otherCodes = group.rows.filter(r => !inDefault(r)).map(codeOf);
-        const channelCodes = otherCodes.length ? [...new Set(otherCodes)].sort() : [DEFAULT_CHANNEL_CODE];
+        const channelCodes = otherCodes.length
+            ? [...new Set(otherCodes)].sort((a, b) => a.localeCompare(b))
+            : [DEFAULT_CHANNEL_CODE];
         return { ...group, isGlobal: true, channelCodes };
     });
     const channelConflicts = groupRows(
