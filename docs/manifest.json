@@ -2238,7 +2238,7 @@
                   "title": "TaxRate",
                   "slug": "tax-rate",
                   "file": "docs/reference/typescript-api/entities/tax-rate.mdx",
-                  "lastModified": "2026-11-20T17:56:50+01:00"
+                  "lastModified": "2026-12-03T16:36:51Z"
                 },
                 {
                   "title": "User",
@@ -2654,7 +2654,7 @@
                   "title": "BackfillOrderPricingSnapshot",
                   "slug": "backfill-order-pricing-snapshot",
                   "file": "docs/reference/typescript-api/migration/backfill-order-pricing-snapshot.mdx",
-                  "lastModified": "2026-12-03T13:33:08Z"
+                  "lastModified": "2026-12-03T16:36:51Z"
                 },
                 {
                   "title": "CatalogAssignmentsMigrationOptions",
@@ -2822,19 +2822,19 @@
                   "title": "OrderPricingBackfillOptions",
                   "slug": "order-pricing-backfill-options",
                   "file": "docs/reference/typescript-api/migration/order-pricing-backfill-options.mdx",
-                  "lastModified": "2026-12-03T09:51:17Z"
+                  "lastModified": "2026-12-03T16:36:51Z"
                 },
                 {
                   "title": "OrderPricingBackfillPreview",
                   "slug": "order-pricing-backfill-preview",
                   "file": "docs/reference/typescript-api/migration/order-pricing-backfill-preview.mdx",
-                  "lastModified": "2026-12-03T12:20:25Z"
+                  "lastModified": "2026-12-03T16:36:51Z"
                 },
                 {
                   "title": "OrderPricingBackfillResult",
                   "slug": "order-pricing-backfill-result",
                   "file": "docs/reference/typescript-api/migration/order-pricing-backfill-result.mdx",
-                  "lastModified": "2026-12-03T12:20:25Z"
+                  "lastModified": "2026-12-03T16:36:51Z"
                 },
                 {
                   "title": "OrderPricingSnapshotColumn",
@@ -2870,7 +2870,7 @@
                   "title": "PreviewOrderPricingBackfill",
                   "slug": "preview-order-pricing-backfill",
                   "file": "docs/reference/typescript-api/migration/preview-order-pricing-backfill.mdx",
-                  "lastModified": "2026-12-03T13:33:08Z"
+                  "lastModified": "2026-12-03T16:36:51Z"
                 },
                 {
                   "title": "PreviewRoleAssignmentMigration",
@@ -3078,7 +3078,7 @@
                   "title": "ApplyRateBasedPrices",
                   "slug": "apply-rate-based-prices",
                   "file": "docs/reference/typescript-api/orders/apply-rate-based-prices.mdx",
-                  "lastModified": "2026-12-02T16:19:34Z"
+                  "lastModified": "2026-12-03T16:36:51Z"
                 },
                 {
                   "title": "CancelledOrderLine",
@@ -3120,7 +3120,7 @@
                   "title": "DefaultOrderPricingStrategy",
                   "slug": "default-order-pricing-strategy",
                   "file": "docs/reference/typescript-api/orders/default-order-pricing-strategy.mdx",
-                  "lastModified": "2026-12-03T15:52:02Z"
+                  "lastModified": "2026-12-03T16:36:51Z"
                 },
                 {
                   "title": "DefaultStockAllocationStrategy",
@@ -3686,7 +3686,7 @@
                   "title": "OrderModifier",
                   "slug": "order-modifier",
                   "file": "docs/reference/typescript-api/service-helpers/order-modifier.mdx",
-                  "lastModified": "2026-12-03T10:59:45Z"
+                  "lastModified": "2026-12-03T16:36:51Z"
                 },
                 {
                   "title": "OwnedUpdateCheck",
@@ -3710,7 +3710,7 @@
                   "title": "SetShippingMethodsResult",
                   "slug": "set-shipping-methods-result",
                   "file": "docs/reference/typescript-api/service-helpers/set-shipping-methods-result.mdx",
-                  "lastModified": "2026-12-03T10:59:45Z"
+                  "lastModified": "2026-12-03T16:36:51Z"
                 },
                 {
                   "title": "SlugValidator",
@@ -4218,7 +4218,7 @@
                   "title": "DefaultTaxLineCalculationStrategy",
                   "slug": "default-tax-line-calculation-strategy",
                   "file": "docs/reference/typescript-api/tax/default-tax-line-calculation-strategy.mdx",
-                  "lastModified": "2026-01-28T14:49:21+01:00"
+                  "lastModified": "2026-12-03T16:36:51Z"
                 },
                 {
                   "title": "DefaultTaxZoneStrategy",
@@ -4236,13 +4236,19 @@
                   "title": "TaxLineCalculationStrategy",
                   "slug": "tax-line-calculation-strategy",
                   "file": "docs/reference/typescript-api/tax/tax-line-calculation-strategy.mdx",
-                  "lastModified": "2026-12-03T10:59:45Z"
+                  "lastModified": "2026-12-03T16:36:51Z"
                 },
                 {
                   "title": "TaxOptions",
                   "slug": "tax-options",
                   "file": "docs/reference/typescript-api/tax/tax-options.mdx",
                   "lastModified": "2026-12-01T18:56:43Z"
+                },
+                {
+                  "title": "TaxRateLine",
+                  "slug": "tax-rate-line",
+                  "file": "docs/reference/typescript-api/tax/tax-rate-line.mdx",
+                  "lastModified": "2026-12-03T16:36:51Z"
                 },
                 {
                   "title": "TaxZoneStrategy",
@@ -5112,7 +5118,7 @@
                   "title": "Types",
                   "slug": "object-types",
                   "file": "docs/reference/graphql-api/admin/object-types.mdx",
-                  "lastModified": "2026-12-03T14:54:52Z"
+                  "lastModified": "2026-12-03T16:36:51Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
@@ -5150,7 +5156,7 @@
                   "title": "Types",
                   "slug": "object-types",
                   "file": "docs/reference/graphql-api/shop/object-types.mdx",
-                  "lastModified": "2026-12-03T10:59:45Z"
+                  "lastModified": "2026-12-03T16:36:51Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
