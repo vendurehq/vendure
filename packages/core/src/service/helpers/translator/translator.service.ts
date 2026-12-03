@@ -22,7 +22,7 @@ import { DeepTranslatableRelations, translateDeep } from '../utils/translate-ent
  *                 private translator: TranslatorService){}
  *
  *     async findOne(ctx: RequestContext, productId: ID): Promise<Product | undefined> {
- *         const product = await this.connection.findOneInChannel(ctx, Product, productId, ctx.channelId, {
+ *         const product = await this.connection.findOneInStore(ctx, Product, productId, ctx.storeId, {
  *             relations: {
  *                  facetValues: {
  *                      facet: true,

@@ -5,6 +5,8 @@ import {
     AssetService,
     ChangeChannelEvent,
     Channel,
+    ChannelService,
+    Collection,
     EntityNotFoundError,
     EventBus,
     ID,
@@ -23,6 +25,7 @@ import { writeStoreMirror } from '@vendure/core/dist/service/helpers/store-mirro
 import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
+import { QueryFailedError } from 'typeorm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
@@ -369,8 +372,19 @@ describe('StoreAware and StoreRecord entities', () => {
             ).rejects.toThrow('belongs to one Store');
         });
 
-        it('assigns a Product through ChannelService, which publishes both events', async () => {
-            await storeAssignmentService.assignToStores(defaultCtx, Product, 1, [secondStoreId]);
+        it('throws for a Product or Collection, which their services assign', async () => {
+            await expect(
+                storeAssignmentService.assignToStores(defaultCtx, Product, 1, [secondStoreId]),
+            ).rejects.toThrow('ProductService.assignProductsToChannel()');
+            await expect(
+                storeAssignmentService.removeFromStores(defaultCtx, Collection, 1, [defaultStoreId]),
+            ).rejects.toThrow('CollectionService.assignCollectionsToChannel()');
+            expect(await connection.findOneInStore(secondCtx, Product, 1, secondStoreId)).toBeUndefined();
+        });
+
+        it('ChannelService publishes a StoreAssignmentEvent for a Product, next to ChangeChannelEvent', async () => {
+            const channelService = server.app.get(ChannelService);
+            await channelService.assignToChannels(defaultCtx, Product, 1, [secondStoreId]);
             await flushEvents();
             expect(await connection.findOneInStore(secondCtx, Product, 1, secondStoreId)).toBeDefined();
             expect(events.map(e => [e.type, e.entityType, e.storeIds])).toEqual([
@@ -378,7 +392,7 @@ describe('StoreAware and StoreRecord entities', () => {
             ]);
             expect(channelEvents).toHaveLength(1);
 
-            await storeAssignmentService.removeFromStores(defaultCtx, Product, 1, [secondStoreId]);
+            await channelService.removeFromChannels(defaultCtx, Product, 1, [secondStoreId]);
             await flushEvents();
             expect(events.map(e => e.type)).toEqual(['assigned', 'removed']);
         });
@@ -420,7 +434,7 @@ describe('StoreAware and StoreRecord entities', () => {
 
         beforeAll(async () => {
             // The Product is also in the second Store for these cases
-            await storeAssignmentService.assignToStores(defaultCtx, Product, 1, [secondStoreId]);
+            await server.app.get(ChannelService).assignToChannels(defaultCtx, Product, 1, [secondStoreId]);
             // `secondOnlyBrand` was removed from the default Store above
         });
 
@@ -636,7 +650,8 @@ describe('StoreAware and StoreRecord entities', () => {
                     await manager.getRepository(Channel).update(taker.id, { code: 'record-orphan' });
                     await writeStoreMirror(manager, [taker.id], { warn: message => warnings.push(message) });
                 }),
-            ).rejects.toThrow();
+                // The taker's Store cannot take the code the kept orphan holds
+            ).rejects.toBeInstanceOf(QueryFailedError);
 
             expect(await dataSource.getRepository(Store).countBy({ id: orphan.id })).toBe(1);
             expect(warnings).toHaveLength(1);

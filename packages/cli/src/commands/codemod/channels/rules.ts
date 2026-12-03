@@ -110,7 +110,7 @@ export const OWNER_FILTER_NOTE: RewriteNote = {
  * `<alias>.channels`, which changes when the entity's Store relation replaces its channels.
  */
 export function joinPathNote(joinPath: string, entityName: string): RewriteNote {
-    // Only Product and Collection have Store-keyed rows which findInStore() accepts today
+    // findInStore() accepts Product and Collection, whose rows are keyed by Store. Other entities have no Store shape yet
     const fix = STORE_ASSIGNED_ENTITIES.has(entityName)
         ? 'use findInStore() or the ListQueryBuilder storeId option'
         : 'update the join with it';

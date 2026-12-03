@@ -5,27 +5,24 @@ import { In } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { EntityNotFoundError, InternalServerError } from '../../../common/error/errors';
-import { ChannelAware, StoreAware } from '../../../common/types/common-types';
+import { StoreAware } from '../../../common/types/common-types';
 import { idsAreEqual } from '../../../common/utils';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { VendureEntity } from '../../../entity/base/base.entity';
 import { Store } from '../../../entity/store/store.entity';
 import { EventBus } from '../../../event-bus/event-bus';
 import { StoreAssignmentEvent } from '../../../event-bus/events/store-assignment-event';
-import { ChannelService } from '../../services/channel.service';
 import { getStoreScope } from '../utils/store-scope';
 
 /**
  * @description
- * Assigns entities to Stores and removes them, for {@link StoreAware} entities and for Product and
- * Collection, whose `channels` relation is keyed by Store while Channel still exists. Each change
- * publishes a {@link StoreAssignmentEvent} with the Stores whose assignment changed.
+ * Assigns {@link StoreAware} entities to Stores and removes them. Each change publishes a
+ * {@link StoreAssignmentEvent} with the Stores whose assignment changed.
  *
  * A {@link StoreRecord} belongs to one Store and is not assigned, so these methods throw for one.
- *
- * To assign Products and Collections, prefer `ProductService` and `CollectionService`. They also
- * publish the {@link ProductStoreEvent} or {@link CollectionStoreEvent}, which the search index
- * listens for.
+ * They also throw for Product and Collection: assigning one to a Store also checks permissions and
+ * slugs and updates its variants, prices, assets, filters and listing. Use
+ * `ProductService.assignProductsToChannel()` and `CollectionService.assignCollectionsToChannel()`.
  *
  * Like `ChannelService.assignToChannels()`, these methods do not check permissions: the API's
  * permission guards check the users.
@@ -37,7 +34,6 @@ import { getStoreScope } from '../utils/store-scope';
 export class StoreAssignmentService {
     constructor(
         private readonly connection: TransactionalConnection,
-        private readonly channelService: ChannelService,
         private readonly eventBus: EventBus,
     ) {}
 
@@ -74,15 +70,7 @@ export class StoreAssignmentService {
         entityId: ID,
         storeIds: ID[],
     ): Promise<T> {
-        if (this.getAssignableScope(entityType) === 'storeAssignment') {
-            // Each Store has the id of the Channel it mirrors. ChannelService publishes the event.
-            return this.channelService.assignToChannels(
-                ctx,
-                entityType as Type<T & ChannelAware>,
-                entityId,
-                storeIds,
-            );
-        }
+        this.assertAssignable(entityType);
         const entity = await this.connection.getEntityOrThrow(ctx, entityType, entityId, {
             loadEagerRelations: false,
         });
@@ -116,14 +104,7 @@ export class StoreAssignmentService {
         entityId: ID,
         storeIds: ID[],
     ): Promise<T | undefined> {
-        if (this.getAssignableScope(entityType) === 'storeAssignment') {
-            return this.channelService.removeFromChannels(
-                ctx,
-                entityType as Type<T & ChannelAware>,
-                entityId,
-                storeIds,
-            );
-        }
+        this.assertAssignable(entityType);
         const entity = await this.connection.getRepository(ctx, entityType).findOne({
             where: { id: entityId } as any,
             loadEagerRelations: false,
@@ -146,10 +127,16 @@ export class StoreAssignmentService {
         return entity;
     }
 
-    private getAssignableScope(entityType: Type<any>) {
+    private assertAssignable(entityType: Type<any>) {
         const scope = getStoreScope(this.connection.rawConnection.getMetadata(entityType));
-        if (scope === 'storeAware' || scope === 'storeAssignment') {
-            return scope;
+        if (scope === 'storeAware') {
+            return;
+        }
+        if (scope === 'storeAssignment') {
+            throw new InternalServerError(
+                `Assign ${entityType.name} to Stores with ProductService.assignProductsToChannel() or ` +
+                    'CollectionService.assignCollectionsToChannel(), which also update its related data',
+            );
         }
         throw new InternalServerError(
             scope === 'storeRecord'

@@ -13,7 +13,7 @@ import { LocaleString } from './locale-types';
  * @description
  * Entities which can be assigned to Channels should implement this interface.
  *
- * Deprecated: Channel is being replaced by Store, Market and SalesChannel. An entity which is
+ * @deprecated Channel is being replaced by Store, Market and SalesChannel. An entity which is
  * assigned to Stores implements {@link StoreAware}, and order-book data which belongs to one Store
  * implements {@link StoreRecord}. Entities which one Store or Seller edits implement {@link Owned}.
  *
@@ -43,8 +43,9 @@ export interface ChannelAware {
  * {@link StoreAssignmentService}, which publishes a {@link StoreAssignmentEvent}.
  *
  * Product and Collection are also assigned to Stores. While Channel still exists, they keep their
- * `channels` relation, whose rows are keyed by Store (see {@link StoreAssignment}), and the same
- * methods accept them.
+ * `channels` relation, whose rows are keyed by Store (see {@link StoreAssignment}). The read
+ * methods above accept them. Assign them with `ProductService.assignProductsToChannel()` and
+ * `CollectionService.assignCollectionsToChannel()`, which also update their related data.
  *
  * @docsCategory entities
  * @docsPage interfaces

@@ -10,7 +10,7 @@ import { VendureEvent } from '../vendure-event';
  * This event is fired whenever an {@link ChannelAware} entity is assigned or removed
  * from a channel. The entity property contains the value before updating the channels.
  *
- * Deprecated: Channel is being replaced by Store, Market and SalesChannel. Subscribe to the
+ * @deprecated Channel is being replaced by Store, Market and SalesChannel. Subscribe to the
  * {@link StoreAssignmentEvent} for entities which are assigned to Stores.
  *
  * @docsCategory events

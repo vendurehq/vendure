@@ -79,7 +79,7 @@ export type ExtendedListQueryOptions<T extends VendureEntity> = {
      * @description
      * Limits the list to entities assigned to the given Channel.
      *
-     * Deprecated: use `storeId` for an entity which is assigned to Stores.
+     * @deprecated Use `storeId` for an entity which is assigned to Stores.
      */
     channelId?: ID;
     /**

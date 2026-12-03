@@ -648,7 +648,7 @@ export class TransactionalConnection {
      * Like the TypeOrm `Repository.findOne()` method, but limits the results to
      * the given Channel.
      *
-     * Deprecated: use `findOneInStore()` for an entity which is assigned to Stores, and
+     * @deprecated Use `findOneInStore()` for an entity which is assigned to Stores, and
      * `findOneOwnedBy()` for an {@link Owned} entity. Channel is being replaced by Store, Market and
      * SalesChannel.
      */
@@ -678,7 +678,7 @@ export class TransactionalConnection {
      * 'query'`), so a relation such as `channels` is loaded in full rather than limited to the
      * Channel, and eager relations of different entities are not multiplied in one result set.
      *
-     * Deprecated: use `findInStore()` for an entity which is assigned to Stores. Channel is being
+     * @deprecated Use `findInStore()` for an entity which is assigned to Stores. Channel is being
      * replaced by Store, Market and SalesChannel.
      *
      * @since 4.0.0
@@ -702,7 +702,7 @@ export class TransactionalConnection {
      * Like the TypeOrm `Repository.findByIds()` method, but limits the results to
      * the given Channel.
      *
-     * Deprecated: use `findInStore()` with an `id` condition for an entity which is assigned to
+     * @deprecated Use `findInStore()` with an `id` condition for an entity which is assigned to
      * Stores. Channel is being replaced by Store, Market and SalesChannel.
      */
     findByIdsInChannel<T extends ChannelAware | VendureEntity>(
