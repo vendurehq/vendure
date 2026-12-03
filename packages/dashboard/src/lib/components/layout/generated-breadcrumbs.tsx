@@ -31,24 +31,21 @@ export type PageBreadcrumb = BreadcrumbPair | BreadcrumbShorthand;
 
 /**
  * @description
- * The trail of a detail page before its entity has loaded: the crumbs that do not
- * need the entity, and how many crumbs after them name the entity (drawn as
- * placeholders). With it, the trail has its final shape at once.
+ * The breadcrumb trail shown while a detail route loads.
  *
- * @internal
+ * @docsCategory extensions-api
+ * @docsPage Routes
  */
 export interface PendingBreadcrumb {
+    /** Links whose labels are known before the loader resolves, in display order. */
     leading: BreadcrumbPair[];
+    /** Number of placeholders for the remaining labels supplied by the loader. */
     entityCrumbs: number;
 }
 
 declare module '@tanstack/react-router' {
     interface StaticDataRouteOption {
-        /**
-         * @internal
-         * Only file routes can set it. It becomes public, and is passed through for
-         * extension routes, with OSS-1733.
-         */
+        /** Breadcrumb trail to display while the route loader is pending. */
         pendingBreadcrumb?: PendingBreadcrumb;
     }
 }

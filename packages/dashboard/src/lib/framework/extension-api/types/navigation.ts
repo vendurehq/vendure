@@ -66,6 +66,13 @@ export interface DashboardRouteDefinition {
 
     /**
      * @description
+     * Data available before the route loader resolves. Set `pendingBreadcrumb` to
+     * show known links followed by placeholders for labels supplied by the loader.
+     */
+    staticData?: RouteOptions<any>['staticData'];
+
+    /**
+     * @description
      * Define if the route should be under the authentication context, i.e have the authenticated route
      * as a parent.
      * @default true
