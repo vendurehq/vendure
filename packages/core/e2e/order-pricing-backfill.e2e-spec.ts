@@ -13,6 +13,7 @@ import {
     ShippingLine,
     TransactionalConnection,
 } from '@vendure/core';
+import { BackfillTables } from '@vendure/core/dist/migration-utils/v4_0_order_pricing_backfill_tables';
 import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { IsNull, Not } from 'typeorm';
@@ -552,6 +553,35 @@ describe('Order pricing backfill', () => {
         const result = await backfill();
         expect(result.violationOrders.map(v => v.orderId)).toEqual([placed.id]);
         expect((await loadOrder(placed.id)).total).toBe(placed.total);
+    });
+
+    // OSS-1834: each batch is one UPDATE joined on a list of the rows, on every database.
+    it('updates rows in batches, with JSON and null values, and keeps updatedAt', async () => {
+        const orders = [await placeOrder(), await placeOrder(), await placeOrder()];
+        const before = await Promise.all(orders.map(o => loadOrder(o.id)));
+        const taxSummary = (k: number) => [
+            { description: `rate ${k}`, taxRate: k, taxBase: k * 100, taxTotal: k },
+        ];
+        await withQueryRunner(qr =>
+            new BackfillTables(qr).update(
+                connection.rawConnection.getMetadata(Order),
+                ['total', 'taxSummary'],
+                orders.map((o, k) => ({
+                    id: o.id,
+                    values: { total: k === 1 ? null : 1000 + k, taxSummary: taxSummary(k) },
+                })),
+                2,
+            ),
+        );
+        const after = await Promise.all(orders.map(o => loadOrder(o.id)));
+        expect(after.map(o => o.total)).toEqual([1000, null, 1002]);
+        expect(after.map(o => o.taxSummary)).toEqual([0, 1, 2].map(taxSummary));
+        expect(after.map(o => o.updatedAt.getTime())).toEqual(before.map(o => o.updatedAt.getTime()));
+        expect(after.map(o => o.totalWithTax)).toEqual(before.map(o => o.totalWithTax));
+        // The later tests count the orders without a total.
+        for (const o of before) {
+            await repo(Order).update(o.id, { total: o.total, taxSummary: o.taxSummary });
+        }
     });
 
     it('continues with the orders that are left after an interrupted run', async () => {

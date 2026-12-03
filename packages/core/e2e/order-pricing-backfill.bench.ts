@@ -25,21 +25,26 @@ import { addItemToOrderDocument } from './graphql/shop-definitions';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
 
 /**
- * A synthetic benchmark of the v4 order pricing backfill (OSS-1833), Postgres only, not in CI.
+ * A synthetic benchmark of the v4 order pricing backfill (OSS-1833, OSS-1834) on Postgres, MySQL
+ * or MariaDB, not in CI.
  * It places a few template orders (plain, two lines, a cancellation with no CancellationLine row
  * as on 3.8, a v3.9 CancellationLine row), clones them by SQL into BENCH_ORDERS v3-shaped
  * orders, and times the backfill with 1 and 4 workers, and the preview's estimate.
  *
- * DB=postgres BENCH_ORDERS=100000 BENCH_PG_CONTAINER=<name> BENCH_LATENCY_MS=1 \
+ * DB=postgres BENCH_ORDERS=100000 BENCH_CONTAINER=<name> BENCH_LATENCY_MS=1 \
  *   BENCH_OUTPUT=/tmp/backfill-bench.json bun run bench order-pricing-backfill
  *
- * With BENCH_PG_CONTAINER, the latency is added with `tc netem` on the host side of the
+ * BENCH_WORKERS (default `1,4`) lists the worker counts to time. BENCH_KEEP=1 keeps the backfilled
+ * orders of the last run, and times the query that finds an order without a snapshot on them. With BENCH_CONTAINER, the latency
+ * is added with `tc netem` on the host side of the
  * container's veth (needs passwordless sudo for tc), so each round trip takes that much longer.
  */
 const isPostgres = process.env.DB === 'postgres';
+const isMysql = process.env.DB === 'mysql' || process.env.DB === 'mariadb';
 const totalOrders = Number(process.env.BENCH_ORDERS ?? 100_000);
 const latencyMs = Number(process.env.BENCH_LATENCY_MS ?? 1);
-const container = process.env.BENCH_PG_CONTAINER;
+const container = process.env.BENCH_CONTAINER ?? process.env.BENCH_PG_CONTAINER;
+const workerCounts = (process.env.BENCH_WORKERS ?? '1,4').split(',').map(Number);
 
 const nullableOrderTotals: EntityMetadataModifier = metadata => {
     for (const column of metadata.columns) {
@@ -62,13 +67,13 @@ function netem(ms: number | 'off') {
     return `${ms} ms on ${veth}`;
 }
 
-describe.skipIf(!isPostgres)('Order pricing backfill benchmark', () => {
+describe.skipIf(!isPostgres && !isMysql)('Order pricing backfill benchmark', () => {
     const { server, shopClient, adminClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
             logger: new DefaultLogger({ level: LogLevel.Error }),
             paymentOptions: { paymentMethodHandlers: [testSuccessfulPaymentMethod] },
             entityOptions: { metadataModifiers: [nullableOrderTotals] },
-            dbConnectionOptions: { extra: { max: 12 } } as any,
+            dbConnectionOptions: { extra: isPostgres ? { max: 12 } : { connectionLimit: 12 } } as any,
         }),
     );
     let ds: DataSource;
@@ -108,7 +113,10 @@ describe.skipIf(!isPostgres)('Order pricing backfill benchmark', () => {
         await proceedToArrangingPayment(shopClient);
         const order: any = await addPaymentToOrder(shopClient, testSuccessfulPaymentMethod);
         const id = Number(order.id.replace('T_', ''));
-        const [line] = await ds.query('SELECT id FROM order_line WHERE "orderId" = $1 ORDER BY id', [id]);
+        const [line] = await ds.query(
+            `SELECT id FROM order_line WHERE ${e('orderId')} = ${p(0)} ORDER BY id`,
+            [id],
+        );
         return { id, lineId: Number(line.id) };
     }
 
@@ -128,89 +136,135 @@ describe.skipIf(!isPostgres)('Order pricing backfill benchmark', () => {
         await cancelOne(v38);
         // As on 3.8: the line was reduced, and no CancellationLine row was written.
         await ds.query(
-            `DELETE FROM order_line_reference WHERE discriminator = 'CancellationLine' AND "orderLineId" = $1`,
+            `DELETE FROM order_line_reference WHERE discriminator = 'CancellationLine' AND ${e('orderLineId')} = ${p(0)}`,
             [v38.lineId],
         );
         const v39 = await place([['T_5', 4]]);
         await cancelOne(v39);
         await ds.query(
-            `UPDATE order_line_reference SET "linePrice" = NULL, "linePriceWithTax" = NULL, adjustments = NULL,
-                charges = NULL, "taxLines" = NULL WHERE discriminator = 'CancellationLine' AND "orderLineId" = $1`,
+            `UPDATE order_line_reference SET ${e('linePrice')} = NULL, ${e('linePriceWithTax')} = NULL, adjustments = NULL,
+                charges = NULL, ${e('taxLines')} = NULL WHERE discriminator = 'CancellationLine' AND ${e('orderLineId')} = ${p(0)}`,
             [v39.lineId],
         );
         return [plain.id, twoLines.id, v38.id, v39.id];
     }
 
+    const e = (name: string) => ds.driver.escape(name);
+    const p = (index: number) => ds.driver.createParameter('p', index);
+
     async function columnsOf(table: string): Promise<string[]> {
         const rows = await ds.query(
-            `SELECT column_name FROM information_schema.columns
-             WHERE table_schema = current_schema() AND table_name = $1 AND column_name <> 'id'
+            `SELECT column_name AS ${e('name')} FROM information_schema.columns
+             WHERE table_schema = ${isPostgres ? 'current_schema()' : 'DATABASE()'} AND table_name = ${p(0)}
+               AND column_name <> 'id'
              ORDER BY ordinal_position`,
             [table],
         );
-        return rows.map((r: any) => r.column_name);
+        return rows.map((r: any) => r.name);
+    }
+
+    async function maxId(table: string): Promise<number> {
+        const [row] = await ds.query(`SELECT MAX(id) AS ${e('max')} FROM ${e(table)}`);
+        return Number(row?.max ?? 0);
+    }
+
+    /**
+     * A table of new IDs for the rows of `source`: `nid` from the table's highest ID up, with the
+     * template row's ID (`tid`) and the new order's ID (`norder`).
+     */
+    async function mapping(name: string, table: string, select: string) {
+        const base = await maxId(table);
+        await ds.query(
+            `CREATE TABLE ${name} AS SELECT ${base} + ROW_NUMBER() OVER (ORDER BY ${e('norder')}, ${e('tid')}) AS ${e('nid')},
+                ${e('tid')}, ${e('norder')} FROM (${select}) q`,
+        );
+        await ds.query(`CREATE INDEX ${e(`idx_${name}`)} ON ${name} (${e('tid')}, ${e('norder')})`);
     }
 
     /** Clones the templates into `copies` v3-shaped orders each: no stored `total`. */
     async function generate(copies: number) {
-        const q = (c: string) => `"${c}"`;
         const list = (cols: string[], map: Record<string, string> = {}, alias = 'x') =>
-            cols.map(c => map[c] ?? `${alias}.${q(c)}`).join(', ');
-        await ds.query('DROP TABLE IF EXISTS m_order, m_shipping, m_line');
+            cols.map(c => map[c] ?? `${alias}.${e(c)}`).join(', ');
+        await ds.query('DROP TABLE IF EXISTS m_digit, m_copy, m_order, m_shipping, m_line');
+        await ds.query(`CREATE TABLE m_digit (d INT)`);
+        await ds.query(`INSERT INTO m_digit (d) VALUES (0), (1), (2), (3), (4), (5), (6), (7), (8), (9)`);
         await ds.query(
-            `CREATE TABLE m_order AS SELECT nextval(pg_get_serial_sequence('"order"', 'id')) AS nid, t AS tid, g
-             FROM unnest($1::int[]) t, generate_series(1, $2) g`,
-            [templateIds, copies],
+            `CREATE TABLE m_copy AS SELECT a.d + 10 * b.d + 100 * c.d + 1000 * d.d + 10000 * f.d + 100000 * g.d + 1 AS g
+             FROM m_digit a, m_digit b, m_digit c, m_digit d, m_digit f, m_digit g`,
+        );
+        await ds.query(`DELETE FROM m_copy WHERE g > ${copies}`);
+        const concat = (a: string, b: string) => (isPostgres ? `${a} || ${b}` : `CONCAT(${a}, ${b})`);
+        // `norder` is the copy's number here; the orders get theirs from `nid`.
+        await mapping(
+            'm_order',
+            'order',
+            `SELECT o.id AS ${e('tid')}, c.g AS ${e('norder')} FROM ${e('order')} o, m_copy c
+             WHERE o.id IN (${templateIds.join(', ')})`,
         );
         const orderCols = await columnsOf('order');
         await ds.query(
-            `INSERT INTO "order" (id, ${orderCols.map(q).join(', ')})
+            `INSERT INTO ${e('order')} (id, ${orderCols.map(e).join(', ')})
              SELECT m.nid, ${list(orderCols, {
-                 code: `x.code || '-' || m.g`,
+                 code: concat('x.code', concat(`'-'`, 'm.norder')),
                  total: 'NULL',
                  totalWithTax: 'NULL',
-             })} FROM m_order m JOIN "order" x ON x.id = m.tid`,
+             })} FROM m_order m JOIN ${e('order')} x ON x.id = m.tid`,
         );
-        await ds.query(
-            `CREATE TABLE m_shipping AS SELECT nextval(pg_get_serial_sequence('shipping_line', 'id')) AS nid,
-                s.id AS tid, m.nid AS norder FROM shipping_line s JOIN m_order m ON s."orderId" = m.tid`,
+        await mapping(
+            'm_shipping',
+            'shipping_line',
+            `SELECT s.id AS ${e('tid')}, m.nid AS ${e('norder')} FROM shipping_line s
+             JOIN m_order m ON s.${e('orderId')} = m.tid`,
         );
         const shippingCols = await columnsOf('shipping_line');
         await ds.query(
-            `INSERT INTO shipping_line (id, ${shippingCols.map(q).join(', ')})
+            `INSERT INTO shipping_line (id, ${shippingCols.map(e).join(', ')})
              SELECT m.nid, ${list(shippingCols, { orderId: 'm.norder' })}
              FROM m_shipping m JOIN shipping_line x ON x.id = m.tid`,
         );
-        await ds.query(
-            `CREATE TABLE m_line AS SELECT nextval(pg_get_serial_sequence('order_line', 'id')) AS nid,
-                l.id AS tid, m.nid AS norder FROM order_line l JOIN m_order m ON l."orderId" = m.tid`,
+        await mapping(
+            'm_line',
+            'order_line',
+            `SELECT l.id AS ${e('tid')}, m.nid AS ${e('norder')} FROM order_line l
+             JOIN m_order m ON l.${e('orderId')} = m.tid`,
         );
         const lineCols = await columnsOf('order_line');
         await ds.query(
-            `INSERT INTO order_line (id, ${lineCols.map(q).join(', ')})
+            `INSERT INTO order_line (id, ${lineCols.map(e).join(', ')})
              SELECT m.nid, ${list(lineCols, { orderId: 'm.norder', shippingLineId: 's.nid' })}
              FROM m_line m JOIN order_line x ON x.id = m.tid
-             LEFT JOIN m_shipping s ON s.tid = x."shippingLineId" AND s.norder = m.norder`,
+             LEFT JOIN m_shipping s ON s.tid = x.${e('shippingLineId')} AND s.norder = m.norder`,
         );
         const refCols = await columnsOf('order_line_reference');
         await ds.query(
-            `INSERT INTO order_line_reference (${refCols.map(q).join(', ')})
+            `INSERT INTO order_line_reference (${refCols.map(e).join(', ')})
              SELECT ${list(refCols, { orderLineId: 'm.nid' })}
-             FROM m_line m JOIN order_line_reference x ON x."orderLineId" = m.tid
+             FROM m_line m JOIN order_line_reference x ON x.${e('orderLineId')} = m.tid
              WHERE x.discriminator = 'CancellationLine'`,
         );
         const historyCols = await columnsOf('history_entry');
         await ds.query(
-            `INSERT INTO history_entry (${historyCols.map(q).join(', ')})
+            `INSERT INTO history_entry (${historyCols.map(e).join(', ')})
              SELECT ${list(historyCols, { orderId: 'm.nid' })}
-             FROM m_order m JOIN history_entry x ON x."orderId" = m.tid`,
+             FROM m_order m JOIN history_entry x ON x.${e('orderId')} = m.tid`,
         );
-        await ds.query('DROP TABLE m_order, m_shipping, m_line');
-        await ds.query('ANALYZE');
+        await ds.query('DROP TABLE m_digit, m_copy, m_order, m_shipping, m_line');
+        if (isPostgres) {
+            for (const table of ['order', 'shipping_line', 'order_line']) {
+                await ds.query(
+                    `SELECT setval(pg_get_serial_sequence('${e(table)}', 'id'), (SELECT MAX(id) FROM ${e(table)}))`,
+                );
+            }
+            await ds.query('ANALYZE');
+        } else {
+            await ds.query(
+                `ANALYZE TABLE ${e('order')}, order_line, shipping_line, order_line_reference, history_entry`,
+            );
+        }
     }
 
     async function clear() {
-        await ds.query('DELETE FROM "order" WHERE id > $1', [maxTemplateId]);
+        await ds.query(`DELETE FROM ${e('order')} WHERE id > ${p(0)}`, [maxTemplateId]);
     }
 
     async function withQueryRunner<T>(fn: (qr: any) => Promise<T>) {
@@ -227,7 +281,7 @@ describe.skipIf(!isPostgres)('Order pricing backfill benchmark', () => {
         async () => {
             const copies = Math.ceil(totalOrders / templateIds.length);
             const results: Record<string, unknown> = { orders: copies * templateIds.length, latencyMs };
-            for (const workers of [1, 4]) {
+            for (const workers of workerCounts) {
                 await clear();
                 await generate(copies);
                 const delay = netem(latencyMs);
@@ -241,10 +295,11 @@ describe.skipIf(!isPostgres)('Order pricing backfill benchmark', () => {
                 expect(result.orders).toBe(copies * templateIds.length);
                 expect(result.cancellationLinesCreated).toBe(copies);
                 const [check] = await ds.query(
-                    `SELECT count(*) FILTER (WHERE total IS NULL) AS "withoutTotal",
-                        count(*) FILTER (WHERE total <> "subTotal" + "surchargeTotal" + shipping
-                            OR "totalWithTax" <> "subTotalWithTax" + "surchargeTotalWithTax" + "shippingWithTax") AS "mismatch"
-                     FROM "order"`,
+                    `SELECT SUM(CASE WHEN total IS NULL THEN 1 ELSE 0 END) AS ${e('withoutTotal')},
+                        SUM(CASE WHEN total <> ${e('subTotal')} + ${e('surchargeTotal')} + shipping
+                            OR ${e('totalWithTax')} <> ${e('subTotalWithTax')} + ${e('surchargeTotalWithTax')} + ${e('shippingWithTax')}
+                            THEN 1 ELSE 0 END) AS ${e('mismatch')}
+                     FROM ${e('order')}`,
                 );
                 results[`workers${workers}`] = {
                     delay,
@@ -258,7 +313,13 @@ describe.skipIf(!isPostgres)('Order pricing backfill benchmark', () => {
                     check,
                 };
             }
-            await clear();
+            if (process.env.BENCH_KEEP) {
+                const s = Date.now();
+                await ds.query(`SELECT 1 FROM ${e('order')} WHERE total IS NULL LIMIT 1`);
+                results.unconvertedOrderQueryMs = Date.now() - s;
+            } else {
+                await clear();
+            }
             console.log(JSON.stringify(results, null, 2));
             if (process.env.BENCH_OUTPUT) {
                 fs.writeFileSync(process.env.BENCH_OUTPUT, JSON.stringify(results, null, 2));
