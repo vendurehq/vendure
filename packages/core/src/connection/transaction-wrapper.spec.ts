@@ -353,6 +353,25 @@ describe('TransactionWrapper', () => {
             expect(w.getRequestContext(runner)).toBeUndefined();
         });
 
+        it('returns nothing to code which the work started but which runs after the work ended', async () => {
+            const connection = mockConnection('sqlite', undefined, { shared: true });
+            const w = wrapper();
+            let afterWork: Promise<RequestContext | undefined> = Promise.resolve(undefined);
+            await w.executeInTransaction(
+                ctx,
+                async () => {
+                    afterWork = new Promise(resolve =>
+                        setTimeout(() => resolve(w.getRequestContext(runner)), 10),
+                    );
+                },
+                'auto',
+                undefined,
+                connection,
+            );
+
+            expect(await afterWork).toBeUndefined();
+        });
+
         it('returns the context of the current attempt when the work is retried', async () => {
             const connection = mockConnection();
             const w = wrapper();

@@ -18,6 +18,8 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-conf
 import {
     EntityInterceptorTestPlugin,
     InterceptedNote,
+    PUBLISH_EVENT_VALUE,
+    WRITTEN_BY_EVENT_SUBSCRIBER_VALUE,
 } from './fixtures/test-plugins/entity-interceptor-test-plugin';
 import {
     createTagDocument,
@@ -181,9 +183,10 @@ describe('EntityInterceptor', () => {
     }
 
     describe('core entity', () => {
-        it('rejects a create, and saves nothing', async () => {
+        it('rejects a create without calling the later interceptors, and saves nothing', async () => {
             await expect(createTag('blocked-create')).rejects.toThrow(FIRST_REJECTION);
 
+            expect(calls.map(c => c.interceptor)).toEqual(['first']);
             expect(await tagValues()).not.toContain('blocked-create');
         });
 
@@ -324,6 +327,15 @@ describe('EntityInterceptor', () => {
             });
         });
 
+        it('does not run for a write an event subscriber makes outside a transaction', async () => {
+            await createNotes([PUBLISH_EVENT_VALUE]);
+            await expect
+                .poll(() => noteValues(), { timeout: 5000 })
+                .toContain(WRITTEN_BY_EVENT_SUBSCRIBER_VALUE);
+
+            expect(calls.map(c => c.value)).not.toContain(WRITTEN_BY_EVENT_SUBSCRIBER_VALUE);
+        });
+
         it('is undefined for a write which no mutation caused', async () => {
             await adminClient.query(interceptedNoteSavedByQueryDocument, { value: 'from-query' });
 
@@ -372,12 +384,6 @@ describe('EntityInterceptor', () => {
 
             expect(await tagValues()).toContain('allowed');
             expect(calls.map(c => c.interceptor)).toEqual(['first', 'second']);
-        });
-
-        it('stops at the first rejection', async () => {
-            await expect(createTag('blocked-create')).rejects.toThrow(FIRST_REJECTION);
-
-            expect(calls.map(c => c.interceptor)).toEqual(['first']);
         });
 
         it('rejects with a later interceptor when the earlier ones let the change through', async () => {

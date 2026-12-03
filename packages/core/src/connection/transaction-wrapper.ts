@@ -28,6 +28,7 @@ export class TransactionWrapper {
     private readonly transactionStorage = new AsyncLocalStorage<{
         ctx: RequestContext;
         queryRunner: QueryRunner;
+        open: boolean;
     }>();
 
     constructor(
@@ -74,7 +75,7 @@ export class TransactionWrapper {
 
         try {
             const result = await this.runWithRetries(
-                () => this.transactionStorage.run({ ctx, queryRunner }, () => lastValueFrom(from(work(ctx)))),
+                () => this.runAttempt(ctx, queryRunner, work),
                 () => queryRunner,
                 // A retry has to roll the transaction back and start a fresh one. That is only
                 // ours to do when we opened the transaction in the first place. When the runner
@@ -120,12 +121,25 @@ export class TransactionWrapper {
 
     /**
      * @description
-     * Returns the RequestContext of the transaction which the current call runs in, when the
-     * given QueryRunner is the one of that transaction.
+     * Returns the RequestContext of the transaction which the current call runs in, while the work
+     * of that transaction runs and the given QueryRunner is the one of that transaction.
      */
     getRequestContext(queryRunner: QueryRunner): RequestContext | undefined {
         const transaction = this.transactionStorage.getStore();
-        return transaction?.queryRunner === queryRunner ? transaction.ctx : undefined;
+        return transaction?.open && transaction.queryRunner === queryRunner ? transaction.ctx : undefined;
+    }
+
+    private async runAttempt<T>(
+        ctx: RequestContext,
+        queryRunner: QueryRunner,
+        work: (ctx: RequestContext) => Observable<T> | Promise<T>,
+    ): Promise<T> {
+        const transaction = { ctx, queryRunner, open: true };
+        try {
+            return await this.transactionStorage.run(transaction, () => lastValueFrom(from(work(ctx))));
+        } finally {
+            transaction.open = false;
+        }
     }
 
     /**
@@ -143,7 +157,7 @@ export class TransactionWrapper {
      * never retried.
      */
     private async runWithRetries<T>(
-        work: () => Observable<T> | Promise<T>,
+        work: () => Promise<T>,
         getQueryRunner: () => QueryRunner,
         restartTransaction: (() => Promise<void>) | undefined,
     ): Promise<T> {
@@ -152,7 +166,7 @@ export class TransactionWrapper {
         // eslint-disable-next-line no-constant-condition
         while (true) {
             try {
-                return await lastValueFrom(from(work()));
+                return await work();
             } catch (err: any) {
                 attempts++;
                 if (

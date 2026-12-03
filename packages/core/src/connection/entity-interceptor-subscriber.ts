@@ -18,11 +18,6 @@ import { VendureEntity } from '../entity/base/base.entity';
 import { TransactionWrapper } from './transaction-wrapper';
 import { TransactionalConnection } from './transactional-connection';
 
-type CallHook = (
-    interceptor: EntityInterceptor,
-    ctx: RequestContext,
-) => Promise<void | string> | void | string;
-
 @Injectable()
 export class EntityInterceptorSubscriber implements EntitySubscriberInterface {
     constructor(
@@ -57,15 +52,7 @@ export class EntityInterceptorSubscriber implements EntitySubscriberInterface {
         );
     }
 
-    async beforeRemove(event: RemoveEvent<any>) {
-        await this.beforeDelete(event);
-    }
-
-    async beforeSoftRemove(event: SoftRemoveEvent<any>) {
-        await this.beforeDelete(event);
-    }
-
-    private async beforeDelete(event: RemoveEvent<any> | SoftRemoveEvent<any>) {
+    async beforeRemove(event: RemoveEvent<any> | SoftRemoveEvent<any>) {
         if (event.entity === undefined) {
             return;
         }
@@ -74,15 +61,25 @@ export class EntityInterceptorSubscriber implements EntitySubscriberInterface {
         );
     }
 
-    private async intercept(queryRunner: QueryRunner, metadata: EntityMetadata, callHook: CallHook) {
+    async beforeSoftRemove(event: SoftRemoveEvent<any>) {
+        await this.beforeRemove(event);
+    }
+
+    private async intercept(
+        queryRunner: QueryRunner,
+        metadata: EntityMetadata,
+        callHook: (
+            interceptor: EntityInterceptor,
+            ctx: RequestContext,
+        ) => Promise<void | string> | void | string,
+    ) {
         const ctx = this.transactionWrapper.getRequestContext(queryRunner);
-        const target = metadata.target;
-        if (!ctx || typeof target !== 'function') {
+        if (!ctx) {
             return;
         }
         const interceptors = this.configService.entityOptions.entityInterceptors.filter(interceptor =>
             interceptor.entities.some(
-                entityType => entityType === target || target.prototype instanceof entityType,
+                entityType => entityType === metadata.target || entityType.isPrototypeOf(metadata.target),
             ),
         );
         for (const interceptor of interceptors) {
