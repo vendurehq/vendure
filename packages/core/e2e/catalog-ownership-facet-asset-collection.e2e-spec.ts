@@ -1,0 +1,961 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+import { CurrencyCode, DeletionResult, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
+import {
+    DefaultJobQueuePlugin,
+    DefaultSearchPlugin,
+    Facet,
+    FacetService,
+    mergeConfig,
+    RequestContextService,
+    Seller,
+    TransactionalConnection,
+} from '@vendure/core';
+import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import path from 'path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { initialData } from '../../../e2e-common/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
+
+import { graphql } from './graphql/graphql-admin';
+import { graphql as shopGraphql } from './graphql/graphql-shop';
+import {
+    assignFacetsToChannelDocument,
+    assignProductToChannelDocument,
+    createAdministratorDocument,
+    createAssetsDocument,
+    createChannelDocument,
+    createRoleDocument,
+} from './graphql/shared-definitions';
+import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { awaitRunningJobs } from './utils/await-running-jobs';
+
+/**
+ * Facets, FacetValues, Assets and Collections have an owner: global, or a Store. A row created in a
+ * Store's context belongs to that Store, and only the owner, or a global admin, may edit it. A
+ * Store-owned Facet, FacetValue or Asset is visible only in its Store, even when it is assigned to
+ * another Channel. Collections are listed by their assignment, as Products are.
+ */
+
+const STORE_A_TOKEN = 'store-a-token';
+const STORE_B_TOKEN = 'store-b-token';
+
+const facetDocument = graphql(`
+    query OwnershipFacet($id: ID!) {
+        facet(id: $id) {
+            id
+            code
+            values {
+                id
+                code
+            }
+        }
+    }
+`);
+
+const facetListDocument = graphql(`
+    query OwnershipFacetList($options: FacetListOptions) {
+        facets(options: $options) {
+            items {
+                id
+                code
+            }
+        }
+    }
+`);
+
+const facetValueListDocument = graphql(`
+    query OwnershipFacetValueList($options: FacetValueListOptions) {
+        facetValues(options: $options) {
+            items {
+                id
+                code
+            }
+        }
+    }
+`);
+
+const createFacetDocument = graphql(`
+    mutation OwnershipCreateFacet($input: CreateFacetInput!) {
+        createFacet(input: $input) {
+            id
+            code
+            values {
+                id
+                code
+            }
+        }
+    }
+`);
+
+const updateFacetDocument = graphql(`
+    mutation OwnershipUpdateFacet($input: UpdateFacetInput!) {
+        updateFacet(input: $input) {
+            id
+            code
+        }
+    }
+`);
+
+const createFacetValuesDocument = graphql(`
+    mutation OwnershipCreateFacetValues($input: [CreateFacetValueInput!]!) {
+        createFacetValues(input: $input) {
+            id
+            code
+        }
+    }
+`);
+
+const productFacetValuesDocument = graphql(`
+    query OwnershipProductFacetValues($id: ID!) {
+        product(id: $id) {
+            id
+            facetValues {
+                id
+                code
+            }
+        }
+    }
+`);
+
+const updateProductFacetValuesDocument = graphql(`
+    mutation OwnershipUpdateProduct($input: UpdateProductInput!) {
+        updateProduct(input: $input) {
+            id
+        }
+    }
+`);
+
+const assetDocument = graphql(`
+    query OwnershipAsset($id: ID!) {
+        asset(id: $id) {
+            id
+        }
+    }
+`);
+
+const updateAssetDocument = graphql(`
+    mutation OwnershipUpdateAsset($input: UpdateAssetInput!) {
+        updateAsset(input: $input) {
+            id
+        }
+    }
+`);
+
+const deleteAssetDocument = graphql(`
+    mutation OwnershipDeleteAsset($input: DeleteAssetInput!) {
+        deleteAsset(input: $input) {
+            result
+        }
+    }
+`);
+
+const assignAssetsToChannelDocument = graphql(`
+    mutation OwnershipAssignAssets($input: AssignAssetsToChannelInput!) {
+        assignAssetsToChannel(input: $input) {
+            id
+        }
+    }
+`);
+
+const collectionDocument = graphql(`
+    query OwnershipCollection($id: ID!) {
+        collection(id: $id) {
+            id
+            parent {
+                id
+            }
+            children {
+                id
+            }
+        }
+    }
+`);
+
+const createCollectionDocument = graphql(`
+    mutation OwnershipCreateCollection($input: CreateCollectionInput!) {
+        createCollection(input: $input) {
+            id
+            parent {
+                id
+            }
+        }
+    }
+`);
+
+const updateCollectionDocument = graphql(`
+    mutation OwnershipUpdateCollection($input: UpdateCollectionInput!) {
+        updateCollection(input: $input) {
+            id
+            isPrivate
+            parent {
+                id
+            }
+        }
+    }
+`);
+
+const updateFacetValuesDocument = graphql(`
+    mutation OwnershipUpdateFacetValues($input: [UpdateFacetValueInput!]!) {
+        updateFacetValues(input: $input) {
+            id
+        }
+    }
+`);
+
+const deleteFacetValuesDocument = graphql(`
+    mutation OwnershipDeleteFacetValues($ids: [ID!]!) {
+        deleteFacetValues(ids: $ids) {
+            result
+        }
+    }
+`);
+
+const deleteFacetDocument = graphql(`
+    mutation OwnershipDeleteFacet($id: ID!) {
+        deleteFacet(id: $id) {
+            result
+        }
+    }
+`);
+
+const variantFacetValuesDocument = graphql(`
+    query OwnershipVariantFacetValues($id: ID!) {
+        productVariant(id: $id) {
+            facetValues {
+                code
+            }
+        }
+    }
+`);
+
+const updateVariantFacetValuesDocument = graphql(`
+    mutation OwnershipUpdateVariants($input: [UpdateProductVariantInput!]!) {
+        updateProductVariants(input: $input) {
+            id
+        }
+    }
+`);
+
+const removeFacetsFromChannelDocument = graphql(`
+    mutation OwnershipRemoveFacets($input: RemoveFacetsFromChannelInput!) {
+        removeFacetsFromChannel(input: $input) {
+            ... on Facet {
+                id
+            }
+        }
+    }
+`);
+
+const productFeaturedAssetDocument = graphql(`
+    query OwnershipProductFeaturedAsset($id: ID!) {
+        product(id: $id) {
+            featuredAsset {
+                id
+            }
+        }
+    }
+`);
+
+const updateProductFeaturedAssetDocument = graphql(`
+    mutation OwnershipUpdateProductAsset($input: UpdateProductInput!) {
+        updateProduct(input: $input) {
+            id
+        }
+    }
+`);
+
+const collectionPositionDocument = graphql(`
+    query OwnershipCollectionPosition($id: ID!) {
+        collection(id: $id) {
+            id
+            position
+        }
+    }
+`);
+
+const shopSearchDocument = shopGraphql(`
+    query OwnershipShopSearch($input: SearchInput!) {
+        search(input: $input) {
+            items {
+                productId
+                productAsset {
+                    id
+                }
+            }
+        }
+    }
+`);
+
+const shopFacetDocument = shopGraphql(`
+    query OwnershipShopFacet($id: ID!) {
+        facet(id: $id) {
+            id
+            values {
+                code
+            }
+        }
+    }
+`);
+
+const shopProductFacetValuesDocument = shopGraphql(`
+    query OwnershipShopProduct($id: ID!) {
+        product(id: $id) {
+            facetValues {
+                code
+            }
+        }
+    }
+`);
+
+const moveCollectionDocument = graphql(`
+    mutation OwnershipMoveCollection($input: MoveCollectionInput!) {
+        moveCollection(input: $input) {
+            id
+        }
+    }
+`);
+
+const assignCollectionsToChannelDocument = graphql(`
+    mutation OwnershipAssignCollections($input: AssignCollectionsToChannelInput!) {
+        assignCollectionsToChannel(input: $input) {
+            id
+        }
+    }
+`);
+
+function collectionInput(slug: string, parentId?: string) {
+    return {
+        parentId,
+        filters: [],
+        translations: [{ languageCode: LanguageCode.en, name: slug, slug, description: '' }],
+    };
+}
+
+function facetInput(code: string) {
+    return { code, isPrivate: false, translations: [{ languageCode: LanguageCode.en, name: code }] };
+}
+
+describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
+    const { server, adminClient, shopClient } = createTestEnvironment(
+        mergeConfig(testConfig(), { plugins: [DefaultSearchPlugin, DefaultJobQueuePlugin] }),
+    );
+    let storeAId: string;
+    let storeBId: string;
+
+    async function asSuperAdminIn(token: string) {
+        await adminClient.asSuperAdmin();
+        adminClient.setChannelToken(token);
+    }
+
+    async function asStoreAAdmin() {
+        adminClient.setChannelToken(STORE_A_TOKEN);
+        await adminClient.asUserWithCredentials('store-a-admin@test.com', 'test');
+    }
+
+    beforeAll(async () => {
+        await server.init({
+            initialData,
+            productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-minimal.csv'),
+            customerCount: 1,
+        });
+        await adminClient.asSuperAdmin();
+        for (const [code, token] of [
+            ['store-a', STORE_A_TOKEN],
+            ['store-b', STORE_B_TOKEN],
+        ]) {
+            const { createChannel } = await adminClient.query(createChannelDocument, {
+                input: {
+                    code,
+                    token,
+                    defaultLanguageCode: LanguageCode.en,
+                    defaultCurrencyCode: CurrencyCode.USD,
+                    pricesIncludeTax: false,
+                    defaultShippingZoneId: 'T_1',
+                    defaultTaxZoneId: 'T_1',
+                },
+            });
+            if (!('id' in createChannel)) {
+                throw new Error('Could not create the Channel');
+            }
+            if (code === 'store-a') {
+                storeAId = createChannel.id;
+            } else {
+                storeBId = createChannel.id;
+            }
+        }
+        adminClient.setChannelToken(STORE_A_TOKEN);
+        const { createRole } = await adminClient.query(createRoleDocument, {
+            input: {
+                code: 'store-a-catalog',
+                description: 'Store A catalog admin',
+                permissions: [
+                    Permission.CreateCatalog,
+                    Permission.ReadCatalog,
+                    Permission.UpdateCatalog,
+                    Permission.DeleteCatalog,
+                ],
+            },
+        });
+        await adminClient.query(createAdministratorDocument, {
+            input: {
+                firstName: 'Store',
+                lastName: 'A',
+                emailAddress: 'store-a-admin@test.com',
+                password: 'test',
+                roleAssignments: [{ roleId: createRole.id, channelId: storeAId }],
+            },
+        });
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        await adminClient.query(assignProductToChannelDocument, {
+            input: { productIds: ['T_1'], channelId: storeAId },
+        });
+        await adminClient.query(assignProductToChannelDocument, {
+            input: { productIds: ['T_1'], channelId: storeBId },
+        });
+    }, TEST_SETUP_TIMEOUT_MS);
+
+    afterAll(async () => {
+        await server.destroy();
+    });
+
+    describe('Facets and FacetValues', () => {
+        let globalFacetId: string;
+        let storeAFacetId: string;
+        let storeAValueId: string;
+        let globalValueId: string;
+
+        it('makes Facet codes unique per owner', async () => {
+            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            const { createFacet: globalFacet } = await adminClient.query(createFacetDocument, {
+                input: { ...facetInput('brand'), values: [{ code: 'acme', translations: [] }] },
+            });
+            globalFacetId = globalFacet.id;
+            globalValueId = globalFacet.values[0].id;
+            expect(globalFacet.code).toBe('brand');
+
+            adminClient.setChannelToken(STORE_A_TOKEN);
+            const { createFacet: storeFacet } = await adminClient.query(createFacetDocument, {
+                input: facetInput('brand'),
+            });
+            storeAFacetId = storeFacet.id;
+            // Not "brand-2": the global Facet has another owner
+            expect(storeFacet.code).toBe('brand');
+
+            const { createFacet: secondStoreFacet } = await adminClient.query(createFacetDocument, {
+                input: facetInput('brand'),
+            });
+            expect(secondStoreFacet.code).toBe('brand-2');
+        });
+
+        it('shows a Store-owned Facet only in its Store, even when assigned to another Channel', async () => {
+            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.query(assignFacetsToChannelDocument, {
+                input: { facetIds: [globalFacetId], channelId: storeAId },
+            });
+            await adminClient.query(assignFacetsToChannelDocument, {
+                input: { facetIds: [globalFacetId, storeAFacetId], channelId: storeBId },
+            });
+
+            adminClient.setChannelToken(STORE_B_TOKEN);
+            const { facet: inB } = await adminClient.query(facetDocument, { id: storeAFacetId });
+            expect(inB).toBeNull();
+            const { facets } = await adminClient.query(facetListDocument, {
+                options: { filter: { code: { contains: 'brand' } } },
+            });
+            expect(facets.items.map(f => f.id)).toEqual([globalFacetId]);
+
+            adminClient.setChannelToken(STORE_A_TOKEN);
+            const { facet: inA } = await adminClient.query(facetDocument, { id: storeAFacetId });
+            expect(inA?.id).toBe(storeAFacetId);
+
+            // A global context sees every owner
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            const { facet: inGlobal } = await adminClient.query(facetDocument, { id: storeAFacetId });
+            expect(inGlobal?.id).toBe(storeAFacetId);
+        });
+
+        it('lets a Store add its own value to a global Facet', async () => {
+            await asStoreAAdmin();
+            const { createFacetValues } = await adminClient.query(createFacetValuesDocument, {
+                input: [{ facetId: globalFacetId, code: 'a-only', translations: [] }],
+            });
+            storeAValueId = createFacetValues[0].id;
+            const { facet } = await adminClient.query(facetDocument, { id: globalFacetId });
+            expect(facet?.values.map(v => v.code).sort()).toEqual(['a-only', 'acme']);
+        });
+
+        it('shows a Store-owned FacetValue on a global Product only in its Store', async () => {
+            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            // Assign the Store's value to Store B too, so that only the owner hides it there
+            await adminClient.query(assignFacetsToChannelDocument, {
+                input: { facetIds: [globalFacetId], channelId: storeBId },
+            });
+            await adminClient.query(updateProductFacetValuesDocument, {
+                input: { id: 'T_1', facetValueIds: [globalValueId, storeAValueId] },
+            });
+
+            adminClient.setChannelToken(STORE_A_TOKEN);
+            const { product: inA } = await adminClient.query(productFacetValuesDocument, { id: 'T_1' });
+            expect(inA?.facetValues.map(v => v.code).sort()).toEqual(['a-only', 'acme']);
+
+            adminClient.setChannelToken(STORE_B_TOKEN);
+            const { product: inB } = await adminClient.query(productFacetValuesDocument, { id: 'T_1' });
+            expect(inB?.facetValues.map(v => v.code)).toEqual(['acme']);
+            const { facet } = await adminClient.query(facetDocument, { id: globalFacetId });
+            expect(facet?.values.map(v => v.code)).toEqual(['acme']);
+            const { facetValues } = await adminClient.query(facetValueListDocument, {
+                options: { filter: { facetId: { eq: globalFacetId } } },
+            });
+            expect(facetValues.items.map(v => v.code)).toEqual(['acme']);
+
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            const { product: inGlobal } = await adminClient.query(productFacetValuesDocument, {
+                id: 'T_1',
+            });
+            expect(inGlobal?.facetValues.map(v => v.code).sort()).toEqual(['a-only', 'acme']);
+        });
+
+        it('lets a Store admin edit its own Facet', async () => {
+            await asStoreAAdmin();
+            const { updateFacet } = await adminClient.query(updateFacetDocument, {
+                input: { id: storeAFacetId, code: 'store-brand' },
+            });
+            expect(updateFacet.code).toBe('store-brand');
+        });
+
+        it(
+            'does not let a Store admin edit a global Facet',
+            assertThrowsWithMessage(async () => {
+                await asStoreAAdmin();
+                await adminClient.query(updateFacetDocument, { input: { id: globalFacetId, code: 'x' } });
+            }, 'You are not currently authorized to perform this action'),
+        );
+
+        it('lets a global admin edit a global Facet in a Store context', async () => {
+            await asSuperAdminIn(STORE_A_TOKEN);
+            const { updateFacet } = await adminClient.query(updateFacetDocument, {
+                input: { id: globalFacetId, code: 'global-brand' },
+            });
+            expect(updateFacet.code).toBe('global-brand');
+            await adminClient.query(updateFacetDocument, { input: { id: globalFacetId, code: 'brand' } });
+        });
+        // The input lists only the values the Store sees, so the others must be kept
+        it("keeps another Store's FacetValue when a Store sets a Product's FacetValues", async () => {
+            await asSuperAdminIn(STORE_B_TOKEN);
+            await adminClient.query(updateProductFacetValuesDocument, {
+                input: { id: 'T_1', facetValueIds: [globalValueId] },
+            });
+            adminClient.setChannelToken(STORE_A_TOKEN);
+            const { product } = await adminClient.query(productFacetValuesDocument, { id: 'T_1' });
+            expect(product?.facetValues.map(v => v.code).sort()).toEqual(['a-only', 'acme']);
+        });
+
+        it('hides the Facets and FacetValues of other Stores from the Shop API in the default Channel', async () => {
+            shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            const { facet: storeFacet } = await shopClient.query(shopFacetDocument, { id: storeAFacetId });
+            expect(storeFacet).toBeNull();
+            const { facet: globalFacet } = await shopClient.query(shopFacetDocument, { id: globalFacetId });
+            expect(globalFacet?.values.map(v => v.code)).toEqual(['acme']);
+            const { product } = await shopClient.query(shopProductFacetValuesDocument, { id: 'T_1' });
+            expect(product?.facetValues.map(v => v.code)).toEqual(['acme']);
+        });
+
+        it(
+            'does not let a Store admin update a global FacetValue',
+            assertThrowsWithMessage(async () => {
+                await asStoreAAdmin();
+                await adminClient.query(updateFacetValuesDocument, {
+                    input: [{ id: globalValueId, code: 'x' }],
+                });
+            }, 'You are not currently authorized to perform this action'),
+        );
+
+        it(
+            'does not let a Store admin delete a global FacetValue',
+            assertThrowsWithMessage(async () => {
+                await asStoreAAdmin();
+                await adminClient.query(deleteFacetValuesDocument, { ids: [globalValueId] });
+            }, 'You are not currently authorized to perform this action'),
+        );
+
+        it(
+            'does not let a Store admin delete a global Facet',
+            assertThrowsWithMessage(async () => {
+                await asStoreAAdmin();
+                await adminClient.query(deleteFacetDocument, { id: globalFacetId });
+            }, 'You are not currently authorized to perform this action'),
+        );
+
+        it("finds the Store's own Facet by code before the global one", async () => {
+            await asStoreAAdmin();
+            const { createFacet } = await adminClient.query(createFacetDocument, {
+                input: facetInput('brand'),
+            });
+            expect(createFacet.code).toBe('brand');
+            const requestContextService = server.app.get(RequestContextService);
+            const facetService = server.app.get(FacetService);
+            const storeCtx = await requestContextService.create({
+                apiType: 'admin',
+                channelOrToken: STORE_A_TOKEN,
+            });
+            const globalCtx = await requestContextService.create({ apiType: 'admin' });
+            const inStore = await facetService.findByCode(storeCtx, 'brand', LanguageCode.en);
+            const inGlobal = await facetService.findByCode(globalCtx, 'brand', LanguageCode.en);
+            expect(String(inStore?.id)).toBe(createFacet.id.replace('T_', ''));
+            expect(String(inGlobal?.id)).toBe(globalFacetId.replace('T_', ''));
+        });
+
+        it("gives a value created in a global context under a Store's Facet to that Store", async () => {
+            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.query(createFacetValuesDocument, {
+                input: [{ facetId: storeAFacetId, code: 'from-global', translations: [] }],
+            });
+            // It is assigned to the Store's Channel, so the Store sees it
+            await asStoreAAdmin();
+            const { facet } = await adminClient.query(facetDocument, { id: storeAFacetId });
+            expect(facet?.values.map(v => v.code)).toContain('from-global');
+        });
+
+        it("keeps another Store's FacetValue when a Store sets a variant's FacetValues", async () => {
+            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.query(updateVariantFacetValuesDocument, {
+                input: [{ id: 'T_1', facetValueIds: [globalValueId, storeAValueId] }],
+            });
+            adminClient.setChannelToken(STORE_B_TOKEN);
+            await adminClient.query(updateVariantFacetValuesDocument, {
+                input: [{ id: 'T_1', facetValueIds: [globalValueId] }],
+            });
+            adminClient.setChannelToken(STORE_A_TOKEN);
+            const { productVariant } = await adminClient.query(variantFacetValuesDocument, { id: 'T_1' });
+            expect(productVariant?.facetValues.map(v => v.code).sort()).toEqual(['a-only', 'acme']);
+        });
+
+        it('does not find a Seller-owned Facet by code', async () => {
+            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            const { createFacet } = await adminClient.query(createFacetDocument, {
+                input: facetInput('seller-brand'),
+            });
+            const connection = server.app.get(TransactionalConnection).rawConnection;
+            const [seller] = await connection.getRepository(Seller).find({ take: 1 });
+            await connection
+                .getRepository(Facet)
+                .update(createFacet.id.replace('T_', ''), { ownerSellerId: seller.id });
+            const requestContextService = server.app.get(RequestContextService);
+            const facetService = server.app.get(FacetService);
+            for (const channelOrToken of [STORE_A_TOKEN, undefined]) {
+                const ctx = await requestContextService.create({ apiType: 'admin', channelOrToken });
+                expect(await facetService.findByCode(ctx, 'seller-brand', LanguageCode.en)).toBeUndefined();
+            }
+        });
+
+        it('removes every value of a Facet from a Channel, and assigns only those its Store sees', async () => {
+            await asSuperAdminIn(STORE_B_TOKEN);
+            await adminClient.query(createFacetValuesDocument, {
+                input: [{ facetId: globalFacetId, code: 'b-only', translations: [] }],
+            });
+            const valueCodesInB = async () => {
+                adminClient.setChannelToken(STORE_B_TOKEN);
+                const { facetValues } = await adminClient.query(facetValueListDocument, {
+                    options: { filter: { facetId: { eq: globalFacetId } } },
+                });
+                return facetValues.items.map(v => v.code).sort();
+            };
+            expect(await valueCodesInB()).toEqual(['acme', 'b-only']);
+
+            // Removed in Store A's context: Store B's own value leaves Channel B too
+            adminClient.setChannelToken(STORE_A_TOKEN);
+            await adminClient.query(removeFacetsFromChannelDocument, {
+                input: { facetIds: [globalFacetId], channelId: storeBId, force: true },
+            });
+            expect(await valueCodesInB()).toEqual([]);
+
+            // Assigned in Store A's context: the values Store B sees, but not Store A's own
+            adminClient.setChannelToken(STORE_A_TOKEN);
+            await adminClient.query(assignFacetsToChannelDocument, {
+                input: { facetIds: [globalFacetId], channelId: storeBId },
+            });
+            expect(await valueCodesInB()).toEqual(['acme', 'b-only']);
+        });
+    });
+
+    describe('Assets', () => {
+        let globalAssetId: string;
+        let storeAAssetId: string;
+
+        async function createAsset(): Promise<string> {
+            const { createAssets } = await adminClient.fileUploadMutation({
+                mutation: createAssetsDocument,
+                filePaths: [path.join(__dirname, 'fixtures/assets/pps1.jpg')],
+                mapVariables: filePaths => ({ input: filePaths.map(() => ({ file: null })) }),
+            });
+            return (createAssets[0] as { id: string }).id;
+        }
+
+        beforeAll(async () => {
+            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            globalAssetId = await createAsset();
+            await adminClient.query(assignAssetsToChannelDocument, {
+                input: { assetIds: [globalAssetId], channelId: storeAId },
+            });
+            await asStoreAAdmin();
+            storeAAssetId = await createAsset();
+        });
+
+        it('shows a Store-owned Asset only in its Store, even when assigned to another Channel', async () => {
+            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.query(assignAssetsToChannelDocument, {
+                input: { assetIds: [storeAAssetId], channelId: storeBId },
+            });
+            adminClient.setChannelToken(STORE_B_TOKEN);
+            const { asset: inB } = await adminClient.query(assetDocument, { id: storeAAssetId });
+            expect(inB).toBeNull();
+            adminClient.setChannelToken(STORE_A_TOKEN);
+            const { asset: inA } = await adminClient.query(assetDocument, { id: storeAAssetId });
+            expect(inA?.id).toBe(storeAAssetId);
+        });
+
+        it(
+            'does not let a Store admin edit a global Asset',
+            assertThrowsWithMessage(async () => {
+                await asStoreAAdmin();
+                await adminClient.query(updateAssetDocument, { input: { id: globalAssetId, name: 'x' } });
+            }, 'You are not currently authorized to perform this action'),
+        );
+
+        it('shows a Store-owned featured Asset of a shared Product only in its Store and its index', async () => {
+            await asSuperAdminIn(STORE_A_TOKEN);
+            await adminClient.query(updateProductFeaturedAssetDocument, {
+                input: { id: 'T_1', featuredAssetId: storeAAssetId, assetIds: [storeAAssetId] },
+            });
+            await awaitRunningJobs(adminClient);
+            const { product: inA } = await adminClient.query(productFeaturedAssetDocument, { id: 'T_1' });
+            expect(inA?.featuredAsset?.id).toBe(storeAAssetId);
+            adminClient.setChannelToken(STORE_B_TOKEN);
+            const { product: inB } = await adminClient.query(productFeaturedAssetDocument, { id: 'T_1' });
+            expect(inB?.featuredAsset).toBeNull();
+
+            const productAssetInIndex = async (token: string) => {
+                shopClient.setChannelToken(token);
+                const { search } = await shopClient.query(shopSearchDocument, {
+                    input: { groupByProduct: true, take: 100 },
+                });
+                return search.items.find(item => item.productId === 'T_1')?.productAsset;
+            };
+            expect((await productAssetInIndex(STORE_A_TOKEN))?.id).toBe(storeAAssetId);
+            expect(await productAssetInIndex(STORE_B_TOKEN)).toBeNull();
+            expect(await productAssetInIndex(E2E_DEFAULT_CHANNEL_TOKEN)).toBeNull();
+
+            // So that the Asset can be deleted below
+            adminClient.setChannelToken(STORE_A_TOKEN);
+            await adminClient.query(updateProductFeaturedAssetDocument, {
+                input: { id: 'T_1', featuredAssetId: null, assetIds: [] },
+            });
+            await awaitRunningJobs(adminClient);
+        });
+
+        it('removes a global Asset from the Store only, when deleted there', async () => {
+            await asStoreAAdmin();
+            const { deleteAsset } = await adminClient.query(deleteAssetDocument, {
+                input: { assetId: globalAssetId },
+            });
+            expect(deleteAsset.result).toBe(DeletionResult.DELETED);
+            const { asset: inA } = await adminClient.query(assetDocument, { id: globalAssetId });
+            expect(inA).toBeNull();
+            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            const { asset: inGlobal } = await adminClient.query(assetDocument, { id: globalAssetId });
+            expect(inGlobal?.id).toBe(globalAssetId);
+        });
+
+        it('deletes a Store-owned Asset, when its Store deletes it', async () => {
+            await asStoreAAdmin();
+            const { deleteAsset } = await adminClient.query(deleteAssetDocument, {
+                input: { assetId: storeAAssetId },
+            });
+            expect(deleteAsset.result).toBe(DeletionResult.DELETED);
+            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            const { asset } = await adminClient.query(assetDocument, { id: storeAAssetId });
+            expect(asset).toBeNull();
+        });
+
+        it('deletes a Store-owned Asset, when a global admin deletes it', async () => {
+            await asStoreAAdmin();
+            const assetId = await createAsset();
+            // In a second Channel, so that deleting it is not just removing its only Channel
+            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.query(assignAssetsToChannelDocument, {
+                input: { assetIds: [assetId], channelId: storeBId },
+            });
+            const { deleteAsset } = await adminClient.query(deleteAssetDocument, { input: { assetId } });
+            expect(deleteAsset.result).toBe(DeletionResult.DELETED);
+            await asSuperAdminIn(STORE_A_TOKEN);
+            const { asset } = await adminClient.query(assetDocument, { id: assetId });
+            expect(asset).toBeNull();
+        });
+    });
+
+    describe('Collections', () => {
+        let globalCollectionId: string;
+        let otherGlobalCollectionId: string;
+        let storeACollectionId: string;
+
+        beforeAll(async () => {
+            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            const { createCollection: g1 } = await adminClient.query(createCollectionDocument, {
+                input: collectionInput('global-parent'),
+            });
+            const { createCollection: g2 } = await adminClient.query(createCollectionDocument, {
+                input: collectionInput('other-global'),
+            });
+            globalCollectionId = g1.id;
+            otherGlobalCollectionId = g2.id;
+            for (const channelId of [storeAId, storeBId]) {
+                await adminClient.query(assignCollectionsToChannelDocument, {
+                    input: { collectionIds: [globalCollectionId, otherGlobalCollectionId], channelId },
+                });
+            }
+        });
+
+        it('lets a Store Collection sit under a global parent', async () => {
+            await asStoreAAdmin();
+            const { createCollection } = await adminClient.query(createCollectionDocument, {
+                input: collectionInput('store-a-child', globalCollectionId),
+            });
+            storeACollectionId = createCollection.id;
+            expect(createCollection.parent?.id).toBe(globalCollectionId);
+        });
+
+        it('shows the Store-owned child of a global Collection in its Store', async () => {
+            await asStoreAAdmin();
+            const { collection: parentInA } = await adminClient.query(collectionDocument, {
+                id: globalCollectionId,
+            });
+            expect(parentInA?.children.map(c => c.id)).toEqual([storeACollectionId]);
+        });
+
+        it('lets a Store admin edit its own Collection', async () => {
+            await asStoreAAdmin();
+            const { updateCollection } = await adminClient.query(updateCollectionDocument, {
+                input: { id: storeACollectionId, isPrivate: true },
+            });
+            expect(updateCollection.isPrivate).toBe(true);
+        });
+
+        it(
+            'does not let a Store admin edit a global Collection',
+            assertThrowsWithMessage(async () => {
+                await asStoreAAdmin();
+                await adminClient.query(updateCollectionDocument, {
+                    input: { id: globalCollectionId, isPrivate: true },
+                });
+            }, 'You are not currently authorized to perform this action'),
+        );
+
+        it(
+            'does not let a global Collection move under a Store Collection',
+            assertThrowsWithMessage(async () => {
+                await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+                await adminClient.query(moveCollectionDocument, {
+                    input: { collectionId: otherGlobalCollectionId, parentId: storeACollectionId, index: 0 },
+                });
+            }, 'A Collection can only sit under a global Collection or under a Collection with the same owner'),
+        );
+
+        it(
+            'rejects a parent which is not in the active Channel',
+            assertThrowsWithMessage(async () => {
+                await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+                const { createCollection: unassigned } = await adminClient.query(createCollectionDocument, {
+                    input: collectionInput('not-in-store-a'),
+                });
+                await asStoreAAdmin();
+                await adminClient.query(createCollectionDocument, {
+                    input: collectionInput('orphan', unassigned.id),
+                });
+            }, 'No Collection with the id'),
+        );
+
+        it(
+            'rejects a parent owned by another Store',
+            assertThrowsWithMessage(async () => {
+                await asSuperAdminIn(STORE_B_TOKEN);
+                const { createCollection: storeBCollection } = await adminClient.query(
+                    createCollectionDocument,
+                    { input: collectionInput('store-b-own') },
+                );
+                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                await adminClient.query(assignCollectionsToChannelDocument, {
+                    input: { collectionIds: [storeBCollection.id], channelId: storeAId },
+                });
+                await asStoreAAdmin();
+                await adminClient.query(createCollectionDocument, {
+                    input: collectionInput('under-store-b', storeBCollection.id),
+                });
+            }, 'A Collection can only sit under a global Collection or under a Collection with the same owner'),
+        );
+
+        // A new parentId goes through the checks of moveCollection, and moves the Collection
+        it('moves a Collection whose parentId is updated', async () => {
+            await asStoreAAdmin();
+            const { updateCollection } = await adminClient.query(updateCollectionDocument, {
+                input: { id: storeACollectionId, parentId: otherGlobalCollectionId },
+            });
+            expect(updateCollection.parent?.id).toBe(otherGlobalCollectionId);
+            const { collection: oldParent } = await adminClient.query(collectionDocument, {
+                id: globalCollectionId,
+            });
+            expect(oldParent?.children.map(c => c.id)).not.toContain(storeACollectionId);
+            const { collection: newParent } = await adminClient.query(collectionDocument, {
+                id: otherGlobalCollectionId,
+            });
+            expect(newParent?.children.map(c => c.id)).toContain(storeACollectionId);
+        });
+
+        it(
+            'checks the owner of a parentId given to updateCollection',
+            assertThrowsWithMessage(async () => {
+                await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+                await adminClient.query(updateCollectionDocument, {
+                    input: { id: globalCollectionId, parentId: storeACollectionId },
+                });
+            }, 'A Collection can only sit under a global Collection or under a Collection with the same owner'),
+        );
+
+        it('repositions only the siblings the Store admin may edit', async () => {
+            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            const { createCollection: globalSibling } = await adminClient.query(createCollectionDocument, {
+                input: collectionInput('global-sibling', otherGlobalCollectionId),
+            });
+            await adminClient.query(assignCollectionsToChannelDocument, {
+                input: { collectionIds: [globalSibling.id], channelId: storeAId },
+            });
+            const position = async (id: string) => {
+                await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+                const { collection } = await adminClient.query(collectionPositionDocument, { id });
+                return collection?.position;
+            };
+            const globalSiblingBefore = await position(globalSibling.id);
+
+            await asStoreAAdmin();
+            await adminClient.query(moveCollectionDocument, {
+                input: { collectionId: storeACollectionId, parentId: otherGlobalCollectionId, index: 1 },
+            });
+            expect(await position(storeACollectionId)).toBe(1);
+            // The global sibling is not saved, so it keeps its position, even if two siblings tie
+            expect(await position(globalSibling.id)).toBe(globalSiblingBefore);
+        });
+
+        it('gives a Collection created in a global context under a Store Collection to that Store', async () => {
+            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            const { createCollection } = await adminClient.query(createCollectionDocument, {
+                input: collectionInput('store-a-grandchild', storeACollectionId),
+            });
+            // It is assigned to the Store's Channel, and Store A owns it, so its admin may edit it
+            await asStoreAAdmin();
+            const { updateCollection } = await adminClient.query(updateCollectionDocument, {
+                input: { id: createCollection.id, isPrivate: true },
+            });
+            expect(updateCollection.isPrivate).toBe(true);
+        });
+    });
+});

@@ -696,6 +696,9 @@ describe('Duplicating entities', () => {
 
             beforeAll(async () => {
                 await adminClient.asSuperAdmin();
+                // The parent must be visible in the active Channel. An earlier test leaves the
+                // second Channel active, where T_2 is not assigned.
+                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
                 const { createCollection } = await adminClient.query(createCollectionDocument, {
                     input: {
