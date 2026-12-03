@@ -15,7 +15,7 @@ describe('order pricing backfill runner', () => {
     describe('isUuidPrimaryKey()', () => {
         const metadata = (column: Record<string, unknown>) => ({ primaryColumns: [column] }) as any;
 
-        it('takes an integer primary key as ordered', () => {
+        it('returns false for an integer primary key', () => {
             expect(isUuidPrimaryKey(metadata({ generationStrategy: 'increment', type: 'int' }))).toBe(false);
         });
 
@@ -61,6 +61,7 @@ describe('order pricing backfill runner', () => {
             add('order_line_reference', 'priceWithTax');
             add('shipping_line', 'shippingMethodId', options.methodNullable ?? true);
             return {
+                query: () => Promise.resolve([{ version: '3.45.1' }]),
                 getTable: (name: string) =>
                     Promise.resolve(
                         new Table({
@@ -89,6 +90,18 @@ describe('order pricing backfill runner', () => {
             );
             await expect(assertBackfillSchema(columnsOf({ without: ['order.total'] }), t)).rejects.toThrow(
                 'order.total is missing',
+            );
+        });
+
+        it('refuses SQLite before 3.33, which has no UPDATE … FROM', async () => {
+            const sqlite = { ...t, isSqlite: true };
+            const withVersion = (version: string) => ({
+                ...columnsOf(),
+                query: () => Promise.resolve([{ version }]),
+            });
+            await expect(assertBackfillSchema(withVersion('3.33.0'), sqlite)).resolves.toBeUndefined();
+            await expect(assertBackfillSchema(withVersion('3.32.3'), sqlite)).rejects.toThrow(
+                'needs SQLite 3.33 or later, for UPDATE … FROM. This database runs SQLite 3.32.3.',
             );
         });
 

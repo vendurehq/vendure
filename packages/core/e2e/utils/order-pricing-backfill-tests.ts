@@ -381,8 +381,9 @@ export function orderPricingBackfillTests(config: Required<VendureConfig>, ids: 
             },
         );
 
-        // OSS-1833: a v3.9 row from before the modification keeps its stored value.
-        it('keeps the value of a v3.9 row from before a modification', async () => {
+        // OSS-1833: a v3.9 row from before the modification keeps its stored value. With times to
+        // the second, the rows the test tells apart share a second.
+        it.skipIf(secondsOnly)('keeps the value of a v3.9 row from before a modification', async () => {
             const line = await modifiedLine({ keepFirstRow: true });
 
             const result = await backfill();
@@ -403,40 +404,46 @@ export function orderPricingBackfillTests(config: Required<VendureConfig>, ids: 
 
         // OSS-1833: a redo (high-water mark) reads back the row the first run created, which is newer
         // than the modification by ID but not by time, and comes to the same values.
-        it('backfills a modified order again with the CancellationLine row it created', async () => {
-            const line = await modifiedLine();
-            const first = await backfill();
-            const firstRows = await cancellationRows(line.lineId);
-            expect(firstRows.length).toBe(3);
-            // A redo needs the v3 values the first run overwrote.
-            for (const l of line.stored.lines) {
-                await repo(OrderLine).update(l.id, { adjustments: l.adjustments, taxLines: l.taxLines });
-            }
-            for (const sl of line.stored.shippingLines) {
-                await repo(ShippingLine).update(sl.id, {
-                    adjustments: sl.adjustments,
-                    taxLines: sl.taxLines,
-                });
-            }
-            const { subTotal, subTotalWithTax, shipping, shippingWithTax } = line.stored;
-            await clearSnapshot(line.placed.id, { subTotal, subTotalWithTax, shipping, shippingWithTax });
+        it.skipIf(secondsOnly)(
+            'backfills a modified order again with the CancellationLine row it created',
+            async () => {
+                const line = await modifiedLine();
+                const first = await backfill();
+                const firstRows = await cancellationRows(line.lineId);
+                expect(firstRows.length).toBe(3);
+                // A redo needs the v3 values the first run overwrote.
+                for (const l of line.stored.lines) {
+                    await repo(OrderLine).update(l.id, { adjustments: l.adjustments, taxLines: l.taxLines });
+                }
+                for (const sl of line.stored.shippingLines) {
+                    await repo(ShippingLine).update(sl.id, {
+                        adjustments: sl.adjustments,
+                        taxLines: sl.taxLines,
+                    });
+                }
+                const { subTotal, subTotalWithTax, shipping, shippingWithTax } = line.stored;
+                await clearSnapshot(line.placed.id, { subTotal, subTotalWithTax, shipping, shippingWithTax });
 
-            const redo = await backfill();
+                const redo = await backfill();
 
-            expect([redo.cancellationLinesCreated, redo.cancellationLinesConverted]).toEqual([0, 3]);
-            expect([first.cancellationMismatches, redo.cancellationMismatches]).toEqual([0, 0]);
-            const rows = await cancellationRows(line.lineId);
-            const values = (r: CancellationLine) => [
-                r.id,
-                r.quantity,
-                r.price,
-                r.priceWithTax,
-                r.createdAt.getTime(),
-            ];
-            expect(rows.map(values)).toEqual(firstRows.map(values));
-            const after = await loadOrder(line.placed.id);
-            expect([after.total, after.totalWithTax]).toEqual([line.stored.total, line.stored.totalWithTax]);
-        });
+                expect([redo.cancellationLinesCreated, redo.cancellationLinesConverted]).toEqual([0, 3]);
+                expect([first.cancellationMismatches, redo.cancellationMismatches]).toEqual([0, 0]);
+                const rows = await cancellationRows(line.lineId);
+                const values = (r: CancellationLine) => [
+                    r.id,
+                    r.quantity,
+                    r.price,
+                    r.priceWithTax,
+                    r.createdAt.getTime(),
+                ];
+                expect(rows.map(values)).toEqual(firstRows.map(values));
+                const after = await loadOrder(line.placed.id);
+                expect([after.total, after.totalWithTax]).toEqual([
+                    line.stored.total,
+                    line.stored.totalWithTax,
+                ]);
+            },
+        );
 
         // OSS-1833: v3's modifyOrder() stores an added item's OrderModificationLine with the quantity
         // added minus the line's quantity, so adding 1 to a line of 3 stores -2. A cancellation of 2
@@ -528,6 +535,32 @@ export function orderPricingBackfillTests(config: Required<VendureConfig>, ids: 
                 expect(result.ambiguousCancellationTimes).toBe(1);
             },
         );
+
+        // OSS-1834: with UUIDs, two modifications with the same time leave the last one a guess, so
+        // each cancellation of the order counts as ambiguous.
+        it.runIf(ids.uuids)('counts the cancellations of an order whose last modifications tie', async () => {
+            const line = await modifiedLine();
+            const [modification] = await repo(OrderModification).find({
+                where: { order: { id: line.placed.id } },
+            });
+            const tie = await repo(OrderModification).save(
+                repo(OrderModification).create({
+                    order: { id: line.placed.id },
+                    note: '',
+                    priceChange: 0,
+                }),
+            );
+            await repo(OrderModification).update(tie.id, { createdAt: modification.createdAt });
+            const entries = await connection.rawConnection.getRepository('OrderHistoryEntry').count({
+                where: { type: 'ORDER_CANCELLATION', order: { id: line.placed.id } },
+            });
+
+            const result = await backfill();
+
+            expect(entries).toBe(3);
+            expect([result.orders, result.ambiguousCancellationTimes]).toEqual([1, entries]);
+            await repo(OrderModification).delete(tie.id);
+        });
 
         it('creates a shipping line with no method for an imported order with a stored shipping and no shipping line', async () => {
             const placed = await placeOrder();
