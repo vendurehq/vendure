@@ -2,15 +2,17 @@
 title: "StoreCatalogCondition"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/helpers/channel-assignment/store-catalog-membership.ts" sourceLine="22" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/channel-assignment/store-catalog-membership.ts" sourceLine="28" packageName="@vendure/core" since="4.0.0" />
 
-Which condition `ChannelAssignmentService.storeCatalogCondition()` builds for a Product or
-Collection in a [Store](/reference/typescript-api/entities/store#store):
+Which condition `ChannelAssignmentService.storeCatalogCondition()` builds for a Product,
+Collection or ProductVariant in a [Store](/reference/typescript-api/entities/store#store):
 
 - `member`: the entity is in the Store. It has a row in the Store, or the Store owns it, or it is
-  global and the Store's `globalCatalog` is `ALL`. The Admin API lists and finds members.
-- `listed`: the entity is a member, and its row in the Store, if it has one, is enabled. A
-  member whose row has `enabled: false` is off sale in the Store.
+  global and the Store's `globalCatalog` is `ALL`. A ProductVariant follows the owner of its
+  Product. The Admin API lists and finds members.
+- `listed`: the entity is a member, and its row in the Store, if it has one, lists it. A member
+  whose row has `enabled: false`, or a ProductVariant whose [Listing](/reference/typescript-api/entities/listing#listing) is not `APPROVED`, is
+  off sale in the Store.
 
 ```ts title="Signature"
 type StoreCatalogCondition = 'member' | 'listed'

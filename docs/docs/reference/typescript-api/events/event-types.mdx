@@ -173,13 +173,15 @@ class BootstrappedEvent extends VendureEvent {
 </div>
 ## ChangeChannelEvent
 
-<GenerationInfo sourceFile="packages/core/src/event-bus/events/change-channel-event.ts" sourceLine="20" packageName="@vendure/core" since="1.4" />
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/change-channel-event.ts" sourceLine="21" packageName="@vendure/core" since="1.4" />
 
-This event is fired whenever an [ChannelAware](/reference/typescript-api/entities/interfaces#channelaware) entity is assigned or removed
-from a channel. The entity property contains the value before updating the channels.
+This event is fired whenever an [ChannelAware](/reference/typescript-api/entities/interfaces#channelaware) entity, or a [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant), is
+assigned or removed from a channel. The entity property contains the value before updating the
+channels. A ProductVariant is assigned to the Store of the Channel with a [Listing](/reference/typescript-api/entities/listing#listing), which
+[ListingEvent](/reference/typescript-api/events/event-types#listingevent) reports too.
 
 ```ts title="Signature"
-class ChangeChannelEvent<T extends ChannelAware & VendureEntity> extends VendureEvent {
+class ChangeChannelEvent<T extends StoreListed> extends VendureEvent {
     constructor(ctx: RequestContext, entity: T, channelIds: ID[], type: 'assigned' | 'removed', entityType?: Type<T>)
 }
 ```
@@ -658,6 +660,71 @@ class InitializerEvent extends VendureEvent {
 
 
 </div>
+## ListingStatusChange
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/listing-event.ts" sourceLine="19" packageName="@vendure/core" since="4.0.0" />
+
+The status of a [Listing](/reference/typescript-api/entities/listing#listing) before and after a change, as reported by [ListingEvent](/reference/typescript-api/events/event-types#listingevent).
+`null` means that the Store does not list the variant. A variant which the Store lists without a
+row (see [Listing](/reference/typescript-api/entities/listing#listing)) has the status `APPROVED`. The two values can be equal: assigning a
+variant which the Store already lists gives `APPROVED` for both.
+
+```ts title="Signature"
+interface ListingStatusChange {
+    before: ListingStatus | null;
+    after: ListingStatus | null;
+}
+```
+
+<div className="members-wrapper">
+
+### before
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/listing-status#listingstatus'>ListingStatus</a> | null`}   />
+
+
+### after
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/listing-status#listingstatus'>ListingStatus</a> | null`}   />
+
+
+
+
+</div>
+## ListingEvent
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/listing-event.ts" sourceLine="46" packageName="@vendure/core" since="4.0.0" />
+
+This event is fired when the [Listing](/reference/typescript-api/entities/listing#listing) of a [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant) in a [Store](/reference/typescript-api/entities/store#store) is
+written: when the variant is created, assigned to the Store or removed from it, or when its
+`enabledInChannel` changes. `seller` is the Seller of the Listing, or `null` for the shop's own.
+`status` gives the Listing's status before and after the change (see
+[ListingStatusChange](/reference/typescript-api/events/event-types#listingstatuschange)). It is fired for every variant in the request, also when nothing
+changes.
+
+`variantCreated` is `true` when the Listing is written as the variant is created. Creating a
+variant publishes it only for the Stores in which the variant gets a Listing row: the active
+Store, the default Store, the other Stores of its Product and the Product's owner Store. It is not
+published for the `ALL` Stores which list a new global variant without a row. The
+[ProductVariantEvent](/reference/typescript-api/events/event-types#productvariantevent) of type `created` covers the variant in all its Stores, so a
+subscriber which reacts to both can skip these.
+
+It replaces the `ProductVariantChannelEvent`.
+
+```ts title="Signature"
+class ListingEvent extends VendureEvent {
+    constructor(ctx: RequestContext, productVariant: ProductVariant, store: Store, seller: Seller | null, status: ListingStatusChange, variantCreated:  = false)
+}
+```
+* Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
+
+
+
+<div className="members-wrapper">
+
+
+
+</div>
 ## LoginEvent
 
 <GenerationInfo sourceFile="packages/core/src/event-bus/events/login-event.ts" sourceLine="12" packageName="@vendure/core" />
@@ -963,26 +1030,6 @@ and removing one which it does not list gives `{ before: false, after: false }`.
 ```ts title="Signature"
 class ProductStoreEvent extends VendureEvent {
     constructor(ctx: RequestContext, product: Product, store: Store, listed: StoreListingChange)
-}
-```
-* Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
-
-
-
-<div className="members-wrapper">
-
-
-
-</div>
-## ProductVariantChannelEvent
-
-<GenerationInfo sourceFile="packages/core/src/event-bus/events/product-variant-channel-event.ts" sourceLine="14" packageName="@vendure/core" />
-
-This event is fired whenever a [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant) is assigned or removed from a [Channel](/reference/typescript-api/entities/channel#channel).
-
-```ts title="Signature"
-class ProductVariantChannelEvent extends VendureEvent {
-    constructor(ctx: RequestContext, productVariant: ProductVariant, channelId: ID, type: 'assigned' | 'removed')
 }
 ```
 * Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)

@@ -2,7 +2,7 @@
 title: "ProductVariant"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/product-variant/product-variant.entity.ts" sourceLine="89" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/product-variant/product-variant.entity.ts" sourceLine="88" packageName="@vendure/core" />
 
 A ProductVariant represents a single stock keeping unit (SKU) in the store's inventory.
 Whereas a [Product](/reference/typescript-api/entities/product#product) is a "container" of variants, the variant itself holds the
@@ -10,7 +10,7 @@ data on price, tax category etc. When one adds items to their cart, they are add
 ProductVariants, not Products.
 
 ```ts title="Signature"
-class ProductVariant extends VendureEntity implements Translatable, HasCustomFields, SoftDeletable, ChannelAware {
+class ProductVariant extends VendureEntity implements Translatable, HasCustomFields, SoftDeletable {
     constructor(input?: DeepPartial<ProductVariant>)
     @Column({ type: Date, nullable: true })
     deletedAt: Date | null;
@@ -73,10 +73,6 @@ class ProductVariant extends VendureEntity implements Translatable, HasCustomFie
         onUpdate: 'NO ACTION',
     })
     collections: Collection[];
-    @ManyToMany(type => Channel, channel => channel.productVariants)
-    // The junction table is owned by the channel assignment entity, which manages its schema.
-    @JoinTable({ synchronize: false })
-    channels: Channel[];
     @OneToMany(type => OrderLine, orderLine => orderLine.productVariant)
     lines: OrderLine[];
 }
@@ -84,7 +80,7 @@ class ProductVariant extends VendureEntity implements Translatable, HasCustomFie
 * Extends: [`VendureEntity`](/reference/typescript-api/entities/vendure-entity#vendureentity)
 
 
-* Implements: [`Translatable`](/reference/typescript-api/entities/interfaces#translatable), HasCustomFields, [`SoftDeletable`](/reference/typescript-api/entities/interfaces#softdeletable), [`ChannelAware`](/reference/typescript-api/entities/interfaces#channelaware)
+* Implements: [`Translatable`](/reference/typescript-api/entities/interfaces#translatable), HasCustomFields, [`SoftDeletable`](/reference/typescript-api/entities/interfaces#softdeletable)
 
 
 
@@ -244,11 +240,6 @@ values of its Channel on `customFields`: see `ChannelAssignmentService.getChanne
 ### collections
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/collection#collection'>Collection</a>[]`}   />
-
-
-### channels
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/channel#channel'>Channel</a>[]`}   />
 
 
 ### lines

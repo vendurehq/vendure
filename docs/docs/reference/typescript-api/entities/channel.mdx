@@ -2,7 +2,7 @@
 title: "Channel"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/channel/channel.entity.ts" sourceLine="40" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/channel/channel.entity.ts" sourceLine="39" packageName="@vendure/core" />
 
 A Channel represents a distinct sales channel and configures defaults for that
 channel.
@@ -61,11 +61,6 @@ class Channel extends VendureEntity {
         onUpdate: 'NO ACTION',
     })
     products: Product[];
-    @ManyToMany(type => ProductVariant, productVariant => productVariant.channels, {
-        onDelete: 'CASCADE',
-        onUpdate: 'NO ACTION',
-    })
-    productVariants: ProductVariant[];
     @ManyToMany(type => FacetValue, facetValue => facetValue.channels, {
         onDelete: 'CASCADE',
         onUpdate: 'NO ACTION',
@@ -223,11 +218,6 @@ Zone's zone rate is the included rate.
 ### products
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/product#product'>Product</a>[]`}   />
-
-
-### productVariants
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>[]`}   />
 
 
 ### facetValues
