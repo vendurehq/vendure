@@ -155,11 +155,12 @@ export class IndexerController {
                     const end = begin + BATCH_SIZE;
                     Logger.verbose(`Updating ids from index ${begin} to ${end}`);
                     const batchIds = ids.slice(begin, end);
-                    const { variants: batch } = await this.getSearchIndexQueryBuilder(ctx, {
+                    const { variants } = await this.getSearchIndexQueryBuilder(ctx, {
                         channels: await this.getAllChannels(ctx),
                         productVariantIds: batchIds,
                         take: batchIds.length,
                     });
+                    const batch = await this.inCatalogOfContextStore(ctx, variants);
 
                     await this.saveVariants(ctx, batch);
                     observer.next({
@@ -512,6 +513,38 @@ export class IndexerController {
         const listedVariants = new Map(channelIds.map((id, i) => [id, listed[i][1]]));
         const listedCollections = new Map(channelIds.map((id, i) => [id, listed[i][2]]));
         return { listedProducts, listedVariants, listedCollections };
+    }
+
+    /**
+     * In a Store's context, keeps the variants whose Product is in the Store's catalog, because
+     * saveVariants loads each Product in that Store. The ids of a job can name variants of other
+     * Stores: a Collection of a Store lists every variant that its filters match, and the Store's
+     * reads keep only those it sells. A global context keeps every variant.
+     */
+    private async inCatalogOfContextStore(
+        ctx: RequestContext,
+        variants: ProductVariant[],
+    ): Promise<ProductVariant[]> {
+        if (ctx.isGlobal || !variants.length) {
+            return variants;
+        }
+        const qb = this.connection
+            .getRepository(ctx, Product)
+            .createQueryBuilder('product')
+            .select('product.id', 'id')
+            .where('product.id IN (:...productIds)', { productIds: unique(variants.map(v => v.productId)) });
+        // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
+        qb.andWhere(
+            this.channelAssignmentService.storeCatalogConditionOrThrow(
+                qb,
+                Product,
+                'product',
+                ctx.channelId,
+                'member',
+            ),
+        );
+        const inCatalog = new Set((await qb.getRawMany<{ id: ID }>()).map(row => String(row.id)));
+        return variants.filter(v => inCatalog.has(String(v.productId)));
     }
 
     private async getProductInChannelQueryBuilder(

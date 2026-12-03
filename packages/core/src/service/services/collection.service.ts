@@ -44,7 +44,6 @@ import { VendureFindOneOptions } from '../../connection/types';
 import { CollectionTranslation } from '../../entity/collection/collection-translation.entity';
 import { Collection } from '../../entity/collection/collection.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
-import { Product } from '../../entity/product/product.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { CollectionEvent } from '../../event-bus/events/collection-event';
 import { CollectionModificationEvent } from '../../event-bus/events/collection-modification-event';
@@ -214,7 +213,8 @@ export class CollectionService implements OnModuleInit {
             languageCode: job.data.ctx.languageCode,
             isGlobal: true,
         });
-        const contextOf = this.ownerContexts(globalCtx);
+        // The context of each Store which owns a Collection, created once per Store
+        const storeContexts = new Map<string, Promise<RequestContext>>();
         let collectionIds = job.data.collectionIds;
         if (collectionIds.length === 0) {
             // An empty array means that all collections should be updated
@@ -243,9 +243,9 @@ export class CollectionService implements OnModuleInit {
                 continue;
             }
             try {
-                const { ctx, affectedVariantIds } = await this.applyFiltersOfCollection(
+                const ctx = await this.getOwnerContext(globalCtx, storeContexts, collection.ownerStoreId);
+                const affectedVariantIds = await this.applyCollectionFiltersInternal(
                     collection,
-                    contextOf,
                     job.data.applyToChangedVariantsOnly,
                 );
                 job.setProgress(Math.ceil((completed / collectionIds.length) * 100));
@@ -275,51 +275,24 @@ export class CollectionService implements OnModuleInit {
 
     /**
      * Returns the context of a Collection's owner: the global context for a global Collection,
-     * and the owner Store's context, created once per Store, for a Store's Collection.
+     * and the owner Store's context for a Store's Collection. A Store's context is kept in
+     * storeContexts, also when creating it failed, so it is created at most once per job.
      */
-    private ownerContexts(globalCtx: RequestContext): (ownerStoreId: ID | null) => Promise<RequestContext> {
-        const contexts = new Map<string, Promise<RequestContext>>();
-        return ownerStoreId => {
-            if (ownerStoreId == null) {
-                return Promise.resolve(globalCtx);
-            }
-            const key = String(ownerStoreId);
-            let ownerCtx = contexts.get(key);
-            if (!ownerCtx) {
-                ownerCtx = this.createStoreContext(globalCtx, ownerStoreId);
-                contexts.set(key, ownerCtx);
-            }
-            return ownerCtx;
-        };
-    }
-
-    /**
-     * Applies the filters of the Collection, and returns its owner's context with the ids of the
-     * variants that its CollectionModificationEvent reports.
-     */
-    private async applyFiltersOfCollection(
-        collection: Collection,
-        contextOf: (ownerStoreId: ID | null) => Promise<RequestContext>,
-        applyToChangedVariantsOnly: boolean | undefined,
-    ): Promise<{ ctx: RequestContext; affectedVariantIds: ID[] }> {
-        const ctx = await contextOf(collection.ownerStoreId);
-        const affectedVariantIds = await this.applyCollectionFiltersInternal(
-            collection,
-            applyToChangedVariantsOnly,
-        );
-        if (collection.ownerStoreId == null) {
-            return { ctx, affectedVariantIds };
+    private getOwnerContext(
+        globalCtx: RequestContext,
+        storeContexts: Map<string, Promise<RequestContext>>,
+        ownerStoreId: ID | null,
+    ): Promise<RequestContext> {
+        if (ownerStoreId == null) {
+            return Promise.resolve(globalCtx);
         }
-        // The filters match variants of every Store. The event is in the owner Store's context,
-        // so it reports only the Store's catalog.
-        return {
-            ctx,
-            affectedVariantIds: await this.getVariantIdsInStoreCatalog(
-                ctx,
-                affectedVariantIds,
-                collection.ownerStoreId,
-            ),
-        };
+        const key = String(ownerStoreId);
+        let storeCtx = storeContexts.get(key);
+        if (!storeCtx) {
+            storeCtx = this.createStoreContext(globalCtx, ownerStoreId);
+            storeContexts.set(key, storeCtx);
+        }
+        return storeCtx;
     }
 
     async findAll(
@@ -1048,39 +1021,6 @@ export class CollectionService implements OnModuleInit {
             },
             { ctx },
         );
-    }
-
-    /**
-     * The variants whose Product is in the Store's catalog: owned by it, listed with a row, or
-     * global in an ALL Store. The membership rows of a Store's Collection keep every match, since
-     * reads in the Store already keep only what it sells.
-     */
-    private async getVariantIdsInStoreCatalog(
-        ctx: RequestContext,
-        variantIds: ID[],
-        storeId: ID,
-    ): Promise<ID[]> {
-        const chunks = await Promise.all(
-            this.chunkArray(variantIds, 5000).map(chunk => {
-                const qb = this.connection
-                    .getRepository(ctx, ProductVariant)
-                    .createQueryBuilder('variant')
-                    .select('variant.id', 'id')
-                    .innerJoin('variant.product', 'product')
-                    .where('variant.id IN (:...variantIds)', { variantIds: chunk });
-                qb.andWhere(
-                    this.channelAssignmentService.storeCatalogConditionOrThrow(
-                        qb,
-                        Product,
-                        'product',
-                        storeId,
-                        'member',
-                    ),
-                );
-                return qb.getRawMany<{ id: ID }>();
-            }),
-        );
-        return chunks.flat().map(row => row.id);
     }
 
     /**

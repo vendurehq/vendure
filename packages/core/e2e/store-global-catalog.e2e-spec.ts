@@ -42,6 +42,7 @@ import {
     createProductDocument,
     removeProductFromChannelDocument,
     removeProductVariantFromChannelDocument,
+    updateCollectionDocument,
     updateProductDocument,
 } from './graphql/shared-definitions';
 import { searchProductsShopDocument } from './graphql/shop-definitions';
@@ -145,6 +146,14 @@ const shopCollectionsDocument = shopGraphql(`
             items {
                 id
             }
+        }
+    }
+`);
+
+const deleteCollectionDocument = graphql(`
+    mutation GlobalCatalogDeleteCollection($id: ID!) {
+        deleteCollection(id: $id) {
+            result
         }
     }
 `);
@@ -761,16 +770,23 @@ describe('Store globalCatalog', () => {
          * Applies the filters of the Collections in one job, reporting every variant, and
          * returns the search index jobs that it caused.
          */
-        async function indexJobsOfOneFiltersJob(collectionIds: string[]) {
+        function indexJobsOfOneFiltersJob(collectionIds: string[]) {
+            return indexJobsOf(async () => {
+                const ctx = await server.app
+                    .get(RequestContextService)
+                    .create({ apiType: 'admin', isGlobal: true });
+                await server.app.get(CollectionService).triggerApplyFiltersJob(ctx, {
+                    collectionIds: collectionIds.map(numericId),
+                    applyToChangedVariantsOnly: false,
+                });
+            });
+        }
+
+        /** Returns the search index jobs which the change caused. */
+        async function indexJobsOf(change: () => Promise<unknown>) {
             await awaitRunningJobs(adminClient, 30_000);
             const before = new Set((await indexJobs()).map(job => job.id));
-            const ctx = await server.app
-                .get(RequestContextService)
-                .create({ apiType: 'admin', isGlobal: true });
-            await server.app.get(CollectionService).triggerApplyFiltersJob(ctx, {
-                collectionIds: collectionIds.map(numericId),
-                applyToChangedVariantsOnly: false,
-            });
+            await change();
             await awaitRunningJobs(adminClient, 30_000);
             return (await indexJobs())
                 .filter(job => !before.has(job.id))
@@ -847,13 +863,43 @@ describe('Store globalCatalog', () => {
         // The filters match variants in every Store, so a Store's Collection can match a global
         // Product that the Store doesn't sell. Only the Store's own catalog is indexed for it.
         it("indexes only the Store's catalog for a Store's Collection", async () => {
-            const collectionId = await createCollection('selected-store', 'own-and-other', 'T_8', 'T_2');
+            const ownAndOtherId = await createCollection('selected-store', 'own-and-other', 'T_8', 'T_2');
 
-            expect(await indexJobsOfOneFiltersJob([collectionId])).toEqual([
+            expect(await indexJobsOfOneFiltersJob([ownAndOtherId])).toEqual([
                 ['update-variants-by-id', 'COMPLETED', null],
             ]);
             asChannel('selected-store');
-            expect(await searchCollectionProductIds(collectionId)).toEqual(['T_8']);
+            expect(await searchCollectionProductIds(ownAndOtherId)).toEqual(['T_8']);
+        });
+
+        // Updating or deleting a Collection publishes its event with every membership row, in the
+        // context of the Store that made the change. The indexer keeps the Store's own catalog.
+        it("indexes only the Store's catalog when a Store's Collection is renamed or deleted", async () => {
+            const ownAndOtherId = await createCollection(
+                'selected-store',
+                'renamed-own-and-other',
+                'T_8',
+                'T_2',
+            );
+            await awaitRunningJobs(adminClient, 30_000);
+            asChannel('selected-store');
+
+            expect(
+                await indexJobsOf(() =>
+                    adminClient.query(updateCollectionDocument, {
+                        input: {
+                            id: ownAndOtherId,
+                            translations: [{ languageCode: LanguageCode.en, name: 'Renamed' }],
+                        },
+                    }),
+                ),
+            ).toEqual([['update-variants-by-id', 'COMPLETED', null]]);
+            expect(await searchCollectionProductIds(ownAndOtherId)).toEqual(['T_8']);
+
+            expect(
+                await indexJobsOf(() => adminClient.query(deleteCollectionDocument, { id: ownAndOtherId })),
+            ).toEqual([['update-variants-by-id', 'COMPLETED', null]]);
+            expect(await searchCollectionProductIds(ownAndOtherId)).toEqual([]);
         });
     });
 });
