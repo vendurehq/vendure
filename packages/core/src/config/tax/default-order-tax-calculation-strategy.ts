@@ -6,7 +6,7 @@ import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
 import { Surcharge } from '../../entity/surcharge/surcharge.entity';
 
-import { OrderTaxCalculationStrategy } from './order-tax-calculation-strategy';
+import { OrderTaxCalculationStrategy, OrderTaxRounding } from './order-tax-calculation-strategy';
 
 /**
  * @description
@@ -19,7 +19,7 @@ import { OrderTaxCalculationStrategy } from './order-tax-calculation-strategy';
  * @since 3.6.0
  */
 export class DefaultOrderTaxCalculationStrategy implements OrderTaxCalculationStrategy {
-    readonly taxRounding = 'line';
+    readonly taxRounding: OrderTaxRounding = 'line';
 
     calculateTaxSummary(order: Order): OrderTaxSummary[] {
         const taxRateMap = new Map<

@@ -1,5 +1,6 @@
 import { TaxLine } from '@vendure/common/lib/generated-types';
 import { summate } from '@vendure/common/lib/shared-utils';
+import type { OrderTaxRounding } from '../../config/tax/order-tax-calculation-strategy';
 import type { OrderLine } from '../../entity/order-line/order-line.entity';
 import type { Order } from '../../entity/order/order.entity';
 import type { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
@@ -117,7 +118,7 @@ export function groupRoundedTax(order: Order, withCharges = true): GroupRoundedT
  * from the discounted shipping prices, with the tax rounded as `taxRounding` says. Surcharges and
  * line charges are not part of either.
  */
-export function pricingRunTotals(order: Order, taxRounding: 'line' | 'rate-group' = 'line') {
+export function pricingRunTotals(order: Order, taxRounding: OrderTaxRounding = 'line') {
     return taxRounding === 'rate-group' ? groupRoundedOrderTotals(order) : rateBasedOrderTotals(order);
 }
 

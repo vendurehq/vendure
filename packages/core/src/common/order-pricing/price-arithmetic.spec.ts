@@ -2,7 +2,6 @@ import { Adjustment, AdjustmentType, TaxLine } from '@vendure/common/lib/generat
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { ensureConfigLoaded } from '../../config/config-helpers';
-import { DefaultOrderTaxCalculationStrategy } from '../../config/tax/default-order-tax-calculation-strategy';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
 import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';

@@ -93,7 +93,7 @@ describe('DefaultOrderPricingStrategy', () => {
     });
 
     function setTax(
-        orderTax = new DefaultOrderTaxCalculationStrategy(),
+        orderTax: OrderTaxCalculationStrategy = new DefaultOrderTaxCalculationStrategy(),
         lineTax: DefaultTaxLineCalculationStrategy = new DefaultTaxLineCalculationStrategy(),
     ) {
         config.taxOptions = {

@@ -5,6 +5,17 @@ import { Order } from '../../entity/order/order.entity';
 
 /**
  * @description
+ * How Vendure rounds the tax of an Order. See the `taxRounding` member of
+ * {@link OrderTaxCalculationStrategy}.
+ *
+ * @docsCategory tax
+ * @docsPage OrderTaxCalculationStrategy
+ * @since 4.0.0
+ */
+export type OrderTaxRounding = 'line' | 'rate-group';
+
+/**
+ * @description
  * Defines how order-level tax totals and the tax summary are calculated.
  *
  * The default implementation ({@link DefaultOrderTaxCalculationStrategy}) rounds
@@ -48,7 +59,7 @@ export interface OrderTaxCalculationStrategy extends InjectableStrategy {
      * @default 'line'
      * @since 4.0.0
      */
-    readonly taxRounding?: 'line' | 'rate-group';
+    readonly taxRounding?: OrderTaxRounding;
 
     /**
      * @description

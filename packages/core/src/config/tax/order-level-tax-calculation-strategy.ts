@@ -3,7 +3,7 @@ import { OrderTaxSummary, TaxLine } from '@vendure/common/lib/generated-types';
 import { hasTaxAmounts, sumTaxAmounts, taxPayableOn } from '../../common/tax-utils';
 import { Order } from '../../entity/order/order.entity';
 
-import { OrderTaxCalculationStrategy } from './order-tax-calculation-strategy';
+import { OrderTaxCalculationStrategy, OrderTaxRounding } from './order-tax-calculation-strategy';
 
 interface TaxGroup {
     rate: number;
@@ -47,7 +47,7 @@ interface TaxGroup {
  * @since 3.6.0
  */
 export class OrderLevelTaxCalculationStrategy implements OrderTaxCalculationStrategy {
-    readonly taxRounding = 'rate-group';
+    readonly taxRounding: OrderTaxRounding = 'rate-group';
 
     calculateTaxSummary(order: Order): OrderTaxSummary[] {
         const { subTotalGroups, shippingGroups } = this.groupOrder(order);

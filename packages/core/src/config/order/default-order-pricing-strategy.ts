@@ -37,13 +37,7 @@ import {
 } from '../../common/order-pricing/reconcile-gross-amounts';
 import { storedLineValues } from '../../common/order-pricing/stored-line-values';
 import { roundMoney } from '../../common/round-money';
-import {
-    grossPriceOf,
-    netPriceOf,
-    StoredTaxLine,
-    sumTaxAmounts,
-    withoutTaxAmounts,
-} from '../../common/tax-utils';
+import { StoredTaxLine, sumTaxAmounts, withoutTaxAmounts } from '../../common/tax-utils';
 import { idsAreEqual } from '../../common/utils';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
@@ -466,9 +460,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
     priceSurcharge(surcharge: Surcharge, providedTaxLines?: SnapshotTaxLine[]): SurchargePriceResult {
         return priceSurchargeFromRates(surcharge, providedTaxLines);
     }
-
 }
-
 
 /**
  * Tax amounts for an order line. `taxLines` is the tax of the line and of the charges taxed like
@@ -561,7 +553,6 @@ function matchCharges(line: OrderLine, entries: ChargeTaxLines[]): string[] {
     }
     return problems;
 }
-
 
 function steppedAdjustments(
     adjustments: Array<{ adjustmentSource: string; type: AdjustmentType; description: string; data?: any }>,
@@ -660,7 +651,6 @@ export function priceLineFromRates(line: OrderLine, tax?: LineTax): OrderLinePri
 function perUnit(total: number, quantity: number): number {
     return quantity ? roundMoney(total / quantity) : 0;
 }
-
 
 /**
  * Prices a shipping line, as {@link priceLineFromRates} prices an order line. A gross-priced
