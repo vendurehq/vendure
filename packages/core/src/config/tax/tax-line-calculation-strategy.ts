@@ -131,6 +131,10 @@ export interface OrderTaxLinesResult {
         charges?: ChargeTaxLines[];
     }>;
     shippingLines: Array<{ shippingLineId: ID; taxLines: SnapshotTaxLine[] }>;
+    /**
+     * A Surcharge that isn't saved yet (one that the Order is priced with before it is saved) has
+     * a temporary ID in the working copy, which its entry uses.
+     */
     surcharges: Array<{ surchargeId: ID; taxLines: SnapshotTaxLine[] }>;
 }
 

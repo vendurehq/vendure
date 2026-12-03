@@ -437,6 +437,7 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
      * A `newQuantity` of 0 sets the quantity but leaves the adjustments untouched, so that the
      * record of the discount that had applied is kept for plugins and accounting exports.
      */
+    // OSS-1839: only the v3 price arithmetic specs call this. It goes with that code.
     setQuantityRescalingAdjustments(newQuantity: number) {
         if (0 < newQuantity && 0 < this.quantity) {
             const scaleFactor = newQuantity / this.quantity;
