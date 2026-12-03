@@ -740,10 +740,42 @@ describe('Store globalCatalog', () => {
     // there are several. The search index still gets the Collection in each Store which sells the
     // variants.
     describe("a global Collection's filters", () => {
-        const productIdFilter = (productId: string) => ({
+        const productIdFilter = (...productIds: string[]) => ({
             code: 'product-id-filter',
-            arguments: [{ name: 'productIds', value: JSON.stringify([productId]) }],
+            arguments: [{ name: 'productIds', value: JSON.stringify(productIds) }],
         });
+
+        async function createCollection(token: string, slug: string, ...productIds: string[]) {
+            asChannel(token);
+            const { createCollection: collection } = await adminClient.query(createCollectionDocument, {
+                input: {
+                    filters: [productIdFilter(...productIds)],
+                    translations: [{ languageCode: LanguageCode.en, name: slug, slug, description: '' }],
+                },
+            });
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            return collection.id;
+        }
+
+        /**
+         * Applies the filters of the Collections in one job, reporting every variant, and
+         * returns the search index jobs that it caused.
+         */
+        async function indexJobsOfOneFiltersJob(collectionIds: string[]) {
+            await awaitRunningJobs(adminClient, 30_000);
+            const before = new Set((await indexJobs()).map(job => job.id));
+            const ctx = await server.app
+                .get(RequestContextService)
+                .create({ apiType: 'admin', isGlobal: true });
+            await server.app.get(CollectionService).triggerApplyFiltersJob(ctx, {
+                collectionIds: collectionIds.map(numericId),
+                applyToChangedVariantsOnly: false,
+            });
+            await awaitRunningJobs(adminClient, 30_000);
+            return (await indexJobs())
+                .filter(job => !before.has(job.id))
+                .map(job => [job.type, job.state, job.error]);
+        }
 
         async function indexJobs() {
             const { jobs } = await adminClient.query(indexJobsDocument);
@@ -768,12 +800,7 @@ describe('Store globalCatalog', () => {
         it('are indexed in every Store which sells the variants', async () => {
             const { createCollection } = await adminClient.query(createCollectionDocument, {
                 input: {
-                    filters: [
-                        {
-                            code: 'product-id-filter',
-                            arguments: [{ name: 'productIds', value: '["T_2"]' }],
-                        },
-                    ],
+                    filters: [productIdFilter('T_2')],
                     translations: [
                         {
                             languageCode: LanguageCode.en,
@@ -798,57 +825,35 @@ describe('Store globalCatalog', () => {
         // must index each with its own context: the SELECTED Store doesn't list the global
         // Collection's Product, so indexing it in that Store's context fails.
         it("indexes a Store's and a global Collection of one job, each in its own context", async () => {
-            asChannel('selected-store');
             // Product T_8 is in the SELECTED Store (see the membership rules above)
-            const { createCollection: storeCollection } = await adminClient.query(createCollectionDocument, {
-                input: {
-                    filters: [productIdFilter('T_8')],
-                    translations: [
-                        {
-                            languageCode: LanguageCode.en,
-                            name: 'Own',
-                            slug: 'own-collection',
-                            description: '',
-                        },
-                    ],
-                },
-            });
-            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
-            const { createCollection: globalCollection } = await adminClient.query(createCollectionDocument, {
-                input: {
-                    filters: [productIdFilter('T_2')],
-                    translations: [
-                        {
-                            languageCode: LanguageCode.en,
-                            name: 'Global',
-                            slug: 'global-collection',
-                            description: '',
-                        },
-                    ],
-                },
-            });
-            expect(numericId(storeCollection.id)).toBeLessThan(numericId(globalCollection.id));
-            await awaitRunningJobs(adminClient, 30_000);
-            const before = new Set((await indexJobs()).map(job => job.id));
+            const storeCollectionId = await createCollection('selected-store', 'own-collection', 'T_8');
+            const globalCollectionId = await createCollection(
+                E2E_DEFAULT_CHANNEL_TOKEN,
+                'global-collection',
+                'T_2',
+            );
+            expect(numericId(storeCollectionId)).toBeLessThan(numericId(globalCollectionId));
 
-            // Every variant of both, in one job, the Store's Collection first
-            const ctx = await server.app
-                .get(RequestContextService)
-                .create({ apiType: 'admin', isGlobal: true });
-            await server.app.get(CollectionService).triggerApplyFiltersJob(ctx, {
-                collectionIds: [numericId(storeCollection.id), numericId(globalCollection.id)],
-                applyToChangedVariantsOnly: false,
-            });
-            await awaitRunningJobs(adminClient, 30_000);
-
-            const jobs = (await indexJobs()).filter(job => !before.has(job.id));
-            expect(jobs.map(job => [job.type, job.state, job.error])).toEqual([
+            // The Store's Collection first
+            expect(await indexJobsOfOneFiltersJob([storeCollectionId, globalCollectionId])).toEqual([
                 ['update-variants-by-id', 'COMPLETED', null],
                 ['update-variants-by-id', 'COMPLETED', null],
             ]);
-            expect(await searchCollectionProductIds(globalCollection.id)).toEqual(['T_2']);
+            expect(await searchCollectionProductIds(globalCollectionId)).toEqual(['T_2']);
             asChannel('selected-store');
-            expect(await searchCollectionProductIds(storeCollection.id)).toEqual(['T_8']);
+            expect(await searchCollectionProductIds(storeCollectionId)).toEqual(['T_8']);
+        });
+
+        // The filters match variants in every Store, so a Store's Collection can match a global
+        // Product that the Store doesn't sell. Only the Store's own catalog is indexed for it.
+        it("indexes only the Store's catalog for a Store's Collection", async () => {
+            const collectionId = await createCollection('selected-store', 'own-and-other', 'T_8', 'T_2');
+
+            expect(await indexJobsOfOneFiltersJob([collectionId])).toEqual([
+                ['update-variants-by-id', 'COMPLETED', null],
+            ]);
+            asChannel('selected-store');
+            expect(await searchCollectionProductIds(collectionId)).toEqual(['T_8']);
         });
     });
 });

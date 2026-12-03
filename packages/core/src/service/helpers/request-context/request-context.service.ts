@@ -277,9 +277,10 @@ export class RequestContextService {
      * `{ keepCurrencyAndLanguage: true }` to keep the context's own, as a seller's Order must keep
      * the buyer's currency.
      *
-     * Pass `{ withStore: true }` for work in the Channel's Store, such as pricing or indexing that
-     * Store's rows. The copy then always has the Channel's Store, Market and SalesChannel, also when
-     * a global context without a Store is copied to the default Channel. It stays global there.
+     * Pass `{ withStore: true }` for work in the Channel's Store, as the search index's
+     * IndexerController does for each Channel's rows. The copy then always has the Channel's
+     * Store, Market and SalesChannel, also when a global context without a Store is copied to the
+     * default Channel. It stays global there.
      *
      * @example
      * ```ts

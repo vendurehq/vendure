@@ -50,7 +50,10 @@ import { JobData } from '../types';
  *       data: {
  *         collectionIds: unique(collectionIdsToUpdate),
  *         ctx: referenceJob.data.ctx,
- *         applyToChangedVariantsOnly: referenceJob.data.applyToChangedVariantsOnly,
+ *         // A job which reports every variant of a Collection covers one which reports the changes
+ *         applyToChangedVariantsOnly: collectedJobs.some(job => job.data.applyToChangedVariantsOnly === false)
+ *           ? false
+ *           : referenceJob.data.applyToChangedVariantsOnly,
  *       },
  *     });
  *

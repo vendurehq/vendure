@@ -96,6 +96,7 @@ describe('CollectionService apply-collection-filters job', () => {
             },
         };
         const mockConnection = {
+            getRepository: () => ({ createQueryBuilder: () => mockQueryBuilder([{ id: 1 }]) }),
             getEntityOrThrow: (ctx: any, entity: any, id: ID) => {
                 const collection = collections.find(c => c.id === id);
                 return collection ? Promise.resolve(collection) : Promise.reject(new Error('not found'));
@@ -147,6 +148,9 @@ describe('CollectionService apply-collection-filters job', () => {
             {} as any,
             { create: createContext } as any,
             {} as any,
+            {} as any,
+            // A Store's catalog has every variant
+            { storeCatalogConditionOrThrow: () => '1 = 1' } as any,
         );
         await service.onModuleInit();
     });

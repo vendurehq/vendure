@@ -44,6 +44,7 @@ import { VendureFindOneOptions } from '../../connection/types';
 import { CollectionTranslation } from '../../entity/collection/collection-translation.entity';
 import { Collection } from '../../entity/collection/collection.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
+import { Product } from '../../entity/product/product.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { CollectionEvent } from '../../event-bus/events/collection-event';
 import { CollectionModificationEvent } from '../../event-bus/events/collection-modification-event';
@@ -203,7 +204,6 @@ export class CollectionService implements OnModuleInit {
             name: 'apply-collection-filters',
             process: async job => {
                 const { languageCode } = job.data.ctx;
-                // A context per owner, created when its first Collection is applied
                 // Collections are loaded by id with no Store condition, so a global context will do
                 const globalCtx = await this.requestContextService.create({
                     apiType: 'admin',
@@ -265,6 +265,15 @@ export class CollectionService implements OnModuleInit {
                                 collection,
                                 job.data.applyToChangedVariantsOnly,
                             );
+                            if (collection.ownerStoreId != null) {
+                                // The filters match variants of every Store. The event is in the
+                                // owner Store's context, so it reports only the Store's catalog.
+                                affectedVariantIds = await this.getVariantIdsInStoreCatalog(
+                                    ctx,
+                                    affectedVariantIds,
+                                    collection.ownerStoreId,
+                                );
+                            }
                         } catch (e: any) {
                             const translatedCollection = this.translator.translate(collection, ctx);
                             Logger.error(
@@ -1024,6 +1033,39 @@ export class CollectionService implements OnModuleInit {
             },
             { ctx },
         );
+    }
+
+    /**
+     * The variants whose Product is in the Store's catalog: owned by it, listed with a row, or
+     * global in an ALL Store. The membership rows of a Store's Collection keep every match, since
+     * reads in the Store already keep only what it sells.
+     */
+    private async getVariantIdsInStoreCatalog(
+        ctx: RequestContext,
+        variantIds: ID[],
+        storeId: ID,
+    ): Promise<ID[]> {
+        const chunks = await Promise.all(
+            this.chunkArray(variantIds, 5000).map(chunk => {
+                const qb = this.connection
+                    .getRepository(ctx, ProductVariant)
+                    .createQueryBuilder('variant')
+                    .select('variant.id', 'id')
+                    .innerJoin('variant.product', 'product')
+                    .where('variant.id IN (:...variantIds)', { variantIds: chunk });
+                qb.andWhere(
+                    this.channelAssignmentService.storeCatalogConditionOrThrow(
+                        qb,
+                        Product,
+                        'product',
+                        storeId,
+                        'member',
+                    ),
+                );
+                return qb.getRawMany<{ id: ID }>();
+            }),
+        );
+        return chunks.flat().map(row => row.id);
     }
 
     /**
