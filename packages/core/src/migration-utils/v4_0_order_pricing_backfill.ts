@@ -1434,10 +1434,10 @@ function mergeResults(results: OrderPricingBackfillResult[]): OrderPricingBackfi
  * - an imported order (see `isImportedOrder`) without a shipping line gets one with no
  *   ShippingMethod, from its stored `shipping` and `shippingWithTax`
  * - when the parts of a placed order don't add up to v3's stored `subTotal`, `subTotalWithTax`,
- *   `shipping` and `shippingWithTax`, the difference goes into one surcharge with `source: 'intent'`, so no paid
- *   total changes and a later pricing run keeps it: "Imported order difference" on an imported
- *   order, "v3 migration rounding" up to 1 minor unit per tax line, otherwise "v3 migration
- *   difference"
+ *   `shipping` and `shippingWithTax`, the difference goes into one surcharge without a source
+ *   (read as `INTENT`), so no paid total changes and a later pricing run keeps it: "Imported
+ *   order difference" on an imported order, "v3 migration rounding" up to 1 minor unit per tax
+ *   line, otherwise "v3 migration difference"
  * - an order that wasn't placed, such as an open cart, gets no such surcharge: its totals become
  *   the sum of its parts, as v3 would have recalculated them on its next change (`repricedCarts`)
  * - `subTotal` becomes the total of the lines only

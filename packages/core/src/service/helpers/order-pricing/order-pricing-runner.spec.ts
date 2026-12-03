@@ -1,4 +1,4 @@
-import { AdjustmentType, LanguageCode } from '@vendure/common/lib/generated-types';
+import { AdjustmentType, LanguageCode, SurchargeSource } from '@vendure/common/lib/generated-types';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { RequestContext } from '../../../api/common/request-context';
@@ -13,7 +13,7 @@ import { ShippingLine } from '../../../entity/shipping-line/shipping-line.entity
 import { Surcharge } from '../../../entity/surcharge/surcharge.entity';
 
 import { readStoredPriceResult } from './order-cancellation';
-import { OrderPricingValidationError } from './order-price-snapshot';
+import { OrderPricingValidationError, takeRemovedSurcharges } from './order-price-snapshot';
 import { OrderPricingRunner } from './order-pricing-runner';
 
 describe('OrderPricingRunner', () => {
@@ -69,6 +69,140 @@ describe('OrderPricingRunner', () => {
         await ensureConfigLoaded();
     });
 
+    // OSS-1821
+    describe('surcharge ownership', () => {
+        const fee = (overrides: object = {}) => ({
+            type: 'surcharge',
+            description: 'fee',
+            sku: 'FEE',
+            price: 100,
+            priceWithTax: 100,
+            taxLines: [],
+            ...overrides,
+        });
+        const orderWithFee = () =>
+            new Order({
+                id: 1,
+                lines: [],
+                shippingLines: [],
+                couponCodes: [],
+                surcharges: [
+                    new Surcharge({ id: 5, sku: 'FEE', description: 'fee', listPrice: 100, taxLines: [] }),
+                ],
+            });
+
+        it('refuses a run that changes the price of a surcharge the strategy does not own', async () => {
+            reset();
+            nextResult = { surcharges: [fee({ surchargeId: 5, price: 90, priceWithTax: 90 })] };
+            const error = await runner.priceOrder(createContext(), orderWithFee(), run).catch(e => e);
+            expect(error).toBeInstanceOf(OrderPricingValidationError);
+            expect(error.violations.map((v: any) => [v.invariant, v.part])).toEqual([
+                ['intent-surcharge', 'Surcharge:5'],
+            ]);
+        });
+
+        it('refuses a run that lists a surcharge the Order does not have', async () => {
+            reset();
+            nextResult = { surcharges: [fee({ surchargeId: 5 }), fee({ surchargeId: 6 })] };
+            const error = await runner.priceOrder(createContext(), orderWithFee(), run).catch(e => e);
+            expect(error.violations.map((v: any) => [v.invariant, v.part])).toEqual([
+                ['intent-surcharge', 'Surcharge:6'],
+            ]);
+        });
+
+        it("keeps the IDs of the strategy's surcharges while it returns as many", async () => {
+            reset();
+            const order = orderWithFee();
+            order.surcharges.push(
+                new Surcharge({
+                    id: 7,
+                    source: SurchargeSource.PRICING,
+                    sku: 'R',
+                    description: 'r',
+                    taxLines: [],
+                }),
+            );
+            nextResult = {
+                surcharges: [fee({ surchargeId: 5 }), fee({ sku: 'R1' }), fee({ sku: 'R2' })],
+            };
+            await runner.priceAndStore(createContext(), order, run);
+            expect(order.surcharges.map(s => [s.id, s.source, s.sku])).toEqual([
+                [5, undefined, 'FEE'],
+                [7, SurchargeSource.PRICING, 'R1'],
+                [undefined, SurchargeSource.PRICING, 'R2'],
+            ]);
+
+            nextResult = { surcharges: [fee({ surchargeId: 5 })] };
+            await runner.priceAndStore(createContext(), order, run);
+            expect(order.surcharges.map(s => s.id)).toEqual([5]);
+            expect(takeRemovedSurcharges(order).map(s => [s.id, s.sku])).toEqual([
+                [7, 'R1'],
+                [undefined, 'R2'],
+            ]);
+        });
+
+        it("gives a part the strategy's row with the same sku and type before the next free row", async () => {
+            reset();
+            const order = orderWithFee();
+            order.surcharges.push(
+                new Surcharge({
+                    id: 7,
+                    source: SurchargeSource.PRICING,
+                    type: 'fee',
+                    sku: 'HANDLING',
+                    description: 'h',
+                    taxLines: [],
+                }),
+            );
+            nextResult = {
+                surcharges: [
+                    fee({ surchargeId: 5 }),
+                    fee({ type: 'rounding', sku: 'ROUNDING' }),
+                    fee({ type: 'fee', sku: 'HANDLING' }),
+                ],
+            };
+            await runner.priceAndStore(createContext(), order, run);
+            expect(order.surcharges.map(s => [s.id, s.sku])).toEqual([
+                [5, 'FEE'],
+                [undefined, 'ROUNDING'],
+                [7, 'HANDLING'],
+            ]);
+        });
+
+        it('gives a surcharge that is not saved yet a temporary ID, which the result uses', async () => {
+            reset();
+            const order = orderWithFee();
+            const unsaved = new Surcharge({ sku: 'NEW', description: 'new', listPrice: 50, taxLines: [] });
+            order.surcharges.push(unsaved);
+            let ids: unknown[] = [];
+            const priceOrder = strategy.priceOrder.bind(strategy);
+            strategy.priceOrder = (ctx, input) => {
+                ids = input.order.surcharges.map(s => s.id);
+                return priceOrder(ctx, input);
+            };
+            try {
+                // The strategy's own part comes first, and must not take the new surcharge's place
+                nextResult = {
+                    surcharges: [
+                        fee({ sku: 'PART', price: 7, priceWithTax: 7 }),
+                        fee({ surchargeId: 5 }),
+                        fee({ surchargeId: 'unsaved-surcharge:1', sku: 'NEW', price: 50, priceWithTax: 50 }),
+                    ],
+                };
+                await runner.priceAndStore(createContext(), order, run);
+            } finally {
+                strategy.priceOrder = priceOrder;
+            }
+            expect(ids).toEqual([5, 'unsaved-surcharge:1']);
+            expect(unsaved.price).toBe(50);
+            expect(order.surcharges.map(s => [s.sku, s.source])).toEqual([
+                ['FEE', undefined],
+                ['NEW', undefined],
+                ['PART', SurchargeSource.PRICING],
+            ]);
+        });
+    });
+
     describe('request cache (RFC OSS-1571, 6.2)', () => {
         it('hits: prices an order once per fingerprint per request, across copies of the context', async () => {
             reset();
@@ -87,7 +221,6 @@ describe('OrderPricingRunner', () => {
             nextResult = {
                 surcharges: [
                     {
-                        surchargeId: 1,
                         type: 'surcharge',
                         description: 'fee',
                         sku: 'FEE',

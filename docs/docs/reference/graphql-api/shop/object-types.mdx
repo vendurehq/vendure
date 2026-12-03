@@ -3825,6 +3825,7 @@ type Success {
     ID: '/reference/graphql-api/shop/object-types#id',
     DateTime: '/reference/graphql-api/shop/object-types#datetime',
     String: '/reference/graphql-api/shop/object-types#string',
+    SurchargeSource: '/reference/graphql-api/shop/enums#surchargesource',
     TaxLine: '/reference/graphql-api/shop/object-types#taxline',
     Money: '/reference/graphql-api/shop/object-types#money',
     Float: '/reference/graphql-api/shop/object-types#float',
@@ -3838,6 +3839,12 @@ type Success {
   sku: String
   """\`surcharge\` by default, or a type that an OrderPricingStrategy sets, such as \`rounding\` or \`fee\`"""
   type: String!
+  """
+  Who owns the Surcharge: \`INTENT\` for one that an admin or a plugin added, \`PRICING\` for a part
+  that the OrderPricingStrategy returned. Each pricing run replaces the values of the \`PRICING\`
+  surcharges, and they keep their IDs while the strategy returns as many.
+  """
+  source: SurchargeSource!
   taxLines: [TaxLine!]!
   price: Money!
   priceWithTax: Money!

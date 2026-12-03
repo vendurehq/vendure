@@ -32,7 +32,7 @@ class Surcharge extends VendureEntity {
     @Column({ type: 'varchar', default: 'surcharge' })
     type: SurchargeType;
     @Column({ type: 'varchar', nullable: true })
-    source: string | null;
+    source: SurchargeSource | null;
     @Money({ default: 0 })
     price: number;
     @Money({ default: 0 })
@@ -89,9 +89,12 @@ What the Surcharge is for. `surcharge` is the default; an [OrderPricingStrategy]
 use its own types, such as `rounding` or `fee`.
 ### source
 
-<MemberInfo kind="property" type={`string | null`}  since="4.0.0"  />
+<MemberInfo kind="property" type={`SurchargeSource | null`}  since="4.0.0"  />
 
-Who added the Surcharge.
+Who owns the Surcharge: `INTENT` for one that an admin or a plugin added, `PRICING` for a
+part that the [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy) returned. Each pricing run replaces the values of
+the `PRICING` surcharges, and they keep their IDs while the strategy returns as many. Null on
+rows that were written before v4, which count as `INTENT`.
 ### price
 
 <MemberInfo kind="property" type={`number`}   />

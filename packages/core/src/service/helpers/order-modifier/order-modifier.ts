@@ -7,6 +7,7 @@ import {
     OrderLineInput,
     RefundOrderInput,
     ShippingMethodSelectionInput,
+    SurchargeSource,
 } from '@vendure/common/lib/generated-types';
 import { omit } from '@vendure/common/lib/omit';
 import { ID } from '@vendure/common/lib/shared-types';
@@ -28,6 +29,7 @@ import {
     MultipleOrderError,
     NoChangesSpecifiedError,
     OrderModificationStateError,
+    OrderTotalWouldBeNegativeError,
     QuantityTooGreatError,
     RefundPaymentIdMissingError,
 } from '../../../common/error/generated-graphql-admin-errors';
@@ -41,6 +43,7 @@ import { Instrument } from '../../../common/instrument-decorator';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { CustomFieldConfig } from '../../../config/custom-field/custom-field-types';
+import { OrderLinePriceResult } from '../../../config/order/order-pricing-strategy';
 import { findOptionsArrayToObject } from '../../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { VendureEntity } from '../../../entity/base/base.entity';
@@ -72,8 +75,12 @@ import { StockLevelReadOptions, StockLevelService } from '../../services/stock-l
 import { StockMovementService } from '../../services/stock-movement.service';
 import { CustomFieldRelationService } from '../custom-field-relation/custom-field-relation.service';
 import { CANCELLATION_ORDER_RELATIONS } from '../order-pricing/order-cancellation';
-import { storeOrderPriceSnapshot } from '../order-pricing/order-price-snapshot';
-import { OrderCancellationPricing, OrderPricingRunner } from '../order-pricing/order-pricing-runner';
+import { storeOrderPriceSnapshot, writeOrderLineSnapshot } from '../order-pricing/order-price-snapshot';
+import {
+    OrderCancellationPricing,
+    OrderPricingRun,
+    OrderPricingRunner,
+} from '../order-pricing/order-pricing-runner';
 import { RequestContextService } from '../request-context/request-context.service';
 import {
     SelectedShippingLine,
@@ -430,7 +437,7 @@ export class OrderModifier {
         await this.connection
             .getRepository(ctx, ShippingLine)
             .save(fullOrder.shippingLines, { reload: false });
-        await saveSurchargePrices(ctx, this.connection, fullOrder.surcharges);
+        await saveSurchargePrices(ctx, this.connection, fullOrder);
         // The value of the cancelled units of each line: the line before the cancellation minus
         // the line after it. Refunds of these units read it.
         for (const value of pricing.values) {
@@ -614,6 +621,8 @@ export class OrderModifier {
             }
         }
 
+        // The lowered lines, which keep the values that the cancellation stored
+        const keptLines: OrderLinePriceResult[] = [];
         for (const row of input.adjustOrderLines ?? []) {
             const { orderLineId, quantity } = row;
             if (quantity < 0) {
@@ -653,10 +662,24 @@ export class OrderModifier {
                 if (quantity < initialLineQuantity) {
                     // The units were cancelled above, with the other lowered quantities.
                     // cancelOrderByOrderLines() stores the reduced line on its own copy of the
-                    // line. This copy is saved below, so its adjustments are rescaled too: frozen
-                    // Promotions do not recompute them.
-                    // OSS-1821: stays until modifications keep the reduced lines' paid values
-                    orderLine.setQuantityRescalingAdjustments(quantity);
+                    // line. This copy is saved below, so it takes the same stored values. The
+                    // strategy keeps them, unless the line's custom fields changed.
+                    const kept =
+                        reductionPricing && 'snapshot' in reductionPricing
+                            ? reductionPricing.snapshot.lines.find(l =>
+                                  idsAreEqual(l.orderLineId, orderLine.id),
+                              )
+                            : undefined;
+                    if (!kept) {
+                        throw new InternalServerError(
+                            `The lowered OrderLine ${String(orderLine.id)} has no cancellation`,
+                        );
+                    }
+                    orderLine.quantity = quantity;
+                    writeOrderLineSnapshot(orderLine, structuredClone(kept));
+                    if (!customFields) {
+                        keptLines.push(kept);
+                    }
                 } else {
                     await this.updateOrderLineQuantity(ctx, orderLine, quantity, order);
                 }
@@ -676,9 +699,12 @@ export class OrderModifier {
                     });
                 }
             }
-            updatedOrderLineIds.push(orderLine.id);
+            if (!keptLines.some(l => idsAreEqual(l.orderLineId, orderLine.id))) {
+                updatedOrderLineIds.push(orderLine.id);
+            }
         }
 
+        const newSurcharges: Surcharge[] = [];
         for (const surchargeInput of input.surcharges ?? []) {
             const taxLines =
                 surchargeInput.taxRate != null
@@ -689,21 +715,18 @@ export class OrderModifier {
                           },
                       ]
                     : [];
-            const surcharge = await this.connection.getRepository(ctx, Surcharge).save(
-                new Surcharge({
-                    sku: surchargeInput.sku || '',
-                    description: surchargeInput.description,
-                    listPrice: surchargeInput.price,
-                    listPriceIncludesTax: surchargeInput.priceIncludesTax,
-                    taxLines,
-                    order,
-                }),
-            );
+            // Saved once the Order is priced with it, so a Surcharge that would make the total
+            // negative is refused before it is written
+            const surcharge = new Surcharge({
+                sku: surchargeInput.sku || '',
+                description: surchargeInput.description,
+                listPrice: surchargeInput.price,
+                listPriceIncludesTax: surchargeInput.priceIncludesTax,
+                taxLines,
+                source: SurchargeSource.INTENT,
+            });
             order.surcharges.push(surcharge);
-            modification.surcharges.push(surcharge);
-        }
-        if (input.surcharges?.length) {
-            await this.connection.getRepository(ctx, Order).save(order, { reload: false });
+            newSurcharges.push(surcharge);
         }
 
         if (input.updateShippingAddress) {
@@ -845,18 +868,31 @@ export class OrderModifier {
         // are rated again; the other lines keep the rates they were paid with, unless
         // `recalculateTax` is set.
         const shippingRecalculated = input.options?.recalculateShipping !== false;
-        const { result: pricingResult } = await this.orderPricingRunner.priceAndStore(ctx, order, {
+        const pricingRun: OrderPricingRun = {
             changedLineIds: updatedOrderLines.map(line => line.id),
             shippingSelectionChanged: !!shippingMethodsSet,
             priceLines: false,
             reason: 'modification',
+            keptLines,
             options: {
                 recalculateShipping: input.options?.recalculateShipping,
                 freezePromotions,
                 recalculateTax: input.options?.recalculateTax ?? undefined,
             },
             promotions,
-        });
+        };
+        const priced = newSurcharges.length
+            ? await this.orderPricingRunner.priceAndStoreWithNewSurcharge(ctx, order, pricingRun)
+            : await this.orderPricingRunner.priceAndStore(ctx, order, pricingRun);
+        if (priced instanceof OrderTotalWouldBeNegativeError) {
+            // The resolver rolls the modification back
+            return priced;
+        }
+        const pricingResult = priced.result;
+        // Saves the new Surcharges and the strategy's parts now, so that a dry run returns them
+        // with IDs too. The resolver rolls a dry run back.
+        await saveSurchargePrices(ctx, this.connection, order);
+        modification.surcharges.push(...newSurcharges);
         if (shippingMethodsSet) {
             // applyShipping() falls back to another option or method when the chosen option is not
             // offered, and the chosen options of an Order whose shipping is kept may no longer be
@@ -920,7 +956,6 @@ export class OrderModifier {
             .save(modification);
         await this.connection.getRepository(ctx, Order).save(order);
         await this.connection.getRepository(ctx, ShippingLine).save(order.shippingLines, { reload: false });
-        await saveSurchargePrices(ctx, this.connection, order.surcharges);
         await this.eventBus.publish(new OrderEvent(ctx, order, 'updated', input));
         return { order, modification: createdModification, promotionsFrozen: freezePromotions };
     }

@@ -1352,10 +1352,16 @@ describe('Order modification', () => {
             orderGuard.assertSuccess(history);
 
             expect(history.history.totalItems).toBe(1);
+            // OSS-1821: the entry records the totals before and after the modification
+            expect(modifyOrder.totalWithTax).toBeGreaterThan(order!.totalWithTax);
             expect(history.history.items[0].data).toEqual({
                 modificationId: modifyOrder.modifications[0].id,
                 // Adding an item re-tests the Promotions
                 promotionsFrozen: false,
+                previousTotal: order!.total,
+                previousTotalWithTax: order!.totalWithTax,
+                total: modifyOrder.total,
+                totalWithTax: modifyOrder.totalWithTax,
             });
         });
     });
