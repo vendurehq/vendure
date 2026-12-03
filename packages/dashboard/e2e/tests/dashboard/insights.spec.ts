@@ -10,6 +10,28 @@ test.describe('Dashboard Insights', () => {
         await expect(page.getByTestId('page-heading')).toBeVisible();
     });
 
+    // OSS-1767: SVG text anchors follow the reading direction, even on a physical left axis.
+    for (const direction of ['ltr', 'rtl'] as const) {
+        test(`keeps the metric labels left of the Y-axis in ${direction}`, async ({ page }) => {
+            await page.goto('/');
+            const axis = page.locator('.recharts-yAxis').first();
+            await expect(axis.locator('text').first()).toBeVisible();
+            await page.evaluate(dir => {
+                document.documentElement.dir = dir;
+            }, direction);
+            const clearance = await axis.evaluate(element => {
+                const line = element.querySelector('.recharts-cartesian-axis-line')!.getBoundingClientRect();
+                return Math.min(
+                    ...Array.from(
+                        element.querySelectorAll('text'),
+                        tick => line.left - tick.getBoundingClientRect().right,
+                    ),
+                );
+            });
+            expect(clearance).toBeGreaterThan(0);
+        });
+    }
+
     test('should display the date range picker', async ({ page }) => {
         await page.goto('/');
         await expect(page.getByTestId('page-heading')).toBeVisible();
