@@ -13,6 +13,7 @@ import {
 } from '../../../api/common/request-context';
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
 import { AsyncQueue } from '../../../common/async-queue';
+import { InternalServerError } from '../../../common/error/errors';
 import { Translatable, Translation } from '../../../common/types/locale-types';
 import { asyncObservable } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
@@ -34,6 +35,7 @@ import { EntityHydrator } from '../../../service/helpers/entity-hydrator/entity-
 import { ProductPriceApplicator } from '../../../service/helpers/product-price-applicator/product-price-applicator';
 import { RequestContextService } from '../../../service/helpers/request-context/request-context.service';
 import { isVisibleInStore } from '../../../service/helpers/utils/owner-scope';
+import { ChannelService } from '../../../service/services/channel.service';
 import { ProductVariantService } from '../../../service/services/product-variant.service';
 import { PLUGIN_INIT_OPTIONS } from '../constants';
 import { SearchIndexItem } from '../entities/search-index-item.entity';
@@ -92,6 +94,7 @@ export class IndexerController {
         private productVariantService: ProductVariantService,
         private channelAssignmentService: ChannelAssignmentService,
         private requestContextService: RequestContextService,
+        private channelService: ChannelService,
         @Inject(PLUGIN_INIT_OPTIONS) private options: DefaultSearchPluginInitOptions,
     ) {}
 
@@ -291,12 +294,17 @@ export class IndexerController {
         const key = String(channel.id);
         let scope = scopes?.get(key);
         if (!scope) {
-            const channelCtx = await this.requestContextService.forChannel(ctx, channel);
-            scope = {
-                store: channelCtx.store,
-                market: channelCtx.market,
-                salesChannel: channelCtx.salesChannel,
-            };
+            // The Channel's own Store, Market and SalesChannel, also for the default Channel when
+            // the job runs in a global context, which has no Store when there are several.
+            // RequestContextService.forChannel() would keep that context without a Store there.
+            // TODO(v4-channels P7-2): reads the mirror of the Channel of each index row; the indexer will iterate the Stores and their Markets.
+            scope = await this.channelService.getStoreMirror(ctx, channel.id);
+            if (!scope.store || !scope.market || !scope.salesChannel) {
+                throw new InternalServerError('error.store-mirror-not-found', {
+                    channelCode: channel.code,
+                    channelId: String(channel.id),
+                });
+            }
             scopes?.set(key, scope);
         }
         const { store, market, salesChannel } = scope;
