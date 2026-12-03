@@ -12,7 +12,6 @@ import { FacetValue } from '../facet-value/facet-value.entity';
 import { Facet } from '../facet/facet.entity';
 import { ProductOptionGroup } from '../product-option-group/product-option-group.entity';
 import { ProductOption } from '../product-option/product-option.entity';
-import { ProductVariant } from '../product-variant/product-variant.entity';
 import { Product } from '../product/product.entity';
 import { Seller } from '../seller/seller.entity';
 import { Zone } from '../zone/zone.entity';
@@ -141,12 +140,6 @@ export class Channel extends VendureEntity {
         onUpdate: 'NO ACTION',
     })
     products: Product[];
-
-    @ManyToMany(type => ProductVariant, productVariant => productVariant.channels, {
-        onDelete: 'CASCADE',
-        onUpdate: 'NO ACTION',
-    })
-    productVariants: ProductVariant[];
 
     @ManyToMany(type => FacetValue, facetValue => facetValue.channels, {
         onDelete: 'CASCADE',

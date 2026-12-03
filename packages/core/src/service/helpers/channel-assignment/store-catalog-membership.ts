@@ -1,20 +1,26 @@
 import { ID, Type } from '@vendure/common/lib/shared-types';
-import { EntityManager, In, SelectQueryBuilder } from 'typeorm';
+import { EntityManager, In, IsNull, SelectQueryBuilder } from 'typeorm';
 
 import { InternalServerError } from '../../../common/error/errors';
-import { getChannelAssignmentEntities } from '../../../entity/channel-assignment/channel-assignment-registry';
+import {
+    getChannelAssignmentEntities,
+    getListedWhen,
+    rowFilterSql,
+} from '../../../entity/channel-assignment/channel-assignment-registry';
 import { getOwnedEntities } from '../../../entity/owner/owner-registry';
 import { Store, StoreGlobalCatalog } from '../../../entity/store/store.entity';
 
 /**
  * @description
- * Which condition `ChannelAssignmentService.storeCatalogCondition()` builds for a Product or
- * Collection in a {@link Store}:
+ * Which condition `ChannelAssignmentService.storeCatalogCondition()` builds for a Product,
+ * Collection or ProductVariant in a {@link Store}:
  *
  * - `member`: the entity is in the Store. It has a row in the Store, or the Store owns it, or it is
- *   global and the Store's `globalCatalog` is `ALL`. The Admin API lists and finds members.
- * - `listed`: the entity is a member, and its row in the Store, if it has one, is enabled. A
- *   member whose row has `enabled: false` is off sale in the Store.
+ *   global and the Store's `globalCatalog` is `ALL`. A ProductVariant follows the owner of its
+ *   Product. The Admin API lists and finds members.
+ * - `listed`: the entity is a member, and its row in the Store, if it has one, lists it. A member
+ *   whose row has `enabled: false`, or a ProductVariant whose {@link Listing} is not `APPROVED`, is
+ *   off sale in the Store.
  *
  * @docsCategory service-helpers
  * @since 4.0.0
@@ -28,18 +34,29 @@ export type StoreCatalogCondition = 'member' | 'listed';
 type ConditionKind = StoreCatalogCondition | 'implicit';
 
 /**
- * The Store assignment entity of a catalog entity (Product or Collection), and its key column.
+ * The Store assignment entity of a catalog entity (Product, Collection or ProductVariant), its key
+ * column, and the columns which decide where it is listed.
  */
 interface StoreCatalogAssignment {
     target: Type<any>;
     entityIdProperty: string;
+    /** See `RegisteredAssignmentEntityOptions.rowFilter` */
+    rowFilter: Record<string, null>;
+    /** The column of a row which lists the entity, and its value when it does */
+    listedProperty: string;
+    listedValue: unknown;
+    /**
+     * The entity which holds the owner columns, and the property of the entity holding its id: for a
+     * ProductVariant, its Product and `productId`. Undefined if the entity has its own owner columns.
+     */
+    ownerVia?: { entity: Type<any>; idProperty: string };
 }
 
 const assignmentCache = new Map<Type<any>, StoreCatalogAssignment | null>();
 
 /**
- * Returns the Store assignment entity of an owned catalog entity such as Product or Collection, or
- * undefined for any other entity, whose rows alone decide where it is.
+ * Returns the Store assignment entity of a catalog entity such as Product, Collection or
+ * ProductVariant (its {@link Listing}), or undefined for any other entity, whose rows alone decide where it is.
  */
 export function getStoreCatalogAssignment(entityType: Type<any>): StoreCatalogAssignment | undefined {
     if (!assignmentCache.has(entityType)) {
@@ -49,13 +66,23 @@ export function getStoreCatalogAssignment(entityType: Type<any>): StoreCatalogAs
 }
 
 function findStoreCatalogAssignment(entityType: Type<any>): StoreCatalogAssignment | undefined {
-    if (!getOwnedEntities().has(entityType)) {
-        return;
-    }
     for (const [target, options] of getChannelAssignmentEntities()) {
-        if (options.scope === 'store' && options.entity() === entityType) {
-            return { target, entityIdProperty: `${options.entityProperty}Id` };
+        if (options.scope !== 'store' || options.entity() !== entityType) {
+            continue;
         }
+        const ownerEntity = options.ownerVia ? options.ownerVia.entity() : entityType;
+        if (!getOwnedEntities().has(ownerEntity)) {
+            return;
+        }
+        const listedWhen = getListedWhen(options);
+        return {
+            target,
+            entityIdProperty: `${options.entityProperty}Id`,
+            rowFilter: options.rowFilter ?? {},
+            listedProperty: listedWhen.property,
+            listedValue: listedWhen.listed,
+            ownerVia: options.ownerVia && { entity: ownerEntity, idProperty: options.ownerVia.idProperty },
+        };
     }
 }
 
@@ -123,9 +150,9 @@ export function storeCatalogMemberCondition(
 }
 
 /**
- * Limits the query to the entities at `alias` which are in the Channel: for a Product or
- * Collection, the members of the Store with the Channel's id; for any other ChannelAware entity,
- * those assigned to the Channel.
+ * Limits the query to the entities at `alias` which are in the Channel: for a Product, Collection
+ * or ProductVariant, the members of the Store with the Channel's id; for any other ChannelAware
+ * entity, those assigned to the Channel.
  *
  * @internal
  */
@@ -177,10 +204,12 @@ export async function getStoreIdsOf(
     const add = (entityId: ID, storeId: ID) => result.get(String(entityId))?.add(String(storeId));
 
     if (condition === 'member') {
+        const rowFilter = Object.fromEntries(Object.keys(assignment.rowFilter).map(key => [key, IsNull()]));
         const rows: Array<Record<string, ID>> = await manager.getRepository(assignment.target).find({
             where: {
                 [assignment.entityIdProperty]: In(entityIds),
                 ...(storeIds ? { storeId: In(storeIds) } : {}),
+                ...rowFilter,
             },
             select: { [assignment.entityIdProperty]: true, storeId: true } as any,
         });
@@ -188,13 +217,7 @@ export async function getStoreIdsOf(
             add(row[assignment.entityIdProperty], row.storeId);
         }
     }
-    const entities: Array<{ id: ID; ownerStoreId: ID | null; ownerSellerId: ID | null }> = await manager
-        .getRepository(entityType)
-        .find({
-            where: { id: In(entityIds) },
-            select: { id: true, ownerStoreId: true, ownerSellerId: true },
-            loadEagerRelations: false,
-        });
+    const entities = await getOwners(manager, entityType, assignment, entityIds);
     const global = entities.filter(e => e.ownerStoreId == null && e.ownerSellerId == null);
     for (const entity of entities) {
         if (inStores(entity.ownerStoreId)) {
@@ -213,6 +236,34 @@ export async function getStoreIdsOf(
         }
     }
     return new Map([...result].map(([id, set]) => [id, [...set]]));
+}
+
+/**
+ * Returns the owner columns of each entity: its own, or those of the entity it follows (see
+ * `StoreCatalogAssignment.ownerVia`).
+ */
+async function getOwners(
+    manager: EntityManager,
+    entityType: Type<any>,
+    assignment: StoreCatalogAssignment,
+    entityIds: ID[],
+): Promise<Array<{ id: ID; ownerStoreId: ID | null; ownerSellerId: ID | null }>> {
+    if (!assignment.ownerVia) {
+        return manager.getRepository(entityType).find({
+            where: { id: In(entityIds) },
+            select: { id: true, ownerStoreId: true, ownerSellerId: true },
+            loadEagerRelations: false,
+        });
+    }
+    return manager
+        .getRepository(entityType)
+        .createQueryBuilder('entity')
+        .innerJoin(assignment.ownerVia.entity, 'owner', `owner.id = entity.${assignment.ownerVia.idProperty}`)
+        .select('entity.id', 'id')
+        .addSelect('owner.ownerStoreId', 'ownerStoreId')
+        .addSelect('owner.ownerSellerId', 'ownerSellerId')
+        .where('entity.id IN (:...entityIds)', { entityIds })
+        .getRawMany();
 }
 
 /**
@@ -238,10 +289,10 @@ function buildCondition(
             .select('1')
             .from(assignment.target, rowAlias)
             .where(`${rowAlias}.${assignment.entityIdProperty} = ${alias}.id`)
-            .andWhere(`${rowAlias}.storeId = ${storeRef}`);
+            .andWhere(`${rowAlias}.storeId = ${storeRef}${rowFilterSql(assignment, rowAlias)}`);
         if (enabledOnly) {
-            qb.setParameter(enabledParam, true);
-            sub.andWhere(`${rowAlias}.enabled = :${enabledParam}`);
+            qb.setParameter(enabledParam, assignment.listedValue);
+            sub.andWhere(`${rowAlias}.${assignment.listedProperty} = :${enabledParam}`);
         }
         return `EXISTS ${sub.getQuery()}`;
     };
@@ -253,11 +304,22 @@ function buildCondition(
         .where(`${storeAlias}.id = ${storeRef}`)
         .andWhere(`${storeAlias}.globalCatalog = :${allParam}`)
         .getQuery()}`;
-    const implicitMember =
-        `${alias}.ownerStoreId = ${storeRef} OR ` +
-        `(${alias}.ownerStoreId IS NULL AND ${alias}.ownerSellerId IS NULL AND ${storeIsAll})`;
+    const ownedBy = (ownerAlias: string) =>
+        `${ownerAlias}.ownerStoreId = ${storeRef} OR ` +
+        `(${ownerAlias}.ownerStoreId IS NULL AND ${ownerAlias}.ownerSellerId IS NULL AND ${storeIsAll})`;
+    let implicitMember = ownedBy(alias);
+    if (assignment.ownerVia) {
+        // A ProductVariant follows the owner of its Product
+        const ownerAlias = `${alias}__owner${n}`;
+        implicitMember = `EXISTS ${qb
+            .subQuery()
+            .select('1')
+            .from(assignment.ownerVia.entity, ownerAlias)
+            .where(`${ownerAlias}.id = ${alias}.${assignment.ownerVia.idProperty}`)
+            .andWhere(`(${ownedBy(ownerAlias)})`)
+            .getQuery()}`;
+    }
 
-    // TODO(v4-channels P1-3): a listed Product's variants are in a Store only through their own Channel rows, so in an ALL Store it may have none.
     switch (condition) {
         case 'implicit':
             return `(${implicitMember})`;

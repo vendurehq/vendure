@@ -1,4 +1,5 @@
 import {
+    ChannelAssignmentService,
     ChannelService,
     EntityHydrator,
     ID,
@@ -13,6 +14,7 @@ import {
     PaymentMethod,
     PaymentMethodService,
     PaymentService,
+    ProductVariant,
     RequestContext,
     RequestContextService,
     SplitOrderContents,
@@ -32,6 +34,7 @@ declare module '@vendure/core/dist/entity/custom-entity-fields' {
 export class MultivendorSellerStrategy implements OrderSellerStrategy {
     private entityHydrator: EntityHydrator;
     private channelService: ChannelService;
+    private channelAssignmentService: ChannelAssignmentService;
     private paymentService: PaymentService;
     private paymentMethodService: PaymentMethodService;
     private connection: TransactionalConnection;
@@ -42,6 +45,7 @@ export class MultivendorSellerStrategy implements OrderSellerStrategy {
     init(injector: Injector) {
         this.entityHydrator = injector.get(EntityHydrator);
         this.channelService = injector.get(ChannelService);
+        this.channelAssignmentService = injector.get(ChannelAssignmentService);
         this.paymentService = injector.get(PaymentService);
         this.paymentMethodService = injector.get(PaymentMethodService);
         this.connection = injector.get(TransactionalConnection);
@@ -51,15 +55,18 @@ export class MultivendorSellerStrategy implements OrderSellerStrategy {
     }
 
     async setOrderLineSellerChannel(ctx: RequestContext, orderLine: OrderLine) {
-        await this.entityHydrator.hydrate(ctx, orderLine.productVariant, { relations: ['channels'] });
+        const variantChannels =
+            (
+                await this.channelAssignmentService.getChannelsOfMembers(ctx, ProductVariant, [
+                    orderLine.productVariant.id,
+                ])
+            ).get(String(orderLine.productVariant.id)) ?? [];
         const defaultChannel = await this.channelService.getDefaultChannel();
 
-        // If a ProductVariant is assigned to exactly 2 Channels, then one is the default Channel
+        // If a ProductVariant is in exactly 2 Channels, then one is the default Channel
         // and the other is the seller's Channel.
-        if (orderLine.productVariant.channels.length === 2) {
-            const sellerChannel = orderLine.productVariant.channels.find(
-                c => !idsAreEqual(c.id, defaultChannel.id),
-            );
+        if (variantChannels.length === 2) {
+            const sellerChannel = variantChannels.find(c => !idsAreEqual(c.id, defaultChannel.id));
             if (sellerChannel) {
                 return sellerChannel;
             }

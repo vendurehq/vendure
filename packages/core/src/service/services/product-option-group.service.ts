@@ -388,16 +388,19 @@ export class ProductOptionGroupService {
                 .where('product.deletedAt IS NULL')
                 .getCount();
 
-            const variantCount = await this.connection
+            const variantQb = this.connection
                 .getRepository(ctx, ProductVariant)
                 .createQueryBuilder('variant')
                 .leftJoin('variant.options', 'option')
-                .innerJoin('variant.channels', 'channel', 'channel.id = :channelId', {
-                    channelId: input.channelId,
-                })
                 .where('option.groupId = :groupId', { groupId: group.id })
-                .andWhere('variant.deletedAt IS NULL')
-                .getCount();
+                .andWhere('variant.deletedAt IS NULL');
+            this.channelAssignmentService.restrictToChannel(
+                variantQb,
+                ProductVariant,
+                'variant',
+                input.channelId,
+            );
+            const variantCount = await variantQb.getCount();
 
             const isInUse = !!(productCount || variantCount);
 

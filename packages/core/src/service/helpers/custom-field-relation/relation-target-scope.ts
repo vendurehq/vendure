@@ -3,6 +3,7 @@ import { DataSource } from 'typeorm';
 
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
+import { getStoreCatalogAssignment } from '../channel-assignment/store-catalog-membership';
 import { getStoreScope, StoreScope } from '../utils/store-scope';
 
 /**
@@ -11,8 +12,8 @@ import { getStoreScope, StoreScope } from '../utils/store-scope';
  */
 export interface RelationTargetScope {
     /**
-     * The target has a `channels` relation. Only entities assigned to the active Channel can be
-     * linked, and only those are returned.
+     * The target has a `channels` relation, or is listed in Stores (a ProductVariant). Only entities
+     * in the active Channel, or its Store, can be linked, and only those are returned.
      */
     channelAware: boolean;
     /**
@@ -45,7 +46,10 @@ export function getRelationTargetScope(dataSource: DataSource, entity: Type<any>
         const metadata = dataSource.getMetadata(entity);
         const storeScope = getStoreScope(metadata);
         scope = {
-            channelAware: metadata.relations.some(r => r.propertyPath === 'channels'),
+            // A ProductVariant has no `channels` relation: its Listings say which Stores list it
+            channelAware:
+                metadata.relations.some(r => r.propertyPath === 'channels') ||
+                !!getStoreCatalogAssignment(entity),
             softDeletable: metadata.columns.some(c => c.propertyPath === 'deletedAt'),
             channelEnabled: entity === Product || entity === ProductVariant,
             storeScope: storeScope === 'storeAssignment' ? undefined : storeScope,

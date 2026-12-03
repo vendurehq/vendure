@@ -221,9 +221,12 @@ export class CustomFieldRelationService {
         const scope = getRelationTargetScope(this.connection.rawConnection, field.entity);
         if (scope.channelAware) {
             // TODO(v4-channels P5-1): a pool-scoped target such as Customer is limited by its channels, not yet by ctx.pool.
-            qb.innerJoin('target.channels', 'target_channel', 'target_channel.id = :channelId', {
-                channelId: channelId ?? ctx.channelId,
-            });
+            this.channelAssignmentService.restrictToChannel(
+                qb,
+                field.entity,
+                'target',
+                channelId ?? ctx.channelId,
+            );
         } else if (scope.storeScope) {
             // Each Channel has a Store with the same id, so the Channel's id is its Store's id
             const storeId = channelId ?? getReadStoreId(ctx);

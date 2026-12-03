@@ -3,6 +3,7 @@ import { ID, Type } from '@vendure/common/lib/shared-types';
 
 import { VendureEntity } from '../../entity/base/base.entity';
 import { Channel } from '../../entity/channel/channel.entity';
+import type { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { Seller } from '../../entity/seller/seller.entity';
 import { Store } from '../../entity/store/store.entity';
 import { Tag } from '../../entity/tag/tag.entity';
@@ -23,6 +24,21 @@ import { LocaleString } from './locale-types';
 export interface ChannelAware {
     channels: Channel[];
 }
+
+/**
+ * @description
+ * An entity which is in Channels: a {@link ChannelAware} entity, or a {@link ProductVariant}, which a
+ * Store lists through its {@link Listing}s instead of a `channels` relation. It is the type that
+ * `ChannelService.assignToChannels()`, `ChannelService.removeFromChannels()`,
+ * `TransactionalConnection.findOneInChannel()` and `findInChannel()`, and `ChangeChannelEvent` take.
+ *
+ * @deprecated Goes with Channel, as {@link ChannelAware} does.
+ *
+ * @docsCategory entities
+ * @docsPage interfaces
+ * @since 4.0.0
+ */
+export type StoreListed = (ChannelAware | ProductVariant) & VendureEntity;
 
 /**
  * @description

@@ -23,6 +23,7 @@ import { ProductVariant } from '../../../entity/product-variant/product-variant.
 import { ProductAsset } from '../../../entity/product/product-asset.entity';
 import { ProductTranslation } from '../../../entity/product/product-translation.entity';
 import { Product } from '../../../entity/product/product.entity';
+import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
 import { CustomFieldRelationService } from '../../../service/helpers/custom-field-relation/custom-field-relation.service';
 import { RequestContextService } from '../../../service/helpers/request-context/request-context.service';
 import { TranslatableSaver } from '../../../service/helpers/translatable-saver/translatable-saver';
@@ -52,6 +53,7 @@ export class FastImporterService {
         private translatableSaver: TranslatableSaver,
         private requestContextService: RequestContextService,
         private customFieldRelationService: CustomFieldRelationService,
+        private channelAssignmentService: ChannelAssignmentService,
     ) {}
 
     /**
@@ -190,8 +192,6 @@ export class FastImporterService {
             entityType: ProductVariant,
             translationType: ProductVariantTranslation,
             beforeSave: async variant => {
-                // TODO(v4-channels P1-8): new entities are assigned to the default and the import Channel; shared imports will write global data only.
-                variant.channels = unique([this.defaultChannel, this.importCtx.channel], 'id');
                 const { optionIds } = input;
                 if (optionIds && optionIds.length) {
                     variant.options = optionIds.map(id => ({ id }) as any);
@@ -206,6 +206,13 @@ export class FastImporterService {
                 }
             },
         });
+        // TODO(v4-channels P1-8): new entities are assigned to the default and the import Channel; shared imports will write global data only.
+        await this.channelAssignmentService.insertRows(
+            this.importCtx,
+            ProductVariant,
+            createdVariant.id,
+            unique([this.defaultChannel.id, this.importChannelId]),
+        );
         if (input.assetIds) {
             const variantAssets = input.assetIds.map(
                 (id, i) =>

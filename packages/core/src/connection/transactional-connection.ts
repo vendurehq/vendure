@@ -24,7 +24,7 @@ import {
     TRANSACTION_NO_RETRY_KEY,
 } from '../common/constants';
 import { EntityNotFoundError, InternalServerError } from '../common/error/errors';
-import { ChannelAware, Owned, SoftDeletable } from '../common/types/common-types';
+import { ChannelAware, Owned, SoftDeletable, StoreListed } from '../common/types/common-types';
 import { EntityAccessControlStrategy } from '../config/auth/entity-access-control-strategy';
 import { ConfigService } from '../config/config.service';
 import { isChannelScopedCustomField } from '../config/custom-field/custom-field-types';
@@ -33,6 +33,7 @@ import {
     getAssignmentScopeIdProperty,
     getChannelAssignmentEntities,
     LOADED_CHANNEL_ASSIGNMENT_PROPERTY,
+    rowFilterSql,
 } from '../entity/channel-assignment/channel-assignment-registry';
 import {
     applyChannelCustomFields,
@@ -653,7 +654,7 @@ export class TransactionalConnection {
      * `findOneOwnedBy()` for an {@link Owned} entity. Channel is being replaced by Store, Market and
      * SalesChannel.
      */
-    findOneInChannel<T extends ChannelAware & VendureEntity>(
+    findOneInChannel<T extends StoreListed>(
         ctx: RequestContext,
         entity: Type<T>,
         id: ID,
@@ -683,7 +684,7 @@ export class TransactionalConnection {
      *
      * @since 4.0.0
      */
-    findInChannel<T extends ChannelAware & VendureEntity>(
+    findInChannel<T extends StoreListed>(
         ctx: RequestContext,
         entity: Type<T>,
         channelId: ID,
@@ -1059,7 +1060,8 @@ function joinChannelAssignment(
         property,
         assignmentTarget,
         alias,
-        `${alias}.${options.entityProperty}Id = ${mainAlias.name}.id AND ${alias}.${scopeColumn} = :${alias}ChannelId`,
+        `${alias}.${options.entityProperty}Id = ${mainAlias.name}.id AND ${alias}.${scopeColumn} = :${alias}ChannelId` +
+            rowFilterSql(options, alias),
         // TODO(v4-channels P1-4): channel-scoped custom field values are keyed by channel; scope 'store' keys them by Store. Likely ctx.storeId.
         { [`${alias}ChannelId`]: ctx.channelId },
     );

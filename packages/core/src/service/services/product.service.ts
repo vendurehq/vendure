@@ -211,19 +211,8 @@ export class ProductService {
      *
      * @since 4.0.0
      */
-    async getChannelsOfProducts(ctx: RequestContext, productIds: ID[]): Promise<Map<string, Channel[]>> {
-        const storeIds = await this.channelAssignmentService.getStoreIdsOfMembers(ctx, Product, productIds);
-        const allIds = unique([...storeIds.values()].flat());
-        // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
-        const channels = allIds.length
-            ? await this.connection.getRepository(ctx, Channel).find({ where: { id: In(allIds) } })
-            : [];
-        return new Map(
-            [...storeIds].map(([productId, ids]) => [
-                productId,
-                channels.filter(channel => ids.includes(String(channel.id))),
-            ]),
-        );
+    getChannelsOfProducts(ctx: RequestContext, productIds: ID[]): Promise<Map<string, Channel[]>> {
+        return this.channelAssignmentService.getChannelsOfMembers(ctx, Product, productIds);
     }
 
     getFacetValuesForProduct(ctx: RequestContext, productId: ID): Promise<Array<Translated<FacetValue>>> {

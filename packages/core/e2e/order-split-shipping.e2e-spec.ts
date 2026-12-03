@@ -1,13 +1,14 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import {
+    ChannelAssignmentService,
     ChannelService,
-    EntityHydrator,
     idsAreEqual,
     Injector,
     mergeConfig,
     Order,
     OrderLine,
     OrderSellerStrategy,
+    ProductVariant,
     RequestContext,
     SplitOrderContents,
 } from '@vendure/core';
@@ -47,20 +48,25 @@ import {
  */
 class TestSellerStrategy implements OrderSellerStrategy {
     private channelService: ChannelService;
-    private entityHydrator: EntityHydrator;
+    private channelAssignmentService: ChannelAssignmentService;
 
     init(injector: Injector) {
         this.channelService = injector.get(ChannelService);
-        this.entityHydrator = injector.get(EntityHydrator);
+        this.channelAssignmentService = injector.get(ChannelAssignmentService);
     }
 
     async setOrderLineSellerChannel(ctx: RequestContext, orderLine: OrderLine) {
-        await this.entityHydrator.hydrate(ctx, orderLine.productVariant, { relations: ['channels'] });
+        const variantChannels =
+            (
+                await this.channelAssignmentService.getChannelsOfMembers(ctx, ProductVariant, [
+                    orderLine.productVariant.id,
+                ])
+            ).get(String(orderLine.productVariant.id)) ?? [];
         const defaultChannel = await this.channelService.getDefaultChannel();
-        // A ProductVariant assigned to exactly 2 Channels belongs to the default Channel and
-        // one seller Channel.
-        if (orderLine.productVariant.channels?.length === 2) {
-            return orderLine.productVariant.channels.find(c => !idsAreEqual(c.id, defaultChannel.id));
+        // A ProductVariant in exactly 2 Channels belongs to the default Channel and one seller
+        // Channel.
+        if (variantChannels.length === 2) {
+            return variantChannels.find(c => !idsAreEqual(c.id, defaultChannel.id));
         }
     }
 

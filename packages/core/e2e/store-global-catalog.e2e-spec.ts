@@ -9,10 +9,12 @@ import {
     DefaultJobQueuePlugin,
     DefaultSearchPlugin,
     EventBus,
+    Listing,
     mergeConfig,
     Product,
     ProductStore,
     ProductStoreEvent,
+    ProductVariant,
     RequestContext,
     Store,
     StoreGlobalCatalog,
@@ -309,16 +311,17 @@ describe('Store globalCatalog', () => {
             expect(await searchProductIds('laptop')).toContain('T_1');
         });
 
-        // Its variants are assigned to Channels as before, so it has none in a Store it was never
-        // assigned to: it is listed there, but can't be bought, and search doesn't find it.
-        it('is listed in another ALL Store, which it was never assigned to, without variants', async () => {
+        // Its variants are listed there too, without Listings, but they have no price in the Store's
+        // Channel: the Admin API shows them, to be priced, and the shop can't buy them nor find
+        // them in search.
+        it('is listed in another ALL Store, which it was never assigned to, with variants which have no price there', async () => {
             asChannel('all-store');
             const { product } = await shopClient.query(shopProductDocument, { id: 'T_1' });
             expect(product?.id).toBe('T_1');
             expect(product?.variants).toEqual([]);
             const { product: adminProduct } = await adminClient.query(adminProductDocument, { id: 'T_1' });
             expect(adminProduct?.id).toBe('T_1');
-            expect(adminProduct?.variants).toEqual([]);
+            expect(adminProduct?.variants.map(v => v.id)).toEqual(['T_1', 'T_2', 'T_3', 'T_4']);
             expect(await searchProductIds('laptop')).not.toContain('T_1');
         });
 
@@ -646,18 +649,69 @@ describe('Store globalCatalog', () => {
             ],
         ];
 
+        async function membership(
+            entityType: typeof Product | typeof ProductVariant,
+            id: number,
+            storeId: number,
+        ) {
+            const service = server.app.get(ChannelAssignmentService);
+            const qb = repository<any>(entityType)
+                .createQueryBuilder('entity')
+                .where('entity.id = :id', { id });
+            qb.andWhere(service.storeCatalogConditionOrThrow(qb, entityType, 'entity', storeId, 'member'));
+            const bySql = (await qb.getCount()) === 1;
+            const storeIds = await service.getStoreIdsOfMembers(RequestContext.empty(), entityType, [id]);
+            const byCode = (storeIds.get(String(id)) ?? []).includes(String(storeId));
+            return { bySql, byCode };
+        }
+
         it.each(cases)('agree for %s', async (_, setUp, expected) => {
             const { productId, storeId } = await setUp();
-            const service = server.app.get(ChannelAssignmentService);
-            const qb = repository(Product)
-                .createQueryBuilder('product')
-                .where('product.id = :productId', { productId });
-            qb.andWhere(service.storeCatalogConditionOrThrow(qb, Product, 'product', storeId, 'member'));
-            const bySql = (await qb.getCount()) === 1;
-            const storeIds = await service.getStoreIdsOfMembers(RequestContext.empty(), Product, [productId]);
-            const byCode = (storeIds.get(String(productId)) ?? []).includes(String(storeId));
+            expect(await membership(Product, productId, storeId)).toEqual({
+                bySql: expected,
+                byCode: expected,
+            });
+        });
 
-            expect({ bySql, byCode }).toEqual({ bySql: expected, byCode: expected });
+        // A ProductVariant follows the owner of its Product, and its row is its Listing
+        const variantCases: Array<[string, () => Promise<{ variantId: number; storeId: number }>, boolean]> =
+            [
+                [
+                    'a variant with a Listing',
+                    async () => {
+                        asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+                        await adminClient.query(assignProductVariantToChannelDocument, {
+                            input: {
+                                channelId: selectedChannelId,
+                                productVariantIds: ['T_9'],
+                                priceFactor: 1,
+                            },
+                        });
+                        return { variantId: 9, storeId: numericId(selectedChannelId) };
+                    },
+                    true,
+                ],
+                [
+                    'a variant of a global Product in an ALL Store, without a Listing',
+                    async () => {
+                        await repository(Listing).delete({ productVariantId: 10, storeId: 1 });
+                        return { variantId: 10, storeId: 1 };
+                    },
+                    true,
+                ],
+                [
+                    'a variant of a global Product in a SELECTED Store, without a Listing',
+                    () => Promise.resolve({ variantId: 10, storeId: numericId(selectedChannelId) }),
+                    false,
+                ],
+            ];
+
+        it.each(variantCases)('agree for %s', async (_, setUp, expected) => {
+            const { variantId, storeId } = await setUp();
+            expect(await membership(ProductVariant, variantId, storeId)).toEqual({
+                bySql: expected,
+                byCode: expected,
+            });
         });
     });
 });

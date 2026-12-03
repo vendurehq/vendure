@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import {
     ActiveOrderService,
     AssetService,
+    ChannelAssignmentService,
     ChannelEnabledChecker,
     ChannelService,
     CollectionService,
@@ -74,6 +75,7 @@ describe('built-in registry discovery', () => {
                 { provide: AssetService, useValue: {} },
                 { provide: ChannelService, useValue: {} },
                 { provide: ChannelEnabledChecker, useValue: {} },
+                { provide: ChannelAssignmentService, useValue: {} },
                 { provide: CollectionService, useValue: {} },
                 { provide: ConfigService, useValue: { authOptions: { customPermissions: [] } } },
                 { provide: CustomerGroupService, useValue: {} },
