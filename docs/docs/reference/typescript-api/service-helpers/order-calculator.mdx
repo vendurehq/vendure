@@ -22,7 +22,8 @@ class OrderCalculator {
 
 Prices the Order with the configured [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy) and writes the prices to
 the Order and its parts. The list prices of the lines are kept as they are: only the
-`updatedOrderLines` are rated again. Mutates the order object; nothing is saved.
+`updatedOrderLines` are rated again. Mutates the order object; nothing is saved. Save the
+Surcharges with [saveSurchargePrices](/reference/typescript-api/orders/save-surcharge-prices#savesurchargeprices): the strategy's own surcharges can be new rows.
 
 
 </div>

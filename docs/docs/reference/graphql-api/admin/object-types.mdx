@@ -2654,9 +2654,10 @@ type MissingPasswordError {
     CouponCodeInvalidError: '/reference/graphql-api/admin/object-types#couponcodeinvaliderror',
     CouponCodeLimitError: '/reference/graphql-api/admin/object-types#couponcodelimiterror',
     IneligibleShippingMethodError: '/reference/graphql-api/admin/object-types#ineligibleshippingmethoderror',
+    OrderTotalWouldBeNegativeError: '/reference/graphql-api/admin/object-types#ordertotalwouldbenegativeerror',
   }}
 >
-{`union ModifyOrderResult = Order | NoChangesSpecifiedError | OrderModificationStateError | PaymentMethodMissingError | RefundPaymentIdMissingError | OrderLimitError | NegativeQuantityError | InsufficientStockError | CouponCodeExpiredError | CouponCodeInvalidError | CouponCodeLimitError | IneligibleShippingMethodError`}
+{`union ModifyOrderResult = Order | NoChangesSpecifiedError | OrderModificationStateError | PaymentMethodMissingError | RefundPaymentIdMissingError | OrderLimitError | NegativeQuantityError | InsufficientStockError | CouponCodeExpiredError | CouponCodeInvalidError | CouponCodeLimitError | IneligibleShippingMethodError | OrderTotalWouldBeNegativeError`}
 </GraphQLDoc>
 
 <a name="money"></a>
@@ -3252,6 +3253,31 @@ type OrderTaxSummary {
   taxTotal: Money!
   """The tax code of an ERP or tax engine, if it sets one"""
   code: String
+}`}
+</GraphQLDoc>
+
+<a name="ordertotalwouldbenegativeerror"></a>
+
+## OrderTotalWouldBeNegativeError
+
+<GraphQLDoc
+  type="type"
+  typeName="OrderTotalWouldBeNegativeError"
+  typeLinks={{
+    ErrorCode: '/reference/graphql-api/admin/enums#errorcode',
+    String: '/reference/graphql-api/admin/object-types#string',
+    Money: '/reference/graphql-api/admin/object-types#money',
+  }}
+>
+{`"""
+Returned when a Surcharge that the operation adds would make the Order's total negative, for
+example a voucher booked as a negative Surcharge that is larger than the Order. Nothing is changed.
+"""
+type OrderTotalWouldBeNegativeError {
+  errorCode: ErrorCode!
+  message: String!
+  """The totalWithTax that the Order would have with the Surcharge."""
+  totalWithTax: Money!
 }`}
 </GraphQLDoc>
 
@@ -5754,6 +5780,7 @@ type Success {
     ID: '/reference/graphql-api/admin/object-types#id',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     String: '/reference/graphql-api/admin/object-types#string',
+    SurchargeSource: '/reference/graphql-api/admin/enums#surchargesource',
     TaxLine: '/reference/graphql-api/admin/object-types#taxline',
     Money: '/reference/graphql-api/admin/object-types#money',
     Float: '/reference/graphql-api/admin/object-types#float',
@@ -5767,6 +5794,12 @@ type Success {
   sku: String
   """\`surcharge\` by default, or a type that an OrderPricingStrategy sets, such as \`rounding\` or \`fee\`"""
   type: String!
+  """
+  Who owns the Surcharge: \`INTENT\` for one that an admin or a plugin added, \`PRICING\` for a part
+  that the OrderPricingStrategy returned. Each pricing run replaces the values of the \`PRICING\`
+  surcharges, and they keep their IDs while the strategy returns as many.
+  """
+  source: SurchargeSource!
   taxLines: [TaxLine!]!
   price: Money!
   priceWithTax: Money!

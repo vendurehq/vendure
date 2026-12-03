@@ -428,6 +428,7 @@ enum CustomFieldScope {
   INSUFFICIENT_STOCK_ON_HAND_ERROR
   MULTIPLE_ORDER_ERROR
   CANCEL_ACTIVE_ORDER_ERROR
+  ORDER_TOTAL_WOULD_BE_NEGATIVE_ERROR
   CANCELLATION_WOULD_INCREASE_TOTAL_ERROR
   PAYMENT_ORDER_MISMATCH_ERROR
   REFUND_ORDER_STATE_ERROR
@@ -1251,5 +1252,20 @@ enum Permission {
 {`enum StoreReadinessSeverity {
   ERROR
   WARNING
+}`}
+</GraphQLDoc>
+
+<a name="surchargesource"></a>
+
+## SurchargeSource
+
+<GraphQLDoc
+  type="enum"
+  typeName="SurchargeSource"
+  typeLinks={{}}
+>
+{`enum SurchargeSource {
+  INTENT
+  PRICING
 }`}
 </GraphQLDoc>
