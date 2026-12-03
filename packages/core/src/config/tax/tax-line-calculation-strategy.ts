@@ -1,8 +1,11 @@
-import { TaxLine } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
-import { ChargeTaxLines, SnapshotTaxLine } from '../../common/order-pricing/order-price-snapshot-types';
+import {
+    ChargeTaxLines,
+    SnapshotTaxLine,
+    TaxRateLine,
+} from '../../common/order-pricing/order-price-snapshot-types';
 import { InjectableStrategy } from '../../common/types/injectable-strategy';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
@@ -88,12 +91,12 @@ import { TaxRate } from '../../entity/tax-rate/tax-rate.entity';
 export interface TaxLineCalculationStrategy extends InjectableStrategy {
     /**
      * @description
-     * Returns the TaxLines of an OrderLine with their rates. Vendure calls it whenever the Order is
+     * Returns the tax rates of an OrderLine, without amounts. Vendure calls it whenever the Order is
      * priced (adding or removing items, applying promotions, setting the ShippingMethod etc.), so
-     * care should be taken that it does not adversely impact overall performance. An `amount` on
-     * the returned TaxLines is ignored: tax amounts come from `calculateOrderTaxLines()`.
+     * care should be taken that it does not adversely impact overall performance. Tax amounts come
+     * from `calculateOrderTaxLines()`: an `amount` on a returned line is ignored.
      */
-    calculate(args: CalculateTaxLinesArgs): TaxLine[] | Promise<TaxLine[]>;
+    calculate(args: CalculateTaxLinesArgs): TaxRateLine[] | Promise<TaxRateLine[]>;
 
     /**
      * @description

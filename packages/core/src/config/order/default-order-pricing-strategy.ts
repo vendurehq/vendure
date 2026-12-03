@@ -1,4 +1,4 @@
-import { AdjustmentType, TaxLine } from '@vendure/common/lib/generated-types';
+import { AdjustmentType } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import { summate } from '@vendure/common/lib/shared-utils';
 import type { OrderCalculator } from '../../service/helpers/order-calculator/order-calculator';
@@ -16,6 +16,7 @@ import {
     priceChargesFromRates,
     PricedPart,
     pricingRunTotals,
+    rateTaxAmounts,
     splitTax,
 } from '../../common/order-pricing/group-rounded-tax';
 import {
@@ -23,6 +24,7 @@ import {
     PricedAdjustment,
     PricedCharge,
     SnapshotTaxLine,
+    TaxRateLine,
 } from '../../common/order-pricing/order-price-snapshot-types';
 import {
     orderLinePrice,
@@ -185,7 +187,8 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
     }
 
     /**
-     * Step 2. Sets the rates of every part, without amounts, for promotions and shipping to see.
+     * Step 2. Sets the rates of every part, for promotions and shipping to see, with the tax that
+     * they give on the current values.
      * Returns the tax that the unchanged lines of a placed order were paid with, read from their
      * stored charges.
      */
@@ -207,6 +210,9 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         // changed. A cart takes the current rates on every line.
         const keepPaidRates = !!order.orderPlacedAt && options.recalculateTax !== true && !taxTarget.changed;
         const paidTaxLines = new Map<OrderLine, PaidTax>();
+        // The rates are set on the parts once all are known, so that `calculate()` sees the
+        // Order's tax lines as they were, each with its amount.
+        const rates = new Map<PricedPart, TaxRateLine[]>();
         for (const line of order.lines) {
             if (
                 keepPaidRates &&
@@ -217,7 +223,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
                 if (paid) {
                     paidTaxLines.set(line, paid);
                 }
-                line.taxLines = withoutTaxAmounts(line.taxLines);
+                rates.set(line, withoutTaxAmounts(line.taxLines));
                 continue;
             }
             const applicableTaxRate = await getTaxRate(line.taxCategoryId);
@@ -230,12 +236,12 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
             if (!taxLineCalculationStrategy.calculateOrderTaxLines) {
                 warnIfAmountsIgnored(taxLineCalculationStrategy, taxLines);
             }
-            line.taxLines = withoutTaxAmounts(taxLines);
+            rates.set(line, withoutTaxAmounts(taxLines));
         }
         for (const item of [...(order.shippingLines ?? []), ...(order.surcharges ?? [])]) {
-            item.taxLines = withoutTaxAmounts(item.taxLines ?? []);
+            rates.set(item, withoutTaxAmounts(item.taxLines ?? []));
         }
-        this.recalculateTotals(order);
+        this.recalculateTotals(order, rates);
         return paidTaxLines;
     }
 
@@ -431,10 +437,26 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
      * `OrderTaxCalculationStrategy` says, as the stored prices are. The line charges are left out,
      * so a promotion tests and discounts the goods only, while the stored `subTotal` includes the
      * charges.
+     *
+     * The amount of every tax line is set to the tax of its part's current value, from the rates,
+     * so that every tax line has an amount at every step. With `rates`, the parts get those rates
+     * first. The final amounts are set when the price calculation ends.
      */
-    private recalculateTotals(order: Order) {
+    private recalculateTotals(order: Order, rates?: Map<PricedPart, TaxRateLine[]>) {
         const { taxRounding } = this.configService.taxOptions.orderTaxCalculationStrategy;
-        const totals = readWithFrozenPriceInputs(order, () => pricingRunTotals(order, taxRounding));
+        if (rates) {
+            // Replaced by the amounts below, before any code outside this method runs.
+            for (const [part, taxLines] of rates) {
+                part.taxLines = taxLines.map(taxLine => ({ ...taxLine, amount: 0 }));
+            }
+        }
+        const { totals, amounts } = readWithFrozenPriceInputs(order, () => ({
+            totals: pricingRunTotals(order, taxRounding),
+            amounts: rateTaxAmounts(order, taxRounding),
+        }));
+        for (const [part, taxLines] of amounts) {
+            part.taxLines = taxLines;
+        }
         order.subTotal = totals.subTotal;
         order.subTotalWithTax = totals.subTotalWithTax;
         order.shipping = totals.shipping;
@@ -737,7 +759,7 @@ const warnedStrategies = new WeakSet<object>();
  * Warns once per strategy when `calculate()` returns tax amounts: they are ignored, and the tax
  * comes from the rates. In 3.9 a strategy set its tax amounts this way.
  */
-function warnIfAmountsIgnored(strategy: object, taxLines: TaxLine[]) {
+function warnIfAmountsIgnored(strategy: object, taxLines: readonly StoredTaxLine[]) {
     if (warnedStrategies.has(strategy) || !taxLines.some(t => t.amount != null)) {
         return;
     }

@@ -31,7 +31,11 @@ import { ensureConfigLoaded } from '../config-helpers';
 import { ConfigService } from '../config.service';
 import { MockConfigService } from '../config.service.mock';
 import { Logger } from '../logger/vendure-logger';
-import { PromotionItemAction, PromotionOrderAction } from '../promotion/promotion-action';
+import {
+    PromotionItemAction,
+    PromotionOrderAction,
+    PromotionShippingAction,
+} from '../promotion/promotion-action';
 import { PromotionCondition } from '../promotion/promotion-condition';
 import { composeStrategy } from '../strategy-layer/compose-strategy';
 import { StrategyLayer } from '../strategy-layer/strategy-layer';
@@ -239,6 +243,151 @@ describe('DefaultOrderPricingStrategy', () => {
             );
             expect(shares.length).toBeGreaterThan(0);
         }
+    });
+
+    // OSS-1823: every tax line of the working copy has an amount at every step of a price calculation
+    describe('tax line amounts during a price calculation', () => {
+        /** Records the tax line amounts of every part when calculateOrderTaxLines is called. */
+        function recordingStrategy() {
+            const seen: Array<{ amounts: number[]; tax: number }> = [];
+            const strategy = strategyTax(o => {
+                for (const line of o.lines) {
+                    seen.push({
+                        amounts: line.taxLines.map(t => t.amount),
+                        tax: line.proratedLinePriceWithTax - line.proratedLinePrice,
+                    });
+                }
+                for (const shippingLine of o.shippingLines) {
+                    seen.push({
+                        amounts: shippingLine.taxLines.map(t => t.amount),
+                        tax: shippingLine.discountedPriceWithTax - shippingLine.discountedPrice,
+                    });
+                }
+                return {
+                    lines: o.lines.map(l => ({ orderLineId: l.id, taxLines: vat(1) })),
+                    shippingLines: o.shippingLines.map(sl => ({ shippingLineId: sl.id, taxLines: vat(1) })),
+                    surcharges: [],
+                };
+            });
+            return { strategy, seen };
+        }
+
+        it('gives calculateOrderTaxLines the tax of each discounted part from its rates', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            const { strategy, seen } = recordingStrategy();
+            setTax(undefined, strategy);
+            await runner.priceOrder(
+                ctx,
+                testOrder(ctx, [{ listPrice: 1000, quantity: 3 }]),
+                run([itemPromotion(10)]),
+            );
+            expect(seen).toEqual([
+                { amounts: [540], tax: 540 },
+                { amounts: [100], tax: 100 },
+            ]);
+        });
+
+        /** A promotion whose action records the amounts of the tax lines it is given. */
+        function recordingPromotions() {
+            const lineAmounts: number[][] = [];
+            const shippingAmounts: number[][] = [];
+            const item = new PromotionItemAction({
+                code: 'record_line_tax',
+                description: [{ languageCode: LanguageCode.en, value: '' }],
+                args: {},
+                execute: (_ctx, line) => {
+                    lineAmounts.push(line.taxLines.map(t => t.amount));
+                    return 0;
+                },
+            });
+            const shipping = new PromotionShippingAction({
+                code: 'record_shipping_tax',
+                description: [{ languageCode: LanguageCode.en, value: '' }],
+                args: {},
+                execute: (_ctx, shippingLine) => {
+                    shippingAmounts.push(shippingLine.taxLines.map(t => t.amount));
+                    return 0;
+                },
+            });
+            const promotion = (id: number, action: PromotionItemAction | PromotionShippingAction) =>
+                new Promotion({
+                    id,
+                    name: `record ${id}`,
+                    conditions: [{ code: always.code, args: [] }],
+                    promotionConditions: [always],
+                    actions: [{ code: action.code, args: [] }],
+                    promotionActions: [action],
+                });
+            return {
+                lineAmounts,
+                shippingAmounts,
+                linePromotion: promotion(3, item),
+                shippingPromotion: promotion(4, shipping),
+            };
+        }
+
+        it('gives a promotion action the tax lines with amounts', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            const { lineAmounts, linePromotion } = recordingPromotions();
+            await runner.priceOrder(
+                ctx,
+                testOrder(ctx, [{ listPrice: 1000, quantity: 3 }]),
+                run([linePromotion]),
+            );
+            expect(lineAmounts).toEqual([[600]]);
+        });
+
+        it('gives a promotion action the tax of a line that an earlier promotion discounted', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            const { lineAmounts, linePromotion } = recordingPromotions();
+            await runner.priceOrder(
+                ctx,
+                testOrder(ctx, [{ listPrice: 1000, quantity: 3 }]),
+                run([itemPromotion(10), linePromotion]),
+            );
+            // 10% off 3000 leaves 2700, taxed at 20%
+            expect(lineAmounts).toEqual([[540]]);
+        });
+
+        // Review of #6206, finding 1
+        it('gives a shipping promotion the tax of a shipping line that an earlier one discounted', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            const { shippingAmounts, shippingPromotion } = recordingPromotions();
+            const fixedShipping = new PromotionShippingAction({
+                code: 'shipping_100_off',
+                description: [{ languageCode: LanguageCode.en, value: '' }],
+                args: {},
+                execute: () => -100,
+            });
+            const discount = new Promotion({
+                id: 5,
+                name: '1.00 off shipping',
+                conditions: [{ code: always.code, args: [] }],
+                promotionConditions: [always],
+                actions: [{ code: fixedShipping.code, args: [] }],
+                promotionActions: [fixedShipping],
+            });
+            await runner.priceOrder(
+                ctx,
+                testOrder(ctx, [{ listPrice: 1000, quantity: 3 }]),
+                run([discount, shippingPromotion]),
+            );
+            // 500 less 100 leaves 400, taxed at 20%
+            expect(shippingAmounts).toEqual([[80]]);
+        });
+
+        it('rounds the amounts per rate group under OrderLevelTaxCalculationStrategy', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            const { strategy, seen } = recordingStrategy();
+            setTax(new OrderLevelTaxCalculationStrategy(), strategy);
+            await runner.priceOrder(
+                ctx,
+                testOrder(ctx, [{ listPrice: 333 }, { listPrice: 333 }, { listPrice: 333 }], false),
+                run([]),
+            );
+            // 66.6 each: rounded per line that is 201, rounded once for the group it is 200.
+            expect(seen.map(s => s.amounts[0])).toEqual([67, 67, 66]);
+        });
     });
 
     // Review of #6139, finding 2

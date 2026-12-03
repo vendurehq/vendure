@@ -1,12 +1,12 @@
-import { TaxLine } from '@vendure/common/lib/generated-types';
 import { summate } from '@vendure/common/lib/shared-utils';
 
 import { OrderTaxRounding } from '../../config/tax/order-tax-calculation-strategy';
 import { Order, OrderLine, ShippingLine, Surcharge } from '../../entity';
+import { InternalServerError } from '../error/errors';
 import { roundMoney } from '../round-money';
 import { grossPriceOf, netPriceOf, sumTaxAmounts } from '../tax-utils';
 
-import { ChargeTaxLines, PricedCharge, SnapshotTaxLine } from './order-price-snapshot-types';
+import { ChargeTaxLines, PricedCharge, SnapshotTaxLine, TaxRateLine } from './order-price-snapshot-types';
 import {
     orderLinePriceValues,
     rateBasedOrderTotals,
@@ -33,8 +33,8 @@ export type PricedPart = OrderLine | ShippingLine | Surcharge;
  * out, as for the totals that promotions test.
  */
 export function groupRoundedTax(order: Order, withCharges = true): GroupRoundedTax {
-    type Part = { key: object; taxLines: readonly TaxLine[]; net: number };
-    type Entry = { key: object; taxLine: TaxLine; exact: number };
+    type Part = { key: object; taxLines: readonly TaxRateLine[]; net: number };
+    type Entry = { key: object; taxLine: TaxRateLine; exact: number };
     const amounts = new Map<object, SnapshotTaxLine[]>();
     const run = (entriesToRound: Part[]) => {
         const groups = new Map<string, Entry[]>();
@@ -158,6 +158,69 @@ export function groupRoundedOrderTotals(order: Order) {
 }
 
 /**
+ * @description
+ * The tax of every part of the Order at its current value, from its rates, rounded as
+ * `taxRounding` says: the tax of an OrderLine's prorated value (with the charges taxed like it),
+ * of a ShippingLine's discounted price and of a Surcharge's price. Each tax line keeps its
+ * description, rate and code. The charges with their own tax lines keep theirs.
+ */
+export function rateTaxAmounts(
+    order: Order,
+    taxRounding: OrderTaxRounding = 'line',
+): Map<PricedPart, SnapshotTaxLine[]> {
+    const rounded = taxRounding === 'rate-group' ? groupRoundedTax(order).parts : undefined;
+    const result = new Map<PricedPart, SnapshotTaxLine[]>();
+    const set = (part: PricedPart, fromRates: () => SnapshotTaxLine[]) =>
+        result.set(part, withAmounts(part.taxLines ?? [], rounded?.get(part) ?? fromRates()));
+    for (const line of order.lines ?? []) {
+        set(line, () => {
+            const v = orderLinePriceValues(line);
+            const taxedLikeLine = priceChargesFromRates(line).filter(c => !c.taxLines?.length);
+            const chargeTax = summate(taxedLikeLine, 'amountWithTax') - summate(taxedLikeLine, 'amount');
+            return splitTax(line.taxLines, v.proratedLinePriceWithTax - v.proratedLinePrice + chargeTax);
+        });
+    }
+    for (const shippingLine of order.shippingLines ?? []) {
+        set(shippingLine, () => {
+            const v = shippingLinePriceValues(shippingLine);
+            return splitTax(shippingLine.taxLines, v.discountedPriceWithTax - v.discountedPrice);
+        });
+    }
+    for (const surcharge of order.surcharges ?? []) {
+        set(surcharge, () => {
+            const v = surchargePriceValues(surcharge);
+            return splitTax(surcharge.taxLines, v.priceWithTax - v.price);
+        });
+    }
+    return result;
+}
+
+/**
+ * The tax lines with the amounts of `amounts`, matched by description and rate in order, so that
+ * the other fields of each tax line, such as its code, stay as they are.
+ */
+function withAmounts(
+    taxLines: readonly TaxRateLine[],
+    amounts: readonly SnapshotTaxLine[],
+): SnapshotTaxLine[] {
+    const byKey = new Map<string, number[]>();
+    for (const a of amounts) {
+        const key = `${a.description}:${a.taxRate}`;
+        byKey.set(key, [...(byKey.get(key) ?? []), a.amount]);
+    }
+    return taxLines.map(({ description, taxRate, code }) => {
+        const amount = byKey.get(`${description}:${taxRate}`)?.shift();
+        if (amount == null) {
+            // The amounts are computed from these same tax lines, so each one has an amount.
+            throw new InternalServerError(
+                `No tax amount was computed for the tax line "${description}" at ${taxRate}%`,
+            );
+        }
+        return { description, taxRate, ...(code != null ? { code } : {}), amount };
+    });
+}
+
+/**
  * The line's charges, priced from the rates. The amount on the side of the line's price basis
  * stands, and the other side follows from the rates. A charge with its own tax lines is taxed at
  * those rates and gets their amounts. Any other charge is taxed at the line's rates, and its tax is
@@ -183,7 +246,7 @@ export function priceChargesFromRates(line: OrderLine): PricedCharge[] {
  * Splits a part's tax over its tax lines by rate, by largest remainder, so the amounts add up to
  * the tax exactly (I2).
  */
-export function splitTax(taxLines: TaxLine[] | undefined, tax: number): SnapshotTaxLine[] {
+export function splitTax(taxLines: readonly TaxRateLine[] | undefined, tax: number): SnapshotTaxLine[] {
     const lines = taxLines ?? [];
     if (!lines.length) {
         return [];

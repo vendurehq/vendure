@@ -318,7 +318,8 @@ function pricingInputsKey(part: any): string {
         key += `|a${String(a.type)}:${String(a.amount)}`;
     }
     for (const t of part.taxLines ?? []) {
-        key += `|t${String(t.taxRate)}:${String(t.amount)}:${String(t.taxBase)}`;
+        // An amount is a price input only together with its taxBase (see getTaxShare).
+        key += `|t${String(t.taxRate)}:${t.taxBase != null ? `${String(t.amount)}:${String(t.taxBase)}` : ''}`;
     }
     return key;
 }

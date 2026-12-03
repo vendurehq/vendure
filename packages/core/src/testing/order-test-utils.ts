@@ -1,8 +1,12 @@
-import { LanguageCode } from '@vendure/common/lib/generated-types';
+import { LanguageCode, TaxLine } from '@vendure/common/lib/generated-types';
 import { Omit } from '@vendure/common/lib/omit';
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../api/common/request-context';
+import { rateTaxAmounts } from '../common/order-pricing/group-rounded-tax';
+import { TaxRateLine } from '../common/order-pricing/order-price-snapshot-types';
+import { hasTaxAmounts } from '../common/tax-utils';
+import type { OrderTaxRounding } from '../config/tax/order-tax-calculation-strategy';
 import { Surcharge } from '../entity';
 import { Channel } from '../entity/channel/channel.entity';
 import { OrderLine } from '../entity/order-line/order-line.entity';
@@ -12,6 +16,7 @@ import { Country } from '../entity/region/country.entity';
 import { TaxCategory } from '../entity/tax-category/tax-category.entity';
 import { TaxRate } from '../entity/tax-rate/tax-rate.entity';
 import { Zone } from '../entity/zone/zone.entity';
+import { defineLivePrices } from '../service/helpers/order-pricing/order-pricing-working-copy';
 import type { TaxRateTarget } from '../service/services/tax-rate.service';
 
 export type SimpleLine = { productVariantId: ID; quantity: number; lineId: ID; customFields?: any };
@@ -209,4 +214,26 @@ export function createOrder(
         surcharges: orderConfig.surcharges || [],
         modifications: [],
     });
+}
+
+/**
+ * Tax lines with rates, as the pricing pipeline sets them on a part. {@link withRateAmounts} sets
+ * their amounts.
+ */
+export function rates(taxLines: TaxRateLine[]): TaxLine[] {
+    return taxLines.map(t => ({ amount: 0, ...t }));
+}
+
+/**
+ * Prepares an Order for reading its prices, as the pricing working copy does, and sets the amount
+ * of every tax line from the rates, as the pricing pipeline does after each step. A part whose tax
+ * lines have absolute amounts keeps them.
+ */
+export function withRateAmounts(order: Order, taxRounding: OrderTaxRounding = 'line') {
+    defineLivePrices(order);
+    for (const [part, taxLines] of rateTaxAmounts(order, taxRounding)) {
+        if (!hasTaxAmounts(part.taxLines)) {
+            part.taxLines = taxLines;
+        }
+    }
 }

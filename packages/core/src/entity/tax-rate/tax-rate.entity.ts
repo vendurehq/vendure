@@ -1,7 +1,7 @@
-import { TaxLine } from '@vendure/common/lib/generated-types';
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { Column, Entity, Index, ManyToOne } from 'typeorm';
 
+import { TaxRateLine } from '../../common/order-pricing/order-price-snapshot-types';
 import { grossPriceOf, netPriceOf, taxComponentOf, taxPayableOn } from '../../common/tax-utils';
 import { idsAreEqual } from '../../common/utils';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
@@ -98,7 +98,10 @@ export class TaxRate extends VendureEntity implements HasCustomFields {
         return grossPriceOf(netPrice, this.value);
     }
 
-    apply(price: number): TaxLine {
+    /**
+     * Returns the rate as a tax line, without an amount. The amount is set when the Order is priced.
+     */
+    apply(): TaxRateLine {
         return {
             description: this.name,
             taxRate: this.value,

@@ -40,6 +40,7 @@ import {
     OrderLimitError,
 } from '../../../common/error/generated-graphql-shop-errors';
 import { Instrument } from '../../../common/instrument-decorator';
+import { listPriceTaxLine } from '../../../common/tax-utils';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { CustomFieldConfig } from '../../../config/custom-field/custom-field-types';
@@ -709,10 +710,12 @@ export class OrderModifier {
             const taxLines =
                 surchargeInput.taxRate != null
                     ? [
-                          {
-                              taxRate: surchargeInput.taxRate,
-                              description: surchargeInput.taxDescription || '',
-                          },
+                          listPriceTaxLine(
+                              surchargeInput.taxDescription || '',
+                              surchargeInput.taxRate,
+                              surchargeInput.price,
+                              surchargeInput.priceIncludesTax,
+                          ),
                       ]
                     : [];
             // Saved once the Order is priced with it, so a Surcharge that would make the total

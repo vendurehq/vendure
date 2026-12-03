@@ -63,6 +63,64 @@ const previewRefundLineTotalDocument = adminGraphql(`
     }
 `);
 
+const orderTaxAmountsDocument = adminGraphql(`
+    query OrderTaxAmounts($id: ID!) {
+        order(id: $id) {
+            id
+            lines {
+                proratedLinePrice
+                proratedLinePriceWithTax
+                taxLines {
+                    amount
+                }
+            }
+            shippingLines {
+                discountedPrice
+                discountedPriceWithTax
+                taxLines {
+                    amount
+                }
+            }
+            surcharges {
+                price
+                priceWithTax
+                taxLines {
+                    amount
+                }
+            }
+        }
+    }
+`);
+
+const activeOrderTaxAmountsDocument = graphql(`
+    query ActiveOrderTaxAmounts {
+        activeOrder {
+            id
+            lines {
+                proratedLinePrice
+                proratedLinePriceWithTax
+                taxLines {
+                    amount
+                }
+            }
+            shippingLines {
+                discountedPrice
+                discountedPriceWithTax
+                taxLines {
+                    amount
+                }
+            }
+            surcharges {
+                price
+                priceWithTax
+                taxLines {
+                    amount
+                }
+            }
+        }
+    }
+`);
+
 /**
  * The stored price snapshot of an Order: pricing an unchanged cart again gives the same snapshot,
  * and concurrent cart mutations leave a consistent snapshot.
@@ -718,6 +776,100 @@ describe('Order pricing snapshot', () => {
         });
     });
 
+    // OSS-1823
+    describe('tax line amounts', () => {
+        type TaxedOrder = {
+            lines: Array<{ proratedLinePrice: number; proratedLinePriceWithTax: number; taxLines: any[] }>;
+            shippingLines: Array<{
+                discountedPrice: number;
+                discountedPriceWithTax: number;
+                taxLines: any[];
+            }>;
+            surcharges: Array<{ price: number; priceWithTax: number; taxLines: any[] }>;
+        };
+
+        /** Every tax line has a numeric amount, and the amounts of a part add up to its tax. */
+        function expectTaxAmountsAddUp(order: TaxedOrder) {
+            const parts = [
+                ...order.lines.map(l => ({
+                    taxLines: l.taxLines,
+                    tax: l.proratedLinePriceWithTax - l.proratedLinePrice,
+                })),
+                ...order.shippingLines.map(s => ({
+                    taxLines: s.taxLines,
+                    tax: s.discountedPriceWithTax - s.discountedPrice,
+                })),
+                ...order.surcharges.map(s => ({ taxLines: s.taxLines, tax: s.priceWithTax - s.price })),
+            ];
+            expect(parts.length).toBeGreaterThan(0);
+            for (const { taxLines, tax } of parts) {
+                expect(taxLines.length).toBeGreaterThan(0);
+                for (const taxLine of taxLines) {
+                    expect(typeof taxLine.amount).toBe('number');
+                }
+                expect(taxLines.reduce((total, t) => total + t.amount, 0)).toBe(tax);
+            }
+        }
+
+        async function adminOrder(id: string) {
+            const { order } = await adminClient.query(orderTaxAmountsDocument, { id });
+            return order!;
+        }
+
+        it('has an amount on every tax line of a cart, a placed order, a modification and a cancellation', async () => {
+            await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
+            await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 3 });
+            await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_2', quantity: 2 });
+            await shopClient.query(applyCouponCodeDocument, { couponCode: 'ONE_OFF' });
+            await proceedToArrangingPayment(shopClient);
+            const { activeOrder } = await shopClient.query(activeOrderTaxAmountsDocument);
+            expectTaxAmountsAddUp(activeOrder!);
+            expect(activeOrder!.shippingLines.length).toBe(1);
+
+            const placed: any = await addPaymentToOrder(shopClient, testSuccessfulPaymentMethod);
+            expect(placed.state).toBe('PaymentSettled');
+            expectTaxAmountsAddUp(await adminOrder(placed.id));
+
+            const payment: any = await connection.rawConnection
+                .getRepository('Payment')
+                .findOneOrFail({ where: { order: { id: placed.id.replace('T_', '') } } });
+            await adminClient.query(adminTransitionToStateDocument, { id: placed.id, state: 'Modifying' });
+            const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                input: {
+                    dryRun: false,
+                    orderId: placed.id,
+                    adjustOrderLines: [{ orderLineId: placed.lines[0].id, quantity: 2 }],
+                    surcharges: [
+                        {
+                            description: 'Packaging',
+                            sku: 'PACK',
+                            price: 333,
+                            priceIncludesTax: false,
+                            taxRate: 20,
+                            taxDescription: 'VAT',
+                        },
+                    ],
+                    refund: { paymentId: `T_${String(payment.id)}` },
+                    options: { freezePromotions: true },
+                },
+            });
+            expect(modifyOrder).toMatchObject({ id: placed.id });
+            const modified = await adminOrder(placed.id);
+            expect(modified.surcharges.length).toBe(1);
+            expectTaxAmountsAddUp(modified);
+            await adminClient.query(adminTransitionToStateDocument, {
+                id: placed.id,
+                state: 'PaymentSettled',
+            });
+
+            const { cancelOrder } = await adminClient.query(cancelOrderWithErrorDocument, {
+                input: { orderId: placed.id, lines: [{ orderLineId: placed.lines[1].id, quantity: 1 }] },
+            });
+            expect(cancelOrder).toMatchObject({ id: placed.id });
+            expectTaxAmountsAddUp(await adminOrder(placed.id));
+        });
+    });
+
     // OSS-1819
     // OSS-1821
     describe('modifications that lower a quantity', () => {
@@ -767,7 +919,7 @@ describe('Order pricing snapshot', () => {
                 paidLine.proratedLinePriceWithTax - rows[0].priceWithTax,
             );
             expect(line.proratedLinePrice).toBe(paidLine.proratedLinePrice - rows[0].price);
-            expect(line.taxLines[0].amount).toBe(paidLine.taxLines[0].amount! - rows[0].taxLines[0].amount);
+            expect(line.taxLines[0].amount).toBe(paidLine.taxLines[0].amount - rows[0].taxLines[0].amount);
             expect(line.adjustments[0].amount).toBe(
                 paidLine.adjustments[0].amount - rows[0].adjustments[0].amount,
             );
