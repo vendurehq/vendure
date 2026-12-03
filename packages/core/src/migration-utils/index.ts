@@ -28,6 +28,12 @@ export {
 } from './v4_0_role_assignments_preview';
 export { SlugConflict, findSlugConflicts, formatSlugConflicts } from './v4_0_slug_conflicts';
 export {
+    ChannelsToStoresMigrationResult,
+    DeletedStoreMirrorOrphan,
+    StoreMirrorDrift,
+    migrateChannelsToStores,
+} from './v4_0_stores_mirror';
+export {
     TimestampColumnToMigrate,
     TimestamptzMigrationOptions,
     TimestamptzMigrationPreview,

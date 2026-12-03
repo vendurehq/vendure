@@ -74,6 +74,7 @@ import { CustomFieldRelationService } from '../custom-field-relation/custom-fiel
 import { CANCELLATION_ORDER_RELATIONS } from '../order-pricing/order-cancellation';
 import { storeOrderPriceSnapshot } from '../order-pricing/order-price-snapshot';
 import { OrderCancellationPricing, OrderPricingRunner } from '../order-pricing/order-pricing-runner';
+import { RequestContextService } from '../request-context/request-context.service';
 import {
     SelectedShippingLine,
     ShippingCalculator,
@@ -83,7 +84,6 @@ import {
 import { TranslatorService } from '../translator/translator.service';
 import { couponCodesMatch } from '../utils/coupon-codes-match';
 import { changesCouponCodes } from '../utils/modify-order-changes';
-import { getOrderChannelContext } from '../utils/order-channel-context';
 import { getOrdersFromLines, orderLinesAreAllCancelled } from '../utils/order-utils';
 import { patchEntity } from '../utils/patch-entity';
 import { saveSurchargePrices } from '../utils/save-surcharge-prices';
@@ -140,6 +140,7 @@ export class OrderModifier {
         private stockLevelService: StockLevelService,
         private channelService: ChannelService,
         private requestCache: RequestContextCacheService,
+        private requestContextService: RequestContextService,
     ) {}
 
     /**
@@ -517,7 +518,7 @@ export class OrderModifier {
 
         // Saleable stock is judged in the Order's Channel, not the Administrator's, and the lock is
         // taken in the same Channel so it covers the variants the check treats as tracked.
-        const stockCtx = await getOrderChannelContext(ctx, this.connection, this.channelService, order.id);
+        const stockCtx = await this.requestContextService.forOrder(ctx, order.id);
         await this.lockStockLevelsForModification(stockCtx, order, input);
 
         // The lowered quantities are priced together, against the Order as stored and before any
@@ -739,6 +740,7 @@ export class OrderModifier {
 
         if (input.updateShippingAddress || input.updateBillingAddress) {
             // The lines added above were priced with the tax Zone of the old addresses
+            // TODO(v4-channels P3-2): the tax Zone cache keys keep the Channel id; key them by the order's Market, as the ProductPriceApplicator key is.
             this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx.channelId, order.id), undefined);
             this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx.channelId, order.id), undefined);
         }
@@ -956,6 +958,7 @@ export class OrderModifier {
                     order,
                     adjustments: [],
                     listPrice: 0,
+                    // TODO(v4-channels P3-2): the ShippingLine keeps the Channel's pricesIncludeTax so the order never mixes Market and Channel.
                     listPriceIncludesTax: ctx.channel.pricesIncludeTax,
                     taxLines: [],
                 });
@@ -1172,7 +1175,7 @@ export class OrderModifier {
             ctx,
             ProductVariant,
             productVariantId,
-            ctx.channelId,
+            ctx.storeId,
             {
                 relations: ['product', 'taxCategory'],
                 loadEagerRelations: false,

@@ -14,6 +14,7 @@ import { Logger } from '../../../config/index';
 import { FacetValue } from '../../../entity/facet-value/facet-value.entity';
 import { Facet } from '../../../entity/facet/facet.entity';
 import { TaxCategory } from '../../../entity/tax-category/tax-category.entity';
+import { RequestContextService } from '../../../service/helpers/request-context/request-context.service';
 import { ChannelService } from '../../../service/services/channel.service';
 import { FacetValueService } from '../../../service/services/facet-value.service';
 import { FacetService } from '../../../service/services/facet.service';
@@ -63,6 +64,7 @@ export class Importer {
         private taxCategoryService: TaxCategoryService,
         private assetImporter: AssetImporter,
         private fastImporter: FastImporterService,
+        private requestContextService: RequestContextService,
     ) {}
 
     /**
@@ -143,13 +145,15 @@ export class Importer {
             return ctxOrLanguageCode;
         } else {
             const channel = await this.channelService.getDefaultChannel();
-            return new RequestContext({
+            const ctx = new RequestContext({
                 apiType: 'admin',
                 isAuthorized: true,
                 authorizedAsOwnerOnly: false,
                 channel,
                 languageCode: ctxOrLanguageCode,
             });
+            // With the full Store, Market and SalesChannel, in the language of the import
+            return this.requestContextService.forChannel(ctx, channel, { keepCurrencyAndLanguage: true });
         }
     }
 
@@ -183,6 +187,7 @@ export class Importer {
             );
         }
         const priceFactor = 10 ** getMoneyPrecision(this.configService.entityOptions.moneyStrategy);
+        // TODO(v4-channels P1-8): the fast importer takes the import Channel to assign entities to; shared imports will write global data only.
         await this.fastImporter.initialize(ctx.channel);
 
         // Build a map of shared option groups (only groups with an explicit code are shared)
@@ -368,6 +373,7 @@ export class Importer {
                         ctx,
                         Facet,
                         facetEntity.id,
+                        // TODO(v4-channels P1-8): imported Facets are assigned to the import channel; shared imports will write global data only.
                         [ctx.channelId],
                     );
                 } else {
@@ -398,6 +404,7 @@ export class Importer {
                         ctx,
                         FacetValue,
                         facetValueEntity.id,
+                        // TODO(v4-channels P1-8): imported FacetValues are assigned to the import channel; shared imports will write global data only.
                         [ctx.channelId],
                     );
                 } else {

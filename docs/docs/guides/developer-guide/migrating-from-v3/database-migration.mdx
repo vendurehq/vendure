@@ -23,6 +23,7 @@ Back up your production data before you migrate. After you go live on v4, restor
 | [`migrateTimestampColumnsToTimestamptz`](/reference/typescript-api/migration/migrate-timestamp-columns-to-timestamptz) (PostgreSQL) | [Date and time columns](/developer-guide/migrating-from-v3/date-time-columns#converting-the-columns) | [`previewTimestamptzMigration`](/developer-guide/migrating-from-v3/date-time-columns#checking-which-timezones-your-data-was-written-in) | None | Not run. Set `synchronize: false` for the upgrade and use a migration |
 | [`migrateTrackInventoryToChannels`](/reference/typescript-api/migration/migrate-track-inventory-to-channels) | [Inventory tracking](/developer-guide/migrating-from-v3/inventory-tracking#migrating-the-data) | None | None | Not run. Set `synchronize: false` for the upgrade and use a migration |
 | [`migrateOutOfStockThresholdToChannels`](/reference/typescript-api/migration/migrate-out-of-stock-threshold-to-channels) | [Out-of-stock threshold](/developer-guide/migrating-from-v3/inventory-tracking#migrating-the-data) | None | None | Not run. Set `synchronize: false` for the upgrade and use a migration |
+| [`migrateChannelsToStores`](/reference/typescript-api/migration/migrate-channels-to-stores) (runs **last**) | [Stores, Markets and SalesChannels](#stores-markets-and-saleschannels) | None | None | Runs on startup |
 | [`prepareEntityIdForeignKeys`](/reference/typescript-api/migration/prepare-entity-id-foreign-keys) (runs **before** the generated statements) | [Id columns and foreign keys](/developer-guide/migrating-from-v3/entity-id-columns#migrating-the-data) | None | None | Not run. Set `synchronize: false` for the upgrade and use a migration |
 
 Each helper's guide explains what it does, how it checks its result, and any steps after go-live.
@@ -56,6 +57,7 @@ If you stop every v3 server and worker before you migrate, call both helpers fro
    ```ts
    import { MigrationInterface, QueryRunner } from 'typeorm';
    import {
+       migrateChannelsToStores,
        migrateOutOfStockThresholdToChannels,
        migrateRoleAssignmentData,
        migrateTimestampColumnsToTimestamptz,
@@ -84,6 +86,9 @@ If you stop every v3 server and worker before you migrate, call both helpers fro
            await migrateTrackInventoryToChannels(queryRunner);
            // Out-of-stock threshold: copies the global setting to every Channel
            await migrateOutOfStockThresholdToChannels(queryRunner);
+           // Stores, Markets and SalesChannels: mirrors every Channel. Call it last, because it
+           // copies Channel values which the helpers above set
+           await migrateChannelsToStores(queryRunner);
        }
 
        public async down(queryRunner: QueryRunner): Promise<any> {
@@ -112,7 +117,7 @@ Several v4 changes need a data migration that `synchronize` cannot do, so Vendur
 - The [id columns and foreign keys](/developer-guide/migrating-from-v3/entity-id-columns#with-synchronize-true) migration. Vendure refuses to start while rows refer to deleted Zones or Channels. With UUID ids on PostgreSQL or MariaDB 10.7+, it also refuses until the id columns are converted. It checks both before synchronizing.
 - On PostgreSQL, the [date columns](/developer-guide/migrating-from-v3/date-time-columns#with-synchronize-true). Here Vendure refuses before synchronizing, because the schema change would delete the dates.
 
-Only the role assignment migration also runs on startup with `synchronize: true` (`migrateRoleAssignmentData` and `removeLegacyRoleData`, in one transaction).
+Only the role assignment migration (`migrateRoleAssignmentData` and `removeLegacyRoleData`, in one transaction) and `migrateChannelsToStores` also run on startup with `synchronize: true`. Without `synchronize`, Vendure refuses to start only when no Channel has its Store, Market and SalesChannel yet, because `migrateChannelsToStores` has not run. Once it has, Vendure writes the rows of any Channel which are missing or differ on startup, and logs a warning. See [Stores, Markets and SalesChannels](#stores-markets-and-saleschannels).
 
 #### If you already started v4 with `synchronize: true`
 
@@ -151,6 +156,8 @@ While v3 and v4 servers both run, do not change Roles, Administrators, API keys 
 
 A Customer who registers on a v4 server meanwhile sees errors on the remaining v3 servers. See [the role assignments guide](/developer-guide/migrating-from-v3/role-assignments#during-a-rolling-deployment).
 
+A Channel that a v3 server creates or changes has no matching Store, Market or SalesChannel until the next v4 server starts, which writes them and logs a warning. See [Stores, Markets and SalesChannels](#stores-markets-and-saleschannels).
+
 The inventory tracking and out-of-stock threshold helpers clear the v3 Global Settings columns, so the remaining v3 servers stop applying those settings. If your shop depends on either one, stop every v3 server first. See [the inventory tracking guide](/developer-guide/migrating-from-v3/inventory-tracking#during-a-rolling-deployment).
 
 ### Removing the legacy tables
@@ -180,6 +187,21 @@ Running v4 servers pick this up without a restart. Before it drops the v3 tables
 Grants added on v4 servers are kept.
 
 **Done when:** both migrations succeed, `removeLegacyRoleData` logs its result, you have acted on any "Not applied" grants, and v4 starts without the warning.
+
+## Stores, Markets and SalesChannels
+
+v4 splits a Channel's jobs between new entities: a Store (the order book, team and merchandising), a Market (the region, currency, languages and tax settings) and a SalesChannel (the storefront token). Customer accounts belong to a CustomerPool, which Stores share. Until the Channel entity is removed, Vendure keeps one Store, one Market and one SalesChannel per Channel, each with the Channel's id, and all Stores are on one default CustomerPool. Nothing reads them yet.
+
+[`migrateChannelsToStores`](/reference/typescript-api/migration/migrate-channels-to-stores) writes these rows for the Channels of an existing database. Call it last in your v4 migration, because it copies Channel values that the other helpers set, such as `trackInventory`. From then on the `ChannelService` keeps the rows up to date when a Channel is created, updated or deleted.
+
+On startup, Vendure checks the rows:
+
+- If no Store exists yet but the database has Channels, the helper has never run, and Vendure refuses to start. Writing the rows of every Channel for the first time belongs in a migration that you review and run once, not in every server and worker as it boots. With `synchronize: true` there is no migration, so Vendure writes the rows instead.
+- If the rows of individual Channels are missing or differ from the Channel, Vendure writes them and logs a warning that lists the Channels. This happens during a [rolling deployment](#during-a-rolling-deployment), when v3 servers create or change Channels, and when code writes a Channel without the `ChannelService`. You don't need to do anything. To fix the rows without a restart, run `migrateChannelsToStores` again from a migration. It only writes the rows that differ.
+- Rows with no Channel, such as those of a Channel that a v3 server deleted, are logged and left in place, until a Channel takes the code or token of such a row. Then Vendure deletes the row and logs a warning that names it and the Channel that took its value. This happens when a Channel is saved, on startup, and in `migrateChannelsToStores`, which also returns the deleted rows. Nothing refers to these rows yet, so only the row's own values, such as its custom field values, are lost.
+- When a Channel takes a code or token which the out-of-date rows of another Channel still hold, Vendure corrects the rows of both Channels.
+
+While Channels exist, a Store, Market or SalesChannel can't be created on its own: each one is created with its Channel, and takes the Channel's id. Vendure rejects any other insert of these entities through TypeORM, whether by `save()` or `insert()` with an entity or a plain object, or by a query builder. It can't check inserts in raw SQL, or query-builder inserts with `callListeners(false)`.
 
 ## Next steps
 

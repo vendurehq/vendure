@@ -26,6 +26,8 @@ import { ConfigService, CustomFields, Logger } from '../../../config';
 import { TransactionalConnection } from '../../../connection';
 import { findOptionsArrayToObject } from '../../../connection/find-options-array-to-object';
 import { getDataSource } from '../../../connection/get-data-source';
+import { applyOwnerFilter } from '../../../connection/owner-filter';
+import { EntityOwner } from '../../../connection/types';
 import { VendureEntity } from '../../../entity';
 import {
     ChannelAssignmentService,
@@ -70,6 +72,15 @@ interface ChannelAssignmentJoin {
 export type ExtendedListQueryOptions<T extends VendureEntity> = {
     relations?: string[];
     channelId?: ID;
+    /**
+     * @description
+     * Limits the list to {@link Owned} entities with any of the given owners, e.g.
+     * `[{ kind: 'global' }, { kind: 'store', storeId }]`. An empty array matches nothing. Only use
+     * it with entities declared with {@link OwnerColumns}.
+     *
+     * @since 4.0.0
+     */
+    owners?: readonly EntityOwner[];
     where?: FindOptionsWhere<T>;
     orderBy?: FindOneOptions<T>['order'];
     /**
@@ -334,6 +345,7 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         // A list scoped to a Channel joins the assignment rows of that Channel. A list which is not,
         // but filters or sorts by a per-channel column (e.g. a channel-scoped custom field), joins
         // the rows of the active Channel without restricting the list to it.
+        // TODO(v4-channels P1-6): the assignment join depends on the listed entity: ctx.storeId for StoreAware entities, ctx.pool for Customer.
         const assignmentChannelId = extendedOptions.channelId ?? extendedOptions.ctx?.channelId;
         const channelAssignmentJoin =
             assignmentChannelId != null
@@ -393,6 +405,10 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
                     }
                 }),
             );
+        }
+
+        if (extendedOptions.owners) {
+            applyOwnerFilter(qb, extendedOptions.owners);
         }
 
         if (extendedOptions.channelId) {
@@ -1067,6 +1083,7 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
                 new Brackets(qb1 => {
                     qb1.where(`${translationsAlias}.languageCode = :languageCode`, { languageCode });
                     const defaultLanguageCode =
+                        // TODO(v4-channels P5-6): translation fallback that also runs globally; global: config default, else ctx.store.defaultLanguageCode.
                         ctx?.channel.defaultLanguageCode ?? this.configService.defaultLanguageCode;
                     const translationEntity = translationColumns[0].entityMetadata.target;
                     if (languageCode !== defaultLanguageCode) {

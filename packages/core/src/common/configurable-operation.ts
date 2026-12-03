@@ -588,6 +588,7 @@ export class ConfigurableOperationDef<T extends ConfigArgs = ConfigArgs> {
             // Defensive: a hand-rolled RequestContext, as plugin tests often use, has no such field.
             ...(ctx.acceptedLanguageCodes ?? []),
             ctx.languageCode,
+            // TODO(v4-channels P5-6): translation fallback for operation args; the Store and global-context default language is not decided yet.
             ctx.channel.defaultLanguageCode,
             DEFAULT_LANGUAGE_CODE,
         ];

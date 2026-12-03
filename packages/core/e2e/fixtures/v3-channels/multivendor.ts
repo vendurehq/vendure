@@ -1,0 +1,79 @@
+import { CONNECTED_PAYMENT_METHOD_CODE } from 'dev-server/example-plugins/multivendor-plugin/constants';
+import { MultivendorPlugin } from 'dev-server/example-plugins/multivendor-plugin/multivendor.plugin';
+
+import { registerSellerDocument } from '../../graphql/shop-definitions';
+
+import { assignPaymentMethodsDocument, getPaymentMethodsDocument } from './fixture-definitions';
+import { catalogAdmin, orderAdmin } from './permissions';
+import { DEFAULT, FixtureDefinition } from './types';
+
+/**
+ * Uses the multivendor example plugin of the dev-server. "bobs-parts" is a pure seller, and
+ * "alices-wares" also has a storefront order of its own.
+ */
+export const multivendor: FixtureDefinition = {
+    name: 'multivendor',
+    description: 'A marketplace with two seller Channels and Aggregate and Seller orders',
+    config: { plugins: [MultivendorPlugin.init({ platformFeePercent: 10, platformFeeSKU: 'FEE' })] },
+    async setup({ adminClient, shopClient }) {
+        const sellers: Array<{ id: string; code: string; token: string }> = [];
+        for (const [shopName, firstName] of [
+            ["Bob's Parts", 'bob'],
+            ["Alice's Wares", 'alice'],
+        ]) {
+            const { registerNewSeller } = await shopClient.query(registerSellerDocument, {
+                input: {
+                    shopName,
+                    seller: {
+                        firstName,
+                        lastName: 'Seller',
+                        emailAddress: `${firstName}@example.com`,
+                        password: 'test',
+                    },
+                },
+            } as never);
+            sellers.push(registerNewSeller as (typeof sellers)[number]);
+        }
+        // A seller needs the connected payment method to take orders on its own storefront
+        const { paymentMethods } = await adminClient.query(getPaymentMethodsDocument);
+        await adminClient.query(assignPaymentMethodsDocument, {
+            input: {
+                channelId: sellers[1].id,
+                paymentMethodIds: paymentMethods.items
+                    .filter(m => m.code === CONNECTED_PAYMENT_METHOD_CODE)
+                    .map(m => m.id),
+            },
+        });
+        return sellers;
+    },
+    productAssignments: [
+        { channel: 'bobs-parts', products: ['mug', 'tshirt'] },
+        { channel: 'alices-wares', products: ['poster'], priceFactor: 1.2 },
+    ],
+    // alice (created by the plugin) and "alice-support" hold roles on "alices-wares"
+    admins: [
+        { name: 'operator', permissions: orderAdmin, channels: [DEFAULT] },
+        { name: 'alice-support', permissions: orderAdmin, channels: ['alices-wares'] },
+    ],
+    apiKeys: [{ name: 'integration', permissions: catalogAdmin, channels: ['alices-wares'] }],
+    customers: [{ emailAddress: 'ann@example.com', channel: DEFAULT }],
+    collections: [{ name: 'featured', channels: [DEFAULT] }],
+    promotions: [{ name: 'welcome', channels: [DEFAULT] }],
+    orders: [
+        {
+            channel: DEFAULT,
+            emailAddress: 'ann@example.com',
+            products: ['mug', 'poster'],
+            // The methods which the plugin created for the sellers of the lines
+            shippingMethods: ['bobs-parts-shipping', 'alices-wares-shipping'],
+            paymentMethod: CONNECTED_PAYMENT_METHOD_CODE,
+        },
+        {
+            channel: 'alices-wares',
+            emailAddress: 'ann@example.com',
+            products: ['poster'],
+            shippingMethods: ['alices-wares-shipping'],
+            paymentMethod: CONNECTED_PAYMENT_METHOD_CODE,
+        },
+    ],
+};

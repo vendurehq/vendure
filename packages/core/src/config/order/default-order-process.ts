@@ -12,7 +12,6 @@ import { Payment } from '../../entity/payment/payment.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { OrderPlacedEvent } from '../../event-bus/events/order-placed-event';
 import { OrderState } from '../../service/helpers/order-state-machine/order-state';
-import { getOrderChannelContext } from '../../service/helpers/utils/order-channel-context';
 import {
     orderItemsAreDelivered,
     orderItemsArePartiallyDelivered,
@@ -170,6 +169,7 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
     let stockMovementService: import('../../service/index').StockMovementService;
     let stockLevelService: import('../../service/index').StockLevelService;
     let channelService: import('../../service/services/channel.service').ChannelService;
+    let requestContextService: import('../../service/helpers/request-context/request-context.service').RequestContextService;
     let historyService: import('../../service/index').HistoryService;
     let orderSplitter: import('../../service/index').OrderSplitter;
     let orderService: import('../../service/index').OrderService;
@@ -254,6 +254,9 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
             );
             const OrderService = await import('../../service/index.js').then(m => m.OrderService);
             const ChannelService = await import('../../service/index.js').then(m => m.ChannelService);
+            const RequestContextService = await import('../../service/index.js').then(
+                m => m.RequestContextService,
+            );
             connection = injector.get(TransactionalConnection);
             productVariantService = injector.get(ProductVariantService);
             configService = injector.get(ConfigService);
@@ -261,6 +264,7 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
             stockMovementService = injector.get(StockMovementService);
             stockLevelService = injector.get(StockLevelService);
             channelService = injector.get(ChannelService);
+            requestContextService = injector.get(RequestContextService);
             historyService = injector.get(HistoryService);
             orderSplitter = injector.get(OrderSplitter);
             orderService = injector.get(OrderService);
@@ -381,7 +385,7 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                     // Judged in the Order's Channel, not the Channel of whoever transitions it.
                     // The lock is taken in the same Channel, so it covers exactly the variants
                     // the check below treats as tracked.
-                    const stockCtx = await getOrderChannelContext(ctx, connection, channelService, order.id);
+                    const stockCtx = await requestContextService.forOrder(ctx, order.id);
                     if (lockStockLevels) {
                         await stockLevelService.lockStockLevelsForVariants(
                             stockCtx,

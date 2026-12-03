@@ -84,6 +84,7 @@ export class ProductPriceApplicator {
         if (!channelPrice && throwIfNoPriceFound) {
             throw new InternalServerError('error.no-price-found-for-channel', {
                 variantId: variant.id,
+                // TODO(v4-channels P2-4): the Channel code labels a missing ProductVariantPrice; name the Store (ctx.store.code) once prices come from price lists.
                 channel: ctx.channel.code,
             });
         }
@@ -91,9 +92,10 @@ export class ProductPriceApplicator {
         const zones = await this.requestCache.get(ctx, CacheKey.AllZones, () =>
             this.zoneService.getAllWithMembers(ctx),
         );
+        // TODO(v4-channels P3-3): TaxZoneStrategy.determineTaxZone(ctx, zones, channel, order) takes a Channel; pass ctx.market once it takes a Market.
         const activeTaxZone = await this.requestCache.get(
             ctx,
-            CacheKey.ActiveTaxZone_PPA(ctx.channelId, order?.id),
+            CacheKey.ActiveTaxZone_PPA(ctx.marketId, order?.id),
             () => taxZoneStrategy.determineTaxZone(ctx, zones, ctx.channel, order),
         );
         if (!activeTaxZone) {
@@ -103,6 +105,7 @@ export class ProductPriceApplicator {
         const countryCode = await resolveTaxCountryCode(
             taxZoneStrategy,
             ctx,
+            // TODO(v4-channels P3-3): resolveTaxCountryCode(strategy, ctx, channel, zone, order) takes a Channel; pass ctx.market once it takes a Market.
             ctx.channel,
             activeTaxZone,
             order,
@@ -155,9 +158,11 @@ export class ProductPriceApplicator {
      */
     private async ensureChannelPricesLoaded(ctx: RequestContext, variant: ProductVariant): Promise<void> {
         const loaded = variant.productVariantPrices ?? [];
+        // TODO(v4-channels P2-4): ProductVariantPrice rows are per Channel; base-list entries replace them, keyed by owner and ctx.marketId.
         if (loaded.some(price => idsAreEqual(price.channelId, ctx.channelId))) {
             return;
         }
+        // TODO(v4-channels P2-4): ProductVariantPrice rows are per Channel; base-list entries replace them, keyed by owner and ctx.marketId.
         const channelPrices = await this.getChannelPriceLoader(ctx, ctx.channelId).load(variant.id);
         // Keep the rows of other Channels: the search indexer prices one variant object in every
         // Channel of its Product in turn.

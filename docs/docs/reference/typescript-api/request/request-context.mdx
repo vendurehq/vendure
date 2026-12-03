@@ -2,7 +2,7 @@
 title: "RequestContext"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/api/common/request-context.ts" sourceLine="191" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/api/common/request-context.ts" sourceLine="309" packageName="@vendure/core" />
 
 The RequestContext holds information relevant to the current request, which may be
 required at various points of the stack.
@@ -40,18 +40,35 @@ myMutation(@Ctx() ctx: RequestContext) {
 
 ```ts title="Signature"
 class RequestContext {
+    scopeOf(channel: Channel | undefined, scope: RequestContextScope | undefined, createdAsGlobal: boolean) => RequestContextScope;
+    isDefaultChannel(channel: Channel | undefined) => boolean;
     empty() => RequestContext;
     deserialize(ctxObject: SerializedRequestContext) => RequestContext;
     userHasPermissions(permissions: Permission[], channelId: ID = this.channelId) => boolean;
     userHasAllPermissions(permissions: Permission[], channelId: ID = this.channelId) => boolean;
     serialize() => SerializedRequestContext;
     toJSON() => SerializedRequestContext;
-    copy(channel?: Channel) => RequestContext;
+    copy(channel?: Channel, scope?: RequestContextScope, options?: {
+            /**
+             * @description
+             * Keeps the currency and language of this context, rather than switching them to the
+             * defaults of the channel. Since 4.0.0.
+             */
+            keepCurrencyAndLanguage?: boolean;
+        }) => RequestContext;
     requestId: string | undefined
     req: Request | undefined
     apiType: ApiType
     channel: Channel
     channelId: ID
+    store: Store | undefined
+    storeId: ID
+    market: Market | undefined
+    marketId: ID
+    salesChannel: SalesChannel | undefined
+    salesChannelId: ID
+    pool: CustomerPool | undefined
+    isGlobal: boolean
     languageCode: LanguageCode
     acceptedLanguageCodes: LanguageCode[]
     currencyCode: CurrencyCode
@@ -65,6 +82,16 @@ class RequestContext {
 ```
 
 <div className="members-wrapper">
+
+### scopeOf
+
+<MemberInfo kind="method" type={`(channel: <a href='/reference/typescript-api/entities/channel#channel'>Channel</a> | undefined, scope: <a href='/reference/typescript-api/request/request-context-scope#requestcontextscope'>RequestContextScope</a> | undefined, createdAsGlobal: boolean) => <a href='/reference/typescript-api/request/request-context-scope#requestcontextscope'>RequestContextScope</a>`}   />
+
+
+### isDefaultChannel
+
+<MemberInfo kind="method" type={`(channel: <a href='/reference/typescript-api/entities/channel#channel'>Channel</a> | undefined) => boolean`}   />
+
 
 ### empty
 
@@ -84,6 +111,10 @@ from such a context records the Shop API, see `SessionService.createNewAuthentic
 
 Creates a new RequestContext object from a serialized object created by the
 `serialize()` method.
+
+The Store, Market and SalesChannel are rebuilt from the serialized ids and scalar columns
+only, without custom fields, relations or the SalesChannel token, and the pool has only its
+id. Use `RequestContextService.deserialize()` to get the full rows.
 ### userHasPermissions
 
 <MemberInfo kind="method" type={`(permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[], channelId: <a href='/reference/typescript-api/common/id#id'>ID</a> = this.channelId) => boolean`}   />
@@ -145,14 +176,41 @@ job data serializable. A RequestContext instance passed straight into job data t
 takes the same path as `serialize()`.
 ### copy
 
-<MemberInfo kind="method" type={`(channel?: <a href='/reference/typescript-api/entities/channel#channel'>Channel</a>) => <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>`}   />
+<MemberInfo kind="method" type={`(channel?: <a href='/reference/typescript-api/entities/channel#channel'>Channel</a>, scope?: <a href='/reference/typescript-api/request/request-context-scope#requestcontextscope'>RequestContextScope</a>, options?: {             /**              * @description              * Keeps the currency and language of this context, rather than switching them to the              * defaults of the channel. Since 4.0.0.              */             keepCurrencyAndLanguage?: boolean;         }) => <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>`}   />
 
 Creates a shallow copy of the RequestContext instance. This means that
 mutations to the copy itself will not affect the original, but deep mutations
 (e.g. copy.channel.code = 'new') *will* also affect the original.
 
-Passing a `channel` re-scopes the copy to it, switching language and currency
-to the channel's defaults so downstream logic runs in the target channel.
+Passing a `channel` re-scopes the copy to it, switching language and currency to the
+channel's defaults. This is the low-level API: to re-scope to another Channel, use
+`RequestContextService.forChannel()`, which loads the Channel's Store, Market and
+SalesChannel (with their custom fields and the Store's pool) through the context's
+transaction.
+
+A copy for another Channel is global only if that Channel is the default Channel, which
+stands for the global scope while Channel still exists.
+
+The `scope` gives the copy's Store, Market and SalesChannel. Without one, the copy keeps the
+current scope if the channel is the current one, and otherwise builds the scope from the
+channel's columns, as the constructor does: the same ids, but no custom fields and no pool.
+An empty `scope` gets the same fallback.
+
+A copy which is global and has no Store keeps its language, which for a context from
+`RequestContextService.create()` is the `defaultLanguageCode` of the config.
+
+With `{ keepCurrencyAndLanguage: true }`, the copy keeps this context's currency and
+language. The copy's `market.currencyCode` is then the Market's, and may differ from the
+copy's `currencyCode`.
+
+*Example*
+
+```ts
+// Prefer RequestContextService.forChannel(), which loads the full scope:
+const sellerCtx = await requestContextService.forChannel(ctx, sellerChannel, {
+    keepCurrencyAndLanguage: true,
+});
+```
 ### requestId
 
 <MemberInfo kind="property" type={`string | undefined`}  since="4.0.0"  />
@@ -187,6 +245,73 @@ The active [Channel](/reference/typescript-api/entities/channel#channel) of this
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
 
 
+### store
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/store#store'>Store</a> | undefined`}  since="4.0.0"  />
+
+The [Store](/reference/typescript-api/entities/store#store) this context is scoped to, if any. It is not set in a global context.
+
+While [Channel](/reference/typescript-api/entities/channel#channel) still exists, this is the Store which mirrors the active Channel, and
+it has the Channel's id.
+### storeId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}  since="4.0.0"  />
+
+The id of `RequestContext.store`. Throws an error if the context has no Store, as
+Store-scoped work in a global context does.
+
+Like `channelId`, it is `undefined` when the context's Channel has no id, as in
+`RequestContext.empty`, even though the type is `ID`.
+### market
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/market#market'>Market</a> | undefined`}  since="4.0.0"  />
+
+The [Market](/reference/typescript-api/entities/market#market) this context is scoped to, if any. Market-dependent fields, such as
+prices and currency, have no value without one.
+### marketId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}  since="4.0.0"  />
+
+The id of `RequestContext.market`. Throws an error if the context has no Market.
+
+Like `channelId`, it is `undefined` when the context's Channel has no id, as in
+`RequestContext.empty`, even though the type is `ID`.
+### salesChannel
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a> | undefined`}  since="4.0.0"  />
+
+The [SalesChannel](/reference/typescript-api/entities/sales-channel#saleschannel) this context is scoped to, if any.
+
+While [Channel](/reference/typescript-api/entities/channel#channel) still exists, every context made from a Channel has one: the
+SalesChannel which mirrors the Channel, with the Channel's id. That includes admin contexts.
+Once Channel is gone, a Shop API request has one, and an admin context usually does not.
+### salesChannelId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}  since="4.0.0"  />
+
+The id of `RequestContext.salesChannel`. Throws an error if the context has no
+SalesChannel.
+
+Like `channelId`, it is `undefined` when the context's Channel has no id, as in
+`RequestContext.empty`, even though the type is `ID`.
+### pool
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/customer-pool#customerpool'>CustomerPool</a> | undefined`}  since="4.0.0"  />
+
+The [CustomerPool](/reference/typescript-api/entities/customer-pool#customerpool) of `RequestContext.store`. It is derived from the Store, so it
+is not set when there is no Store, or when the Store's pool was not loaded.
+### isGlobal
+
+<MemberInfo kind="property" type={`boolean`}  since="4.0.0"  />
+
+True if this context was created as global, such as a global admin request or a context
+from `RequestContextService.create()` without a Channel. A global context is global even
+when `store` is set: in an installation with a single Store, a global context also has that
+Store. So test this rather than `!ctx.store`.
+
+While Channel still exists, the default Channel stands for the global scope: a context in
+the default Channel is global. Test this rather than comparing the Channel code with
+`DEFAULT_CHANNEL_CODE`.
 ### languageCode
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/language-code#languagecode'>LanguageCode</a>`}   />

@@ -17,6 +17,7 @@ export function getRequestedRoleAssignments(
         throw new UserInputError('error.role-ids-and-role-assignments-are-mutually-exclusive');
     }
     return (
+        // TODO(v4-channels P4-1): role ids without a scope default to the request Channel; default to the Store (ctx.storeId) or global instead.
         input.roleAssignments ?? input.roleIds?.map(roleId => ({ roleId, channelId: ctx.channelId })) ?? []
     );
 }

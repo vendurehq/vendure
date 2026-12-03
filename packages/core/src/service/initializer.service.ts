@@ -10,6 +10,7 @@ import {
     ensureRoleAssignmentDataMigrated,
     hasLegacyRoleTables,
 } from '../migration-utils/v4_0_role_assignments';
+import { ensureStoreMirrorInSync } from '../migration-utils/v4_0_stores_mirror';
 
 import { AdministratorService } from './services/administrator.service';
 import { ChannelService } from './services/channel.service';
@@ -57,6 +58,9 @@ export class InitializerService {
         await this.zoneService.initZones();
         await this.globalSettingsService.initGlobalSettings();
         await this.sellerService.initSellers();
+        // Before initChannels(), which mirrors the default Channel when it creates it or changes
+        // its token: that would hide a database on which the helper has never run.
+        await this.ensureStoreMirrorInSync();
         await this.channelService.initChannels();
         await this.roleService.initRoles();
         await this.administratorService.initAdministrators();
@@ -109,6 +113,25 @@ export class InitializerService {
         } finally {
             await queryRunner.release();
         }
+    }
+
+    /**
+     * Refuses to start on a database whose Channels have never been mirrored into Stores, Markets
+     * and SalesChannels, unless synchronize is enabled. Writes the rows of individual Channels which
+     * are missing or differ, and logs a warning (see ensureStoreMirrorInSync).
+     */
+    private async ensureStoreMirrorInSync() {
+        const queryRunner = this.connection.rawConnection.createQueryRunner();
+        try {
+            await ensureStoreMirrorInSync(queryRunner, {
+                synchronize: !!this.connection.rawConnection.options.synchronize,
+                warn: message => Logger.warn(message),
+            });
+        } finally {
+            await queryRunner.release();
+        }
+        // The check may have written Stores, and a migration before it may have too
+        this.channelService.clearStoreCaches();
     }
 
     /**

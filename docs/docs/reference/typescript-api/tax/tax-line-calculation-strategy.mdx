@@ -4,7 +4,7 @@ generated: true
 ---
 ## TaxLineCalculationStrategy
 
-<GenerationInfo sourceFile="packages/core/src/config/tax/tax-line-calculation-strategy.ts" sourceLine="83" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/tax/tax-line-calculation-strategy.ts" sourceLine="88" packageName="@vendure/core" />
 
 This strategy defines how the TaxLines of an Order are calculated. By default, the
 [DefaultTaxLineCalculationStrategy](/reference/typescript-api/tax/default-tax-line-calculation-strategy#defaulttaxlinecalculationstrategy) is used, which applies a single TaxLine based on the
@@ -28,12 +28,17 @@ is the tax of its final value, as an integer in the smallest unit of the configu
 the net plus the tax; a part priced gross keeps its gross values and its net values move. The
 tax is spread over a line's price, discounts and charges with [reconcileGrossAmounts](/reference/typescript-api/orders/reconcile-gross-amounts#reconcilegrossamounts).
 
-A placed Order keeps the tax that was paid on an OrderLine, even when the result differs, while
-the line still has the quantity it was placed with and its discounted value and charges did not
-change. A placed Order takes the result instead:
+With the [DefaultOrderPricingStrategy](/reference/typescript-api/orders/default-order-pricing-strategy#defaultorderpricingstrategy), a placed Order keeps the tax that was paid on an
+OrderLine, even when the result differs, while the line keeps the quantity, discounted value and
+charges it was stored with. A cancellation does not call this method: it stores the remaining
+units' share of the paid tax, which the line then keeps. A placed Order takes the result
+instead:
 
-* for a line whose quantity changed since the Order was placed: a line added or raised by a
-  modification, or a line after a partial cancellation;
+* for a line that an order modification adds or changes, including one whose quantity it
+  lowers;
+* for a line whose quantity, discounted value or charges changed since it was stored;
+* for a quoted line cancelled in more than one step, whose remaining value can round a cent
+  away from its quote;
 * for every ShippingLine and Surcharge, on every price calculation;
 * for every line when the tax zone or tax country of the Order changes;
 * for every line when the price calculation sets `recalculateTax`.
@@ -104,7 +109,7 @@ pricing working copy, after promotions and shipping. When it isn't implemented, 
 are computed from the rates.
 
 Vendure calls it on every price calculation, which includes every cart change and every
-cancellation. A strategy that asks an external system should cache the answer, for example
+order modification. A strategy that asks an external system should cache the answer, for example
 per Order and its contents, so that it asks only when the Order changed.
 
 
@@ -140,7 +145,7 @@ interface ChargeTaxLines {
 </div>
 ## CalculateTaxLinesArgs
 
-<GenerationInfo sourceFile="packages/core/src/config/tax/tax-line-calculation-strategy.ts" sourceLine="138" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/tax/tax-line-calculation-strategy.ts" sourceLine="143" packageName="@vendure/core" />
 
 
 

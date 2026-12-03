@@ -59,7 +59,7 @@ export class StockLocationService {
 
     findOne(ctx: RequestContext, stockLocationId: ID): Promise<StockLocation | undefined> {
         return this.connection
-            .findOneInChannel(ctx, StockLocation, stockLocationId, ctx.channelId)
+            .findOneInChannel(ctx, StockLocation, stockLocationId, ctx.storeId)
             .then(result => result ?? undefined);
     }
 
@@ -70,7 +70,7 @@ export class StockLocationService {
     ): Promise<PaginatedList<StockLocation>> {
         return this.listQueryBuilder
             .build(StockLocation, options, {
-                channelId: ctx.channelId,
+                channelId: ctx.storeId,
                 relations,
                 ctx,
             })
@@ -105,7 +105,7 @@ export class StockLocationService {
     async update(ctx: RequestContext, input: UpdateStockLocationInput): Promise<StockLocation> {
         // Ensure the entity belongs to the active channel before updating.
         const stockLocation = await this.connection.getEntityOrThrow(ctx, StockLocation, input.id, {
-            channelId: ctx.channelId,
+            channelId: ctx.storeId,
         });
         const updatedStockLocation = patchEntity(stockLocation, input);
         await this.connection.getRepository(ctx, StockLocation).save(updatedStockLocation);
@@ -130,7 +130,7 @@ export class StockLocationService {
             ctx,
             StockLocation,
             input.id,
-            ctx.channelId,
+            ctx.storeId,
         );
         if (!stockLocation) {
             throw new EntityNotFoundError('StockLocation', input.id);
@@ -211,7 +211,7 @@ export class StockLocationService {
             ctx,
             StockLocation,
             input.stockLocationIds,
-            ctx.channelId,
+            ctx.storeId,
             {},
         );
         for (const stockLocation of stockLocations) {
@@ -223,7 +223,7 @@ export class StockLocationService {
             ctx,
             StockLocation,
             stockLocations.map(location => location.id),
-            ctx.channelId,
+            ctx.storeId,
             {},
         );
     }
@@ -252,7 +252,7 @@ export class StockLocationService {
             ctx,
             StockLocation,
             input.stockLocationIds,
-            ctx.channelId,
+            ctx.storeId,
             {},
         );
         for (const stockLocation of stockLocations) {
@@ -264,7 +264,7 @@ export class StockLocationService {
             ctx,
             StockLocation,
             stockLocations.map(location => location.id),
-            ctx.channelId,
+            ctx.storeId,
             {},
         );
     }
@@ -285,7 +285,7 @@ export class StockLocationService {
             .getRepository(ctx, StockLocation)
             .createQueryBuilder('stockLocation')
             .innerJoin('stockLocation.channels', 'channel')
-            .where('channel.id = :channelId', { channelId: ctx.channelId })
+            .where('channel.id = :channelId', { channelId: ctx.storeId })
             .orderBy('stockLocation.createdAt', 'ASC')
             .addOrderBy('stockLocation.id', 'ASC')
             .getOne();
@@ -365,6 +365,8 @@ export class StockLocationService {
     private async ensureDefaultStockLocationExists() {
         const ctx = await this.requestContextService.create({
             apiType: 'admin',
+            // TODO(v4-channels P3-6): the default StockLocation is assigned to the default Channel; it gets an owner when stock locations are resolved by owner
+            channelOrToken: await this.channelService.getDefaultChannel(),
         });
         const stockLocations = await this.connection.getRepository(ctx, StockLocation).find({
             relations: {

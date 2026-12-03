@@ -1,0 +1,123 @@
+---
+title: "Market"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/entity/market/market.entity.ts" sourceLine="25" packageName="@vendure/core" since="4.0.0" />
+
+A Market is a region which a [Store](/reference/typescript-api/entities/store#store) sells into, with exactly one currency. It holds the
+languages, the tax settings and the default tax and shipping [Zone](/reference/typescript-api/entities/zone#zone)s of that region.
+Selling into one region in two currencies takes two Markets.
+
+Part of the v4 Channel redesign. While [Channel](/reference/typescript-api/entities/channel#channel) still exists, the [ChannelService](/reference/typescript-api/services/channel-service#channelservice)keeps one Market per Channel, with the Channel's primary key and its default currency. Nothing
+reads the Market yet.
+
+```ts title="Signature"
+class Market extends VendureEntity implements HasCustomFields {
+    constructor(input?: DeepPartial<Market>)
+    @ManyToOne(type => Store, store => store.markets, { nullable: false, onDelete: 'CASCADE' })
+    store: Store;
+    @EntityId()
+    storeId: ID;
+    @Column()
+    code: string;
+    @Column('varchar')
+    currencyCode: CurrencyCode;
+    @Column('varchar')
+    defaultLanguageCode: LanguageCode;
+    @Column({ type: 'simple-array', nullable: true })
+    availableLanguageCodes: LanguageCode[];
+    @Column()
+    pricesIncludeTax: boolean;
+    @Column({ type: 'varchar', nullable: true })
+    taxCountryCode: string | null;
+    @Index()
+    @ManyToOne(type => Zone)
+    defaultTaxZone?: Zone | null;
+    @EntityId({ nullable: true })
+    defaultTaxZoneId?: ID | null;
+    @Index()
+    @ManyToOne(type => Zone)
+    defaultShippingZone?: Zone | null;
+    @EntityId({ nullable: true })
+    defaultShippingZoneId?: ID | null;
+    @Column(type => CustomMarketFields)
+    customFields: CustomMarketFields;
+}
+```
+* Extends: [`VendureEntity`](/reference/typescript-api/entities/vendure-entity#vendureentity)
+
+
+* Implements: HasCustomFields
+
+
+
+<div className="members-wrapper">
+
+### store
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/store#store'>Store</a>`}   />
+
+
+### storeId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### code
+
+<MemberInfo kind="property" type={`string`}   />
+
+A code which identifies the Market within its Store.
+### currencyCode
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/currency-code#currencycode'>CurrencyCode</a>`}   />
+
+The currency of the Market's orders and of every price list which applies in it.
+### defaultLanguageCode
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/language-code#languagecode'>LanguageCode</a>`}   />
+
+
+### availableLanguageCodes
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/language-code#languagecode'>LanguageCode</a>[]`}   />
+
+
+### pricesIncludeTax
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### taxCountryCode
+
+<MemberInfo kind="property" type={`string | null`}   />
+
+The code of the country whose tax rate the Market's tax-inclusive prices include.
+### defaultTaxZone
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/zone#zone'>Zone</a> | null`}   />
+
+
+### defaultTaxZoneId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### defaultShippingZone
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/zone#zone'>Zone</a> | null`}   />
+
+
+### defaultShippingZoneId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### customFields
+
+<MemberInfo kind="property" type={`CustomMarketFields`}   />
+
+
+
+
+</div>

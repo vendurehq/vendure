@@ -30,7 +30,7 @@ import { EventBus } from '../../event-bus/event-bus';
 import { StockMovementEvent } from '../../event-bus/events/stock-movement-event';
 import { StockShortfall, StockShortfallEvent } from '../../event-bus/events/stock-shortfall-event';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
-import { getOrderChannelContext } from '../helpers/utils/order-channel-context';
+import { RequestContextService } from '../helpers/request-context/request-context.service';
 import { OrderLineStockLedger } from '../helpers/utils/order-line-stock-ledger';
 
 import { ChannelService } from './channel.service';
@@ -59,6 +59,7 @@ export class StockMovementService {
         private stockLevelService: StockLevelService,
         private eventBus: EventBus,
         private stockLocationService: StockLocationService,
+        private requestContextService: RequestContextService,
     ) {}
 
     /**
@@ -695,7 +696,7 @@ export class StockMovementService {
         const key = String(orderId);
         let orderCtx = cache.get(key);
         if (!orderCtx) {
-            orderCtx = await getOrderChannelContext(ctx, this.connection, this.channelService, orderId);
+            orderCtx = await this.requestContextService.forOrder(ctx, orderId);
             cache.set(key, orderCtx);
         }
         return orderCtx;

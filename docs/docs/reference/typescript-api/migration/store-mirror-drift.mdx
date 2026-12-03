@@ -1,0 +1,64 @@
+---
+title: "StoreMirrorDrift"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/service/helpers/store-mirror/store-mirror.ts" sourceLine="60" packageName="@vendure/core" since="4.0.0" />
+
+A difference between a Channel and its mirrored Store, Market or SalesChannel.
+
+- `missing`: the Channel has no mirror row of this entity.
+- `different`: the mirror row's `field` holds `found` rather than the Channel's `expected`.
+- `orphaned`: a mirror row whose Channel no longer exists.
+
+```ts title="Signature"
+interface StoreMirrorDrift {
+    entity: 'Store' | 'Market' | 'SalesChannel';
+    id: ID;
+    code: string;
+    kind: 'missing' | 'different' | 'orphaned';
+    field?: string;
+    expected?: unknown;
+    found?: unknown;
+}
+```
+
+<div className="members-wrapper">
+
+### entity
+
+<MemberInfo kind="property" type={`'<a href='/reference/typescript-api/entities/store#store'>Store</a>' | '<a href='/reference/typescript-api/entities/market#market'>Market</a>' | '<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>'`}   />
+
+
+### id
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### code
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### kind
+
+<MemberInfo kind="property" type={`'missing' | 'different' | 'orphaned'`}   />
+
+
+### field
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### expected
+
+<MemberInfo kind="property" type={`unknown`}   />
+
+
+### found
+
+<MemberInfo kind="property" type={`unknown`}   />
+
+
+
+
+</div>

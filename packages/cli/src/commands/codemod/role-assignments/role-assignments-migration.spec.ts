@@ -3,8 +3,7 @@ import { ModuleResolutionKind, Project, QuoteKind, ScriptKind, ScriptTarget } fr
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Messages } from './core-entities.js';
-import { FLAG_PREFIX } from './flags.js';
-import { transformSourceFile } from './role-assignments-migration.js';
+import { FLAG_PREFIX, transformSourceFile } from './role-assignments-migration.js';
 import { stripRoleChannelsFromGraphql } from './transforms/graphql-documents.js';
 
 vi.mock('@clack/prompts', () => ({

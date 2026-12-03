@@ -138,6 +138,7 @@ export abstract class BaseStockLocationStrategy implements StockLocationStrategy
         return resolveTrackInventory({
             stockLevel: stockLevel?.trackInventory,
             variant: productVariant.trackInventory,
+            // TODO(v4-channels P3-6): the Store already has trackInventory; this stays on ctx.channel while ctx.store is optional.
             channel: ctx.channel.trackInventory,
         });
     }
@@ -258,12 +259,14 @@ export abstract class BaseStockLocationStrategy implements StockLocationStrategy
         ctx: RequestContext,
         variant: ProductVariant,
     ): Promise<{ inventoryNotTracked: boolean; effectiveOutOfStockThreshold: number }> {
+        // TODO(v4-channels P3-6): resolveOutOfStockThreshold takes the Channel; it will take the Store, which already has outOfStockThreshold.
         const effectiveOutOfStockThreshold = resolveOutOfStockThreshold(variant, ctx.channel);
         return {
             get inventoryNotTracked() {
                 // Kept for subclasses written before v4.0, and only computed if read.
                 return !resolveTrackInventory({
                     variant: variant.trackInventory,
+                    // TODO(v4-channels P3-6): the Store already has trackInventory; this stays on ctx.channel while ctx.store is optional.
                     channel: ctx.channel.trackInventory,
                 });
             },
