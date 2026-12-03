@@ -1,4 +1,4 @@
-import { AdjustmentType } from '@vendure/common/lib/generated-types';
+import { AdjustmentType, SurchargeSource } from '@vendure/common/lib/generated-types';
 import {
     DefaultTaxLineCalculationStrategy,
     LinePriceCalculationInput,
@@ -211,7 +211,7 @@ export class SapTaxLineStrategy implements TaxLineCalculationStrategy {
             })),
             // The surcharges this layer adds have their tax already.
             surcharges: (order.surcharges ?? [])
-                .filter(s => s.source !== 'pricing')
+                .filter(s => s.source !== SurchargeSource.PRICING)
                 .map(s => ({
                     surchargeId: s.id,
                     taxLines: (s.taxLines ?? []).map(t => ({
@@ -273,7 +273,7 @@ export class SapDocumentLayer extends StrategyLayer.passThrough<OrderPricingStra
         });
         const allCancelled = [...remaining.values()].every(q => q === 0);
         const owned = new Set(
-            (order.surcharges ?? []).filter(s => s.source === 'pricing').map(s => String(s.id)),
+            (order.surcharges ?? []).filter(s => s.source === SurchargeSource.PRICING).map(s => String(s.id)),
         );
         return {
             ...previous,

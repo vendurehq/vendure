@@ -30,10 +30,6 @@ const materials: FakeSapConfig['materials'] = {
 /** A rounding unit of 0.01, so there is no DIFF. The tests of DIFF set SAP's 0.05. */
 const baseConfig = () => defaultFakeSapConfig({ materials, roundingUnit: 1 });
 const DIFF_UNIT = 5;
-// OSS-1821 stores the surcharges a pricing strategy adds, such as DIFF. Until it is on major, the
-// tests that produce one are skipped.
-const STRATEGY_SURCHARGES_STORED = false;
-const itWithDiff = it.skipIf(!STRATEGY_SURCHARGES_STORED);
 
 export const ORDER_FIELDS = `
     id
@@ -495,18 +491,15 @@ describe('SAP-style ERP pricing', () => {
     });
 
     describe("Jan's 199.50 (SAP-3, SAP-4)", () => {
-        itWithDiff(
-            'as MWST 199.49 plus DIFF 0.01: DIFF is one rounding surcharge without tax lines',
-            async () => {
-                sap.erp.configure({ roundingUnit: DIFF_UNIT });
-                const order = await add(JAN, 1);
-                const jan = line(order, 'JAN');
-                expect(jan.taxLines).toEqual([{ description: 'MWST A5', taxRate: 5, amount: 19949 }]);
-                expect(order.surcharges).toEqual([diffPart(1)]);
-                expect(order.subTotal).toBe(398975);
-                expect(order.totalWithTax).toBe(418925);
-            },
-        );
+        it('as MWST 199.49 plus DIFF 0.01: DIFF is one rounding surcharge without tax lines', async () => {
+            sap.erp.configure({ roundingUnit: DIFF_UNIT });
+            const order = await add(JAN, 1);
+            const jan = line(order, 'JAN');
+            expect(jan.taxLines).toEqual([{ description: 'MWST A5', taxRate: 5, amount: 19949 }]);
+            expect(order.surcharges).toEqual([diffPart(1)]);
+            expect(order.subTotal).toBe(398975);
+            expect(order.totalWithTax).toBe(418925);
+        });
 
         it('as the MWST amount 199.50: no rounding part', async () => {
             sap.erp.configure({ roundingUnit: DIFF_UNIT, taxMode: 'mwst-rounded' });
@@ -516,21 +509,18 @@ describe('SAP-style ERP pricing', () => {
             expect(order.totalWithTax).toBe(418925);
         });
 
-        itWithDiff(
-            'SAP-4: DIFF rounds the final amount with line charges, and is replaced on each run',
-            async () => {
-                sap.erp.configure({ roundingUnit: DIFF_UNIT, headerSurcharge: 500 });
-                await add(NUT, 10);
-                const order = await add(SCREW, 20);
-                // 39.80 + 7.56 = 47.36, and DIFF rounds it to 47.35, the final amount SAP has.
-                expect(order.surcharges).toEqual([diffPart(-1)]);
-                expect(order.totalWithTax).toBe(4735);
-                const after = await adjust(line(order, 'SCREW').id, 20);
-                expect(after.surcharges).toEqual([diffPart(-1)]);
-            },
-        );
+        it('SAP-4: DIFF rounds the final amount with line charges, and is replaced on each run', async () => {
+            sap.erp.configure({ roundingUnit: DIFF_UNIT, headerSurcharge: 500 });
+            await add(NUT, 10);
+            const order = await add(SCREW, 20);
+            // 39.80 + 7.56 = 47.36, and DIFF rounds it to 47.35, the final amount SAP has.
+            expect(order.surcharges).toEqual([diffPart(-1)]);
+            expect(order.totalWithTax).toBe(4735);
+            const after = await adjust(line(order, 'SCREW').id, 20);
+            expect(after.surcharges).toEqual([diffPart(-1)]);
+        });
 
-        itWithDiff('SAP-5: an FI header difference is a rounding part with its own tax line', async () => {
+        it('SAP-5: an FI header difference is a rounding part with its own tax line', async () => {
             sap.erp.configure({
                 roundingUnit: DIFF_UNIT,
                 fiHeaderDifference: { net: 2, tax: 1, taxCode: 'A19' },
@@ -593,27 +583,24 @@ describe('SAP-style ERP pricing', () => {
                 ['below the gap', coupons.below, true],
                 ['inside the gap', coupons.inGap, false],
             ] as const) {
-                it.skipIf(taxMode === 'mwst-plus-diff' && !STRATEGY_SURCHARGES_STORED)(
-                    `${taxMode}, threshold ${threshold}: the same snapshot six times`,
-                    async () => {
-                        sap.erp.configure({ taxMode, roundingUnit: DIFF_UNIT });
-                        const first = await add(JAN, 1);
-                        const { applyCouponCode } = await shopClient.query(APPLY_COUPON, { couponCode });
-                        expect(applyCouponCode.couponCodes).toEqual([couponCode]);
-                        const janId = line(first, 'JAN').id;
-                        sap.erp.calls = [];
-                        const runs = [];
-                        for (let i = 0; i < 6; i++) {
-                            runs.push(await adjust(janId, 1));
-                        }
-                        // Each run asked SAP again: two calls with the promotion (ZVEN), one without.
-                        expect(sap.erp.calls.length).toBe(6 * (applies ? 2 : 1));
-                        for (const run of runs.slice(1)) {
-                            expect(run).toEqual(runs[0]);
-                        }
-                        expect(runs[0].discounts.map((d: any) => d.amount)).toEqual(applies ? [-4075] : []);
-                    },
-                );
+                it(`${taxMode}, threshold ${threshold}: the same snapshot six times`, async () => {
+                    sap.erp.configure({ taxMode, roundingUnit: DIFF_UNIT });
+                    const first = await add(JAN, 1);
+                    const { applyCouponCode } = await shopClient.query(APPLY_COUPON, { couponCode });
+                    expect(applyCouponCode.couponCodes).toEqual([couponCode]);
+                    const janId = line(first, 'JAN').id;
+                    sap.erp.calls = [];
+                    const runs = [];
+                    for (let i = 0; i < 6; i++) {
+                        runs.push(await adjust(janId, 1));
+                    }
+                    // Each run asked SAP again: two calls with the promotion (ZVEN), one without.
+                    expect(sap.erp.calls.length).toBe(6 * (applies ? 2 : 1));
+                    for (const run of runs.slice(1)) {
+                        expect(run).toEqual(runs[0]);
+                    }
+                    expect(runs[0].discounts.map((d: any) => d.amount)).toEqual(applies ? [-4075] : []);
+                });
             }
         }
     });
