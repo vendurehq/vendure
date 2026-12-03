@@ -184,7 +184,8 @@ export interface LinePriceResult extends PriceCalculationResult {
      *
      * The `adjustmentSource` names the discount in the external system, for example `erp:HB00`.
      * It must not start with `PROMOTION:`, which marks the adjustments of Vendure's own
-     * promotions. The promotions are applied after these discounts, and see the discounted line.
+     * promotions. The promotions are applied after these discounts, so the order totals that their
+     * conditions test include them.
      */
     adjustments?: LinePriceAdjustment[];
     /**
