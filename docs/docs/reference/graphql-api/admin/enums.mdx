@@ -920,6 +920,28 @@ enum LanguageCode {
 }`}
 </GraphQLDoc>
 
+<a name="ownerkind"></a>
+
+## OwnerKind
+
+<GraphQLDoc
+  type="enum"
+  typeName="OwnerKind"
+  typeLinks={{}}
+>
+{`"""
+The kind of owner of an entity. The owner decides who may edit the entity's base data.
+
+@since 4.0.0
+"""
+enum OwnerKind {
+  """Owned globally: only a global admin may edit it"""
+  GLOBAL
+  """Owned by a Store: an admin of that Store, or a global admin, may edit it"""
+  STORE
+}`}
+</GraphQLDoc>
+
 <a name="permission"></a>
 
 ## Permission

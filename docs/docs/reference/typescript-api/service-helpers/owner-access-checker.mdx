@@ -1,0 +1,64 @@
+---
+title: "OwnerAccessChecker"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/service/helpers/owner-access-checker/owner-access-checker.ts" sourceLine="30" packageName="@vendure/core" since="4.0.0" />
+
+Checks who may edit the base data of an [Owned](/reference/typescript-api/entities/interfaces#owned) entity, and which owner a new entity gets.
+
+The owner of an entity may edit it, and so may a global admin: a user who holds one of the given
+permissions in the global scope. A global context may edit any entity.
+
+A context with no active user is trusted server code, such as a job or a plugin, and is not
+checked: the API's permission guards check the users.
+
+```ts title="Signature"
+class OwnerAccessChecker {
+    constructor(connection: TransactionalConnection, roleService: RoleService, configService: ConfigService)
+    canEdit(ctx: RequestContext, entity: Owned, permissions: Permission[]) => Promise<boolean>;
+    assertCanEdit(ctx: RequestContext, entity: Owned, permissions: Permission[]) => Promise<void>;
+    assertCanUpdate(ctx: RequestContext, options: OwnedUpdateCheck) => Promise<void>;
+    resolveCreateOwner(ctx: RequestContext, input: OwnerInput | null | undefined, permissions: Permission[]) => Promise<OwnerColumnValues>;
+    canCreateFor(ctx: RequestContext, owner: OwnerColumnValues, permissions: Permission[]) => Promise<boolean>;
+}
+```
+
+<div className="members-wrapper">
+
+### canEdit
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entity: <a href='/reference/typescript-api/entities/interfaces#owned'>Owned</a>, permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]) => Promise<boolean>`}   />
+
+True if the base data of the entity may be edited in the context.
+### assertCanEdit
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entity: <a href='/reference/typescript-api/entities/interfaces#owned'>Owned</a>, permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]) => Promise<void>`}   />
+
+Throws a `ForbiddenError` unless the base data of the entity may be edited in the context.
+### assertCanUpdate
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options: <a href='/reference/typescript-api/service-helpers/owned-update-check#ownedupdatecheck'>OwnedUpdateCheck</a>) => Promise<void>`}   />
+
+Throws a `ForbiddenError` if an update input changes base data which may not be edited in
+the context. Any other context may still set the per-Store values: the fields named in
+`storeFields`, and the entity's channel-scoped custom fields.
+
+A field is a change only if its value differs from the entity's current value, so a client
+which sends back every field of the entity, changed or not, is not refused. Fields which are
+`undefined` in the input are not changes, and the `id` field is ignored.
+### resolveCreateOwner
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: OwnerInput | null | undefined, permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]) => Promise<OwnerColumnValues>`}   />
+
+The owner columns of an entity created in the context. With no input, the owner comes from
+the context: global in a global context, and the context's Store otherwise. An owner other
+than the context's own needs a global admin.
+### canCreateFor
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, owner: OwnerColumnValues, permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]) => Promise<boolean>`}   />
+
+True if an entity with the given owner may be created in the context: the context's own
+owner (see `resolveCreateOwner()`), or any owner for a global admin.
+
+
+</div>

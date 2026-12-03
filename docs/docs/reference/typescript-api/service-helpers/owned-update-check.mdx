@@ -1,0 +1,66 @@
+---
+title: "OwnedUpdateCheck"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/service/helpers/owner-access-checker/owner-access-checker.ts" sourceLine="231" packageName="@vendure/core" since="4.0.0" />
+
+The arguments of [OwnerAccessChecker](/reference/typescript-api/service-helpers/owner-access-checker#owneraccesschecker)`.assertCanUpdate()`.
+
+```ts title="Signature"
+interface OwnedUpdateCheck {
+    owner: Owned;
+    entityType: Type<VendureEntity>;
+    entity: VendureEntity;
+    input: Record<string, any>;
+    storeFields: string[];
+    currentValues?: Record<string, unknown>;
+    orderedFields?: string[];
+    permissions: Permission[];
+}
+```
+
+<div className="members-wrapper">
+
+### owner
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/interfaces#owned'>Owned</a>`}   />
+
+
+### entityType
+
+<MemberInfo kind="property" type={`Type<<a href='/reference/typescript-api/entities/vendure-entity#vendureentity'>VendureEntity</a>>`}   />
+
+
+### entity
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/vendure-entity#vendureentity'>VendureEntity</a>`}   />
+
+
+### input
+
+<MemberInfo kind="property" type={`Record<string, any>`}   />
+
+
+### storeFields
+
+<MemberInfo kind="property" type={`string[]`}   />
+
+
+### currentValues
+
+<MemberInfo kind="property" type={`Record<string, unknown>`}   />
+
+
+### orderedFields
+
+<MemberInfo kind="property" type={`string[]`}   />
+
+
+### permissions
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]`}   />
+
+
+
+
+</div>

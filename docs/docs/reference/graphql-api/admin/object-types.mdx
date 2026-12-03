@@ -1279,6 +1279,7 @@ type CustomFields {
   Fulfillment: [CustomFieldConfig!]!
   GlobalSettings: [CustomFieldConfig!]!
   HistoryEntry: [CustomFieldConfig!]!
+  Market: [CustomFieldConfig!]!
   Order: [CustomFieldConfig!]!
   OrderLine: [CustomFieldConfig!]!
   Payment: [CustomFieldConfig!]!
@@ -1292,6 +1293,7 @@ type CustomFields {
   Refund: [CustomFieldConfig!]!
   Region: [CustomFieldConfig!]!
   Role: [CustomFieldConfig!]!
+  SalesChannel: [CustomFieldConfig!]!
   Seller: [CustomFieldConfig!]!
   Session: [CustomFieldConfig!]!
   ShippingLine: [CustomFieldConfig!]!
@@ -1299,6 +1301,7 @@ type CustomFields {
   StockLevel: [CustomFieldConfig!]!
   StockLocation: [CustomFieldConfig!]!
   StockMovement: [CustomFieldConfig!]!
+  Store: [CustomFieldConfig!]!
   TaxCategory: [CustomFieldConfig!]!
   TaxRate: [CustomFieldConfig!]!
   User: [CustomFieldConfig!]!
@@ -3252,6 +3255,30 @@ type OrderTaxSummary {
 }`}
 </GraphQLDoc>
 
+<a name="owner"></a>
+
+## Owner
+
+<GraphQLDoc
+  type="type"
+  typeName="Owner"
+  typeLinks={{
+    OwnerKind: '/reference/graphql-api/admin/enums#ownerkind',
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+>
+{`"""
+The owner of an entity.
+
+@since 4.0.0
+"""
+type Owner {
+  kind: OwnerKind!
+  """The id of the owning Store, when \`kind\` is \`STORE\`"""
+  storeId: ID
+}`}
+</GraphQLDoc>
+
 <a name="passwordalreadyseterror"></a>
 
 ## PasswordAlreadySetError
@@ -3576,6 +3603,7 @@ type PriceRange {
   typeLinks={{
     Channel: '/reference/graphql-api/admin/object-types#channel',
     Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    Owner: '/reference/graphql-api/admin/object-types#owner',
     ID: '/reference/graphql-api/admin/object-types#id',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     LanguageCode: '/reference/graphql-api/admin/enums#languagecode',
@@ -3598,6 +3626,11 @@ type PriceRange {
   also enabled globally (\`enabled\`).
   """
   enabledInChannel: Boolean!
+  """
+  The owner of the Product, who may edit its base data and its variants. It is null for a Product
+  owned by a Seller, which this version of the Admin API cannot describe yet. Since 4.0.0
+  """
+  owner: Owner
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
@@ -3678,6 +3711,7 @@ type PriceRange {
   typeName="ProductOptionGroup"
   typeLinks={{
     Channel: '/reference/graphql-api/admin/object-types#channel',
+    Owner: '/reference/graphql-api/admin/object-types#owner',
     ID: '/reference/graphql-api/admin/object-types#id',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     LanguageCode: '/reference/graphql-api/admin/enums#languagecode',
@@ -3690,6 +3724,11 @@ type PriceRange {
 >
 {`type ProductOptionGroup {
   channels: [Channel!]!
+  """
+  The owner of the ProductOptionGroup, who may edit it and its options. It is null for a group
+  owned by a Seller, which this version of the Admin API cannot describe yet. Since 4.0.0
+  """
+  owner: Owner
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
