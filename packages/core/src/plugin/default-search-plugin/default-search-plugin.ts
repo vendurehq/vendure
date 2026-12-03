@@ -17,8 +17,8 @@ import { AssetEvent } from '../../event-bus/events/asset-event';
 import { ChannelStockSettingsEvent } from '../../event-bus/events/channel-stock-settings-event';
 import { ChannelTaxCountryEvent } from '../../event-bus/events/channel-tax-country-event';
 import { CollectionModificationEvent } from '../../event-bus/events/collection-modification-event';
-import { ProductChannelEvent } from '../../event-bus/events/product-channel-event';
 import { ProductEvent } from '../../event-bus/events/product-event';
+import { ProductStoreEvent } from '../../event-bus/events/product-store-event';
 import { ProductVariantChannelEvent } from '../../event-bus/events/product-variant-channel-event';
 import { ProductVariantEvent } from '../../event-bus/events/product-variant-event';
 import { TaxRateEvent } from '../../event-bus/events/tax-rate-event';
@@ -201,19 +201,19 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
                 return this.searchIndexService.deleteAsset(event.ctx, event.entity);
             }
         });
-        // TODO(v4-channels P1-2): ProductChannelEvent is replaced by ProductStoreEvent(ctx, product, store, listed: { before, after }).
-        this.eventBus.ofType(ProductChannelEvent).subscribe(event => {
-            if (event.type === 'assigned') {
+        this.eventBus.ofType(ProductStoreEvent).subscribe(event => {
+            // TODO(v4-channels P11-2): the search index is keyed by Channel, and a Store has the id of its Channel while Channel exists.
+            if (event.listed.after) {
                 return this.searchIndexService.assignProductToChannel(
                     event.ctx,
                     event.product.id,
-                    event.channelId,
+                    event.store.id,
                 );
             } else {
                 return this.searchIndexService.removeProductFromChannel(
                     event.ctx,
                     event.product.id,
-                    event.channelId,
+                    event.store.id,
                 );
             }
         });

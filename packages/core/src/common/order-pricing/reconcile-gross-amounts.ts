@@ -1,4 +1,5 @@
 import { AdjustmentType } from '@vendure/common/lib/generated-types';
+import { summate } from '@vendure/common/lib/shared-utils';
 import type { OrderLinePriceResult } from '../../config/order/order-pricing-strategy';
 import type { ChargeTaxLines, PricedCharge, SnapshotTaxLine } from './order-price-snapshot-types';
 
@@ -52,7 +53,8 @@ export interface ReconcileGrossAmountsOptions {
  *
  * Item-level (`PROMOTION`) adjustments must come first in `line.adjustments`, as Vendure orders
  * them. The display unit prices of the side that moves follow the line totals; the kept side's unit
- * prices are unchanged.
+ * prices are unchanged. The prorated unit prices include the charges, as the prorated line price
+ * does.
  *
  * Use it for tax amounts that differ from the line's own rate tax, such as amounts from an ERP or
  * a tax that is rounded once for a group of lines. The rate tax of a single line already adds up,
@@ -121,15 +123,16 @@ export function reconcileGrossAmounts(
         return { ...charge, amount: net[k + 1] - net[k], amountWithTax: gross[k + 1] - gross[k] };
     });
 
-    // The display unit prices leave the charges out, as the rate arithmetic does: the prorated
-    // unit tax is the tax after the adjustments, before the charges. OSS-1825 decides how the unit
-    // prices show a charge.
-    const proratedLevel = line.adjustments.length;
+    // The prorated unit prices include the charges, as the prorated line price does, so their tax
+    // is the tax of the line and of every charge.
+    const lastLevel = steps.length;
     const promotionLevel = line.adjustments.filter(a => a.type === AdjustmentType.PROMOTION).length;
+    const ownCharges = charges.filter(c => ownTaxLines.has(c.adjustmentSource));
+    const ownChargeTax = summate(ownCharges, 'amountWithTax') - summate(ownCharges, 'amount');
     const levelTax = [
         gross[0] - net[0],
         gross[promotionLevel] - net[promotionLevel],
-        gross[proratedLevel] - net[proratedLevel],
+        gross[lastLevel] - net[lastLevel] + ownChargeTax,
     ];
     // The display unit prices of the side that moved follow the line totals.
     const moved = (keptUnit: number, tax: number) =>

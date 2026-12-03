@@ -8,6 +8,8 @@ import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
 
 import {
+    applyOrderItemPromotions,
+    applyOrderPromotions,
     distributeOrderDiscount,
     OrderPricingStepDeps,
     promotionAmountInLineBasis,
@@ -387,5 +389,38 @@ describe('distributeOrderDiscount()', () => {
         const { shares, reported } = await distribute([netLine(1000), netLine(1000)], [9, 1], -1800, true);
         expect(shares).toEqual([-1000, -500]);
         expect(reported).toEqual([-1500]);
+    });
+});
+
+// OSS-1825: the promotions step owns only the adjustments of Vendure's promotions
+describe('the promotions step and the discounts of a price strategy', () => {
+    const adjustment = (adjustmentSource: string, type: AdjustmentType): Adjustment => ({
+        adjustmentSource,
+        type,
+        description: adjustmentSource,
+        amount: -100,
+        data: {},
+    });
+    const erpItem = adjustment('erp:ZGRP', AdjustmentType.PROMOTION);
+    const erpShare = adjustment('erp:HB00', AdjustmentType.DISTRIBUTED_ORDER_PROMOTION);
+    const promotionItem = adjustment('PROMOTION:1', AdjustmentType.PROMOTION);
+    const promotionShare = adjustment('PROMOTION:2', AdjustmentType.DISTRIBUTED_ORDER_PROMOTION);
+    const deps = { recalculateTotals: () => undefined } as unknown as OrderPricingStepDeps;
+    const ctx = { channel: { pricesIncludeTax: false } } as RequestContext;
+    const orderWithAllFour = () =>
+        new Order({
+            lines: [new OrderLine({ adjustments: [erpItem, promotionItem, erpShare, promotionShare] })],
+        });
+
+    it('clears only the promotion adjustments before testing the item promotions', async () => {
+        const order = orderWithAllFour();
+        await applyOrderItemPromotions(deps, ctx, order, []);
+        expect(order.lines[0].adjustments).toEqual([erpItem, erpShare]);
+    });
+
+    it('clears only the promotion shares before testing the order promotions', async () => {
+        const order = orderWithAllFour();
+        await applyOrderPromotions(deps, ctx, order, []);
+        expect(order.lines[0].adjustments).toEqual([erpItem, promotionItem, erpShare]);
     });
 });

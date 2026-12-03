@@ -47,10 +47,12 @@ import { ProductVariant } from '../../entity/product-variant/product-variant.ent
 import { EventBus } from '../../event-bus/event-bus';
 import { CollectionEvent } from '../../event-bus/events/collection-event';
 import { CollectionModificationEvent } from '../../event-bus/events/collection-modification-event';
+import { CollectionStoreEvent } from '../../event-bus/events/collection-store-event';
 import { ProductEvent } from '../../event-bus/events/product-event';
 import { ProductVariantEvent } from '../../event-bus/events/product-variant-event';
 import { JobQueue } from '../../job-queue/job-queue';
 import { JobQueueService } from '../../job-queue/job-queue.service';
+import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
 import { ConfigArgService } from '../helpers/config-arg/config-arg.service';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
@@ -147,6 +149,7 @@ export class CollectionService implements OnModuleInit {
         private requestContextService: RequestContextService,
         private transactionSubscriber: TransactionSubscriber,
         private ownerAccessChecker: OwnerAccessChecker,
+        private channelAssignmentService: ChannelAssignmentService,
     ) {}
 
     /**
@@ -1397,6 +1400,13 @@ export class CollectionService implements OnModuleInit {
             input.channelId,
         );
 
+        const store = await this.channelAssignmentService.getStoreOfChannel(ctx, input.channelId);
+        const listingChanges = await this.channelAssignmentService.trackStoreListing(
+            ctx,
+            Collection,
+            collectionsToAssign.map(c => c.id),
+            store.id,
+        );
         await Promise.all(
             collectionsToAssign.map(collection =>
                 this.channelService.assignToChannels(ctx, Collection, collection.id, [input.channelId]),
@@ -1410,11 +1420,15 @@ export class CollectionService implements OnModuleInit {
         await this.triggerApplyFiltersJob(ctx, {
             collectionIds: collectionsToAssign.map(collection => collection.id),
         });
+        const changeOf = await listingChanges();
         // The variants do not change, so the filters job publishes no event. Search indexes
         // record collections per channel, so they need to hear about the new channel.
         for (const collection of collectionsToAssign) {
             const affectedVariantIds = await this.getCollectionProductVariantIds(collection, ctx);
             await this.eventBus.publish(new CollectionModificationEvent(ctx, collection, affectedVariantIds));
+            await this.eventBus.publish(
+                new CollectionStoreEvent(ctx, collection, store, changeOf(collection.id)),
+            );
         }
 
         return this.connection
@@ -1456,6 +1470,13 @@ export class CollectionService implements OnModuleInit {
             {},
         );
 
+        const store = await this.channelAssignmentService.getStoreOfChannel(ctx, input.channelId);
+        const listingChanges = await this.channelAssignmentService.trackStoreListing(
+            ctx,
+            Collection,
+            collectionsToRemove.map(c => c.id),
+            store.id,
+        );
         await Promise.all(
             collectionsToRemove.map(async collection => {
                 const affectedVariantIds = await this.getCollectionProductVariantIds(collection);
@@ -1467,6 +1488,12 @@ export class CollectionService implements OnModuleInit {
                 );
             }),
         );
+        const changeOf = await listingChanges();
+        for (const collection of collectionsToRemove) {
+            await this.eventBus.publish(
+                new CollectionStoreEvent(ctx, collection, store, changeOf(collection.id)),
+            );
+        }
 
         return this.connection
             .findByIdsInChannel(
