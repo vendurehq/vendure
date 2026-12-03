@@ -34,7 +34,12 @@ import { Promotion } from '../promotion/promotion.entity';
 import { ShippingMethod } from '../shipping-method/shipping-method.entity';
 import { StockLocation } from '../stock-location/stock-location.entity';
 
-import { ChannelAssignment, ChannelAssignmentEntity } from './channel-assignment';
+import {
+    ChannelAssignment,
+    ChannelAssignmentEntity,
+    StoreAssignment,
+    StoreAssignmentEntity,
+} from './channel-assignment';
 
 // One channel assignment entity per ChannelAware entity in core. Each owns the junction table of the
 // entity's `channels` relation, and is where per-channel columns of that entity are added.
@@ -95,23 +100,23 @@ export class ApiKeyChannel extends ChannelAssignment {
 
 /**
  * @description
- * The assignment of a {@link Collection} to a Channel. See {@link ChannelAssignment}.
+ * The assignment of a {@link Collection} to a {@link Store}. See {@link StoreAssignment}.
  *
  * @docsCategory entities
  * @since 4.0.0
  */
-@ChannelAssignmentEntity({
+@StoreAssignmentEntity({
     entity: () => Collection,
     entityProperty: 'collection',
-    tableName: 'collection_channels_channel',
+    tableName: 'collection_store',
 })
-export class CollectionChannel extends ChannelAssignment {
+export class CollectionStore extends StoreAssignment {
     collectionId: ID;
     collection: Collection;
 
     /**
      * @description
-     * The values of the Collection's channel-scoped custom fields in this Channel. See
+     * The values of the Collection's channel-scoped custom fields in this Store. See
      * {@link ChannelAssignment}.
      *
      * @since 4.0.0
@@ -252,23 +257,23 @@ export class PaymentMethodChannel extends ChannelAssignment {
 
 /**
  * @description
- * The assignment of a {@link Product} to a Channel. See {@link ChannelAssignment}.
+ * The assignment of a {@link Product} to a {@link Store}. See {@link StoreAssignment}.
  *
  * @docsCategory entities
  * @since 4.0.0
  */
-@ChannelAssignmentEntity({
+@StoreAssignmentEntity({
     entity: () => Product,
     entityProperty: 'product',
-    tableName: 'product_channels_channel',
+    tableName: 'product_store',
 })
-export class ProductChannel extends ChannelAssignment {
+export class ProductStore extends StoreAssignment {
     productId: ID;
     product: Product;
 
     /**
      * @description
-     * Whether the Product is enabled in this Channel. It is available in the Channel only if it is
+     * Whether the Product is enabled in this Store. It is available in the Store only if it is
      * also enabled globally (`Product.enabled`): see {@link isEnabledInChannel}.
      *
      * @default true
@@ -279,7 +284,7 @@ export class ProductChannel extends ChannelAssignment {
 
     /**
      * @description
-     * The values of the Product's channel-scoped custom fields in this Channel. See
+     * The values of the Product's channel-scoped custom fields in this Store. See
      * {@link ChannelAssignment}.
      *
      * @since 4.0.0

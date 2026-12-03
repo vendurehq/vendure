@@ -20,7 +20,7 @@ import { Logger } from '../../../config/logger/vendure-logger';
 import { findOptionsArrayToObject } from '../../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import {
-    ProductChannel,
+    ProductStore,
     ProductVariantChannel,
 } from '../../../entity/channel-assignment/channel-assignment.entities';
 import { Channel } from '../../../entity/channel/channel.entity';
@@ -480,7 +480,7 @@ export class IndexerController {
                 ProductVariant,
                 variants.map(v => v.id),
             ),
-            this.channelAssignmentService.getAssignmentsByChannel<ProductChannel>(
+            this.channelAssignmentService.getAssignmentsByChannel<ProductStore>(
                 ctx,
                 Product,
                 unique(variants.map(v => v.productId)),

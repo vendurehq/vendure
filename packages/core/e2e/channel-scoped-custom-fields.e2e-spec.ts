@@ -2,7 +2,7 @@
  * Channel-scoped custom fields (#490).
  *
  * A custom field with `scope: 'channel'` is stored on the entity's channel assignment row
- * (e.g. `ProductChannel`), and the normal `customFields` API reads and writes the value of the
+ * (e.g. `ProductStore`), and the normal `customFields` API reads and writes the value of the
  * active Channel. The tests run in order and share the state they set up.
  */
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
@@ -357,7 +357,7 @@ describe('Channel-scoped custom fields (#490)', () => {
         const columns = (table: string) => dataSource.getMetadata(table).columns.map(c => c.databaseName);
         expect(columns('Product')).toContain('customFieldsGlobalnote');
         expect(columns('Product')).not.toContain('customFieldsChannelnote');
-        expect(columns('ProductChannel')).toEqual(
+        expect(columns('ProductStore')).toEqual(
             expect.arrayContaining(['customFieldsChannelnote', 'customFieldsChannelfeaturedassetid']),
         );
         // Entities without channel-scoped fields get no customFields columns on their row
@@ -446,11 +446,11 @@ describe('Channel-scoped custom fields (#490)', () => {
             channelFeaturedAsset: { id: 'T_1' },
         });
 
-        // Stored on the default channel's ProductChannel row
+        // Stored on the default channel's ProductStore row
         const row = await server.app
             .get(TransactionalConnection)
-            .rawConnection.getRepository('ProductChannel')
-            .findOneByOrFail({ productId: 1, channelId: 1 });
+            .rawConnection.getRepository('ProductStore')
+            .findOneByOrFail({ productId: 1, storeId: 1 });
         expect(row.customFields.channelNote).toBe('default note');
 
         asChannel(CHANNEL_B_TOKEN);
@@ -632,10 +632,10 @@ describe('Channel-scoped custom fields (#490)', () => {
         // Removing it from the channel deletes the rows of the list relation's junction table too
         const dataSource = server.app.get(TransactionalConnection).rawConnection;
         const junction = dataSource
-            .getMetadata('ProductChannel')
+            .getMetadata('ProductStore')
             .findRelationWithPropertyPath('customFields.channelGallery')!.junctionEntityMetadata!;
         const channelColumn = junction.ownerColumns.find(
-            c => c.referencedColumn?.propertyName === 'channelId',
+            c => c.referencedColumn?.propertyName === 'storeId',
         )!;
         const productColumn = junction.ownerColumns.find(
             c => c.referencedColumn?.propertyName === 'productId',
@@ -710,10 +710,10 @@ describe('Channel-scoped custom fields (#490)', () => {
 
         const index = server.app
             .get(TransactionalConnection)
-            .rawConnection.getMetadata('ProductChannel')
+            .rawConnection.getMetadata('ProductStore')
             .indices.find(i => i.columns.some(c => c.propertyPath === 'customFields.channelSku'));
         expect(index?.isUnique).toBe(true);
-        expect(index?.columns.map(c => c.propertyPath)).toEqual(['channelId', 'customFields.channelSku']);
+        expect(index?.columns.map(c => c.propertyPath)).toEqual(['storeId', 'customFields.channelSku']);
     });
 
     it('a secret field is encrypted on the row, redacted without ReadSecret, and kept on a placeholder', async () => {
@@ -751,17 +751,17 @@ describe('Channel-scoped custom fields (#490)', () => {
             'key in default',
         );
 
-        // Stored encrypted on the ProductChannel row
+        // Stored encrypted on the ProductStore row
         const dataSource = server.app.get(TransactionalConnection).rawConnection;
         const column = dataSource
-            .getMetadata('ProductChannel')
+            .getMetadata('ProductStore')
             .findColumnWithPropertyPath('customFields.channelApiKey')!;
         const [row] = await dataSource
             .createQueryBuilder()
             .select(`pc.${dataSource.driver.escape(column.databaseName)}`, 'value')
-            .from('product_channels_channel', 'pc')
+            .from('product_store', 'pc')
             .where(
-                `pc.${dataSource.driver.escape('productId')} = 1 AND pc.${dataSource.driver.escape('channelId')} = 1`,
+                `pc.${dataSource.driver.escape('productId')} = 1 AND pc.${dataSource.driver.escape('storeId')} = 1`,
             )
             .getRawMany();
         expect(row.value).toBeTruthy();
@@ -1153,8 +1153,8 @@ describe('Channel-scoped custom fields (#490)', () => {
         await adminClient.query(REMOVE_PRODUCTS, { input: { channelId: channelCId, productIds: ['T_1'] } });
         const rows = await server.app
             .get(TransactionalConnection)
-            .rawConnection.getRepository('ProductChannel')
-            .findBy({ productId: 1, channelId: Number(channelCId.replace('T_', '')) });
+            .rawConnection.getRepository('ProductStore')
+            .findBy({ productId: 1, storeId: Number(channelCId.replace('T_', '')) });
         expect(rows).toEqual([]);
     });
 

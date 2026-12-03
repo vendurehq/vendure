@@ -30,6 +30,7 @@ import { ConfigService } from '../config/config.service';
 import { isChannelScopedCustomField } from '../config/custom-field/custom-field-types';
 import { VendureEntity } from '../entity/base/base.entity';
 import {
+    getAssignmentScopeIdProperty,
     getChannelAssignmentEntities,
     LOADED_CHANNEL_ASSIGNMENT_PROPERTY,
 } from '../entity/channel-assignment/channel-assignment-registry';
@@ -965,11 +966,12 @@ function joinChannelAssignment(
     }
     const [assignmentTarget, options] = assignment;
     const alias = `${mainAlias.name}__channelAssignment`;
+    const scopeColumn = getAssignmentScopeIdProperty(options);
     qb.leftJoinAndMapOne(
         property,
         assignmentTarget,
         alias,
-        `${alias}.${options.entityProperty}Id = ${mainAlias.name}.id AND ${alias}.channelId = :${alias}ChannelId`,
+        `${alias}.${options.entityProperty}Id = ${mainAlias.name}.id AND ${alias}.${scopeColumn} = :${alias}ChannelId`,
         // TODO(v4-channels P1-4): channel-scoped custom field values are keyed by channel; scope 'store' keys them by Store. Likely ctx.storeId.
         { [`${alias}ChannelId`]: ctx.channelId },
     );

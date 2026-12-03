@@ -51,7 +51,7 @@ export const productDuplicator = new EntityDuplicator({
     },
     async duplicate({ ctx, id, args }) {
         const product = await connection.getEntityOrThrow(ctx, Product, id, {
-            // TODO(v4-channels P1-2): compares a Store id with Channel rows; valid only while Store id = Channel id.
+            // TODO(v4-channels P1-6): the channelId option joins the channels relation, whose rows point at Stores; use findOneInStore with ctx.storeId.
             channelId: ctx.storeId,
             relations: {
                 featuredAsset: true,

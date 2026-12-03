@@ -318,7 +318,8 @@ describe('validateCustomFieldsConfig()', () => {
                 User: [{ name: 'note', type: 'string', scope: 'channel' }],
             };
             expect(validateCustomFieldsConfig(config, allEntities).errors).toEqual([
-                'User entity custom field(s) "note" have scope "channel", but the entity has no channel assignment entity (declared with @ChannelAssignmentEntity)',
+                'User entity custom field(s) "note" have scope "channel", but the entity has no channel ' +
+                    'assignment entity (declared with @ChannelAssignmentEntity or @StoreAssignmentEntity)',
             ]);
         });
 

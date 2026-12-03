@@ -29,6 +29,7 @@ import { getDatabaseType, VendureDatabaseType } from '../connection/database-typ
 import { getTimestampColumnType } from '../connection/timezone-utils';
 
 import { getChannelAssignmentEntities } from './channel-assignment/channel-assignment';
+import { getAssignmentScopeIdProperty } from './channel-assignment/channel-assignment-registry';
 import { coreEntitiesMap } from './entities';
 import { EntityId } from './entity-id.decorator';
 import { EncryptedFieldTransformer } from './value-transformers';
@@ -516,7 +517,7 @@ function assertLocaleFieldsNotSpecified(config: VendureConfig, entityName: keyof
 
 /**
  * Registers the channel-scoped custom fields of an entity on its channel assignment entity
- * (e.g. `ProductChannel` for `Product`), in a `customFields` embedded which is only added when
+ * (e.g. `ProductStore` for `Product`), in a `customFields` embedded which is only added when
  * the entity has channel-scoped fields, so entities without any keep their schema unchanged.
  */
 function registerChannelScopedCustomFields(config: VendureConfig, entityName: string) {
@@ -524,10 +525,11 @@ function registerChannelScopedCustomFields(config: VendureConfig, entityName: st
     if (!channelScoped.length) {
         return;
     }
-    const assignmentEntity = Array.from(getChannelAssignmentEntities().entries()).find(
-        ([, options]) => options.entity().name === entityName,
-    )?.[0];
-    if (!assignmentEntity) {
+    const [assignmentEntity, assignmentOptions] =
+        Array.from(getChannelAssignmentEntities().entries()).find(
+            ([, options]) => options.entity().name === entityName,
+        ) ?? [];
+    if (!assignmentEntity || !assignmentOptions) {
         // Reported by validateCustomFieldsConfig()
         return;
     }
@@ -549,13 +551,14 @@ function registerChannelScopedCustomFields(config: VendureConfig, entityName: st
     if (customFieldsClass && typeof customFieldsClass !== 'string') {
         registerCustomFieldsForEntity(config, entityName, customFieldsClass as any, false, true);
     }
-    // A `unique` channel-scoped field is unique within each Channel: the same value can be used
-    // in another Channel, so the unique index covers the Channel as well as the value.
+    // A `unique` channel-scoped field is unique within each Channel (or Store, for a Store
+    // assignment entity): the same value can be used in another one, so the unique index covers
+    // the Channel or Store as well as the value.
     for (const field of channelScoped) {
         if (field.unique !== true || field.type === 'relation') {
             continue;
         }
-        const columns = ['channelId', `customFields.${field.name}`];
+        const columns = [getAssignmentScopeIdProperty(assignmentOptions), `customFields.${field.name}`];
         const alreadyRegistered = metadataArgsStorage.indices.some(
             index =>
                 index.target === assignmentEntity &&

@@ -46,7 +46,7 @@ function assertValidChannelScopedFields(entity: Type<any>, customFields: CustomF
         const names = channelScoped.map(f => JSON.stringify(f.name)).join(', ');
         return [
             `${entity.name} entity custom field(s) ${names} ` +
-                'have scope "channel", but the entity has no channel assignment entity (declared with @ChannelAssignmentEntity)',
+                'have scope "channel", but the entity has no channel assignment entity (declared with @ChannelAssignmentEntity or @StoreAssignmentEntity)',
         ];
     }
     const errors: string[] = [];
