@@ -241,7 +241,7 @@ A Store's `globalCatalog` setting decides which global Products and Collections 
 
 ## Slugs and SKUs
 
-A Product or Collection slug is unique per language in each Store, including the global products and collections the Store lists. Global products are also unique among themselves, as are global collections. A taken slug gets a suffix. One case is an error instead: creating or renaming a global product or collection with a slug which a Store already uses for its own, in a Store that lists both. The error names the Store. A lookup by slug in a global context returns the global entity before a Store's. `findSlugConflicts()` lists the duplicates which existing data holds within a Channel. It does not list two global entities which share a slug in different Channels. Both keep their slug until it is changed.
+A Product or Collection slug is unique per language in each Store, including the global products and collections the Store lists. Global products are also unique among themselves, as are global collections. A taken slug gets a suffix. One case is an error instead: creating or renaming a global product or collection with a slug which a Store already uses for its own, in a Store that lists both. The error names the Store. A lookup by slug in a global context returns the global entity before a Store's. `findSlugConflicts()` lists the duplicates which existing data holds, both within a Channel and between global entities in different Channels. Duplicates keep their slug until it is changed.
 
 Because two global entities cannot share a slug, copying a global product and giving the copy the same slug in another Channel only works if the copy is owned by that Channel's Store.
 

@@ -164,7 +164,9 @@ describe('findSlugConflicts()', () => {
         } finally {
             await queryRunner.release();
         }
-        const summary = conflicts.map(c => `${c.entity}:${c.channelCode}:${c.slug}:${c.entityIds.length}`);
+        const summary = conflicts.map(
+            c => `${c.entity}:${c.channelCodes.join()}:${c.slug}:${c.entityIds.length}`,
+        );
         expect(summary.sort()).toEqual(
             [
                 'Collection:mig-b:col:2',
@@ -206,7 +208,7 @@ describe('findSlugConflicts()', () => {
             const queryRunner = ds.createQueryRunner();
             try {
                 const conflicts = await findSlugConflicts(queryRunner);
-                return conflicts.filter(c => c.slug === 'listed-in-all').map(c => c.channelCode);
+                return conflicts.filter(c => c.slug === 'listed-in-all').flatMap(c => c.channelCodes);
             } finally {
                 await queryRunner.release();
             }
@@ -228,7 +230,9 @@ describe('findSlugConflicts()', () => {
         const queryRunner = connection().createQueryRunner();
         try {
             const summarize = (conflicts: Awaited<ReturnType<typeof findSlugConflicts>>) =>
-                conflicts.map(c => `${c.entity}:${c.channelCode}:${c.slug}:${c.entityIds.join(',')}`).sort();
+                conflicts
+                    .map(c => `${c.entity}:${c.channelCodes.join()}:${c.slug}:${c.entityIds.join(',')}`)
+                    .sort();
             const inV4Tables = summarize(await findSlugConflicts(queryRunner));
             expect(inV4Tables.length).toBe(3);
             await rewindCatalogAssignmentsToV3Tables(queryRunner);
@@ -237,6 +241,41 @@ describe('findSlugConflicts()', () => {
             } finally {
                 await restoreCatalogAssignmentsFromV3Tables(queryRunner);
             }
+        } finally {
+            await queryRunner.release();
+        }
+    });
+
+    // The #2843 pattern: a copy of a global product in another Channel has the original's slug.
+    // The two never meet in one Channel, but global entities must be unique among themselves.
+    it('reports global entities which share a slug across Channels', async () => {
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        const { createProduct: original } = await adminClient.query(createProduct, {
+            input: { translations: translations('copied') },
+        });
+        const { createProduct: copy } = await adminClient.query(createProduct, {
+            input: { translations: translations('copied-tmp') },
+        });
+        await adminClient.query(assignProducts, {
+            input: { channelId: channelIds['mig-b'], productIds: [copy.id] },
+        });
+        await setSlug(copy.id, 'copied');
+
+        const queryRunner = connection().createQueryRunner();
+        try {
+            const conflicts = await findSlugConflicts(queryRunner);
+            const found = conflicts.filter(c => c.slug === 'copied');
+            expect(found).toEqual([
+                {
+                    entity: 'Product',
+                    isGlobal: true,
+                    channelCodes: ['mig-b'],
+                    languageCode: LanguageCode.en,
+                    slug: 'copied',
+                    entityIds: [raw(original.id), raw(copy.id)],
+                },
+            ]);
+            expect(formatSlugConflicts(found)).toContain('between global entities in channel mig-b');
         } finally {
             await queryRunner.release();
         }

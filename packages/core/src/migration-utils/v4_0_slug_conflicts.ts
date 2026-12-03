@@ -10,7 +10,8 @@ import { CatalogEntity } from './v4_0_stores_catalog_rows';
 
 /**
  * @description
- * One slug that more than one Product or Collection uses in the same channel and language.
+ * One slug that more than one Product or Collection uses in the same language, where v4 requires
+ * it to be unique: in one Channel, or among global entities.
  *
  * @since 4.0.0
  * @docsCategory migration
@@ -18,10 +19,19 @@ import { CatalogEntity } from './v4_0_stores_catalog_rows';
 export interface SlugConflict {
     entity: 'Product' | 'Collection';
     /**
-     * The channel code. For the default channel, only entities which belong to no other
-     * channel are compared, because the default channel holds every entity.
+     * True if the entities are global ones, which must be unique among themselves, whichever
+     * Channels they are in.
      */
-    channelCode: string;
+    isGlobal: boolean;
+    /**
+     * The codes of the Channels (Stores) concerned. For a conflict within one Channel, that
+     * Channel. For a conflict between global entities, the Channels they are in, without the
+     * default Channel unless they are in no other.
+     *
+     * For a conflict within the default Channel, only entities which belong to no other
+     * Channel are compared, because the default Channel holds every entity.
+     */
+    channelCodes: string[];
     languageCode: string;
     slug: string;
     entityIds: string[];
@@ -29,9 +39,10 @@ export interface SlugConflict {
 
 /**
  * @description
- * Lists the slugs that break the v4 rule that a Product or Collection slug is unique per
+ * Lists the slugs that break the v4 rules that a Product or Collection slug is unique per
  * language in each Store the entity is in, including the global entities a Store with
- * `globalCatalog: ALL` lists. This helper only reads: v4 does not change
+ * `globalCatalog: ALL` lists, and that global entities are unique among themselves. An entity
+ * without an owner is global, so on a database which has no owner columns yet, every one is. This helper only reads: v4 does not change
  * the schema for this rule, and no data has to change for the server to start.
  *
  * Before v4 the slug check only looked at the active channel, and assigning to a channel
@@ -84,6 +95,8 @@ interface SlugTable {
 
 interface SlugRow {
     id: string | number;
+    ownerStoreId?: string | number | null;
+    ownerSellerId?: string | number | null;
     channelId: string | number;
     channelCode: string;
     languageCode: string;
@@ -93,7 +106,7 @@ interface SlugRow {
 /**
  * One row per (entity, translation, channel) for every non-deleted entity with a slug.
  */
-function readSlugRows(
+async function readSlugRows(
     queryRunner: QueryRunner,
     { base, softDelete }: SlugTable,
     assignments: { table: string; scopeIdColumn: string },
@@ -104,8 +117,11 @@ function readSlugRows(
     // Each Store has the id of its Channel, so a Store id finds the Channel's code
     const scopeId = esc(assignments.scopeIdColumn);
     const notDeleted = softDelete ? `AND b.${esc('deletedAt')} IS NULL` : '';
+    const owner = (await queryRunner.hasColumn(qualifiedTableName(queryRunner, base), 'ownerStoreId'))
+        ? `b.${esc('ownerStoreId')} AS ${esc('ownerStoreId')}, b.${esc('ownerSellerId')} AS ${esc('ownerSellerId')},`
+        : '';
     return queryRunner.query(
-        `SELECT b.${esc('id')} AS ${esc('id')}, j.${scopeId} AS ${esc('channelId')},
+        `SELECT ${owner} b.${esc('id')} AS ${esc('id')}, j.${scopeId} AS ${esc('channelId')},
                 c.${esc('code')} AS ${esc('channelCode')},
                 t.${esc('languageCode')} AS ${esc('languageCode')}, t.${esc('slug')} AS ${esc('slug')}
          FROM ${tbl(`${base}_translation`)} t
@@ -137,6 +153,8 @@ async function readImplicitSlugRows(
     const notDeleted = softDelete ? `AND b.${esc('deletedAt')} IS NULL` : '';
     const [query, parameters] = queryRunner.connection.driver.escapeQueryWithParameters(
         `SELECT b.${esc('id')} AS ${esc('id')}, c.${esc('id')} AS ${esc('channelId')},
+                b.${esc('ownerStoreId')} AS ${esc('ownerStoreId')},
+                b.${esc('ownerSellerId')} AS ${esc('ownerSellerId')},
                 c.${esc('code')} AS ${esc('channelCode')},
                 t.${esc('languageCode')} AS ${esc('languageCode')}, t.${esc('slug')} AS ${esc('slug')}
          FROM ${tbl(`${base}_translation`)} t
@@ -168,47 +186,67 @@ function joinSharedSlugs(queryRunner: QueryRunner, base: CatalogEntity): string 
 }
 
 /**
- * Groups the rows by (channel, language, slug) and returns the groups with more than one
- * entity. In the default channel, which holds every entity, only entities that belong to no
- * other channel are compared.
+ * Finds the conflicts among global entities, grouped by (language, slug), and those within one
+ * Channel, grouped by (channel, language, slug). A Channel conflict between global entities only
+ * is already a global one, so it is not listed twice. In the default channel, which holds every
+ * entity, only entities that belong to no other channel are compared.
  */
 function findConflictsInRows(
     entity: SlugConflict['entity'],
     rows: SlugRow[],
     defaultChannelId: string,
 ): SlugConflict[] {
-    const channelCount = new Map<string, number>();
-    for (const r of rows) {
-        if (String(r.channelId) !== defaultChannelId) {
-            channelCount.set(String(r.id), (channelCount.get(String(r.id)) ?? 0) + 1);
-        }
-    }
-    const groups = new Map<string, Omit<SlugConflict, 'entityIds'> & { ids: Set<string> }>();
-    for (const r of rows) {
-        const id = String(r.id);
-        const inDefault = String(r.channelId) === defaultChannelId;
-        if (inDefault && channelCount.has(id)) {
-            // Also in another channel, so it is compared there instead.
-            continue;
-        }
-        const channelCode = inDefault ? DEFAULT_CHANNEL_CODE : r.channelCode;
-        const key = [String(r.channelId), r.languageCode, r.slug].join('\u0000');
-        const group = groups.get(key) ?? {
+    const inDefault = (r: SlugRow) => String(r.channelId) === defaultChannelId;
+    const isGlobal = (r: SlugRow) => r.ownerStoreId == null && r.ownerSellerId == null;
+    const codeOf = (r: SlugRow) => (inDefault(r) ? DEFAULT_CHANNEL_CODE : r.channelCode);
+    const inOtherChannel = new Set(rows.filter(r => !inDefault(r)).map(r => String(r.id)));
+    const globalIds = new Set(rows.filter(isGlobal).map(r => String(r.id)));
+
+    const globalConflicts = groupRows(rows.filter(isGlobal), r => [r.languageCode, r.slug]).map(group => {
+        const otherCodes = group.rows.filter(r => !inDefault(r)).map(codeOf);
+        const channelCodes = otherCodes.length ? [...new Set(otherCodes)].sort() : [DEFAULT_CHANNEL_CODE];
+        return { ...group, isGlobal: true, channelCodes };
+    });
+    const channelConflicts = groupRows(
+        // An entity which is also in another channel is compared there instead of in the default one
+        rows.filter(r => !inDefault(r) || !inOtherChannel.has(String(r.id))),
+        r => [String(r.channelId), r.languageCode, r.slug],
+    )
+        .filter(group => !group.entityIds.every(id => globalIds.has(id)))
+        .map(group => ({ ...group, isGlobal: false, channelCodes: [codeOf(group.rows[0])] }));
+
+    return [...globalConflicts, ...channelConflicts].map(
+        ({ rows: groupedRows, entityIds, isGlobal: global, channelCodes }) => ({
             entity,
-            channelCode,
-            languageCode: r.languageCode,
-            slug: r.slug,
-            ids: new Set<string>(),
-        };
-        group.ids.add(id);
-        groups.set(key, group);
+            isGlobal: global,
+            channelCodes,
+            languageCode: groupedRows[0].languageCode,
+            slug: groupedRows[0].slug,
+            entityIds,
+        }),
+    );
+}
+
+/**
+ * Groups the rows by the key and returns the groups with more than one entity.
+ */
+function groupRows(
+    rows: SlugRow[],
+    keyOf: (row: SlugRow) => string[],
+): Array<{ rows: SlugRow[]; entityIds: string[] }> {
+    const groups = new Map<string, SlugRow[]>();
+    for (const row of rows) {
+        const key = keyOf(row).join('\u0000');
+        groups.set(key, [...(groups.get(key) ?? []), row]);
     }
     return [...groups.values()]
-        .filter(group => group.ids.size > 1)
-        .map(({ ids, ...rest }) => ({
-            ...rest,
-            entityIds: [...ids].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
-        }));
+        .map(grouped => ({
+            rows: grouped,
+            entityIds: [...new Set(grouped.map(r => String(r.id)))].sort((a, b) =>
+                a.localeCompare(b, undefined, { numeric: true }),
+            ),
+        }))
+        .filter(group => group.entityIds.length > 1);
 }
 
 /**
@@ -224,7 +262,8 @@ export function formatSlugConflicts(conflicts: SlugConflict[]): string {
     }
     const lines = conflicts.map(
         c =>
-            `${c.entity} slug "${c.slug}" (${c.languageCode}) in channel ${c.channelCode}: ids ${c.entityIds.join(', ')}`,
+            `${c.entity} slug "${c.slug}" (${c.languageCode}) ${c.isGlobal ? 'between global entities ' : ''}` +
+            `in channel ${c.channelCodes.join(', ')}: ids ${c.entityIds.join(', ')}`,
     );
     return [`${conflicts.length} slug conflict(s) found:`, ...lines].join('\n');
 }
