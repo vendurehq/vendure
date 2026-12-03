@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useForm } from 'react-hook-form';
 import { asField } from '../../../../.storybook/as-field.js';
 import { withDescription } from '../../../../.storybook/with-description.js';
+import { Field, FieldDescription, FieldError, FieldLabel } from '../ui/field.js';
 import { RichTextInput } from './rich-text-input.js';
 
 const meta = {
@@ -46,6 +47,30 @@ export const EmptyEditor: Story = {
         return (
             <div className="w-[600px]">
                 <RichTextInput {...asField(field)} />
+            </div>
+        );
+    },
+};
+
+export const WithValidationError: Story = {
+    render: () => {
+        const { register } = useForm();
+        return (
+            <div className="grid w-[600px] gap-4">
+                <Field data-invalid>
+                    <FieldLabel htmlFor="field-description">Description</FieldLabel>
+                    <RichTextInput {...asField(register('description'))} id="field-description" value="" />
+                    <FieldDescription>Describe the product.</FieldDescription>
+                    <FieldError>Enter a description.</FieldError>
+                </Field>
+                <Field>
+                    <FieldLabel htmlFor="field-custom-details">Additional details</FieldLabel>
+                    <RichTextInput {...asField(register('customDetails'))} value="<p>Made to order.</p>" />
+                </Field>
+                <Field>
+                    <FieldLabel>Message</FieldLabel>
+                    <RichTextInput {...asField(register('message'))} value="<p>Thanks for your order.</p>" />
+                </Field>
             </div>
         );
     },
