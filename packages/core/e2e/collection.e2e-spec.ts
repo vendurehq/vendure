@@ -2781,9 +2781,9 @@ describe('Collection resolver', () => {
 
     // A global Collection's filters run once, in a global context, however many Stores list it.
     // Each Store's reads keep only the variants that Store sells.
-    describe('filters of a global Collection with two ALL Stores', () => {
-        const STORE_A_TOKEN = 'filters-all-store-a';
-        const STORE_B_TOKEN = 'filters-all-store-b';
+    describe('filters of a global Collection with a SELECTED and an ALL Store', () => {
+        const STORE_A_TOKEN = 'filters-selected-store';
+        const STORE_B_TOKEN = 'filters-all-store';
         let storeAId: string;
         let globalCollectionId: string;
         let storeAVariantIds: string[];
@@ -2800,7 +2800,7 @@ describe('Collection resolver', () => {
             },
         ];
 
-        async function createAllStore(token: string) {
+        async function createStore(token: string, globalCatalog: StoreGlobalCatalog) {
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             const { createChannel } = await adminClient.query(createChannelDocument, {
                 input: {
@@ -2816,7 +2816,7 @@ describe('Collection resolver', () => {
             channelGuard.assertSuccess(createChannel);
             await adminClient.query(setGlobalCatalogDocument, {
                 id: createChannel.id,
-                globalCatalog: StoreGlobalCatalog.ALL,
+                globalCatalog,
             });
             return createChannel.id;
         }
@@ -2847,9 +2847,9 @@ describe('Collection resolver', () => {
         }
 
         beforeAll(async () => {
-            storeAId = await createAllStore(STORE_A_TOKEN);
-            await createAllStore(STORE_B_TOKEN);
-            // Store A sells Product T_3 and its variants. Store B sells neither T_1 nor T_3.
+            storeAId = await createStore(STORE_A_TOKEN, StoreGlobalCatalog.SELECTED);
+            await createStore(STORE_B_TOKEN, StoreGlobalCatalog.ALL);
+            // Store A sells Product T_3 and its variants. Store B sells every global Product.
             const { assignProductsToChannel } = await adminClient.query(assignProductToChannelDocument, {
                 input: { channelId: storeAId, productIds: ['T_3'] },
             });
@@ -2907,11 +2907,16 @@ describe('Collection resolver', () => {
         });
 
         it('shows in each Store only the variants that Store sells', async () => {
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.query(assignCollectionsToChannelDocument, {
+                input: { channelId: storeAId, collectionIds: [globalCollectionId] },
+            });
+
             const everyVariant = await variantIdsIn(E2E_DEFAULT_CHANNEL_TOKEN, globalCollectionId);
             expect(everyVariant).toEqual(globalVariantIds);
             expect(await variantIdsIn(STORE_A_TOKEN, globalCollectionId)).toEqual(storeAVariantIds);
-            // Store B lists the Collection, and sells none of its variants
-            expect(await variantIdsIn(STORE_B_TOKEN, globalCollectionId)).toEqual([]);
+            // Store B is ALL, so it lists the Collection and sells every one of its variants
+            expect(await variantIdsIn(STORE_B_TOKEN, globalCollectionId)).toEqual(globalVariantIds);
         });
 
         it('does not run the filters again when the Collection is assigned to another Store', async () => {
