@@ -250,7 +250,7 @@ export class ErpTaxLineCalculationStrategy implements TaxLineCalculationStrategy
 }
 ```
 
-`calculate()` returns the rates only. Vendure uses them for promotions and shipping, and ignores an `amount` on them. `calculateOrderTaxLines()` is the only source of tax amounts. Vendure calls it once per price calculation, after promotions and shipping, with every order line, shipping line and surcharge. That includes every cart change and every cancellation, so cache the external system's answer, for example per order and its contents, and ask again only when the order changed. It must return each of them exactly once; a part that is missing, repeated or not on the Order makes the calculation throw.
+`calculate()` returns the rates only. Vendure uses them for promotions and shipping, and ignores an `amount` on them. `calculateOrderTaxLines()` is the only source of tax amounts. Vendure calls it once per price calculation, after promotions and shipping, with every order line, shipping line and surcharge. That includes every cart change and every order modification, so cache the external system's answer, for example per order and its contents, and ask again only when the order changed. It must return each of them exactly once; a part that is missing, repeated or not on the Order makes the calculation throw.
 
 Each `amount` is the tax of the part's final value, as an integer in minor units. A part priced net keeps its net values and its gross values are the net plus the tax. A part priced gross keeps its gross values and its net values move. Vendure spreads a line's tax over its price, its discounts and its charges, so the gross values of the discounts add up to the cent. If you write your own OrderPricingStrategy, [`reconcileGrossAmounts()`](/reference/typescript-api/orders/reconcile-gross-amounts/) does the same. The `taxRate` remains the rate that the line displays.
 
@@ -258,9 +258,11 @@ A charge of a line that has its own tax, such as a deposit at a different rate, 
 
 #### Placed orders keep what was paid
 
-On a placed order, an order line keeps the tax that was paid, even if the external system would answer differently today, while it still has the quantity it was placed with and its discounted value and charges did not change. In a cart, every line takes the external system's latest answer. A placed order takes the new answer instead:
+With the default `OrderPricingStrategy`, an order line of a placed order keeps the tax that was paid, even if the external system would answer differently today, while it keeps the quantity, discounted value and charges it was stored with. `cancelOrder` doesn't ask the external system: it stores the remaining units' share of the paid tax, so a partially cancelled line keeps that share. In a cart, every line takes the external system's latest answer. A placed order takes the new answer instead:
 
-- for a line whose quantity changed since the order was placed: a line added or raised by a modification, or a line after a partial cancellation;
+- for a line that an order modification adds or changes, including one whose quantity it lowers;
+- for a line whose quantity, discounted value or charges changed since it was stored, for example by a promotion;
+- for a quoted line that was cancelled in more than one step, whose remaining value can round a cent away from its quote;
 - for every shipping line and surcharge, on every price calculation;
 - for every line when the tax zone or tax country of the order changes, for example after a change of shipping address;
 - for every line when `modifyOrder` sets the `recalculateTax` option. Use `dryRun` first to see the result.
@@ -271,7 +273,7 @@ Promotions and their conditions judge the order on the tax that the rates give, 
 
 #### When the external system is unavailable
 
-`calculateOrderTaxLines()` runs on every price calculation: cart changes, checkout, order modifications and cancellations. If it throws, the operation fails, so while the external system is down an administrator can't modify or cancel an order either.
+`calculateOrderTaxLines()` runs on every price calculation: cart changes, checkout and order modifications. If it throws, the operation fails, so while the external system is down an administrator can't modify an order either. Cancellations don't call it.
 
 A strategy can fall back to the rates instead: return each part's tax from its rate, for example `Math.round(line.proratedLinePrice * taxRate / 100)` for a net-priced line. On a placed order, the unchanged lines keep the tax that was paid whatever the strategy returns, so the fallback only affects the parts that take a new answer, listed above. To keep customers from paying an estimated tax, remember in your strategy that it fell back, and refuse the transition to `ArrangingPayment` in a custom [OrderProcess](/reference/typescript-api/orders/order-process/) until the external system answers again.
 

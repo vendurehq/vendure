@@ -10,6 +10,7 @@ import {
     shippingLinePriceValues,
     surchargePriceValues,
 } from '../../../common/order-pricing/price-arithmetic';
+import { recordStoredLineValues } from '../../../common/order-pricing/stored-line-values';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { ShippingLine } from '../../../entity/shipping-line/shipping-line.entity';
@@ -192,6 +193,7 @@ export function createPricingWorkingCopy(order: Order): Order {
         if (line.shippingLine) {
             lineCopy.shippingLine = shippingLineCopies.get(line.shippingLine) ?? line.shippingLine;
         }
+        recordStoredLineValues(lineCopy, line);
         return mark(lineCopy);
     });
     copy.surcharges = (order.surcharges ?? []).map(surcharge => {

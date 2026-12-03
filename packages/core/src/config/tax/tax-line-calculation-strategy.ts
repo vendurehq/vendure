@@ -32,12 +32,17 @@ import { TaxRate } from '../../entity/tax-rate/tax-rate.entity';
  * the net plus the tax; a part priced gross keeps its gross values and its net values move. The
  * tax is spread over a line's price, discounts and charges with {@link reconcileGrossAmounts}.
  *
- * A placed Order keeps the tax that was paid on an OrderLine, even when the result differs, while
- * the line still has the quantity it was placed with and its discounted value and charges did not
- * change. A placed Order takes the result instead:
+ * With the {@link DefaultOrderPricingStrategy}, a placed Order keeps the tax that was paid on an
+ * OrderLine, even when the result differs, while the line keeps the quantity, discounted value and
+ * charges it was stored with. A cancellation does not call this method: it stores the remaining
+ * units' share of the paid tax, which the line then keeps. A placed Order takes the result
+ * instead:
  *
- * * for a line whose quantity changed since the Order was placed: a line added or raised by a
- *   modification, or a line after a partial cancellation;
+ * * for a line that an order modification adds or changes, including one whose quantity it
+ *   lowers;
+ * * for a line whose quantity, discounted value or charges changed since it was stored;
+ * * for a quoted line cancelled in more than one step, whose remaining value can round a cent
+ *   away from its quote;
  * * for every ShippingLine and Surcharge, on every price calculation;
  * * for every line when the tax zone or tax country of the Order changes;
  * * for every line when the price calculation sets `recalculateTax`.
@@ -99,7 +104,7 @@ export interface TaxLineCalculationStrategy extends InjectableStrategy {
      * are computed from the rates.
      *
      * Vendure calls it on every price calculation, which includes every cart change and every
-     * cancellation. A strategy that asks an external system should cache the answer, for example
+     * order modification. A strategy that asks an external system should cache the answer, for example
      * per Order and its contents, so that it asks only when the Order changed.
      *
      * @since 4.0.0
