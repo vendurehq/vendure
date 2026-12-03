@@ -19,6 +19,7 @@ import { Product } from '../../../entity/product/product.entity';
 import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
 import { OwnerAccessChecker } from '../../../service/helpers/owner-access-checker/owner-access-checker';
 import { isOwnedBySameOwnerOrGlobal } from '../../../service/helpers/utils/owner-scope';
+import { isSkuTaken } from '../../../service/helpers/utils/sku';
 import { ProductOptionGroupService } from '../../../service/services/product-option-group.service';
 import { ProductOptionService } from '../../../service/services/product-option.service';
 import { ProductVariantService } from '../../../service/services/product-variant.service';
@@ -185,6 +186,19 @@ export const productDuplicator = new EntityDuplicator({
                     channelAssignmentService.getCustomFieldsToCopy(ctx, ProductVariant, variant),
                 ),
             );
+            // A SKU is unique per owner, so a second copy of a variant gets a numbered SKU
+            const skus: string[] = [];
+            for (const variant of productVariants) {
+                let sku = `${variant.sku}-copy`;
+                for (
+                    let n = 2;
+                    skus.includes(sku) || (await isSkuTaken(connection, ctx, duplicatedProduct, sku));
+                    n++
+                ) {
+                    sku = `${variant.sku}-copy-${n}`;
+                }
+                skus.push(sku);
+            }
             const variantInput: CreateProductVariantInput[] = productVariants.map((variant, i) => {
                 // Shared option groups keep their option ids; copied groups have new ones
                 const optionIds = variant.options.map(o => copiedOptionIds.get(o.id.toString()) ?? o.id);
@@ -195,7 +209,7 @@ export const productDuplicator = new EntityDuplicator({
                 return {
                     productId: duplicatedProduct.id,
                     price: price ?? variant.price,
-                    sku: `${variant.sku}-copy`,
+                    sku: skus[i],
                     stockOnHand: 1,
                     featuredAssetId: variant.featuredAsset?.id,
                     taxCategoryId: variant.taxCategory?.id,

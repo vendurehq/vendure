@@ -256,7 +256,7 @@ export class ProductService {
             Permission.CreateCatalog,
             Permission.CreateProduct,
         ]);
-        await this.slugValidator.validateSlugs(ctx, input, ProductTranslation);
+        await this.slugValidator.validateSlugs(ctx, input, ProductTranslation, owner);
         const product = await this.translatableSaver.create({
             ctx,
             input: productInput,

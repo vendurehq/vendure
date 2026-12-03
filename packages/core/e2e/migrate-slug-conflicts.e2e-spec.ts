@@ -1,6 +1,6 @@
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
-import { ProductTranslation, TransactionalConnection } from '@vendure/core';
+import { ProductTranslation, Store, StoreGlobalCatalog, TransactionalConnection } from '@vendure/core';
 import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -190,6 +190,34 @@ describe('findSlugConflicts()', () => {
                 input: { channelId: channelIds['mig-b'], productIds: [another.id] },
             }),
         ).rejects.toThrow(/dup/);
+    });
+
+    // A Store with globalCatalog ALL holds every global entity, also without a row
+    it('reports a clash between an owned entity and a global one which an ALL Store lists', async () => {
+        const ds = connection();
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        await adminClient.query(createProduct, { input: { translations: translations('listed-in-all') } });
+        adminClient.setChannelToken(C_TOKEN);
+        const { createProduct: inC } = await adminClient.query(createProduct, {
+            input: { translations: translations('listed-in-all-tmp') },
+        });
+        await setSlug(inC.id, 'listed-in-all');
+        const find = async () => {
+            const queryRunner = ds.createQueryRunner();
+            try {
+                const conflicts = await findSlugConflicts(queryRunner);
+                return conflicts.filter(c => c.slug === 'listed-in-all').map(c => c.channelCode);
+            } finally {
+                await queryRunner.release();
+            }
+        };
+        const setGlobalCatalog = (globalCatalog: StoreGlobalCatalog) =>
+            ds.getRepository(Store).update(raw(channelIds['mig-c']), { globalCatalog });
+
+        expect(await find()).toEqual([]);
+        await setGlobalCatalog(StoreGlobalCatalog.ALL);
+        expect(await find()).toEqual(['mig-c']);
+        await setGlobalCatalog(StoreGlobalCatalog.SELECTED);
     });
 
     // On a database being migrated, the assignments are still in the v3 tables

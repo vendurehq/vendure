@@ -26,9 +26,13 @@ export interface SlugGenerateParams {
  * @description
  * The scope within which a slug must be unique (per language).
  *
- * - `'channel'`: unique in each channel the entity belongs to. The default channel holds every
- *   entity, so it only counts for entities that belong to no other channel.
+ * - `'channel'`: unique in each Store (Channel) the entity is in. That includes the global entities
+ *   which a Store with `globalCatalog: ALL` lists without a row. The default channel holds every
+ *   entity, so it only counts for entities that are in no other Store.
  * - `'global'`: unique across all channels.
+ *
+ * A taken slug gets a suffix. With `'channel'`, a global entity whose slug is taken in a Store by
+ * that Store's own (or a Seller's) entity is rejected instead, with an error which names the Store.
  *
  * The scope is checked when a slug is saved and when an entity is assigned to a channel. It is
  * not checked when an entity is removed from a channel or a channel is deleted. So with

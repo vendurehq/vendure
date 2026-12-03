@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { ID, Type } from '@vendure/common/lib/shared-types';
 import { EntityMetadata, ObjectLiteral, Repository } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
@@ -29,6 +30,12 @@ export interface GenerateSlugFromInputParams {
      * Optional ID of the entity being updated
      */
     entityId?: string | number;
+}
+
+interface StoreScope {
+    translationEntity: Type<any>;
+    relation: string;
+    storeIds: ID[];
 }
 
 /**
@@ -80,13 +87,17 @@ export class EntitySlugService {
         } = this.findEntityWithField(entityName, fieldName);
 
         // Translated slugs of channel-aware entities (Product, Collection) are unique per
-        // channel, so the suggestion must use the same scope as the SlugValidator.
-        let channelScope: { relation: string; channelIds: Array<string | number> } | undefined;
+        // Store, so the suggestion must use the same scope as the SlugValidator.
+        let storeScope: StoreScope | undefined;
         // The SlugValidator scopes through the `base` relation, which every core translation uses.
         if (isTranslationEntity && ownerIsChannelAware && ownerRelationPropertyName === 'base') {
             const scope = await this.slugValidator.getScope(ctx, entityMetadata.target as any, entityId);
             if (scope !== 'global') {
-                channelScope = { relation: ownerRelationPropertyName, channelIds: scope };
+                storeScope = {
+                    translationEntity: entityMetadata.target as any,
+                    relation: ownerRelationPropertyName,
+                    storeIds: scope,
+                };
             }
         }
 
@@ -108,7 +119,7 @@ export class EntitySlugService {
                 resolvedColumnName,
                 slug,
                 exclusionConfig,
-                channelScope,
+                storeScope,
             )
         ) {
             slug = `${baseSlug}-${counter}`;
@@ -207,24 +218,16 @@ export class EntitySlugService {
     }
 
     private async fieldValueExists(
-        _ctx: RequestContext,
+        ctx: RequestContext,
         repository: Repository<ObjectLiteral>,
         resolvedColumnName: string,
         value: string,
         exclusionConfig?: { columnName: string; value: string | number },
-        channelScope?: { relation: string; channelIds: Array<string | number> },
+        storeScope?: StoreScope,
     ): Promise<boolean> {
         const qb = repository
             .createQueryBuilder('entity')
             .where(`entity.${resolvedColumnName} = :value`, { value });
-
-        if (channelScope) {
-            qb.innerJoin(`entity.${channelScope.relation}`, '_owner')
-                .innerJoin('_owner.channels', '_channel')
-                .andWhere('_channel.id IN (:...scopeChannelIds)', {
-                    scopeChannelIds: channelScope.channelIds,
-                });
-        }
 
         if (exclusionConfig) {
             qb.andWhere(`entity.${exclusionConfig.columnName} != :excludeValue`, {
@@ -232,7 +235,22 @@ export class EntitySlugService {
             });
         }
 
-        const count = await qb.getCount();
-        return count > 0;
+        if (!storeScope) {
+            return (await qb.getCount()) > 0;
+        }
+        const matches: Array<{ id: ID }> = await qb
+            .innerJoin(`entity.${storeScope.relation}`, '_owner')
+            .select('_owner.id', 'id')
+            .getRawMany();
+        if (!matches.length) {
+            return false;
+        }
+        const storeIds = await this.slugValidator.getStoreIdsOfEntities(
+            ctx,
+            storeScope.translationEntity,
+            matches.map(m => m.id),
+            storeScope.storeIds,
+        );
+        return [...storeIds.values()].some(ids => ids.length);
     }
 }

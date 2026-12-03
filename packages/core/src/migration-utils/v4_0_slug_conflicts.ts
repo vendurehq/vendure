@@ -30,7 +30,8 @@ export interface SlugConflict {
 /**
  * @description
  * Lists the slugs that break the v4 rule that a Product or Collection slug is unique per
- * language in each channel the entity belongs to. This helper only reads: v4 does not change
+ * language in each Store the entity is in, including the global entities a Store with
+ * `globalCatalog: ALL` lists. This helper only reads: v4 does not change
  * the schema for this rule, and no data has to change for the server to start.
  *
  * Before v4 the slug check only looked at the active channel, and assigning to a channel
@@ -66,7 +67,10 @@ export async function findSlugConflicts(queryRunner: QueryRunner): Promise<SlugC
     // One after the other: a QueryRunner holds a single connection.
     for (const table of tables) {
         const assignments = await findCatalogAssignmentTable(queryRunner, table.base);
-        const rows = await readSlugRows(queryRunner, table, assignments);
+        const rows = [
+            ...(await readSlugRows(queryRunner, table, assignments)),
+            ...(await readImplicitSlugRows(queryRunner, table)),
+        ];
         conflicts.push(...findConflictsInRows(table.entity, rows, defaultChannelId));
     }
     return conflicts;
@@ -108,6 +112,38 @@ function readSlugRows(
          INNER JOIN ${tbl(base)} b ON b.${esc('id')} = t.${esc('baseId')}
          INNER JOIN ${escTable(queryRunner, assignments.table)} j ON j.${esc(`${base}Id`)} = b.${esc('id')}
          INNER JOIN ${tbl('channel')} c ON c.${esc('id')} = j.${scopeId}
+         WHERE t.${esc('slug')} IS NOT NULL ${notDeleted}`,
+    );
+}
+
+/**
+ * The rows for the Stores which hold an entity without an assignment row: its owner Store, and
+ * every Store with `globalCatalog: ALL` if the entity is global. Empty on a database which does
+ * not have these columns yet.
+ */
+async function readImplicitSlugRows(
+    queryRunner: QueryRunner,
+    { base, softDelete }: SlugTable,
+): Promise<SlugRow[]> {
+    if (
+        !(await queryRunner.hasColumn(qualifiedTableName(queryRunner, 'store'), 'globalCatalog')) ||
+        !(await queryRunner.hasColumn(qualifiedTableName(queryRunner, base), 'ownerStoreId'))
+    ) {
+        return [];
+    }
+    const esc = (name: string) => getDataSource(queryRunner).driver.escape(name);
+    const tbl = (name: string) => escTable(queryRunner, qualifiedTableName(queryRunner, name));
+    const notDeleted = softDelete ? `AND b.${esc('deletedAt')} IS NULL` : '';
+    return queryRunner.query(
+        `SELECT b.${esc('id')} AS ${esc('id')}, c.${esc('id')} AS ${esc('channelId')},
+                c.${esc('code')} AS ${esc('channelCode')},
+                t.${esc('languageCode')} AS ${esc('languageCode')}, t.${esc('slug')} AS ${esc('slug')}
+         FROM ${tbl(`${base}_translation`)} t
+         INNER JOIN ${tbl(base)} b ON b.${esc('id')} = t.${esc('baseId')}
+         INNER JOIN ${tbl('store')} s ON s.${esc('id')} = b.${esc('ownerStoreId')}
+             OR (b.${esc('ownerStoreId')} IS NULL AND b.${esc('ownerSellerId')} IS NULL
+                 AND s.${esc('globalCatalog')} = 'ALL')
+         INNER JOIN ${tbl('channel')} c ON c.${esc('id')} = s.${esc('id')}
          WHERE t.${esc('slug')} IS NOT NULL ${notDeleted}`,
     );
 }

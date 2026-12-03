@@ -239,6 +239,12 @@ A Store's `globalCatalog` setting decides which global Products and Collections 
 - **Code which joins `product_store` or `collection_store` itself**, such as raw SQL or a query builder in a plugin, misses the Products and Collections that an `ALL` Store has without a row. Use `ChannelAssignmentService.storeCatalogCondition()` or `getIdsListedInStore()` instead. `TransactionalConnection.findOneInChannel()`, `findInChannel()` and `findByIdsInChannel()`, and lists built by the `ListQueryBuilder` with a `channelId`, already apply it.
 - **The `enabledInChannelFilter()` filter** reads the row, so it leaves out a Product that is listed without one. The Shop API `products` query no longer uses it.
 
+## Slugs and SKUs
+
+A Product or Collection slug is unique per language in each Store, including the global products and collections the Store lists. A taken slug gets a suffix. One case is an error instead: creating or renaming a global product or collection with a slug which a Store already uses for its own, in a Store that lists both. The error names the Store. A lookup by slug in a global context returns the global entity before a Store's. `findSlugConflicts()` lists the duplicates which existing data holds.
+
+A ProductVariant SKU is now unique per owner: among global products, and among the products of each Store and each Seller. Creating a variant with a taken SKU, or changing a SKU to a taken one, is an error. Duplicates which exist already are not touched, and can be saved with their SKU unchanged. The product duplicator numbers a copied SKU which is taken (`ABC-copy-2`). Setting a Store's `globalCatalog` to `ALL` does not check slugs, so run `findSlugConflicts()` after it.
+
 ## Changed defaults
 
 Some defaults which were kept for compatibility during v3 have changed. Set the old value to keep the v3 behaviour.

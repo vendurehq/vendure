@@ -70,6 +70,7 @@ import { TranslatorService } from '../helpers/translator/translator.service';
 import { getFacetValuesHiddenFromContext, isReadableOwned } from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
 import { samplesEach } from '../helpers/utils/samples-each';
+import { isSkuTaken } from '../helpers/utils/sku';
 
 import { AssetService } from './asset.service';
 import { BuyerIdentityService } from './buyer-identity.service';
@@ -570,6 +571,7 @@ export class ProductVariantService {
         );
         await this.validateVariantOptionIds(ctx, input.productId, input.optionIds);
         await this.assertOptionCombinationIsUnused(ctx, input.productId, input.optionIds);
+        await this.assertSkuIsUnused(ctx, input.productId, input.sku);
         if (input.price == null) {
             input.price = 0;
         }
@@ -724,6 +726,10 @@ export class ProductVariantService {
         }
         if (input.optionIds) {
             await this.validateVariantOptionIds(ctx, existingVariant.productId, input.optionIds);
+        }
+        // An unchanged SKU is not checked, so that duplicates from before v4 can still be edited
+        if (input.sku != null && input.sku !== existingVariant.sku) {
+            await this.assertSkuIsUnused(ctx, existingVariant.productId, input.sku, existingVariant.id);
         }
         const inputWithoutPriceAndStockLevels = {
             ...input,
@@ -1534,6 +1540,17 @@ export class ProductVariantService {
         for (const productId of productIds) {
             const product = await this.getProductOwner(ctx, productId);
             await this.ownerAccessChecker.assertCanEdit(ctx, product, permissions);
+        }
+    }
+
+    /**
+     * A SKU is unique per owner: among the variants of global Products, and among those of each
+     * Store's and each Seller's Products.
+     */
+    private async assertSkuIsUnused(ctx: RequestContext, productId: ID, sku: string, variantId?: ID) {
+        const owner = await this.getProductOwner(ctx, productId);
+        if (await isSkuTaken(this.connection, ctx, owner, sku, variantId)) {
+            throw new UserInputError('error.sku-already-in-use', { sku });
         }
     }
 
