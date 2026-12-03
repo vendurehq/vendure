@@ -43,7 +43,7 @@ import { Country } from '../../entity/region/country.entity';
 import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { Seller } from '../../entity/seller/seller.entity';
 import { Session } from '../../entity/session/session.entity';
-import { Store } from '../../entity/store/store.entity';
+import { Store, StoreGlobalCatalog } from '../../entity/store/store.entity';
 import { Zone } from '../../entity/zone/zone.entity';
 import { EventBus } from '../../event-bus';
 import { ChangeChannelEvent } from '../../event-bus/events/change-channel-event';
@@ -55,6 +55,7 @@ import {
 import { ChannelTaxCountryEvent } from '../../event-bus/events/channel-tax-country-event';
 import { StoreAssignmentEvent } from '../../event-bus/events/store-assignment-event';
 import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
+import { getStoresListingWithoutRow } from '../helpers/channel-assignment/store-catalog-membership';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { IdentityScopeService } from '../helpers/identity-scope/identity-scope.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
@@ -149,6 +150,7 @@ export class ChannelService {
     ): Promise<T> {
         const defaultChannel = await this.getDefaultChannel(ctx);
         const channelIds = unique([ctx.channelId, defaultChannel.id]);
+        // TODO(v4-channels P1-2): an ALL Store lists a global Product or Collection without a row; kept for per-Store custom fields and enabledInChannel.
         entity.channels = channelIds.map(id => ({ id })) as any;
         // TODO(v4-channels P11-2): ChangeChannelEvent goes with Channel. The entity is unsaved, so no StoreAssignmentEvent.
         await this.eventBus.publish(new ChangeChannelEvent(ctx, entity, [ctx.channelId], 'assigned'));
@@ -246,6 +248,16 @@ export class ChannelService {
         const newChannelIds = channelIds.filter(
             id => !assignedChannels.some(ec => idsAreEqual(ec.channelId, id)),
         );
+        // In a Store which lists the entity without a row, removing it wrote a row with
+        // `enabled: false` (see removeFromChannels). Assigning it again lists it again.
+        const relistedStoreIds = (
+            await this.getStoresListingWithoutRow(ctx, entityType, entityId, channelIds)
+        ).filter(id => !newChannelIds.some(newId => idsAreEqual(newId, id)));
+        if (relistedStoreIds.length) {
+            await this.channelAssignmentService.update(ctx, entityType, [entityId], relistedStoreIds, {
+                enabled: true,
+            });
+        }
 
         if (!newChannelIds.length) {
             if (hasAssignmentData) {
@@ -296,6 +308,21 @@ export class ChannelService {
         return entity;
     }
 
+    // TODO(v4-channels P11-2): the Channel ids are also the ids of their Stores while Channel exists.
+    private getStoresListingWithoutRow(
+        ctx: RequestContext,
+        entityType: Type<any>,
+        entityId: ID,
+        channelIds: ID[],
+    ) {
+        return getStoresListingWithoutRow(
+            this.connection.getRepository(ctx, entityType).manager,
+            entityType,
+            entityId,
+            channelIds,
+        );
+    }
+
     private async getAssignmentSourceChannelId(ctx: RequestContext, assignedChannelIds: ID[]) {
         if (!assignedChannelIds.length) {
             return;
@@ -332,13 +359,40 @@ export class ChannelService {
             return;
         }
         const assignedChannels = await this.getAssignedEntityChannels(ctx, entityType, entityId);
+        // A Product or Collection is still in a Store which lists it without a row, such as a
+        // Store with `globalCatalog: ALL`, so removing it there writes a row with `enabled: false`,
+        // which takes it off sale, instead of deleting its row.
+        const exceptionStoreIds = await this.getStoresListingWithoutRow(
+            ctx,
+            entityType,
+            entityId,
+            channelIds,
+        );
+        if (exceptionStoreIds.length) {
+            const withoutRow = exceptionStoreIds.filter(
+                id => !assignedChannels.some(ec => idsAreEqual(ec.channelId, id)),
+            );
+            if (withoutRow.length) {
+                await this.connection
+                    .getRepository(ctx, entityType)
+                    .createQueryBuilder()
+                    .relation('channels')
+                    .of(entity.id)
+                    .add(withoutRow);
+            }
+            await this.channelAssignmentService.update(ctx, entityType, [entityId], exceptionStoreIds, {
+                enabled: false,
+            });
+        }
 
-        const existingChannelIds = channelIds.filter(id =>
-            assignedChannels.some(ec => idsAreEqual(ec.channelId, id)),
+        const existingChannelIds = channelIds.filter(
+            id =>
+                assignedChannels.some(ec => idsAreEqual(ec.channelId, id)) &&
+                !exceptionStoreIds.some(storeId => idsAreEqual(storeId, id)),
         );
 
         if (!existingChannelIds.length) {
-            return;
+            return exceptionStoreIds.length ? entity : undefined;
         }
         await this.connection
             .getRepository(ctx, entityType)
@@ -1067,8 +1121,10 @@ export class ChannelService {
         });
 
         let writeMirror = false;
+        let createdDefaultChannel = false;
         if (!defaultChannel) {
             writeMirror = true;
+            createdDefaultChannel = true;
             defaultChannel = new Channel({
                 code: DEFAULT_CHANNEL_CODE,
                 defaultLanguageCode: this.configService.defaultLanguageCode,
@@ -1100,6 +1156,17 @@ export class ChannelService {
                 select: { id: true },
             });
             await writeStoreMirror(manager, [id]);
+            if (createdDefaultChannel) {
+                // The first Store of a new install sells the whole global catalog. Stores mirrored
+                // from other Channels, or from the default Channel of an existing database, start
+                // with SELECTED.
+                await manager
+                    .createQueryBuilder()
+                    .update(Store)
+                    .set({ globalCatalog: StoreGlobalCatalog.ALL })
+                    .where('id = :id', { id })
+                    .execute();
+            }
         }
     }
 

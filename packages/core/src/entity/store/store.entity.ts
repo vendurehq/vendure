@@ -12,9 +12,14 @@ import { SalesChannel } from '../sales-channel/sales-channel.entity';
 
 /**
  * @description
- * Which globally owned products and collections a {@link Store} sells: `ALL` or `SELECTED`.
+ * Which globally owned products and collections a {@link Store} sells.
  *
- * Reserved: not read yet. Phase 1 uses it.
+ * - `SELECTED`: those with a `ProductStore` or `CollectionStore` row in the Store.
+ * - `ALL`: every one, also without a row. A row with `enabled: false` takes a product off sale, or
+ *   hides a collection, in the Store. Removing a global product or collection from an `ALL` Store
+ *   writes such a row: it stays in the Store, off sale.
+ *
+ * Either way, a Store sells the products and collections it owns, with or without a row.
  *
  * @docsCategory entities
  * @since 4.0.0
@@ -68,10 +73,11 @@ export class Store extends VendureEntity implements HasCustomFields {
     /**
      * @description
      * Which globally owned products and collections the Store sells. See {@link StoreGlobalCatalog}.
+     * The first Store of a new install has `ALL`. Other Stores start with `SELECTED`.
      *
-     * Reserved: not read yet. Phase 1 uses it.
+     * @default SELECTED
      */
-    @Column('varchar', { default: StoreGlobalCatalog.ALL })
+    @Column('varchar', { default: StoreGlobalCatalog.SELECTED })
     globalCatalog: StoreGlobalCatalog;
 
     /**

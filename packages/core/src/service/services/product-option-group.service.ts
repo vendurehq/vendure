@@ -30,6 +30,7 @@ import { ProductVariant } from '../../entity/product-variant/product-variant.ent
 import { Product } from '../../entity/product/product.entity';
 import { EventBus } from '../../event-bus';
 import { ProductOptionGroupEvent } from '../../event-bus/events/product-option-group-event';
+import { storeCatalogCondition } from '../helpers/channel-assignment/store-catalog-membership';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
@@ -168,18 +169,15 @@ export class ProductOptionGroupService {
      * that use the given ProductOptionGroup.
      */
     getProductCount(ctx: RequestContext, optionGroupId: ID): Promise<number> {
-        // TODO(v4-channels P1-2): the Products of the Store come from its ProductStore rows and its globalCatalog setting.
-        return this.connection
+        const qb = this.connection
             .getRepository(ctx, Product)
             .createQueryBuilder('product')
             .innerJoin('product.optionGroups', 'optionGroup', 'optionGroup.id = :optionGroupId', {
                 optionGroupId,
             })
-            .innerJoin('product.channels', 'channel', 'channel.id = :channelId', {
-                channelId: ctx.storeId,
-            })
-            .where('product.deletedAt IS NULL')
-            .getCount();
+            .where('product.deletedAt IS NULL');
+        const inStore = storeCatalogCondition(qb, Product, 'product', ctx.storeId, 'member');
+        return qb.andWhere(inStore ?? '1 = 0').getCount();
     }
 
     async create(

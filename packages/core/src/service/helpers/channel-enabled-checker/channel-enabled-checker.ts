@@ -10,6 +10,7 @@ import {
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
 import { ChannelAssignmentService } from '../channel-assignment/channel-assignment.service';
+import { getStoreCatalogAssignment } from '../channel-assignment/store-catalog-membership';
 
 /**
  * @description
@@ -69,6 +70,7 @@ export interface EnabledInChannelFilter {
  * @docsPage ChannelEnabledChecker
  * @since 4.0.0
  */
+// TODO(v4-channels P1-2): leaves out a Product listed in a Store without a row; the Shop API products query uses the listed condition of ProductService.findAll instead.
 export function enabledInChannelFilter(): EnabledInChannelFilter {
     return { enabled: { eq: true }, enabledInChannel: { eq: true } };
 }
@@ -125,7 +127,18 @@ export class ChannelEnabledChecker {
         const assignment = await this.channelAssignmentService.getAssignment<
             ProductStore | ProductVariantChannel
         >(ctx, entityType, entity);
-        return isEnabledInChannel(entity.enabled, assignment?.enabled);
+        if (assignment || !getStoreCatalogAssignment(entityType)) {
+            return isEnabledInChannel(entity.enabled, assignment?.enabled);
+        }
+        // A Product can be listed in a Store without a row there: see storeCatalogCondition.
+        // TODO(v4-channels P11-2): ctx.channelId is also the id of its Store while Channel exists.
+        const listed = await this.channelAssignmentService.getIdsListedInStore(
+            ctx,
+            entityType,
+            [entity.id],
+            ctx.channelId,
+        );
+        return listed.has(String(entity.id));
     }
 
     /**
@@ -141,6 +154,19 @@ export class ChannelEnabledChecker {
         entityType: ChannelEnabledEntityType,
         alias: string = qb.alias,
     ): void {
+        // TODO(v4-channels P11-2): ctx.channelId is also the id of its Store while Channel exists.
+        const listedInStore = this.channelAssignmentService.storeCatalogCondition(
+            qb,
+            entityType,
+            alias,
+            ctx.channelId,
+            'listed',
+        );
+        if (listedInStore) {
+            const param = `${alias}__enabledInStore`;
+            qb.andWhere(`(${alias}.enabled = :${param} AND ${listedInStore})`, { [param]: true });
+            return;
+        }
         const { target, entityIdProperty, scopeIdProperty } =
             this.channelAssignmentService.getMetadataOrThrow(entityType);
         const rowAlias = `${alias}__enabledInChannel`;

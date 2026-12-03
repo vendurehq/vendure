@@ -1,6 +1,6 @@
 import { Injectable, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
 import { ID, Type } from '@vendure/common/lib/shared-types';
-import { EntityMetadata, In } from 'typeorm';
+import { EntityMetadata, In, SelectQueryBuilder } from 'typeorm';
 import type {
     ChannelAssignment,
     StoreAssignment,
@@ -27,6 +27,8 @@ import {
     unregisterChannelCustomFieldsStore,
 } from '../../../entity/channel-assignment/channel-custom-fields';
 import { Store } from '../../../entity/store/store.entity';
+
+import { StoreCatalogCondition, storeCatalogCondition } from './store-catalog-membership';
 
 /**
  * Describes how a ChannelAware entity's channel assignment rows are stored.
@@ -190,8 +192,11 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
 
     /**
      * @description
-     * Returns the ids of the given entities which the Store lists: those with an assignment row in
-     * the Store. ProductStoreEvent and CollectionStoreEvent report it before and after a change.
+     * Returns the ids of the given entities which the Store lists. A Product or Collection is listed
+     * when it is a member of the Store and its row there, if it has one, is enabled: see
+     * {@link ChannelAssignmentService.storeCatalogCondition}. Any other entity is listed when it has
+     * a row in the Store. ProductStoreEvent and CollectionStoreEvent report it before and after a
+     * change.
      *
      * @since 4.0.0
      */
@@ -201,7 +206,43 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         entityIds: ID[],
         storeId: ID,
     ): Promise<Set<string>> {
-        return new Set((await this.getAssignments(ctx, entityType, entityIds, storeId)).keys());
+        if (!entityIds.length) {
+            return new Set();
+        }
+        const qb = this.connection
+            .getRepository(ctx, entityType)
+            .createQueryBuilder('entity')
+            .select('entity.id', 'id')
+            .where('entity.id IN (:...ids)', { ids: entityIds });
+        const listed = storeCatalogCondition(qb, entityType, 'entity', storeId, 'listed');
+        if (!listed) {
+            return new Set((await this.getAssignments(ctx, entityType, entityIds, storeId)).keys());
+        }
+        const rows: Array<{ id: ID }> = await qb.andWhere(listed).getRawMany();
+        return new Set(rows.map(row => String(row.id)));
+    }
+
+    /**
+     * @description
+     * Adds the parameters of an SQL condition to the query, and returns the condition: that the
+     * Product or Collection at `alias` is a member of the Store (`'member'`), or is listed in it
+     * (`'listed'`). Returns undefined for any other entity.
+     *
+     * - A member has a row in the Store, or is owned by the Store, or is global (has no owner) and
+     *   the Store's `globalCatalog` is `ALL`. The Admin API lists and finds the members of a Store.
+     * - A member is listed unless its row in the Store has `enabled: false`, which takes it off sale.
+     *   The Shop API also requires the entity's own `enabled` flag, where it has one.
+     *
+     * @since 4.0.0
+     */
+    storeCatalogCondition(
+        qb: SelectQueryBuilder<any>,
+        entityType: AnyEntity,
+        alias: string,
+        storeId: ID,
+        condition: StoreCatalogCondition,
+    ): string | undefined {
+        return storeCatalogCondition(qb, entityType, alias, storeId, condition);
     }
 
     /**

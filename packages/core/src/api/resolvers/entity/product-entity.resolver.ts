@@ -162,12 +162,23 @@ export class ProductAdminEntityResolver {
             Product,
             product,
         );
-        return assignment?.enabled ?? false;
+        if (assignment) {
+            return assignment.enabled;
+        }
+        // A Product can be listed in a Store without a row there: see storeCatalogCondition.
+        // TODO(v4-channels P11-2): ctx.channelId is also the id of its Store while Channel exists.
+        const listed = await this.channelAssignmentService.getIdsListedInStore(
+            ctx,
+            Product,
+            [product.id],
+            ctx.channelId,
+        );
+        return listed.has(String(product.id));
     }
 
     @ResolveField()
     async channels(@Ctx() ctx: RequestContext, @Parent() product: Product): Promise<Channel[]> {
-        const channels = product.channels || (await this.productService.getProductChannels(ctx, product.id));
+        const channels = await this.productService.getProductChannels(ctx, product.id, product);
         // TODO(v4-channels P11-2): the product's assignments point at Stores; Product.channels lists the Channels of those Stores until Channel is removed.
         return channels.filter(channel => (ctx.isGlobal ? true : idsAreEqual(channel.id, ctx.channelId)));
     }

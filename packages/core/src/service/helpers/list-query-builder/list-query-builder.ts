@@ -34,6 +34,7 @@ import {
     ChannelAssignmentService,
     LOADED_CHANNEL_ASSIGNMENT_PROPERTY,
 } from '../channel-assignment/channel-assignment.service';
+import { storeCatalogCondition } from '../channel-assignment/store-catalog-membership';
 import { getStoreScope, restrictToStore } from '../utils/store-scope';
 import { joinTreeRelationsDynamically } from '../utils/tree-relations-qb-joiner';
 
@@ -437,6 +438,7 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         if (extendedOptions.channelId) {
             this.joinChannel(
                 qb,
+                entity,
                 extendedOptions.channelId,
                 channelAssignmentJoin,
                 sortParams,
@@ -851,6 +853,7 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
      */
     private joinChannel(
         qb: SelectQueryBuilder<any>,
+        entity: Type<any>,
         channelId: ID,
         channelAssignmentJoin: ChannelAssignmentJoin | undefined,
         sortParams: Record<string, unknown>,
@@ -866,6 +869,27 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         const condition =
             `${CHANNEL_ASSIGNMENT_ALIAS}.${ownerColumn} = ${qb.alias}.id ` +
             `AND ${CHANNEL_ASSIGNMENT_ALIAS}.${scopeColumn} = :channelId`;
+        // A Product or Collection can be in a Store without a row there (see storeCatalogCondition),
+        // so its row is left-joined, and the list is restricted to the Store's members.
+        // TODO(v4-channels P1-2): a filter on a row column (e.g. enabledInChannel) leaves out the members without a row.
+        const storeCondition = storeCatalogCondition(qb, entity, qb.alias, channelId, 'member');
+        if (storeCondition) {
+            qb.andWhere(storeCondition);
+            if (loadChannelAssignment) {
+                qb.leftJoinAndMapOne(
+                    `${qb.alias}.${LOADED_CHANNEL_ASSIGNMENT_PROPERTY}`,
+                    target,
+                    CHANNEL_ASSIGNMENT_ALIAS,
+                    condition,
+                    { channelId },
+                );
+            } else if (Array.from(columns.keys()).some(property => sortParams[property])) {
+                qb.leftJoinAndSelect(target, CHANNEL_ASSIGNMENT_ALIAS, condition, { channelId });
+            } else {
+                qb.leftJoin(target, CHANNEL_ASSIGNMENT_ALIAS, condition, { channelId });
+            }
+            return;
+        }
         if (loadChannelAssignment) {
             qb.innerJoinAndMapOne(
                 `${qb.alias}.${LOADED_CHANNEL_ASSIGNMENT_PROPERTY}`,

@@ -271,6 +271,18 @@ export class CollectionService implements OnModuleInit {
                 isRoot: true,
             });
         }
+        if (ctx.apiType === 'shop') {
+            // The Shop API leaves out a Collection which is hidden in the Store by a row with
+            // `enabled: false`. The Admin API lists it, as a member of the Store.
+            const listed = this.channelAssignmentService.storeCatalogCondition(
+                qb,
+                Collection,
+                qb.alias,
+                ctx.storeId,
+                'listed',
+            );
+            qb.andWhere(listed ?? '1 = 0');
+        }
 
         return qb.getManyAndCount().then(async ([collections, totalItems]) => {
             const items = collections.map(collection =>
@@ -300,6 +312,17 @@ export class CollectionService implements OnModuleInit {
         );
         if (!collection) {
             return;
+        }
+        if (ctx.apiType === 'shop') {
+            const listed = await this.channelAssignmentService.getIdsListedInStore(
+                ctx,
+                Collection,
+                [collection.id],
+                ctx.storeId,
+            );
+            if (!listed.has(String(collection.id))) {
+                return;
+            }
         }
         return this.translator.translate(collection, ctx, ['parent']);
     }
@@ -1233,12 +1256,7 @@ export class CollectionService implements OnModuleInit {
     ): Promise<Collection | undefined> {
         if (parentId) {
             return this.connection
-                .getRepository(ctx, Collection)
-                .createQueryBuilder('collection')
-                .leftJoin('collection.channels', 'channel')
-                .where('collection.id = :id', { id: parentId })
-                .andWhere('channel.id = :channelId', { channelId: ctx.storeId })
-                .getOne()
+                .findOneInChannel(ctx, Collection, parentId, ctx.storeId)
                 .then(result => result ?? undefined);
         } else {
             return this.getRootCollection(ctx);

@@ -12,6 +12,7 @@ import { DuplicateEntityError } from '../../../common/error/generated-graphql-ad
 import { ConfigService } from '../../../config/config.service';
 import { Logger } from '../../../config/logger/vendure-logger';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
+import { storeCatalogCondition } from '../channel-assignment/store-catalog-membership';
 import { ConfigArgService } from '../config-arg/config-arg.service';
 import { isChannelAwareMetadata } from '../utils/is-channel-aware-metadata';
 import { getReadStoreId, getStoreScope } from '../utils/store-scope';
@@ -117,13 +118,23 @@ export class EntityDuplicatorService {
         }
         // Any other ChannelAware entity, including Product and Collection, whose rows are keyed by
         // Store: each Store has the id of its Channel
-        const existsInChannel = await this.connection
+        const qb = this.connection
             .getRepository(ctx, metadata.target)
             .createQueryBuilder('entity')
-            .leftJoin('entity.channels', 'channel')
-            .where('entity.id = :id', { id })
-            .andWhere('channel.id = :channelId', { channelId: ctx.channelId })
-            .getExists();
+            .where('entity.id = :id', { id });
+        // A Product or Collection can be in a Store without a row there: see storeCatalogCondition.
+        const inStore =
+            typeof metadata.target === 'function'
+                ? storeCatalogCondition(qb, metadata.target as Type<any>, 'entity', ctx.channelId, 'member')
+                : undefined;
+        if (inStore) {
+            qb.andWhere(inStore);
+        } else {
+            qb.leftJoin('entity.channels', 'channel').andWhere('channel.id = :channelId', {
+                channelId: ctx.channelId,
+            });
+        }
+        const existsInChannel = await qb.getExists();
         if (!existsInChannel) {
             throw new EntityNotFoundError(entityName, id);
         }
