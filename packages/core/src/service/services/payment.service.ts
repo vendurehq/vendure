@@ -326,7 +326,7 @@ export class PaymentService {
                     amount,
                     order,
                     transactionId: input.transactionId,
-                    metadata: input.metadata,
+                    metadata: input.metadata ?? {},
                     method: input.method,
                     state: initialState,
                 }),

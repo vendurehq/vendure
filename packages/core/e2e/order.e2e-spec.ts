@@ -2760,6 +2760,31 @@ describe('Orders resolver', () => {
             expect(addItemsToOrder.errorResults[0].message).toBe('ORDER_LIMIT_ERROR');
         });
     });
+    describe('manual payment metadata', () => {
+        it.each([
+            { name: 'omitted', fields: {}, expected: {} },
+            { name: 'null', fields: { metadata: null }, expected: {} },
+            {
+                name: 'provided',
+                fields: { metadata: { reference: 'receipt-123' } },
+                expected: { reference: 'receipt-123' },
+            },
+        ])('persists $name metadata', async ({ name, fields, expected }) => {
+            await shopClient.asAnonymousUser();
+            await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
+            await shopClient.query(setCustomerDocument, {
+                input: { firstName: 'Test', lastName: 'Buyer', emailAddress: `manual-${name}@example.com` },
+            });
+            const orderId = String(await proceedToArrangingPayment(shopClient));
+            const { addManualPaymentToOrder } = await adminClient.query(addManualPaymentDocument, {
+                input: { orderId, method: 'manual', ...fields },
+            });
+            expect(addManualPaymentToOrder).toMatchObject({ payments: [{ state: 'Settled' }] });
+
+            const { order } = await adminClient.query(getOrderWithPaymentsDocument, { id: orderId });
+            expect(order?.payments?.map(payment => payment.metadata)).toEqual([expected]);
+        });
+    });
 });
 
 async function createTestOrder(
