@@ -272,3 +272,118 @@ export function formatSlugConflicts(conflicts: SlugConflict[]): string {
     );
     return [`${conflicts.length} slug conflict(s) found:`, ...lines].join('\n');
 }
+
+/**
+ * @description
+ * One SKU that more than one ProductVariant uses among the variants of Products with the same
+ * owner, where v4 requires it to be unique.
+ *
+ * @since 4.0.0
+ * @docsCategory migration
+ */
+export interface SkuConflict {
+    /** True if the Products are global ones. */
+    isGlobal: boolean;
+    /** The id of the Store which owns the Products, or null. */
+    ownerStoreId: string | null;
+    /** The code of the Store which owns the Products, or null. */
+    ownerStoreCode: string | null;
+    /** The id of the Seller which owns the Products, or null. */
+    ownerSellerId: string | null;
+    sku: string;
+    variantIds: string[];
+}
+
+/**
+ * @description
+ * Lists the SKUs that break the v4 rule that a ProductVariant's SKU is unique per owner: among the
+ * variants of global Products, and among those of each Store's and each Seller's Products. Deleted
+ * variants and Products, and empty SKUs, are ignored. SKUs are compared as the database compares
+ * them, which on MySQL and MariaDB usually ignores case, as the check in v4 does.
+ *
+ * Before v4 SKUs did not have to be unique, so an existing database can hold such duplicates.
+ * They keep their SKU, and can be edited as long as the SKU is not changed, but no other variant
+ * of the same owner can take it. Call it after {@link migrateStoreCatalog}, which sets the owners:
+ *
+ * ```ts
+ * const conflicts = await findSkuConflicts(queryRunner);
+ * console.log(formatSkuConflicts(conflicts));
+ * ```
+ *
+ * This helper only reads.
+ *
+ * @since 4.0.0
+ * @docsCategory migration
+ */
+export async function findSkuConflicts(queryRunner: QueryRunner): Promise<SkuConflict[]> {
+    const esc = (name: string) => getDataSource(queryRunner).driver.escape(name);
+    const tbl = (name: string) => escTable(queryRunner, qualifiedTableName(queryRunner, name));
+    const owner = (await queryRunner.hasColumn(qualifiedTableName(queryRunner, 'product'), 'ownerStoreId'))
+        ? { store: `p.${esc('ownerStoreId')}`, seller: `p.${esc('ownerSellerId')}` }
+        : { store: 'NULL', seller: 'NULL' };
+    const variants = `FROM ${tbl('product_variant')} v
+         INNER JOIN ${tbl('product')} p ON p.${esc('id')} = v.${esc('productId')}
+         WHERE v.${esc('deletedAt')} IS NULL AND p.${esc('deletedAt')} IS NULL AND v.${esc('sku')} <> ''`;
+    const groups: Array<{
+        ownerStoreId: string | number | null;
+        ownerSellerId: string | number | null;
+        sku: string;
+    }> = await queryRunner.query(
+        `SELECT ${owner.store} AS ${esc('ownerStoreId')}, ${owner.seller} AS ${esc('ownerSellerId')},
+                MIN(v.${esc('sku')}) AS ${esc('sku')}
+         ${variants}
+         GROUP BY ${owner.store}, ${owner.seller}, v.${esc('sku')}
+         HAVING COUNT(*) > 1`,
+    );
+    const storeCodes = new Map<string, string>(
+        (
+            await queryRunner.query(`SELECT ${esc('id')} AS ${esc('id')}, ${esc('code')} AS ${esc('code')}
+                 FROM ${tbl('store')}`)
+        ).map((row: { id: unknown; code: string }) => [String(row.id), row.code]),
+    );
+    const conflicts: SkuConflict[] = [];
+    // One after the other: a QueryRunner holds a single connection.
+    for (const group of groups) {
+        const ownerStoreId = group.ownerStoreId == null ? null : String(group.ownerStoreId);
+        const ownerSellerId = group.ownerSellerId == null ? null : String(group.ownerSellerId);
+        const [query, parameters] = queryRunner.connection.driver.escapeQueryWithParameters(
+            `SELECT v.${esc('id')} AS ${esc('id')} ${variants} AND v.${esc('sku')} = :sku
+             AND ${ownerStoreId == null ? `${owner.store} IS NULL` : `${owner.store} = :ownerStoreId`}
+             AND ${ownerSellerId == null ? `${owner.seller} IS NULL` : `${owner.seller} = :ownerSellerId`}`,
+            { sku: group.sku, ownerStoreId, ownerSellerId },
+        );
+        const ids: Array<{ id: unknown }> = await queryRunner.query(query, parameters);
+        conflicts.push({
+            isGlobal: ownerStoreId == null && ownerSellerId == null,
+            ownerStoreId,
+            ownerStoreCode: ownerStoreId == null ? null : (storeCodes.get(ownerStoreId) ?? null),
+            ownerSellerId,
+            sku: group.sku,
+            variantIds: ids
+                .map(row => String(row.id))
+                .sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
+        });
+    }
+    return conflicts.sort((a, b) => a.sku.localeCompare(b.sku));
+}
+
+/**
+ * @description
+ * Formats the output of {@link findSkuConflicts} for a log.
+ *
+ * @since 4.0.0
+ * @docsCategory migration
+ */
+export function formatSkuConflicts(conflicts: SkuConflict[]): string {
+    if (!conflicts.length) {
+        return 'No SKU conflicts found.';
+    }
+    const ownerOf = (c: SkuConflict) =>
+        c.isGlobal
+            ? 'between global products'
+            : c.ownerStoreId != null
+              ? `in Store ${c.ownerStoreCode ?? c.ownerStoreId}`
+              : `of Seller ${c.ownerSellerId ?? ''}`;
+    const lines = conflicts.map(c => `SKU "${c.sku}" ${ownerOf(c)}: variant ids ${c.variantIds.join(', ')}`);
+    return [`${conflicts.length} SKU conflict(s) found:`, ...lines].join('\n');
+}

@@ -1,0 +1,84 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`migrateStoreCatalog() with the multivendor fixture > 'multivendor' > migrates the catalog and reports the counts 1`] = `
+{
+  "result": {
+    "allStores": [
+      "__default_channel__",
+    ],
+    "collectionStoreRows": {
+      "hidden": 0,
+      "removed": 3,
+    },
+    "listings": {
+      "approved": 4,
+      "paused": 0,
+    },
+    "madeGlobal": {
+      "collections": 0,
+      "facets": 0,
+      "productOptionGroups": 0,
+    },
+    "migrated": true,
+    "owned": {
+      "assets": 1,
+      "collections": 0,
+      "facetValues": 0,
+      "facets": 0,
+      "productOptionGroups": 1,
+      "products": 3,
+    },
+    "productStoreRows": {
+      "removed": 4,
+    },
+    "selectedStores": [
+      "alices-wares",
+      "bobs-parts",
+    ],
+  },
+  "rows": {
+    "collectionStore": [
+      "alices-wares (root) global enabled",
+      "bobs-parts (root) global enabled",
+    ],
+    "listings": [
+      "__default_channel__ MUG bobs-parts APPROVED",
+      "__default_channel__ POSTER alices-wares APPROVED",
+      "__default_channel__ TSHIRT bobs-parts APPROVED",
+      "__default_channel__ TSHIRT-L bobs-parts APPROVED",
+    ],
+    "owners": {
+      "assets": {
+        "derick-david-409858-unsplash.jpg": "bobs-parts",
+      },
+      "collections": {
+        "(root)": "global",
+        "featured": "global",
+        "plants": "global",
+      },
+      "facetValues": {
+        "category:apparel": "global",
+        "category:decor": "global",
+        "category:kitchen": "global",
+      },
+      "facets": {
+        "category": "global",
+      },
+      "optionGroups": {
+        "tshirt-size": "bobs-parts",
+      },
+      "products": {
+        "lamp": "global",
+        "mug": "bobs-parts",
+        "poster": "alices-wares",
+        "tshirt": "bobs-parts",
+      },
+    },
+    "productStore": [
+      "__default_channel__ mug bobs-parts enabled",
+      "__default_channel__ poster alices-wares enabled",
+      "__default_channel__ tshirt bobs-parts enabled",
+    ],
+  },
+}
+`;

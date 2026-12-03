@@ -1,0 +1,417 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`migrateStoreCatalog() > 'b2b_segments' > migrates the catalog and reports the counts 1`] = `
+{
+  "result": {
+    "allStores": [
+      "__default_channel__",
+      "education",
+      "wholesale",
+    ],
+    "collectionStoreRows": {
+      "hidden": 2,
+      "removed": 7,
+    },
+    "listings": {
+      "approved": 2,
+      "paused": 0,
+    },
+    "madeGlobal": {
+      "collections": 0,
+      "facets": 0,
+      "productOptionGroups": 0,
+    },
+    "migrated": true,
+    "owned": {
+      "assets": 0,
+      "collections": 0,
+      "facetValues": 0,
+      "facets": 0,
+      "productOptionGroups": 0,
+      "products": 0,
+    },
+    "productStoreRows": {
+      "removed": 12,
+    },
+    "selectedStores": [
+      "trade",
+    ],
+  },
+  "rows": {
+    "collectionStore": [
+      "education plants global disabled",
+      "trade (root) global enabled",
+      "wholesale plants global disabled",
+    ],
+    "listings": [
+      "trade LAMP global APPROVED",
+      "trade POSTER global APPROVED",
+    ],
+    "owners": {
+      "assets": {
+        "derick-david-409858-unsplash.jpg": "global",
+      },
+      "collections": {
+        "(root)": "global",
+        "featured": "global",
+        "plants": "global",
+      },
+      "facetValues": {
+        "category:apparel": "global",
+        "category:decor": "global",
+        "category:kitchen": "global",
+      },
+      "facets": {
+        "category": "global",
+      },
+      "optionGroups": {
+        "tshirt-size": "global",
+      },
+      "products": {
+        "lamp": "global",
+        "mug": "global",
+        "poster": "global",
+        "tshirt": "global",
+      },
+    },
+    "productStore": [
+      "trade lamp global enabled",
+      "trade poster global enabled",
+    ],
+  },
+}
+`;
+
+exports[`migrateStoreCatalog() > 'regions' > migrates the catalog and reports the counts 1`] = `
+{
+  "result": {
+    "allStores": [
+      "__default_channel__",
+      "at",
+      "de",
+    ],
+    "collectionStoreRows": {
+      "hidden": 2,
+      "removed": 7,
+    },
+    "listings": {
+      "approved": 4,
+      "paused": 0,
+    },
+    "madeGlobal": {
+      "collections": 0,
+      "facets": 0,
+      "productOptionGroups": 0,
+    },
+    "migrated": true,
+    "owned": {
+      "assets": 0,
+      "collections": 0,
+      "facetValues": 0,
+      "facets": 0,
+      "productOptionGroups": 0,
+      "products": 1,
+    },
+    "productStoreRows": {
+      "removed": 10,
+    },
+    "selectedStores": [
+      "ch",
+    ],
+  },
+  "rows": {
+    "collectionStore": [
+      "at plants global disabled",
+      "ch (root) global enabled",
+      "ch featured global enabled",
+      "de plants global disabled",
+    ],
+    "listings": [
+      "__default_channel__ LAMP ch APPROVED",
+      "ch MUG global APPROVED",
+      "ch TSHIRT global APPROVED",
+      "ch TSHIRT-L global APPROVED",
+    ],
+    "owners": {
+      "assets": {
+        "derick-david-409858-unsplash.jpg": "global",
+      },
+      "collections": {
+        "(root)": "global",
+        "featured": "global",
+        "plants": "global",
+      },
+      "facetValues": {
+        "category:apparel": "global",
+        "category:decor": "global",
+        "category:kitchen": "global",
+      },
+      "facets": {
+        "category": "global",
+      },
+      "optionGroups": {
+        "tshirt-size": "global",
+      },
+      "products": {
+        "lamp": "ch",
+        "mug": "global",
+        "poster": "global",
+        "tshirt": "global",
+      },
+    },
+    "productStore": [
+      "__default_channel__ lamp ch enabled",
+      "ch mug global enabled",
+      "ch tshirt global enabled",
+    ],
+  },
+}
+`;
+
+exports[`migrateStoreCatalog() > 'single_shop' > migrates the catalog and reports the counts 1`] = `
+{
+  "result": {
+    "allStores": [
+      "__default_channel__",
+    ],
+    "collectionStoreRows": {
+      "hidden": 0,
+      "removed": 3,
+    },
+    "listings": {
+      "approved": 0,
+      "paused": 0,
+    },
+    "madeGlobal": {
+      "collections": 0,
+      "facets": 0,
+      "productOptionGroups": 0,
+    },
+    "migrated": true,
+    "owned": {
+      "assets": 0,
+      "collections": 0,
+      "facetValues": 0,
+      "facets": 0,
+      "productOptionGroups": 0,
+      "products": 0,
+    },
+    "productStoreRows": {
+      "removed": 4,
+    },
+    "selectedStores": [],
+  },
+  "rows": {
+    "collectionStore": [],
+    "listings": [],
+    "owners": {
+      "assets": {
+        "derick-david-409858-unsplash.jpg": "global",
+      },
+      "collections": {
+        "(root)": "global",
+        "featured": "global",
+        "plants": "global",
+      },
+      "facetValues": {
+        "category:apparel": "global",
+        "category:decor": "global",
+        "category:kitchen": "global",
+      },
+      "facets": {
+        "category": "global",
+      },
+      "optionGroups": {
+        "tshirt-size": "global",
+      },
+      "products": {
+        "lamp": "global",
+        "mug": "global",
+        "poster": "global",
+        "tshirt": "global",
+      },
+    },
+    "productStore": [],
+  },
+}
+`;
+
+exports[`migrateStoreCatalog() > 'tenants' > migrates the catalog and reports the counts 1`] = `
+{
+  "result": {
+    "allStores": [
+      "__default_channel__",
+    ],
+    "collectionStoreRows": {
+      "hidden": 0,
+      "removed": 4,
+    },
+    "listings": {
+      "approved": 5,
+      "paused": 0,
+    },
+    "madeGlobal": {
+      "collections": 0,
+      "facets": 0,
+      "productOptionGroups": 0,
+    },
+    "migrated": true,
+    "owned": {
+      "assets": 1,
+      "collections": 2,
+      "facetValues": 0,
+      "facets": 0,
+      "productOptionGroups": 1,
+      "products": 4,
+    },
+    "productStoreRows": {
+      "removed": 4,
+    },
+    "selectedStores": [
+      "acme",
+      "globex",
+    ],
+  },
+  "rows": {
+    "collectionStore": [
+      "__default_channel__ acme-picks acme enabled",
+      "__default_channel__ globex-picks globex enabled",
+      "acme (root) global enabled",
+      "globex (root) global enabled",
+    ],
+    "listings": [
+      "__default_channel__ LAMP globex APPROVED",
+      "__default_channel__ MUG acme APPROVED",
+      "__default_channel__ POSTER globex APPROVED",
+      "__default_channel__ TSHIRT acme APPROVED",
+      "__default_channel__ TSHIRT-L acme APPROVED",
+    ],
+    "owners": {
+      "assets": {
+        "derick-david-409858-unsplash.jpg": "acme",
+      },
+      "collections": {
+        "(root)": "global",
+        "acme-picks": "acme",
+        "globex-picks": "globex",
+        "plants": "global",
+      },
+      "facetValues": {
+        "category:apparel": "global",
+        "category:decor": "global",
+        "category:kitchen": "global",
+      },
+      "facets": {
+        "category": "global",
+      },
+      "optionGroups": {
+        "tshirt-size": "acme",
+      },
+      "products": {
+        "lamp": "globex",
+        "mug": "acme",
+        "poster": "globex",
+        "tshirt": "acme",
+      },
+    },
+    "productStore": [
+      "__default_channel__ lamp globex enabled",
+      "__default_channel__ mug acme enabled",
+      "__default_channel__ poster globex enabled",
+      "__default_channel__ tshirt acme enabled",
+    ],
+  },
+}
+`;
+
+exports[`migrateStoreCatalog() > 'touchpoints' > migrates the catalog and reports the counts 1`] = `
+{
+  "result": {
+    "allStores": [
+      "__default_channel__",
+    ],
+    "collectionStoreRows": {
+      "hidden": 0,
+      "removed": 3,
+    },
+    "listings": {
+      "approved": 8,
+      "paused": 0,
+    },
+    "madeGlobal": {
+      "collections": 0,
+      "facets": 0,
+      "productOptionGroups": 0,
+    },
+    "migrated": true,
+    "owned": {
+      "assets": 0,
+      "collections": 0,
+      "facetValues": 0,
+      "facets": 0,
+      "productOptionGroups": 0,
+      "products": 0,
+    },
+    "productStoreRows": {
+      "removed": 4,
+    },
+    "selectedStores": [
+      "app",
+      "web",
+    ],
+  },
+  "rows": {
+    "collectionStore": [
+      "app (root) global enabled",
+      "app featured global enabled",
+      "web (root) global enabled",
+      "web featured global enabled",
+    ],
+    "listings": [
+      "app MUG global APPROVED",
+      "app POSTER global APPROVED",
+      "app TSHIRT global APPROVED",
+      "app TSHIRT-L global APPROVED",
+      "web MUG global APPROVED",
+      "web POSTER global APPROVED",
+      "web TSHIRT global APPROVED",
+      "web TSHIRT-L global APPROVED",
+    ],
+    "owners": {
+      "assets": {
+        "derick-david-409858-unsplash.jpg": "global",
+      },
+      "collections": {
+        "(root)": "global",
+        "featured": "global",
+        "plants": "global",
+      },
+      "facetValues": {
+        "category:apparel": "global",
+        "category:decor": "global",
+        "category:kitchen": "global",
+      },
+      "facets": {
+        "category": "global",
+      },
+      "optionGroups": {
+        "tshirt-size": "global",
+      },
+      "products": {
+        "lamp": "global",
+        "mug": "global",
+        "poster": "global",
+        "tshirt": "global",
+      },
+    },
+    "productStore": [
+      "app mug global enabled",
+      "app poster global enabled",
+      "app tshirt global enabled",
+      "web mug global enabled",
+      "web poster global enabled",
+      "web tshirt global enabled",
+    ],
+  },
+}
+`;

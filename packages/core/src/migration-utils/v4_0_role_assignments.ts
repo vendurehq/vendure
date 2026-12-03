@@ -959,8 +959,10 @@ function formatGrantsByUser(grants: DescribedGrant[]): string[] {
  * default (the case for the uuid EntityIdStrategy on MySQL and SQLite, where TypeORM
  * generates uuids in the application layer), the INSERT ... SELECT must supply the id
  * itself.
+ *
+ * @internal
  */
-async function getExplicitIdClauses(
+export async function getExplicitIdClauses(
     queryRunner: QueryRunner,
     tableName: string,
 ): Promise<{ columns: string; select: string }> {

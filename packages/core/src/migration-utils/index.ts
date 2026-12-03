@@ -45,12 +45,21 @@ export {
     formatRoleAssignmentMigrationPreview,
     previewRoleAssignmentMigration,
 } from './v4_0_role_assignments_preview';
-export { SlugConflict, findSlugConflicts, formatSlugConflicts } from './v4_0_slug_conflicts';
+export {
+    SkuConflict,
+    SlugConflict,
+    findSkuConflicts,
+    findSlugConflicts,
+    formatSkuConflicts,
+    formatSlugConflicts,
+} from './v4_0_slug_conflicts';
 export {
     CatalogAssignmentsMigrationOptions,
     CatalogAssignmentsMigrationResult,
     LegacyCatalogAssignmentRemovalResult,
+    StoreCatalogMigrationResult,
     migrateCatalogAssignmentsToStores,
+    migrateStoreCatalog,
     removeLegacyCatalogAssignmentTables,
 } from './v4_0_stores_catalog';
 export {

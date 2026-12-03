@@ -379,7 +379,7 @@ describe('migrateCatalogAssignmentsToStores()', () => {
         await insertV3ProductRow(1, 999);
 
         await expect(removeLegacyCatalogAssignmentTables(queryRunner)).rejects.toThrow(
-            /1 Product or Collection assignment\(s\) of Channel\(s\) 999 could not be copied/,
+            /1 Product, Collection or ProductVariant assignment\(s\) of Channel\(s\) 999 could not be copied/,
         );
 
         expect(await queryRunner.hasTable('product_channels_channel')).toBe(true);

@@ -1,6 +1,7 @@
 import { QueryResult, QueryRunner } from 'typeorm';
 
 import { escTable, qualifiedTableName } from './v4_0_role_assignments';
+import { implicitMemberOfRow, LEGACY_VARIANT_TABLE } from './v4_0_stores_catalog_convert';
 
 // The reads and writes of the v3 and v4 Product and Collection assignment tables, shared by the
 // upgrade helpers in v4_0_stores_catalog.ts and the Store mirror, which copies the v3 rows of a
@@ -12,7 +13,7 @@ export type CatalogEntity = 'product' | 'collection';
 /** @internal */
 export interface CatalogAssignmentTable {
     /** The table of the Store assignment entity, e.g. `product_store` */
-    table: string;
+    table: 'product_store' | 'collection_store';
     /** The v3 junction table of the entity's `channels` relation */
     legacyTable: string;
     entityIdColumn: string;
@@ -31,16 +32,26 @@ export const catalogAssignmentTables: Record<CatalogEntity, CatalogAssignmentTab
 /** @internal */
 export const catalogEntities: CatalogEntity[] = ['product', 'collection'];
 
-/** Whether the v3 table has rows and the v4 table, which exists, has none. */
+/**
+ * Whether the v4 table, which exists, has no rows, and the v3 table has a row which needs one. A
+ * row of an entity which is in its Store without a row, such as every row of a single-channel
+ * install once `migrateStoreCatalog()` has made its Store `ALL`, needs none.
+ */
 export async function needsCopy(queryRunner: QueryRunner, config: CatalogAssignmentTable): Promise<boolean> {
     const table = qualifiedTableName(queryRunner, config.table);
     const legacyTable = qualifiedTableName(queryRunner, config.legacyTable);
-    return (
-        (await queryRunner.hasTable(legacyTable)) &&
-        (await queryRunner.hasTable(table)) &&
-        !(await hasRows(queryRunner, table)) &&
-        (await hasRows(queryRunner, legacyTable))
+    if (
+        !(await queryRunner.hasTable(legacyTable)) ||
+        !(await queryRunner.hasTable(table)) ||
+        (await hasRows(queryRunner, table))
+    ) {
+        return false;
+    }
+    const rows: unknown[] = await queryRunner.query(
+        `SELECT 1 FROM ${escTable(queryRunner, legacyTable)} l
+         WHERE NOT ${implicitMemberOfRow(queryRunner, config.table, 'l', 'channelId')} LIMIT 1`,
     );
+    return rows.length > 0;
 }
 
 export async function hasRows(queryRunner: QueryRunner, table: string): Promise<boolean> {
@@ -101,7 +112,7 @@ export async function copyLegacyRows(
  */
 export async function findRowsWithoutStore(
     queryRunner: QueryRunner,
-    config: CatalogAssignmentTable,
+    config: Pick<CatalogAssignmentTable, 'legacyTable'>,
 ): Promise<Array<{ channelId: string; count: number }>> {
     const esc = (name: string) => queryRunner.connection.driver.escape(name);
     const legacyTable = qualifiedTableName(queryRunner, config.legacyTable);
@@ -119,7 +130,8 @@ export async function findRowsWithoutStore(
 }
 
 /**
- * The v3 rows which the v4 table does not have.
+ * The v3 rows which the v4 table does not have, of entities which are not in their Store without
+ * a row either.
  */
 export async function findMissingRows(
     queryRunner: QueryRunner,
@@ -139,7 +151,36 @@ export async function findMissingRows(
              SELECT 1 FROM ${target} t
              WHERE t.${entityId} = l.${entityId} AND t.${esc('storeId')} = l.${esc('channelId')}
          )
+         AND NOT ${implicitMemberOfRow(queryRunner, config.table, 'l', 'channelId')}
          ORDER BY l.${esc('channelId')}, l.${entityId}`,
+    );
+    return rows.map(row => ({ entityId: String(row.entityId), channelId: String(row.channelId) }));
+}
+
+/**
+ * The v3 ProductVariant assignments which have no shop Listing, of variants which are not in their
+ * Store without a row either.
+ */
+export async function findMissingVariantRows(
+    queryRunner: QueryRunner,
+): Promise<Array<{ entityId: string; channelId: string }>> {
+    const esc = (name: string) => queryRunner.connection.driver.escape(name);
+    const tbl = (name: string) => escTable(queryRunner, qualifiedTableName(queryRunner, name));
+    if (!(await queryRunner.hasTable(qualifiedTableName(queryRunner, LEGACY_VARIANT_TABLE)))) {
+        return [];
+    }
+    const rows: Array<{ entityId: string | number; channelId: string | number }> = await queryRunner.query(
+        `SELECT l.${esc('productVariantId')} AS ${esc('entityId')}, l.${esc('channelId')} AS ${esc('channelId')}
+         FROM ${tbl(LEGACY_VARIANT_TABLE)} l
+         INNER JOIN ${tbl('product_variant')} pv ON pv.${esc('id')} = l.${esc('productVariantId')}
+         WHERE pv.${esc('deletedAt')} IS NULL
+         AND NOT EXISTS (
+             SELECT 1 FROM ${tbl('listing')} t
+             WHERE t.${esc('productVariantId')} = l.${esc('productVariantId')}
+             AND t.${esc('storeId')} = l.${esc('channelId')} AND t.${esc('sellerId')} IS NULL
+         )
+         AND NOT ${implicitMemberOfRow(queryRunner, 'listing', 'l', 'channelId')}
+         ORDER BY l.${esc('channelId')}, l.${esc('productVariantId')}`,
     );
     return rows.map(row => ({ entityId: String(row.entityId), channelId: String(row.channelId) }));
 }
