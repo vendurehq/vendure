@@ -24,7 +24,9 @@ import { orderHistoryDocument, transitionOrderToStateDocument } from '../orders.
 export function useTransitionOrderToState(orderId: string | undefined) {
     const { t } = useLingui();
     const [selectStateOpen, setSelectStateOpen] = useState(false);
-    const [onSuccessFn, setOnSuccessFn] = useState<() => void>(() => {});
+    const [dialogOptions, setDialogOptions] = useState<
+        Pick<ManuallySelectNextStateProps, 'onSuccess' | 'initialError'>
+    >({});
     const { data, isLoading, error } = useQuery({
         queryKey: ['orderPreModifyingState', orderId],
         queryFn: async () => {
@@ -48,12 +50,18 @@ export function useTransitionOrderToState(orderId: string | undefined) {
 
     const transitionToState = async (state: string) => {
         if (orderId) {
-            const { transitionOrderToState } = await transitionOrderToStateMutation.mutateAsync({
-                id: orderId,
-                state,
-            });
-            if (transitionOrderToState?.__typename === 'OrderStateTransitionError') {
-                return transitionOrderToState.transitionError;
+            try {
+                const { transitionOrderToState } = await transitionOrderToStateMutation.mutateAsync({
+                    id: orderId,
+                    state,
+                });
+                if (transitionOrderToState?.__typename === 'OrderStateTransitionError') {
+                    return transitionOrderToState.transitionError;
+                }
+            } catch (error) {
+                return error instanceof Error && error.message
+                    ? error.message
+                    : t`Failed to transition order to state`;
             }
         }
         return undefined;
@@ -77,13 +85,11 @@ export function useTransitionOrderToState(orderId: string | undefined) {
             orderId,
             open: selectStateOpen,
             onOpenChange: setSelectStateOpen,
-            onSuccess: onSuccessFn,
+            ...dialogOptions,
         },
-        selectNextState: ({ onSuccess }: { onSuccess?: () => void | Promise<void> }) => {
+        selectNextState: (options: typeof dialogOptions) => {
+            setDialogOptions(options);
             setSelectStateOpen(true);
-            if (onSuccess) {
-                setOnSuccessFn(() => onSuccess);
-            }
         },
     };
 }
@@ -94,6 +100,7 @@ interface ManuallySelectNextStateProps {
     onOpenChange: (open: boolean) => void;
     onSuccess?: () => void;
     availableStates: string[];
+    initialError?: string;
 }
 
 /**
@@ -123,10 +130,11 @@ function NextStateForm({
     onOpenChange,
     onSuccess,
     availableStates,
+    initialError,
 }: Readonly<Omit<ManuallySelectNextStateProps, 'open' | 'orderId'> & { orderId: string }>) {
     const { t } = useLingui();
     const [selectedState, setSelectedState] = useState<string | null>(null);
-    const [transitionError, setTransitionError] = useState<string | undefined>(undefined);
+    const [transitionError, setTransitionError] = useState(initialError);
     const manuallyTransition = useMutation({
         mutationFn: api.mutate(transitionOrderToStateDocument),
         onSuccess: (result: ResultOf<typeof transitionOrderToStateDocument>) => {
@@ -146,7 +154,7 @@ function NextStateForm({
         if (!selectedState) {
             return;
         }
-        manuallyTransition.mutateAsync({
+        manuallyTransition.mutate({
             id: orderId,
             state: selectedState,
         });
