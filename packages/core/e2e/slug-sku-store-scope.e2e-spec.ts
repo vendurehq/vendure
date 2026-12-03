@@ -13,7 +13,7 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-conf
 import { graphql } from './graphql/graphql-admin';
 import { createChannelDocument } from './graphql/shared-definitions';
 
-// P1-5: slugs are unique per Store, including the global products and collections it lists.
+// Slugs are unique per Store, including the global products and collections it lists.
 // SKUs are unique per owner.
 describe('Slug and SKU uniqueness per Store', () => {
     const { server, adminClient } = createTestEnvironment(testConfig());
