@@ -33,6 +33,7 @@ import { MockConfigService } from '../config.service.mock';
 import { Logger } from '../logger/vendure-logger';
 import { PromotionItemAction, PromotionOrderAction } from '../promotion/promotion-action';
 import { PromotionCondition } from '../promotion/promotion-condition';
+
 import { DefaultOrderTaxCalculationStrategy } from '../tax/default-order-tax-calculation-strategy';
 import { DefaultTaxLineCalculationStrategy } from '../tax/default-tax-line-calculation-strategy';
 import { DefaultTaxZoneStrategy } from '../tax/default-tax-zone-strategy';
@@ -40,6 +41,7 @@ import { OrderLevelTaxCalculationStrategy } from '../tax/order-level-tax-calcula
 import { OrderTaxLinesResult } from '../tax/tax-line-calculation-strategy';
 
 import { DefaultOrderPricingStrategy } from './default-order-pricing-strategy';
+import { LinePriceCharge } from './order-item-price-calculation-strategy';
 import { OrderPricingOptions } from './order-pricing-strategy';
 
 describe('DefaultOrderPricingStrategy', () => {
@@ -132,7 +134,7 @@ describe('DefaultOrderPricingStrategy', () => {
         });
     }
 
-    function orderPromotion(percent: number, condition = always) {
+    function orderPromotion(percent: number, condition: PromotionCondition<any, string, any> = always) {
         const action = new PromotionOrderAction({
             code: 'order_percent',
             description: [{ languageCode: LanguageCode.en, value: '' }],
@@ -681,6 +683,112 @@ describe('DefaultOrderPricingStrategy', () => {
             expect(snapshot.lines[0].taxLines).toEqual(vat(99));
         });
 
+        // OSS-1825 review: a draft order isn't active, and a change to it requotes every line too
+        it('quotes every line of a draft order when the order changes', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            const order = testOrder(ctx, [{ listPrice: 1000 }, { listPrice: 1000 }]);
+            order.active = false;
+            const strategy = config.orderOptions.orderPricingStrategy as any;
+            const previousVariants = strategy.productVariantService;
+            const previousLinePrices = config.orderOptions.orderItemPriceCalculationStrategy;
+            strategy.productVariantService = { applyChannelPriceAndTax: (v: any) => v };
+            const quoted: number[] = [];
+            config.orderOptions.orderItemPriceCalculationStrategy = {
+                calculateUnitPrice: () => ({ price: 1000, priceIncludesTax: false }),
+                calculateLinePrices: (c, o, lines) => {
+                    quoted.push(lines.length);
+                    return lines.map(() => ({ price: 900, priceIncludesTax: false }));
+                },
+            };
+            try {
+                const { snapshot } = await runner.priceOrder(ctx, order, run([]));
+                expect(quoted).toEqual([2]);
+                expect(snapshot.lines.map(l => l.proratedLinePrice)).toEqual([900, 900]);
+            } finally {
+                strategy.productVariantService = previousVariants;
+                config.orderOptions.orderItemPriceCalculationStrategy = previousLinePrices;
+            }
+        });
+
+        // OSS-1825 review: a requote of every line must not lose the paid tax of an unchanged
+        // line's charge, and a changed charge takes the new answer.
+        describe('a requote of a placed order with a deposit', () => {
+            // A new answer for the deposit's tax is its rate plus 2 cents; the paid tax is 7.
+            const cases: Array<[string, Partial<LinePriceCharge>, number, number]> = [
+                ['unchanged', {}, 7, 7],
+                ['renamed', { description: 'Pfand' }, 7, 7],
+                ['at another rate', { taxLines: [{ description: 'Deposit VAT', taxRate: 19 }] }, 19, 21],
+            ];
+            for (const [name, change, rate, unchangedTax] of cases) {
+                it(`gives the deposit of the unchanged line ${unchangedTax === 7 ? 'its paid' : 'the new'} tax when it is ${name}`, async () => {
+                    const ctx = createRequestContext({ pricesIncludeTax: false });
+                    const order = await placedOrder(ctx, [605, 605], 1000, { deposit: 7 });
+                    const strategy = config.orderOptions.orderPricingStrategy as any;
+                    const previousVariants = strategy.productVariantService;
+                    const previousLinePrices = config.orderOptions.orderItemPriceCalculationStrategy;
+                    strategy.productVariantService = { applyChannelPriceAndTax: (v: any) => v };
+                    config.orderOptions.orderItemPriceCalculationStrategy = {
+                        calculateUnitPrice: () => ({ price: 1000, priceIncludesTax: false }),
+                        calculateLinePrices: (c, o, lines) =>
+                            lines.map(() => ({
+                                price: 3000,
+                                priceIncludesTax: false,
+                                charges: [
+                                    {
+                                        adjustmentSource: 'deposit',
+                                        description: 'Deposit',
+                                        amount: 100,
+                                        taxLines: [{ description: 'Deposit VAT', taxRate: 7 }],
+                                        ...change,
+                                    },
+                                ],
+                            })),
+                    };
+                    setTax(
+                        undefined,
+                        strategyTax(o => ({
+                            lines: o.lines.map(l => ({
+                                orderLineId: l.id,
+                                taxLines: vat(610),
+                                charges: [
+                                    {
+                                        adjustmentSource: 'deposit',
+                                        taxLines: [
+                                            { description: 'Deposit VAT', taxRate: rate, amount: rate + 2 },
+                                        ],
+                                    },
+                                ],
+                            })),
+                            shippingLines: o.shippingLines.map(sl => ({
+                                shippingLineId: sl.id,
+                                taxLines: vat(101),
+                            })),
+                            surcharges: [],
+                        })),
+                    );
+                    try {
+                        const { snapshot } = await runner.priceOrder(ctx, order, {
+                            ...run([]),
+                            changedLineIds: [order.lines[1].id],
+                        });
+                        const [unchanged, changed] = snapshot.lines;
+                        expect(unchanged.charges[0].taxLines?.map(t => [t.taxRate, t.amount])).toEqual([
+                            [rate, unchangedTax],
+                        ]);
+                        expect(unchanged.charges[0].amountWithTax - unchanged.charges[0].amount).toBe(
+                            unchangedTax,
+                        );
+                        expect(changed.charges[0].taxLines?.map(t => [t.taxRate, t.amount])).toEqual([
+                            [rate, rate + 2],
+                        ]);
+                    } finally {
+                        strategy.productVariantService = previousVariants;
+                        config.orderOptions.orderItemPriceCalculationStrategy = previousLinePrices;
+                    }
+                });
+            }
+        });
+
         // OSS-1821: a modification that lowers the line passes it as a kept line, which keeps the
         // values its cancellation stored
         it('keeps a quoted line that a modification lowered as its cancellation stored it', async () => {
@@ -892,25 +1000,120 @@ describe('DefaultOrderPricingStrategy', () => {
             expect(line.linePriceWithTax).toBe(1200);
             expect(line.charges).toEqual([{ ...deposit, amountWithTax: 107, taxLines: depositTax }]);
             expect(line.taxLines).toEqual(vat(200));
-            // The display unit prices leave the charge out.
-            expect(line.proratedUnitPrice).toBe(1000);
-            expect(line.proratedUnitPriceWithTax).toBe(1200);
+            // OSS-1825: the prorated unit prices include the charge, as the prorated line price does.
+            expect(line.unitPriceWithTax).toBe(1200);
+            expect(line.proratedUnitPrice).toBe(1100);
+            expect(line.proratedUnitPriceWithTax).toBe(1307);
         });
 
-        it('prices a line with a charge from the rates without the charge', async () => {
+        // OSS-1825
+        it('prices a charge from the rates, taxed like its line', async () => {
             const ctx = createRequestContext({ pricesIncludeTax: false });
-            const { result } = await runner.priceOrder(ctx, orderWithDeposit(ctx), run([]));
-            expect(result.lines[0].charges).toEqual([]);
-            expect(result.lines[0].linePriceWithTax).toBe(1200);
+            const { result, snapshot } = await runner.priceOrder(ctx, orderWithDeposit(ctx), run([]));
+            const [line] = result.lines;
+            expect(line.charges).toEqual([{ ...deposit, amountWithTax: 120 }]);
+            expect(line.linePriceWithTax).toBe(1200);
+            expect(line.taxLines.map(t => t.amount)).toEqual([220]);
+            expect(line.proratedUnitPriceWithTax).toBe(1320);
+            expect(snapshot.subTotal).toBe(1100);
+            expect(snapshot.subTotalWithTax).toBe(1320);
         });
 
-        it('prices a line with a charge without the charge under OrderLevelTaxCalculationStrategy', async () => {
+        // OSS-1825
+        it('prices a charge with its own tax lines at their rates', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            const order = orderWithDeposit(ctx);
+            order.lines[0].charges = [{ ...deposit, taxLines: [{ ...depositTax[0], amount: 0 }] }];
+            const { result, snapshot } = await runner.priceOrder(ctx, order, run([]));
+            const [line] = result.lines;
+            expect(line.charges).toEqual([{ ...deposit, amountWithTax: 107, taxLines: depositTax }]);
+            expect(line.taxLines.map(t => t.amount)).toEqual([200]);
+            expect(snapshot.subTotalWithTax).toBe(1307);
+        });
+
+        // OSS-1825
+        it('keeps the gross amount of a charge on a gross-priced line', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: true });
+            const order = testOrder(ctx, [{ listPrice: 1200 }]);
+            order.lines[0].charges = [{ ...deposit, amount: 120, amountWithTax: 120 }];
+            const { result } = await runner.priceOrder(ctx, order, run([]));
+            expect(result.lines[0].charges).toEqual([{ ...deposit, amount: 100, amountWithTax: 120 }]);
+            expect(result.lines[0].taxLines.map(t => t.amount)).toEqual([220]);
+        });
+
+        // OSS-1825
+        it('rounds the tax of a charge with its line under OrderLevelTaxCalculationStrategy', async () => {
             const ctx = createRequestContext({ pricesIncludeTax: false });
             setTax(new OrderLevelTaxCalculationStrategy());
-            const { result } = await runner.priceOrder(ctx, orderWithDeposit(ctx), run([]));
-            expect(result.lines[0].charges).toEqual([]);
-            expect(result.lines[0].linePriceWithTax).toBe(1200);
+            const { result, snapshot } = await runner.priceOrder(ctx, orderWithDeposit(ctx), run([]));
+            expect(result.lines[0].charges).toEqual([{ ...deposit, amountWithTax: 120 }]);
+            expect(result.lines[0].taxLines.map(t => t.amount)).toEqual([220]);
+            expect(snapshot.subTotalWithTax).toBe(1320);
         });
+
+        // OSS-1825 review: the deposit tax is rounded once for the order, not once per line
+        it('rounds the tax of charges with their own tax lines once per group under OrderLevelTaxCalculationStrategy', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            setTax(new OrderLevelTaxCalculationStrategy());
+            const order = testOrder(ctx, [{ listPrice: 1000 }, { listPrice: 1000 }, { listPrice: 1000 }]);
+            for (const l of order.lines) {
+                // 7% of 0.25 is 0.0175: 0.02 per line, but 0.05 for the three together
+                l.charges = [
+                    {
+                        ...deposit,
+                        amount: 25,
+                        amountWithTax: 25,
+                        taxLines: [{ ...depositTax[0], amount: 0 }],
+                    },
+                ];
+            }
+            const { result, snapshot } = await runner.priceOrder(ctx, order, run([]));
+            const chargeTax = result.lines.map(l => l.charges[0].taxLines?.[0].amount);
+            expect(chargeTax.reduce((a, b) => (a ?? 0) + (b ?? 0), 0)).toBe(5);
+            expect([...chargeTax].sort()).toEqual([1, 2, 2]);
+            expect(result.lines.map(l => l.charges[0].amountWithTax - l.charges[0].amount)).toEqual(
+                chargeTax,
+            );
+            expect(result.lines.map(l => l.taxLines.map(t => t.amount))).toEqual([[200], [200], [200]]);
+            expect(snapshot.subTotalWithTax).toBe(3600 + 75 + 5);
+        });
+
+        // OSS-1825 review: the totals that promotions test leave the charges out, under both strategies
+        for (const [name, orderTax] of [
+            ['the default', () => new DefaultOrderTaxCalculationStrategy()],
+            ['OrderLevelTaxCalculationStrategy', () => new OrderLevelTaxCalculationStrategy()],
+        ] as const) {
+            it(`shows promotions the totals of the goods, without the charges, under ${name}`, async () => {
+                const ctx = createRequestContext({ pricesIncludeTax: false });
+                setTax(orderTax());
+                const seen: Array<[number, number]> = [];
+                const recording = new PromotionCondition({
+                    args: {},
+                    code: 'recording',
+                    description: [{ languageCode: LanguageCode.en, value: '' }],
+                    check: (c, o) => {
+                        seen.push([o.subTotal, o.subTotalWithTax]);
+                        return false;
+                    },
+                });
+                const order = orderWithDeposit(ctx);
+                order.lines[0].charges.push({
+                    adjustmentSource: 'own',
+                    description: 'Own tax',
+                    amount: 25,
+                    amountWithTax: 25,
+                    taxLines: [{ ...depositTax[0], amount: 0 }],
+                });
+                const { snapshot } = await runner.priceOrder(ctx, order, run([orderPromotion(5, recording)]));
+                expect([snapshot.subTotal, snapshot.subTotalWithTax]).toEqual([1125, 1347]);
+                // Each test of the condition sees the goods without the charges.
+                expect(seen).toEqual([
+                    [1000, 1200],
+                    [1000, 1200],
+                    [1000, 1200],
+                ]);
+            });
+        }
 
         it('throws for a charge that is not on the line or is returned twice', async () => {
             const ctx = createRequestContext({ pricesIncludeTax: false });

@@ -327,6 +327,7 @@ describe.skipIf((!isPostgres && !isMysql) || (uuids && !isPostgres))(
                             THEN 1 ELSE 0 END) AS ${e('mismatch')}
                      FROM ${e('order')}`,
                     );
+                    expect([Number(check.withoutTotal), Number(check.mismatch)]).toEqual([0, 0]);
                     results[`workers${workers}`] = {
                         delay,
                         seconds: result.seconds,

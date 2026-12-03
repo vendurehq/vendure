@@ -320,6 +320,31 @@ class CollectionModificationEvent extends VendureEvent {
 
 
 </div>
+## CollectionStoreEvent
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/collection-store-event.ts" sourceLine="21" packageName="@vendure/core" since="4.0.0" />
+
+This event is fired when a [Collection](/reference/typescript-api/entities/collection#collection) is assigned to a [Store](/reference/typescript-api/entities/store#store), or removed from
+it. `listed` says whether the Store lists the Collection before and after the change (see
+[StoreListingChange](/reference/typescript-api/events/event-types#storelistingchange)). It is fired for every Collection in the request, also when nothing
+changes: assigning a Collection which the Store already lists gives
+`{ before: true, after: true }`, and removing one which it does not list gives
+`{ before: false, after: false }`.
+
+```ts title="Signature"
+class CollectionStoreEvent extends VendureEvent {
+    constructor(ctx: RequestContext, collection: Collection, store: Store, listed: StoreListingChange)
+}
+```
+* Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
+
+
+
+<div className="members-wrapper">
+
+
+
+</div>
 ## CountryEvent
 
 <GenerationInfo sourceFile="packages/core/src/event-bus/events/country-event.ts" sourceLine="18" packageName="@vendure/core" since="1.4" />
@@ -841,27 +866,6 @@ class PaymentStateTransitionEvent extends VendureEvent {
 
 
 </div>
-## ProductChannelEvent
-
-<GenerationInfo sourceFile="packages/core/src/event-bus/events/product-channel-event.ts" sourceLine="15" packageName="@vendure/core" />
-
-This event is fired whenever a [Product](/reference/typescript-api/entities/product#product) is added, updated
-or deleted.
-
-```ts title="Signature"
-class ProductChannelEvent extends VendureEvent {
-    constructor(ctx: RequestContext, product: Product, channelId: ID, type: 'assigned' | 'removed')
-}
-```
-* Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
-
-
-
-<div className="members-wrapper">
-
-
-
-</div>
 ## ProductEvent
 
 <GenerationInfo sourceFile="packages/core/src/event-bus/events/product-event.ts" sourceLine="18" packageName="@vendure/core" />
@@ -938,6 +942,30 @@ class ProductOptionGroupEvent extends VendureEntityEvent<
 }
 ```
 * Extends: [`VendureEntityEvent`](/reference/typescript-api/events/vendure-entity-event#vendureentityevent)`<     `[`ProductOptionGroup`](/reference/typescript-api/entities/product-option-group#productoptiongroup)`,     ProductOptionGroupInputTypes >`
+
+
+
+<div className="members-wrapper">
+
+
+
+</div>
+## ProductStoreEvent
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/product-store-event.ts" sourceLine="20" packageName="@vendure/core" since="4.0.0" />
+
+This event is fired when a [Product](/reference/typescript-api/entities/product#product) is assigned to a [Store](/reference/typescript-api/entities/store#store), or removed from it.
+`listed` says whether the Store lists the Product before and after the change (see
+[StoreListingChange](/reference/typescript-api/events/event-types#storelistingchange)). It is fired for every Product in the request, also when nothing
+changes: assigning a Product which the Store already lists gives `{ before: true, after: true }`,
+and removing one which it does not list gives `{ before: false, after: false }`.
+
+```ts title="Signature"
+class ProductStoreEvent extends VendureEvent {
+    constructor(ctx: RequestContext, product: Product, store: Store, listed: StoreListingChange)
+}
+```
+* Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
 
 
 
@@ -1319,6 +1347,37 @@ class StockShortfallEvent extends VendureEvent {
 
 
 <div className="members-wrapper">
+
+
+
+</div>
+## StoreListingChange
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/store-listing-change.ts" sourceLine="12" packageName="@vendure/core" since="4.0.0" />
+
+Whether a [Store](/reference/typescript-api/entities/store#store) lists an entity before and after a change, as reported by
+[ProductStoreEvent](/reference/typescript-api/events/event-types#productstoreevent) and [CollectionStoreEvent](/reference/typescript-api/events/event-types#collectionstoreevent). The two values can be equal:
+assigning an entity which the Store already lists gives `true` for both, and removing one which
+it does not list gives `false` for both.
+
+```ts title="Signature"
+interface StoreListingChange {
+    before: boolean;
+    after: boolean;
+}
+```
+
+<div className="members-wrapper">
+
+### before
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### after
+
+<MemberInfo kind="property" type={`boolean`}   />
+
 
 
 

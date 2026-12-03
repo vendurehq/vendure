@@ -254,7 +254,7 @@
           "title": "Events",
           "slug": "events",
           "file": "docs/guides/developer-guide/events/index.mdx",
-          "lastModified": "2026-12-03T10:04:03+01:00"
+          "lastModified": "2026-12-03T12:35:41+01:00"
         },
         {
           "title": "Migrations",
@@ -313,7 +313,7 @@
               "title": "Breaking API Changes",
               "slug": "breaking-api-changes",
               "file": "docs/guides/developer-guide/migrating-from-v3/breaking-api-changes.mdx",
-              "lastModified": "2026-12-03T10:04:03+01:00"
+              "lastModified": "2026-12-03T12:35:41+01:00"
             },
             {
               "title": "Storefront Migration",
@@ -2308,7 +2308,7 @@
                   "title": "Event Types",
                   "slug": "event-types",
                   "file": "docs/reference/typescript-api/events/event-types.mdx",
-                  "lastModified": "2026-12-03T10:04:03+01:00"
+                  "lastModified": "2026-12-03T11:38:07Z"
                 },
                 {
                   "title": "EventBus",
@@ -3090,7 +3090,7 @@
                   "title": "DefaultOrderPricingStrategy",
                   "slug": "default-order-pricing-strategy",
                   "file": "docs/reference/typescript-api/orders/default-order-pricing-strategy.mdx",
-                  "lastModified": "2026-12-03T08:38:26+01:00"
+                  "lastModified": "2026-12-03T11:36:23Z"
                 },
                 {
                   "title": "DefaultStockAllocationStrategy",
@@ -3108,7 +3108,7 @@
                   "title": "LinePriceCalculationInput",
                   "slug": "line-price-calculation-input",
                   "file": "docs/reference/typescript-api/orders/line-price-calculation-input.mdx",
-                  "lastModified": "2026-12-03T06:32:43Z"
+                  "lastModified": "2026-12-03T11:36:23Z"
                 },
                 {
                   "title": "Merge Strategies",
@@ -3144,7 +3144,7 @@
                   "title": "OrderItemPriceCalculationStrategy",
                   "slug": "order-item-price-calculation-strategy",
                   "file": "docs/reference/typescript-api/orders/order-item-price-calculation-strategy.mdx",
-                  "lastModified": "2026-12-03T06:32:43Z"
+                  "lastModified": "2026-12-03T11:36:23Z"
                 },
                 {
                   "title": "OrderLineDiscountDistributionStrategy",
@@ -3180,7 +3180,7 @@
                   "title": "OrderPricingStrategy",
                   "slug": "order-pricing-strategy",
                   "file": "docs/reference/typescript-api/orders/order-pricing-strategy.mdx",
-                  "lastModified": "2026-12-03T10:59:45Z"
+                  "lastModified": "2026-12-03T11:36:23Z"
                 },
                 {
                   "title": "OrderProcess",
@@ -3210,7 +3210,7 @@
                   "title": "ReconcileGrossAmounts",
                   "slug": "reconcile-gross-amounts",
                   "file": "docs/reference/typescript-api/orders/reconcile-gross-amounts.mdx",
-                  "lastModified": "2026-12-02T13:49:29Z"
+                  "lastModified": "2026-12-03T11:36:23Z"
                 },
                 {
                   "title": "SaveSurchargePrices",
@@ -3754,7 +3754,7 @@
                   "title": "ChannelAssignmentService",
                   "slug": "channel-assignment-service",
                   "file": "docs/reference/typescript-api/services/channel-assignment-service.mdx",
-                  "lastModified": "2026-12-03T07:57:37Z"
+                  "lastModified": "2026-12-03T11:38:07Z"
                 },
                 {
                   "title": "ChannelService",
@@ -3766,7 +3766,7 @@
                   "title": "CollectionService",
                   "slug": "collection-service",
                   "file": "docs/reference/typescript-api/services/collection-service.mdx",
-                  "lastModified": "2026-12-03T10:04:03+01:00"
+                  "lastModified": "2026-12-03T11:38:07Z"
                 },
                 {
                   "title": "CountryService",
@@ -3880,7 +3880,7 @@
                   "title": "ProductService",
                   "slug": "product-service",
                   "file": "docs/reference/typescript-api/services/product-service.mdx",
-                  "lastModified": "2026-12-03T08:27:59Z"
+                  "lastModified": "2026-12-03T11:38:07Z"
                 },
                 {
                   "title": "ProductVariantService",

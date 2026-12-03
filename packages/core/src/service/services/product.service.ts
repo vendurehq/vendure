@@ -32,10 +32,13 @@ import { ProductOption } from '../../entity/product-option/product-option.entity
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { ProductTranslation } from '../../entity/product/product-translation.entity';
 import { Product } from '../../entity/product/product.entity';
+import { Store } from '../../entity/store/store.entity';
 import { EventBus } from '../../event-bus/event-bus';
-import { ProductChannelEvent } from '../../event-bus/events/product-channel-event';
 import { ProductEvent } from '../../event-bus/events/product-event';
 import { ProductOptionGroupChangeEvent } from '../../event-bus/events/product-option-group-change-event';
+import { ProductStoreEvent } from '../../event-bus/events/product-store-event';
+import { StoreListingChange } from '../../event-bus/events/store-listing-change';
+import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
 import { ChannelEnabledChecker } from '../helpers/channel-enabled-checker/channel-enabled-checker';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
@@ -81,6 +84,7 @@ export class ProductService {
         private roleService: RoleService,
         private channelEnabledChecker: ChannelEnabledChecker,
         private ownerAccessChecker: OwnerAccessChecker,
+        private channelAssignmentService: ChannelAssignmentService,
     ) {}
 
     async findAll(
@@ -379,6 +383,13 @@ export class ProductService {
             productIds,
             input.channelId,
         );
+        const store = await this.channelAssignmentService.getStoreOfChannel(ctx, input.channelId);
+        const listingChanges = await this.channelAssignmentService.trackStoreListing(
+            ctx,
+            Product,
+            productIds,
+            store.id,
+        );
         await Promise.all(
             productIds.map(id => this.channelService.assignToChannels(ctx, Product, id, [input.channelId])),
         );
@@ -420,13 +431,7 @@ export class ProductService {
                 this.channelService.assignToChannels(ctx, ProductOption, id, [input.channelId]),
             ),
         ]);
-        const products = await this.connection
-            .getRepository(ctx, Product)
-            .find({ where: { id: In(productIds) } });
-        for (const product of products) {
-            // TODO(v4-channels P1-2): ProductChannelEvent is replaced by ProductStoreEvent(ctx, product, store, listed: { before, after }).
-            await this.eventBus.publish(new ProductChannelEvent(ctx, product, input.channelId, 'assigned'));
-        }
+        await this.publishProductStoreEvents(ctx, store, productIds, await listingChanges());
         return this.findByIds(
             ctx,
             productsWithVariants.map(p => p.id),
@@ -460,6 +465,16 @@ export class ProductService {
         if (productsWithVariants.length === 0) {
             return [];
         }
+        // Read before anything is removed: removing a Product's last variant from the Store removes
+        // the Product from the Store too.
+        const productIds = unique(productsWithVariants.map(p => p.id));
+        const store = await this.channelAssignmentService.getStoreOfChannel(ctx, input.channelId);
+        const listingChanges = await this.channelAssignmentService.trackStoreListing(
+            ctx,
+            Product,
+            productIds,
+            store.id,
+        );
         // The variants travel with their Product, which was loaded in the active Channel above, so they
         // are passed as entities. Passing ids would re-scope them to the active Channel and leave a
         // variant which is no longer in it behind in the target Channel with no Product.
@@ -498,21 +513,28 @@ export class ProductService {
                 );
             }
         }
-        const productIds = unique(productsWithVariants.map(p => p.id));
         await Promise.all(
             productIds.map(id => this.channelService.removeFromChannels(ctx, Product, id, [input.channelId])),
         );
-        const products = await this.connection
-            .getRepository(ctx, Product)
-            .find({ where: { id: In(productIds) } });
-        for (const product of products) {
-            // TODO(v4-channels P1-2): ProductChannelEvent is replaced by ProductStoreEvent(ctx, product, store, listed: { before, after }).
-            await this.eventBus.publish(new ProductChannelEvent(ctx, product, input.channelId, 'removed'));
-        }
+        await this.publishProductStoreEvents(ctx, store, productIds, await listingChanges());
         return this.findByIds(
             ctx,
             productsWithVariants.map(p => p.id),
         );
+    }
+
+    private async publishProductStoreEvents(
+        ctx: RequestContext,
+        store: Store,
+        productIds: ID[],
+        changeOf: (productId: ID) => StoreListingChange,
+    ) {
+        const products = await this.connection
+            .getRepository(ctx, Product)
+            .find({ where: { id: In(productIds) } });
+        for (const product of products) {
+            await this.eventBus.publish(new ProductStoreEvent(ctx, product, store, changeOf(product.id)));
+        }
     }
 
     async addOptionGroupToProduct(

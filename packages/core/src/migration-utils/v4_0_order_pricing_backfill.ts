@@ -167,8 +167,10 @@ export interface OrderPricingBackfillResult {
      * shipping or a surcharge (for the v3.9 rows). They are taken as made after it, with the value
      * of their units. Each cancellation counts once.
      *
-     * With UUID entity IDs, only times order these records, for every Order. SQLite stores them to
-     * the second, so there a cancellation in the same second as a modification counts here too.
+     * With UUID entity IDs, the backfill can order these records only by their times, for every
+     * Order. SQLite stores times to the second, so there a cancellation in the same second as the
+     * modification counts here too. When the last two modifications of an Order have the same
+     * time, which of them is the last is a guess, so each of the Order's cancellations counts.
      */
     ambiguousCancellationTimes: number;
     /**
@@ -365,6 +367,8 @@ interface LastModification {
      */
     ownRows: Set<string>;
     ownEntries: Set<string>;
+    /** With UUIDs, whether the modification before it has the same time. */
+    tiedWithPrevious: boolean;
 }
 
 /** The rows of one order that the backfill reads, with what the writer needs besides. */
@@ -515,6 +519,7 @@ class ChunkRunner {
                 firstLineKey: lines.length ? key(ml)(lines[0]) : undefined,
                 ownRows: new Set(),
                 ownEntries: new Set(),
+                tiedWithPrevious: !t.idsAreOrdered && !!previous && key(m)(previous) === key(m)(r),
             };
             last.set(order, modification);
             // Its transaction began after the previous modification, and its entries after the
@@ -661,6 +666,19 @@ class ChunkRunner {
             }
             return !at || at.getTime() < modification.at.getTime();
         };
+        const orderOfLineId = new Map(lines.map(l => [String(l.id), String(l.order)]));
+        for (const [orderId, modification] of lastModification) {
+            if (!modification.tiedWithPrevious) {
+                continue;
+            }
+            const entries = historyRows.filter(e => String(e.order) === orderId);
+            const tied = entries.length
+                ? entries.map(e => `entry:${String(e.id)}`)
+                : cancellations
+                      .filter(cl => orderOfLineId.get(String(cl.orderLine)) === orderId)
+                      .map(cl => `row:${String(cl.id)}`);
+            tied.forEach(k => ambiguous.add(k));
+        }
         // Whether a v3.9 row or a history entry came before the Order's last modification.
         const rowBefore = (orderId: ID, row: any, at: Date | undefined) => {
             const modification = lastModification.get(String(orderId));
@@ -1159,12 +1177,25 @@ function workerCount(t: BackfillTables, options: RunOptions): number {
  * columns, and on a database from before v3.9 the CancellationLine `price` and `priceWithTax`
  * that v3.9 added. An imported order gets a shipping line with no ShippingMethod, so that column
  * must take a null. Checked before any order is read, so a missing column stops the backfill
- * before it has done any work.
+ * before it has done any work. On SQLite the bulk update needs `UPDATE … FROM`, which came in
+ * SQLite 3.33.
  */
 export async function assertBackfillSchema(
-    qr: Pick<QueryRunner, 'getTable'>,
-    t: Pick<BackfillTables, 'order' | 'line' | 'shipping' | 'surcharge' | 'cancellation' | 'columnName'>,
+    qr: Pick<QueryRunner, 'getTable'> & { query(sql: string): Promise<any[]> },
+    t: Pick<
+        BackfillTables,
+        'order' | 'line' | 'shipping' | 'surcharge' | 'cancellation' | 'columnName' | 'isSqlite'
+    >,
 ) {
+    if (t.isSqlite) {
+        const [{ version }] = await qr.query('SELECT sqlite_version() AS version');
+        const [major, minor] = String(version).split('.').map(Number);
+        if (major < 3 || (major === 3 && minor < 33)) {
+            throw new Error(
+                `The order pricing backfill needs SQLite 3.33 or later, for UPDATE … FROM. This database runs SQLite ${String(version)}.`,
+            );
+        }
+    }
     const byEntity = {
         Order: t.order,
         OrderLine: t.line,

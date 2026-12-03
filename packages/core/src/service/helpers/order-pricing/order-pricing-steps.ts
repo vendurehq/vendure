@@ -9,6 +9,7 @@ import {
     orderLinePrice,
     pricingInputOf,
 } from '../../../common/order-pricing/price-arithmetic';
+import { isPromotionAdjustment } from '../../../common/order-pricing/promotion-adjustments';
 import { roundMoney } from '../../../common/round-money';
 import { grossPriceOf, netPriceOf } from '../../../common/tax-utils';
 import { idsAreEqual } from '../../../common/utils';
@@ -103,8 +104,10 @@ export async function applyOrderItemPromotions(
 ): Promise<void> {
     // Clear every line before testing any promotion. Otherwise the discounts from the previous
     // calculation still reduce the subTotal which conditions such as minimum_order_amount test.
+    // Only the promotions' adjustments: the discounts a price strategy returned in step 1 stay,
+    // and the promotions see the line after them.
     for (const line of order.lines) {
-        line.clearAdjustments();
+        line.adjustments = (line.adjustments ?? []).filter(a => !isPromotionAdjustment(a));
     }
     deps.recalculateTotals(order);
 
@@ -139,17 +142,12 @@ export async function applyOrderPromotions(
     order: Order,
     promotions: Promotion[],
 ): Promise<void> {
-    const orderHasDistributedPromotions = order.discounts.some(
-        adjustment => adjustment.type === AdjustmentType.DISTRIBUTED_ORDER_PROMOTION,
-    );
-    if (orderHasDistributedPromotions) {
-        // If the Order currently has any Order-level discounts applied, we need to
-        // mark all OrderItems in the Order as "updated", since one or more of those
-        // Order-level discounts may become invalid, which will require _all_ OrderItems
-        // to be saved.
-        order.lines.forEach(line => {
-            line.clearAdjustments(AdjustmentType.DISTRIBUTED_ORDER_PROMOTION);
-        });
+    // The shares of the order-level promotions are tested again, so they are cleared. The shares
+    // of a discount that a price strategy returned in step 1 stay.
+    for (const line of order.lines) {
+        line.adjustments = (line.adjustments ?? []).filter(
+            a => a.type !== AdjustmentType.DISTRIBUTED_ORDER_PROMOTION || !isPromotionAdjustment(a),
+        );
     }
 
     deps.recalculateTotals(order);

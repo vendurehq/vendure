@@ -1,0 +1,767 @@
+import { composeStrategy, DefaultOrderPricingStrategy, mergeConfig } from '@vendure/core';
+import { createTestEnvironment } from '@vendure/testing';
+import gql from 'graphql-tag';
+import path from 'path';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { initialData } from '../../../e2e-common/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
+
+import { defaultFakeSapConfig, FakeSapConfig, FakeSapErp } from './fixtures/sap/fake-sap-erp';
+import { sap, SapDocumentLayer, SapLinePriceStrategy, SapTaxLineStrategy } from './fixtures/sap/sap-pricing';
+import { singleStageRefundablePaymentMethod } from './fixtures/test-payment-methods';
+
+/**
+ * OSS-1825: an SAP-style ERP strategy against a deterministic fake SAP, on the order pricing
+ * hooks. The SAP-n case IDs are the ERP cases of the order pricing RFC (OSS-1571, section 7).
+ */
+
+const JAN = 'T_1';
+const SCREW = 'T_2';
+const NUT = 'T_3';
+const BOTTLE = 'T_4';
+
+const materials: FakeSapConfig['materials'] = {
+    JAN: { rate: 3989750, taxCode: 'A5' },
+    SCREW: { rate: 1235, taxCode: 'A19', group: 'G1' },
+    NUT: { rate: 1010, taxCode: 'A19', group: 'G1' },
+    BOTTLE: { rate: 10000, taxCode: 'A19', deposit: 25, depositTaxCode: 'A5', cost: 40 },
+};
+/** A rounding unit of 0.01, so there is no DIFF. The tests of DIFF set SAP's 0.05. */
+const baseConfig = () => defaultFakeSapConfig({ materials, roundingUnit: 1 });
+const DIFF_UNIT = 5;
+
+export const ORDER_FIELDS = `
+    id
+    code
+    state
+    subTotal
+    subTotalWithTax
+    surchargeTotal
+    surchargeTotalWithTax
+    total
+    totalWithTax
+    pricingStatus
+    discounts { adjustmentSource amount amountWithTax }
+    surcharges { sku type description price priceWithTax taxLines { amount } }
+    taxSummary { description taxRate taxBase taxTotal }
+    lines {
+        id
+        quantity
+        productVariant { sku }
+        unitPrice
+        linePrice
+        linePriceWithTax
+        discountedLinePrice
+        proratedLinePrice
+        proratedLinePriceWithTax
+        discounts { adjustmentSource type amount amountWithTax }
+        charges { adjustmentSource description amount amountWithTax taxLines { taxRate amount } }
+        taxLines { description taxRate amount }
+    }
+`;
+
+const ACTIVE_ORDER = gql`
+    query SapActiveOrder { activeOrder { ${ORDER_FIELDS} } }
+`;
+const ADD_ITEM = gql`
+    mutation SapAddItem($productVariantId: ID!, $quantity: Int!) {
+        addItemToOrder(productVariantId: $productVariantId, quantity: $quantity) {
+            ... on Order { ${ORDER_FIELDS} }
+            ... on ErrorResult { errorCode message }
+        }
+    }
+`;
+const SET_CUSTOMER = gql`
+    mutation SapSetCustomer($input: CreateCustomerInput!) {
+        setCustomerForOrder(input: $input) {
+            ... on Order {
+                id
+            }
+            ... on ErrorResult {
+                errorCode
+                message
+            }
+        }
+    }
+`;
+const SET_ADDRESS = gql`
+    mutation SapSetAddress($input: CreateAddressInput!) {
+        setOrderShippingAddress(input: $input) {
+            ... on Order {
+                id
+            }
+        }
+    }
+`;
+const SHIPPING_METHODS = gql`
+    query SapShippingMethods {
+        eligibleShippingMethods {
+            id
+        }
+    }
+`;
+const SET_SHIPPING = gql`
+    mutation SapSetShipping($id: [ID!]!) {
+        setOrderShippingMethod(shippingMethodId: $id) {
+            ... on Order {
+                id
+            }
+            ... on ErrorResult {
+                errorCode
+                message
+            }
+        }
+    }
+`;
+const TRANSITION = gql`
+    mutation SapTransition($state: String!) {
+        transitionOrderToState(state: $state) {
+            ... on Order {
+                id
+                state
+                pricingStatus
+                totalWithTax
+            }
+            ... on OrderStateTransitionError {
+                errorCode
+                transitionError
+            }
+        }
+    }
+`;
+const ADD_PAYMENT = gql`
+    mutation SapAddPayment($input: PaymentInput!) {
+        addPaymentToOrder(input: $input) {
+            ... on Order {
+                id
+                state
+                payments {
+                    id
+                    amount
+                }
+            }
+            ... on ErrorResult {
+                errorCode
+                message
+            }
+        }
+    }
+`;
+const ADMIN_ORDER = gql`
+    query SapAdminOrder($id: ID!) { order(id: $id) { ${ORDER_FIELDS} payments { id amount refunds { total reason } } } }
+`;
+const ADMIN_TRANSITION = gql`
+    mutation SapAdminTransition($id: ID!, $state: String!) {
+        transitionOrderToState(id: $id, state: $state) {
+            ... on Order {
+                id
+                state
+            }
+            ... on OrderStateTransitionError {
+                errorCode
+                transitionError
+            }
+        }
+    }
+`;
+const MODIFY = gql`
+    mutation SapModify($input: ModifyOrderInput!) {
+        modifyOrder(input: $input) {
+            ... on Order { ${ORDER_FIELDS} }
+            ... on ErrorResult { errorCode message }
+        }
+    }
+`;
+const CANCEL = gql`
+    mutation SapCancel($input: CancelOrderInput!) {
+        cancelOrder(input: $input) {
+            ... on Order {
+                id
+                state
+            }
+            ... on ErrorResult {
+                errorCode
+                message
+            }
+        }
+    }
+`;
+const CREATE_PROMOTION = gql`
+    mutation SapCreatePromotion($input: CreatePromotionInput!) {
+        createPromotion(input: $input) {
+            ... on Promotion {
+                id
+            }
+        }
+    }
+`;
+const APPLY_COUPON = gql`
+    mutation SapApplyCoupon($couponCode: String!) {
+        applyCouponCode(couponCode: $couponCode) {
+            ... on Order {
+                id
+                couponCodes
+            }
+            ... on ErrorResult {
+                errorCode
+                message
+            }
+        }
+    }
+`;
+const REFUND = gql`
+    mutation SapRefund($input: RefundOrderInput!) {
+        refundOrder(input: $input) {
+            ... on Refund {
+                id
+                total
+                state
+                reason
+                lines {
+                    orderLineId
+                    quantity
+                }
+            }
+            ... on ErrorResult {
+                errorCode
+                message
+            }
+        }
+    }
+`;
+const ADJUST_LINE = gql`
+    mutation SapAdjustLine($orderLineId: ID!, $quantity: Int!) {
+        adjustOrderLine(orderLineId: $orderLineId, quantity: $quantity) {
+            ... on Order { ${ORDER_FIELDS} }
+            ... on ErrorResult { errorCode message }
+        }
+    }
+`;
+
+describe('SAP-style ERP pricing', () => {
+    sap.erp = new FakeSapErp(baseConfig());
+    const { server, adminClient, shopClient } = createTestEnvironment(
+        mergeConfig(testConfig(), {
+            paymentOptions: { paymentMethodHandlers: [singleStageRefundablePaymentMethod] },
+            orderOptions: {
+                orderItemPriceCalculationStrategy: new SapLinePriceStrategy(),
+                orderPricingStrategy: composeStrategy(SapDocumentLayer, new DefaultOrderPricingStrategy()),
+            },
+            taxOptions: { taxLineCalculationStrategy: new SapTaxLineStrategy() },
+        }),
+    );
+
+    beforeAll(async () => {
+        await server.init({
+            initialData: {
+                ...initialData,
+                taxRates: [
+                    { name: 'Standard Tax', percentage: 19 },
+                    { name: 'Reduced Tax', percentage: 5 },
+                    { name: 'Zero Tax', percentage: 0 },
+                ],
+                paymentMethods: [
+                    {
+                        name: singleStageRefundablePaymentMethod.code,
+                        handler: { code: singleStageRefundablePaymentMethod.code, arguments: [] },
+                    },
+                ],
+            },
+            productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-sap.csv'),
+            customerCount: 1,
+        });
+        await adminClient.asSuperAdmin();
+    }, TEST_SETUP_TIMEOUT_MS);
+
+    afterAll(async () => {
+        await server.destroy();
+    });
+
+    beforeEach(async () => {
+        sap.erp.config = baseConfig();
+        sap.erp.calls = [];
+        SapLinePriceStrategy.lineCalls = [];
+        await shopClient.asAnonymousUser();
+    });
+
+    async function add(productVariantId: string, quantity: number) {
+        const { addItemToOrder } = await shopClient.query(ADD_ITEM, { productVariantId, quantity });
+        if (addItemToOrder.errorCode) {
+            throw new Error(addItemToOrder.message);
+        }
+        return addItemToOrder;
+    }
+    async function adjust(orderLineId: string, quantity: number) {
+        const { adjustOrderLine } = await shopClient.query(ADJUST_LINE, { orderLineId, quantity });
+        if (adjustOrderLine.errorCode) {
+            throw new Error(adjustOrderLine.message);
+        }
+        return adjustOrderLine;
+    }
+    async function activeOrder() {
+        return (await shopClient.query(ACTIVE_ORDER)).activeOrder;
+    }
+    async function setAddress() {
+        await shopClient.query(SET_ADDRESS, {
+            input: {
+                fullName: 'S AP',
+                streetLine1: '1 Ring',
+                city: 'Wien',
+                postalCode: '1010',
+                countryCode: 'AT',
+            },
+        });
+    }
+    async function checkout() {
+        await shopClient.query(SET_CUSTOMER, {
+            input: { emailAddress: `sap-${Math.random()}@example.com`, firstName: 'S', lastName: 'AP' },
+        });
+        await setAddress();
+        const { eligibleShippingMethods } = await shopClient.query(SHIPPING_METHODS);
+        await shopClient.query(SET_SHIPPING, { id: [eligibleShippingMethods[0].id] });
+        const { transitionOrderToState } = await shopClient.query(TRANSITION, { state: 'ArrangingPayment' });
+        return transitionOrderToState;
+    }
+    async function placeOrder() {
+        const moved = await checkout();
+        expect(moved.state).toBe('ArrangingPayment');
+        const { addPaymentToOrder } = await shopClient.query(ADD_PAYMENT, {
+            input: { method: singleStageRefundablePaymentMethod.code, metadata: {} },
+        });
+        expect(addPaymentToOrder.state).toBe('PaymentSettled');
+        return (await adminClient.query(ADMIN_ORDER, { id: addPaymentToOrder.id })).order;
+    }
+    const line = (order: any, sku: string) => order.lines.find((l: any) => l.productVariant.sku === sku);
+    const diffPart = (price: number) => ({
+        sku: 'SAP-DIFF',
+        type: 'rounding',
+        description: 'Rounding difference (DIFF)',
+        price,
+        priceWithTax: price,
+        taxLines: [],
+    });
+
+    describe('line prices (SAP-1, SAP-2)', () => {
+        for (const pricingUnit of ['per-piece', 'per-10'] as const) {
+            it(`SAP-1, ${pricingUnit}: stores the line total 24.70 for 20 × 1.235; the unit price is for display`, async () => {
+                sap.erp.configure({ pricingUnit });
+                const order = await add(SCREW, 20);
+                const screw = line(order, 'SCREW');
+                expect(screw.linePrice).toBe(2470);
+                expect(screw.unitPrice).toBe(124);
+                // MWST 19% of 24.70 = 4.693
+                expect(screw.taxLines).toEqual([{ description: 'MWST A19', taxRate: 19, amount: 469 }]);
+                expect(order.totalWithTax).toBe(2939);
+            });
+        }
+
+        it('SAP-2: 20 × 1.01 less 5% stores 19.19, with the discount as its own part', async () => {
+            sap.erp.configure({ groupScales: { G1: [{ minQuantity: 20, percent: 5 }] } });
+            const order = await add(NUT, 20);
+            const nut = line(order, 'NUT');
+            expect(nut.linePrice).toBe(2020);
+            expect(nut.discounts).toEqual([
+                { adjustmentSource: 'erp:ZGRP', type: 'PROMOTION', amount: -101, amountWithTax: -120 },
+            ]);
+            expect(nut.discountedLinePrice).toBe(1919);
+            expect(nut.proratedLinePrice).toBe(1919);
+            // 19% of 19.19 = 3.6461; the gross chain adds up: 24.04 - 1.20 = 22.84 = 19.19 + 3.65
+            expect(nut.linePriceWithTax + nut.discounts[0].amountWithTax).toBe(nut.proratedLinePriceWithTax);
+            expect(nut.proratedLinePriceWithTax).toBe(1919 + 365);
+        });
+
+        it('SAP-13: a header discount is stored as SAP split it, and not spread again', async () => {
+            sap.erp.configure({ headerDiscount: 1000 });
+            await add(NUT, 10);
+            const order = await add(SCREW, 20);
+            const shares = [line(order, 'NUT'), line(order, 'SCREW')].map((l: any) => l.discounts[0]);
+            expect(shares.map((s: any) => s.adjustmentSource)).toEqual(['erp:HB00', 'erp:HB00']);
+            expect(shares.map((s: any) => s.type)).toEqual([
+                'DISTRIBUTED_ORDER_PROMOTION',
+                'DISTRIBUTED_ORDER_PROMOTION',
+            ]);
+            // Split by value, 10.10 and 24.70, with the rest on the largest item.
+            expect(shares.map((s: any) => s.amount)).toEqual([-290, -710]);
+            expect(order.subTotal).toBe(1010 + 2470 - 1000);
+        });
+
+        it('replaces the parts of the previous answer when SAP answers differently', async () => {
+            sap.erp.configure({ groupScales: { G1: [{ minQuantity: 20, percent: 5 }] } });
+            const order = await add(NUT, 20);
+            expect(line(order, 'NUT').discounts.map((d: any) => d.adjustmentSource)).toEqual(['erp:ZGRP']);
+            sap.erp.configure({ groupScales: {}, headerDiscount: 100 });
+            const after = await adjust(line(order, 'NUT').id, 20);
+            expect(line(after, 'NUT').discounts.map((d: any) => [d.adjustmentSource, d.amount])).toEqual([
+                ['erp:HB00', -100],
+            ]);
+        });
+    });
+
+    describe('every line on every run (SAP-15)', () => {
+        it('a change to one line reprices another, because SAP gets every line', async () => {
+            sap.erp.configure({ groupScales: { G1: [{ minQuantity: 20, percent: 5 }] } });
+            await add(NUT, 10);
+            let order = await add(SCREW, 10);
+            // 10 + 10 units of group G1 reach the scale: both lines get 5% off.
+            expect(line(order, 'NUT').discounts.map((d: any) => d.amount)).toEqual([-51]);
+            expect(line(order, 'SCREW').discounts.map((d: any) => d.amount)).toEqual([-62]);
+            expect(sap.erp.calls.at(-1)?.items).toBe(2);
+
+            order = await adjust(line(order, 'SCREW').id, 5);
+            // The nut line didn't change, but its group scale is gone.
+            expect(line(order, 'NUT').discounts).toEqual([]);
+            expect(line(order, 'NUT').proratedLinePrice).toBe(1010);
+        });
+
+        it('a change that is not to a line, such as the shipping address, asks SAP about every line', async () => {
+            await add(NUT, 10);
+            await add(SCREW, 10);
+            SapLinePriceStrategy.lineCalls = [];
+            await setAddress();
+            expect(SapLinePriceStrategy.lineCalls).toEqual([2]);
+            // Reading the order does not price it again.
+            await activeOrder();
+            expect(SapLinePriceStrategy.lineCalls).toEqual([2]);
+        });
+
+        it('asks SAP once per pricing run when no Vendure promotion applies', async () => {
+            await add(SCREW, 20);
+            expect(sap.erp.calls).toEqual([{ kind: 'simulate', items: 1 }]);
+        });
+    });
+
+    describe('promotions after the ERP discounts', () => {
+        // 20 nuts are 20.20 at the list price and 19.19 after SAP's group scale.
+        const coupons = { low: 'SAP_PROMO_LOW', high: 'SAP_PROMO_HIGH' };
+        beforeAll(async () => {
+            for (const [couponCode, amount] of [
+                [coupons.low, 1000],
+                [coupons.high, 1920],
+            ] as const) {
+                await adminClient.query(CREATE_PROMOTION, {
+                    input: {
+                        enabled: true,
+                        couponCode,
+                        conditions: [
+                            {
+                                code: 'minimum_order_amount',
+                                arguments: [
+                                    { name: 'amount', value: String(amount) },
+                                    { name: 'taxInclusive', value: 'false' },
+                                ],
+                            },
+                        ],
+                        actions: [
+                            { code: 'order_fixed_discount', arguments: [{ name: 'discount', value: '100' }] },
+                        ],
+                        translations: [{ languageCode: 'en', name: `1.00 off (${couponCode})` }],
+                    },
+                });
+            }
+        });
+        const scale = { groupScales: { G1: [{ minQuantity: 20, percent: 5 }] } };
+        const parts = (order: any) =>
+            line(order, 'NUT').discounts.map((d: any) => [
+                d.adjustmentSource.split(':')[0],
+                d.type,
+                d.amount,
+            ]);
+
+        it("keeps the ERP's discount next to a promotion's share", async () => {
+            sap.erp.configure(scale);
+            await add(NUT, 20);
+            await shopClient.query(APPLY_COUPON, { couponCode: coupons.low });
+            const order = await activeOrder();
+            expect(parts(order)).toEqual([
+                ['erp', 'PROMOTION', -101],
+                ['PROMOTION', 'DISTRIBUTED_ORDER_PROMOTION', -100],
+            ]);
+            expect(line(order, 'NUT').proratedLinePrice).toBe(1819);
+        });
+
+        it('tests a promotion against the line after the ERP discount', async () => {
+            sap.erp.configure(scale);
+            await add(NUT, 20);
+            // 19.19 is under the 19.20 threshold, though the list value 20.20 isn't.
+            const { applyCouponCode } = await shopClient.query(APPLY_COUPON, { couponCode: coupons.high });
+            expect(applyCouponCode.couponCodes).toEqual([coupons.high]);
+            expect(parts(await activeOrder())).toEqual([['erp', 'PROMOTION', -101]]);
+        });
+    });
+
+    describe("Jan's 199.50 (SAP-3, SAP-4)", () => {
+        it('as MWST 199.49 plus DIFF 0.01: DIFF is one rounding surcharge without tax lines', async () => {
+            sap.erp.configure({ roundingUnit: DIFF_UNIT });
+            const order = await add(JAN, 1);
+            const jan = line(order, 'JAN');
+            expect(jan.taxLines).toEqual([{ description: 'MWST A5', taxRate: 5, amount: 19949 }]);
+            expect(order.surcharges).toEqual([diffPart(1)]);
+            expect(order.subTotal).toBe(398975);
+            expect(order.totalWithTax).toBe(418925);
+        });
+
+        it('as the MWST amount 199.50: no rounding part', async () => {
+            sap.erp.configure({ roundingUnit: DIFF_UNIT, taxMode: 'mwst-rounded' });
+            const order = await add(JAN, 1);
+            expect(line(order, 'JAN').taxLines[0].amount).toBe(19950);
+            expect(order.surcharges).toEqual([]);
+            expect(order.totalWithTax).toBe(418925);
+        });
+
+        it('SAP-4: DIFF rounds the final amount with line charges, and is replaced on each run', async () => {
+            sap.erp.configure({ roundingUnit: DIFF_UNIT, headerSurcharge: 500 });
+            await add(NUT, 10);
+            const order = await add(SCREW, 20);
+            // 39.80 + 7.56 = 47.36, and DIFF rounds it to 47.35, the final amount SAP has.
+            expect(order.surcharges).toEqual([diffPart(-1)]);
+            expect(order.totalWithTax).toBe(4735);
+            const after = await adjust(line(order, 'SCREW').id, 20);
+            expect(after.surcharges).toEqual([diffPart(-1)]);
+        });
+
+        it('SAP-5: an FI header difference is a rounding part with its own tax line', async () => {
+            sap.erp.configure({
+                roundingUnit: DIFF_UNIT,
+                fiHeaderDifference: { net: 2, tax: 1, taxCode: 'A19' },
+            });
+            const order = await add(SCREW, 20);
+            expect(order.surcharges).toEqual([
+                diffPart(1),
+                {
+                    sku: 'SAP-FI',
+                    type: 'rounding',
+                    description: 'FI header difference',
+                    price: 2,
+                    priceWithTax: 3,
+                    taxLines: [{ amount: 1 }],
+                },
+            ]);
+            expect(order.surchargeTotal).toBe(3);
+            expect(order.surchargeTotalWithTax).toBe(4);
+            expect(order.totalWithTax).toBe(2470 + 469 + 4);
+        });
+    });
+
+    describe('stability: six runs on an unchanged cart (SAP-16)', () => {
+        // A fixed 40.75 off the order with a gross threshold. Vendure's rate tax on 3,989.75 is
+        // 199.49 (4,189.24 gross); SAP's MWST is 199.49 or 199.50, depending on the mode. 4,189.25
+        // sits inside that gap.
+        const coupons = { below: 'SAP_STABLE_BELOW', inGap: 'SAP_STABLE_GAP' };
+        beforeAll(async () => {
+            for (const [couponCode, amount] of [
+                [coupons.below, 418924],
+                [coupons.inGap, 418925],
+            ] as const) {
+                await adminClient.query(CREATE_PROMOTION, {
+                    input: {
+                        enabled: true,
+                        couponCode,
+                        conditions: [
+                            {
+                                code: 'minimum_order_amount',
+                                arguments: [
+                                    { name: 'amount', value: String(amount) },
+                                    { name: 'taxInclusive', value: 'true' },
+                                ],
+                            },
+                        ],
+                        actions: [
+                            {
+                                code: 'order_fixed_discount',
+                                arguments: [{ name: 'discount', value: '4075' }],
+                            },
+                        ],
+                        translations: [{ languageCode: 'en', name: `40.75 off (${couponCode})` }],
+                    },
+                });
+            }
+        });
+
+        for (const taxMode of ['mwst-plus-diff', 'mwst-rounded'] as const) {
+            for (const [threshold, couponCode, applies] of [
+                ['below the gap', coupons.below, true],
+                ['inside the gap', coupons.inGap, false],
+            ] as const) {
+                it(`${taxMode}, threshold ${threshold}: the same snapshot six times`, async () => {
+                    sap.erp.configure({ taxMode, roundingUnit: DIFF_UNIT });
+                    const first = await add(JAN, 1);
+                    const { applyCouponCode } = await shopClient.query(APPLY_COUPON, { couponCode });
+                    expect(applyCouponCode.couponCodes).toEqual([couponCode]);
+                    const janId = line(first, 'JAN').id;
+                    sap.erp.calls = [];
+                    const runs = [];
+                    for (let i = 0; i < 6; i++) {
+                        runs.push(await adjust(janId, 1));
+                    }
+                    // Each run asked SAP again: two calls with the promotion (ZVEN), one without.
+                    expect(sap.erp.calls.length).toBe(6 * (applies ? 2 : 1));
+                    for (const run of runs.slice(1)) {
+                        expect(run).toEqual(runs[0]);
+                    }
+                    expect(runs[0].discounts.map((d: any) => d.amount)).toEqual(applies ? [-4075] : []);
+                });
+            }
+        }
+    });
+
+    describe('line charges', () => {
+        it('HM00 is spread over the items as a charge taxed like its line', async () => {
+            sap.erp.configure({ headerSurcharge: 500 });
+            await add(NUT, 10);
+            const order = await add(SCREW, 20);
+            const nut = line(order, 'NUT');
+            expect(nut.charges).toEqual([
+                {
+                    adjustmentSource: 'erp:HM00',
+                    description: 'Order value surcharge',
+                    amount: 145,
+                    amountWithTax: 172,
+                    taxLines: null,
+                },
+            ]);
+            expect(line(order, 'SCREW').charges.map((c: any) => c.amount)).toEqual([355]);
+            // The charge isn't part of the line price, but is part of the line's value.
+            expect(nut.linePrice).toBe(1010);
+            expect(nut.discountedLinePrice).toBe(1010);
+            expect(nut.proratedLinePrice).toBe(1155);
+            // MWST on 11.55 and 28.25 is 2.19 and 5.37.
+            expect(nut.taxLines[0].amount).toBe(219);
+            expect(nut.proratedLinePrice + nut.taxLines[0].amount).toBe(nut.proratedLinePriceWithTax);
+            expect(order.totalWithTax).toBe(3980 + 756);
+        });
+
+        it('SAP-8: a deposit is a charge with its own tax line, and VPRS (statistical) never counts', async () => {
+            const order = await add(BOTTLE, 6);
+            const bottle = line(order, 'BOTTLE');
+            expect(bottle.charges).toEqual([
+                {
+                    adjustmentSource: 'erp:DEPO',
+                    description: 'Deposit',
+                    amount: 150,
+                    // MWST A5 on the deposit: 5% of 1.50 is 0.075, rounded to 0.08
+                    amountWithTax: 158,
+                    taxLines: [{ taxRate: 5, amount: 8 }],
+                },
+            ]);
+            expect(bottle.taxLines).toEqual([{ description: 'MWST A19', taxRate: 19, amount: 1140 }]);
+            expect(order.totalWithTax).toBe(6000 + 1140 + 158);
+            expect(bottle.discounts).toEqual([]);
+        });
+
+        it('SAP-8: inclusive free goods (NRAB) are a discount on the main line, with no extra line', async () => {
+            sap.erp.configure({
+                freeGoods: 'inclusive',
+                freeGoodsRule: { material: 'NUT', per: 10, free: 1 },
+            });
+            const order = await add(NUT, 10);
+            expect(line(order, 'NUT').discounts.map((d: any) => [d.adjustmentSource, d.amount])).toEqual([
+                ['erp:NRAB', -101],
+            ]);
+            expect(order.lines.length).toBe(1);
+        });
+
+        // A modification requotes every line: the unchanged line keeps the deposit tax it was paid with.
+        it('keeps the paid deposit tax of an unchanged line when a modification adds a line', async () => {
+            await add(BOTTLE, 6);
+            const placed = await placeOrder();
+            const paid = line(placed, 'BOTTLE');
+            expect(paid.charges[0].taxLines).toEqual([{ taxRate: 5, amount: 8 }]);
+            const { transitionOrderToState } = await adminClient.query(ADMIN_TRANSITION, {
+                id: placed.id,
+                state: 'Modifying',
+            });
+            expect(transitionOrderToState.state).toBe('Modifying');
+            const { modifyOrder } = await adminClient.query(MODIFY, {
+                input: {
+                    orderId: placed.id,
+                    dryRun: true,
+                    addItems: [{ productVariantId: NUT, quantity: 1 }],
+                },
+            });
+            expect(modifyOrder.errorCode).toBeUndefined();
+            const bottle = line(modifyOrder, 'BOTTLE');
+            expect(bottle.charges).toEqual(paid.charges);
+            expect(bottle.taxLines).toEqual(paid.taxLines);
+            expect(line(modifyOrder, 'NUT').linePrice).toBe(101);
+            await adminClient.query(ADMIN_TRANSITION, { id: placed.id, state: 'PaymentSettled' });
+        });
+
+        it('a charge follows its line on a cancellation, and empties are refunded without one', async () => {
+            await add(BOTTLE, 6);
+            const placed = await placeOrder();
+            const bottle = line(placed, 'BOTTLE');
+            const { cancelOrder } = await adminClient.query(CANCEL, {
+                input: { orderId: placed.id, lines: [{ orderLineId: bottle.id, quantity: 2 }] },
+            });
+            expect(cancelOrder.errorCode).toBeUndefined();
+            const afterCancel = (await adminClient.query(ADMIN_ORDER, { id: placed.id })).order;
+            const remaining = line(afterCancel, 'BOTTLE');
+            expect(remaining.linePrice).toBe(4000);
+            // The deposit keeps 4 of its 6 paid units: 1.00 and 4/6 of 0.08, which is 0.05.
+            expect(remaining.charges).toEqual([
+                {
+                    adjustmentSource: 'erp:DEPO',
+                    description: 'Deposit',
+                    amount: 100,
+                    amountWithTax: 105,
+                    taxLines: [{ taxRate: 5, amount: 5 }],
+                },
+            ]);
+            expect(remaining.taxLines[0].amount).toBe(760);
+            expect(afterCancel.subTotalWithTax).toBe(4000 + 760 + 105);
+
+            // The 4 remaining bottles come back empty: the deposit is refunded with a refund that
+            // names the line, without cancelling it.
+            const { refundOrder } = await adminClient.query(REFUND, {
+                input: {
+                    paymentId: placed.payments[0].id,
+                    amount: 100,
+                    lines: [{ orderLineId: remaining.id, quantity: 4 }],
+                    reason: 'Empties returned',
+                },
+            });
+            expect(refundOrder).toMatchObject({ total: 100, state: 'Settled', reason: 'Empties returned' });
+            const afterRefund = (await adminClient.query(ADMIN_ORDER, { id: placed.id })).order;
+            // The goods stay sold: the snapshot doesn't change.
+            expect(afterRefund.totalWithTax).toBe(afterCancel.totalWithTax);
+            expect(line(afterRefund, 'BOTTLE').quantity).toBe(4);
+        });
+    });
+
+    describe('the credit memo (SAP-12)', () => {
+        it('prices a cancellation as a credit memo: 9 of 20 at 1.235 credit 11.12 and 2.11', async () => {
+            await add(SCREW, 20);
+            const placed = await placeOrder();
+            const screw = line(placed, 'SCREW');
+            expect({ net: screw.proratedLinePrice, tax: screw.taxLines[0].amount }).toEqual({
+                net: 2470,
+                tax: 469,
+            });
+            SapDocumentLayer.cancellationCalls = 0;
+            sap.erp.calls = [];
+
+            await adminClient.query(CANCEL, {
+                input: { orderId: placed.id, lines: [{ orderLineId: screw.id, quantity: 9 }] },
+            });
+            // One pricing of the cancellation, and one credit memo from SAP.
+            expect(SapDocumentLayer.cancellationCalls).toBe(1);
+            expect(sap.erp.calls).toEqual([{ kind: 'credit-memo', items: 1 }]);
+            const first = line((await adminClient.query(ADMIN_ORDER, { id: placed.id })).order, 'SCREW');
+            // SAP prices 9 × 1.235 = 11.115 as 11.12 net and 2.11 MWST. Vendure's per-unit split
+            // of 24.70 would credit 11.11.
+            expect(first.proratedLinePrice).toBe(2470 - 1112);
+            expect(first.taxLines[0].amount).toBe(469 - 211);
+            expect(first.proratedLinePrice + first.taxLines[0].amount).toBe(first.proratedLinePriceWithTax);
+
+            await adminClient.query(CANCEL, {
+                input: { orderId: placed.id, lines: [{ orderLineId: screw.id, quantity: 11 }] },
+            });
+            const after = (await adminClient.query(ADMIN_ORDER, { id: placed.id })).order;
+            const last = line(after, 'SCREW');
+            // The last cancellation takes what's left, so the credits add up to what was paid.
+            expect([last.proratedLinePrice, last.taxLines[0].amount]).toEqual([0, 0]);
+            expect(after.subTotalWithTax).toBe(0);
+        });
+    });
+});
