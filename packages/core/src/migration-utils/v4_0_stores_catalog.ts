@@ -66,8 +66,12 @@ const defaultLog: Required<CatalogAssignmentsMigrationOptions>['log'] = {
  * `product_store` and `collection_store` tables, whose rows refer to the Store. Each Channel has
  * a Store with the Channel's id, so every row keeps its ids.
  *
- * This helper copies the rows which are not in the new tables yet, with any other column that
- * both tables have. It needs the Stores, so call it after {@link migrateChannelsToStores}. It
+ * {@link migrateChannelsToStores} copies the rows of each Channel whose Store it creates, so on a
+ * normal upgrade, where no Channel has a Store yet, it copies them all and this helper finds
+ * nothing left to copy. This helper copies the rows of Channels which already had a Store, as in a
+ * database which was started with `synchronize` before the migration, or one where the helper is
+ * run again. It copies the rows which are not in the new tables yet, with any other column that
+ * both tables have, and needs the Stores, so call it after `migrateChannelsToStores()`. It
  * leaves the v3 tables in place for v3 servers, and can be run again. A second run copies every
  * row which the v4 tables lack, so it also restores the assignments which v4 servers removed in
  * between. Rows of a Channel which has no Store are skipped: they are counted in the result and
@@ -106,7 +110,10 @@ export async function migrateCatalogAssignmentsToStores(
     const skipped = skippedRows.reduce((total, row) => total + row.count, 0);
     const skippedChannelIds = Array.from(new Set(skippedRows.map(row => row.channelId))).sort();
     log.info(
-        `Copied ${products.copied} Product and ${collections.copied} Collection assignment(s) to their Stores.`,
+        products.copied || collections.copied
+            ? `Copied ${products.copied} Product and ${collections.copied} Collection assignment(s) to their Stores.`
+            : 'No Product or Collection assignments were left to copy. migrateChannelsToStores() copies ' +
+                  'the assignments of each Channel whose Store it writes.',
     );
     if (skipped) {
         log.warn(
@@ -191,7 +198,7 @@ export async function removeLegacyCatalogAssignmentTables(
     // Writing the Stores copies the rows of their Channels. The copy after it is for rows which
     // another process may have added in between.
     const mirrorCopied = channelsWithoutStore.length
-        ? (await migrateChannelsToStores(queryRunner)).catalogAssignmentsCopied
+        ? (await migrateChannelsToStores(queryRunner, { log })).catalogAssignmentsCopied
         : { products: 0, collections: 0 };
     const products =
         mirrorCopied.products +

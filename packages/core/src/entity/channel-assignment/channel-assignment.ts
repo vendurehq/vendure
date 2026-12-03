@@ -114,7 +114,11 @@ export function ChannelAssignmentEntity(options: ChannelAssignmentEntityOptions)
  * @description
  * Declares a Store assignment entity (see {@link StoreAssignment}) for a {@link ChannelAware}
  * entity. Like {@link ChannelAssignmentEntity}, but the rows are keyed by `storeId`, with a foreign
- * key to the {@link Store}. The entity's `channels` relation must name the table and its columns:
+ * key to the {@link Store}. The entity's `channels` relation must name the table and its columns.
+ * The naming strategy maps those names, and the property names of the key columns of the Store
+ * assignment entity, to the database columns. So it must map a custom column name as it maps the
+ * same property name, as the default strategy and the common snake_case strategies do. Otherwise
+ * Vendure refuses to start, and names the columns which differ.
  *
  * ```ts
  * \@ManyToMany(type => Channel, channel => channel.products)

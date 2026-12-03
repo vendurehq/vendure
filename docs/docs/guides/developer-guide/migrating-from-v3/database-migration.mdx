@@ -89,10 +89,12 @@ If you stop every v3 server and worker before you migrate, call both helpers fro
            await migrateTrackInventoryToChannels(queryRunner);
            // Out-of-stock threshold: copies the global setting to every Channel
            await migrateOutOfStockThresholdToChannels(queryRunner);
-           // Stores, Markets and SalesChannels: mirrors every Channel. Call it after the helpers
+           // Stores, Markets and SalesChannels: mirrors every Channel, and copies the Product and
+           // Collection assignments of each Channel to its new Store. Call it after the helpers
            // above, because it copies Channel values which they set
            await migrateChannelsToStores(queryRunner);
-           // Product and Collection assignments: copies them to the Stores written above
+           // Product and Collection assignments of Channels which already had a Store. On a
+           // normal upgrade there are none, and it copies nothing
            await migrateCatalogAssignmentsToStores(queryRunner);
            // For a rolling deployment, leave this out and call it from a later migration
            await removeLegacyCatalogAssignmentTables(queryRunner);
@@ -230,15 +232,17 @@ While Channels exist, a Store, Market or SalesChannel can't be created on its ow
 
 In v4, Products and Collections are assigned to Stores. Their assignments move from the v3 `product_channels_channel` and `collection_channels_channel` tables to the `product_store` and `collection_store` tables, whose `storeId` column refers to the Store. Each Store has the id of its Channel, so the ids stay the same, and the GraphQL API, `Product.channels` and `Collection.channels`, and the `ChannelService` work as before. The `ProductStore` and `CollectionStore` entities map the new tables.
 
-[`migrateCatalogAssignmentsToStores`](/reference/typescript-api/migration/migrate-catalog-assignments-to-stores) copies the rows that are not in the new tables yet. It needs the Stores, so call it after `migrateChannelsToStores`. The helper logs how many rows it copied and returns the counts. It can be run again: it only copies rows that are missing. Run it again only before v4 servers change any assignments, because it also restores the ones they removed.
+`migrateChannelsToStores` copies the rows of each Channel whose Store it creates. On a normal upgrade no Channel has a Store yet, so it copies every row, and returns the counts as `catalogAssignmentsCopied`.
 
-Rows of a Channel without a Store, such as one that a v3 server created after `migrateChannelsToStores` ran, are skipped. The helper counts them in its result (`skipped` and `skippedChannelIds`) and logs the Channel ids. They are copied when Vendure writes the Channel's Store: on the next startup, when the Channel is saved, or when `migrateChannelsToStores` runs again. The helpers log to the Vendure Logger. Pass `{ log }` to send their messages elsewhere.
+[`migrateCatalogAssignmentsToStores`](/reference/typescript-api/migration/migrate-catalog-assignments-to-stores) copies the rows that are still not in the new tables: those of Channels which already had a Store, as in a database that was started with `synchronize: true` before the migration. On a normal upgrade it finds nothing left to copy, and logs that. It needs the Stores, so call it after `migrateChannelsToStores`. The helper logs how many rows it copied and returns the counts. It can be run again: it only copies rows that are missing. Run it again only before v4 servers change any assignments, because it also restores the ones they removed.
+
+Rows of a Channel without a Store, such as one that a v3 server created after `migrateChannelsToStores` ran, are skipped. The helper counts them in its result (`skipped` and `skippedChannelIds`) and logs the Channel ids. They are copied when Vendure writes the Channel's Store: on the next startup, when the Channel is saved, or when `migrateChannelsToStores` runs again. The catalog helpers log to the Vendure Logger, and `migrateChannelsToStores` to the console. Pass `{ log }` to any of them to send the messages elsewhere.
 
 On startup, Vendure refuses to start while a v3 table has rows and its v4 table has none, because the helper has not run. With `synchronize: true`, Vendure copies the rows instead.
 
 The helper leaves the v3 tables in place for v3 servers, and Vendure logs a warning on startup while they exist. Once the last v3 server has stopped, call [`removeLegacyCatalogAssignmentTables`](/reference/typescript-api/migration/remove-legacy-catalog-assignment-tables) from a migration: see [Removing the legacy tables](#removing-the-legacy-tables). It copies the assignments to Channels that still have no Store, lists the other rows which only the v3 tables hold as "not applied" without copying them, and then drops the v3 tables, using the `entityPrefix` and, on PostgreSQL, the `schema` of your connection options. It refuses to drop them while any row of a Channel without a Store is left. Code that reads or writes the v3 tables by name, such as raw SQL in a plugin or a script, must use the new tables and their `storeId` column.
 
-**Done when:** the helper logs the number of rows it copied, and Vendure v4 starts.
+**Done when:** `migrateChannelsToStores` (its `catalogAssignmentsCopied` result) and `migrateCatalogAssignmentsToStores` together have copied the rows of the v3 tables, both log their results, and Vendure v4 starts.
 
 ## Next steps
 

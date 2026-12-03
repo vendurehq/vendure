@@ -35,6 +35,7 @@ export {
     removeLegacyCatalogAssignmentTables,
 } from './v4_0_stores_catalog';
 export {
+    ChannelsToStoresMigrationOptions,
     ChannelsToStoresMigrationResult,
     DeletedStoreMirrorOrphan,
     StoreMirrorDrift,

@@ -528,13 +528,6 @@ async function getOrCreateDefaultPool(manager: EntityManager): Promise<CustomerP
 }
 
 /**
- * Inserts rows with their given primary keys. `Repository.save()` can't do this: on Postgres,
- * TypeORM leaves an auto-increment primary key out of the INSERT unless the column is named in
- * the column list. An explicit key does not move a Postgres sequence, so the sequence is then set
- * past the largest key, and a row inserted later without a key can't collide with a mirrored one.
- * MySQL, MariaDB and SQLite move their counters on their own.
- */
-/**
  * Copies the v3 Product and Collection assignments of the Channels whose Store was just created,
  * in the manager's transaction if it has one.
  */
@@ -552,6 +545,13 @@ async function copyLegacyCatalogAssignments(
     }
 }
 
+/**
+ * Inserts rows with their given primary keys. `Repository.save()` can't do this: on Postgres,
+ * TypeORM leaves an auto-increment primary key out of the INSERT unless the column is named in
+ * the column list. An explicit key does not move a Postgres sequence, so the sequence is then set
+ * past the largest key, and a row inserted later without a key can't collide with a mirrored one.
+ * MySQL, MariaDB and SQLite move their counters on their own.
+ */
 async function insertWithIds(
     manager: EntityManager,
     entity: typeof Store | typeof Market | typeof SalesChannel,

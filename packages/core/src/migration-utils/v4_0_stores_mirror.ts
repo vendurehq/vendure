@@ -46,6 +46,26 @@ export interface ChannelsToStoresMigrationResult {
 
 /**
  * @description
+ * Options of {@link migrateChannelsToStores}.
+ *
+ * @docsCategory migration
+ * @since 4.0.0
+ */
+export interface ChannelsToStoresMigrationOptions {
+    /**
+     * Receives the messages of the helper: what it wrote, and the rows without a Channel. By default
+     * they are written to the console.
+     */
+    log?: { info: (message: string) => void; warn: (message: string) => void };
+}
+
+const defaultLog: Required<ChannelsToStoresMigrationOptions>['log'] = {
+    info: message => console.log(`[v4 stores] ${message}`),
+    warn: message => console.log(`[v4 stores] ${message}`),
+};
+
+/**
+ * @description
  * v4.0 data migration for the Store, Market, SalesChannel and CustomerPool entities.
  *
  * In v4, a Channel's jobs are split between a Store (the order book, team and merchandising), a
@@ -90,21 +110,18 @@ export interface ChannelsToStoresMigrationResult {
  */
 export async function migrateChannelsToStores(
     queryRunner: QueryRunner,
+    options: ChannelsToStoresMigrationOptions = {},
 ): Promise<ChannelsToStoresMigrationResult> {
+    const log = options.log ?? defaultLog;
     const { created, updated, deletedOrphans, catalogAssignmentsCopied } = await writeStoreMirror(
         queryRunner.manager,
         undefined,
-        {
-            warn: message => console.log(`[v4 stores] ${message}`),
-            info: message => console.log(`[v4 stores] ${message}`),
-        },
+        { warn: log.warn, info: log.info },
     );
     const orphaned = (await findStoreMirrorDrift(queryRunner.manager)).filter(d => d.kind === 'orphaned');
-    console.log(`[v4 stores] Wrote ${created} and updated ${updated} Store, Market and SalesChannel row(s).`);
+    log.info(`Wrote ${created} and updated ${updated} Store, Market and SalesChannel row(s).`);
     if (orphaned.length) {
-        console.log(
-            `[v4 stores] These rows have no Channel and were left in place:\n${formatStoreMirrorDrift(orphaned)}`,
-        );
+        log.warn(`These rows have no Channel and were left in place:\n${formatStoreMirrorDrift(orphaned)}`);
     }
     return { created, updated, deletedOrphans, orphaned, catalogAssignmentsCopied };
 }

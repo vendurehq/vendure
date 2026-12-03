@@ -1,4 +1,4 @@
-import { QueryRunner } from 'typeorm';
+import { QueryResult, QueryRunner } from 'typeorm';
 
 import { escTable, qualifiedTableName } from './v4_0_role_assignments';
 
@@ -80,8 +80,7 @@ export async function copyLegacyRows(
     const selectColumns = [`l.${entityId}`, `l.${esc('channelId')}`, ...copied.map(c => `l.${esc(c)}`)].join(
         ', ',
     );
-    const before = await countRows(queryRunner, target);
-    await queryRunner.query(
+    const result: QueryResult = await queryRunner.query(
         `INSERT INTO ${target} (${insertColumns})
          SELECT ${selectColumns} FROM ${source} l
          WHERE EXISTS (SELECT 1 FROM ${store} s WHERE s.${esc('id')} = l.${esc('channelId')})
@@ -90,8 +89,11 @@ export async function copyLegacyRows(
              SELECT 1 FROM ${target} t
              WHERE t.${entityId} = l.${entityId} AND t.${esc('storeId')} = l.${esc('channelId')}
          )`,
+        undefined,
+        // A structured result, which carries the number of inserted rows
+        true,
     );
-    return { copied: (await countRows(queryRunner, target)) - before };
+    return { copied: result.affected ?? 0 };
 }
 
 /**
@@ -145,13 +147,6 @@ export async function findMissingRows(
 /** A Channel id read from the database, as an SQL literal. */
 function idLiteral(id: string): string {
     return `'${id.replace(/'/g, "''")}'`;
-}
-
-export async function countRows(queryRunner: QueryRunner, escapedTable: string): Promise<number> {
-    const rows: Array<{ count: string | number }> = await queryRunner.query(
-        `SELECT COUNT(*) AS ${queryRunner.connection.driver.escape('count')} FROM ${escapedTable}`,
-    );
-    return Number(rows[0].count);
 }
 
 /**

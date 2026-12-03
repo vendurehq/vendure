@@ -1,7 +1,11 @@
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import {
+    Market,
     migrateCatalogAssignmentsToStores,
+    migrateChannelsToStores,
     removeLegacyCatalogAssignmentTables,
+    SalesChannel,
+    Store,
     TransactionalConnection,
 } from '@vendure/core';
 import { ensureStoreMirrorInSync } from '@vendure/core/dist/migration-utils/v4_0_stores_mirror';
@@ -172,6 +176,34 @@ describe('migrateCatalogAssignmentsToStores()', () => {
         expect(await migrateCatalogAssignmentsToStores(queryRunner)).toMatchObject({
             products: 0,
             collections: 0,
+        });
+    });
+
+    // A v3 database has no Stores yet. The v4 migration writes them with migrateChannelsToStores(),
+    // which copies the rows of each Channel whose Store it creates.
+    it('on a normal upgrade, migrateChannelsToStores() copies the rows and leaves none for this helper', async () => {
+        const productRows = await readProductRows();
+        const collectionRows = await readCollectionRows();
+        await rewindToV3Tables();
+        const rawConnection = server.app.get(TransactionalConnection).rawConnection;
+        for (const entity of [SalesChannel, Market, Store]) {
+            await rawConnection.getRepository(entity).createQueryBuilder().delete().execute();
+        }
+        const silent = { info: () => undefined, warn: () => undefined };
+
+        const mirrored = await migrateChannelsToStores(queryRunner, { log: silent });
+
+        expect(mirrored.catalogAssignmentsCopied).toEqual({
+            products: productRows.length,
+            collections: collectionRows.length,
+        });
+        expect(await readProductRows()).toEqual(productRows);
+        expect(await readCollectionRows()).toEqual(collectionRows);
+        expect(await migrateCatalogAssignmentsToStores(queryRunner, { log: silent })).toEqual({
+            products: 0,
+            collections: 0,
+            skipped: 0,
+            skippedChannelIds: [],
         });
     });
 

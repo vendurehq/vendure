@@ -1,22 +1,29 @@
+import { Type } from '@vendure/common/lib/shared-types';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import {
     Column,
     DataSource,
+    DefaultNamingStrategy,
     Entity,
     JoinTable,
     ManyToMany,
     ManyToOne,
     MigrationInterface,
+    NamingStrategyInterface,
     PrimaryColumn,
     PrimaryGeneratedColumn,
     QueryRunner,
 } from 'typeorm';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { ensureConfigLoaded } from '../../../config/config-helpers';
+import { AutoIncrementIdStrategy } from '../../../config/entity/auto-increment-id-strategy';
 import { initializeDataSource } from '../../../connection/initialize-data-source';
 import { ChannelAssignmentEntityOptions } from '../../../entity/channel-assignment/channel-assignment-registry';
+import { coreEntitiesMap } from '../../../entity/entities';
+import { setEntityIdStrategy } from '../../../entity/set-entity-id-strategy';
 
 import { validateChannelAssignmentMetadata } from './channel-assignment.service';
 
@@ -116,6 +123,73 @@ async function metadataFor(entities: Array<new () => any>) {
     await dataSource.destroy();
     return entityMetadatas;
 }
+
+/**
+ * Maps property names and custom column names alike to snake_case, as the `SnakeNamingStrategy`
+ * of the `typeorm-naming-strategies` package does.
+ */
+class SnakeCaseNamingStrategy extends DefaultNamingStrategy {
+    protected snake(name: string) {
+        return name.replace(/[A-Z]/g, c => `_${c.toLowerCase()}`);
+    }
+    columnName(propertyName: string, customName: string | undefined, prefixes: string[]) {
+        return this.snake([...prefixes, customName ?? propertyName].join('_'));
+    }
+    joinColumnName(relationName: string, referencedColumnName: string) {
+        return this.snake(`${relationName}_${referencedColumnName}`);
+    }
+    joinTableColumnName(tableName: string, propertyName: string, columnName?: string) {
+        return this.snake(`${tableName}_${columnName ?? propertyName}`);
+    }
+}
+
+/** Maps property names to snake_case, but keeps custom column names as they are. */
+class VerbatimCustomNamesNamingStrategy extends SnakeCaseNamingStrategy {
+    columnName(propertyName: string, customName: string | undefined, prefixes: string[]) {
+        return customName ?? this.snake([...prefixes, propertyName].join('_'));
+    }
+}
+
+describe('validateChannelAssignmentMetadata() with the core entities', () => {
+    beforeAll(async () => {
+        await ensureConfigLoaded();
+        setEntityIdStrategy(
+            new AutoIncrementIdStrategy(),
+            Object.values(coreEntitiesMap) as Array<Type<any>>,
+        );
+    });
+
+    async function coreMetadataWith(namingStrategy: NamingStrategyInterface) {
+        const entities = Object.values(coreEntitiesMap) as Array<Type<any>>;
+        const dataSource = new DataSource({ type: 'sqljs', entities, namingStrategy });
+        await dataSource.initialize();
+        const { entityMetadatas } = dataSource;
+        await dataSource.destroy();
+        return entityMetadatas;
+    }
+
+    // The @JoinTable() of Product.channels and Collection.channels names the junction columns, and
+    // the naming strategy maps those names as it maps the property names of the key columns of
+    // ProductStore and CollectionStore.
+    it('accepts the Store assignment entities with a snake_case naming strategy', async () => {
+        const entityMetadatas = await coreMetadataWith(new SnakeCaseNamingStrategy());
+
+        expect(() => validateChannelAssignmentMetadata(entityMetadatas)).not.toThrow();
+        const productStore = entityMetadatas.find(m => m.tableName === 'product_store');
+        expect(productStore?.primaryColumns.map(c => c.databaseName).sort()).toEqual([
+            'product_id',
+            'store_id',
+        ]);
+    });
+
+    it('rejects a naming strategy which maps custom column names differently, naming the columns', async () => {
+        const entityMetadatas = await coreMetadataWith(new VerbatimCustomNamesNamingStrategy());
+
+        expect(() => validateChannelAssignmentMetadata(entityMetadatas)).toThrow(
+            /"product_store" of Product .* primary columns productId, storeId; found "product_store" with product_id, store_id/,
+        );
+    });
+});
 
 describe('validateChannelAssignmentMetadata()', () => {
     it('accepts an unsynchronized junction owned by a matching assignment entity', async () => {
