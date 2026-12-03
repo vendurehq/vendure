@@ -57,6 +57,7 @@ import { AssetEvent } from '../../event-bus/events/asset-event';
 import { ProductVariantChannelEvent } from '../../event-bus/events/product-variant-channel-event';
 import { ProductVariantEvent } from '../../event-bus/events/product-variant-event';
 import { ProductVariantPriceEvent } from '../../event-bus/events/product-variant-price-event';
+import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
 import { ChannelEnabledChecker } from '../helpers/channel-enabled-checker/channel-enabled-checker';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
@@ -176,6 +177,7 @@ export class ProductVariantService {
         private channelEnabledChecker: ChannelEnabledChecker,
         private requestContextService: RequestContextService,
         private ownerAccessChecker: OwnerAccessChecker,
+        private channelAssignmentService: ChannelAssignmentService,
     ) {}
 
     async findAll(
@@ -1485,7 +1487,21 @@ export class ProductVariantService {
                 ...productVariants.map(pv => pv.channels),
             );
             if (!productChannelsFromVariants.find(c => c.id === channelId)) {
-                await this.channelService.removeFromChannels(ctx, Product, variant.productId, [channelId]);
+                // A Store which lists the Product without a row keeps it listed, without variants to
+                // buy, as it does before it prices them. So its row is left alone there, and assigning
+                // the variants again makes it purchasable. Removing the Product itself takes it off sale.
+                // TODO(v4-channels P11-2): the Channel id is also the id of its Store while Channel exists.
+                const implicit = await this.channelAssignmentService.getStoreIdsWithImplicitMembership(
+                    ctx,
+                    Product,
+                    [variant.productId],
+                    [channelId],
+                );
+                if (!implicit.get(String(variant.productId))?.length) {
+                    await this.channelService.removeFromChannels(ctx, Product, variant.productId, [
+                        channelId,
+                    ]);
+                }
             }
         }
         const result = await this.findByIds(

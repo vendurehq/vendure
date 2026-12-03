@@ -38,6 +38,7 @@ import {
     applyChannelCustomFields,
     persistChannelCustomFields,
 } from '../entity/channel-assignment/channel-custom-fields';
+import { restrictToChannel } from '../service/helpers/channel-assignment/store-catalog-membership';
 import { getStoreScope, restrictToStore } from '../service/helpers/utils/store-scope';
 import { joinTreeRelationsDynamically } from '../service/helpers/utils/tree-relations-qb-joiner';
 
@@ -662,9 +663,8 @@ export class TransactionalConnection {
         const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
         this.setScopedQueryFindOptions(qb, entity, options);
 
-        qb.leftJoin('entity.channels', '__channel')
-            .andWhere('entity.id = :id', { id })
-            .andWhere('__channel.id = :channelId', { channelId });
+        qb.andWhere('entity.id = :id', { id });
+        restrictToChannel(qb, entity, 'entity', channelId);
 
         return qb.getOne().then(result => {
             return result ?? undefined;
@@ -691,9 +691,7 @@ export class TransactionalConnection {
     ): Promise<T[]> {
         const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
         this.setScopedQueryFindOptions(qb, entity, options);
-        qb.innerJoin('entity.channels', '__channel', '__channel.id = :__findInChannelId', {
-            __findInChannelId: channelId,
-        });
+        restrictToChannel(qb, entity, 'entity', channelId);
         return qb.getMany();
     }
 
@@ -721,9 +719,8 @@ export class TransactionalConnection {
         const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
         this.setScopedQueryFindOptions(qb, entity, options);
 
-        qb.leftJoin('entity.channels', 'channel')
-            .andWhere('entity.id IN (:...ids)', { ids })
-            .andWhere('channel.id = :channelId', { channelId });
+        qb.andWhere('entity.id IN (:...ids)', { ids });
+        restrictToChannel(qb, entity, 'entity', channelId);
 
         return qb.getMany();
     }
