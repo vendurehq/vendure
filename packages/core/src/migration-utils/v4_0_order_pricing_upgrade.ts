@@ -187,10 +187,11 @@ async function changeColumns(
 }
 
 /**
- * Refuses to start while an order has no order pricing snapshot. Once the v4 migration has run,
- * the `total` column is NOT NULL and only its definition is read. While it is still nullable, the
- * check looks for one order without a `total` (a scan of the orders table when there is none),
- * and warns when it finds none: the migration that sets the constraints hasn't run.
+ * Refuses to start on a v3 database, or while an order has no order pricing snapshot. Once the
+ * v4 migration has run, the `total` column is NOT NULL and only its definition is read. While it
+ * is still nullable, the check looks for one order without a `total` (a scan of the orders table
+ * when there is none), and warns when it finds none: the migration that sets the constraints
+ * hasn't run.
  *
  * @internal
  */
@@ -201,10 +202,14 @@ export async function assertOrderPricingSnapshotComplete(
     const t = new BackfillTables(queryRunner);
     const table = await queryRunner.getTable(t.order.tablePath);
     const total = table?.findColumnByName(t.columnName(t.order, 'total'));
-    if (!table || !total) {
-        // Without the table there is nothing to check. Without the column TypeORM fails on the
-        // first query of an order, and the error names the missing column.
+    if (!table) {
+        // An empty database, which synchronize or the first migration creates
         return;
+    }
+    if (!total) {
+        throw new Error(
+            `This database has orders from Vendure 3, without the order pricing columns. ${BACKFILL_HELP}`,
+        );
     }
     if (!total.isNullable) {
         return;
@@ -220,7 +225,10 @@ export async function assertOrderPricingSnapshotComplete(
     }
 }
 
-/** Whether the entity metadata itself declares `total` nullable, as some tests do. */
+/**
+ * Whether the entity metadata itself declares `total` nullable. The backfill e2e tests do, with an
+ * EntityMetadataModifier, to store orders without a snapshot; the warning would only be noise.
+ */
 function metadataNullable(t: BackfillTables): boolean {
     return !!t.order.findColumnWithPropertyName('total')?.isNullable;
 }

@@ -470,6 +470,8 @@ describe('getOrderPricingBackfillTemplate()', () => {
         const template = backfill({ v37: false, rescaledLines: 0 });
         expect(template).toContain('export class V4OrderPricingBackfill1700000000001');
         expect(template).toContain('transaction = false as const;');
+        // TypeORM's migrationsTransactionMode 'all' refuses a migration that sets `transaction`.
+        expect(template).toContain('delete the line below and pass { workers: 1 }');
         expect(template).toContain('await backfillOrderPricingSnapshot(queryRunner, {');
         expect(template).toContain('import { backfillOrderPricingSnapshot } from "@vendure/core";');
         expect(template).not.toContain('v38RescaleRan');

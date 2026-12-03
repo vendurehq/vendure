@@ -339,11 +339,11 @@ export async function writeMigrationFiles(
     options: MigrationOptions,
 ): Promise<string | undefined> {
     let migrationName: string | undefined;
-    // TODO: This can hopefully be simplified if/when TypeORM exposes this CLI command directly.
-    // See https://github.com/typeorm/typeorm/issues/4494
     const pricingUpgrade = options.fromEmpty ? undefined : await getOrderPricingUpgrade(connection);
     // On a v3 database the order pricing columns are added nullable: the backfill finds the
     // orders it hasn't converted by `total IS NULL`, and the last migration sets the constraints.
+    // TODO: This can hopefully be simplified if/when TypeORM exposes this CLI command directly.
+    // See https://github.com/typeorm/typeorm/issues/4494
     const sqlInMemory = pricingUpgrade
         ? await withSnapshotColumnsNullable(connection, () => logSchemaChanges(connection))
         : await logSchemaChanges(connection);
@@ -832,7 +832,8 @@ import { MigrationInterface, QueryRunner } from "typeorm";
 export class ${camelCase(name, true)}${timestamp} implements MigrationInterface {
    // The backfill commits each chunk of orders on its own, on parallel workers, so it runs outside
    // a transaction. If it stops, running the migrations again continues with the orders that are
-   // left. With migrationsTransactionMode 'all', pass { workers: 1 }.
+   // left. With migrationsTransactionMode 'all', which refuses a migration that sets
+   // \`transaction\`, delete the line below and pass { workers: 1 }.
    transaction = false as const;
 
    public async up(queryRunner: QueryRunner): Promise<any> {

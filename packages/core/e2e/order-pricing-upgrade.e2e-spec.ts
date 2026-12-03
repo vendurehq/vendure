@@ -268,9 +268,9 @@ describe('Order pricing upgrade from v3', () => {
         expect(ran.length).toBe(3);
 
         direct = await pricesOf(orderIds);
-        // No stored total changes, and the cancelled unit has its CancellationLine again.
-        expect(direct.map(o => o.totals)).toEqual(stored.map(o => o.totals));
-        expect(direct[1].lines[0].cancellations).toEqual(stored[1].lines[0].cancellations);
+        // The backfill writes back every stored price, and the cancelled unit has its
+        // CancellationLine again.
+        expect(direct).toEqual(stored);
         for (const o of direct) {
             const [subTotal, , shipping, , surchargeTotal, total] = o.totals;
             expect(total).toBe(subTotal + shipping + surchargeTotal);
@@ -316,6 +316,11 @@ describe('Order pricing upgrade from v3', () => {
         const message = /orders from Vendure 3[\s\S]*Synchronizing would set their totals to 0/;
 
         await expect(withQueryRunner(qr => assertNoV3OrdersToSynchronize(qr))).rejects.toThrow(message);
+        // Without synchronize, startup refuses it too.
+        await expect(initializer().onModuleInit()).rejects.toThrow(
+            /orders from Vendure 3, without the order pricing columns[\s\S]*vendure migrate generate/,
+        );
+        // A new sql.js connection opens a new in-memory database, not this one.
         if (!isSqlite) {
             // A new connection to the same database, as a start with synchronize: true makes.
             await expect(initializeDataSource({ ...ds.options, synchronize: true } as any)).rejects.toThrow(

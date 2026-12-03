@@ -162,6 +162,15 @@ export function pinMysqlSessionTimezone(dataSource: DataSource) {
  * drop and re-create the id columns whose type changes under the UUID strategy, and could not add
  * the new foreign keys while rows refer to deleted rows. See prepareEntityIdForeignKeys().
  */
+async function assertEntityIdColumnsReady(dataSource: DataSource) {
+    const queryRunner = dataSource.createQueryRunner();
+    try {
+        await assertEntityIdColumnsMigrated(queryRunner);
+    } finally {
+        await queryRunner.release();
+    }
+}
+
 /**
  * Synchronizing a database with v3 orders would give them all totals of 0 (see
  * assertNoV3OrdersToSynchronize()).
@@ -170,15 +179,6 @@ async function refuseToSynchronizeV3Orders(dataSource: DataSource) {
     const queryRunner = dataSource.createQueryRunner();
     try {
         await assertNoV3OrdersToSynchronize(queryRunner);
-    } finally {
-        await queryRunner.release();
-    }
-}
-
-async function assertEntityIdColumnsReady(dataSource: DataSource) {
-    const queryRunner = dataSource.createQueryRunner();
-    try {
-        await assertEntityIdColumnsMigrated(queryRunner);
     } finally {
         await queryRunner.release();
     }
