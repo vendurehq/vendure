@@ -1,5 +1,4 @@
-import { TaxLine } from '@vendure/common/lib/generated-types';
-
+import { TaxRateLine } from './order-pricing/order-price-snapshot-types';
 import { roundMoney } from './round-money';
 
 /**
@@ -39,7 +38,8 @@ export function grossPriceOf(netPrice: number, taxRatePc: number): number {
  *
  * @internal
  */
-export type StoredTaxLine = TaxLine & {
+export type StoredTaxLine = TaxRateLine & {
+    amount?: number;
     taxBase?: number | null;
     /**
      * The number of OrderLines in the Order when an OrderLine's amount was given. An external
@@ -72,7 +72,7 @@ export function sumTaxAmounts(taxLines: readonly StoredTaxLine[]): number {
  * @description
  * Returns the TaxLines without their absolute tax amounts, so that the tax is derived from the rates.
  */
-export function withoutTaxAmounts(taxLines: StoredTaxLine[]): TaxLine[] {
+export function withoutTaxAmounts(taxLines: readonly StoredTaxLine[]): TaxRateLine[] {
     return taxLines.map(({ amount, taxBase, orderLineCount, ...rest }) => rest);
 }
 

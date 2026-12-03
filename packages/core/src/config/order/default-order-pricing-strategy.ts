@@ -1,4 +1,4 @@
-import { AdjustmentType, TaxLine } from '@vendure/common/lib/generated-types';
+import { AdjustmentType } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import { summate } from '@vendure/common/lib/shared-utils';
 import type { OrderCalculator } from '../../service/helpers/order-calculator/order-calculator';
@@ -15,6 +15,7 @@ import {
     PricedAdjustment,
     PricedCharge,
     SnapshotTaxLine,
+    TaxRateLine,
 } from '../../common/order-pricing/order-price-snapshot-types';
 import {
     orderLinePrice,
@@ -506,8 +507,8 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
      * out, as for the totals that promotions test.
      */
     private groupRoundedTax(order: Order, withCharges = true): GroupRoundedTax {
-        type Part = { key: object; taxLines: readonly TaxLine[]; net: number };
-        type Entry = { key: object; taxLine: TaxLine; exact: number };
+        type Part = { key: object; taxLines: readonly TaxRateLine[]; net: number };
+        type Entry = { key: object; taxLine: TaxRateLine; exact: number };
         const amounts = new Map<object, SnapshotTaxLine[]>();
         const run = (entriesToRound: Part[]) => {
             const groups = new Map<string, Entry[]>();
@@ -687,7 +688,7 @@ function matchCharges(line: OrderLine, entries: ChargeTaxLines[]): string[] {
  * Splits a part's tax over its tax lines by rate, by largest remainder, so the amounts add up to
  * the tax exactly (I2).
  */
-export function splitTax(taxLines: TaxLine[] | undefined, tax: number): SnapshotTaxLine[] {
+export function splitTax(taxLines: readonly TaxRateLine[] | undefined, tax: number): SnapshotTaxLine[] {
     const lines = taxLines ?? [];
     if (!lines.length) {
         return [];
@@ -926,7 +927,7 @@ const warnedStrategies = new WeakSet<object>();
  * Warns once per strategy when `calculate()` returns tax amounts: they are ignored, and the tax
  * comes from the rates. In 3.9 a strategy set its tax amounts this way.
  */
-function warnIfAmountsIgnored(strategy: object, taxLines: TaxLine[]) {
+function warnIfAmountsIgnored(strategy: object, taxLines: readonly StoredTaxLine[]) {
     if (warnedStrategies.has(strategy) || !taxLines.some(t => t.amount != null)) {
         return;
     }

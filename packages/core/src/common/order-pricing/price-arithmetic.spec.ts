@@ -1,4 +1,4 @@
-import { Adjustment, AdjustmentType, TaxLine } from '@vendure/common/lib/generated-types';
+import { Adjustment, AdjustmentType } from '@vendure/common/lib/generated-types';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { ensureConfigLoaded } from '../../config/config-helpers';
@@ -37,8 +37,8 @@ const adj = (type: AdjustmentType, amount: number, source = `PROMOTION:${type}`)
     data: {},
 });
 
-const rateLines = (rate: number): TaxLine[] => [{ description: 'VAT', taxRate: rate }];
-const splitRateLines = (rate: number): TaxLine[] => [
+const rateLines = (rate: number): StoredTaxLine[] => [{ description: 'VAT', taxRate: rate }];
+const splitRateLines = (rate: number): StoredTaxLine[] => [
     { description: 'state', taxRate: rate / 2 },
     { description: 'county', taxRate: rate / 2 },
 ];
