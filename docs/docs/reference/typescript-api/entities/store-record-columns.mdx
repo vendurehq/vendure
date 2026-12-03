@@ -1,0 +1,28 @@
+---
+title: "StoreRecordColumns"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/entity/store-record/store-record-columns.decorator.ts" sourceLine="33" packageName="@vendure/core" since="4.0.0" />
+
+Adds the columns of a [StoreRecord](/reference/typescript-api/entities/interfaces#storerecord): the non-null `storeId`, the `store` relation and an
+index on it.
+
+The entity declares the properties of the [StoreRecord](/reference/typescript-api/entities/interfaces#storerecord) interface without decorators:
+
+```ts
+@StoreRecordColumns()
+@Entity()
+export class ShoppingList extends VendureEntity implements StoreRecord {
+    storeId: ID;
+    store?: Store;
+
+    @Column() name: string;
+}
+```
+
+A Store record is not deleted with its Store: the foreign key uses RESTRICT, so deleting a
+Channel whose Store still has records returns `NOT_DELETED`, naming the tables.
+
+```ts title="Signature"
+function StoreRecordColumns(): void
+```

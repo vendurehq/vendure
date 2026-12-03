@@ -4,7 +4,7 @@ generated: true
 ---
 ## ListQueryBuilder
 
-<GenerationInfo sourceFile="packages/core/src/service/helpers/list-query-builder/list-query-builder.ts" sourceLine="253" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/list-query-builder/list-query-builder.ts" sourceLine="271" packageName="@vendure/core" />
 
 This helper class is used when fetching entities the database from queries which return a [PaginatedList](/reference/typescript-api/common/paginated-list#paginatedlist) type.
 These queries all follow the same format:
@@ -107,7 +107,7 @@ to join that relation.
 </div>
 ## ExtendedListQueryOptions
 
-<GenerationInfo sourceFile="packages/core/src/service/helpers/list-query-builder/list-query-builder.ts" sourceLine="74" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/list-query-builder/list-query-builder.ts" sourceLine="76" packageName="@vendure/core" />
 
 Options which can be passed to the ListQueryBuilder's `build()` method.
 
@@ -115,6 +115,7 @@ Options which can be passed to the ListQueryBuilder's `build()` method.
 type ExtendedListQueryOptions<T extends VendureEntity> = {
     relations?: string[];
     channelId?: ID;
+    storeId?: ID;
     owners?: readonly EntityOwner[];
     where?: FindOptionsWhere<T>;
     orderBy?: FindOneOptions<T>['order'];
@@ -137,7 +138,15 @@ type ExtendedListQueryOptions<T extends VendureEntity> = {
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
 
+Limits the list to entities assigned to the given Channel.
+### storeId
 
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}  since="4.0.0"  />
+
+Limits the list to entities in the given Store: [StoreAware](/reference/typescript-api/entities/interfaces#storeaware) entities assigned to it,
+or [StoreRecord](/reference/typescript-api/entities/interfaces#storerecord)s which belong to it. Product and Collection are limited as by
+`channelId`, since each Store has the id of the Channel it mirrors. Only use it with entities
+which are scoped to Stores, and not together with `channelId`.
 ### owners
 
 <MemberInfo kind="property" type={`readonly <a href='/reference/typescript-api/data-access/entity-owner#entityowner'>EntityOwner</a>[]`}  since="4.0.0"  />

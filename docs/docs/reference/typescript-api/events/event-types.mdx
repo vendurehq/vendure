@@ -173,7 +173,7 @@ class BootstrappedEvent extends VendureEvent {
 </div>
 ## ChangeChannelEvent
 
-<GenerationInfo sourceFile="packages/core/src/event-bus/events/change-channel-event.ts" sourceLine="17" packageName="@vendure/core" since="1.4" />
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/change-channel-event.ts" sourceLine="20" packageName="@vendure/core" since="1.4" />
 
 This event is fired whenever an [ChannelAware](/reference/typescript-api/entities/interfaces#channelaware) entity is assigned or removed
 from a channel. The entity property contains the value before updating the channels.
@@ -1340,6 +1340,32 @@ Fetch them via the [OrderService](/reference/typescript-api/services/order-servi
 ```ts title="Signature"
 class StockShortfallEvent extends VendureEvent {
     constructor(ctx: RequestContext, order: Order, shortfalls: StockShortfall[])
+}
+```
+* Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
+
+
+
+<div className="members-wrapper">
+
+
+
+</div>
+## StoreAssignmentEvent
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/store-assignment-event.ts" sourceLine="21" packageName="@vendure/core" since="4.0.0" />
+
+This event is fired when an entity which is assigned to Stores, such as a [StoreAware](/reference/typescript-api/entities/interfaces#storeaware)
+entity, is assigned to Stores or removed from them. `storeIds` holds only the Stores whose
+assignment changed, and `entity` is the entity as it was loaded before the change.
+
+The [StoreAssignmentService](/reference/typescript-api/service-helpers/store-assignment-service#storeassignmentservice) publishes it. While Channel still exists, `ChannelService`
+also publishes it when it assigns a Product or Collection, whose `channels` relation is keyed by
+Store, alongside the deprecated [ChangeChannelEvent](/reference/typescript-api/events/event-types#changechannelevent).
+
+```ts title="Signature"
+class StoreAssignmentEvent<T extends VendureEntity = VendureEntity> extends VendureEvent {
+    constructor(ctx: RequestContext, entity: T, entityType: Type<T>, storeIds: ID[], type: 'assigned' | 'removed')
 }
 ```
 * Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
