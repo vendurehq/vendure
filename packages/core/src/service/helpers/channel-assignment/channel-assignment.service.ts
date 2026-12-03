@@ -188,6 +188,22 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
 
     /**
      * @description
+     * Returns the ids of the given entities which the Store lists: those with an assignment row in
+     * the Store. ProductStoreEvent and CollectionStoreEvent report it before and after a change.
+     *
+     * @since 4.0.0
+     */
+    async getIdsListedInStore(
+        ctx: RequestContext,
+        entityType: AnyEntity,
+        entityIds: ID[],
+        storeId: ID,
+    ): Promise<Set<string>> {
+        return new Set((await this.getAssignments(ctx, entityType, entityIds, storeId)).keys());
+    }
+
+    /**
+     * @description
      * Returns the assignment rows of the given entities in every Channel they are assigned to,
      * keyed by entity id and then Channel id. Used e.g. by search indexers.
      */

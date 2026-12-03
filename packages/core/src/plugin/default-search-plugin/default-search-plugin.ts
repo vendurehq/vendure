@@ -202,7 +202,7 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
             }
         });
         this.eventBus.ofType(ProductStoreEvent).subscribe(event => {
-            // The search index is keyed by Channel, and each Store has the id of its Channel.
+            // TODO(v4-channels P11-2): the search index is keyed by Channel, and a Store has the id of its Channel while Channel exists.
             if (event.listed.after) {
                 return this.searchIndexService.assignProductToChannel(
                     event.ctx,

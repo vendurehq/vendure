@@ -41,7 +41,6 @@ import { Logger } from '../../config/logger/vendure-logger';
 import { TransactionSubscriber, TransactionSubscriberError } from '../../connection/transaction-subscriber';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { VendureFindOneOptions } from '../../connection/types';
-import { CollectionStore } from '../../entity/channel-assignment/channel-assignment.entities';
 import { CollectionTranslation } from '../../entity/collection/collection-translation.entity';
 import { Collection } from '../../entity/collection/collection.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
@@ -54,6 +53,7 @@ import { ProductEvent } from '../../event-bus/events/product-event';
 import { ProductVariantEvent } from '../../event-bus/events/product-variant-event';
 import { JobQueue } from '../../job-queue/job-queue';
 import { JobQueueService } from '../../job-queue/job-queue.service';
+import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
 import { ConfigArgService } from '../helpers/config-arg/config-arg.service';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
@@ -64,13 +64,10 @@ import { TranslatableSaver } from '../helpers/translatable-saver/translatable-sa
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { moveToIndex } from '../helpers/utils/move-to-index';
 import { getDefaultCreateOwner, isOwnedBySameOwnerOrGlobal } from '../helpers/utils/owner-scope';
-import { findListedInStore } from '../helpers/utils/store-listing';
 
 import { AssetService } from './asset.service';
 import { ChannelService } from './channel.service';
 import { RoleService } from './role.service';
-
-const collectionAssignment = { entity: CollectionStore, idProperty: 'collectionId' } as const;
 
 export type ApplyCollectionFiltersJobData = {
     // We store this channel data inside a `ctx` object for backward-compatible reasons
@@ -153,6 +150,7 @@ export class CollectionService implements OnModuleInit {
         private requestContextService: RequestContextService,
         private transactionSubscriber: TransactionSubscriber,
         private ownerAccessChecker: OwnerAccessChecker,
+        private channelAssignmentService: ChannelAssignmentService,
     ) {}
 
     /**
@@ -1368,6 +1366,11 @@ export class CollectionService implements OnModuleInit {
         return this.rootCollection;
     }
 
+    private getStoreOfChannel(ctx: RequestContext, channelId: ID): Promise<Store> {
+        // TODO(v4-channels P11-2): the target is given as a Channel id, which is also the id of its Store while Channel exists.
+        return this.connection.getEntityOrThrow(ctx, Store, channelId);
+    }
+
     /**
      * @description
      * Assigns Collections to the specified Channel
@@ -1403,11 +1406,10 @@ export class CollectionService implements OnModuleInit {
             input.channelId,
         );
 
-        const store = await this.connection.getEntityOrThrow(ctx, Store, input.channelId);
-        const listedBefore = await findListedInStore(
-            this.connection,
+        const store = await this.getStoreOfChannel(ctx, input.channelId);
+        const listedBefore = await this.channelAssignmentService.getIdsListedInStore(
             ctx,
-            collectionAssignment,
+            Collection,
             collectionsToAssign.map(c => c.id),
             store.id,
         );
@@ -1424,6 +1426,12 @@ export class CollectionService implements OnModuleInit {
         await this.triggerApplyFiltersJob(ctx, {
             collectionIds: collectionsToAssign.map(collection => collection.id),
         });
+        const listedAfter = await this.channelAssignmentService.getIdsListedInStore(
+            ctx,
+            Collection,
+            collectionsToAssign.map(c => c.id),
+            store.id,
+        );
         // The variants do not change, so the filters job publishes no event. Search indexes
         // record collections per channel, so they need to hear about the new channel.
         for (const collection of collectionsToAssign) {
@@ -1432,7 +1440,7 @@ export class CollectionService implements OnModuleInit {
             await this.eventBus.publish(
                 new CollectionStoreEvent(ctx, collection, store, {
                     before: listedBefore.has(String(collection.id)),
-                    after: true,
+                    after: listedAfter.has(String(collection.id)),
                 }),
             );
         }
@@ -1476,11 +1484,10 @@ export class CollectionService implements OnModuleInit {
             {},
         );
 
-        const store = await this.connection.getEntityOrThrow(ctx, Store, input.channelId);
-        const listedBefore = await findListedInStore(
-            this.connection,
+        const store = await this.getStoreOfChannel(ctx, input.channelId);
+        const listedBefore = await this.channelAssignmentService.getIdsListedInStore(
             ctx,
-            collectionAssignment,
+            Collection,
             collectionsToRemove.map(c => c.id),
             store.id,
         );
@@ -1493,14 +1500,22 @@ export class CollectionService implements OnModuleInit {
                 await this.eventBus.publish(
                     new CollectionModificationEvent(ctx, collection, affectedVariantIds),
                 );
-                await this.eventBus.publish(
-                    new CollectionStoreEvent(ctx, collection, store, {
-                        before: listedBefore.has(String(collection.id)),
-                        after: false,
-                    }),
-                );
             }),
         );
+        const listedAfter = await this.channelAssignmentService.getIdsListedInStore(
+            ctx,
+            Collection,
+            collectionsToRemove.map(c => c.id),
+            store.id,
+        );
+        for (const collection of collectionsToRemove) {
+            await this.eventBus.publish(
+                new CollectionStoreEvent(ctx, collection, store, {
+                    before: listedBefore.has(String(collection.id)),
+                    after: listedAfter.has(String(collection.id)),
+                }),
+            );
+        }
 
         return this.connection
             .findByIdsInChannel(

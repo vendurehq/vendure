@@ -25,7 +25,6 @@ import { Translated } from '../../common/types/locale-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { ProductStore } from '../../entity/channel-assignment/channel-assignment.entities';
 import { Channel } from '../../entity/channel/channel.entity';
 import { FacetValue } from '../../entity/facet-value/facet-value.entity';
 import { ProductOptionGroup } from '../../entity/product-option-group/product-option-group.entity';
@@ -38,6 +37,7 @@ import { EventBus } from '../../event-bus/event-bus';
 import { ProductEvent } from '../../event-bus/events/product-event';
 import { ProductOptionGroupChangeEvent } from '../../event-bus/events/product-option-group-change-event';
 import { ProductStoreEvent } from '../../event-bus/events/product-store-event';
+import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
 import { ChannelEnabledChecker } from '../helpers/channel-enabled-checker/channel-enabled-checker';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
@@ -48,7 +48,6 @@ import { TranslatorService } from '../helpers/translator/translator.service';
 import { isOptionGroupReadable } from '../helpers/utils/option-group-readability';
 import { getFacetValuesHiddenFromContext, isOwnedBySameOwnerOrGlobal } from '../helpers/utils/owner-scope';
 import { assignToOwnerStoreChannel } from '../helpers/utils/owner-store-channel';
-import { findListedInStore } from '../helpers/utils/store-listing';
 
 import { AssetService } from './asset.service';
 import { ChannelService } from './channel.service';
@@ -56,8 +55,6 @@ import { FacetValueService } from './facet-value.service';
 import { ProductOptionGroupService } from './product-option-group.service';
 import { ProductVariantService } from './product-variant.service';
 import { RoleService } from './role.service';
-
-const productAssignment = { entity: ProductStore, idProperty: 'productId' } as const;
 
 /**
  * @description
@@ -86,7 +83,13 @@ export class ProductService {
         private roleService: RoleService,
         private channelEnabledChecker: ChannelEnabledChecker,
         private ownerAccessChecker: OwnerAccessChecker,
+        private channelAssignmentService: ChannelAssignmentService,
     ) {}
+
+    private getStoreOfChannel(ctx: RequestContext, channelId: ID): Promise<Store> {
+        // TODO(v4-channels P11-2): the target is given as a Channel id, which is also the id of its Store while Channel exists.
+        return this.connection.getEntityOrThrow(ctx, Store, channelId);
+    }
 
     async findAll(
         ctx: RequestContext,
@@ -384,11 +387,10 @@ export class ProductService {
             productIds,
             input.channelId,
         );
-        const store = await this.connection.getEntityOrThrow(ctx, Store, input.channelId);
-        const listedBefore = await findListedInStore(
-            this.connection,
+        const store = await this.getStoreOfChannel(ctx, input.channelId);
+        const listedBefore = await this.channelAssignmentService.getIdsListedInStore(
             ctx,
-            productAssignment,
+            Product,
             productIds,
             store.id,
         );
@@ -436,11 +438,17 @@ export class ProductService {
         const products = await this.connection
             .getRepository(ctx, Product)
             .find({ where: { id: In(productIds) } });
+        const listedAfter = await this.channelAssignmentService.getIdsListedInStore(
+            ctx,
+            Product,
+            productIds,
+            store.id,
+        );
         for (const product of products) {
             await this.eventBus.publish(
                 new ProductStoreEvent(ctx, product, store, {
                     before: listedBefore.has(String(product.id)),
-                    after: true,
+                    after: listedAfter.has(String(product.id)),
                 }),
             );
         }
@@ -477,12 +485,12 @@ export class ProductService {
         if (productsWithVariants.length === 0) {
             return [];
         }
-        // Read before anything is removed: removing a Product's last variant removes the Product too.
-        const store = await this.connection.getEntityOrThrow(ctx, Store, input.channelId);
-        const listedBefore = await findListedInStore(
-            this.connection,
+        // Read before anything is removed: removing a Product's last variant from the Store removes
+        // the Product from the Store too.
+        const store = await this.getStoreOfChannel(ctx, input.channelId);
+        const listedBefore = await this.channelAssignmentService.getIdsListedInStore(
             ctx,
-            productAssignment,
+            Product,
             productsWithVariants.map(p => p.id),
             store.id,
         );
@@ -531,11 +539,17 @@ export class ProductService {
         const products = await this.connection
             .getRepository(ctx, Product)
             .find({ where: { id: In(productIds) } });
+        const listedAfter = await this.channelAssignmentService.getIdsListedInStore(
+            ctx,
+            Product,
+            productIds,
+            store.id,
+        );
         for (const product of products) {
             await this.eventBus.publish(
                 new ProductStoreEvent(ctx, product, store, {
                     before: listedBefore.has(String(product.id)),
-                    after: false,
+                    after: listedAfter.has(String(product.id)),
                 }),
             );
         }

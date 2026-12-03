@@ -36,7 +36,7 @@ describe('ProductStoreEvent and CollectionStoreEvent', () => {
     beforeAll(async () => {
         await server.init({
             initialData,
-            productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-minimal.csv'),
+            productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-full.csv'),
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
@@ -88,6 +88,9 @@ describe('ProductStoreEvent and CollectionStoreEvent', () => {
             listed: e.listed,
         }));
 
+    const byId = (events: ProductStoreEvent[]) =>
+        Object.fromEntries(events.map(e => [String(e.product.id), e.listed]));
+
     it('assigning a Product publishes ProductStoreEvent, listed before false and after true', async () => {
         await adminClient.query(assignProductToChannelDocument, {
             input: { channelId, productIds: ['T_1'], priceFactor: 1 },
@@ -108,13 +111,30 @@ describe('ProductStoreEvent and CollectionStoreEvent', () => {
         expect(summarize(productEvents).map(e => e.listed)).toEqual([{ before: true, after: true }]);
     });
 
-    it('removing the Product publishes it with listed before true and after false', async () => {
-        await adminClient.query(removeProductFromChannelDocument, {
-            input: { channelId, productIds: ['T_1'] },
+    it('assigning several Products gives each its own listed value', async () => {
+        await adminClient.query(assignProductToChannelDocument, {
+            input: { channelId, productIds: ['T_1', 'T_2'], priceFactor: 1 },
         });
         await eventsSettled();
 
-        expect(summarize(productEvents).map(e => e.listed)).toEqual([{ before: true, after: false }]);
+        expect(byId(productEvents)).toEqual({
+            1: { before: true, after: true },
+            2: { before: false, after: true },
+        });
+    });
+
+    // As ProductChannelEvent did, the event is published for a Product which the Store does not list.
+    it('removing Products publishes listed after false, and false before for one that was not listed', async () => {
+        await adminClient.query(removeProductFromChannelDocument, {
+            input: { channelId, productIds: ['T_1', 'T_2', 'T_3'] },
+        });
+        await eventsSettled();
+
+        expect(byId(productEvents)).toEqual({
+            1: { before: true, after: false },
+            2: { before: true, after: false },
+            3: { before: false, after: false },
+        });
     });
 
     it('assigning and removing a Collection publishes CollectionStoreEvent', async () => {
@@ -131,10 +151,24 @@ describe('ProductStoreEvent and CollectionStoreEvent', () => {
         ]);
 
         collectionEvents.length = 0;
+        await adminClient.query(assignCollectionsToChannelDocument, {
+            input: { channelId, collectionIds: [collectionId] },
+        });
+        await eventsSettled();
+        expect(summarize(collectionEvents).map(e => e.listed)).toEqual([{ before: true, after: true }]);
+
+        collectionEvents.length = 0;
         await adminClient.query(removeCollectionsFromChannelDocument, {
             input: { channelId, collectionIds: [collectionId] },
         });
         await eventsSettled();
         expect(summarize(collectionEvents).map(e => e.listed)).toEqual([{ before: true, after: false }]);
+
+        collectionEvents.length = 0;
+        await adminClient.query(removeCollectionsFromChannelDocument, {
+            input: { channelId, collectionIds: [collectionId] },
+        });
+        await eventsSettled();
+        expect(summarize(collectionEvents).map(e => e.listed)).toEqual([{ before: false, after: false }]);
     });
 });
