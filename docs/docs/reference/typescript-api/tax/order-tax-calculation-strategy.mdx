@@ -4,7 +4,7 @@ generated: true
 ---
 ## OrderTaxCalculationStrategy
 
-<GenerationInfo sourceFile="packages/core/src/config/tax/order-tax-calculation-strategy.ts" sourceLine="44" packageName="@vendure/core" since="3.6.0" />
+<GenerationInfo sourceFile="packages/core/src/config/tax/order-tax-calculation-strategy.ts" sourceLine="43" packageName="@vendure/core" since="3.6.0" />
 
 Defines how order-level tax totals and the tax summary are calculated.
 
@@ -15,6 +15,9 @@ An alternative implementation ([OrderLevelTaxCalculationStrategy](/reference/typ
 net subtotals by tax rate and rounds once per group, which eliminates per-line rounding
 accumulation errors. This approach is required by certain jurisdictions and ERP systems.
 
+Vendure calculates the order totals itself, from the prices of the Order's lines and
+shipping lines. The strategy chooses how the tax is rounded with `taxRounding`.
+
 :::info
 
 This is configured via the `taxOptions.orderTaxCalculationStrategy` property of
@@ -24,7 +27,7 @@ your VendureConfig.
 
 ```ts title="Signature"
 interface OrderTaxCalculationStrategy extends InjectableStrategy {
-    calculateOrderTotals(order: Order): OrderTotalsResult;
+    readonly taxRounding?: OrderTaxRounding;
     calculateTaxSummary(order: Order): OrderTaxSummary[];
 }
 ```
@@ -34,16 +37,22 @@ interface OrderTaxCalculationStrategy extends InjectableStrategy {
 
 <div className="members-wrapper">
 
-### calculateOrderTotals
+### taxRounding
 
-<MemberInfo kind="method" type={`(order: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => <a href='/reference/typescript-api/tax/order-tax-calculation-strategy#ordertotalsresult'>OrderTotalsResult</a>`}   />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/tax/order-tax-calculation-strategy#ordertaxrounding'>OrderTaxRounding</a>`} default={`'line'`}  since="4.0.0"  />
 
-Calculates the order totals (subTotal, subTotalWithTax, shipping, shippingWithTax)
-for the given Order. This is called frequently during promotion application, so
-it should be as cheap as possible - avoid building tax summary data here.
+How Vendure rounds the tax of the Order when the tax amounts come from the rates, and not
+from `TaxLineCalculationStrategy.calculateOrderTaxLines()`:
 
-The Order's `lines` and `surcharges` relations must be loaded.
-`shippingLines` may be empty/unloaded, in which case shipping is treated as zero.
+* `'line'`: the tax of each line, shipping line and surcharge is rounded on its own.
+* `'rate-group'`: the tax is rounded once for each tax rate, over all the lines with that
+  rate, and then spread over those lines by largest remainder, so that every minor unit is
+  on a line. Shipping lines form their own groups. A line's tax can then differ by one minor
+  unit from its net price times the rate. A line whose price includes tax keeps its gross
+  price, and its net price takes the difference.
+
+The order totals that promotions and shipping eligibility see during a price calculation
+use the same rounding.
 ### calculateTaxSummary
 
 <MemberInfo kind="method" type={`(order: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => OrderTaxSummary[]`}   />
@@ -60,7 +69,7 @@ The Order's `lines`, `surcharges`, and `shippingLines` relations must be loaded.
 </div>
 ## DefaultOrderTaxCalculationStrategy
 
-<GenerationInfo sourceFile="packages/core/src/config/tax/default-order-tax-calculation-strategy.ts" sourceLine="22" packageName="@vendure/core" since="3.6.0" />
+<GenerationInfo sourceFile="packages/core/src/config/tax/default-order-tax-calculation-strategy.ts" sourceLine="21" packageName="@vendure/core" since="3.6.0" />
 
 The default [OrderTaxCalculationStrategy](/reference/typescript-api/tax/order-tax-calculation-strategy#ordertaxcalculationstrategy). Tax is rounded at the
 individual line level and then summed. This matches the standard Vendure behaviour
@@ -68,7 +77,7 @@ prior to the introduction of this strategy.
 
 ```ts title="Signature"
 class DefaultOrderTaxCalculationStrategy implements OrderTaxCalculationStrategy {
-    calculateOrderTotals(order: Order) => OrderTotalsResult;
+    readonly taxRounding: OrderTaxRounding = 'line';
     calculateTaxSummary(order: Order) => OrderTaxSummary[];
 }
 ```
@@ -78,9 +87,9 @@ class DefaultOrderTaxCalculationStrategy implements OrderTaxCalculationStrategy 
 
 <div className="members-wrapper">
 
-### calculateOrderTotals
+### taxRounding
 
-<MemberInfo kind="method" type={`(order: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => <a href='/reference/typescript-api/tax/order-tax-calculation-strategy#ordertotalsresult'>OrderTotalsResult</a>`}   />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/tax/order-tax-calculation-strategy#ordertaxrounding'>OrderTaxRounding</a>`}   />
 
 
 ### calculateTaxSummary
@@ -93,7 +102,7 @@ class DefaultOrderTaxCalculationStrategy implements OrderTaxCalculationStrategy 
 </div>
 ## OrderLevelTaxCalculationStrategy
 
-<GenerationInfo sourceFile="packages/core/src/config/tax/order-level-tax-calculation-strategy.ts" sourceLine="46" packageName="@vendure/core" since="3.6.0" />
+<GenerationInfo sourceFile="packages/core/src/config/tax/order-level-tax-calculation-strategy.ts" sourceLine="49" packageName="@vendure/core" since="3.6.0" />
 
 An [OrderTaxCalculationStrategy](/reference/typescript-api/tax/order-tax-calculation-strategy#ordertaxcalculationstrategy) that groups net subtotals by tax rate
 and rounds once per group. This eliminates per-line rounding accumulation errors
@@ -102,9 +111,12 @@ present in the [DefaultOrderTaxCalculationStrategy](/reference/typescript-api/ta
 This approach is required by certain jurisdictions and ERP systems that expect
 tax to be calculated on the subtotal per tax rate rather than per line.
 
-Note that when using this strategy, the `taxTotal` in the tax summary may differ
-by ±1 minor unit from the sum of individual line-level `proratedLineTax` values.
-This is expected and is the intended behaviour.
+Vendure rounds the tax of each rate group once, and then spreads it over the lines of the
+group by largest remainder, so that every minor unit is on a line and the lines add up to the
+order totals. The tax of one line can therefore differ by one minor unit from its net price
+times the rate. A line whose price includes tax keeps its gross price, and its net price takes
+the difference. This also applies to shipping lines and surcharges. The strategy has no effect
+when the tax amounts come from `TaxLineCalculationStrategy.calculateOrderTaxLines()`.
 
 *Example*
 
@@ -120,7 +132,7 @@ export const config: VendureConfig = {
 
 ```ts title="Signature"
 class OrderLevelTaxCalculationStrategy implements OrderTaxCalculationStrategy {
-    calculateOrderTotals(order: Order) => OrderTotalsResult;
+    readonly taxRounding: OrderTaxRounding = 'rate-group';
     calculateTaxSummary(order: Order) => OrderTaxSummary[];
 }
 ```
@@ -130,9 +142,9 @@ class OrderLevelTaxCalculationStrategy implements OrderTaxCalculationStrategy {
 
 <div className="members-wrapper">
 
-### calculateOrderTotals
+### taxRounding
 
-<MemberInfo kind="method" type={`(order: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => <a href='/reference/typescript-api/tax/order-tax-calculation-strategy#ordertotalsresult'>OrderTotalsResult</a>`}   />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/tax/order-tax-calculation-strategy#ordertaxrounding'>OrderTaxRounding</a>`}   />
 
 
 ### calculateTaxSummary
@@ -143,43 +155,13 @@ class OrderLevelTaxCalculationStrategy implements OrderTaxCalculationStrategy {
 
 
 </div>
-## OrderTotalsResult
+## OrderTaxRounding
 
-<GenerationInfo sourceFile="packages/core/src/config/tax/order-tax-calculation-strategy.ts" sourceLine="14" packageName="@vendure/core" since="3.6.0" />
+<GenerationInfo sourceFile="packages/core/src/config/tax/order-tax-calculation-strategy.ts" sourceLine="15" packageName="@vendure/core" since="4.0.0" />
 
-The result of an [OrderTaxCalculationStrategy](/reference/typescript-api/tax/order-tax-calculation-strategy#ordertaxcalculationstrategy)'s `calculateOrderTotals` method.
+How Vendure rounds the tax of an Order. See the `taxRounding` member of
+[OrderTaxCalculationStrategy](/reference/typescript-api/tax/order-tax-calculation-strategy#ordertaxcalculationstrategy).
 
 ```ts title="Signature"
-interface OrderTotalsResult {
-    subTotal: number;
-    subTotalWithTax: number;
-    shipping: number;
-    shippingWithTax: number;
-}
+type OrderTaxRounding = 'line' | 'rate-group'
 ```
-
-<div className="members-wrapper">
-
-### subTotal
-
-<MemberInfo kind="property" type={`number`}   />
-
-
-### subTotalWithTax
-
-<MemberInfo kind="property" type={`number`}   />
-
-
-### shipping
-
-<MemberInfo kind="property" type={`number`}   />
-
-
-### shippingWithTax
-
-<MemberInfo kind="property" type={`number`}   />
-
-
-
-
-</div>

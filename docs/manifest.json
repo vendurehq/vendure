@@ -3120,7 +3120,7 @@
                   "title": "DefaultOrderPricingStrategy",
                   "slug": "default-order-pricing-strategy",
                   "file": "docs/reference/typescript-api/orders/default-order-pricing-strategy.mdx",
-                  "lastModified": "2026-12-03T11:36:23Z"
+                  "lastModified": "2026-12-03T15:52:02Z"
                 },
                 {
                   "title": "DefaultStockAllocationStrategy",
@@ -4230,7 +4230,7 @@
                   "title": "OrderTaxCalculationStrategy",
                   "slug": "order-tax-calculation-strategy",
                   "file": "docs/reference/typescript-api/tax/order-tax-calculation-strategy.mdx",
-                  "lastModified": "2026-12-01T17:21:17Z"
+                  "lastModified": "2026-12-03T15:52:02Z"
                 },
                 {
                   "title": "TaxLineCalculationStrategy",
