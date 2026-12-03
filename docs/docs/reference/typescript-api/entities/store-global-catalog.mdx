@@ -2,11 +2,21 @@
 title: "StoreGlobalCatalog"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/store/store.entity.ts" sourceLine="22" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/entity/store/store.entity.ts" sourceLine="32" packageName="@vendure/core" since="4.0.0" />
 
-Which globally owned products and collections a [Store](/reference/typescript-api/entities/store#store) sells: `ALL` or `SELECTED`.
+Which globally owned products and collections a [Store](/reference/typescript-api/entities/store#store) sells.
 
-Reserved: not read yet. Phase 1 uses it.
+- `SELECTED`: those with a `ProductStore` or `CollectionStore` row in the Store.
+- `ALL`: every one, also without a row. A row with `enabled: false` takes a product off sale, or
+  hides a collection, in the Store. Removing a global product or collection from an `ALL` Store
+  writes such a row: it stays in the Store, off sale.
+
+Either way, a Store sells the products and collections it owns, with or without a row.
+
+Variants are not listed this way. They are assigned to Channels with their prices, as before. So
+an `ALL` Store lists a global product which was never assigned to it, but shows none of its
+variants: it can't be bought there, and search doesn't find it, until its variants are assigned
+to the Store with the Store's own prices.
 
 ```ts title="Signature"
 enum StoreGlobalCatalog {
