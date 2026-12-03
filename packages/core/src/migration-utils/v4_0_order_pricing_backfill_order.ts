@@ -917,7 +917,6 @@ export function backfillV3Order(rows: V3OrderRows): V4OrderBackfill {
                 meta: { ...(imported ? V3_IMPORT_META : V3_BACKFILL_META) },
             },
             {
-                reducedLineIds: lines.filter(l => l.quantity < l.orderPlacedQuantity).map(l => l.id),
                 grossPricedLineIds: lines.filter(l => l.listPriceIncludesTax).map(l => l.id),
             },
         );
