@@ -191,7 +191,8 @@ export class AssetService {
                 findOptions,
             );
         } else if (!isStoreScoped && this.channelService.isChannelAware(entity)) {
-            // Product and Collection are found by the Store's id, which is also its Channel's id
+            // Any other ChannelAware entity. Product and Collection rows are keyed by Store, which has
+            // its Channel's id
             entityWithFeaturedAsset = await this.connection.findOneInChannel(
                 ctx,
                 entityType as Type<T & ChannelAware>,

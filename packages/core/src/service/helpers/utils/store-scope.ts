@@ -14,7 +14,7 @@ import { Store } from '../../../entity/store/store.entity';
  * - `storeAssignment`: a ChannelAware entity whose `channels` relation is keyed by Store, through a
  *   Store assignment entity (see {@link StoreAssignmentEntity}), such as Product and Collection.
  *   While every Store mirrors a Channel and has its id, the relation reads the Store's rows.
- * - `storeRecord`: a {@link StoreRecord}, declared with {@link StoreRecordColumn}.
+ * - `storeRecord`: a {@link StoreRecord}, declared with {@link StoreRecordColumns}.
  */
 export type StoreScope = 'storeAware' | 'storeAssignment' | 'storeRecord';
 
@@ -22,6 +22,19 @@ export type StoreScope = 'storeAware' | 'storeAssignment' | 'storeRecord';
  * Returns how the entity of the given metadata is scoped to Stores, or `undefined` if it is not.
  */
 export function getStoreScope(metadata: EntityMetadata): StoreScope | undefined {
+    // Cached per metadata: it is read on every scoped query. `null` caches "not scoped to Stores".
+    const cached = storeScopeCache.get(metadata);
+    if (cached !== undefined) {
+        return cached ?? undefined;
+    }
+    const scope = computeStoreScope(metadata);
+    storeScopeCache.set(metadata, scope ?? null);
+    return scope;
+}
+
+const storeScopeCache = new WeakMap<EntityMetadata, StoreScope | null>();
+
+function computeStoreScope(metadata: EntityMetadata): StoreScope | undefined {
     if (
         metadata.relations.some(
             r => r.propertyName === 'stores' && r.isManyToMany && r.inverseEntityMetadata.target === Store,

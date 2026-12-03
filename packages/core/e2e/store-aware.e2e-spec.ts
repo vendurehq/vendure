@@ -1,7 +1,10 @@
 // this file relies on definitions that are only available at runtime, therefore we use gql here.
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import {
+    Asset,
+    AssetService,
     ChangeChannelEvent,
+    Channel,
     EntityNotFoundError,
     EventBus,
     ID,
@@ -16,6 +19,7 @@ import {
     TaxCategory,
     TransactionalConnection,
 } from '@vendure/core';
+import { writeStoreMirror } from '@vendure/core/dist/service/helpers/store-mirror/store-mirror';
 import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
@@ -259,12 +263,17 @@ describe('StoreAware and StoreRecord entities', () => {
         it('lists Products with the storeId option as with channelId', async () => {
             const lqb = server.app.get(ListQueryBuilder);
             const byStore = await lqb
-                .build(Product, {}, { ctx: secondCtx, storeId: secondStoreId })
+                .build(Product, {}, { ctx: defaultCtx, storeId: defaultStoreId })
                 .getCount();
             const byChannel = await lqb
-                .build(Product, {}, { ctx: secondCtx, channelId: secondCtx.channelId })
+                .build(Product, {}, { ctx: defaultCtx, channelId: defaultCtx.channelId })
                 .getCount();
+            const inSecond = await lqb
+                .build(Product, {}, { ctx: secondCtx, storeId: secondStoreId })
+                .getCount();
+            expect(byStore).toBeGreaterThan(0);
             expect(byStore).toBe(byChannel);
+            expect(inSecond).toBe(0);
         });
 
         it('refuses storeId for an entity which is not scoped to Stores', () => {
@@ -272,7 +281,7 @@ describe('StoreAware and StoreRecord entities', () => {
                 server.app
                     .get(ListQueryBuilder)
                     .build(TaxCategory, {}, { ctx: defaultCtx, storeId: defaultStoreId }),
-            ).toThrow();
+            ).toThrow('TaxCategory is not scoped to Stores, so it cannot be listed with storeId');
         });
     });
 
@@ -441,7 +450,92 @@ describe('StoreAware and StoreRecord entities', () => {
         });
     });
 
-    describe('StoreRecordColumn', () => {
+    describe('reads which follow the Store of the context', () => {
+        const duplicateBrand = (brandId: ID) =>
+            adminClient.query(
+                gql`
+                    mutation ($input: DuplicateEntityInput!) {
+                        duplicateEntity(input: $input) {
+                            ... on DuplicateEntitySuccess {
+                                newEntityId
+                            }
+                            ... on DuplicateEntityError {
+                                duplicationError
+                            }
+                        }
+                    }
+                `,
+                {
+                    input: {
+                        entityName: 'TestBrand',
+                        entityId: `T_${brandId}`,
+                        duplicatorInput: { code: 'test-brand-duplicator', arguments: [] },
+                    },
+                },
+            );
+        let defaultOnlyBrand: TestBrand;
+
+        beforeAll(async () => {
+            const asset = await connection.rawConnection.getRepository(Asset).findOneByOrFail({ id: 1 });
+            defaultOnlyBrand = await connection.rawConnection.getRepository(TestBrand).save(
+                new TestBrand({
+                    name: 'a default only',
+                    stores: [{ id: defaultStoreId }] as any,
+                    featuredAsset: asset,
+                }),
+            );
+            await connection.rawConnection
+                .getRepository(TestBrand)
+                .update({ id: secondOnlyBrand.id }, { featuredAsset: asset });
+        });
+
+        it('the entity duplicator refuses a source which is not in the active Store', async () => {
+            const { duplicateEntity } = await inChannel(SECOND_CHANNEL_TOKEN, () =>
+                duplicateBrand(defaultOnlyBrand.id),
+            );
+            expect(duplicateEntity.duplicationError).toBe('error.entity-with-id-not-found');
+        });
+
+        it('the entity duplicator copies a source in the active Store', async () => {
+            const { duplicateEntity } = await inChannel(SECOND_CHANNEL_TOKEN, () =>
+                duplicateBrand(secondOnlyBrand.id),
+            );
+            expect(duplicateEntity.newEntityId).toBeDefined();
+        });
+
+        it('getFeaturedAsset() reads the entity in the active Store only', async () => {
+            const assetService = server.app.get(AssetService);
+            expect(await assetService.getFeaturedAsset(secondCtx, defaultOnlyBrand)).toBeUndefined();
+            expect((await assetService.getFeaturedAsset(defaultCtx, defaultOnlyBrand))?.id).toBe(1);
+            const shopCtx = await server.app.get(RequestContextService).create({ apiType: 'shop' });
+            // The default Channel's shop is the default Store's, so it does not see the second Store's
+            expect(await assetService.getFeaturedAsset(shopCtx, secondOnlyBrand)).toBeUndefined();
+        });
+
+        it('getFeaturedAsset() reads the entity of any Store in a global admin context', async () => {
+            // The brand is not in the default Store, which the global context is in
+            const asset = await server.app.get(AssetService).getFeaturedAsset(defaultCtx, secondOnlyBrand);
+            expect(asset?.id).toBe(1);
+        });
+
+        it('a plugin resolver lists the brands of the active Store', async () => {
+            const { testBrandsInStore } = await inChannel(SECOND_CHANNEL_TOKEN, () =>
+                adminClient.query(gql`
+                    query {
+                        testBrandsInStore {
+                            name
+                        }
+                    }
+                `),
+            );
+            expect(testBrandsInStore.map((b: { name: string }) => b.name)).toEqual(
+                expect.arrayContaining(['second only', 'shared', 'second only (copy)']),
+            );
+            expect(testBrandsInStore.map((b: { name: string }) => b.name)).not.toContain('a default only');
+        });
+    });
+
+    describe('StoreRecordColumns', () => {
         it('stops a Store with records from being deleted', async () => {
             const { createChannel } = await adminClient.query(
                 gql`
@@ -476,13 +570,20 @@ describe('StoreAware and StoreRecord entities', () => {
                         mutation ($id: ID!) {
                             deleteChannel(id: $id) {
                                 result
+                                message
                             }
                         }
                     `,
                     { id: createChannel.id },
                 );
 
-            await expect(deleteChannel()).rejects.toThrow();
+            const { deleteChannel: refused } = await deleteChannel();
+            expect(refused).toEqual({
+                result: 'NOT_DELETED',
+                message: `The Channel cannot be deleted because its Store still has records in ${
+                    connection.rawConnection.getMetadata(TestStoreTicket).tableName
+                }`,
+            });
             expect(
                 await connection.rawConnection.getRepository(Store).findOneBy({ id: thirdStoreId }),
             ).not.toBeNull();
@@ -490,6 +591,60 @@ describe('StoreAware and StoreRecord entities', () => {
             await tickets.delete(ticket.id);
             const { deleteChannel: result } = await deleteChannel();
             expect(result.result).toBe('DELETED');
+        });
+
+        it('writeStoreMirror() keeps an orphaned Store which has records, and names their table', async () => {
+            const createTestChannel = (code: string) =>
+                adminClient.query(
+                    gql`
+                        mutation ($input: CreateChannelInput!) {
+                            createChannel(input: $input) {
+                                ... on Channel {
+                                    id
+                                }
+                            }
+                        }
+                    `,
+                    {
+                        input: {
+                            code,
+                            token: `${code}-token`,
+                            defaultLanguageCode: LanguageCode.en,
+                            defaultCurrencyCode: CurrencyCode.USD,
+                            pricesIncludeTax: true,
+                            defaultShippingZoneId: 'T_1',
+                            defaultTaxZoneId: 'T_1',
+                        },
+                    },
+                );
+            const dataSource = connection.rawConnection;
+            await createTestChannel('record-orphan');
+            const orphan = await dataSource.getRepository(Store).findOneByOrFail({ code: 'record-orphan' });
+            const ticket = await dataSource
+                .getRepository(TestStoreTicket)
+                .save(new TestStoreTicket({ name: 'orphan ticket', storeId: orphan.id }));
+            // Deleting the Channel row directly, as a v3 server would, leaves its Store behind
+            await dataSource.getRepository(Channel).delete(orphan.id);
+            await createTestChannel('record-orphan-taker');
+            const taker = await dataSource
+                .getRepository(Channel)
+                .findOneByOrFail({ code: 'record-orphan-taker' });
+
+            const warnings: string[] = [];
+            await expect(
+                dataSource.transaction(async manager => {
+                    await manager.getRepository(Channel).update(taker.id, { code: 'record-orphan' });
+                    await writeStoreMirror(manager, [taker.id], { warn: message => warnings.push(message) });
+                }),
+            ).rejects.toThrow();
+
+            expect(await dataSource.getRepository(Store).countBy({ id: orphan.id })).toBe(1);
+            expect(warnings).toHaveLength(1);
+            expect(warnings[0]).toContain(`Kept the Store ${String(orphan.id)}`);
+            expect(warnings[0]).toContain(
+                `still has records in ${dataSource.getMetadata(TestStoreTicket).tableName}`,
+            );
+            await dataSource.getRepository(TestStoreTicket).delete(ticket.id);
         });
     });
 });

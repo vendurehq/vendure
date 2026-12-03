@@ -3,7 +3,7 @@ import { EntityManager, EntityMetadata, In } from 'typeorm';
 
 import { InternalServerError } from '../../../common/error/errors';
 import { Logger } from '../../../config/logger/vendure-logger';
-import { findTablesOwnedBy } from '../../../connection/owner-metadata';
+import { findTablesOwnedBy, findTablesWithStoreRecords } from '../../../connection/owner-metadata';
 import { Channel } from '../../../entity/channel/channel.entity';
 import { CustomerPool } from '../../../entity/customer-pool/customer-pool.entity';
 import { Market } from '../../../entity/market/market.entity';
@@ -322,11 +322,16 @@ async function deleteCollidingOrphans(
     const storeOrphans = await findOrphans(manager, Store, 'code', [...channelIdByCode.keys()]);
     for (const row of [...storeOrphans]) {
         const ownedTables = await findTablesOwnedBy(manager, { kind: 'store', storeId: row.id });
-        if (ownedTables.length) {
+        const recordTables = await findTablesWithStoreRecords(manager, row.id);
+        if (ownedTables.length || recordTables.length) {
+            const reasons = [
+                ...(ownedTables.length ? [`it still owns rows in ${ownedTables.join(', ')}`] : []),
+                ...(recordTables.length ? [`it still has records in ${recordTables.join(', ')}`] : []),
+            ];
             warn(
                 `Kept the Store ${String(row.id)}, which has no Channel and holds the code "${row.value}" ` +
-                    `of a Channel being written, because it still owns rows in ${ownedTables.join(', ')}. ` +
-                    'Give those rows another owner, then write the Channel again.',
+                    `of a Channel being written, because ${reasons.join(' and ')}. ` +
+                    'Give those rows another owner or Store, then write the Channel again.',
             );
             storeOrphans.splice(storeOrphans.indexOf(row), 1);
         }

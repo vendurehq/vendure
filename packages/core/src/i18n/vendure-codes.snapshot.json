@@ -18,6 +18,7 @@
         "core.cannot-delete-owner-of-entities",
         "core.cannot-delete-role",
         "core.cannot-delete-sole-superadmin",
+        "core.cannot-delete-store-with-records",
         "core.cannot-locate-customer-for-user",
         "core.cannot-modify-role",
         "core.cannot-move-collection-into-self",

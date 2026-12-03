@@ -30,7 +30,7 @@ import { Instrument } from '../../common/instrument-decorator';
 import { ChannelAware, ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
-import { findTablesOwnedBy } from '../../connection/owner-metadata';
+import { findTablesOwnedBy, findTablesWithStoreRecords } from '../../connection/owner-metadata';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { VendureEntity } from '../../entity/base/base.entity';
 import { Channel } from '../../entity/channel/channel.entity';
@@ -752,6 +752,20 @@ export class ChannelService {
                 message: ctx.translate('error.cannot-delete-owner-of-entities', {
                     ownerType: 'Channel',
                     tables: ownedTables.join(', '),
+                }),
+            };
+        }
+        // Store records (see StoreRecordColumns) reference the Store with RESTRICT
+        const recordTables = await findTablesWithStoreRecords(
+            this.connection.getRepository(ctx, Channel).manager,
+            id,
+        );
+        if (recordTables.length) {
+            return {
+                result: DeletionResult.NOT_DELETED,
+                message: ctx.translate('error.cannot-delete-store-with-records', {
+                    ownerType: 'Channel',
+                    tables: recordTables.join(', '),
                 }),
             };
         }

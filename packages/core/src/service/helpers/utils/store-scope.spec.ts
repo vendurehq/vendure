@@ -58,7 +58,7 @@ describe('getStoreScope()', () => {
         ).toBeUndefined();
     });
 
-    it('is storeRecord for an entity declared with StoreRecordColumn, and its subclasses', () => {
+    it('is storeRecord for an entity declared with StoreRecordColumns, and its subclasses', () => {
         expect(getStoreScope(metadata(TestStoreRecord, []))).toBe('storeRecord');
         expect(getStoreScope(metadata(TestStoreRecordSubclass, []))).toBe('storeRecord');
     });

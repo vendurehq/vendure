@@ -4,7 +4,7 @@ import { unique } from '@vendure/common/lib/unique';
 import { In } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
-import { EntityNotFoundError } from '../../../common/error/errors';
+import { EntityNotFoundError, InternalServerError } from '../../../common/error/errors';
 import { ChannelAware, StoreAware } from '../../../common/types/common-types';
 import { idsAreEqual } from '../../../common/utils';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
@@ -151,7 +151,7 @@ export class StoreAssignmentService {
         if (scope === 'storeAware' || scope === 'storeAssignment') {
             return scope;
         }
-        throw new Error(
+        throw new InternalServerError(
             scope === 'storeRecord'
                 ? `${entityType.name} is a StoreRecord, which belongs to one Store and is not assigned to Stores`
                 : `${entityType.name} is not StoreAware`,

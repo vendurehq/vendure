@@ -23,7 +23,7 @@ import {
     TRANSACTION_MANAGER_KEY,
     TRANSACTION_NO_RETRY_KEY,
 } from '../common/constants';
-import { EntityNotFoundError } from '../common/error/errors';
+import { EntityNotFoundError, InternalServerError } from '../common/error/errors';
 import { ChannelAware, Owned, SoftDeletable } from '../common/types/common-types';
 import { EntityAccessControlStrategy } from '../config/auth/entity-access-control-strategy';
 import { ConfigService } from '../config/config.service';
@@ -520,7 +520,9 @@ export class TransactionalConnection {
     ): Promise<T> {
         let entity: T | undefined;
         if ([options.owners, options.channelId, options.storeId].filter(o => o != null).length > 1) {
-            throw new Error('getEntityOrThrow() takes only one of owners, channelId and storeId');
+            throw new InternalServerError(
+                'getEntityOrThrow() takes only one of owners, channelId and storeId',
+            );
         }
         if (options.owners) {
             const { owners, ...optionsWithoutOwners } = options;
@@ -634,7 +636,7 @@ export class TransactionalConnection {
     private getStoreScopeOrThrow(entity: Type<any>) {
         const scope = getStoreScope(this.rawConnection.getMetadata(entity));
         if (!scope) {
-            throw new Error(
+            throw new InternalServerError(
                 `${entity.name} is not scoped to Stores: it is neither StoreAware nor a StoreRecord`,
             );
         }

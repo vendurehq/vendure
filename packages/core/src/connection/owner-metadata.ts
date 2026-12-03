@@ -1,4 +1,4 @@
-import { ID } from '@vendure/common/lib/shared-types';
+import { ID, Type } from '@vendure/common/lib/shared-types';
 import { DataSource, EntityManager, EntityMetadata } from 'typeorm';
 import { Query } from 'typeorm/driver/Query';
 
@@ -8,6 +8,7 @@ import {
     getScopeKeyColumns,
     OWNER_CHECK_PLACEHOLDER,
 } from '../entity/owner/owner-registry';
+import { getStoreRecordEntities } from '../entity/store-record/store-record-registry';
 
 import { getDatabaseType, VendureDatabaseType } from './database-type';
 import { isMysqlDatabase, isPostgresDatabase } from './timezone-utils';
@@ -295,23 +296,50 @@ export async function findTablesOwnedBy(
 }
 
 /**
+ * @description
+ * Returns the names of the tables of {@link StoreRecord} entities with at least one row in the
+ * given Store. A Store which still has records cannot be deleted, because the `storeId` foreign
+ * keys use RESTRICT.
+ *
+ * @internal
+ */
+export async function findTablesWithStoreRecords(manager: EntityManager, storeId: ID): Promise<string[]> {
+    const tables: string[] = [];
+    for (const metadata of getTableMetadatas(manager.connection, getStoreRecordEntities())) {
+        const exists = await manager
+            .createQueryBuilder(metadata.target, 'record')
+            .where('record.storeId = :storeId', { storeId })
+            .getExists();
+        if (exists) {
+            tables.push(metadata.tableName);
+        }
+    }
+    return tables;
+}
+
+/**
  * The metadata of each table of an owned entity: views and single-table inheritance children,
  * which share their parent's table, are left out.
  */
 function getOwnedTableMetadatas(dataSource: DataSource): EntityMetadata[] {
-    return dataSource.entityMetadatas.filter(
-        metadata =>
-            isOwnedEntity(metadata) && metadata.tableType !== 'entity-child' && metadata.tableType !== 'view',
-    );
+    return getTableMetadatas(dataSource, getOwnedEntities());
 }
 
 function isOwnedEntity(metadata: EntityMetadata): boolean {
-    for (const target of getOwnedEntities()) {
-        if (metadata.inheritanceTree.includes(target)) {
-            return true;
-        }
-    }
-    return false;
+    const owned = getOwnedEntities();
+    return metadata.inheritanceTree.some(target => owned.has(target as Type<any>));
+}
+
+/**
+ * The metadata of each table of an entity which is, or inherits from, one of the given targets.
+ */
+function getTableMetadatas(dataSource: DataSource, targets: ReadonlySet<Type<any>>): EntityMetadata[] {
+    return dataSource.entityMetadatas.filter(
+        metadata =>
+            metadata.tableType !== 'entity-child' &&
+            metadata.tableType !== 'view' &&
+            metadata.inheritanceTree.some(target => targets.has(target as Type<any>)),
+    );
 }
 
 function getDatabaseName(metadata: EntityMetadata, propertyName: string): string {

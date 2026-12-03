@@ -9,7 +9,7 @@ export function registerStoreRecordEntity(target: Type<any>) {
 }
 
 /**
- * Returns the entities declared with `StoreRecordColumn`.
+ * Returns the entities declared with `StoreRecordColumns`.
  */
 export function getStoreRecordEntities(): ReadonlySet<Type<any>> {
     return storeRecordEntities;

@@ -57,7 +57,7 @@ export interface StoreAware {
 /**
  * @description
  * Order-book data which belongs to exactly one Store, such as a quote or a shopping list, implements
- * this interface. Its columns are declared with the {@link StoreRecordColumn} decorator: a non-null
+ * this interface. Its columns are declared with the {@link StoreRecordColumns} decorator: a non-null
  * `storeId` and the `store` relation.
  *
  * {@link TransactionalConnection}`.findOneInStore()` and `findInStore()`, and the `storeId`

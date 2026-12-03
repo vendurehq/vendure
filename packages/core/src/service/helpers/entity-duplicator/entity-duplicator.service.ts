@@ -115,7 +115,8 @@ export class EntityDuplicatorService {
         if (!isChannelAwareMetadata(metadata)) {
             return;
         }
-        // Product and Collection rows are keyed by Store, which has the id of its Channel
+        // Any other ChannelAware entity, including Product and Collection, whose rows are keyed by
+        // Store: each Store has the id of its Channel
         const existsInChannel = await this.connection
             .getRepository(ctx, metadata.target)
             .createQueryBuilder('entity')

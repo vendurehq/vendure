@@ -513,7 +513,7 @@ async function load() {
         );
         expect(text).toContain(
             "// TODO(v4-channels P1-6): the join on order.channels changes with the entity's Store relation; " +
-                "use findInStore() or the ListQueryBuilder storeId option\n        .innerJoin('order.channels'",
+                "update the join with it\n        .innerJoin('order.channels'",
         );
     });
 

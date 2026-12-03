@@ -199,7 +199,7 @@ Search your code for `ProductChannelEvent` and update each subscriber by hand, s
 `ChannelAware` is deprecated. v4 gives a plugin entity one of these shapes instead, by what it is:
 
 - **`StoreAware`**, for an entity assigned to any number of Stores. It has a many-to-many `stores` relation to `Store`. Read it with `TransactionalConnection.findOneInStore()` and `findInStore()`, the `storeId` option of `getEntityOrThrow()`, or the `storeId` option of the `ListQueryBuilder`. Assign it with `StoreAssignmentService`: `assignToStore()` adds the active Store to a new entity before it is saved, and `assignToStores()` and `removeFromStores()` save the change.
-- **A Store record**, for order-book data which belongs to one Store, such as a quote or a shopping list. Declare its non-null `storeId` and `store` relation with the `@StoreRecordColumn()` decorator, and implement `StoreRecord`. The same `findOneInStore()`, `findInStore()` and `storeId` options limit it to its Store. A Store with records cannot be deleted.
+- **A Store record**, for order-book data which belongs to one Store, such as a quote or a shopping list. Declare its non-null `storeId` and `store` relation with the `@StoreRecordColumns()` decorator, and implement `StoreRecord`. The same `findOneInStore()`, `findInStore()` and `storeId` options limit it to its Store. Deleting a Channel whose Store still has records returns `NOT_DELETED`.
 - **`Owned`**, for a definition one Store or Seller edits, with `@OwnerColumns()`.
 
 ```ts
@@ -210,7 +210,7 @@ export class Brand extends VendureEntity implements StoreAware {
     stores: Store[];
 }
 
-@StoreRecordColumn()
+@StoreRecordColumns()
 @Entity()
 export class ShoppingList extends VendureEntity implements StoreRecord {
     storeId: ID;
