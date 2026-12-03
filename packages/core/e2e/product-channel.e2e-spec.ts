@@ -801,70 +801,62 @@ describe('ChannelAware Products and ProductVariants', () => {
             expect(blueVariant!.options[0].groupId).toBe(product.optionGroups[0].id);
         });
 
-        it(
-            'respects permissions: throws if user lacks UpdateCatalog on a target channel',
-            assertThrowsWithMessage(async () => {
-                await adminClient.asSuperAdmin();
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-
-                // Create a new option so we have a valid optionId for the variant
-                const { createProductOption } = await adminClient.query(createProductOptionDocument, {
-                    input: {
-                        productOptionGroupId: colorGroupId,
-                        code: 'green',
-                        translations: [{ languageCode: LanguageCode.en, name: 'Green' }],
-                    },
-                });
-
-                // Create a role with UpdateCatalog only on the default channel
-                const { createRole } = await adminClient.query(createRoleDocument, {
-                    input: {
-                        description: 'default-channel-catalog-admin',
-                        code: 'default-channel-catalog-admin',
-                        permissions: [Permission.UpdateCatalog, Permission.ReadCatalog],
-                    },
-                });
-                await adminClient.query(createAdministratorDocument, {
-                    input: {
-                        firstName: 'Limited',
-                        lastName: 'Admin',
-                        emailAddress: 'limited-admin@test.com',
-                        password: 'test',
-                        roleAssignments: ['T_1'].map(channelId => ({ roleId: createRole.id, channelId })),
-                    },
-                });
-
-                // This user can create variants on the default channel,
-                // but lacks UpdateCatalog on T_3 where the product is also assigned.
-                // assignProductVariantsToChannel should throw ForbiddenError.
-                await adminClient.asUserWithCredentials('limited-admin@test.com', 'test');
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-                await adminClient.query(createProductVariantsDocument, {
-                    input: [
-                        {
-                            productId: testProduct.id,
-                            sku: 'CHAN-VAR-GREEN',
-                            price: 3000,
-                            optionIds: [createProductOption.id],
-                            translations: [{ languageCode: LanguageCode.en, name: 'Green Variant' }],
-                        },
-                    ],
-                });
-            }, 'You are not currently authorized to perform this action'),
-        );
-
-        it('does not leave an orphaned variant after a permission-denied create', async () => {
-            // The create above runs inside a @Transaction(), so the ForbiddenError thrown
-            // by assignProductVariantsToChannel must roll back the whole operation — no
-            // partially-created CHAN-VAR-GREEN variant should remain.
+        // #6183 — a variant is listed in the Stores which list its Product, so an admin who may
+        // edit the Product needs no rights in those Stores to add one
+        it('lists a new variant in the other Stores of the Product without rights there', async () => {
             await adminClient.asSuperAdmin();
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
+            // Create a new option so we have a valid optionId for the variant
+            const { createProductOption } = await adminClient.query(createProductOptionDocument, {
+                input: {
+                    productOptionGroupId: colorGroupId,
+                    code: 'green',
+                    translations: [{ languageCode: LanguageCode.en, name: 'Green' }],
+                },
+            });
+
+            // A role with UpdateCatalog only on the default channel
+            const { createRole } = await adminClient.query(createRoleDocument, {
+                input: {
+                    description: 'default-channel-catalog-admin',
+                    code: 'default-channel-catalog-admin',
+                    permissions: [Permission.UpdateCatalog, Permission.ReadCatalog],
+                },
+            });
+            await adminClient.query(createAdministratorDocument, {
+                input: {
+                    firstName: 'Limited',
+                    lastName: 'Admin',
+                    emailAddress: 'limited-admin@test.com',
+                    password: 'test',
+                    roleAssignments: ['T_1'].map(channelId => ({ roleId: createRole.id, channelId })),
+                },
+            });
+
+            // The user lacks UpdateCatalog on T_3, where the product is also listed
+            await adminClient.asUserWithCredentials('limited-admin@test.com', 'test');
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            const { createProductVariants } = await adminClient.query(createProductVariantsDocument, {
+                input: [
+                    {
+                        productId: testProduct.id,
+                        sku: 'CHAN-VAR-GREEN',
+                        price: 3000,
+                        optionIds: [createProductOption.id],
+                        translations: [{ languageCode: LanguageCode.en, name: 'Green Variant' }],
+                    },
+                ],
+            });
+            productVariantGuard.assertSuccess(createProductVariants[0]);
+
+            await adminClient.asSuperAdmin();
+            adminClient.setChannelToken(THIRD_CHANNEL_TOKEN);
             const { product } = await adminClient.query(getProductWithVariantsDocument, {
                 id: testProduct.id,
             });
             productGuard.assertSuccess(product);
-            expect(product.variants.some(v => v.sku === 'CHAN-VAR-GREEN')).toBe(false);
+            expect(product.variants.some(v => v.sku === 'CHAN-VAR-GREEN')).toBe(true);
         });
 
         afterAll(async () => {

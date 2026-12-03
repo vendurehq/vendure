@@ -17,6 +17,7 @@ class ProductVariant extends VendureEntity implements Translatable, HasCustomFie
     name: LocaleString;
     @Column({ default: true })
     enabled: boolean;
+    @Index()
     @Column()
     sku: string;
     listPrice: number;

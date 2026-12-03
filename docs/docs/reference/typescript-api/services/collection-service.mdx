@@ -25,7 +25,7 @@ class CollectionService implements OnModuleInit {
     getAncestors(collectionId: ID, ctx: RequestContext) => Promise<Array<Translated<Collection>>>;
     getAncestors(collectionId: ID, ctx?: RequestContext) => Promise<Array<Translated<Collection> | Collection>>;
     previewCollectionVariants(ctx: RequestContext, input: PreviewCollectionVariantsInput, options?: ListQueryOptions<ProductVariant>, relations?: RelationPaths<Collection>) => Promise<PaginatedList<ProductVariant>>;
-    create(ctx: RequestContext, input: CreateCollectionInput) => Promise<Translated<Collection>>;
+    create(ctx: RequestContext, input: CreateCollectionInput, slugOptions?: ValidateSlugsOptions) => Promise<Translated<Collection>>;
     update(ctx: RequestContext, input: UpdateCollectionInput) => Promise<Translated<Collection>>;
     delete(ctx: RequestContext, id: ID) => Promise<DeletionResponse>;
     move(ctx: RequestContext, input: MoveCollectionInput) => Promise<Translated<Collection>>;
@@ -131,7 +131,7 @@ will produce more queries the deeper the collection is in the tree.
 
 ### create
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: CreateCollectionInput) => Promise<Translated<<a href='/reference/typescript-api/entities/collection#collection'>Collection</a>>>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: CreateCollectionInput, slugOptions?: <a href='/reference/typescript-api/service-helpers/slug-validator#validateslugsoptions'>ValidateSlugsOptions</a>) => Promise<Translated<<a href='/reference/typescript-api/entities/collection#collection'>Collection</a>>>`}   />
 
 
 ### update

@@ -8,11 +8,11 @@ import {
     Customer,
     Facet,
     FacetValue,
+    Listing,
     Order,
     PaymentMethod,
     Product,
     ProductOptionGroup,
-    ProductVariant,
     ProductVariantPrice,
     Promotion,
     RoleAssignment,
@@ -22,7 +22,7 @@ import {
     TransactionalConnection,
 } from '@vendure/core';
 import { TestServer } from '@vendure/testing';
-import { FindOptionsRelations } from 'typeorm';
+import { FindOptionsRelations, IsNull } from 'typeorm';
 
 import { DEFAULT } from './types';
 
@@ -88,7 +88,10 @@ export async function summarizeChannels(server: TestServer): Promise<Record<stri
     const apiKeys = await find(ApiKey, 'channels', 'translations', 'user');
     const settings = await find(SettingsStoreEntry);
 
-    const variants = await find(ProductVariant, 'channels');
+    // A variant is in a Store through its shop Listing
+    const listings = await connection
+        .getRepository(Listing)
+        .find({ where: { sellerId: IsNull() }, relations: { productVariant: true } });
     const facets = await find(Facet, 'channels');
     const facetValues = await find(FacetValue, 'channels');
     const optionGroups = await find(ProductOptionGroup, 'channels');
@@ -106,7 +109,10 @@ export async function summarizeChannels(server: TestServer): Promise<Record<stri
             name: (entity: T) => string,
         ) => entities.filter(inChannel).map(name).sort();
         result[code] = {
-            variants: namesInChannel(variants, v => v.sku),
+            variants: listings
+                .filter(l => String(l.storeId) === String(channel.id))
+                .map(l => l.productVariant.sku)
+                .sort(),
             facets: namesInChannel(facets, f => f.code),
             facetValues: namesInChannel(facetValues, v => v.code),
             optionGroups: namesInChannel(optionGroups, g => g.code),

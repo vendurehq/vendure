@@ -1,15 +1,12 @@
 import { Args, Info, Parent, ResolveField, Resolver } from '@nestjs/graphql';
 import { ProductVariantListOptions } from '@vendure/common/lib/generated-types';
-import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
-import DataLoader from 'dataloader';
+import { PaginatedList } from '@vendure/common/lib/shared-types';
 import { GraphQLResolveInfo } from 'graphql';
 
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
 import { CacheKey } from '../../../common/constants';
 import { Translated } from '../../../common/types/locale-types';
-import { idsAreEqual } from '../../../common/utils';
 import { Asset } from '../../../entity/asset/asset.entity';
-import { ProductStore } from '../../../entity/channel-assignment/channel-assignment.entities';
 import { Channel } from '../../../entity/channel/channel.entity';
 import { Collection } from '../../../entity/collection/collection.entity';
 import { FacetValue } from '../../../entity/facet-value/facet-value.entity';
@@ -31,6 +28,8 @@ import { RequestContext } from '../../common/request-context';
 import { Api } from '../../decorators/api.decorator';
 import { RelationPaths, Relations } from '../../decorators/relations.decorator';
 import { Ctx } from '../../decorators/request-context.decorator';
+
+import { resolveChannelsOfMember, resolveEnabledInStore } from './store-membership-fields';
 
 @Resolver('Product')
 export class ProductEntityResolver {
@@ -155,62 +154,28 @@ export class ProductAdminEntityResolver {
         private requestContextCache: RequestContextCacheService,
     ) {}
 
-    /**
-     * The per-Store `enabled` value in the Store of the active Channel: from the ProductStore row,
-     * or, for a Product listed in the Store without a row, `true`. `false` if it is not listed.
-     * The Products of one request are read together.
-     */
     @ResolveField()
-    async enabledInChannel(@Ctx() ctx: RequestContext, @Parent() product: Product): Promise<boolean> {
-        // The row loaded with a list of the Store's Products
-        const loaded = this.channelAssignmentService.getLoadedAssignment<ProductStore>(
+    enabledInChannel(@Ctx() ctx: RequestContext, @Parent() product: Product): Promise<boolean> {
+        return resolveEnabledInStore(
+            ctx,
+            this.requestContextCache,
+            this.channelAssignmentService,
             Product,
+            CacheKey.ProductEnabledInChannelLoader,
             product,
-            ctx.storeId,
         );
-        if (loaded) {
-            return loaded.enabled;
-        }
-        return this.requestContextCache
-            .get(
-                ctx,
-                CacheKey.ProductEnabledInChannelLoader,
-                () =>
-                    new DataLoader<ID, boolean>(async ids => {
-                        const rows = await this.channelAssignmentService.getAssignments<ProductStore>(
-                            ctx,
-                            Product,
-                            [...ids],
-                            ctx.storeId,
-                        );
-                        const withoutRow = ids.filter(id => !rows.has(String(id)));
-                        const listed = await this.channelAssignmentService.getIdsListedInStore(
-                            ctx,
-                            Product,
-                            withoutRow,
-                            ctx.storeId,
-                        );
-                        return ids.map(id => rows.get(String(id))?.enabled ?? listed.has(String(id)));
-                    }),
-            )
-            .load(product.id);
     }
 
     @ResolveField()
-    async channels(@Ctx() ctx: RequestContext, @Parent() product: Product): Promise<Channel[]> {
-        const channels = await this.requestContextCache
-            .get(
-                ctx,
-                CacheKey.ProductChannelsLoader,
-                () =>
-                    new DataLoader<ID, Channel[]>(async ids => {
-                        const channelsById = await this.productService.getChannelsOfProducts(ctx, [...ids]);
-                        return ids.map(id => channelsById.get(String(id)) ?? []);
-                    }),
-            )
-            .load(product.id);
-        // TODO(v4-channels P11-2): the product's assignments point at Stores; Product.channels lists the Channels of those Stores until Channel is removed.
-        return channels.filter(channel => (ctx.isGlobal ? true : idsAreEqual(channel.id, ctx.channelId)));
+    channels(@Ctx() ctx: RequestContext, @Parent() product: Product): Promise<Channel[]> {
+        return resolveChannelsOfMember(
+            ctx,
+            this.requestContextCache,
+            this.channelAssignmentService,
+            Product,
+            CacheKey.ProductChannelsLoader,
+            product.id,
+        );
     }
 
     @ResolveField()

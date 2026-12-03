@@ -16,7 +16,6 @@ import {
     CustomProductFields,
     CustomProductOptionFields,
     CustomProductOptionGroupFields,
-    CustomProductVariantFields,
     CustomPromotionFields,
     CustomShippingMethodFields,
     CustomStockLocationFields,
@@ -28,7 +27,6 @@ import { Order } from '../order/order.entity';
 import { PaymentMethod } from '../payment-method/payment-method.entity';
 import { ProductOptionGroup } from '../product-option-group/product-option-group.entity';
 import { ProductOption } from '../product-option/product-option.entity';
-import { ProductVariant } from '../product-variant/product-variant.entity';
 import { Product } from '../product/product.entity';
 import { Promotion } from '../promotion/promotion.entity';
 import { ShippingMethod } from '../shipping-method/shipping-method.entity';
@@ -353,43 +351,6 @@ export class ProductOptionGroupChannel extends ChannelAssignment {
      * @since 4.0.0
      */
     customFields: Partial<CustomProductOptionGroupFields>;
-}
-
-/**
- * @description
- * The assignment of a {@link ProductVariant} to a Channel. See {@link ChannelAssignment}.
- *
- * @docsCategory entities
- * @since 4.0.0
- */
-@ChannelAssignmentEntity({
-    entity: () => ProductVariant,
-    entityProperty: 'productVariant',
-    tableName: 'product_variant_channels_channel',
-})
-export class ProductVariantChannel extends ChannelAssignment {
-    productVariantId: ID;
-    productVariant: ProductVariant;
-
-    /**
-     * @description
-     * Whether the ProductVariant is enabled in this Channel. It is available in the Channel only if it is
-     * also enabled globally (`ProductVariant.enabled`): see {@link isEnabledInChannel}.
-     *
-     * @default true
-     * @since 4.0.0
-     */
-    @Column({ default: true })
-    enabled: boolean;
-
-    /**
-     * @description
-     * The values of the ProductVariant's channel-scoped custom fields in this Channel. See
-     * {@link ChannelAssignment}.
-     *
-     * @since 4.0.0
-     */
-    customFields: Partial<CustomProductVariantFields>;
 }
 
 /**

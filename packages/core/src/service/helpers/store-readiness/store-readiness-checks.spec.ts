@@ -33,6 +33,13 @@ import { checkTaxRateOverlaps } from './tax-rate-overlaps.check';
 import * as taxRatesModule from './tax-rates.check';
 import { checkTaxRates } from './tax-rates.check';
 
+// variantsInChannel() limits the variant queries to the Store with SQL subqueries, which the query
+// builder stand-ins below do not build. The e2e tests cover that condition.
+vi.mock('../channel-assignment/store-catalog-membership', async importOriginal => ({
+    ...(await importOriginal<typeof import('../channel-assignment/store-catalog-membership')>()),
+    restrictToChannel: vi.fn(),
+}));
+
 const ctx = {} as any;
 /** The context each sample order gets, so a cached tax zone does not carry over. */
 const freshCtx = { fresh: true } as any;

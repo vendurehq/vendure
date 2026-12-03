@@ -30,11 +30,13 @@ import { getDataSource } from '../../../connection/get-data-source';
 import { applyOwnerFilter } from '../../../connection/owner-filter';
 import { EntityOwner } from '../../../connection/types';
 import { VendureEntity } from '../../../entity';
+import { rowFilterSql } from '../../../entity/channel-assignment/channel-assignment-registry';
 import {
     ChannelAssignmentService,
     LOADED_CHANNEL_ASSIGNMENT_PROPERTY,
     StoreCatalogCondition,
 } from '../channel-assignment/channel-assignment.service';
+import { getStoreCatalogAssignment } from '../channel-assignment/store-catalog-membership';
 import { getStoreScope, restrictToStore } from '../utils/store-scope';
 import { joinTreeRelationsDynamically } from '../utils/tree-relations-qb-joiner';
 
@@ -56,6 +58,9 @@ let existsSubqueryCounter = 0;
  */
 const CHANNEL_ASSIGNMENT_ALIAS = 'lqb__channelAssignment';
 
+// The value of the row column which lists the entity, in the enabledInChannel filter expression
+const LISTED_VALUE_PARAM = 'lqb__listedValue';
+
 interface ChannelAssignmentJoin {
     /** The assignment entity: a channel assignment entity, or a Store assignment entity such as `ProductStore` */
     target: Type<any>;
@@ -65,6 +70,21 @@ interface ChannelAssignmentJoin {
     scopeColumn: string;
     /** The per-channel properties used by the filter or sort, mapped to their property paths */
     columns: Map<string, string>;
+    /**
+     * Per-channel properties used by the filter which are an SQL expression on the row rather than
+     * a column, mapped to the expression: `enabledInChannel` of a Product, ProductVariant or
+     * Collection, from the listed column of its row, which also lists a member without a row. Filtering only: Boolean fields have no sort parameter.
+     */
+    filterExpressions: Map<string, string>;
+    /** The parameters of the filter expressions */
+    filterParameters: Record<string, unknown>;
+    /** The SQL conditions of the row filter, e.g. that a Listing is the shop's own */
+    rowFilter: string;
+}
+
+/** Whether a filter or sort of the list reads the assignment row, as a column or an expression */
+function usesAssignmentRow(join: ChannelAssignmentJoin | undefined): join is ChannelAssignmentJoin {
+    return !!join && (join.columns.size > 0 || join.filterExpressions.size > 0);
 }
 
 /**
@@ -197,8 +217,8 @@ export type ExtendedListQueryOptions<T extends VendureEntity> = {
     loadChannelAssignment?: boolean;
     /**
      * @description
-     * When the list is scoped to a Store (`channelId`) and the entity is a Product or Collection,
-     * which members of the Store it lists: see {@link StoreCatalogCondition}. The Shop API lists
+     * When the list is scoped to a Store (`channelId`) and the entity is a Product, ProductVariant or
+     * Collection, which members of the Store it lists: see {@link StoreCatalogCondition}. The Shop API lists
      * only those which are `listed`.
      *
      * @since 4.0.0
@@ -385,7 +405,7 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
                 ? this.getChannelAssignmentJoin(qb, entity, options, providedCustomPropertyMap)
                 : undefined;
         const customPropertyMap =
-            channelAssignmentJoin?.columns.size && !providedCustomPropertyMap
+            usesAssignmentRow(channelAssignmentJoin) && !providedCustomPropertyMap
                 ? {}
                 : providedCustomPropertyMap;
         // Store the original customPropertyMap before normalization for EXISTS subquery generation.
@@ -401,6 +421,10 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
             for (const [property, columnPath] of channelAssignmentJoin.columns) {
                 customPropertyMap[property] = `${CHANNEL_ASSIGNMENT_ALIAS}.${columnPath}`;
             }
+            for (const [property, expression] of channelAssignmentJoin.filterExpressions) {
+                customPropertyMap[property] = expression;
+            }
+            qb.setParameters(channelAssignmentJoin.filterParameters);
         }
 
         const customFieldsForType = this.configService.customFields[entity.name as keyof CustomFields];
@@ -450,7 +474,7 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
                 loadChannelAssignment: extendedOptions.loadChannelAssignment ?? false,
                 storeCatalogCondition: extendedOptions.storeCatalogCondition ?? 'member',
             });
-        } else if (channelAssignmentJoin?.columns.size && assignmentChannelId != null) {
+        } else if (usesAssignmentRow(channelAssignmentJoin) && assignmentChannelId != null) {
             this.leftJoinChannelAssignment(qb, assignmentChannelId, channelAssignmentJoin, sortParams);
         }
 
@@ -871,14 +895,14 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
             });
             return;
         }
-        const { target, ownerColumn, scopeColumn, columns } = channelAssignmentJoin;
+        const { target, ownerColumn, scopeColumn, columns, rowFilter } = channelAssignmentJoin;
         const condition =
             `${CHANNEL_ASSIGNMENT_ALIAS}.${ownerColumn} = ${qb.alias}.id ` +
-            `AND ${CHANNEL_ASSIGNMENT_ALIAS}.${scopeColumn} = :channelId`;
-        // A Product or Collection can be in a Store without a row there (see storeCatalogCondition),
+            `AND ${CHANNEL_ASSIGNMENT_ALIAS}.${scopeColumn} = :channelId${rowFilter}`;
+        // A Product, Collection or ProductVariant can be in a Store without a row there (see storeCatalogCondition),
         // so the list is restricted by the Store's condition and the row is left-joined. For any other
         // entity, the row decides, so it is inner-joined.
-        // TODO(v4-channels P1-2): a filter on a row column (e.g. enabledInChannel) leaves out the members without a row.
+        // TODO(v4-channels P1-2): a filter on another row column (a channel-scoped custom field) leaves out the members without a row.
         const storeCondition = this.channelAssignmentService.storeCatalogCondition(
             qb,
             entity,
@@ -920,10 +944,10 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         channelAssignmentJoin: ChannelAssignmentJoin,
         sortParams: Record<string, unknown>,
     ) {
-        const { target, ownerColumn, scopeColumn, columns } = channelAssignmentJoin;
+        const { target, ownerColumn, scopeColumn, columns, rowFilter } = channelAssignmentJoin;
         const condition =
             `${CHANNEL_ASSIGNMENT_ALIAS}.${ownerColumn} = ${qb.alias}.id ` +
-            `AND ${CHANNEL_ASSIGNMENT_ALIAS}.${scopeColumn} = :assignmentChannelId`;
+            `AND ${CHANNEL_ASSIGNMENT_ALIAS}.${scopeColumn} = :assignmentChannelId${rowFilter}`;
         // Selected only when sorting on one of its columns, as in joinChannel()
         const sortsOnAssignment = Array.from(columns.keys()).some(property => sortParams[property]);
         if (sortsOnAssignment) {
@@ -993,11 +1017,34 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
                 columns.set(relationName, column.propertyPath);
             }
         }
+        // `enabledInChannel` of an entity which a Store can list without a row (a Product,
+        // ProductVariant or Collection): whether its row lists it, by the row's own listed column
+        // (`ProductStore.enabled`, a Listing's `status`). A member without a row is listed.
+        const filterExpressions = new Map<string, string>();
+        const filterParameters: Record<string, unknown> = {};
+        if (
+            getStoreCatalogAssignment(entity) &&
+            !reserved.has('enabledInChannel') &&
+            this.isPropertyUsedInFilter('enabledInChannel', options.filter as FilterParameter<any>)
+        ) {
+            const { property: listedProperty, listed } = assignment.listedWhen;
+            const column = `${CHANNEL_ASSIGNMENT_ALIAS}.${listedProperty}`;
+            filterExpressions.set(
+                'enabledInChannel',
+                `(COALESCE(${column}, :${LISTED_VALUE_PARAM}) = :${LISTED_VALUE_PARAM})`,
+            );
+            filterParameters[LISTED_VALUE_PARAM] = listed;
+            // The expression replaces the plain column, e.g. ProductStore.enabled as enabledInChannel
+            columns.delete('enabledInChannel');
+        }
         return {
             target: assignment.target,
             ownerColumn: assignment.entityIdProperty,
             scopeColumn: assignment.scopeIdProperty,
             columns,
+            filterExpressions,
+            filterParameters,
+            rowFilter: rowFilterSql(assignment, CHANNEL_ASSIGNMENT_ALIAS),
         };
     }
 

@@ -1480,7 +1480,7 @@
                   "title": "SlugStrategy",
                   "slug": "slug-strategy",
                   "file": "docs/reference/typescript-api/configuration/slug-strategy.mdx",
-                  "lastModified": "2026-11-12T12:08:18Z"
+                  "lastModified": "2026-12-03T15:23:16Z"
                 },
                 {
                   "title": "StrategyLayer",
@@ -2040,7 +2040,7 @@
                   "title": "ProductVariant",
                   "slug": "product-variant",
                   "file": "docs/reference/typescript-api/entities/product-variant.mdx",
-                  "lastModified": "2026-12-03T06:32:43Z"
+                  "lastModified": "2026-12-03T15:23:16Z"
                 },
                 {
                   "title": "ProductVariantChannel",
@@ -2708,7 +2708,7 @@
                   "title": "FindSlugConflicts",
                   "slug": "find-slug-conflicts",
                   "file": "docs/reference/typescript-api/migration/find-slug-conflicts.mdx",
-                  "lastModified": "2026-12-03T07:57:37Z"
+                  "lastModified": "2026-12-03T15:23:16Z"
                 },
                 {
                   "title": "FindTimestampColumnsToMigrate",
@@ -2726,7 +2726,7 @@
                   "title": "FormatSlugConflicts",
                   "slug": "format-slug-conflicts",
                   "file": "docs/reference/typescript-api/migration/format-slug-conflicts.mdx",
-                  "lastModified": "2026-12-03T07:57:37Z"
+                  "lastModified": "2026-12-03T15:23:16Z"
                 },
                 {
                   "title": "GenerateMigration",
@@ -2924,7 +2924,7 @@
                   "title": "SlugConflict",
                   "slug": "slug-conflict",
                   "file": "docs/reference/typescript-api/migration/slug-conflict.mdx",
-                  "lastModified": "2026-12-03T07:57:37Z"
+                  "lastModified": "2026-12-03T15:23:16Z"
                 },
                 {
                   "title": "StoreMirrorDrift",
@@ -3704,7 +3704,7 @@
                   "title": "SlugValidator",
                   "slug": "slug-validator",
                   "file": "docs/reference/typescript-api/service-helpers/slug-validator.mdx",
-                  "lastModified": "2026-12-03T14:54:52Z"
+                  "lastModified": "2026-12-03T15:23:16Z"
                 },
                 {
                   "title": "StoreAssignmentService",
@@ -3796,7 +3796,7 @@
                   "title": "CollectionService",
                   "slug": "collection-service",
                   "file": "docs/reference/typescript-api/services/collection-service.mdx",
-                  "lastModified": "2026-12-03T11:38:07Z"
+                  "lastModified": "2026-12-03T15:23:16Z"
                 },
                 {
                   "title": "CountryService",
@@ -3826,7 +3826,7 @@
                   "title": "EntitySlugService",
                   "slug": "entity-slug-service",
                   "file": "docs/reference/typescript-api/services/entity-slug-service.mdx",
-                  "lastModified": "2026-11-12T12:08:18Z"
+                  "lastModified": "2026-12-03T15:23:16Z"
                 },
                 {
                   "title": "FacetService",
@@ -3910,7 +3910,7 @@
                   "title": "ProductService",
                   "slug": "product-service",
                   "file": "docs/reference/typescript-api/services/product-service.mdx",
-                  "lastModified": "2026-12-03T14:54:52Z"
+                  "lastModified": "2026-12-03T15:23:16Z"
                 },
                 {
                   "title": "ProductVariantService",

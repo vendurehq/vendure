@@ -16,7 +16,7 @@ class ProductService {
     getChannelsOfProducts(ctx: RequestContext, productIds: ID[]) => Promise<Map<string, Channel[]>>;
     getFacetValuesForProduct(ctx: RequestContext, productId: ID) => Promise<Array<Translated<FacetValue>>>;
     findOneBySlug(ctx: RequestContext, slug: string, relations?: RelationPaths<Product>) => Promise<Translated<Product> | undefined>;
-    create(ctx: RequestContext, input: CreateProductInput) => Promise<Translated<Product>>;
+    create(ctx: RequestContext, input: CreateProductInput, slugOptions?: ValidateSlugsOptions) => Promise<Translated<Product>>;
     update(ctx: RequestContext, input: UpdateProductInput) => Promise<Translated<Product>>;
     softDelete(ctx: RequestContext, productId: ID) => Promise<DeletionResponse>;
     assignProductsToChannel(ctx: RequestContext, input: AssignProductsToChannelInput) => Promise<Array<Translated<Product>>>;
@@ -67,7 +67,7 @@ check that the Products are in the active Store.
 
 ### create
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: CreateProductInput) => Promise<Translated<<a href='/reference/typescript-api/entities/product#product'>Product</a>>>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: CreateProductInput, slugOptions?: <a href='/reference/typescript-api/service-helpers/slug-validator#validateslugsoptions'>ValidateSlugsOptions</a>) => Promise<Translated<<a href='/reference/typescript-api/entities/product#product'>Product</a>>>`}   />
 
 
 ### update

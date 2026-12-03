@@ -9,10 +9,10 @@ import {
 import { pick } from '@vendure/common/lib/pick';
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
+    ChannelAssignmentService,
     ChannelStockSettingsEvent,
     DefaultJobQueuePlugin,
     DefaultSearchPlugin,
-    EntityHydrator,
     EventBus,
     facetValueCollectionFilter,
     mergeConfig,
@@ -951,21 +951,23 @@ describe('Default search plugin', () => {
     describe('reindex job from the default Channel', () => {
         it('runs with the full rows of the default Channel Store', async () => {
             await awaitRunningJobs(adminClient);
-            // The indexer hydrates each variant with the job's context before it switches the
-            // context to each of the variant's Channels
-            const entityHydrator = server.app.get(EntityHydrator);
+            // The indexer reads the Channels of the variants with the job's context before it
+            // switches the context to each of those Channels
+            const channelAssignmentService = server.app.get(ChannelAssignmentService);
             const seen: Array<Record<string, unknown>> = [];
-            const hydrate = entityHydrator.hydrate.bind(entityHydrator);
+            const getChannelsOfMembers = channelAssignmentService.getChannelsOfMembers.bind(
+                channelAssignmentService,
+            );
             const spy = vi
-                .spyOn(entityHydrator, 'hydrate')
-                .mockImplementation((ctx: any, target: any, options: any) => {
+                .spyOn(channelAssignmentService, 'getChannelsOfMembers')
+                .mockImplementation((ctx: any, ...args: any[]) => {
                     seen.push({
                         isGlobal: ctx.isGlobal,
                         storeCode: ctx.store?.code,
                         poolCode: ctx.pool?.code,
                         salesChannelToken: ctx.salesChannel?.token,
                     });
-                    return hydrate(ctx, target, options);
+                    return (getChannelsOfMembers as any)(ctx, ...args);
                 });
             try {
                 adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);

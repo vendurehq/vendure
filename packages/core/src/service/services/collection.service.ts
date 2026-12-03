@@ -395,14 +395,13 @@ export class CollectionService implements OnModuleInit {
         if (collectionIds.length === 0) {
             return new Map();
         }
-        const results = await this.connection
+        const qb = this.connection
             .getRepository(ctx, ProductVariant)
             .createQueryBuilder('productvariant')
             .select('collection.id', 'collectionId')
-            .addSelect('COUNT(DISTINCT productvariant.id)', 'count')
-            .innerJoin('productvariant.channels', 'channel', 'channel.id = :channelId', {
-                channelId: ctx.storeId,
-            })
+            .addSelect('COUNT(DISTINCT productvariant.id)', 'count');
+        this.channelAssignmentService.restrictToChannel(qb, ProductVariant, 'productvariant', ctx.storeId);
+        const results = await qb
             .innerJoin('productvariant.collections', 'collection', 'collection.id IN (:...collectionIds)', {
                 collectionIds,
             })
