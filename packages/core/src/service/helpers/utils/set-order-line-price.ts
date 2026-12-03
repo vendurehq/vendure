@@ -1,3 +1,5 @@
+import { AdjustmentType } from '@vendure/common/lib/generated-types';
+
 import { RequestContext } from '../../../api/common/request-context';
 import { InternalServerError } from '../../../common/error/errors';
 import { roundMoney } from '../../../common/round-money';
@@ -5,6 +7,7 @@ import { PriceCalculationResult } from '../../../common/types/common-types';
 import { ChangedPriceHandlingStrategy } from '../../../config/order/changed-price-handling-strategy';
 import {
     LinePriceCalculationInput,
+    LinePriceResult,
     OrderItemPriceCalculationStrategy,
 } from '../../../config/order/order-item-price-calculation-strategy';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
@@ -45,6 +48,11 @@ export interface SetOrderLinePricesOptions {
  * quote, with a single call for all of them. The others are priced by `calculateUnitPrice`, through
  * {@link calculateOrderLineUnitPrice}: a line already in the Order that has no buyer price now keeps
  * its current price.
+ *
+ * When the strategy has `calculateLinePrices`, a priced line's own discounts and charges are those
+ * of its quote, replacing the previous ones. A line priced without a quote, or whose quote a
+ * changed price replaced, has none. The adjustments of Vendure's promotions stay for the
+ * promotions step.
  */
 export async function setOrderLinePrices(
     ctx: RequestContext,
@@ -56,7 +64,7 @@ export async function setOrderLinePrices(
     // A fully cancelled line keeps the price used for refunds.
     const toPrice = entries.filter(({ line }) => !(line.quantity === 0 && line.isQuoted()));
     const quotable = toPrice.filter(({ line }) => line.quantity > 0);
-    const quotes = new Map<OrderLine, PriceCalculationResult>();
+    const quotes = new Map<OrderLine, LinePriceResult>();
     if (strategy.calculateLinePrices && quotable.length) {
         const inputs: LinePriceCalculationInput[] = quotable.map(({ line, variant }) => ({
             orderLine: line,
@@ -77,6 +85,7 @@ export async function setOrderLinePrices(
             if (!Number.isSafeInteger(quote.price) || quote.price < 0) {
                 throw new InternalServerError('calculateLinePrices must return non-negative integer prices');
             }
+            checkLineParts(quote);
             quotes.set(quotable[i].line, quote);
         });
     }
@@ -90,7 +99,7 @@ async function applyPrice(
     strategy: OrderItemPriceCalculationStrategy,
     order: Order,
     { line, variant, isNewLine = true }: OrderLinePriceEntry,
-    quote: PriceCalculationResult | undefined,
+    quote: LinePriceResult | undefined,
     { changedPriceHandling, currencyChanged = false, beforePriceComparison }: SetOrderLinePricesOptions,
 ) {
     const calculated = quote
@@ -118,4 +127,85 @@ async function applyPrice(
     const keepQuote = quote && price.price === unitPrice && price.priceIncludesTax === quote.priceIncludesTax;
     line.quotedLinePrice = keepQuote ? quote.price : null;
     line.quotedQuantity = keepQuote ? line.quantity : null;
+    if (strategy.calculateLinePrices) {
+        setLineParts(line, keepQuote ? quote : undefined);
+    }
+}
+
+/**
+ * Replaces the line's own discounts and charges with those of its quote. The amounts are in the
+ * basis of the line's price; the step that prices the line works out the other basis and the tax.
+ */
+function setLineParts(line: OrderLine, quote: LinePriceResult | undefined) {
+    line.adjustments = [
+        ...(line.adjustments ?? []).filter(isPromotionAdjustment),
+        ...(quote?.adjustments ?? []).map(a => ({
+            adjustmentSource: a.adjustmentSource,
+            type: a.type,
+            description: a.description,
+            amount: a.amount,
+            data: {},
+        })),
+    ];
+    line.charges = (quote?.charges ?? []).map(c => ({
+        adjustmentSource: c.adjustmentSource,
+        description: c.description,
+        amount: c.amount,
+        amountWithTax: c.amount,
+        ...(c.taxLines?.length
+            ? {
+                  taxLines: c.taxLines.map(t => ({
+                      description: t.description,
+                      taxRate: t.taxRate,
+                      amount: 0,
+                  })),
+              }
+            : {}),
+    }));
+}
+
+function checkLineParts(quote: LinePriceResult) {
+    for (const adjustment of quote.adjustments ?? []) {
+        if (isPromotionAdjustment(adjustment)) {
+            throw new InternalServerError(
+                `calculateLinePrices must not return an adjustment with a promotion's source (${adjustment.adjustmentSource})`,
+            );
+        }
+        if (
+            adjustment.type !== AdjustmentType.PROMOTION &&
+            adjustment.type !== AdjustmentType.DISTRIBUTED_ORDER_PROMOTION
+        ) {
+            throw new InternalServerError(
+                `calculateLinePrices must return adjustments of type PROMOTION or DISTRIBUTED_ORDER_PROMOTION, not ${String(adjustment.type)}`,
+            );
+        }
+        if (!Number.isSafeInteger(adjustment.amount) || adjustment.amount > 0) {
+            throw new InternalServerError(
+                'calculateLinePrices must return zero or negative integer adjustments',
+            );
+        }
+    }
+    const sources = new Set<string>();
+    for (const charge of quote.charges ?? []) {
+        if (!Number.isSafeInteger(charge.amount) || charge.amount < 0) {
+            throw new InternalServerError('calculateLinePrices must return non-negative integer charges');
+        }
+        if (sources.has(charge.adjustmentSource)) {
+            throw new InternalServerError(
+                `calculateLinePrices returned the charge ${charge.adjustmentSource} more than once for a line`,
+            );
+        }
+        sources.add(charge.adjustmentSource);
+    }
+}
+
+/**
+ * @description
+ * Whether an adjustment comes from one of Vendure's promotions, which the promotions step owns.
+ * Any other adjustment on a line is one that a price strategy returned, such as an ERP's discount.
+ *
+ * @internal
+ */
+export function isPromotionAdjustment(adjustment: { adjustmentSource: string }): boolean {
+    return adjustment.adjustmentSource.startsWith(`${AdjustmentType.PROMOTION}:`);
 }

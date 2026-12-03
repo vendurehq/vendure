@@ -1,3 +1,4 @@
+import { AdjustmentType } from '@vendure/common/lib/generated-types';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { ensureConfigLoaded } from '../../../config/config-helpers';
@@ -74,5 +75,97 @@ describe('setOrderLinePrices()', () => {
 
         expect(calculateLinePrices).not.toHaveBeenCalled();
         expect(cancelled.line.quotedLinePrice).toBe(2470);
+    });
+
+    describe('the line parts of a quote', () => {
+        const ctx = () => createRequestContext({ pricesIncludeTax: false });
+        const promotionAdjustment = {
+            adjustmentSource: 'PROMOTION:1',
+            type: AdjustmentType.PROMOTION,
+            description: '10% off',
+            amount: -247,
+            data: {},
+        };
+        const erpDiscount = {
+            adjustmentSource: 'erp:ZGRP',
+            type: AdjustmentType.PROMOTION,
+            description: 'Group scale',
+            amount: -100,
+        };
+        const erpCharge = { adjustmentSource: 'erp:HM00', description: 'Freight', amount: 50 };
+        const quoting = (result: any): OrderItemPriceCalculationStrategy => ({
+            calculateUnitPrice: () => ({ price: 500, priceIncludesTax: false }),
+            calculateLinePrices: (c, o, lines) => lines.map(() => result),
+        });
+
+        it('stores the discounts and charges of a quote, keeping the promotion adjustments', async () => {
+            const e = entry(20);
+            e.line.adjustments = [promotionAdjustment, { ...erpDiscount, amount: -90, data: {} }];
+            const deposit = {
+                adjustmentSource: 'erp:DEPO',
+                description: 'Deposit',
+                amount: 150,
+                taxLines: [{ description: 'Deposit tax', taxRate: 0 }],
+            };
+
+            await setOrderLinePrices(
+                ctx(),
+                quoting({
+                    price: 2470,
+                    priceIncludesTax: false,
+                    adjustments: [erpDiscount],
+                    charges: [erpCharge, deposit],
+                }),
+                new Order(),
+                [e],
+            );
+
+            expect(e.line.adjustments).toEqual([promotionAdjustment, { ...erpDiscount, data: {} }]);
+            expect(e.line.charges).toEqual([
+                { ...erpCharge, amountWithTax: 50 },
+                { ...deposit, amountWithTax: 150, taxLines: [{ ...deposit.taxLines[0], amount: 0 }] },
+            ]);
+        });
+
+        it('removes the parts of the previous answer when a line is priced without a quote', async () => {
+            const e = entry(3);
+            e.line.adjustments = [promotionAdjustment, { ...erpDiscount, data: {} }];
+            e.line.charges = [{ ...erpCharge, amountWithTax: 60 }];
+
+            await setOrderLinePrices(ctx(), quoting(undefined), new Order(), [e]);
+
+            expect(e.line.adjustments).toEqual([promotionAdjustment]);
+            expect(e.line.charges).toEqual([]);
+        });
+
+        it('leaves the parts alone when the strategy has no calculateLinePrices', async () => {
+            const e = entry(3);
+            e.line.charges = [{ ...erpCharge, amountWithTax: 60 }];
+            const strategy: OrderItemPriceCalculationStrategy = {
+                calculateUnitPrice: () => ({ price: 500, priceIncludesTax: false }),
+            };
+
+            await setOrderLinePrices(ctx(), strategy, new Order(), [e]);
+
+            expect(e.line.charges).toEqual([{ ...erpCharge, amountWithTax: 60 }]);
+        });
+
+        it.each([
+            [{ adjustments: [{ ...erpDiscount, adjustmentSource: 'PROMOTION:7' }] }, "a promotion's source"],
+            [{ adjustments: [{ ...erpDiscount, type: AdjustmentType.OTHER }] }, 'of type PROMOTION or'],
+            [{ adjustments: [{ ...erpDiscount, amount: 10 }] }, 'zero or negative integer adjustments'],
+            [{ adjustments: [{ ...erpDiscount, amount: -0.5 }] }, 'zero or negative integer adjustments'],
+            [{ charges: [{ ...erpCharge, amount: -1 }] }, 'non-negative integer charges'],
+            [{ charges: [erpCharge, erpCharge] }, 'more than once'],
+        ])('rejects invalid parts %#', async (parts, message) => {
+            await expect(
+                setOrderLinePrices(
+                    ctx(),
+                    quoting({ price: 2470, priceIncludesTax: false, ...parts }),
+                    new Order(),
+                    [entry(20)],
+                ),
+            ).rejects.toThrow(message);
+        });
     });
 });
