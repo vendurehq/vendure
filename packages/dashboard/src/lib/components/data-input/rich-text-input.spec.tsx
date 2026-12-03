@@ -75,13 +75,24 @@ it.each([
     { layout: 'standard field', id: 'field-description', htmlFor: 'field-description' },
     { layout: 'custom field', id: undefined, htmlFor: 'field-description' },
     { layout: 'operation argument', id: undefined, htmlFor: undefined },
+    { layout: 'struct subfield', id: undefined, htmlFor: undefined, nestedLabel: true },
 ])(
     'associates the editable textbox with its label and current messages in a $layout',
-    async ({ id, htmlFor }) => {
+    async ({ id, htmlFor, nestedLabel }) => {
+        const labelElement = <FieldLabel htmlFor={htmlFor}>Description</FieldLabel>;
         const renderField = (invalid: boolean) =>
             renderInField(
                 <>
-                    <FieldLabel htmlFor={htmlFor}>Description</FieldLabel>
+                    {nestedLabel ? (
+                        <>
+                            <Field>
+                                <FieldLabel>Another field</FieldLabel>
+                            </Field>
+                            <div>{labelElement}</div>
+                        </>
+                    ) : (
+                        labelElement
+                    )}
                     <RichTextInput
                         id={id}
                         name="description"
@@ -100,7 +111,9 @@ it.each([
         const element = editor();
         expect(element.matches('[contenteditable="true"][role="textbox"]')).toBe(true);
         expect(element.getAttribute('id')).toBe(id ?? null);
-        const label = container.querySelector('label');
+        const label = Array.from(container.querySelectorAll('label')).find(
+            candidate => candidate.textContent === 'Description',
+        );
         expect(label?.id).toBeTruthy();
         expect(element.getAttribute('aria-labelledby')).toBe(label?.id);
         expect(element.getAttribute('aria-describedby')).toBe('description-help');

@@ -248,8 +248,8 @@ export function RichTextEditor({
                 ? Array.from(
                       (field ?? element.ownerDocument).querySelectorAll<HTMLLabelElement>('label[for]'),
                   ).find(candidate => candidate.htmlFor === id)
-                : Array.from(field?.children ?? []).find(
-                      child => child.getAttribute('data-slot') === 'field-label',
+                : Array.from(field?.querySelectorAll('[data-slot="field-label"]') ?? []).find(
+                      candidate => candidate.closest('[data-slot="field"]') === field,
                   );
             if (label) {
                 label.id ||= generatedLabelId;

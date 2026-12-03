@@ -1,6 +1,6 @@
 import type { ConfigurableFieldDef } from '@/vdb/framework/form-engine/form-engine-types.js';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useForm } from 'react-hook-form';
+import { useController, useForm } from 'react-hook-form';
 import { asField } from '../../../../.storybook/as-field.js';
 import { withDescription } from '../../../../.storybook/with-description.js';
 import { Field, FieldDescription, FieldError, FieldLabel } from '../ui/field.js';
@@ -54,22 +54,44 @@ export const EmptyEditor: Story = {
 
 export const WithValidationError: Story = {
     render: () => {
-        const { register } = useForm();
+        const { control } = useForm({
+            defaultValues: {
+                description: '',
+                customDetails: '<p>Made to order.</p>',
+                message: '<p>Thanks for your order.</p>',
+                care: '<p>Wash by hand.</p>',
+            },
+        });
+        const { field: description } = useController({ control, name: 'description' });
+        const { field: customDetails } = useController({ control, name: 'customDetails' });
+        const { field: message } = useController({ control, name: 'message' });
+        const { field: care } = useController({ control, name: 'care' });
+        const descriptionMissing = !description.value || description.value === '<p></p>';
         return (
             <div className="grid w-[600px] gap-4">
-                <Field data-invalid>
+                <Field data-invalid={descriptionMissing || undefined}>
                     <FieldLabel htmlFor="field-description">Description</FieldLabel>
-                    <RichTextInput {...asField(register('description'))} id="field-description" value="" />
+                    <RichTextInput {...description} id="field-description" />
                     <FieldDescription>Describe the product.</FieldDescription>
-                    <FieldError>Enter a description.</FieldError>
+                    {descriptionMissing && <FieldError>Enter a description.</FieldError>}
                 </Field>
                 <Field>
                     <FieldLabel htmlFor="field-custom-details">Additional details</FieldLabel>
-                    <RichTextInput {...asField(register('customDetails'))} value="<p>Made to order.</p>" />
+                    <RichTextInput {...customDetails} />
                 </Field>
                 <Field>
                     <FieldLabel>Message</FieldLabel>
-                    <RichTextInput {...asField(register('message'))} value="<p>Thanks for your order.</p>" />
+                    <RichTextInput {...message} />
+                </Field>
+                <Field>
+                    <div className="flex items-baseline gap-4">
+                        <div className="flex-1">
+                            <FieldLabel>Care instructions</FieldLabel>
+                        </div>
+                        <div className="flex-[2]">
+                            <RichTextInput {...care} />
+                        </div>
+                    </div>
                 </Field>
             </div>
         );
