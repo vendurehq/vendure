@@ -27,7 +27,7 @@ export function assertNoCalculateOrderTotals(strategy: OrderTaxCalculationStrate
         code: CORE_STARTUP_ERROR_CODES.removedCalculateOrderTotals,
         message:
             `${name} in ${OPTION_PATH} has a calculateOrderTotals() method. Vendure no longer calls it: ` +
-            "it adds up the order totals from the prices of the Order's lines, shipping lines and surcharges.",
+            "it adds up the order totals from the prices of the Order's lines and shipping lines.",
         fix: [
             {
                 description:

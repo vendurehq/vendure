@@ -117,8 +117,8 @@ describe('OrderLevelTaxCalculationStrategy', () => {
         });
         orderGuard.assertSuccess(setOrderShippingMethod);
 
-        // 345 / 1.2 is 287.5. Rounded per line, the net is 288. Rounded for the group, the tax is
-        // 57.5, rounded to 58, and the shipping line keeps its gross of 345.
+        // 345 / 1.2 is 287.5, so the net from the rate is 288. Rounded for the group, the tax is 20%
+        // of 288 = 57.6, rounded to 58, and the shipping line keeps its gross: 345 - 58 = 287.
         expect(setOrderShippingMethod.shipping).toBe(287);
         expect(setOrderShippingMethod.shippingWithTax).toBe(345);
     });

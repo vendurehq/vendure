@@ -6,15 +6,15 @@ import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
 import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
 import { Surcharge } from '../../entity/surcharge/surcharge.entity';
-import { roundMoney } from '../round-money';
-import { StoredTaxLine } from '../tax-utils';
-
 import {
     v3CalculateOrderTotals,
     V3OrderLine,
     V3ShippingLine,
     V3Surcharge,
 } from '../../migration-utils/v4_0_order_pricing_v3_arithmetic';
+import { roundMoney } from '../round-money';
+import { StoredTaxLine } from '../tax-utils';
+
 import {
     orderLineDiscounts,
     orderLinePriceValues,

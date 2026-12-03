@@ -1,15 +1,12 @@
 import { TaxLine } from '@vendure/common/lib/generated-types';
 import { summate } from '@vendure/common/lib/shared-utils';
-import type { OrderTaxRounding } from '../../config/tax/order-tax-calculation-strategy';
-import type { OrderLine } from '../../entity/order-line/order-line.entity';
-import type { Order } from '../../entity/order/order.entity';
-import type { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
-import type { Surcharge } from '../../entity/surcharge/surcharge.entity';
-import type { ChargeTaxLines, PricedCharge, SnapshotTaxLine } from './order-price-snapshot-types';
 
+import { OrderTaxRounding } from '../../config/tax/order-tax-calculation-strategy';
+import { Order, OrderLine, ShippingLine, Surcharge } from '../../entity';
 import { roundMoney } from '../round-money';
 import { grossPriceOf, netPriceOf, sumTaxAmounts } from '../tax-utils';
 
+import { ChargeTaxLines, PricedCharge, SnapshotTaxLine } from './order-price-snapshot-types';
 import {
     orderLinePriceValues,
     rateBasedOrderTotals,
