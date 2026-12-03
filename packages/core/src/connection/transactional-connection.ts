@@ -29,8 +29,8 @@ import { EntityAccessControlStrategy } from '../config/auth/entity-access-contro
 import { ConfigService } from '../config/config.service';
 import { isStoreScopedCustomField } from '../config/custom-field/custom-field-types';
 import { VendureEntity } from '../entity/base/base.entity';
+import { getAssignmentScopeId } from '../entity/channel-assignment/assignment-scope-id';
 import {
-    getAssignmentScopeId,
     getAssignmentScopeIdProperty,
     getChannelAssignmentEntities,
     LOADED_CHANNEL_ASSIGNMENT_PROPERTY,
@@ -915,22 +915,25 @@ function wrapQueryBuilder<Entity extends ObjectLiteral>(
 
 /**
  * Wraps a repository so that the entities loaded by its reads, and by the reads of its
- * QueryBuilders, get the values of their Store-scoped custom fields in the Channel of `ctx` on
+ * QueryBuilders, get the values of their Store-scoped custom fields in the Store of `ctx` on
  * their `customFields` object. See `ChannelAssignmentService.applyChannelCustomFields()`.
  *
  * If the repository's entity has Store-scoped custom fields, its reads join the entity's
- * assignment row in that Channel, so that only entities loaded as relations take a query, and
- * `save()` writes the Store-scoped values changed on the saved entities to that Channel (see
- * `ChannelAssignmentService.persistChannelCustomFields()`).
+ * assignment row in that Store (for entities with Channel assignment rows, the Channel), so that
+ * only entities loaded as relations take a query, and `save()` writes the Store-scoped values
+ * changed on the saved entities to that Store (see
+ * `ChannelAssignmentService.persistChannelCustomFields()`). A context without a Store reads `null`,
+ * and `save()` throws if a Store-scoped value changed.
  */
 function wrapWithChannelCustomFields<Entity extends ObjectLiteral>(
     repo: Repository<Entity>,
     ctx: RequestContext,
     storeScopedEntities: Set<unknown>,
 ): Repository<Entity> {
+    const hasStoreScopedFields = storeScopedEntities.has(repo.metadata.target);
+    // Without a Store (or Channel) in the context, reads get null and a changed value throws on save()
     const joinsAssignment =
-        storeScopedEntities.has(repo.metadata.target) &&
-        getStoreScopedValuesRow(ctx, repo.metadata.target) !== undefined;
+        hasStoreScopedFields && getStoreScopedValuesRow(ctx, repo.metadata.target) !== undefined;
     return new Proxy(repo, {
         get(obj, prop, receiver) {
             if (prop === 'createQueryBuilder') {
@@ -941,8 +944,8 @@ function wrapWithChannelCustomFields<Entity extends ObjectLiteral>(
                         storeScopedEntities,
                     );
             }
-            if (prop === 'save' && joinsAssignment) {
-                // Writes the Store-scoped values changed on the saved entities to the ctx Channel
+            if (prop === 'save' && hasStoreScopedFields) {
+                // Writes the Store-scoped values changed on the saved entities to the ctx Store
                 return async (...args: any[]) => {
                     const result = await (obj as any).save(...args);
                     await persistChannelCustomFields(ctx, result, obj.metadata.target);

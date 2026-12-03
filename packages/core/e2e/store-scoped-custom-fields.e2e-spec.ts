@@ -12,6 +12,7 @@ import {
     Asset,
     ChannelAssignmentService,
     CollectionService,
+    CustomFieldRelationService,
     DefaultEncryptionStrategy,
     EntityHydrator,
     FastImporterService,
@@ -1586,7 +1587,7 @@ describe('Store-scoped custom fields (#490)', () => {
             .rawConnection.getRepository(Product)
             .findOne({ where: { id: 1 } });
         await expect(product!.getChannelCustomFields(RequestContext.empty())).rejects.toThrow(
-            'Store-scoped custom fields are read and written for a Channel, but the RequestContext has none',
+            'The Store-scoped custom fields of Product are read and written for a Store, but the RequestContext has no Channel',
         );
         await expect(
             server.app
@@ -1594,7 +1595,9 @@ describe('Store-scoped custom fields (#490)', () => {
                 .updateCustomFields(RequestContext.empty(), Product, 1, undefined as any, {
                     channelNote: 'x',
                 }),
-        ).rejects.toThrow('Store-scoped custom fields are read and written for a Channel');
+        ).rejects.toThrow(
+            'Assignment rows are read and written for a Store (or Channel), but no id was given',
+        );
     });
 
     // #5793 — unknown ids in relation input are rejected, also for Store-scoped relations
@@ -1709,6 +1712,77 @@ describe('Store-scoped custom fields (#490)', () => {
             expect(await rowsOf('Listing', { productVariantId, storeId: storeC })).toEqual([
                 expect.objectContaining({ sellerId: null, status: 'APPROVED' }),
             ]);
+        });
+        // A member without a row reads the defaultValue on every read path
+        it('getChannelCustomFields() and getCustomFieldValues() read the defaultValue without a row', async () => {
+            expect(await rowsOf('ProductStore', { productId: 8, storeId: storeC })).toEqual([]);
+            const ctxC = await server.app
+                .get(RequestContextService)
+                .create({ apiType: 'admin', channelOrToken: CHANNEL_C_TOKEN });
+            const product = await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(Product)
+                .findOne({ where: { id: 8 } });
+            expect(await product!.getChannelCustomFields(ctxC)).toEqual(
+                expect.objectContaining({ channelNote: null, channelPriority: 5 }),
+            );
+            const values = await server.app
+                .get(ChannelAssignmentService)
+                .getCustomFieldValues(ctxC, 'Product', 8, ['channelNote', 'channelPriority']);
+            expect(values).toEqual({ channelNote: null, channelPriority: 5 });
+        });
+
+        it('list filter and sort read the defaultValue of a member without a row', async () => {
+            asChannel(CHANNEL_C_TOKEN);
+            await adminClient.query(
+                gql`
+                    mutation ($input: UpdateProductInput!) {
+                        updateProduct(input: $input) {
+                            id
+                        }
+                    }
+                `,
+                { input: { id: 'T_9', customFields: { channelPriority: 1 } } },
+            );
+            const { products: withDefault } = await adminClient.query(ADMIN_PRODUCTS, {
+                options: { filter: { channelPriority: { eq: 5 } }, take: 100 },
+            });
+            const ids = withDefault.items.map((p: { id: string }) => p.id);
+            expect(ids).toContain('T_8');
+            expect(ids).not.toContain('T_9');
+            const { products: sorted } = await adminClient.query(ADMIN_PRODUCTS, {
+                options: { sort: { channelPriority: 'ASC' }, take: 3 },
+            });
+            expect(sorted.items[0].id).toBe('T_9');
+        });
+
+        // With more than one Store, a global context without a Store header has no Store
+        it('a global context without a Store reads null, and a write throws', async () => {
+            const ctx = await server.app
+                .get(RequestContextService)
+                .create({ apiType: 'admin', isGlobal: true });
+            expect(ctx.store).toBeUndefined();
+            const message =
+                'The Store-scoped custom fields of Product are read and written for a Store, but the ' +
+                'RequestContext is global and has no Store';
+            const repo = server.app.get(TransactionalConnection).getRepository(ctx, Product);
+            const loaded = await repo.findOne({ where: { id: 5 } });
+            // T_5 has a value in channel C's Store, but this context has no Store
+            expect(loaded!.customFields.channelNote).toBeNull();
+            loaded!.customFields.channelNote = 'lost';
+            await expect(repo.save(loaded!)).rejects.toThrow(message);
+            await expect(
+                server.app
+                    .get(CustomFieldRelationService)
+                    .updateStoreScopedFields(ctx, Product, { channelNote: 'lost' }, loaded!),
+            ).rejects.toThrow(message);
+            // Saving without a changed Store-scoped value works
+            const unchanged = await repo.findOne({ where: { id: 5 } });
+            unchanged!.customFields.globalNote = 'global value';
+            await expect(repo.save(unchanged!)).resolves.toBeDefined();
+            asChannel(CHANNEL_C_TOKEN);
+            const { product: inC } = await adminClient.query(ADMIN_PRODUCT, { id: 'T_5' });
+            expect(inC.customFields.channelNote).toBe('override in C');
         });
     });
 });

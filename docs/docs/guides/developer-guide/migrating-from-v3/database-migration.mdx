@@ -248,7 +248,7 @@ The helper leaves the v3 tables in place for v3 servers, and Vendure logs a warn
 
 ## ProductVariant Listings
 
-In v4, a `Listing` row offers a ProductVariant in a Store. The `listing` table replaces the v3 `product_variant_channels_channel` table. It has the columns `productVariantId`, `storeId`, `sellerId` (`null` for the shop's own Listing) and `status` (`PENDING`, `APPROVED` or `PAUSED`), and the values of the variant's channel-scoped custom fields.
+In v4, a `Listing` row offers a ProductVariant in a Store. The `listing` table replaces the v3 `product_variant_channels_channel` table. It has the columns `productVariantId`, `storeId`, `sellerId` (`null` for the shop's own Listing) and `status` (`PENDING`, `APPROVED` or `PAUSED`), and the values of the variant's Store-scoped custom fields.
 
 The migration helpers don't copy the v3 rows to `listing` yet. Code that reads or writes `product_variant_channels_channel` by name, such as raw SQL in a plugin or a script, must use the `listing` table and its `storeId` column, and only the rows whose `sellerId` is `null`.
 

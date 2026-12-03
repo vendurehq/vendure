@@ -12,7 +12,7 @@ import {
 } from '../../config/custom-field/custom-field-types';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { VendureEntity } from '../../entity/base/base.entity';
-import { getAssignmentScopeId } from '../../entity/channel-assignment/channel-assignment-registry';
+import { getAssignmentScopeId } from '../../entity/channel-assignment/assignment-scope-id';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { TaxCategory } from '../../entity/tax-category/tax-category.entity';
 import { ChannelAssignmentService } from '../../service/helpers/channel-assignment/channel-assignment.service';

@@ -26,6 +26,9 @@ import { TransactionalConnection } from '../../../connection/transactional-conne
 import { VendureEntity } from '../../../entity/base/base.entity';
 import {
     getAssignmentScopeId,
+    requireAssignmentScopeId,
+} from '../../../entity/channel-assignment/assignment-scope-id';
+import {
     getAssignmentScopeIdProperty,
     getChannelAssignmentEntities,
     getListedWhen,
@@ -829,9 +832,9 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
 
     /**
      * @description
-     * Returns the values of the entity's Store-scoped custom fields in the active Channel. A field
-     * is `null` if the entity is not assigned to the Channel or the value is not set. Relation fields
-     * are resolved separately, by the GraphQL relation resolver.
+     * Returns the values of the entity's Store-scoped custom fields in the active Store. A field
+     * is `null` if the entity is not in the Store or the value is not set. Relation fields are
+     * resolved separately, by the GraphQL relation resolver.
      *
      * Like {@link ChannelAssignmentService.getAssignment}, if an entity is passed which a
      * ListQueryBuilder list loaded with the `loadChannelAssignment` option, its row is used without
@@ -858,13 +861,16 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
 
     /**
      * @description
-     * Returns the values of the entity's Store-scoped custom fields in a Channel (the active
-     * Channel by default), or `undefined` if the entity is not assigned to that Channel. Relation
-     * fields are only set if they are listed in `options.relations`.
+     * Returns the values of the entity's Store-scoped custom fields in a Store (the active Store by
+     * default; `options.channelId` is the id of the Store, or of the Channel for an entity with
+     * Channel assignment rows), or `undefined` if the entity is not in that Store. An entity which
+     * is in the Store without a row there, as a global Product is in a Store whose `globalCatalog`
+     * is `ALL`, reads the fields' `defaultValue`s. Relation fields are only set if they are listed
+     * in `options.relations`. Throws if no Store is given and the context has none.
      *
      * Entities expose this as a typed method, e.g. `product.getChannelCustomFields(ctx)`. An entity
-     * loaded with a RequestContext already has the values of its Channel on `customFields`, so this
-     * is for reading the values of another Channel (`options.channelId`), loading relation fields,
+     * loaded with a RequestContext already has the values of its Store on `customFields`, so this
+     * is for reading the values of another Store (`options.channelId`), loading relation fields,
      * or reading the values of an entity loaded without a RequestContext.
      *
      * Reads without relations made in the same tick are batched into one query, and reuse the row
@@ -877,7 +883,10 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         options: ChannelCustomFieldsOptions<any> = {},
     ): Promise<Record<string, unknown> | undefined> {
         const meta = this.getMetadataOrThrow(entityType);
-        const channelId = requireChannelId(options.channelId ?? this.getValuesScopeId(ctx, meta));
+        const channelId =
+            options.channelId != null
+                ? options.channelId
+                : requireAssignmentScopeId(ctx, meta.scopeIdProperty, entityType.name);
         const relations = (options.relations ?? []).map(name => `customFields.${name}`);
         const unknownRelations = relations.filter(path => !meta.dataRelations.includes(path));
         if (unknownRelations.length) {
@@ -886,27 +895,39 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
                 `${names} of ${entityType.name} is not a Store-scoped relation custom field`,
             );
         }
+        const entityId = typeof entityOrId === 'object' ? entityOrId.id : entityOrId;
         let row: any;
         if (!relations.length) {
             row = await this.getAssignment(ctx, entityType, entityOrId, channelId);
         } else {
-            const entityId = typeof entityOrId === 'object' ? entityOrId.id : entityOrId;
             row = await this.connection.getRepository(ctx, meta.target).findOne({
                 where: rowWhere(meta, entityId, channelId),
                 relations: findOptionsArrayToObject(relations),
             });
         }
+        if (!row) {
+            // A member of the Store without a row reads the values its first row will start with
+            const withoutRow = await this.getValuesOfMembersWithoutRow(
+                ctx,
+                entityType,
+                [entityId],
+                channelId,
+            );
+            return withoutRow.get(String(entityId));
+        }
         // A copy, so that changing it does not change a row loaded with a list
-        return row ? { ...row.customFields } : undefined;
+        return { ...row.customFields };
     }
 
     /**
      * @description
-     * Sets the values of the Store-scoped custom fields in the Channel of `ctx` on the
+     * Sets the values of the Store-scoped custom fields in the Store of `ctx` on the
      * `customFields` object of every entity in `result` which has Store-scoped custom fields,
      * including the entities of loaded relations (e.g. `order.lines[].productVariant.product`), so
-     * that `product.customFields.channelNote` reads the value of that Channel. Each entity type takes
-     * one query, and rows already loaded by a ListQueryBuilder list are reused.
+     * that `product.customFields.storeNote` reads the value of that Store. Each entity type takes
+     * one query, and rows already loaded by a ListQueryBuilder list are reused. An entity in the
+     * Store without a row reads the `defaultValue`s, and one which is not in the Store, or read in a
+     * context without a Store, reads `null`.
      *
      * The TransactionalConnection calls this after every read made with a RequestContext, so code
      * rarely needs to call it. Relation fields are not loaded, as with ordinary relation custom
@@ -966,13 +987,15 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         for (const [type, byId] of found) {
             const names = fieldsByType.get(type)?.columns ?? [];
             // The Store (or Channel) of the rows; a global context without a Store reads null
-            const scopeId = this.getValuesScopeId(ctx, this.getMetadataOrThrow(type));
+            const scopeId = getAssignmentScopeId(ctx, this.getMetadataOrThrow(type).scopeIdProperty);
             const rows =
                 scopeId == null ? new Map<string, any>() : await this.getRows(ctx, type, byId, scopeId);
+            // Members without a row read the defaults, which only matter if a field has one
+            const withoutRow = [...byId.keys()].filter(id => !rows.has(id));
             const defaults =
-                scopeId == null
-                    ? new Map()
-                    : await this.getDefaultsWithoutRow(ctx, type, byId, rows, scopeId);
+                scopeId == null || !Object.keys(this.getStoreScopedDefaults(type)).length
+                    ? new Map<string, Record<string, unknown>>()
+                    : await this.getValuesOfMembersWithoutRow(ctx, type, withoutRow, scopeId);
             for (const [id, entities] of byId) {
                 const row = rows.get(id);
                 const values = row?.customFields ?? defaults.get(id);
@@ -1023,47 +1046,48 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
     }
 
     /**
-     * The `defaultValue`s of the Store-scoped custom fields, for the entities found by
-     * applyChannelCustomFields() which are in the Store without a row there, as global entities
-     * are in a Store whose `globalCatalog` is `ALL`. They are what the row written on the first
-     * write starts with. Takes a query only if some entity has no row and some field a default.
+     * The `defaultValue` of each Store-scoped custom field of the entity type which has one.
      */
-    private async getDefaultsWithoutRow(
-        ctx: RequestContext,
-        type: AnyEntity,
-        byId: Map<string, any[]>,
-        rows: Map<string, any>,
-        scopeId: ID,
-    ): Promise<Map<string, Record<string, unknown>>> {
-        const result = new Map<string, Record<string, unknown>>();
-        const withoutRow = [...byId.keys()].filter(id => !rows.has(id));
-        const defaults = Object.fromEntries(
+    private getStoreScopedDefaults(type: AnyEntity): Record<string, unknown> {
+        return Object.fromEntries(
             getStoreScopedCustomFields(this.configService.customFields, type.name)
                 .filter(field => field.defaultValue !== undefined)
                 .map(field => [field.name, field.defaultValue]),
         );
-        if (
-            !withoutRow.length ||
-            !Object.keys(defaults).length ||
-            this.getMetadataOrThrow(type).scopeIdProperty !== 'storeId'
-        ) {
-            return result;
-        }
-        const implicit = await this.getStoreIdsWithImplicitMembership(ctx, type, withoutRow, [scopeId]);
-        for (const [id, storeIds] of implicit) {
-            if (storeIds.length) {
-                result.set(id, defaults);
-            }
-        }
-        return result;
     }
 
     /**
-     * The id of the Store, or for a Channel assignment entity of the Channel, whose row holds the
-     * Store-scoped custom field values of the entity type in the context.
+     * The Store-scoped custom field values of the given entities which are in the Store without a
+     * row there, as global entities are in a Store whose `globalCatalog` is `ALL`: each field's
+     * `defaultValue`, `null` without one, and `[]` for a list relation. They are what the row
+     * written on the first write starts with. Entities which are not in the Store are left out.
      */
-    private getValuesScopeId(ctx: RequestContext, meta: ChannelAssignmentMetadata): ID | undefined {
-        return getAssignmentScopeId(ctx, meta.scopeIdProperty);
+    private async getValuesOfMembersWithoutRow(
+        ctx: RequestContext,
+        type: AnyEntity,
+        entityIds: ID[],
+        scopeId: ID,
+    ): Promise<Map<string, Record<string, unknown>>> {
+        const result = new Map<string, Record<string, unknown>>();
+        const fields = this.getStoreScopedFieldsByType().get(type);
+        if (!entityIds.length || !fields || this.getMetadataOrThrow(type).scopeIdProperty !== 'storeId') {
+            return result;
+        }
+        const defaults = this.getStoreScopedDefaults(type);
+        const values: Record<string, unknown> = {};
+        for (const name of [...fields.columns, ...fields.singleRelations]) {
+            values[name] = defaults[name] ?? null;
+        }
+        for (const name of fields.listRelations) {
+            values[name] = [];
+        }
+        const implicit = await this.getStoreIdsWithImplicitMembership(ctx, type, entityIds, [scopeId]);
+        for (const [id, storeIds] of implicit) {
+            if (storeIds.length) {
+                result.set(id, { ...values });
+            }
+        }
+        return result;
     }
 
     /**
@@ -1098,12 +1122,14 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
      * @description
      * Writes the Store-scoped custom field values which code has changed on the `customFields` of
      * the given entities since they were loaded (see {@link ChannelAssignmentService.applyChannelCustomFields})
-     * to their assignment rows in the Channel of `ctx`. A single relation can be changed by setting
+     * to their assignment rows in the Store of `ctx`. A single relation can be changed by setting
      * the related entity (or `null`) or its `<name>Id`, and a list relation by setting the array.
+     * A global Product, ProductVariant or Collection in the Store without a row gets one. Throws if
+     * a value changed and the context has no Store.
      *
      * The TransactionalConnection calls this after `save()` on a repository obtained with a
-     * RequestContext. An entity which is not assigned to the Channel yet is skipped: entity services
-     * write the values of their input once the entity is assigned.
+     * RequestContext. An entity which is not in the Store yet is skipped: entity services write the
+     * values of their input once the entity is assigned.
      *
      * @since 4.0.0
      */
@@ -1113,6 +1139,8 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         entityType?: AnyEntity,
     ): Promise<void> {
         const fieldsByType = this.getStoreScopedFieldsByType();
+        // A context without a Channel (e.g. RequestContext.empty(), as the FastImporter saves with)
+        // writes its values with an explicit Store id, through updateStoreScopedFields()
         if (ctx.channelId == null || !fieldsByType.size || result == null) {
             return;
         }
@@ -1156,10 +1184,8 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
                 continue;
             }
             const meta = this.getMetadataOrThrow(type);
-            // Throws in a global context without a Store, which has no row to write to
-            const channelId = requireChannelId(
-                meta.scopeIdProperty === 'storeId' ? ctx.storeId : ctx.channelId,
-            );
+            // A context without a Store (or Channel) has no row to write to: an error, not a lost value
+            const channelId = requireAssignmentScopeId(ctx, meta.scopeIdProperty, type.name);
             const repo = this.connection.getRepository(ctx, meta.target);
             const row = await this.findOrInsertRowForValues(ctx, type, entity.id, channelId);
             if (!row) {
@@ -1201,7 +1227,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
     ): Record<string, unknown> {
         const customFields: object | undefined = (entity as any).customFields;
         const persisted = customFields && this.loadedChannelValues.get(customFields);
-        const loadedScopeId = this.getValuesScopeId(ctx, this.getMetadataOrThrow(entityType));
+        const loadedScopeId = getAssignmentScopeId(ctx, this.getMetadataOrThrow(entityType).scopeIdProperty);
         // The tracked values are those of the context's Store (or Channel)
         if (!persisted || loadedScopeId == null || !idsAreEqual(channelId, loadedScopeId)) {
             return values;
@@ -1417,15 +1443,14 @@ function rowWhere(
 }
 
 /**
- * Store-scoped custom fields are read and written for a Channel. A RequestContext without one (e.g.
- * `RequestContext.empty()`) would otherwise drop the Channel from the query's `where`, which TypeORM
- * 0.3 ignores, and use the row of an arbitrary Channel.
+ * Assignment rows are read and written for a Store (or Channel). Without its id, the query's
+ * `where` would drop it, which TypeORM 0.3 ignores, and use the row of an arbitrary Store.
  */
 function requireChannelId(channelId: ID | undefined): ID {
     if (channelId == null) {
         throw new InternalServerError(
-            'Store-scoped custom fields are read and written for a Channel, but the RequestContext has ' +
-                'none (e.g. RequestContext.empty()). Use a RequestContext of a Channel, or pass a channelId.',
+            'Assignment rows are read and written for a Store (or Channel), but no id was given. Pass ' +
+                'the id of a Store (or Channel), or use a RequestContext which has one.',
         );
     }
     return channelId;

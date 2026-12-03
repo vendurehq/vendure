@@ -551,9 +551,9 @@ function registerStoreScopedCustomFields(config: VendureConfig, entityName: stri
     if (customFieldsClass && typeof customFieldsClass !== 'string') {
         registerCustomFieldsForEntity(config, entityName, customFieldsClass as any, false, true);
     }
-    // A `unique` Store-scoped field is unique within each Channel (or Store, for a Store
+    // A `unique` Store-scoped field is unique within each Store (or Channel, for a Channel
     // assignment entity): the same value can be used in another one, so the unique index covers
-    // the Channel or Store as well as the value.
+    // the Store or Channel as well as the value.
     for (const field of storeScoped) {
         if (field.unique !== true || field.type === 'relation') {
             continue;

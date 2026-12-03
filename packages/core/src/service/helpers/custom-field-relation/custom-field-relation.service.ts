@@ -17,6 +17,7 @@ import {
 } from '../../../config/custom-field/custom-field-types';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { VendureEntity } from '../../../entity/base/base.entity';
+import { requireAssignmentScopeId } from '../../../entity/channel-assignment/assignment-scope-id';
 import { ChannelAssignmentService } from '../channel-assignment/channel-assignment.service';
 import { getReadStoreId, restrictToStore } from '../utils/store-scope';
 
@@ -106,8 +107,8 @@ export class CustomFieldRelationService {
             return;
         }
         const { scopeIdProperty } = this.channelAssignmentService.getMetadataOrThrow(entityType);
-        // Read only when a value is written: it throws in a global context without a Store
-        const rowScopeId = () => scopeId ?? (scopeIdProperty === 'storeId' ? ctx.storeId : ctx.channelId);
+        // Read only when a value is written: it throws in a context without a Store
+        const rowScopeId = () => scopeId ?? requireAssignmentScopeId(ctx, scopeIdProperty, entityType.name);
         // Only the input's own properties: the input may be an entity's `customFields` object, on
         // which Store-scoped names are getters which throw (see guardStoreScopedCustomFields)
         const input = (key: string) =>
