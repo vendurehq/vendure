@@ -184,6 +184,16 @@ Facets, FacetValues, Assets and Collections now have an owner: global, or a Stor
 - **A Collection sits under the root, under a global Collection, or under a Collection with the same owner.** So a Store's Collection can sit under a global parent, but a global Collection cannot move under a Store's Collection. A Collection created in a global context under a Store's Collection belongs to that Store. A `parentId` which is not in the active Channel is now an error. In v3 the Collection was created without a parent. `updateCollection` with a new `parentId` now moves the Collection as `moveCollection` does, to the end of its new siblings, with the same checks.
 - **`AssetChannelEvent` is removed.** Assigning an Asset to a Channel, or removing it from one, publishes an `AssetEvent` of type `updated`. Subscribe to `AssetEvent` instead.
 
+## Product and Collection Store events
+
+Products and Collections are assigned to Stores (see [Product and Collection assignments](/developer-guide/migrating-from-v3/database-migration#product-and-collection-assignments)), and their events say so.
+
+- **`ProductChannelEvent` is replaced by `ProductStoreEvent`.** It carries the `product`, the `store` and `listed: { before, after }`, which says whether the Store lists the Product before and after the change, instead of `channelId` and `type`. `type: 'assigned'` becomes `listed.after === true`, and `type: 'removed'` becomes `listed.after === false`. Each Store has the id of its Channel, so `event.store.id` is the id that `event.channelId` was.
+- **`CollectionStoreEvent` is new.** Assigning a Collection to a Store, or removing it from one, publishes it, with the same shape. `CollectionModificationEvent` is still published as before.
+- Assigning a Product or Collection which the Store already lists publishes the event too, with `listed.before` and `listed.after` both `true`.
+
+Search your code for `ProductChannelEvent` and update each subscriber by hand, since the payload changes.
+
 ## Changed defaults
 
 Some defaults which were kept for compatibility during v3 have changed. Set the old value to keep the v3 behaviour.

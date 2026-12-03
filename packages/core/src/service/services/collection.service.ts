@@ -41,12 +41,15 @@ import { Logger } from '../../config/logger/vendure-logger';
 import { TransactionSubscriber, TransactionSubscriberError } from '../../connection/transaction-subscriber';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { VendureFindOneOptions } from '../../connection/types';
+import { CollectionStore } from '../../entity/channel-assignment/channel-assignment.entities';
 import { CollectionTranslation } from '../../entity/collection/collection-translation.entity';
 import { Collection } from '../../entity/collection/collection.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
+import { Store } from '../../entity/store/store.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { CollectionEvent } from '../../event-bus/events/collection-event';
 import { CollectionModificationEvent } from '../../event-bus/events/collection-modification-event';
+import { CollectionStoreEvent } from '../../event-bus/events/collection-store-event';
 import { ProductEvent } from '../../event-bus/events/product-event';
 import { ProductVariantEvent } from '../../event-bus/events/product-variant-event';
 import { JobQueue } from '../../job-queue/job-queue';
@@ -61,10 +64,13 @@ import { TranslatableSaver } from '../helpers/translatable-saver/translatable-sa
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { moveToIndex } from '../helpers/utils/move-to-index';
 import { getDefaultCreateOwner, isOwnedBySameOwnerOrGlobal } from '../helpers/utils/owner-scope';
+import { findListedInStore } from '../helpers/utils/store-listing';
 
 import { AssetService } from './asset.service';
 import { ChannelService } from './channel.service';
 import { RoleService } from './role.service';
+
+const collectionAssignment = { entity: CollectionStore, idProperty: 'collectionId' } as const;
 
 export type ApplyCollectionFiltersJobData = {
     // We store this channel data inside a `ctx` object for backward-compatible reasons
@@ -1397,6 +1403,14 @@ export class CollectionService implements OnModuleInit {
             input.channelId,
         );
 
+        const store = await this.connection.getEntityOrThrow(ctx, Store, input.channelId);
+        const listedBefore = await findListedInStore(
+            this.connection,
+            ctx,
+            collectionAssignment,
+            collectionsToAssign.map(c => c.id),
+            store.id,
+        );
         await Promise.all(
             collectionsToAssign.map(collection =>
                 this.channelService.assignToChannels(ctx, Collection, collection.id, [input.channelId]),
@@ -1415,6 +1429,12 @@ export class CollectionService implements OnModuleInit {
         for (const collection of collectionsToAssign) {
             const affectedVariantIds = await this.getCollectionProductVariantIds(collection, ctx);
             await this.eventBus.publish(new CollectionModificationEvent(ctx, collection, affectedVariantIds));
+            await this.eventBus.publish(
+                new CollectionStoreEvent(ctx, collection, store, {
+                    before: listedBefore.has(String(collection.id)),
+                    after: true,
+                }),
+            );
         }
 
         return this.connection
@@ -1456,6 +1476,14 @@ export class CollectionService implements OnModuleInit {
             {},
         );
 
+        const store = await this.connection.getEntityOrThrow(ctx, Store, input.channelId);
+        const listedBefore = await findListedInStore(
+            this.connection,
+            ctx,
+            collectionAssignment,
+            collectionsToRemove.map(c => c.id),
+            store.id,
+        );
         await Promise.all(
             collectionsToRemove.map(async collection => {
                 const affectedVariantIds = await this.getCollectionProductVariantIds(collection);
@@ -1464,6 +1492,12 @@ export class CollectionService implements OnModuleInit {
                 ]);
                 await this.eventBus.publish(
                     new CollectionModificationEvent(ctx, collection, affectedVariantIds),
+                );
+                await this.eventBus.publish(
+                    new CollectionStoreEvent(ctx, collection, store, {
+                        before: listedBefore.has(String(collection.id)),
+                        after: false,
+                    }),
                 );
             }),
         );

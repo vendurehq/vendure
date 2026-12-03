@@ -25,6 +25,7 @@ import { Translated } from '../../common/types/locale-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../connection/transactional-connection';
+import { ProductStore } from '../../entity/channel-assignment/channel-assignment.entities';
 import { Channel } from '../../entity/channel/channel.entity';
 import { FacetValue } from '../../entity/facet-value/facet-value.entity';
 import { ProductOptionGroup } from '../../entity/product-option-group/product-option-group.entity';
@@ -32,10 +33,11 @@ import { ProductOption } from '../../entity/product-option/product-option.entity
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { ProductTranslation } from '../../entity/product/product-translation.entity';
 import { Product } from '../../entity/product/product.entity';
+import { Store } from '../../entity/store/store.entity';
 import { EventBus } from '../../event-bus/event-bus';
-import { ProductChannelEvent } from '../../event-bus/events/product-channel-event';
 import { ProductEvent } from '../../event-bus/events/product-event';
 import { ProductOptionGroupChangeEvent } from '../../event-bus/events/product-option-group-change-event';
+import { ProductStoreEvent } from '../../event-bus/events/product-store-event';
 import { ChannelEnabledChecker } from '../helpers/channel-enabled-checker/channel-enabled-checker';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
@@ -46,6 +48,7 @@ import { TranslatorService } from '../helpers/translator/translator.service';
 import { isOptionGroupReadable } from '../helpers/utils/option-group-readability';
 import { getFacetValuesHiddenFromContext, isOwnedBySameOwnerOrGlobal } from '../helpers/utils/owner-scope';
 import { assignToOwnerStoreChannel } from '../helpers/utils/owner-store-channel';
+import { findListedInStore } from '../helpers/utils/store-listing';
 
 import { AssetService } from './asset.service';
 import { ChannelService } from './channel.service';
@@ -53,6 +56,8 @@ import { FacetValueService } from './facet-value.service';
 import { ProductOptionGroupService } from './product-option-group.service';
 import { ProductVariantService } from './product-variant.service';
 import { RoleService } from './role.service';
+
+const productAssignment = { entity: ProductStore, idProperty: 'productId' } as const;
 
 /**
  * @description
@@ -379,6 +384,14 @@ export class ProductService {
             productIds,
             input.channelId,
         );
+        const store = await this.connection.getEntityOrThrow(ctx, Store, input.channelId);
+        const listedBefore = await findListedInStore(
+            this.connection,
+            ctx,
+            productAssignment,
+            productIds,
+            store.id,
+        );
         await Promise.all(
             productIds.map(id => this.channelService.assignToChannels(ctx, Product, id, [input.channelId])),
         );
@@ -424,8 +437,12 @@ export class ProductService {
             .getRepository(ctx, Product)
             .find({ where: { id: In(productIds) } });
         for (const product of products) {
-            // TODO(v4-channels P1-2): ProductChannelEvent is replaced by ProductStoreEvent(ctx, product, store, listed: { before, after }).
-            await this.eventBus.publish(new ProductChannelEvent(ctx, product, input.channelId, 'assigned'));
+            await this.eventBus.publish(
+                new ProductStoreEvent(ctx, product, store, {
+                    before: listedBefore.has(String(product.id)),
+                    after: true,
+                }),
+            );
         }
         return this.findByIds(
             ctx,
@@ -460,6 +477,15 @@ export class ProductService {
         if (productsWithVariants.length === 0) {
             return [];
         }
+        // Read before anything is removed: removing a Product's last variant removes the Product too.
+        const store = await this.connection.getEntityOrThrow(ctx, Store, input.channelId);
+        const listedBefore = await findListedInStore(
+            this.connection,
+            ctx,
+            productAssignment,
+            productsWithVariants.map(p => p.id),
+            store.id,
+        );
         // The variants travel with their Product, which was loaded in the active Channel above, so they
         // are passed as entities. Passing ids would re-scope them to the active Channel and leave a
         // variant which is no longer in it behind in the target Channel with no Product.
@@ -506,8 +532,12 @@ export class ProductService {
             .getRepository(ctx, Product)
             .find({ where: { id: In(productIds) } });
         for (const product of products) {
-            // TODO(v4-channels P1-2): ProductChannelEvent is replaced by ProductStoreEvent(ctx, product, store, listed: { before, after }).
-            await this.eventBus.publish(new ProductChannelEvent(ctx, product, input.channelId, 'removed'));
+            await this.eventBus.publish(
+                new ProductStoreEvent(ctx, product, store, {
+                    before: listedBefore.has(String(product.id)),
+                    after: false,
+                }),
+            );
         }
         return this.findByIds(
             ctx,
