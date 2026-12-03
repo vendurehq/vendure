@@ -120,6 +120,11 @@ their times could tell which came first: its ORDER_MODIFIED history entry is mis
 the history entries), or it has no OrderModificationLines, as when it changed only the
 shipping or a surcharge (for the v3.9 rows). They are taken as made after it, with the value
 of their units. Each cancellation counts once.
+
+With UUID entity IDs, the backfill can order these records only by their times, for every
+Order. SQLite stores times to the second, so there a cancellation in the same second as the
+modification counts here too. When the last two modifications of an Order have the same
+time, which of them is the last is a guess, so each of the Order's cancellations counts.
 ### v38UpgradedAt
 
 <MemberInfo kind="property" type={`Date | null`}   />
