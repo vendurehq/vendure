@@ -33,6 +33,7 @@ import { VendureEntity } from '../../../entity';
 import {
     ChannelAssignmentService,
     LOADED_CHANNEL_ASSIGNMENT_PROPERTY,
+    StoreCatalogCondition,
 } from '../channel-assignment/channel-assignment.service';
 import { getStoreScope, restrictToStore } from '../utils/store-scope';
 import { joinTreeRelationsDynamically } from '../utils/tree-relations-qb-joiner';
@@ -194,6 +195,16 @@ export type ExtendedListQueryOptions<T extends VendureEntity> = {
      * @default false
      */
     loadChannelAssignment?: boolean;
+    /**
+     * @description
+     * When the list is scoped to a Store (`channelId`) and the entity is a Product or Collection,
+     * which members of the Store it lists: see {@link StoreCatalogCondition}. The Shop API lists
+     * only those which are `listed`.
+     *
+     * @since 4.0.0
+     * @default 'member'
+     */
+    storeCatalogCondition?: StoreCatalogCondition;
 };
 
 /**
@@ -435,14 +446,10 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         storeOption.restrict?.(qb);
 
         if (extendedOptions.channelId) {
-            this.joinChannel(
-                qb,
-                entity,
-                extendedOptions.channelId,
-                channelAssignmentJoin,
-                sortParams,
-                extendedOptions.loadChannelAssignment ?? false,
-            );
+            this.joinChannel(qb, entity, extendedOptions.channelId, channelAssignmentJoin, sortParams, {
+                loadChannelAssignment: extendedOptions.loadChannelAssignment ?? false,
+                storeCatalogCondition: extendedOptions.storeCatalogCondition ?? 'member',
+            });
         } else if (channelAssignmentJoin?.columns.size && assignmentChannelId != null) {
             this.leftJoinChannelAssignment(qb, assignmentChannelId, channelAssignmentJoin, sortParams);
         }
@@ -856,7 +863,7 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         channelId: ID,
         channelAssignmentJoin: ChannelAssignmentJoin | undefined,
         sortParams: Record<string, unknown>,
-        loadChannelAssignment: boolean,
+        options: { loadChannelAssignment: boolean; storeCatalogCondition: StoreCatalogCondition },
     ) {
         if (!channelAssignmentJoin) {
             qb.innerJoin(`${qb.alias}.channels`, 'lqb__channel', 'lqb__channel.id = :channelId', {
@@ -869,34 +876,22 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
             `${CHANNEL_ASSIGNMENT_ALIAS}.${ownerColumn} = ${qb.alias}.id ` +
             `AND ${CHANNEL_ASSIGNMENT_ALIAS}.${scopeColumn} = :channelId`;
         // A Product or Collection can be in a Store without a row there (see storeCatalogCondition),
-        // so its row is left-joined, and the list is restricted to the Store's members.
+        // so the list is restricted by the Store's condition and the row is left-joined. For any other
+        // entity, the row decides, so it is inner-joined.
         // TODO(v4-channels P1-2): a filter on a row column (e.g. enabledInChannel) leaves out the members without a row.
         const storeCondition = this.channelAssignmentService.storeCatalogCondition(
             qb,
             entity,
             qb.alias,
             channelId,
-            'member',
+            options.storeCatalogCondition,
         );
         if (storeCondition) {
             qb.andWhere(storeCondition);
-            if (loadChannelAssignment) {
-                qb.leftJoinAndMapOne(
-                    `${qb.alias}.${LOADED_CHANNEL_ASSIGNMENT_PROPERTY}`,
-                    target,
-                    CHANNEL_ASSIGNMENT_ALIAS,
-                    condition,
-                    { channelId },
-                );
-            } else if (Array.from(columns.keys()).some(property => sortParams[property])) {
-                qb.leftJoinAndSelect(target, CHANNEL_ASSIGNMENT_ALIAS, condition, { channelId });
-            } else {
-                qb.leftJoin(target, CHANNEL_ASSIGNMENT_ALIAS, condition, { channelId });
-            }
-            return;
         }
-        if (loadChannelAssignment) {
-            qb.innerJoinAndMapOne(
+        const join = storeCondition ? 'left' : 'inner';
+        if (options.loadChannelAssignment) {
+            qb[`${join}JoinAndMapOne`](
                 `${qb.alias}.${LOADED_CHANNEL_ASSIGNMENT_PROPERTY}`,
                 target,
                 CHANNEL_ASSIGNMENT_ALIAS,
@@ -909,9 +904,9 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         // distinct-id subquery of a paginated query by selected columns only.
         const sortsOnAssignment = Array.from(columns.keys()).some(property => sortParams[property]);
         if (sortsOnAssignment) {
-            qb.innerJoinAndSelect(target, CHANNEL_ASSIGNMENT_ALIAS, condition, { channelId });
+            qb[`${join}JoinAndSelect`](target, CHANNEL_ASSIGNMENT_ALIAS, condition, { channelId });
         } else {
-            qb.innerJoin(target, CHANNEL_ASSIGNMENT_ALIAS, condition, { channelId });
+            qb[`${join}Join`](target, CHANNEL_ASSIGNMENT_ALIAS, condition, { channelId });
         }
     }
 

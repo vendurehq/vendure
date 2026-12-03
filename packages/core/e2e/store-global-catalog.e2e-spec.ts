@@ -1,12 +1,19 @@
-import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import {
+    CurrencyCode,
+    LanguageCode,
+    StoreGlobalCatalog as StoreGlobalCatalogInput,
+} from '@vendure/common/lib/generated-types';
+import {
+    ChannelAssignmentService,
     CollectionStore,
     DefaultJobQueuePlugin,
     DefaultSearchPlugin,
     EventBus,
     mergeConfig,
+    Product,
     ProductStore,
     ProductStoreEvent,
+    RequestContext,
     Store,
     StoreGlobalCatalog,
     TransactionalConnection,
@@ -56,6 +63,7 @@ const adminProductsDocument = graphql(`
         products(options: { take: 100 }) {
             items {
                 id
+                enabledInChannel
             }
         }
     }
@@ -65,6 +73,16 @@ const adminCollectionDocument = graphql(`
     query GlobalCatalogAdminCollection($id: ID!) {
         collection(id: $id) {
             id
+        }
+    }
+`);
+
+const setGlobalCatalogDocument = graphql(`
+    mutation GlobalCatalogSetGlobalCatalog($id: ID!, $globalCatalog: StoreGlobalCatalog!) {
+        updateChannel(input: { id: $id, globalCatalog: $globalCatalog }) {
+            ... on Channel {
+                id
+            }
         }
     }
 `);
@@ -219,7 +237,10 @@ describe('Store globalCatalog', () => {
             .subscribe(event => productEvents.push(event));
         selectedChannelId = await createChannel('selected-store');
         allChannelId = await createChannel('all-store');
-        await repository(Store).update(numericId(allChannelId), { globalCatalog: StoreGlobalCatalog.ALL });
+        await adminClient.query(setGlobalCatalogDocument, {
+            id: allChannelId,
+            globalCatalog: StoreGlobalCatalogInput.ALL,
+        });
         const { createCollection } = await adminClient.query(createCollectionDocument, {
             input: {
                 filters: [],
@@ -257,9 +278,10 @@ describe('Store globalCatalog', () => {
         it('is found and listed by the Admin API of an ALL Store, enabled', async () => {
             const { product } = await adminClient.query(adminProductDocument, { id: 'T_1' });
             expect(product?.enabledInChannel).toBe(true);
-            expect(product?.channels.map(c => c.id)).toContain('T_1');
+            // The default Channel sees every Channel of a Product: here the two ALL Stores
+            expect(product?.channels.map(c => c.id).sort()).toEqual(['T_1', allChannelId].sort());
             const { products } = await adminClient.query(adminProductsDocument);
-            expect(products.items.map(p => p.id)).toContain('T_1');
+            expect(products.items.find(p => p.id === 'T_1')?.enabledInChannel).toBe(true);
         });
 
         it('is on sale in the Shop API and in search', async () => {
@@ -309,6 +331,9 @@ describe('Store globalCatalog', () => {
             expect((await productRow(5, 'T_1'))?.enabled).toBe(false);
             const { product } = await adminClient.query(adminProductDocument, { id: 'T_5' });
             expect(product?.enabledInChannel).toBe(false);
+            // The list loads the row with the Products
+            const { products } = await adminClient.query(adminProductsDocument);
+            expect(products.items.find(p => p.id === 'T_5')?.enabledInChannel).toBe(false);
             const { product: shopProduct } = await shopClient.query(shopProductDocument, { id: 'T_5' });
             expect(shopProduct).toBeNull();
         });
@@ -415,24 +440,38 @@ describe('Store globalCatalog', () => {
         });
     });
 
-    describe('removing a Product from the Store which owns it', () => {
+    describe('a Product owned by a Store', () => {
         let ownedId: string;
 
-        it('writes a row with enabled false: the Product stays in the Store, off sale', async () => {
+        async function createOwnedProduct(slug: string) {
             asChannel('selected-store');
             const { createProduct } = await adminClient.query(createProductDocument, {
                 input: {
-                    translations: [
-                        {
-                            languageCode: LanguageCode.en,
-                            name: 'Own product',
-                            slug: 'own-product',
-                            description: '',
-                        },
-                    ],
+                    translations: [{ languageCode: LanguageCode.en, name: slug, slug, description: '' }],
                 },
             });
-            ownedId = createProduct.id;
+            return createProduct.id;
+        }
+
+        it('is a member of its owner Store without a row', async () => {
+            const id = await createOwnedProduct('owned-without-row');
+            await repository(ProductStore).delete({
+                productId: numericId(id),
+                storeId: numericId(selectedChannelId),
+            });
+
+            asChannel('selected-store');
+            const { product } = await adminClient.query(adminProductDocument, { id });
+            expect(product?.enabledInChannel).toBe(true);
+            const { product: shopProduct } = await shopClient.query(shopProductDocument, { id });
+            expect(shopProduct?.id).toBe(id);
+            asChannel('all-store');
+            const { product: elsewhere } = await adminClient.query(adminProductDocument, { id });
+            expect(elsewhere).toBeNull();
+        });
+
+        it('removing it from its owner Store writes a row with enabled false: the Product stays in the Store, off sale', async () => {
+            ownedId = await createOwnedProduct('own-product');
             await adminClient.query(removeProductFromChannelDocument, {
                 input: { channelId: selectedChannelId, productIds: [ownedId] },
             });
@@ -540,6 +579,69 @@ describe('Store globalCatalog', () => {
             asChannel('selected-store');
             const { collection } = await shopClient.query(shopCollectionDocument, { id: collectionId });
             expect(collection).toBeNull();
+        });
+    });
+
+    // The membership rule is written as SQL (storeCatalogCondition) and in code (getStoreIdsOfMembers).
+    describe('the SQL and the code membership rules', () => {
+        const cases: Array<[string, () => Promise<{ productId: number; storeId: number }>, boolean]> = [
+            [
+                'a row',
+                async () => {
+                    await adminClient.query(assignProductToChannelDocument, {
+                        input: { channelId: selectedChannelId, productIds: ['T_8'], priceFactor: 1 },
+                    });
+                    return { productId: 8, storeId: numericId(selectedChannelId) };
+                },
+                true,
+            ],
+            [
+                'the owner Store, without a row',
+                async () => {
+                    asChannel('selected-store');
+                    const { createProduct } = await adminClient.query(createProductDocument, {
+                        input: {
+                            translations: [
+                                {
+                                    languageCode: LanguageCode.en,
+                                    name: 'Parity',
+                                    slug: 'parity',
+                                    description: '',
+                                },
+                            ],
+                        },
+                    });
+                    const productId = numericId(createProduct.id);
+                    const storeId = numericId(selectedChannelId);
+                    await repository(ProductStore).delete({ productId, storeId });
+                    return { productId, storeId };
+                },
+                true,
+            ],
+            [
+                'a global Product in an ALL Store, without a row',
+                () => Promise.resolve({ productId: 1, storeId: 1 }),
+                true,
+            ],
+            [
+                'a global Product in a SELECTED Store, without a row',
+                () => Promise.resolve({ productId: 1, storeId: numericId(selectedChannelId) }),
+                false,
+            ],
+        ];
+
+        it.each(cases)('agree for %s', async (_, setUp, expected) => {
+            const { productId, storeId } = await setUp();
+            const service = server.app.get(ChannelAssignmentService);
+            const qb = repository(Product)
+                .createQueryBuilder('product')
+                .where('product.id = :productId', { productId });
+            qb.andWhere(service.storeCatalogConditionOrThrow(qb, Product, 'product', storeId, 'member'));
+            const bySql = (await qb.getCount()) === 1;
+            const storeIds = await service.getStoreIdsOfMembers(RequestContext.empty(), Product, [productId]);
+            const byCode = (storeIds.get(String(productId)) ?? []).includes(String(storeId));
+
+            expect({ bySql, byCode }).toEqual({ bySql: expected, byCode: expected });
         });
     });
 });

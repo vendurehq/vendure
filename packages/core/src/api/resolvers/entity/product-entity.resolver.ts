@@ -163,11 +163,10 @@ export class ProductAdminEntityResolver {
     @ResolveField()
     async enabledInChannel(@Ctx() ctx: RequestContext, @Parent() product: Product): Promise<boolean> {
         // The row loaded with a list of the Store's Products
-        // TODO(v4-channels P11-2): ctx.channelId is also the id of its Store while Channel exists.
         const loaded = this.channelAssignmentService.getLoadedAssignment<ProductStore>(
             Product,
             product,
-            ctx.channelId,
+            ctx.storeId,
         );
         if (loaded) {
             return loaded.enabled;
@@ -178,19 +177,18 @@ export class ProductAdminEntityResolver {
                 CacheKey.ProductEnabledInChannelLoader,
                 () =>
                     new DataLoader<ID, boolean>(async ids => {
-                        // TODO(v4-channels P11-2): ctx.channelId is also the id of its Store while Channel exists.
                         const rows = await this.channelAssignmentService.getAssignments<ProductStore>(
                             ctx,
                             Product,
                             [...ids],
-                            ctx.channelId,
+                            ctx.storeId,
                         );
                         const withoutRow = ids.filter(id => !rows.has(String(id)));
                         const listed = await this.channelAssignmentService.getIdsListedInStore(
                             ctx,
                             Product,
                             withoutRow,
-                            ctx.channelId,
+                            ctx.storeId,
                         );
                         return ids.map(id => rows.get(String(id))?.enabled ?? listed.has(String(id)));
                     }),

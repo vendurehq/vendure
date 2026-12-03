@@ -464,24 +464,23 @@ export class IndexerController {
     private async getListedInStores(ctx: RequestContext, variants: ProductVariant[]) {
         const productIds = unique(variants.map(v => v.productId));
         const collectionIds = unique(variants.flatMap(v => v.collections.map(c => c.id)));
-        const listedProducts = new Map<string, Set<string>>();
-        const listedCollections = new Map<string, Set<string>>();
-        for (const channelId of unique(variants.flatMap(v => v.channels.map(c => String(c.id))))) {
-            // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
-            listedProducts.set(
-                channelId,
-                await this.channelAssignmentService.getIdsListedInStore(ctx, Product, productIds, channelId),
-            );
-            listedCollections.set(
-                channelId,
-                await this.channelAssignmentService.getIdsListedInStore(
-                    ctx,
-                    Collection,
-                    collectionIds,
-                    channelId,
-                ),
-            );
-        }
+        const channelIds = unique(variants.flatMap(v => v.channels.map(c => String(c.id))));
+        // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
+        const listed = await Promise.all(
+            channelIds.map(channelId =>
+                Promise.all([
+                    this.channelAssignmentService.getIdsListedInStore(ctx, Product, productIds, channelId),
+                    this.channelAssignmentService.getIdsListedInStore(
+                        ctx,
+                        Collection,
+                        collectionIds,
+                        channelId,
+                    ),
+                ]),
+            ),
+        );
+        const listedProducts = new Map(channelIds.map((id, i) => [id, listed[i][0]]));
+        const listedCollections = new Map(channelIds.map((id, i) => [id, listed[i][1]]));
         return { listedProducts, listedCollections };
     }
 

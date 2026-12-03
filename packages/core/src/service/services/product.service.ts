@@ -126,20 +126,10 @@ export class ProductService {
             customPropertyMap,
             // For the Admin API `enabledInChannel` field of each item
             loadChannelAssignment: ctx.apiType === 'admin',
-        });
-        if (ctx.apiType === 'shop') {
             // The Shop API leaves out a Product which is off sale in the Store, by a row with
-            // `enabled: false`. A Product listed without a row has no `enabledInChannel` value to
-            // filter on.
-            const listed = this.channelAssignmentService.storeCatalogConditionOrThrow(
-                qb,
-                Product,
-                qb.alias,
-                ctx.storeId,
-                'listed',
-            );
-            qb.andWhere(listed);
-        }
+            // `enabled: false`.
+            storeCatalogCondition: ctx.apiType === 'shop' ? 'listed' : 'member',
+        });
         return qb.getManyAndCount().then(async ([products, totalItems]) => {
             const items = products.map(product =>
                 this.translator.translate(product, ctx, ['facetValues', ['facetValues', 'facet']]),
@@ -496,8 +486,8 @@ export class ProductService {
         if (productsWithVariants.length === 0) {
             return [];
         }
-        // Read before anything is removed: removing a Product's last variant from the Store removes
-        // the Product from the Store too.
+        // Read before anything is removed: removing a Product's last variant from a Store which
+        // lists the Product only through its row removes the Product from the Store too.
         const productIds = unique(productsWithVariants.map(p => p.id));
         const store = await this.channelAssignmentService.getStoreOfChannel(ctx, input.channelId);
         const listingChanges = await this.channelAssignmentService.trackStoreListing(

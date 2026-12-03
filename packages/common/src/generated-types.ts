@@ -7281,6 +7281,14 @@ export enum StockMovementType {
   SALE = 'SALE'
 }
 
+/** Which global Products and Collections, those without an owner, a Store sells. Since 4.0.0 */
+export enum StoreGlobalCatalog {
+  /** Every global Product and Collection, also those without a row in the Store. A row with enabled false takes one off sale. */
+  ALL = 'ALL',
+  /** Only those with a row in the Store, as Channels did in v3. */
+  SELECTED = 'SELECTED'
+}
+
 export type StoreReadinessFinding = {
   __typename?: 'StoreReadinessFinding';
   channelId?: Maybe<Scalars['ID']['output']>;
@@ -7762,6 +7770,8 @@ export type UpdateChannelInput = {
   defaultLanguageCode?: InputMaybe<LanguageCode>;
   defaultShippingZoneId?: InputMaybe<Scalars['ID']['input']>;
   defaultTaxZoneId?: InputMaybe<Scalars['ID']['input']>;
+  /** Which global Products and Collections the Channel's Store sells. Since 4.0.0 */
+  globalCatalog?: InputMaybe<StoreGlobalCatalog>;
   id: Scalars['ID']['input'];
   outOfStockThreshold?: InputMaybe<Scalars['Int']['input']>;
   pricesIncludeTax?: InputMaybe<Scalars['Boolean']['input']>;

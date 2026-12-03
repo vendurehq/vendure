@@ -137,7 +137,9 @@ export function restrictToChannel(
  * The Stores come from three simple queries, rather than from testing every Store against
  * {@link storeCatalogCondition}: the Stores of the entities' rows (for `member`), their owner Stores,
  * and, for global entities, the Stores whose `globalCatalog` is `ALL`. Together they are the
- * members that `buildCondition()` describes, which keep the two in step.
+ * members that `buildCondition()` describes. The e2e suite `store-global-catalog` checks that the
+ * two agree in each case: a row, the owner Store without a row, and a global entity without a row
+ * in an `ALL` and in a `SELECTED` Store.
  *
  * @internal Injectables use `ChannelAssignmentService.getStoreIdsOfMembers()`.
  */

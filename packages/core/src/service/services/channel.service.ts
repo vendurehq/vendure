@@ -694,6 +694,13 @@ export class ChannelService {
         if (storeMirrorInputFields.some(field => input[field] !== undefined)) {
             await writeStoreMirror(this.connection.getRepository(ctx, Channel).manager, [updatedChannel.id]);
         }
+        if (input.globalCatalog) {
+            // TODO(v4-channels P11-2): the Store has the Channel's id, and globalCatalog moves to the Store's own input.
+            // TODO(v4-channels P1-2): changing globalCatalog publishes no listing events and leaves the search index as it is.
+            await this.connection.getRepository(ctx, Store).update(updatedChannel.id, {
+                globalCatalog: StoreGlobalCatalog[input.globalCatalog],
+            });
+        }
         this.clearCache(ctx);
         // TODO(v4-channels P0-1): ChannelEvent is replaced by StoreEvent, MarketEvent, SalesChannelEvent and CustomerPoolEvent.
         await this.eventBus.publish(new ChannelEvent(ctx, channel, 'updated', input));
