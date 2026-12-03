@@ -155,12 +155,11 @@ export class IndexerController {
                     const end = begin + BATCH_SIZE;
                     Logger.verbose(`Updating ids from index ${begin} to ${end}`);
                     const batchIds = ids.slice(begin, end);
-                    const { variants } = await this.getSearchIndexQueryBuilder(ctx, {
+                    const { variants: batch } = await this.getSearchIndexQueryBuilder(ctx, {
                         channels: await this.getAllChannels(ctx),
                         productVariantIds: batchIds,
                         take: batchIds.length,
                     });
-                    const batch = await this.inCatalogOfContextStore(ctx, variants);
 
                     await this.saveVariants(ctx, batch);
                     observer.next({
@@ -515,38 +514,6 @@ export class IndexerController {
         return { listedProducts, listedVariants, listedCollections };
     }
 
-    /**
-     * In a Store's context, keeps the variants whose Product is in the Store's catalog, because
-     * saveVariants loads each Product in that Store. The ids of a job can name variants of other
-     * Stores: a Collection of a Store lists every variant that its filters match, and the Store's
-     * reads keep only those it sells. A global context keeps every variant.
-     */
-    private async inCatalogOfContextStore(
-        ctx: RequestContext,
-        variants: ProductVariant[],
-    ): Promise<ProductVariant[]> {
-        if (ctx.isGlobal || !variants.length) {
-            return variants;
-        }
-        const qb = this.connection
-            .getRepository(ctx, Product)
-            .createQueryBuilder('product')
-            .select('product.id', 'id')
-            .where('product.id IN (:...productIds)', { productIds: unique(variants.map(v => v.productId)) });
-        // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
-        qb.andWhere(
-            this.channelAssignmentService.storeCatalogConditionOrThrow(
-                qb,
-                Product,
-                'product',
-                ctx.channelId,
-                'member',
-            ),
-        );
-        const inCatalog = new Set((await qb.getRawMany<{ id: ID }>()).map(row => String(row.id)));
-        return variants.filter(v => inCatalog.has(String(v.productId)));
-    }
-
     private async getProductInChannelQueryBuilder(
         ctx: RequestContext,
         productId: ID,
@@ -611,10 +578,19 @@ export class IndexerController {
         const channelScopes = new Map<string, RequestContextScope>();
         for (const variant of variants) {
             ctx.setChannel(originalChannel, originalScope);
+            const variantChannels = channelsOf.get(String(variant.id)) ?? [];
+            if (!variantChannels.length) {
+                continue;
+            }
             let product = productMap.get(variant.productId);
             if (!product) {
-                // TODO(v4-channels P7-2): loads the product in this channel; the indexer will load it in the Store.
-                product = await this.getProductInChannelQueryBuilder(ctx, variant.productId, ctx.channel);
+                // The Product is loaded in the Stores which the rows are written for, not in the
+                // Store of the context: a job's ids can name variants which that Store doesn't have.
+                product = await this.getProductInChannelQueryBuilder(
+                    ctx,
+                    variant.productId,
+                    ...variantChannels,
+                );
                 if (!product) {
                     throw new Error('Product not found for variant!');
                 }
@@ -625,7 +601,6 @@ export class IndexerController {
             for (const languageCode of availableLanguageCodes) {
                 const productTranslation = this.getTranslation(product, languageCode);
                 const variantTranslation = this.getTranslation(variant, languageCode);
-                const variantChannels = channelsOf.get(String(variant.id)) ?? [];
                 const channelIds = variantChannels.map(x => x.id);
 
                 for (const channel of variantChannels) {

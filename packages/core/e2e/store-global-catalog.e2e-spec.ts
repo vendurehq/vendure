@@ -40,6 +40,7 @@ import {
     createChannelDocument,
     createCollectionDocument,
     createProductDocument,
+    createProductVariantsDocument,
     removeProductFromChannelDocument,
     removeProductVariantFromChannelDocument,
     updateCollectionDocument,
@@ -805,16 +806,20 @@ describe('Store globalCatalog', () => {
             );
         }
 
-        async function searchCollectionProductIds(collectionId: string) {
+        async function searchCollectionProductIds(id: string) {
+            return searchIndexedProductIds({ collectionId: id });
+        }
+
+        async function searchIndexedProductIds(input: { collectionId?: string; collectionSlug?: string }) {
             await awaitRunningJobs(adminClient, 30_000);
             const { search } = await shopClient.query(searchProductsShopDocument, {
-                input: { collectionId, groupByProduct: true },
+                input: { ...input, groupByProduct: true },
             });
             return search.items.map(i => i.productId);
         }
 
         it('are indexed in every Store which sells the variants', async () => {
-            const { createCollection } = await adminClient.query(createCollectionDocument, {
+            const { createCollection: curvy } = await adminClient.query(createCollectionDocument, {
                 input: {
                     filters: [productIdFilter('T_2')],
                     translations: [
@@ -828,12 +833,12 @@ describe('Store globalCatalog', () => {
                 },
             });
 
-            expect(await searchCollectionProductIds(createCollection.id)).toEqual(['T_2']);
+            expect(await searchCollectionProductIds(curvy.id)).toEqual(['T_2']);
             asChannel('all-store');
-            expect(await searchCollectionProductIds(createCollection.id)).toEqual(['T_2']);
+            expect(await searchCollectionProductIds(curvy.id)).toEqual(['T_2']);
             // Neither the Collection nor the Product is in the SELECTED Store
             asChannel('selected-store');
-            expect(await searchCollectionProductIds(createCollection.id)).toEqual([]);
+            expect(await searchCollectionProductIds(curvy.id)).toEqual([]);
         });
 
         // One filters job publishes the events of a Store's Collection in the Store's context and
@@ -861,7 +866,8 @@ describe('Store globalCatalog', () => {
         });
 
         // The filters match variants in every Store, so a Store's Collection can match a global
-        // Product that the Store doesn't sell. Only the Store's own catalog is indexed for it.
+        // Product that the Store doesn't sell. Its event is in the Store's context, and the Store's
+        // search finds only its own catalog.
         it("indexes only the Store's catalog for a Store's Collection", async () => {
             const ownAndOtherId = await createCollection('selected-store', 'own-and-other', 'T_8', 'T_2');
 
@@ -873,7 +879,7 @@ describe('Store globalCatalog', () => {
         });
 
         // Updating or deleting a Collection publishes its event with every membership row, in the
-        // context of the Store that made the change. The indexer keeps the Store's own catalog.
+        // context of the Store that made the change, which doesn't have every variant.
         it("indexes only the Store's catalog when a Store's Collection is renamed or deleted", async () => {
             const ownAndOtherId = await createCollection(
                 'selected-store',
@@ -900,6 +906,88 @@ describe('Store globalCatalog', () => {
                 await indexJobsOf(() => adminClient.query(deleteCollectionDocument, { id: ownAndOtherId })),
             ).toEqual([['update-variants-by-id', 'COMPLETED', null]]);
             expect(await searchCollectionProductIds(ownAndOtherId)).toEqual([]);
+        });
+
+        // The indexer loads each Product in the Stores which its rows are written for, not in the
+        // Store of the job's context: a global context loads in the default Store, which doesn't
+        // need to have a Store's own Product.
+        it('indexes a global Collection which matches a Product owned by a SELECTED Store', async () => {
+            asChannel('selected-store');
+            const { createProduct: product } = await adminClient.query(createProductDocument, {
+                input: {
+                    translations: [
+                        {
+                            languageCode: LanguageCode.en,
+                            name: 'Owned by the SELECTED Store',
+                            slug: 'owned-by-selected-store',
+                            description: '',
+                        },
+                    ],
+                },
+            });
+            await adminClient.query(createProductVariantsDocument, {
+                input: [
+                    {
+                        productId: product.id,
+                        sku: 'OWNED-BY-SELECTED-STORE',
+                        price: 100,
+                        translations: [
+                            { languageCode: LanguageCode.en, name: 'Owned by the SELECTED Store' },
+                        ],
+                    },
+                ],
+            });
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            // A Product created in a Store also gets a row in the default Store, which the API
+            // can't remove. Without it, the default Store, the Store of a global context, doesn't
+            // have the Product, as with rows which were written in another way.
+            await server.app
+                .get(TransactionalConnection)
+                .rawConnection.createQueryBuilder()
+                .relation(Product, 'channels')
+                .of(numericId(product.id))
+                .remove(1);
+            const globalCollectionId = await createCollection(
+                E2E_DEFAULT_CHANNEL_TOKEN,
+                'matches-a-store-product',
+                product.id,
+            );
+            await adminClient.query(assignCollectionsToChannelDocument, {
+                input: { channelId: selectedChannelId, collectionIds: [globalCollectionId] },
+            });
+
+            expect(await indexJobsOfOneFiltersJob([globalCollectionId])).toEqual([
+                ['update-variants-by-id', 'COMPLETED', null],
+            ]);
+            asChannel('selected-store');
+            expect(await searchCollectionProductIds(globalCollectionId)).toEqual([product.id]);
+        });
+
+        // An edit in a Store's context is indexed in every Store which has the Collection's
+        // variants, not only in the Store of the context.
+        it("indexes a global Collection edited with a Store's token in the other Stores", async () => {
+            const globalCollectionId = await createCollection(
+                E2E_DEFAULT_CHANNEL_TOKEN,
+                'edited-from-a-store',
+                'T_2',
+            );
+            await adminClient.query(assignCollectionsToChannelDocument, {
+                input: { channelId: selectedChannelId, collectionIds: [globalCollectionId] },
+            });
+            asChannel('selected-store');
+
+            expect(
+                await indexJobsOf(() =>
+                    adminClient.query(updateCollectionDocument, {
+                        input: {
+                            id: globalCollectionId,
+                            translations: [{ languageCode: LanguageCode.en, slug: 'edited-in-a-store' }],
+                        },
+                    }),
+                ),
+            ).toEqual([['update-variants-by-id', 'COMPLETED', null]]);
+            asChannel('all-store');
+            expect(await searchIndexedProductIds({ collectionSlug: 'edited-in-a-store' })).toEqual(['T_2']);
         });
     });
 });
