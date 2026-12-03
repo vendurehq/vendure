@@ -270,14 +270,13 @@ describe('CollectionService apply-collection-filters job', () => {
 
             await process(mockJob());
 
-            expect(eventContexts().map(ctx => ctx.createdWith.channelOrToken)).toEqual([
+            expect(eventContexts().map(ctx => ctx.createdWith.channelOrToken?.token)).toEqual([
                 undefined,
                 'store-7',
                 'store-7',
             ]);
-            expect(createContext.mock.calls.map(([config]) => config.channelOrToken)).toEqual([
-                // The global context, and the Store's, which starts from a global one
-                undefined,
+            // One global context, and one for the Store
+            expect(createContext.mock.calls.map(([config]) => config.channelOrToken?.token)).toEqual([
                 undefined,
                 'store-7',
             ]);

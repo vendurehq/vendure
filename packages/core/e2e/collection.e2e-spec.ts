@@ -2787,6 +2787,7 @@ describe('Collection resolver', () => {
         let storeAId: string;
         let globalCollectionId: string;
         let storeAVariantIds: string[];
+        let globalVariantIds: string[];
         let seenJobIds: Set<string>;
         // The context of each CollectionModificationEvent, by Collection id
         const eventContexts = new Map<string, { isGlobal: boolean; storeId?: string }>();
@@ -2825,7 +2826,8 @@ describe('Collection resolver', () => {
             await awaitRunningJobs(adminClient, 10_000);
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             const { jobs } = await adminClient.query(getFilterJobsDocument);
-            // The newest first, so the ones this test caused are on the first page
+            // Sorted newest first, so that this test's jobs are on the first page, then put back
+            // in the order they were created
             const fresh = jobs.items.filter(job => !seenJobIds.has(job.id)).reverse();
             fresh.forEach(job => seenJobIds.add(job.id));
             return fresh.map(job => ({
@@ -2852,6 +2854,8 @@ describe('Collection resolver', () => {
                 input: { channelId: storeAId, productIds: ['T_3'] },
             });
             storeAVariantIds = assignProductsToChannel[0].variants.map(v => v.id).sort();
+            const { product: laptop } = await adminClient.query(productVariantIdsDocument, { id: 'T_1' });
+            globalVariantIds = [...(laptop?.variants.map(v => v.id) ?? []), ...storeAVariantIds].sort();
             expect(storeAVariantIds.length).toBeGreaterThan(0);
             server.app
                 .get(EventBus)
@@ -2904,8 +2908,7 @@ describe('Collection resolver', () => {
 
         it('shows in each Store only the variants that Store sells', async () => {
             const everyVariant = await variantIdsIn(E2E_DEFAULT_CHANNEL_TOKEN, globalCollectionId);
-            expect(everyVariant).toEqual(expect.arrayContaining(storeAVariantIds));
-            expect(everyVariant?.length).toBeGreaterThan(storeAVariantIds.length);
+            expect(everyVariant).toEqual(globalVariantIds);
             expect(await variantIdsIn(STORE_A_TOKEN, globalCollectionId)).toEqual(storeAVariantIds);
             // Store B lists the Collection, and sells none of its variants
             expect(await variantIdsIn(STORE_B_TOKEN, globalCollectionId)).toEqual([]);
@@ -3296,6 +3299,16 @@ const getFilterJobsDocument = graphql(`
                 state
                 data
                 result
+            }
+        }
+    }
+`);
+
+const productVariantIdsDocument = graphql(`
+    query CollectionFiltersProductVariantIds($id: ID!) {
+        product(id: $id) {
+            variants {
+                id
             }
         }
     }

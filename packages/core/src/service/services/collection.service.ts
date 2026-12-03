@@ -204,18 +204,26 @@ export class CollectionService implements OnModuleInit {
             process: async job => {
                 const { languageCode } = job.data.ctx;
                 // A context per owner, created when its first Collection is applied
+                // Collections are loaded by id with no Store condition, so a global context will do
+                const globalCtx = await this.requestContextService.create({
+                    apiType: 'admin',
+                    languageCode,
+                    isGlobal: true,
+                });
+                // A context per owner, created when its first Collection is applied
                 const contexts = new Map<string, Promise<RequestContext>>();
-                const contextOf = (ownerStoreId: ID | null | undefined) => {
-                    const key = ownerStoreId == null ? '' : String(ownerStoreId);
+                const contextOf = (ownerStoreId: ID | null): Promise<RequestContext> => {
+                    if (ownerStoreId == null) {
+                        return Promise.resolve(globalCtx);
+                    }
+                    const key = String(ownerStoreId);
                     let ownerCtx = contexts.get(key);
                     if (!ownerCtx) {
-                        ownerCtx = this.createApplyFiltersContext(languageCode, ownerStoreId);
+                        ownerCtx = this.createStoreContext(globalCtx, ownerStoreId);
                         contexts.set(key, ownerCtx);
                     }
                     return ownerCtx;
                 };
-                // Collections are loaded by id with no Store condition, so a global context will do
-                const globalCtx = await contextOf(null);
                 let collectionIds = job.data.collectionIds;
                 if (collectionIds.length === 0) {
                     // An empty array means that all collections should be updated
@@ -1019,30 +1027,18 @@ export class CollectionService implements OnModuleInit {
     }
 
     /**
-     * The context in which the filters of a Collection are applied: a global context for a global
-     * Collection, and the owner Store's context for a Store's Collection.
+     * The context in which the filters of a Store's Collection are applied: that Store's.
      */
-    private async createApplyFiltersContext(
-        languageCode: LanguageCode,
-        ownerStoreId: ID | null | undefined,
-    ): Promise<RequestContext> {
-        const globalCtx = await this.requestContextService.create({
-            apiType: 'admin',
-            languageCode,
-            isGlobal: true,
-        });
-        if (ownerStoreId == null) {
-            return globalCtx;
-        }
+    private async createStoreContext(globalCtx: RequestContext, storeId: ID): Promise<RequestContext> {
         // TODO(v4-channels P11-2): finds the Channel which shares the Store's id, to scope the context to the Store; build it from the Store once Channel goes.
-        const channel = await this.channelService.findOne(globalCtx, ownerStoreId);
+        const channel = await this.channelService.findOne(globalCtx, storeId);
         if (!channel) {
-            throw new EntityNotFoundError('Store', ownerStoreId);
+            throw new EntityNotFoundError('Store', storeId);
         }
         return this.requestContextService.create({
             apiType: 'admin',
-            languageCode,
-            channelOrToken: channel.token,
+            languageCode: globalCtx.languageCode,
+            channelOrToken: channel,
         });
     }
 

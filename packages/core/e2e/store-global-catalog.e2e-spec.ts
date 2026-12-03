@@ -5,6 +5,7 @@ import {
 } from '@vendure/common/lib/generated-types';
 import {
     ChannelAssignmentService,
+    CollectionService,
     CollectionStore,
     DefaultJobQueuePlugin,
     DefaultSearchPlugin,
@@ -16,6 +17,7 @@ import {
     ProductStoreEvent,
     ProductVariant,
     RequestContext,
+    RequestContextService,
     Store,
     StoreGlobalCatalog,
     TransactionalConnection,
@@ -146,6 +148,25 @@ const shopCollectionsDocument = shopGraphql(`
         }
     }
 `);
+
+const indexJobsDocument = gql`
+    query GlobalCatalogIndexJobs {
+        jobs(
+            options: {
+                filter: { queueName: { eq: "update-search-index" } }
+                sort: { createdAt: DESC }
+                take: 100
+            }
+        ) {
+            items {
+                id
+                state
+                error
+                data
+            }
+        }
+    }
+`;
 
 const updateStoreNoteDocument = gql`
     mutation GlobalCatalogUpdateStoreNote($id: ID!, $storeNote: String) {
@@ -719,6 +740,23 @@ describe('Store globalCatalog', () => {
     // there are several. The search index still gets the Collection in each Store which sells the
     // variants.
     describe("a global Collection's filters", () => {
+        const productIdFilter = (productId: string) => ({
+            code: 'product-id-filter',
+            arguments: [{ name: 'productIds', value: JSON.stringify([productId]) }],
+        });
+
+        async function indexJobs() {
+            const { jobs } = await adminClient.query(indexJobsDocument);
+            return (jobs.items as Array<{ id: string; state: string; error: unknown; data: any }>).map(
+                job => ({
+                    id: job.id,
+                    type: job.data.type,
+                    state: job.state,
+                    error: job.error,
+                }),
+            );
+        }
+
         async function searchCollectionProductIds(collectionId: string) {
             await awaitRunningJobs(adminClient, 30_000);
             const { search } = await shopClient.query(searchProductsShopDocument, {
@@ -753,6 +791,64 @@ describe('Store globalCatalog', () => {
             // Neither the Collection nor the Product is in the SELECTED Store
             asChannel('selected-store');
             expect(await searchCollectionProductIds(createCollection.id)).toEqual([]);
+        });
+
+        // One filters job publishes the events of a Store's Collection in the Store's context and
+        // those of a global Collection in a global context. The search plugin batches them, and
+        // must index each with its own context: the SELECTED Store doesn't list the global
+        // Collection's Product, so indexing it in that Store's context fails.
+        it("indexes a Store's and a global Collection of one job, each in its own context", async () => {
+            asChannel('selected-store');
+            // Product T_8 is in the SELECTED Store (see the membership rules above)
+            const { createCollection: storeCollection } = await adminClient.query(createCollectionDocument, {
+                input: {
+                    filters: [productIdFilter('T_8')],
+                    translations: [
+                        {
+                            languageCode: LanguageCode.en,
+                            name: 'Own',
+                            slug: 'own-collection',
+                            description: '',
+                        },
+                    ],
+                },
+            });
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            const { createCollection: globalCollection } = await adminClient.query(createCollectionDocument, {
+                input: {
+                    filters: [productIdFilter('T_2')],
+                    translations: [
+                        {
+                            languageCode: LanguageCode.en,
+                            name: 'Global',
+                            slug: 'global-collection',
+                            description: '',
+                        },
+                    ],
+                },
+            });
+            expect(numericId(storeCollection.id)).toBeLessThan(numericId(globalCollection.id));
+            await awaitRunningJobs(adminClient, 30_000);
+            const before = new Set((await indexJobs()).map(job => job.id));
+
+            // Every variant of both, in one job, the Store's Collection first
+            const ctx = await server.app
+                .get(RequestContextService)
+                .create({ apiType: 'admin', isGlobal: true });
+            await server.app.get(CollectionService).triggerApplyFiltersJob(ctx, {
+                collectionIds: [numericId(storeCollection.id), numericId(globalCollection.id)],
+                applyToChangedVariantsOnly: false,
+            });
+            await awaitRunningJobs(adminClient, 30_000);
+
+            const jobs = (await indexJobs()).filter(job => !before.has(job.id));
+            expect(jobs.map(job => [job.type, job.state, job.error])).toEqual([
+                ['update-variants-by-id', 'COMPLETED', null],
+                ['update-variants-by-id', 'COMPLETED', null],
+            ]);
+            expect(await searchCollectionProductIds(globalCollection.id)).toEqual(['T_2']);
+            asChannel('selected-store');
+            expect(await searchCollectionProductIds(storeCollection.id)).toEqual(['T_8']);
         });
     });
 });
