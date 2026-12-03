@@ -254,7 +254,7 @@
           "title": "Events",
           "slug": "events",
           "file": "docs/guides/developer-guide/events/index.mdx",
-          "lastModified": "2026-11-17T11:14:10+01:00"
+          "lastModified": "2026-12-03T10:04:03+01:00"
         },
         {
           "title": "Migrations",
@@ -313,7 +313,7 @@
               "title": "Breaking API Changes",
               "slug": "breaking-api-changes",
               "file": "docs/guides/developer-guide/migrating-from-v3/breaking-api-changes.mdx",
-              "lastModified": "2026-12-02T20:45:13+01:00"
+              "lastModified": "2026-12-03T10:04:03+01:00"
             },
             {
               "title": "Storefront Migration",
@@ -1782,7 +1782,7 @@
                   "title": "Asset",
                   "slug": "asset",
                   "file": "docs/reference/typescript-api/entities/asset.mdx",
-                  "lastModified": "2026-11-16T14:25:32Z"
+                  "lastModified": "2026-12-03T10:04:03+01:00"
                 },
                 {
                   "title": "AssetChannel",
@@ -1836,7 +1836,7 @@
                   "title": "Collection",
                   "slug": "collection",
                   "file": "docs/reference/typescript-api/entities/collection.mdx",
-                  "lastModified": "2026-12-03T07:57:37Z"
+                  "lastModified": "2026-12-03T10:04:03+01:00"
                 },
                 {
                   "title": "CollectionStore",
@@ -1884,7 +1884,7 @@
                   "title": "Facet",
                   "slug": "facet",
                   "file": "docs/reference/typescript-api/entities/facet.mdx",
-                  "lastModified": "2026-11-16T14:25:32Z"
+                  "lastModified": "2026-12-03T10:04:03+01:00"
                 },
                 {
                   "title": "FacetChannel",
@@ -1896,7 +1896,7 @@
                   "title": "FacetValue",
                   "slug": "facet-value",
                   "file": "docs/reference/typescript-api/entities/facet-value.mdx",
-                  "lastModified": "2026-11-16T14:25:32Z"
+                  "lastModified": "2026-12-03T10:04:03+01:00"
                 },
                 {
                   "title": "FacetValueChannel",
@@ -2308,7 +2308,7 @@
                   "title": "Event Types",
                   "slug": "event-types",
                   "file": "docs/reference/typescript-api/events/event-types.mdx",
-                  "lastModified": "2026-12-03T06:32:43Z"
+                  "lastModified": "2026-12-03T10:04:03+01:00"
                 },
                 {
                   "title": "EventBus",
@@ -3670,7 +3670,7 @@
                   "title": "AssetService",
                   "slug": "asset-service",
                   "file": "docs/reference/typescript-api/services/asset-service.mdx",
-                  "lastModified": "2026-09-01T11:19:25Z"
+                  "lastModified": "2026-12-03T10:04:03+01:00"
                 },
                 {
                   "title": "AuthService",
@@ -3718,7 +3718,7 @@
                   "title": "CollectionService",
                   "slug": "collection-service",
                   "file": "docs/reference/typescript-api/services/collection-service.mdx",
-                  "lastModified": "2026-09-21T15:40:19+02:00"
+                  "lastModified": "2026-12-03T10:04:03+01:00"
                 },
                 {
                   "title": "CountryService",
@@ -3754,13 +3754,13 @@
                   "title": "FacetService",
                   "slug": "facet-service",
                   "file": "docs/reference/typescript-api/services/facet-service.mdx",
-                  "lastModified": "2026-11-17T10:15:18Z"
+                  "lastModified": "2026-12-03T10:04:03+01:00"
                 },
                 {
                   "title": "FacetValueService",
                   "slug": "facet-value-service",
                   "file": "docs/reference/typescript-api/services/facet-value-service.mdx",
-                  "lastModified": "2026-11-17T10:15:18Z"
+                  "lastModified": "2026-12-03T10:04:03+01:00"
                 },
                 {
                   "title": "FulfillmentService",
