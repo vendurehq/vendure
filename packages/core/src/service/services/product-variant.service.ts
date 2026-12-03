@@ -639,6 +639,7 @@ export class ProductVariantService {
         // (pricesIncludeTax + defaultCurrencyCode), stock-level seeding, asset assignment,
         // option and option group assignment, and ProductVariantChannelEvent — matching the flow in
         // ProductService.assignProductsToChannel().
+        // TODO(v4-channels P1-3): a variant's Store assignment becomes its Listing; the owner adding a variant should not need rights in each listing Store.
         const product = await this.connection.getRepository(ctx, Product).findOne({
             where: { id: input.productId },
             relations: { channels: true },
