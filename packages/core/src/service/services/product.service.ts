@@ -32,7 +32,6 @@ import { ProductOption } from '../../entity/product-option/product-option.entity
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { ProductTranslation } from '../../entity/product/product-translation.entity';
 import { Product } from '../../entity/product/product.entity';
-import { Store } from '../../entity/store/store.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { ProductEvent } from '../../event-bus/events/product-event';
 import { ProductOptionGroupChangeEvent } from '../../event-bus/events/product-option-group-change-event';
@@ -85,11 +84,6 @@ export class ProductService {
         private ownerAccessChecker: OwnerAccessChecker,
         private channelAssignmentService: ChannelAssignmentService,
     ) {}
-
-    private getStoreOfChannel(ctx: RequestContext, channelId: ID): Promise<Store> {
-        // TODO(v4-channels P11-2): the target is given as a Channel id, which is also the id of its Store while Channel exists.
-        return this.connection.getEntityOrThrow(ctx, Store, channelId);
-    }
 
     async findAll(
         ctx: RequestContext,
@@ -387,7 +381,7 @@ export class ProductService {
             productIds,
             input.channelId,
         );
-        const store = await this.getStoreOfChannel(ctx, input.channelId);
+        const store = await this.channelAssignmentService.getStoreOfChannel(ctx, input.channelId);
         const listedBefore = await this.channelAssignmentService.getIdsListedInStore(
             ctx,
             Product,
@@ -487,11 +481,12 @@ export class ProductService {
         }
         // Read before anything is removed: removing a Product's last variant from the Store removes
         // the Product from the Store too.
-        const store = await this.getStoreOfChannel(ctx, input.channelId);
+        const productIds = unique(productsWithVariants.map(p => p.id));
+        const store = await this.channelAssignmentService.getStoreOfChannel(ctx, input.channelId);
         const listedBefore = await this.channelAssignmentService.getIdsListedInStore(
             ctx,
             Product,
-            productsWithVariants.map(p => p.id),
+            productIds,
             store.id,
         );
         // The variants travel with their Product, which was loaded in the active Channel above, so they
@@ -532,7 +527,6 @@ export class ProductService {
                 );
             }
         }
-        const productIds = unique(productsWithVariants.map(p => p.id));
         await Promise.all(
             productIds.map(id => this.channelService.removeFromChannels(ctx, Product, id, [input.channelId])),
         );

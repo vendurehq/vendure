@@ -25,6 +25,7 @@ import {
     registerChannelCustomFieldsStore,
     unregisterChannelCustomFieldsStore,
 } from '../../../entity/channel-assignment/channel-custom-fields';
+import { Store } from '../../../entity/store/store.entity';
 
 /**
  * Describes how a ChannelAware entity's channel assignment rows are stored.
@@ -200,6 +201,18 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         storeId: ID,
     ): Promise<Set<string>> {
         return new Set((await this.getAssignments(ctx, entityType, entityIds, storeId)).keys());
+    }
+
+    /**
+     * @description
+     * Returns the Store which an assignment input names by a Channel id, such as the target of
+     * `assignProductsToChannel`.
+     *
+     * @since 4.0.0
+     */
+    getStoreOfChannel(ctx: RequestContext, channelId: ID): Promise<Store> {
+        // TODO(v4-channels P11-2): the target is given as a Channel id, which is also the id of its Store while Channel exists.
+        return this.connection.getEntityOrThrow(ctx, Store, channelId);
     }
 
     /**

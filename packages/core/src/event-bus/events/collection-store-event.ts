@@ -3,7 +3,7 @@ import { Collection } from '../../entity/collection/collection.entity';
 import { Store } from '../../entity/store/store.entity';
 import { VendureEvent } from '../vendure-event';
 
-import { StoreListingChange } from './product-store-event';
+import { StoreListingChange } from './store-listing-change';
 
 /**
  * @description

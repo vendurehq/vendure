@@ -44,7 +44,6 @@ import { VendureFindOneOptions } from '../../connection/types';
 import { CollectionTranslation } from '../../entity/collection/collection-translation.entity';
 import { Collection } from '../../entity/collection/collection.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
-import { Store } from '../../entity/store/store.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { CollectionEvent } from '../../event-bus/events/collection-event';
 import { CollectionModificationEvent } from '../../event-bus/events/collection-modification-event';
@@ -1366,11 +1365,6 @@ export class CollectionService implements OnModuleInit {
         return this.rootCollection;
     }
 
-    private getStoreOfChannel(ctx: RequestContext, channelId: ID): Promise<Store> {
-        // TODO(v4-channels P11-2): the target is given as a Channel id, which is also the id of its Store while Channel exists.
-        return this.connection.getEntityOrThrow(ctx, Store, channelId);
-    }
-
     /**
      * @description
      * Assigns Collections to the specified Channel
@@ -1406,7 +1400,7 @@ export class CollectionService implements OnModuleInit {
             input.channelId,
         );
 
-        const store = await this.getStoreOfChannel(ctx, input.channelId);
+        const store = await this.channelAssignmentService.getStoreOfChannel(ctx, input.channelId);
         const listedBefore = await this.channelAssignmentService.getIdsListedInStore(
             ctx,
             Collection,
@@ -1484,7 +1478,7 @@ export class CollectionService implements OnModuleInit {
             {},
         );
 
-        const store = await this.getStoreOfChannel(ctx, input.channelId);
+        const store = await this.channelAssignmentService.getStoreOfChannel(ctx, input.channelId);
         const listedBefore = await this.channelAssignmentService.getIdsListedInStore(
             ctx,
             Collection,
