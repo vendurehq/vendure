@@ -7,7 +7,7 @@ import { TextStyle } from '@tiptap/extension-text-style';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { useFieldControlProps } from '@vendure-io/ui/components/atoms/field';
-import { ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ReactNode, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import { api } from '../../../graphql/api.js';
@@ -86,6 +86,9 @@ function OutsideFieldState({ children }: Readonly<{ children: ReactNode }>) {
 }
 
 export interface RichTextEditorProps {
+    id?: string;
+    'aria-labelledby'?: string;
+    'aria-describedby'?: string;
     value: string;
     onChange: (value: string) => void;
     disabled?: boolean;
@@ -98,6 +101,9 @@ export interface RichTextEditorProps {
 }
 
 export function RichTextEditor({
+    id,
+    'aria-labelledby': ariaLabelledBy,
+    'aria-describedby': ariaDescribedBy,
     value,
     onChange,
     disabled = false,
@@ -105,6 +111,7 @@ export function RichTextEditor({
     placeholder,
 }: Readonly<RichTextEditorProps>) {
     const { t } = useLingui();
+    const generatedLabelId = useId();
     const isInternalUpdate = useRef(false);
     const [linkEditToken, setLinkEditToken] = useState(0);
     const requestLinkEdit = useCallback(() => setLinkEditToken(token => token + 1), []);
@@ -134,6 +141,8 @@ export function RichTextEditor({
             },
             editorProps: {
                 attributes: {
+                    role: 'textbox',
+                    'aria-multiline': 'true',
                     // `input-group-control` gives the InputGroup around the editor its
                     // field focus ring and invalid hairline, as for an Input inside it
                     'data-slot': 'input-group-control',
@@ -221,22 +230,46 @@ export function RichTextEditor({
         }
     }, [disabled, editor]);
 
-    // As `Input` does it: an explicit value wins, else the state of the enclosing Field
-    const ariaInvalid = !!useFieldControlProps({ 'aria-invalid': invalid })['aria-invalid'];
+    const { 'aria-invalid': ariaInvalid, 'aria-describedby': describedBy } = useFieldControlProps({
+        'aria-invalid': invalid,
+        'aria-describedby': ariaDescribedBy,
+    });
 
-    // Set on the DOM node: `editorProps.attributes` is only read when the editor is created
     useLayoutEffect(() => {
-        // A destroyed editor has no view: reading `view.dom` throws. The editor that replaces it
-        // runs this effect again.
         if (!editor || editor.isDestroyed) {
             return;
         }
-        if (ariaInvalid) {
-            editor.view.dom.setAttribute('aria-invalid', 'true');
-        } else {
-            editor.view.dom.removeAttribute('aria-invalid');
+        const element = editor.view.dom;
+        // A contenteditable div cannot take its name from a label's htmlFor alone.
+        let labelledBy = ariaLabelledBy;
+        if (labelledBy == null) {
+            const field = element.closest('[data-slot="field"]');
+            const label = id
+                ? Array.from(
+                      (field ?? element.ownerDocument).querySelectorAll<HTMLLabelElement>('label[for]'),
+                  ).find(candidate => candidate.htmlFor === id)
+                : Array.from(field?.querySelectorAll('[data-slot="field-label"]') ?? []).find(
+                      candidate => candidate.closest('[data-slot="field"]') === field,
+                  );
+            if (label) {
+                label.id ||= generatedLabelId;
+                labelledBy = label.id;
+            }
         }
-    }, [ariaInvalid, editor]);
+        const attributes = {
+            id,
+            'aria-labelledby': labelledBy,
+            'aria-describedby': describedBy,
+            'aria-invalid': ariaInvalid ? 'true' : undefined,
+        };
+        for (const [name, value] of Object.entries(attributes)) {
+            if (value == null) {
+                element.removeAttribute(name);
+            } else {
+                element.setAttribute(name, value);
+            }
+        }
+    }, [ariaInvalid, ariaLabelledBy, describedBy, editor, generatedLabelId, id]);
 
     if (!editor) {
         return null;

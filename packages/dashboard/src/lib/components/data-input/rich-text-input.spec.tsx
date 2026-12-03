@@ -6,7 +6,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RichTextEditor } from '../shared/rich-text-editor/rich-text-editor.js';
-import { Field } from '../ui/field.js';
+import { Field, FieldDescription, FieldError, FieldLabel } from '../ui/field.js';
 import { RichTextInput } from './rich-text-input.js';
 
 vi.mock('@/vdb/graphql/api.js', () => ({ api: { mutate: () => vi.fn() } }));
@@ -69,6 +69,63 @@ function render({
 }
 
 const editor = () => container.querySelector('.rich-text-editor') as HTMLElement;
+
+// OSS-1808
+it.each([
+    { layout: 'standard field', id: 'field-description', htmlFor: 'field-description' },
+    { layout: 'custom field', id: undefined, htmlFor: 'field-description' },
+    { layout: 'operation argument', id: undefined, htmlFor: undefined },
+    { layout: 'struct subfield', id: undefined, htmlFor: undefined, nestedLabel: true },
+])(
+    'associates the editable textbox with its label and current messages in a $layout',
+    async ({ id, htmlFor, nestedLabel }) => {
+        const labelElement = <FieldLabel htmlFor={htmlFor}>Description</FieldLabel>;
+        const renderField = (invalid: boolean) =>
+            renderInField(
+                <>
+                    {nestedLabel ? (
+                        <>
+                            <Field>
+                                <FieldLabel>Another field</FieldLabel>
+                            </Field>
+                            <div>{labelElement}</div>
+                        </>
+                    ) : (
+                        labelElement
+                    )}
+                    <RichTextInput
+                        id={id}
+                        name="description"
+                        value=""
+                        ref={vi.fn()}
+                        onBlur={vi.fn()}
+                        onChange={vi.fn()}
+                    />
+                    <FieldDescription id="description-help">Describe the product.</FieldDescription>
+                    {invalid && <FieldError id="description-error">Enter a description.</FieldError>}
+                </>,
+                invalid,
+            );
+
+        await renderField(false);
+        const element = editor();
+        expect(element.matches('[contenteditable="true"][role="textbox"]')).toBe(true);
+        expect(element.getAttribute('id')).toBe(id ?? null);
+        const label = Array.from(container.querySelectorAll('label')).find(
+            candidate => candidate.textContent === 'Description',
+        );
+        expect(label?.id).toBeTruthy();
+        expect(element.getAttribute('aria-labelledby')).toBe(label?.id);
+        expect(element.getAttribute('aria-describedby')).toBe('description-help');
+
+        await renderField(true);
+        expect(editor()).toBe(element);
+        expect(element.getAttribute('aria-describedby')).toBe('description-help description-error');
+
+        await renderField(false);
+        expect(element.getAttribute('aria-describedby')).toBe('description-help');
+    },
+);
 
 // OSS-1741
 describe('RichTextInput invalid state', () => {
