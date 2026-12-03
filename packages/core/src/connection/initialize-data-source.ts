@@ -3,6 +3,7 @@ import { DataSource, DataSourceOptions, EntityMetadata } from 'typeorm';
 import { Logger } from '../config/logger/vendure-logger';
 import { getChannelAssignmentEntities } from '../entity/channel-assignment/channel-assignment-registry';
 import { assertEntityIdColumnsMigrated } from '../migration-utils/v4_0_entity_id_foreign_keys';
+import { assertNoV3OrdersToSynchronize } from '../migration-utils/v4_0_order_pricing_upgrade';
 import {
     findTimestampColumnsToMigrate,
     findTimestamptzColumnsDeclaredAsTimestamp,
@@ -39,6 +40,7 @@ export async function initializeDataSource(options: DataSourceOptions): Promise<
         if (options.synchronize) {
             await assertDateColumnTypesMatch(dataSource);
             await assertEntityIdColumnsReady(dataSource);
+            await refuseToSynchronizeV3Orders(dataSource);
             await dataSource.synchronize();
             await createMissingOwnerChecks(dataSource);
         }
@@ -160,6 +162,19 @@ export function pinMysqlSessionTimezone(dataSource: DataSource) {
  * drop and re-create the id columns whose type changes under the UUID strategy, and could not add
  * the new foreign keys while rows refer to deleted rows. See prepareEntityIdForeignKeys().
  */
+/**
+ * Synchronizing a database with v3 orders would give them all totals of 0 (see
+ * assertNoV3OrdersToSynchronize()).
+ */
+async function refuseToSynchronizeV3Orders(dataSource: DataSource) {
+    const queryRunner = dataSource.createQueryRunner();
+    try {
+        await assertNoV3OrdersToSynchronize(queryRunner);
+    } finally {
+        await queryRunner.release();
+    }
+}
+
 async function assertEntityIdColumnsReady(dataSource: DataSource) {
     const queryRunner = dataSource.createQueryRunner();
     try {
