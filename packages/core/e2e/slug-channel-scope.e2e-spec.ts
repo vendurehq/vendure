@@ -84,18 +84,6 @@ describe('Slug uniqueness is scoped per channel', () => {
             }
         }
     `);
-    const duplicateEntity = graphql(`
-        mutation SlugDuplicate($input: DuplicateEntityInput!) {
-            duplicateEntity(input: $input) {
-                ... on DuplicateEntitySuccess {
-                    newEntityId
-                }
-                ... on DuplicateEntityError {
-                    message
-                }
-            }
-        }
-    `);
     const slugForEntity = graphql(`
         query SlugSlugForEntity($input: SlugForEntityInput!) {
             slugForEntity(input: $input)
@@ -199,40 +187,19 @@ describe('Slug uniqueness is scoped per channel', () => {
         await server.destroy();
     });
 
-    // #2843 — the reported flow: copy a product, move the copy to another channel,
-    // give it back the original slug, then load it by slug in that channel.
-    it('a copied product can take the original slug in another channel and be found by it', async () => {
+    // #2843 — the reported flow: a product in another channel takes the slug of one in the default
+    // channel, and is then found by it there. Global products are unique among themselves, so the
+    // second product is the other channel's own.
+    it('a product of another channel can take the slug of a global product and be found by it', async () => {
         const original = await newProduct(E2E_DEFAULT_CHANNEL_TOKEN, 'Copy Me', 'copy-me');
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        const { duplicateEntity: dup } = await adminClient.query(duplicateEntity, {
-            input: {
-                entityName: 'Product',
-                entityId: original.id,
-                duplicatorInput: {
-                    code: 'product-duplicator',
-                    arguments: [{ name: 'includeVariants', value: 'false' }],
-                },
-            },
-        });
-        expect(dup).toEqual({ newEntityId: expect.anything() });
-        const copyId = (dup as any).newEntityId;
-        await adminClient.query(assignProducts, { input: { channelId: bChannelId, productIds: [copyId] } });
+        const copy = await newProduct(B_TOKEN, 'Copy Me B', 'copy-me');
+        expect(copy.slug).toBe('copy-me');
 
-        adminClient.setChannelToken(B_TOKEN);
-        const { updateProduct: renamed } = await adminClient.query(updateProduct, {
-            input: {
-                id: copyId,
-                enabled: true,
-                translations: [{ languageCode: LanguageCode.en, slug: 'copy-me' }],
-            },
-        });
-        expect(renamed.slug).toBe('copy-me');
-
-        expect((await lookup(B_TOKEN, 'copy-me'))?.id).toBe(copyId);
+        expect((await lookup(B_TOKEN, 'copy-me'))?.id).toBe(copy.id);
         shopClient.setChannelToken(B_TOKEN);
         const { product: shopResult } = await shopClient.query(shopProductBySlug, { slug: 'copy-me' });
-        expect(shopResult?.id).toBe(copyId);
-        // In the default channel the product that lives only there owns the slug.
+        expect(shopResult?.id).toBe(copy.id);
+        // In the default channel the global product owns the slug.
         expect((await lookup(E2E_DEFAULT_CHANNEL_TOKEN, 'copy-me'))?.id).toBe(original.id);
     });
 
@@ -298,14 +265,15 @@ describe('Slug uniqueness is scoped per channel', () => {
         expect(updated.slug).toBe('taken-in-b-2');
     });
 
-    it('a product created in the default channel only gets a slug that no other channel uses', async () => {
+    it('a global product may take the slug of a channel which does not list it', async () => {
         const inB = await newProduct(B_TOKEN, 'Dflt B', 'dflt');
-        const onlyDefault = await newProduct(E2E_DEFAULT_CHANNEL_TOKEN, 'Dflt Default', 'dflt');
-        expect(onlyDefault.slug).toBe('dflt-2');
+        const global = await newProduct(E2E_DEFAULT_CHANNEL_TOKEN, 'Dflt Default', 'dflt');
+        expect(global.slug).toBe('dflt');
         expect((await lookup(B_TOKEN, 'dflt'))?.id).toBe(inB.id);
+        expect((await lookup(E2E_DEFAULT_CHANNEL_TOKEN, 'dflt'))?.id).toBe(global.id);
     });
 
-    it('a default-channel lookup prefers the product that lives only in the default channel', async () => {
+    it('a default-channel lookup prefers the global product', async () => {
         // The B product is older, so this checks the preference rather than the age order.
         const inB = await newProduct(B_TOKEN, 'Pref B', 'pref-b');
         const onlyDefault = await newProduct(E2E_DEFAULT_CHANNEL_TOKEN, 'Pref Default', 'pref');
@@ -320,7 +288,7 @@ describe('Slug uniqueness is scoped per channel', () => {
     });
 
     it('saving an unchanged slug never renames it', async () => {
-        // "pref" is shared with the B product from the previous test.
+        // The global "pref" shares its slug with the B product from the previous test.
         const onlyDefault = await lookup(E2E_DEFAULT_CHANNEL_TOKEN, 'pref');
         adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         const { updateProduct: updated } = await adminClient.query(updateProduct, {

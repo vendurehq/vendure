@@ -169,6 +169,8 @@ export class FastImporterService {
     }
 
     async createProductVariant(input: CreateProductVariantInput): Promise<ID> {
+        // The SKU is not checked for uniqueness, just as slugs are not validated here (see
+        // createProduct), so that an import is not slowed down or stopped by existing data.
         this.ensureInitialized();
         if (!input.optionIds) {
             input.optionIds = [];

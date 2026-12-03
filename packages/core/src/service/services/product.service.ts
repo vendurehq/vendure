@@ -43,7 +43,7 @@ import { ChannelEnabledChecker } from '../helpers/channel-enabled-checker/channe
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
-import { SlugValidator } from '../helpers/slug-validator/slug-validator';
+import { SlugValidator, ValidateSlugsOptions } from '../helpers/slug-validator/slug-validator';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { isOptionGroupReadable } from '../helpers/utils/option-group-readability';
@@ -250,13 +250,17 @@ export class ProductService {
         return id != null ? this.findOne(ctx, id, relations) : undefined;
     }
 
-    async create(ctx: RequestContext, input: CreateProductInput): Promise<Translated<Product>> {
+    async create(
+        ctx: RequestContext,
+        input: CreateProductInput,
+        slugOptions?: ValidateSlugsOptions,
+    ): Promise<Translated<Product>> {
         const { owner: ownerInput, ...productInput } = input;
         const owner = await this.ownerAccessChecker.resolveCreateOwner(ctx, ownerInput, [
             Permission.CreateCatalog,
             Permission.CreateProduct,
         ]);
-        await this.slugValidator.validateSlugs(ctx, input, ProductTranslation);
+        await this.slugValidator.validateSlugs(ctx, input, ProductTranslation, owner, slugOptions);
         const product = await this.translatableSaver.create({
             ctx,
             input: productInput,
