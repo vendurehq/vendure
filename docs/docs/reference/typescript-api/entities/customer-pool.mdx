@@ -1,0 +1,41 @@
+---
+title: "CustomerPool"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/entity/customer-pool/customer-pool.entity.ts" sourceLine="19" packageName="@vendure/core" since="4.0.0" />
+
+A CustomerPool holds the customer accounts which one or more [Store](/reference/typescript-api/entities/store#store)s share. Every Store
+references exactly one pool. By default an installation has a single pool, which all its Stores
+share.
+
+Part of the v4 Channel redesign. While [Channel](/reference/typescript-api/entities/channel#channel) still exists, every Store is on the one
+default pool, and nothing reads the pool yet.
+
+```ts title="Signature"
+class CustomerPool extends VendureEntity {
+    constructor(input?: DeepPartial<CustomerPool>)
+    @Column({ unique: true })
+    code: string;
+    @OneToMany(type => Store, store => store.pool)
+    stores: Store[];
+}
+```
+* Extends: [`VendureEntity`](/reference/typescript-api/entities/vendure-entity#vendureentity)
+
+
+
+<div className="members-wrapper">
+
+### code
+
+<MemberInfo kind="property" type={`string`}   />
+
+A unique code which identifies the pool.
+### stores
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/store#store'>Store</a>[]`}   />
+
+
+
+
+</div>

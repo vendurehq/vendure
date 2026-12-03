@@ -188,6 +188,7 @@ export const SettingsStoreScopes = {
      * @description
      * Channel-specific scoping - separate values per channel.
      */
+    // TODO(v4-channels P11-2): the settings store's channel scope becomes the store scope. Likely ctx.storeId.
     channel: ({ ctx }: { ctx: RequestContext }): string => `channel:${ctx.channelId || 'unknown'}`,
 
     /**
@@ -195,6 +196,7 @@ export const SettingsStoreScopes = {
      * User and channel specific scoping - separate values per user per channel.
      */
     userAndChannel: ({ ctx }: { ctx: RequestContext }): string =>
+        // TODO(v4-channels P11-2): the settings store's userAndChannel scope becomes userAndStore. Likely ctx.storeId.
         `user:${ctx.activeUserId || ''}:channel:${ctx.channelId || ''}`,
 };
 

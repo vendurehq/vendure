@@ -185,6 +185,7 @@ export class IdentityScopeService implements OnApplicationBootstrap {
      * email address is limited to this scope.
      */
     async getActiveScope(ctx: RequestContext): Promise<string> {
+        // TODO(v4-channels P5-1): getScopeForChannel(ctx.channel) is replaced by the CustomerPool; the active scope is ctx.pool.
         return this.getScopeForChannel(ctx.channel);
     }
 

@@ -1,8 +1,6 @@
 import { log } from '@clack/prompts';
 import { Node, SourceFile } from 'ts-morph';
 
-export const FLAG_PREFIX = '// TODO(vendure-v4):';
-
 interface PendingFlag {
     lineStart: number;
     line: number;
@@ -12,27 +10,35 @@ interface PendingFlag {
 
 /**
  * Collects code the codemod cannot rewrite safely and marks it with a TODO comment above the
- * flagged line. Positions are read when a flag is added, so the file must not change between
- * the first `add()` and `apply()`.
+ * flagged line. Each comment starts with `prefix`, such as `// TODO(vendure-v4):`. Positions are
+ * read when a flag is added, so the file must not change between the first `add()` and `apply()`.
  */
 export class FlagCollector {
     private readonly pending = new Map<number, PendingFlag>();
 
-    constructor(private readonly sourceFile: SourceFile) {}
+    constructor(
+        private readonly sourceFile: SourceFile,
+        private readonly prefix: string,
+    ) {}
 
-    add(node: Node, message: string) {
+    /**
+     * Adds a flag above the node's line. `prefix` overrides the collector's prefix for this
+     * flag, for a note that belongs to a later migration step.
+     */
+    add(node: Node, message: string, prefix = this.prefix) {
+        const comment = `${prefix} ${message}`;
         const text = this.sourceFile.getFullText();
         const lineStart = findCommentLineStart(node);
         const existing = this.pending.get(lineStart);
         if (existing) {
-            if (!existing.messages.includes(message)) {
-                existing.messages.push(message);
+            if (!existing.messages.includes(comment)) {
+                existing.messages.push(comment);
             }
             return;
         }
         const indent = /^[ \t]*/.exec(text.slice(lineStart))?.[0] ?? '';
         const line = this.sourceFile.getLineAndColumnAtPos(lineStart).line;
-        this.pending.set(lineStart, { lineStart, line, indent, messages: [message] });
+        this.pending.set(lineStart, { lineStart, line, indent, messages: [comment] });
     }
 
     /**
@@ -46,16 +52,14 @@ export class FlagCollector {
         const flags = [...this.pending.values()].sort((a, b) => a.lineStart - b.lineStart);
         for (const flag of flags) {
             const commentsAbove = getCommentLinesAbove(text, flag.lineStart);
-            const newMessages = flag.messages.filter(
-                message => !commentsAbove.includes(`${FLAG_PREFIX} ${message}`),
-            );
+            const newMessages = flag.messages.filter(message => !commentsAbove.includes(message));
             for (const message of newMessages) {
                 log.warn(`${filePath}:${flag.line} — ${message}`);
             }
             if (newMessages.length > 0) {
                 insertions.push({
                     lineStart: flag.lineStart,
-                    text: newMessages.map(message => `${flag.indent}${FLAG_PREFIX} ${message}\n`).join(''),
+                    text: newMessages.map(message => `${flag.indent}${message}\n`).join(''),
                     count: newMessages.length,
                 });
             }

@@ -29,6 +29,7 @@ import { CollectionAsset } from './collection/collection-asset.entity';
 import { CollectionTranslation } from './collection/collection-translation.entity';
 import { Collection } from './collection/collection.entity';
 import { CustomerGroup } from './customer-group/customer-group.entity';
+import { CustomerPool } from './customer-pool/customer-pool.entity';
 import { Customer } from './customer/customer.entity';
 import { FacetValueTranslation } from './facet-value/facet-value-translation.entity';
 import { FacetValue } from './facet-value/facet-value.entity';
@@ -39,6 +40,7 @@ import { GlobalSettings } from './global-settings/global-settings.entity';
 import { CustomerHistoryEntry } from './history-entry/customer-history-entry.entity';
 import { HistoryEntry } from './history-entry/history-entry.entity';
 import { OrderHistoryEntry } from './history-entry/order-history-entry.entity';
+import { Market } from './market/market.entity';
 import { CancellationLine } from './order-line-reference/cancellation-line.entity';
 import { FulfillmentLine } from './order-line-reference/fulfillment-line.entity';
 import { OrderLineReference } from './order-line-reference/order-line-reference.entity';
@@ -70,6 +72,7 @@ import { RegionTranslation } from './region/region-translation.entity';
 import { Region } from './region/region.entity';
 import { RoleAssignment } from './role-assignment/role-assignment.entity';
 import { Role } from './role/role.entity';
+import { SalesChannel } from './sales-channel/sales-channel.entity';
 import { SellerTranslation } from './seller/seller-translation.entity';
 import { Seller } from './seller/seller.entity';
 import { AnonymousSession } from './session/anonymous-session.entity';
@@ -87,6 +90,7 @@ import { Release } from './stock-movement/release.entity';
 import { Sale } from './stock-movement/sale.entity';
 import { StockAdjustment } from './stock-movement/stock-adjustment.entity';
 import { StockMovement } from './stock-movement/stock-movement.entity';
+import { Store } from './store/store.entity';
 import { Surcharge } from './surcharge/surcharge.entity';
 import { Tag } from './tag/tag.entity';
 import { TaxCategory } from './tax-category/tax-category.entity';
@@ -117,6 +121,7 @@ export const coreEntitiesMap = {
     Country,
     Customer,
     CustomerGroup,
+    CustomerPool,
     CustomerHistoryEntry,
     ExternalAuthenticationMethod,
     Facet,
@@ -127,6 +132,7 @@ export const coreEntitiesMap = {
     FulfillmentLine,
     GlobalSettings,
     HistoryEntry,
+    Market,
     NativeAuthenticationMethod,
     OrderModificationLine,
     Order,
@@ -174,6 +180,7 @@ export const coreEntitiesMap = {
     Role,
     RoleAssignment,
     Sale,
+    SalesChannel,
     Session,
     SettingsStoreEntry,
     ShippingLine,
@@ -183,6 +190,7 @@ export const coreEntitiesMap = {
     StockLevel,
     StockLocation,
     StockMovement,
+    Store,
     Surcharge,
     Tag,
     TaxCategory,

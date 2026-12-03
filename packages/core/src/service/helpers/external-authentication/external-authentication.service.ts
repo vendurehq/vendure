@@ -276,7 +276,8 @@ export class ExternalAuthenticationService {
             const channelId =
                 role.channelId != null && !(await this.roleService.isSharedRole(ctx, role))
                     ? role.channelId
-                    : ctx.channelId;
+                    : // TODO(v4-channels P4-1): the default scope of an external admin's role assignment becomes global or a Store, not the request Channel.
+                      ctx.channelId;
             pairs.push({ roleId: role.id, channelId });
         }
         await this.roleAssignmentService.createAssignments(ctx, savedUser.id, pairs);
@@ -375,6 +376,7 @@ export class ExternalAuthenticationService {
         // Prefer a Customer in the current Channel, as several Customers can have the same email
         // address in different case. See #5559
         return (
+            // TODO(v4-channels P5-1): the customer lookup by email is scoped by the CustomerPool; pass ctx.pool instead of the Channel id.
             (await this.findCustomerUserByEmailAddress(ctx, emailAddress, ctx.channelId)) ??
             this.findCustomerUserByEmailAddress(ctx, emailAddress)
         );

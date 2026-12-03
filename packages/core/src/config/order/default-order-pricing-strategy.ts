@@ -15,9 +15,9 @@ import {
     SnapshotTaxLine,
 } from '../../common/order-pricing/order-price-snapshot-types';
 import {
-    OrderLinePricingInput,
     orderLinePrice,
     orderLinePriceValues,
+    pricingInputOf,
     shippingLinePriceValues,
     surchargePriceValues,
 } from '../../common/order-pricing/price-arithmetic';
@@ -264,6 +264,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
             order.currencyCode = ctx.currencyCode;
         }
         const taxTargetChanged =
+            // TODO(v4-channels P3-2): pricesIncludeTax moves to the order's Market with every other order-path read.
             ctx.channel.pricesIncludeTax &&
             (await this.orderCalculator.taxTargetChangedSinceLastCalculation(ctx, order));
         let lines = order.lines.filter(line => changedLineIds.some(id => idsAreEqual(id, line.id)));
@@ -623,16 +624,7 @@ function steppedAdjustments(
  */
 export function priceLineFromRates(line: OrderLine, tax?: LineTax): OrderLinePriceResult {
     const v = orderLinePriceValues(line);
-    const input: OrderLinePricingInput = {
-        listPrice: line.listPrice,
-        listPriceIncludesTax: line.listPriceIncludesTax,
-        quantity: line.quantity,
-        orderPlacedQuantity: line.orderPlacedQuantity,
-        adjustments: [],
-        taxLines: line.taxLines,
-        quotedLinePrice: line.quotedLinePrice,
-        quotedQuantity: line.quotedQuantity,
-    };
+    const input = pricingInputOf(line, []);
     const ordered = [
         ...(line.adjustments ?? []).filter(a => a.type === AdjustmentType.PROMOTION),
         ...(line.adjustments ?? []).filter(a => a.type !== AdjustmentType.PROMOTION),

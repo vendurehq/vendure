@@ -62,11 +62,12 @@ export class FacetService {
         options?: ListQueryOptions<Facet>,
         relations?: RelationPaths<Facet>,
     ): Promise<PaginatedList<Translated<Facet>>> {
+        // TODO(v4-channels P1-1): a Facet can be owned globally; filter a global Facet by its owner, not by ctx.storeId.
         return this.listQueryBuilder
             .build(Facet, options, {
                 relations: relations ?? ['values', 'values.facet', 'channels'],
                 ctx,
-                channelId: ctx.channelId,
+                channelId: ctx.storeId,
             })
             .getManyAndCount()
             .then(([facets, totalItems]) => {
@@ -85,8 +86,9 @@ export class FacetService {
         facetId: ID,
         relations?: RelationPaths<Facet>,
     ): Promise<Translated<Facet> | undefined> {
+        // TODO(v4-channels P1-1): a Facet can be owned globally; filter a global Facet by its owner, not by ctx.storeId.
         return this.connection
-            .findOneInChannel(ctx, Facet, facetId, ctx.channelId, {
+            .findOneInChannel(ctx, Facet, facetId, ctx.storeId, {
                 relations: relations ?? ['values', 'values.facet', 'channels'],
             })
             .then(
@@ -105,6 +107,7 @@ export class FacetService {
         const repository = this.connection.getRepository(ctx, Facet);
         const languageCodes: [LanguageCode, ...LanguageCode[]] = [
             lang,
+            // TODO(v4-channels P5-6): translation fallback that also runs globally; global: config default, else ctx.store.defaultLanguageCode.
             ctx.channel.defaultLanguageCode,
             this.configService.defaultLanguageCode,
         ];
@@ -163,7 +166,8 @@ export class FacetService {
 
     async update(ctx: RequestContext, input: UpdateFacetInput): Promise<Translated<Facet>> {
         // Ensure the entity belongs to the active channel before updating.
-        await this.connection.getEntityOrThrow(ctx, Facet, input.id, { channelId: ctx.channelId });
+        // TODO(v4-channels P1-1): a Facet can be owned globally; filter a global Facet by its owner, not by ctx.storeId.
+        await this.connection.getEntityOrThrow(ctx, Facet, input.id, { channelId: ctx.storeId });
         const facet = await this.translatableSaver.update({
             ctx,
             input,
@@ -181,9 +185,10 @@ export class FacetService {
     }
 
     async delete(ctx: RequestContext, id: ID, force: boolean = false): Promise<DeletionResponse> {
+        // TODO(v4-channels P1-1): a Facet can be owned globally; filter a global Facet by its owner, not by ctx.storeId.
         const facet = await this.connection.getEntityOrThrow(ctx, Facet, id, {
             relations: ['values'],
-            channelId: ctx.channelId,
+            channelId: ctx.storeId,
         });
         let productCount = 0;
         let variantCount = 0;
@@ -267,11 +272,12 @@ export class FacetService {
             throw new ForbiddenError();
         }
         // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
+        // TODO(v4-channels P1-1): a Facet can be owned globally; filter a global Facet by its owner, not by ctx.storeId.
         const facetsToAssign = await this.connection.findByIdsInChannel(
             ctx,
             Facet,
             input.facetIds,
-            ctx.channelId,
+            ctx.storeId,
             { relations: { values: true } },
         );
         const valuesToAssign = facetsToAssign.reduce(
@@ -287,12 +293,13 @@ export class FacetService {
                 this.channelService.assignToChannels(ctx, FacetValue, value.id, [input.channelId]),
             ),
         ]);
+        // TODO(v4-channels P1-1): a Facet can be owned globally; filter a global Facet by its owner, not by ctx.storeId.
         return this.connection
             .findByIdsInChannel(
                 ctx,
                 Facet,
                 facetsToAssign.map(f => f.id),
-                ctx.channelId,
+                ctx.storeId,
                 {},
             )
             .then(facets => facets.map(facet => translateDeep(facet, ctx.languageCode)));
@@ -318,11 +325,12 @@ export class FacetService {
             throw new UserInputError('error.items-cannot-be-removed-from-default-channel');
         }
         // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
+        // TODO(v4-channels P1-1): a Facet can be owned globally; filter a global Facet by its owner, not by ctx.storeId.
         const facetsToRemove = await this.connection.findByIdsInChannel(
             ctx,
             Facet,
             input.facetIds,
-            ctx.channelId,
+            ctx.storeId,
             { relations: { values: true } },
         );
 

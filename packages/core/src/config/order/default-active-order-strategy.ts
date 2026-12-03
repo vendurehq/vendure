@@ -45,7 +45,8 @@ export class DefaultActiveOrderStrategy implements ActiveOrderStrategy {
                   .createQueryBuilder('order')
                   .leftJoin('order.channels', 'channel')
                   .where('order.id = :orderId', { orderId: ctx.session.activeOrderId })
-                  .andWhere('channel.id = :channelId', { channelId: ctx.channelId })
+                  // TODO(v4-channels P6-6): the 'channel' alias joins Order channels; compares a Store id with Channel rows, valid only while Store id = Channel id.
+                  .andWhere('channel.id = :storeId', { storeId: ctx.storeId })
                   .getOne()
             : undefined;
         if (order && order.active === false) {

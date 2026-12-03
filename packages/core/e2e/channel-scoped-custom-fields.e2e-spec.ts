@@ -963,6 +963,11 @@ describe('Channel-scoped custom fields (#490)', () => {
         expect(await notInB!.getChannelCustomFields(ctxB)).toBeUndefined();
 
         const getAssignments = vi.spyOn(server.app.get(ChannelAssignmentService), 'getAssignments');
+        // The spy is on a singleton, which background work also calls: e.g. the
+        // apply-collection-filters job started by the createProduct calls of earlier tests loads
+        // Collections with its own RequestContext. So only the Product reads made with ctxB count.
+        const productReadsInB = () =>
+            getAssignments.mock.calls.filter(([ctx, entityType]) => ctx === ctxB && entityType === Product);
         try {
             // Loaded with a RequestContext, the rows of that channel are joined, so no query
             const products = await productService.findByIds(ctxB, [1, 2]);
@@ -972,7 +977,7 @@ describe('Channel-scoped custom fields (#490)', () => {
                 products.map((p, i) => [p.id, (values[i] as any)?.channelNote]),
             );
             expect(notesById).toEqual({ 1: 'B note', 2: 'B note 2' });
-            expect(getAssignments).toHaveBeenCalledTimes(0);
+            expect(productReadsInB()).toHaveLength(0);
 
             // Otherwise, reads made in the same tick share one query
             const raw = await server.app
@@ -981,7 +986,7 @@ describe('Channel-scoped custom fields (#490)', () => {
                 .findBy({ id: In([1, 2]) });
             const rawValues = await Promise.all(raw.map(p => p.getChannelCustomFields(ctxB)));
             expect(rawValues.map((v: any) => v?.channelNote).sort()).toEqual(['B note', 'B note 2']);
-            expect(getAssignments).toHaveBeenCalledTimes(1);
+            expect(productReadsInB()).toHaveLength(1);
         } finally {
             getAssignments.mockRestore();
         }
@@ -1038,30 +1043,40 @@ describe('Channel-scoped custom fields (#490)', () => {
             apiType: 'admin',
             channelOrToken: CHANNEL_B_TOKEN,
         });
-        const repo = server.app.get(TransactionalConnection).getRepository(ctxB, Product);
+        const connection = server.app.get(TransactionalConnection);
+        const repo = connection.getRepository(ctxB, Product);
         const product: any = await repo.findOne({ where: { id: 1 } });
         product.customFields.channelNote = 'saved in B';
         // A single relation, by its id
         product.customFields.channelFeaturedAssetId = 2;
-        await repo.save(product);
-
-        const inB = await product.getChannelCustomFields(ctxB);
-        expect(inB).toEqual(
-            expect.objectContaining({ channelNote: 'saved in B', channelFeaturedAssetId: 2 }),
-        );
-        const inDefault = await product.getChannelCustomFields(ctxDefault);
-        expect(inDefault).toEqual(
-            expect.objectContaining({ channelNote: 'default note', channelFeaturedAssetId: 1 }),
-        );
-
-        // Saving it again without changes does not write the assignment row
-        const service = server.app.get(ChannelAssignmentService);
-        const getMetadata = vi.spyOn(service, 'getMetadataOrThrow');
+        // The values are written with the repository of the assignment entity, taken with ctxB. The
+        // spy is on a singleton which background work also calls (e.g. the apply-collection-filters
+        // job started by the createProduct calls of earlier tests), so only those calls count.
+        const { target: assignmentEntity } = server.app
+            .get(ChannelAssignmentService)
+            .getMetadataOrThrow(Product);
+        const getRepository = vi.spyOn(connection, 'getRepository');
+        const assignmentRepositoriesInB = () =>
+            getRepository.mock.calls.filter(([ctx, target]) => ctx === ctxB && target === assignmentEntity);
         try {
             await repo.save(product);
-            expect(getMetadata).not.toHaveBeenCalled();
+            expect(assignmentRepositoriesInB().length).toBeGreaterThan(0);
+
+            const inB = await product.getChannelCustomFields(ctxB);
+            expect(inB).toEqual(
+                expect.objectContaining({ channelNote: 'saved in B', channelFeaturedAssetId: 2 }),
+            );
+            const inDefault = await product.getChannelCustomFields(ctxDefault);
+            expect(inDefault).toEqual(
+                expect.objectContaining({ channelNote: 'default note', channelFeaturedAssetId: 1 }),
+            );
+
+            // Saving it again without changes does not write the assignment row
+            getRepository.mockClear();
+            await repo.save(product);
+            expect(assignmentRepositoriesInB()).toHaveLength(0);
         } finally {
-            getMetadata.mockRestore();
+            getRepository.mockRestore();
         }
 
         // Restore the values of channel B for the other tests

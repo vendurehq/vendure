@@ -16,10 +16,14 @@ import { CustomerChannelAssignmentService } from './customer-channel-assignment.
 
 const USER_ID = 'T_10';
 const CHANNEL_ID = 'T_2';
+const DEFAULT_CHANNEL_ID = 'T_1';
 const NON_DEFAULT_CODE = 'gated-channel';
 
 function createCtx(channelCode: string, hasUser = true): RequestContext {
-    const channel = new Channel({ code: channelCode, id: CHANNEL_ID });
+    const channel = new Channel({
+        code: channelCode,
+        id: channelCode === DEFAULT_CHANNEL_CODE ? DEFAULT_CHANNEL_ID : CHANNEL_ID,
+    });
     return new RequestContext({
         apiType: 'shop',
         channel,
@@ -48,7 +52,13 @@ describe('CustomerChannelAssignmentService', () => {
                 CustomerChannelAssignmentService,
                 { provide: ConfigService, useClass: MockConfigService },
                 { provide: CustomerService, useValue: { findOneByUserId } },
-                { provide: ChannelService, useValue: { assignToChannels } },
+                {
+                    provide: ChannelService,
+                    useValue: {
+                        assignToChannels,
+                        getDefaultChannel: () => Promise.resolve({ id: DEFAULT_CHANNEL_ID }),
+                    },
+                },
                 { provide: IdentityScopeService, useValue: { isCustomerInChannelScope: () => true } },
             ],
         }).compile();
@@ -120,7 +130,7 @@ describe('CustomerChannelAssignmentService', () => {
             await service.tryAssignToActiveChannel(createCtx(DEFAULT_CHANNEL_CODE));
 
             expect(assignToChannels).toHaveBeenCalledWith(expect.anything(), Customer, customer.id, [
-                CHANNEL_ID,
+                DEFAULT_CHANNEL_ID,
             ]);
             expect(canAssignCustomerToChannel).not.toHaveBeenCalled();
         });

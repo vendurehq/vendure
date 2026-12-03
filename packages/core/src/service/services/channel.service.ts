@@ -15,7 +15,7 @@ import { unique } from '@vendure/common/lib/unique';
 import { EntityManager, FindOptionsWhere, Repository } from 'typeorm';
 
 import { RelationPaths } from '../../api';
-import { RequestContext } from '../../api/common/request-context';
+import { RequestContext, RequestContextScope } from '../../api/common/request-context';
 import { TRANSACTION_MANAGER_KEY } from '../../common/constants';
 import { ErrorResultUnion, isGraphQlErrorResult } from '../../common/error/error-result';
 import {
@@ -30,16 +30,20 @@ import { Instrument } from '../../common/instrument-decorator';
 import { ChannelAware, ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
+import { findTablesOwnedBy } from '../../connection/owner-metadata';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { VendureEntity } from '../../entity/base/base.entity';
 import { Channel } from '../../entity/channel/channel.entity';
 import { Customer } from '../../entity/customer/customer.entity';
+import { Market } from '../../entity/market/market.entity';
 import { Order } from '../../entity/order/order.entity';
 import { ProductVariantPrice } from '../../entity/product-variant/product-variant-price.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { Country } from '../../entity/region/country.entity';
+import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { Seller } from '../../entity/seller/seller.entity';
 import { Session } from '../../entity/session/session.entity';
+import { Store } from '../../entity/store/store.entity';
 import { Zone } from '../../entity/zone/zone.entity';
 import { EventBus } from '../../event-bus';
 import { ChangeChannelEvent } from '../../event-bus/events/change-channel-event';
@@ -53,6 +57,13 @@ import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { IdentityScopeService } from '../helpers/identity-scope/identity-scope.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
+import {
+    deleteStoreMirror,
+    findStoreMirrorDrift,
+    isWriteConflict,
+    storeMirrorInputFields,
+    writeStoreMirror,
+} from '../helpers/store-mirror/store-mirror';
 import { isChannelAwareMetadata } from '../helpers/utils/is-channel-aware-metadata';
 import { patchEntity } from '../helpers/utils/patch-entity';
 
@@ -85,6 +96,8 @@ export class ChannelService {
     private defaultChannelCache = new Map<string, CacheEntry<Channel | undefined>>();
     private tokenCache = new Map<string, CacheEntry<Channel | undefined>>();
     private missCache = new Map<string, CacheEntry<Channel | undefined>>();
+    private storeMirrorCache = new Map<string, CacheEntry<RequestContextScope>>();
+    private storeCountCache = new Map<string, CacheEntry<number>>();
     /**
      * Transactions which have created, updated or deleted a Channel. They skip the cache entirely
      * until they end, because other requests may refill it from the committed data in the meantime.
@@ -106,6 +119,7 @@ export class ChannelService {
         // The caches are also cleared synchronously in create, update and delete, but that happens
         // before the transaction commits. Events are published after the commit, so clearing again
         // here drops anything another request cached from the old data in the meantime.
+        // TODO(v4-channels P0-1): ChannelEvent is replaced by StoreEvent, MarketEvent, SalesChannelEvent and CustomerPoolEvent; clear the cache on each.
         this.eventBus.ofType(ChannelEvent).subscribe(() => this.clearCache());
     }
 
@@ -131,6 +145,7 @@ export class ChannelService {
         const defaultChannel = await this.getDefaultChannel(ctx);
         const channelIds = unique([ctx.channelId, defaultChannel.id]);
         entity.channels = channelIds.map(id => ({ id })) as any;
+        // TODO(v4-channels P1-6): ChangeChannelEvent is replaced by StoreAssignmentEvent for StoreAware entities.
         await this.eventBus.publish(new ChangeChannelEvent(ctx, entity, [ctx.channelId], 'assigned'));
         return entity;
     }
@@ -271,6 +286,7 @@ export class ChannelService {
         }
 
         await this.eventBus.publish(
+            // TODO(v4-channels P1-6): ChangeChannelEvent is replaced by StoreAssignmentEvent for StoreAware entities.
             new ChangeChannelEvent(ctx, entity, newChannelIds, 'assigned', entityType),
         );
         return entity;
@@ -280,6 +296,7 @@ export class ChannelService {
         if (!assignedChannelIds.length) {
             return;
         }
+        // TODO(v4-channels P1-6): the assignment source Channel becomes the source Store of a StoreAware entity; compare with and return ctx.storeId.
         if (assignedChannelIds.some(id => idsAreEqual(id, ctx.channelId))) {
             return ctx.channelId;
         }
@@ -326,6 +343,7 @@ export class ChannelService {
             .of(entity.id)
             .remove(existingChannelIds);
         await this.eventBus.publish(
+            // TODO(v4-channels P1-6): ChangeChannelEvent is replaced by StoreAssignmentEvent for StoreAware entities.
             new ChangeChannelEvent(ctx, entity, existingChannelIds, 'removed', entityType),
         );
         return entity;
@@ -381,6 +399,84 @@ export class ChannelService {
             throw new InternalServerError('error.default-channel-not-found');
         }
         return defaultChannel;
+    }
+
+    /**
+     * @description
+     * Returns the Store, Market and SalesChannel which mirror the given Channel, with the Store's
+     * pool and the Market's zones. They are cached per process like the Channels themselves, so
+     * a request for a cached Channel does not query the database for its mirror either. A
+     * missing mirror row is left out of the result, and a result with a missing row is not cached.
+     *
+     * Part of the v4 Channel redesign: while Channel still exists, this is how a
+     * {@link RequestContext} gets its Store, Market and SalesChannel.
+     *
+     * @internal
+     */
+    async getStoreMirror(ctx: RequestContext | undefined, channelId: ID): Promise<RequestContextScope> {
+        return this.cached(
+            ctx,
+            this.storeMirrorCache,
+            String(channelId),
+            async repository => {
+                const { manager } = repository;
+                // One after the other: the manager may hold a single connection
+                const store = await manager
+                    .getRepository(Store)
+                    .findOne({ where: { id: channelId }, relations: { pool: true } });
+                const market = await manager.getRepository(Market).findOne({
+                    where: { id: channelId },
+                    relations: { defaultTaxZone: true, defaultShippingZone: true },
+                });
+                const salesChannel = await manager
+                    .getRepository(SalesChannel)
+                    .findOne({ where: { id: channelId } });
+                return {
+                    store: store ?? undefined,
+                    market: market ?? undefined,
+                    salesChannel: salesChannel ?? undefined,
+                };
+            },
+            {
+                maxSize: TOKEN_CACHE_SIZE,
+                // An incomplete mirror is never cached: its rows may be written by a transaction
+                // which has not committed yet, and a cached miss would hide them until the TTL
+                // runs out.
+                isCacheable: scope => !!(scope.store && scope.market && scope.salesChannel),
+            },
+        );
+    }
+
+    /**
+     * @description
+     * Returns the number of Stores. It is read for every context which names no Store (the
+     * single-Store rule, see {@link RequestContextService}), so it is cached per process like the
+     * Channel count. The cache is cleared whenever a Store is created or deleted, which while
+     * Channel still exists happens only when a Channel is created or deleted, and after the startup
+     * check, which runs after the migrations and may repair the mirror. Another process (a worker,
+     * or another server instance) sees a new count when its own cache expires, after
+     * `entityOptions.channelCacheTtl`.
+     *
+     * Part of the v4 Channel redesign.
+     *
+     * @internal
+     */
+    async getStoreCount(ctx?: RequestContext): Promise<number> {
+        return this.cached(ctx, this.storeCountCache, 'count', repository =>
+            repository.manager.getRepository(Store).count(),
+        );
+    }
+
+    /**
+     * Clears the cached Channels, Store mirrors and Store count, after Stores were written outside
+     * this service, as the startup check does when it repairs the mirror.
+     *
+     * Part of the v4 Channel redesign.
+     *
+     * @internal
+     */
+    clearStoreCaches() {
+        this.clearCache();
     }
 
     findAll(
@@ -456,9 +552,11 @@ export class ChannelService {
             await this.connection.getRepository(ctx, Channel).save(newChannel);
         }
         await this.customFieldRelationService.updateRelations(ctx, Channel, input, newChannel);
+        await writeStoreMirror(this.connection.getRepository(ctx, Channel).manager, [newChannel.id]);
         // No SuperAdmin assignment rows are written for the new Channel: SuperAdmin access is
         // resolved at check time from the single default-channel row (see RoleAssignment).
         this.clearCache(ctx);
+        // TODO(v4-channels P0-1): ChannelEvent is replaced by StoreEvent, MarketEvent, SalesChannelEvent and CustomerPoolEvent.
         await this.eventBus.publish(new ChannelEvent(ctx, newChannel, 'created', input));
         return newChannel;
     }
@@ -537,7 +635,11 @@ export class ChannelService {
         }
         await this.connection.getRepository(ctx, Channel).save(updatedChannel, { reload: false });
         await this.customFieldRelationService.updateRelations(ctx, Channel, input, updatedChannel);
+        if (storeMirrorInputFields.some(field => input[field] !== undefined)) {
+            await writeStoreMirror(this.connection.getRepository(ctx, Channel).manager, [updatedChannel.id]);
+        }
         this.clearCache(ctx);
+        // TODO(v4-channels P0-1): ChannelEvent is replaced by StoreEvent, MarketEvent, SalesChannelEvent and CustomerPoolEvent.
         await this.eventBus.publish(new ChannelEvent(ctx, channel, 'updated', input));
         const changedStockSettings: ChannelStockSetting[] = [];
         if (updatedChannel.trackInventory !== originalTrackInventory) {
@@ -548,11 +650,13 @@ export class ChannelService {
         }
         if (changedStockSettings.length) {
             await this.eventBus.publish(
+                // TODO(v4-channels P3-6): ChannelStockSettingsEvent is renamed StoreStockSettingsEvent.
                 new ChannelStockSettingsEvent(ctx, updatedChannel, changedStockSettings),
             );
         }
         if ((updatedChannel.taxCountryCode ?? null) !== originalTaxCountryCode) {
             await this.eventBus.publish(
+                // TODO(v4-channels P3-1): ChannelTaxCountryEvent is replaced by MarketTaxSettingsEvent (tax country, pricesIncludeTax, default tax zone).
                 new ChannelTaxCountryEvent(ctx, updatedChannel, originalTaxCountryCode),
             );
         }
@@ -616,15 +720,33 @@ export class ChannelService {
                 message: ctx.translate('error.cannot-delete-default-channel'),
             };
 
+        // The Channel's Store has the Channel's id. The owner foreign keys use NO ACTION, so a Store
+        // which still owns entities cannot be deleted.
+        const ownedTables = await findTablesOwnedBy(this.connection.getRepository(ctx, Channel).manager, {
+            kind: 'store',
+            storeId: id,
+        });
+        if (ownedTables.length) {
+            return {
+                result: DeletionResult.NOT_DELETED,
+                message: ctx.translate('error.cannot-delete-owner-of-entities', {
+                    ownerType: 'Channel',
+                    tables: ownedTables.join(', '),
+                }),
+            };
+        }
+
         const deletedChannel = new Channel(channel);
         await this.connection.getRepository(ctx, Session).delete({ activeChannelId: id });
         await this.roleAssignmentService.removeAllAssignmentsOnChannel(ctx, id);
         await this.roleService.deleteRolesOwnedByChannel(ctx, id);
+        await deleteStoreMirror(this.connection.getRepository(ctx, Channel).manager, id);
         await this.connection.getRepository(ctx, Channel).delete(id);
         await this.connection.getRepository(ctx, ProductVariantPrice).delete({
             channelId: id,
         });
         this.clearCache(ctx);
+        // TODO(v4-channels P0-1): ChannelEvent is replaced by StoreEvent, MarketEvent, SalesChannelEvent and CustomerPoolEvent.
         await this.eventBus.publish(new ChannelEvent(ctx, deletedChannel, 'deleted', id));
 
         return {
@@ -765,9 +887,14 @@ export class ChannelService {
         cache: Map<string, CacheEntry<T>>,
         key: string,
         load: (repository: Repository<Channel>) => Promise<T>,
-        options: { maxSize?: number; missCache?: Map<string, CacheEntry<T>> } = {},
+        options: {
+            maxSize?: number;
+            missCache?: Map<string, CacheEntry<T>>;
+            /** A loaded value for which this returns false is not kept in the cache. */
+            isCacheable?: (value: T) => boolean;
+        } = {},
     ): Promise<T> {
-        const { maxSize = Infinity, missCache } = options;
+        const { maxSize = Infinity, missCache, isCacheable } = options;
         const now = Date.now();
         const transactionManager: EntityManager | undefined = ctx && (ctx as any)[TRANSACTION_MANAGER_KEY];
         if (transactionManager) {
@@ -784,7 +911,7 @@ export class ChannelService {
             if (!cachedMiss || now >= cachedMiss.expires) {
                 // Fill the shared cache in the background, so that callers which only ever run
                 // inside a transaction do not query the database on every call
-                void this.fill(cache, key, load, now, maxSize, missCache);
+                void this.fill(cache, key, load, now, maxSize, missCache, isCacheable);
             }
             return load(transactionManager.getRepository(Channel));
         }
@@ -792,7 +919,7 @@ export class ChannelService {
         if (hit && now < hit.expires) {
             return hit.value;
         }
-        return this.fill(cache, key, load, now, maxSize, missCache);
+        return this.fill(cache, key, load, now, maxSize, missCache, isCacheable);
     }
 
     private fill<T>(
@@ -802,6 +929,7 @@ export class ChannelService {
         now: number,
         maxSize: number,
         missCache?: Map<string, CacheEntry<T>>,
+        isCacheable?: (value: T) => boolean,
     ): Promise<T> {
         cache.delete(key);
         missCache?.delete(key);
@@ -813,6 +941,11 @@ export class ChannelService {
         entry.value.then(
             result => {
                 entry.resolved = true;
+                // Only this load's own entry is dropped, never one a later load has stored
+                if (isCacheable && !isCacheable(result) && cache.get(key) === entry) {
+                    cache.delete(key);
+                    return;
+                }
                 if (missCache && result == null && cache.get(key) === entry) {
                     cache.delete(key);
                     this.setBounded(missCache, key, entry, MISS_CACHE_SIZE);
@@ -853,22 +986,55 @@ export class ChannelService {
         this.defaultChannelCache.clear();
         this.tokenCache.clear();
         this.missCache.clear();
+        this.storeMirrorCache.clear();
+        this.storeCountCache.clear();
     }
 
     /**
      * There must always be a default Channel. If none yet exists, this method creates one.
      * Also ensures the default Channel token matches the defaultChannelToken config setting.
      */
+    /**
+     * Creates the default Channel, or sets its token, with its Seller and its Store, Market and
+     * SalesChannel, in one transaction. The server and the worker may start together on a new
+     * database: neither one's startup check then sees a Channel without its rows, and the one
+     * which loses the race gets a write conflict. It carries on if the other has written the
+     * default Channel and its rows, and otherwise writes again: the winner may have been a
+     * startup check which wrote the rows of other Channels.
+     */
     private async ensureDefaultChannelExists() {
+        const attempts = 3;
+        for (let attempt = 1; ; attempt++) {
+            try {
+                await this.connection.rawConnection.transaction(manager => this.writeDefaultChannel(manager));
+                // The Store count may have been read before the default Store existed
+                this.clearCache();
+                return;
+            } catch (e) {
+                if (!isWriteConflict(e) || attempt === attempts) {
+                    throw e;
+                }
+                if (await this.defaultChannelIsMirrored()) {
+                    this.clearCache();
+                    return;
+                }
+            }
+        }
+    }
+
+    private async writeDefaultChannel(manager: EntityManager) {
         const { defaultChannelToken } = this.configService;
-        let defaultChannel = await this.connection.rawConnection.getRepository(Channel).findOne({
+        const repository = manager.getRepository(Channel);
+        let defaultChannel = await repository.findOne({
             where: {
                 code: DEFAULT_CHANNEL_CODE,
             },
             relations: { seller: true },
         });
 
+        let writeMirror = false;
         if (!defaultChannel) {
+            writeMirror = true;
             defaultChannel = new Channel({
                 code: DEFAULT_CHANNEL_CODE,
                 defaultLanguageCode: this.configService.defaultLanguageCode,
@@ -879,21 +1045,42 @@ export class ChannelService {
                 token: defaultChannelToken,
             });
         } else if (defaultChannelToken && defaultChannel.token !== defaultChannelToken) {
+            writeMirror = true;
             defaultChannel.token = defaultChannelToken;
-            await this.connection.rawConnection
-                .getRepository(Channel)
-                .save(defaultChannel, { reload: false });
+            await repository.save(defaultChannel, { reload: false });
         }
         if (!defaultChannel.seller) {
-            const seller = await this.connection.rawConnection.getRepository(Seller).find();
+            const seller = await manager.getRepository(Seller).find();
             if (seller.length === 0) {
                 throw new InternalServerError('No Sellers were found. Could not initialize default Channel.');
             }
             defaultChannel.seller = seller[0];
-            await this.connection.rawConnection
-                .getRepository(Channel)
-                .save(defaultChannel, { reload: false });
+            await repository.save(defaultChannel, { reload: false });
         }
+        if (writeMirror) {
+            // Other Channels of an existing database are mirrored by the migration helper, which
+            // the startup check in the InitializerService asks for.
+            // save() with reload: false does not set the id of a new Channel, so it is read back.
+            const { id } = await repository.findOneOrFail({
+                where: { code: DEFAULT_CHANNEL_CODE },
+                select: { id: true },
+            });
+            await writeStoreMirror(manager, [id]);
+        }
+    }
+
+    /** Whether the default Channel exists, with its token and its Store, Market and SalesChannel. */
+    private async defaultChannelIsMirrored(): Promise<boolean> {
+        const manager = this.connection.rawConnection.manager;
+        const defaultChannel = await manager
+            .getRepository(Channel)
+            .findOne({ where: { code: DEFAULT_CHANNEL_CODE }, select: { id: true, token: true } });
+        const { defaultChannelToken } = this.configService;
+        if (!defaultChannel || (defaultChannelToken && defaultChannel.token !== defaultChannelToken)) {
+            return false;
+        }
+        const drift = await findStoreMirrorDrift(manager);
+        return !drift.some(d => d.kind !== 'orphaned' && idsAreEqual(d.id, defaultChannel.id));
     }
 
     private async validateDefaultLanguageCode(

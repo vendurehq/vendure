@@ -114,6 +114,7 @@ export class CustomerService {
         return this.listQueryBuilder
             .build(Customer, options, {
                 relations,
+                // TODO(v4-channels P5-1): Customer membership is by CustomerPool; list customers in ctx.pool, not the Channel.
                 channelId: ctx.channelId,
                 where: { deletedAt: IsNull() },
                 ctx,
@@ -128,6 +129,7 @@ export class CustomerService {
         id: ID,
         relations: RelationPaths<Customer> = [],
     ): Promise<Customer | undefined> {
+        // TODO(v4-channels P5-1): Customer membership is by CustomerPool; find the customer in ctx.pool, not the Channel.
         return this.connection
             .findOneInChannel(ctx, Customer, id, ctx.channelId, {
                 relations,
@@ -156,10 +158,12 @@ export class CustomerService {
             .where('user.id = :userId', { userId })
             .andWhere('customer.deletedAt is null');
         if (filterOnChannel) {
+            // TODO(v4-channels P5-1): Customer membership is by CustomerPool; a context without a Channel becomes a context without a pool (ctx.pool).
             if (ctx.channelId == null) {
                 // e.g. `RequestContext.empty()`: no Customer is a member of a Channel with no id.
                 return undefined;
             }
+            // TODO(v4-channels P5-1): Customer membership is by CustomerPool; filter by ctx.pool, not the Channel.
             query = query.andWhere('channel.id = :channelId', { channelId: ctx.channelId });
             // Membership alone is not enough: every Customer is also joined to the default Channel
             // for Admin API visibility. A Customer only acts on a Channel in its own identity scope.
@@ -199,6 +203,7 @@ export class CustomerService {
             ctx,
             Customer,
             customerId,
+            // TODO(v4-channels P5-1): customer groups are scoped by CustomerPool; filter by ctx.pool, not the Channel.
             ctx?.channelId,
             {
                 relations: ['groups'],
@@ -236,6 +241,7 @@ export class CustomerService {
         const identityScope = await this.identityScopeService.getActiveScope(ctx);
         const customer = new Customer({ ...input, identityScope });
 
+        // TODO(v4-channels P5-1): Customer membership is by CustomerPool; the email uniqueness check runs in ctx.pool.
         const existingCustomerInChannel = await this.connection
             .getRepository(ctx, Customer)
             .createQueryBuilder('customer')
@@ -329,6 +335,7 @@ export class CustomerService {
             Object.hasOwnProperty.call(i, 'emailAddress');
 
         const customer = await this.connection.getEntityOrThrow(ctx, Customer, input.id, {
+            // TODO(v4-channels P5-1): Customer membership is by CustomerPool; find the customer in ctx.pool, not the Channel.
             channelId: ctx.channelId,
         });
 
@@ -337,6 +344,7 @@ export class CustomerService {
             // A Customer may have been saved with capital letters, so the stored email address is
             // normalized too. A difference only in case is not a new email address. See #5559
             if (input.emailAddress !== normalizeEmailAddress(customer.emailAddress)) {
+                // TODO(v4-channels P5-1): Customer membership is by CustomerPool; the email uniqueness check runs in ctx.pool.
                 const existingCustomerInChannel = await this.connection
                     .getRepository(ctx, Customer)
                     .createQueryBuilder('customer')
@@ -605,6 +613,7 @@ export class CustomerService {
         if (!customer) {
             throw new InternalServerError('error.cannot-locate-customer-for-user');
         }
+        // TODO(v4-channels P5-2): assigning a verified Customer to the Channel becomes a CustomerStore link to ctx.storeId inside ctx.pool.
         if (ctx.channelId) {
             await this.channelService.assignToChannels(ctx, Customer, customer.id, [ctx.channelId]);
         }
@@ -630,6 +639,7 @@ export class CustomerService {
         password?: string,
     ): Promise<ErrorResultUnion<VerifyCustomerAccountAdminResult, Customer>> {
         const customer = await this.connection.getEntityOrThrow(ctx, Customer, customerId, {
+            // TODO(v4-channels P5-1): Customer membership is by CustomerPool; find the customer in ctx.pool, not the Channel.
             channelId: ctx.channelId,
             relations: ['user'],
         });
@@ -677,6 +687,7 @@ export class CustomerService {
         if (!customer) {
             return true;
         }
+        // TODO(v4-channels P5-1): isCustomerInChannelScope(customer, channel) becomes a CustomerPool check against ctx.pool.
         return this.identityScopeService.isCustomerInChannelScope(customer, ctx.channel);
     }
 
@@ -769,6 +780,7 @@ export class CustomerService {
      */
     async requestCustomerPasswordReset(ctx: RequestContext, customerId: ID): Promise<void> {
         const customer = await this.connection.getEntityOrThrow(ctx, Customer, customerId, {
+            // TODO(v4-channels P5-1): Customer membership is by CustomerPool; find the customer in ctx.pool, not the Channel.
             channelId: ctx.channelId,
             relations: ['user'],
         });
@@ -957,10 +969,13 @@ export class CustomerService {
      * too, so that saving it keeps the assignment.
      */
     private async assignExistingCustomerToChannel(ctx: RequestContext, customer: Customer) {
+        // TODO(v4-channels P5-1): Customer membership is by CustomerPool; check ctx.pool, then the CustomerStore link (P5-2).
         if (customer.channels.some(channel => idsAreEqual(channel.id, ctx.channelId))) {
             return;
         }
+        // TODO(v4-channels P5-2): assigning an existing Customer to the Channel becomes a CustomerStore link to ctx.storeId inside ctx.pool.
         await this.channelService.assignToChannels(ctx, Customer, customer.id, [ctx.channelId]);
+        // TODO(v4-channels P5-2): pushes the whole Channel onto customer.channels; this becomes a CustomerStore link to ctx.store.
         customer.channels.push(ctx.channel);
     }
 
@@ -972,6 +987,7 @@ export class CustomerService {
         const customer = await this.connection.getEntityOrThrow(ctx, Customer, customerId, {
             where: { deletedAt: IsNull() },
             relations: ['addresses'],
+            // TODO(v4-channels P5-1): Customer membership is by CustomerPool; find the customer in ctx.pool, not the Channel.
             channelId: ctx.channelId,
         });
 
@@ -1004,6 +1020,7 @@ export class CustomerService {
             ctx,
             Customer,
             address.customer.id,
+            // TODO(v4-channels P5-1): Customer membership is by CustomerPool; find the customer in ctx.pool, not the Channel.
             ctx.channelId,
         );
         if (!customer) {
@@ -1041,6 +1058,7 @@ export class CustomerService {
             ctx,
             Customer,
             address.customer.id,
+            // TODO(v4-channels P5-1): Customer membership is by CustomerPool; find the customer in ctx.pool, not the Channel.
             ctx.channelId,
         );
         if (!customer) {
@@ -1065,6 +1083,7 @@ export class CustomerService {
 
     async softDelete(ctx: RequestContext, customerId: ID): Promise<DeletionResponse> {
         const customer = await this.connection.getEntityOrThrow(ctx, Customer, customerId, {
+            // TODO(v4-channels P5-1): Customer membership is by CustomerPool; find the customer in ctx.pool, not the Channel.
             channelId: ctx.channelId,
         });
         await this.connection
@@ -1133,6 +1152,7 @@ export class CustomerService {
 
     async addNoteToCustomer(ctx: RequestContext, input: AddNoteToCustomerInput): Promise<Customer> {
         const customer = await this.connection.getEntityOrThrow(ctx, Customer, input.id, {
+            // TODO(v4-channels P5-1): Customer membership is by CustomerPool; find the customer in ctx.pool, not the Channel.
             channelId: ctx.channelId,
         });
         await this.historyService.createHistoryEntryForCustomer(

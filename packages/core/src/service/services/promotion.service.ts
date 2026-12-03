@@ -85,7 +85,7 @@ export class PromotionService {
         return this.listQueryBuilder
             .build(Promotion, options, {
                 where: { deletedAt: IsNull() },
-                channelId: ctx.channelId,
+                channelId: ctx.storeId,
                 relations,
                 ctx,
             })
@@ -105,7 +105,7 @@ export class PromotionService {
         relations: RelationPaths<Promotion> = [],
     ): Promise<Promotion | undefined> {
         return this.connection
-            .findOneInChannel(ctx, Promotion, adjustmentSourceId, ctx.channelId, {
+            .findOneInChannel(ctx, Promotion, adjustmentSourceId, ctx.storeId, {
                 where: { deletedAt: IsNull() },
                 relations,
             })
@@ -159,7 +159,7 @@ export class PromotionService {
         input: UpdatePromotionInput,
     ): Promise<ErrorResultUnion<UpdatePromotionResult, Promotion>> {
         const promotion = await this.connection.getEntityOrThrow(ctx, Promotion, input.id, {
-            channelId: ctx.channelId,
+            channelId: ctx.storeId,
         });
 
         const hasConditions = input.conditions
@@ -209,7 +209,7 @@ export class PromotionService {
 
     async softDeletePromotion(ctx: RequestContext, promotionId: ID): Promise<DeletionResponse> {
         const promotion = await this.connection.getEntityOrThrow(ctx, Promotion, promotionId, {
-            channelId: ctx.channelId,
+            channelId: ctx.storeId,
         });
         await this.connection
             .getRepository(ctx, Promotion)
@@ -235,7 +235,7 @@ export class PromotionService {
             ctx,
             Promotion,
             input.promotionIds,
-            ctx.channelId,
+            ctx.storeId,
             {},
         );
         for (const promotion of promotions) {
@@ -259,7 +259,7 @@ export class PromotionService {
             ctx,
             Promotion,
             input.promotionIds,
-            ctx.channelId,
+            ctx.storeId,
             {},
         );
         for (const promotion of promotions) {
@@ -289,11 +289,11 @@ export class PromotionService {
                 couponCode: Raw(alias => `LOWER(${alias}) = LOWER(:couponCode)`, { couponCode }),
                 enabled: true,
                 deletedAt: IsNull(),
-                channels: { id: ctx.channelId },
+                channels: { id: ctx.storeId },
             },
             relations: { channels: true },
         });
-        if (!promotion || !promotion.channels.find(c => idsAreEqual(c.id, ctx.channelId))) {
+        if (!promotion || !promotion.channels.find(c => idsAreEqual(c.id, ctx.storeId))) {
             return new CouponCodeInvalidError({ couponCode });
         }
         if (promotion.endsAt && +promotion.endsAt < +new Date()) {
@@ -325,7 +325,7 @@ export class PromotionService {
             .createQueryBuilder('promotion')
             .leftJoin('promotion.channels', 'channel')
             .leftJoinAndSelect('promotion.translations', 'translation')
-            .where('channel.id = :channelId', { channelId: ctx.channelId })
+            .where('channel.id = :channelId', { channelId: ctx.storeId })
             .andWhere('promotion.deletedAt IS NULL')
             .andWhere('promotion.enabled = :enabled', { enabled: true })
             .orderBy('promotion.priorityScore', 'ASC')

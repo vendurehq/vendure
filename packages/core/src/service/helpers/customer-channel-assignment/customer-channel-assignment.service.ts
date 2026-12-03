@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../../api/common/request-context';
+import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { Customer } from '../../../entity/customer/customer.entity';
 import { ChannelService } from '../../services/channel.service';
@@ -43,7 +43,9 @@ export class CustomerChannelAssignmentService {
         const { disableAuth, customerChannelAssignmentStrategy } = this.configService.authOptions;
 
         // The default Channel and disableAuth dev mode always assign and never consult the strategy.
-        const isGated = !disableAuth && ctx.channel.code !== DEFAULT_CHANNEL_CODE;
+        // TODO(v4-channels P5-1): every Customer is a member of the default Channel; this goes with its Customer rows when Customers move to pools
+        const defaultChannel = await this.channelService.getDefaultChannel(ctx);
+        const isGated = !disableAuth && !idsAreEqual(ctx.channelId, defaultChannel.id);
 
         if (isGated) {
             const member = await this.customerService.findOneByUserId(ctx, userId, true);
@@ -60,6 +62,7 @@ export class CustomerChannelAssignmentService {
         // A Customer never joins a Channel outside its identity scope, whatever the strategy
         // says. On such a Channel the session is a guest, and the same email address may belong
         // to a different Customer there. This applies to the default Channel too.
+        // TODO(v4-channels P5-1): isCustomerInChannelScope(customer, channel) becomes a CustomerPool check against ctx.pool.
         if (!(await this.identityScopeService.isCustomerInChannelScope(customer, ctx.channel))) {
             return;
         }
@@ -69,6 +72,7 @@ export class CustomerChannelAssignmentService {
             (await customerChannelAssignmentStrategy.canAssignCustomerToChannel(
                 ctx,
                 customer,
+                // TODO(v4-channels P5-2): assigning a Customer to the active Channel becomes a CustomerStore link to ctx.storeId inside ctx.pool.
                 ctx.channelId,
             ));
         if (canAssign) {
@@ -78,6 +82,7 @@ export class CustomerChannelAssignmentService {
 
     private async assignToActiveChannel(ctx: RequestContext, customerId: ID): Promise<void> {
         try {
+            // TODO(v4-channels P5-2): assigning a Customer to the active Channel becomes a CustomerStore link to ctx.storeId inside ctx.pool.
             await this.channelService.assignToChannels(ctx, Customer, customerId, [ctx.channelId]);
         } catch (e: any) {
             // Two requests for the same Customer can reach this at once and both try to add the same

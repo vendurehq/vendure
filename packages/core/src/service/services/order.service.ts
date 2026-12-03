@@ -40,7 +40,7 @@ import {
     UpdateOrderNoteInput,
 } from '@vendure/common/lib/generated-types';
 import { omit } from '@vendure/common/lib/omit';
-import { DEFAULT_CHANNEL_CODE, DEFAULT_REFUND_DESTINATION_CODE } from '@vendure/common/lib/shared-constants';
+import { DEFAULT_REFUND_DESTINATION_CODE } from '@vendure/common/lib/shared-constants';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { getGraphQlInputName, summate } from '@vendure/common/lib/shared-utils';
 import { EntityManager, In, IsNull, Not } from 'typeorm';
@@ -142,6 +142,7 @@ import { OrderStateMachine } from '../helpers/order-state-machine/order-state-ma
 import { PaymentState } from '../helpers/payment-state-machine/payment-state';
 import { RefundState } from '../helpers/refund-state-machine/refund-state';
 import { RefundStateMachine } from '../helpers/refund-state-machine/refund-state-machine';
+import { RequestContextService } from '../helpers/request-context/request-context.service';
 import {
     ShippingCalculator,
     toShippingMethodQuote,
@@ -149,7 +150,6 @@ import {
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { couponCodesMatch } from '../helpers/utils/coupon-codes-match';
 import { isForeignKeyViolationError } from '../helpers/utils/db-errors';
-import { getOrderChannelContext } from '../helpers/utils/order-channel-context';
 import {
     assertOrderIsInChannel,
     getOrdersFromLines,
@@ -238,6 +238,7 @@ export class OrderService implements OnApplicationBootstrap {
         private translator: TranslatorService,
         private stockLevelService: StockLevelService,
         private channelEnabledChecker: ChannelEnabledChecker,
+        private requestContextService: RequestContextService,
     ) {}
 
     /** @internal */
@@ -249,6 +250,7 @@ export class OrderService implements OnApplicationBootstrap {
         // stays resolvable on existing orders — see issue #716.)
         this.eventBus.registerBlockingEventHandler({
             id: 'order-service-remove-unassigned-shipping-method-from-active-orders',
+            // TODO(v4-channels P1-6): listens for ChangeChannelEvent, which is replaced by StoreAssignmentEvent.
             event: ChangeChannelEvent,
             handler: async event => {
                 if (event.entityType === ShippingMethod && event.type === 'removed') {
@@ -291,7 +293,7 @@ export class OrderService implements OnApplicationBootstrap {
                     'shippingLines',
                     'payments',
                 ],
-                channelId: ctx.channelId,
+                channelId: ctx.storeId,
                 customPropertyMap: {
                     customerLastName: 'customer.lastName',
                     transactionId: 'payments.transactionId',
@@ -358,7 +360,7 @@ export class OrderService implements OnApplicationBootstrap {
         })
             .leftJoin('order.channels', 'channel')
             .where('order.id = :orderId', { orderId })
-            .andWhere('channel.id = :channelId', { channelId: ctx.channelId });
+            .andWhere('channel.id = :channelId', { channelId: ctx.storeId });
 
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
         FindOptionsUtils.joinEagerRelations(qb, qb.alias, qb.expressionMap.mainAlias!.metadata);
@@ -438,7 +440,7 @@ export class OrderService implements OnApplicationBootstrap {
         return this.listQueryBuilder
             .build(Order, options, {
                 relations: relations ?? ['lines', 'customer', 'channels', 'shippingLines'],
-                channelId: ctx.channelId,
+                channelId: ctx.storeId,
                 ctx,
             })
             .andWhere('order.state != :draftState', { draftState: 'Draft' })
@@ -524,15 +526,21 @@ export class OrderService implements OnApplicationBootstrap {
      * @description
      * Returns any Order associated with the specified User's Customer account
      * that is still in the `active` state.
+     *
+     * An active Order belongs to a Store, so a context with no Store (a global context when there
+     * are several Stores) has no active Order, and this returns `undefined`.
      */
     async getActiveOrderForUser(ctx: RequestContext, userId: ID): Promise<Order | undefined> {
+        if (!ctx.store) {
+            return undefined;
+        }
         const customer = await this.customerService.findOneByUserId(ctx, userId);
         if (customer) {
             const activeOrder = await this.connection
                 .getRepository(ctx, Order)
                 .createQueryBuilder('order')
                 .innerJoinAndSelect('order.channels', 'channel', 'channel.id = :channelId', {
-                    channelId: ctx.channelId,
+                    channelId: ctx.storeId,
                 })
                 .leftJoinAndSelect('order.customer', 'customer')
                 .leftJoinAndSelect('order.shippingLines', 'shippingLines')
@@ -684,6 +692,7 @@ export class OrderService implements OnApplicationBootstrap {
             return order;
         }
 
+        // TODO(v4-channels P3-2): re-reads the Channel by its token for its currencies; check the currency against the order's Market instead.
         const channel = await this.channelService.getChannelFromToken(ctx.channel.token);
         if (!channel.availableCurrencyCodes.includes(currencyCode)) {
             throw new UserInputError('error.currency-not-available', { currencyCode });
@@ -691,6 +700,7 @@ export class OrderService implements OnApplicationBootstrap {
 
         const previousCurrencyCode = order.currencyCode;
 
+        // TODO(v4-channels P3-2): sets the private _currencyCode on a copy by hand; price the order in its own Market and currency instead.
         const newCurrencyCtx = ctx.copy();
         (newCurrencyCtx as any)._currencyCode = currencyCode;
 
@@ -787,7 +797,7 @@ export class OrderService implements OnApplicationBootstrap {
                     deletedAt: IsNull(),
                 },
                 loadEagerRelations: false,
-                channelId: ctx.channelId,
+                channelId: ctx.storeId,
             });
             // The variant and its Product must be available in the active Channel
             const [variantEnabled, productEnabled] = await Promise.all([
@@ -1129,6 +1139,7 @@ export class OrderService implements OnApplicationBootstrap {
             new Surcharge({
                 taxLines: [],
                 sku: '',
+                // TODO(v4-channels P3-2): the Surcharge keeps the Channel's pricesIncludeTax so the order never mixes Market and Channel.
                 listPriceIncludesTax: ctx.channel.pricesIncludeTax,
                 order,
                 ...surchargeInput,
@@ -1220,7 +1231,7 @@ export class OrderService implements OnApplicationBootstrap {
      */
     async getOrderPromotions(ctx: RequestContext, orderId: ID): Promise<Promotion[]> {
         const order = await this.connection.getEntityOrThrow(ctx, Order, orderId, {
-            channelId: ctx.channelId,
+            channelId: ctx.storeId,
             relations: ['promotions'],
         });
         return order.promotions.map(p => this.translator.translate(p, ctx)) || [];
@@ -1253,6 +1264,7 @@ export class OrderService implements OnApplicationBootstrap {
         // Since a changed ShippingAddress could alter the activeTaxZone,
         // we will remove any cached activeTaxZone, so it can be re-calculated
         // as needed.
+        // TODO(v4-channels P3-2): the tax Zone cache keys keep the Channel id; key them by the order's Market, as the ProductPriceApplicator key is.
         this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx.channelId, order.id), undefined);
         this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx.channelId, order.id), undefined);
         return this.applyPriceAdjustments(ctx, order, order.lines);
@@ -1277,6 +1289,7 @@ export class OrderService implements OnApplicationBootstrap {
         // Since a changed BillingAddress could alter the activeTaxZone,
         // we will remove any cached activeTaxZone, so it can be re-calculated
         // as needed.
+        // TODO(v4-channels P3-2): the tax Zone cache keys keep the Channel id; key them by the order's Market, as the ProductPriceApplicator key is.
         this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx.channelId, order.id), undefined);
         this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx.channelId, order.id), undefined);
         return this.applyPriceAdjustments(ctx, order, order.lines);
@@ -1301,6 +1314,7 @@ export class OrderService implements OnApplicationBootstrap {
         // Since a changed ShippingAddress could alter the activeTaxZone,
         // we will remove any cached activeTaxZone, so it can be re-calculated
         // as needed.
+        // TODO(v4-channels P3-2): the tax Zone cache keys keep the Channel id; key them by the order's Market, as the ProductPriceApplicator key is.
         this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx.channelId, order.id), undefined);
         this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx.channelId, order.id), undefined);
         return this.applyPriceAdjustments(ctx, order, order.lines);
@@ -1325,6 +1339,7 @@ export class OrderService implements OnApplicationBootstrap {
         // Since a changed BillingAddress could alter the activeTaxZone,
         // we will remove any cached activeTaxZone, so it can be re-calculated
         // as needed.
+        // TODO(v4-channels P3-2): the tax Zone cache keys keep the Channel id; key them by the order's Market, as the ProductPriceApplicator key is.
         this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx.channelId, order.id), undefined);
         this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx.channelId, order.id), undefined);
         return this.applyPriceAdjustments(ctx, order, order.lines);
@@ -1675,7 +1690,7 @@ export class OrderService implements OnApplicationBootstrap {
                     couponCode,
                     enabled: true,
                     deletedAt: IsNull(),
-                    channels: { id: ctx.channelId },
+                    channels: { id: ctx.storeId },
                 },
             });
             if (promotion) {
@@ -1955,12 +1970,7 @@ export class OrderService implements OnApplicationBootstrap {
             const lineInput = input.lines.find(l => idsAreEqual(l.orderLineId, line.id))!;
 
             // Judged in the Order's Channel, not the Channel of the Administrator fulfilling it.
-            const orderCtx = await getOrderChannelContext(
-                ctx,
-                this.connection,
-                this.channelService,
-                line.order.id,
-            );
+            const orderCtx = await this.requestContextService.forOrder(ctx, line.order.id);
             const fulfillableStockLevel = await this.productVariantService.getFulfillableStockLevel(
                 orderCtx,
                 line.productVariant,
@@ -1998,7 +2008,7 @@ export class OrderService implements OnApplicationBootstrap {
      */
     async getOrderSurcharges(ctx: RequestContext, orderId: ID): Promise<Surcharge[]> {
         const order = await this.connection.getEntityOrThrow(ctx, Order, orderId, {
-            channelId: ctx.channelId,
+            channelId: ctx.storeId,
             relations: ['surcharges'],
             relationLoadStrategy: 'query',
         });
@@ -2317,7 +2327,7 @@ export class OrderService implements OnApplicationBootstrap {
     ): Promise<Array<{ code: string; description: string; availableForPaymentIds: ID[] }>> {
         const order = await this.connection.getEntityOrThrow(ctx, Order, orderId, {
             relations: REFUND_ORDER_RELATIONS,
-            channelId: ctx.channelId,
+            channelId: ctx.storeId,
         });
         // Only Settled Payments are listed, since those are the only ones a refund target or a
         // refund destination is allowed to draw on.
@@ -2366,6 +2376,7 @@ export class OrderService implements OnApplicationBootstrap {
      * channel default language, then English, then whichever entry the strategy defined first.
      */
     private localizeDescription(ctx: RequestContext, description: LocalizedStringArray): string {
+        // TODO(v4-channels P5-6): localizes a description and also runs in a global context; use ctx.isGlobal ? DEFAULT_LANGUAGE_CODE : ctx.store.defaultLanguageCode.
         const preference = [ctx.languageCode, ctx.channel.defaultLanguageCode, DEFAULT_LANGUAGE_CODE];
         for (const languageCode of preference) {
             const match = description.find(x => x.languageCode === languageCode);
@@ -2688,6 +2699,7 @@ export class OrderService implements OnApplicationBootstrap {
             return order;
         }
         // The tax Zone can depend on the Customer, as for a B2B reverse charge
+        // TODO(v4-channels P3-2): the tax Zone cache keys keep the Channel id; key them by the order's Market, as the ProductPriceApplicator key is.
         this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx.channelId, order.id), undefined);
         this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx.channelId, order.id), undefined);
         return this.applyPriceAdjustments(ctx, fullOrder, fullOrder.lines);
@@ -2697,16 +2709,16 @@ export class OrderService implements OnApplicationBootstrap {
      * The context in which the saleable stock of an Order being edited is checked: the Order's
      * Channel. The check on the transition to ArrangingPayment uses the Order's Channel too.
      *
-     * Every Order is also assigned to the default Channel, so an Administrator working there can
-     * edit a draft Order of another Channel. In any other Channel, the Order being edited belongs
+     * Every Order is also assigned to the default Channel, so an Administrator working in a global
+     * context can edit a draft Order of another Channel. In any other context, the Order being edited belongs
      * to the Channel of the request, so the Order's Channels are not loaded: this keeps a query
      * off every Shop API add-to-cart.
      */
     private async getStockContextForOrderEdit(ctx: RequestContext, orderId: ID): Promise<RequestContext> {
-        if (ctx.channel.code !== DEFAULT_CHANNEL_CODE) {
+        if (!ctx.isGlobal) {
             return ctx;
         }
-        return getOrderChannelContext(ctx, this.connection, this.channelService, orderId);
+        return this.requestContextService.forOrder(ctx, orderId);
     }
 
     /**
@@ -2865,7 +2877,7 @@ export class OrderService implements OnApplicationBootstrap {
         // Safe to cache per-request: the active promotion list (allPromotions) is stable
         // within a single request, so the exhausted set won't change mid-request.
         const customerId = order.customerId;
-        const cacheKey = CacheKey.ExhaustedPromotions(ctx.channelId, customerId);
+        const cacheKey = CacheKey.ExhaustedPromotions(ctx.storeId, customerId);
         const exhaustedIds = await this.requestCache.get(ctx, cacheKey, () =>
             this.promotionService.getExhaustedPromotionIds(ctx, allPromotions, customerId),
         );
@@ -3021,7 +3033,7 @@ export class OrderService implements OnApplicationBootstrap {
             }
             // Scope to the affected channel so applyPriceAdjustments uses its
             // promotions/taxes/currency, not those of the triggering channel.
-            const orderCtx = ctx.copy(channel);
+            const orderCtx = await this.requestContextService.forChannel(ctx, channel);
 
             const affectedOrders = await this.connection
                 .getRepository(orderCtx, Order)

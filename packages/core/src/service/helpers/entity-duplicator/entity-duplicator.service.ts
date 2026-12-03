@@ -105,6 +105,7 @@ export class EntityDuplicatorService {
         if (!metadata || !isChannelAwareMetadata(metadata)) {
             return;
         }
+        // TODO(v4-channels P1-6): the duplicated entity is any ChannelAware entity; check it against ctx.storeId only when it is StoreAware.
         const existsInChannel = await this.connection
             .getRepository(ctx, metadata.target)
             .createQueryBuilder('entity')

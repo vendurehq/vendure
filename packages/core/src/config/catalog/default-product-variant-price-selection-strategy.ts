@@ -16,6 +16,7 @@ import { ProductVariantPriceSelectionStrategy } from './product-variant-price-se
  */
 export class DefaultProductVariantPriceSelectionStrategy implements ProductVariantPriceSelectionStrategy {
     selectPrice(ctx: RequestContext, prices: ProductVariantPrice[]) {
+        // TODO(v4-channels P2-4): selects the ProductVariantPrice of this channel; prices become base price-list entries that apply per Market.
         const pricesInChannel = prices.filter(p => idsAreEqual(p.channelId, ctx.channelId));
         const priceInCurrency = pricesInChannel.find(p => p.currencyCode === ctx.currencyCode);
         return priceInCurrency;

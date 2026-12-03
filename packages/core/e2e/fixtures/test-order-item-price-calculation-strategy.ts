@@ -53,3 +53,20 @@ export class TestQuotedLinePriceStrategy extends TestOrderItemPriceCalculationSt
         });
     }
 }
+
+/**
+ * Records the rule that priced each line in the `appliedPriceRule` line custom field, as a plugin
+ * might record which price list applied.
+ */
+export class TestCustomFieldWritingPriceStrategy extends TestOrderItemPriceCalculationStrategy {
+    calculateUnitPrice(
+        ctx: RequestContext,
+        productVariant: ProductVariant,
+        orderLineCustomFields: { [p: string]: any },
+        order: Order,
+        quantity: number,
+    ): PriceCalculationResult | Promise<PriceCalculationResult> {
+        orderLineCustomFields.appliedPriceRule = quantity > 3 ? 'bulk' : 'standard';
+        return super.calculateUnitPrice(ctx, productVariant, orderLineCustomFields, order, quantity);
+    }
+}

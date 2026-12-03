@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
+    ChannelService,
     EntityNotFoundError,
+    idsAreEqual,
     PaymentMethodService,
     Permission,
     RequestContext,
@@ -46,13 +47,16 @@ type DeletePaymentMethodToolInput = z.infer<typeof deletePaymentMethodInput>;
 })
 @Injectable()
 export class DeletePaymentMethodTool implements McpToolHandler<DeletePaymentMethodToolInput> {
-    constructor(private readonly paymentMethodService: PaymentMethodService) {}
+    constructor(
+        private readonly paymentMethodService: PaymentMethodService,
+        private readonly channelService: ChannelService,
+    ) {}
 
     async describe(ctx: RequestContext, input: DeletePaymentMethodToolInput) {
-        const { method, others } = await this.findDeletableMethod(ctx, input);
+        const { method, others, inDefaultChannel } = await this.findDeletableMethod(ctx, input);
         const name = `payment method "${method.name}" (code ${method.code}, id ${method.id})`;
         // Core only deletes from the default channel. Elsewhere it removes the method from that channel.
-        if (ctx.channel.code !== DEFAULT_CHANNEL_CODE) {
+        if (!inDefaultChannel) {
             return `Remove ${name} from channel "${ctx.channel.code}". Other channels keep it.`;
         }
         return others.length
@@ -77,13 +81,16 @@ export class DeletePaymentMethodTool implements McpToolHandler<DeletePaymentMeth
         if (!method) {
             throw new EntityNotFoundError('PaymentMethod', input.id);
         }
-        const others = (method.channels ?? []).filter(channel => channel.code !== DEFAULT_CHANNEL_CODE);
-        if (ctx.channel.code === DEFAULT_CHANNEL_CODE && others.length && !input.force) {
+        // TODO(v4-channels P3-7): compares with the default Channel's id, as PaymentMethodService.delete() does, until payment methods are Store-owned
+        const defaultChannel = await this.channelService.getDefaultChannel(ctx);
+        const inDefaultChannel = idsAreEqual(ctx.channelId, defaultChannel.id);
+        const others = (method.channels ?? []).filter(channel => !idsAreEqual(channel.id, defaultChannel.id));
+        if (inDefaultChannel && others.length && !input.force) {
             throw new UserInputError(
                 `Payment method "${method.code}" is also used by channels ${quotedCodes(others)}. ` +
                     'Pass "force": true to delete it from every channel.',
             );
         }
-        return { method, others };
+        return { method, others, inDefaultChannel };
     }
 }

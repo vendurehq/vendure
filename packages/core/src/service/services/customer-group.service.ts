@@ -81,6 +81,7 @@ export class CustomerGroupService {
         customerGroupId: ID,
         options?: CustomerListOptions,
     ): Promise<PaginatedList<Customer>> {
+        // TODO(v4-channels P5-1): Customer membership is by CustomerPool; filter group members by ctx.pool, not the Channel.
         return this.listQueryBuilder
             .build(Customer, options, { ctx })
             .leftJoin('customer.groups', 'group')
@@ -203,6 +204,7 @@ export class CustomerGroupService {
         if (ids.length === 0) {
             return new Array<Customer>();
         } // TypeORM throws error when list is empty
+        // TODO(v4-channels P5-1): Customer membership is by CustomerPool; filter customers by ctx.pool, not the Channel.
         return this.connection
             .getRepository(ctx, Customer)
             .createQueryBuilder('customer')

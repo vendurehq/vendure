@@ -4,7 +4,7 @@ generated: true
 ---
 ## ListQueryBuilder
 
-<GenerationInfo sourceFile="packages/core/src/service/helpers/list-query-builder/list-query-builder.ts" sourceLine="240" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/list-query-builder/list-query-builder.ts" sourceLine="251" packageName="@vendure/core" />
 
 This helper class is used when fetching entities the database from queries which return a [PaginatedList](/reference/typescript-api/common/paginated-list#paginatedlist) type.
 These queries all follow the same format:
@@ -107,7 +107,7 @@ to join that relation.
 </div>
 ## ExtendedListQueryOptions
 
-<GenerationInfo sourceFile="packages/core/src/service/helpers/list-query-builder/list-query-builder.ts" sourceLine="70" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/list-query-builder/list-query-builder.ts" sourceLine="72" packageName="@vendure/core" />
 
 Options which can be passed to the ListQueryBuilder's `build()` method.
 
@@ -115,6 +115,7 @@ Options which can be passed to the ListQueryBuilder's `build()` method.
 type ExtendedListQueryOptions<T extends VendureEntity> = {
     relations?: string[];
     channelId?: ID;
+    owners?: readonly EntityOwner[];
     where?: FindOptionsWhere<T>;
     orderBy?: FindOneOptions<T>['order'];
     entityAlias?: string;
@@ -137,6 +138,13 @@ type ExtendedListQueryOptions<T extends VendureEntity> = {
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
 
 
+### owners
+
+<MemberInfo kind="property" type={`readonly <a href='/reference/typescript-api/data-access/entity-owner#entityowner'>EntityOwner</a>[]`}  since="4.0.0"  />
+
+Limits the list to [Owned](/reference/typescript-api/entities/interfaces#owned) entities with any of the given owners, e.g.
+`[{ kind: 'global' }, { kind: 'store', storeId }]`. An empty array matches nothing. Only use
+it with entities declared with [OwnerColumns](/reference/typescript-api/entities/owner-columns#ownercolumns).
 ### where
 
 <MemberInfo kind="property" type={`FindOptionsWhere<T>`}   />

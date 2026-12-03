@@ -114,7 +114,9 @@ function cloneCustomFields<T>(value: T): T {
  * Copies the own data properties. Getters that `CalculatedPropertySubscriber` defined on a loaded
  * entity are skipped. Plain objects, arrays and Dates (JSON columns, addresses) are deep copied,
  * and so is `customFields`, so that a step can't change the persisted entity through them. Other
- * class instances are kept by reference.
+ * class instances, such as the entity of a relation or of a relation custom field, are kept by
+ * reference; an array of entities becomes a new array of the same entities. The line custom
+ * fields that a step writes are copied back by `storeOrderPriceSnapshot()`.
  */
 function copyData<T extends object>(source: T, target: T, skip: (key: string) => boolean) {
     for (const key of Object.keys(source)) {

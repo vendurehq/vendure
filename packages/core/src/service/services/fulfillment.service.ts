@@ -205,9 +205,7 @@ export class FulfillmentService {
             // this costs no extra query.
             const ownedByActiveChannel =
                 0 < orders.length &&
-                orders.every(order =>
-                    order.channels.some(channel => idsAreEqual(channel.id, txCtx.channelId)),
-                );
+                orders.every(order => order.channels.some(channel => idsAreEqual(channel.id, txCtx.storeId)));
             if (!ownedByActiveChannel) {
                 throw new EntityNotFoundError('Fulfillment', fulfillmentId);
             }
