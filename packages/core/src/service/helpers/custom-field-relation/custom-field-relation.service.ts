@@ -18,6 +18,7 @@ import {
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { VendureEntity } from '../../../entity/base/base.entity';
 import { ChannelAssignmentService } from '../channel-assignment/channel-assignment.service';
+import { getReadStoreId, restrictToStore } from '../utils/store-scope';
 
 import { getRelationTargetScope } from './relation-target-scope';
 
@@ -150,7 +151,7 @@ export class CustomFieldRelationService {
         field: RelationCustomFieldConfig,
         idOrIds: unknown,
         // TODO(v4-channels P1-4): channel-scoped relation custom fields become Store-scoped; default to ctx.storeId.
-        channelId: ID = ctx.channelId,
+        channelId?: ID,
     ): Promise<VendureEntity | VendureEntity[] | null | undefined> {
         if (idOrIds === null) {
             return null;
@@ -169,7 +170,8 @@ export class CustomFieldRelationService {
      * @description
      * Throws an {@link EntityNotFoundError} if any of the given ids does not belong to an entity
      * of the type the relation custom field points at. If that type is ChannelAware, the entity
-     * must also be assigned to the active Channel. `null` and `undefined` pass, since they clear or
+     * must also be assigned to the active Channel, and if it is StoreAware or a Store record, it
+     * must be in the active Store (except in a global admin context). `null` and `undefined` pass, since they clear or
      * leave alone the relation.
      *
      * Without this check, an unknown id on a single relation fails as a raw foreign key error from
@@ -192,17 +194,19 @@ export class CustomFieldRelationService {
     }
 
     /**
-     * Loads the target entities with the given ids, limited to the given Channel (by default the
-     * active one) if the target is ChannelAware, and throws an {@link EntityNotFoundError} for the first id which matches none. One query either way, so checking the ids costs nothing
-     * extra where the entities are needed anyway.
+     * Loads the target entities with the given ids. A ChannelAware target is limited to the given
+     * Channel, by default the active one. A StoreAware target or a Store record is limited to the
+     * Store of the given Channel, or without one to the Store a read in the context sees (see
+     * `getReadStoreId()`). It throws an
+     * {@link EntityNotFoundError} for the first id which matches none. One query either way, so
+     * checking the ids costs nothing extra where the entities are needed anyway.
      */
     private async findTargetsOrThrow(
         ctx: RequestContext,
         field: RelationCustomFieldConfig,
         ids: ID[],
         idsOnly: boolean,
-        // TODO(v4-channels P1-6): the relation target may be Store-scoped, pool-scoped or global; filter targets by the scope of their entity, not always the Channel.
-        channelId: ID = ctx.channelId,
+        channelId?: ID,
     ): Promise<VendureEntity[]> {
         if (ids.length === 0) {
             return [];
@@ -214,10 +218,18 @@ export class CustomFieldRelationService {
         if (idsOnly) {
             qb.select('target.id');
         }
-        if (getRelationTargetScope(this.connection.rawConnection, field.entity).channelAware) {
+        const scope = getRelationTargetScope(this.connection.rawConnection, field.entity);
+        if (scope.channelAware) {
+            // TODO(v4-channels P5-1): a pool-scoped target such as Customer is limited by its channels, not yet by ctx.pool.
             qb.innerJoin('target.channels', 'target_channel', 'target_channel.id = :channelId', {
-                channelId,
+                channelId: channelId ?? ctx.channelId,
             });
+        } else if (scope.storeScope) {
+            // Each Channel has a Store with the same id, so the Channel's id is its Store's id
+            const storeId = channelId ?? getReadStoreId(ctx);
+            if (storeId != null) {
+                restrictToStore(qb, scope.storeScope, 'target', storeId);
+            }
         }
         const found = await qb.getMany();
         const missing = ids.find(id => !found.some(entity => idsAreEqual(entity.id, id)));

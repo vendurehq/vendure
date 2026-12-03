@@ -13,11 +13,64 @@ import { LocaleString } from './locale-types';
  * @description
  * Entities which can be assigned to Channels should implement this interface.
  *
+ * @deprecated Channel is being replaced by Store, Market and SalesChannel. An entity which is
+ * assigned to Stores implements {@link StoreAware}, and order-book data which belongs to one Store
+ * implements {@link StoreRecord}. Entities which one Store or Seller edits implement {@link Owned}.
+ *
  * @docsCategory entities
  * @docsPage interfaces
  */
 export interface ChannelAware {
     channels: Channel[];
+}
+
+/**
+ * @description
+ * Entities which are assigned to any number of Stores implement this interface, with a
+ * many-to-many `stores` relation to {@link Store}:
+ *
+ * ```ts
+ * \@Entity()
+ * export class Brand extends VendureEntity implements StoreAware {
+ *     \@ManyToMany(type => Store)
+ *     \@JoinTable()
+ *     stores: Store[];
+ * }
+ * ```
+ *
+ * Read them with {@link TransactionalConnection}`.findOneInStore()` and `findInStore()`, or the
+ * `storeId` option of the {@link ListQueryBuilder}, and assign them with the
+ * {@link StoreAssignmentService}, which publishes a {@link StoreAssignmentEvent}.
+ *
+ * Product and Collection are also assigned to Stores. While Channel still exists, they keep their
+ * `channels` relation, whose rows are keyed by Store (see {@link StoreAssignment}). The read
+ * methods above accept them. Assign them with `ProductService.assignProductsToChannel()` and
+ * `CollectionService.assignCollectionsToChannel()`, which also update their related data.
+ *
+ * @docsCategory entities
+ * @docsPage interfaces
+ * @since 4.0.0
+ */
+export interface StoreAware {
+    stores: Store[];
+}
+
+/**
+ * @description
+ * Order-book data which belongs to exactly one Store, such as a quote or a shopping list, implements
+ * this interface. Its columns are declared with the {@link StoreRecordColumns} decorator: a non-null
+ * `storeId` and the `store` relation.
+ *
+ * {@link TransactionalConnection}`.findOneInStore()` and `findInStore()`, and the `storeId`
+ * option of the {@link ListQueryBuilder}, limit Store records to the given Store.
+ *
+ * @docsCategory entities
+ * @docsPage interfaces
+ * @since 4.0.0
+ */
+export interface StoreRecord {
+    storeId: ID;
+    store?: Store;
 }
 
 /**

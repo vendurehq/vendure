@@ -43,6 +43,7 @@ describe('CustomFieldRelationResolverService', () => {
     let targetMetadata: {
         relations: Array<{ propertyPath: string }>;
         columns: Array<{ propertyPath: string }>;
+        inheritanceTree: any[];
     };
     let relationQueryBuilders: any[];
 
@@ -54,7 +55,7 @@ describe('CustomFieldRelationResolverService', () => {
     beforeEach(() => {
         mapping = {};
         relationEntities = {};
-        targetMetadata = { relations: [], columns: [] };
+        targetMetadata = { relations: [], columns: [], inheritanceTree: [] };
         relationQueryBuilders = [];
 
         getRepository = vi.fn((ctx: RequestContext, target: any) => ({
@@ -196,7 +197,7 @@ describe('CustomFieldRelationResolverService', () => {
     });
 
     it('limits a ChannelAware target to the active Channel', async () => {
-        targetMetadata = { relations: [{ propertyPath: 'channels' }], columns: [] };
+        targetMetadata = { relations: [{ propertyPath: 'channels' }], columns: [], inheritanceTree: [] };
         mapping = { '1': ['a'] };
         relationEntities = { a: { id: 'a' } };
         const ctx = RequestContext.empty();

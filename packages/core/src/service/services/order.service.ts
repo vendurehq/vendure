@@ -256,7 +256,7 @@ export class OrderService implements OnApplicationBootstrap {
         // stays resolvable on existing orders — see issue #716.)
         this.eventBus.registerBlockingEventHandler({
             id: 'order-service-remove-unassigned-shipping-method-from-active-orders',
-            // TODO(v4-channels P1-6): listens for ChangeChannelEvent, which is replaced by StoreAssignmentEvent.
+            // TODO(v4-channels P6-4): ShippingMethod is not StoreAware; a ShippingMethodEvent for seller or owner changes replaces this.
             event: ChangeChannelEvent,
             handler: async event => {
                 if (event.entityType === ShippingMethod && event.type === 'removed') {

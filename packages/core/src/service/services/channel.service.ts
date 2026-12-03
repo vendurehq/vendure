@@ -30,7 +30,7 @@ import { Instrument } from '../../common/instrument-decorator';
 import { ChannelAware, ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
-import { findTablesOwnedBy } from '../../connection/owner-metadata';
+import { findTablesOwnedBy, findTablesWithStoreRecords } from '../../connection/owner-metadata';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { VendureEntity } from '../../entity/base/base.entity';
 import { Channel } from '../../entity/channel/channel.entity';
@@ -53,6 +53,7 @@ import {
     ChannelStockSettingsEvent,
 } from '../../event-bus/events/channel-stock-settings-event';
 import { ChannelTaxCountryEvent } from '../../event-bus/events/channel-tax-country-event';
+import { StoreAssignmentEvent } from '../../event-bus/events/store-assignment-event';
 import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { IdentityScopeService } from '../helpers/identity-scope/identity-scope.service';
@@ -66,6 +67,7 @@ import {
 } from '../helpers/store-mirror/store-mirror';
 import { isChannelAwareMetadata } from '../helpers/utils/is-channel-aware-metadata';
 import { patchEntity } from '../helpers/utils/patch-entity';
+import { getStoreScope } from '../helpers/utils/store-scope';
 
 import { GlobalSettingsService } from './global-settings.service';
 import { RoleAssignmentService } from './role-assignment.service';
@@ -137,6 +139,9 @@ export class ChannelService {
      * Assigns a ChannelAware entity to the default Channel as well as any channel
      * specified in the RequestContext. This method will not save the entity to the database, but
      * assigns the `channels` property of the entity.
+     *
+     * @deprecated Use `StoreAssignmentService.assignToStore()` for a {@link StoreAware} entity.
+     * Channel is being replaced by Store, Market and SalesChannel.
      */
     async assignToCurrentChannel<T extends ChannelAware & VendureEntity>(
         entity: T,
@@ -145,7 +150,7 @@ export class ChannelService {
         const defaultChannel = await this.getDefaultChannel(ctx);
         const channelIds = unique([ctx.channelId, defaultChannel.id]);
         entity.channels = channelIds.map(id => ({ id })) as any;
-        // TODO(v4-channels P1-6): ChangeChannelEvent is replaced by StoreAssignmentEvent for StoreAware entities.
+        // TODO(v4-channels P11-2): ChangeChannelEvent goes with Channel. The entity is unsaved, so no StoreAssignmentEvent.
         await this.eventBus.publish(new ChangeChannelEvent(ctx, entity, [ctx.channelId], 'assigned'));
         return entity;
     }
@@ -198,6 +203,8 @@ export class ChannelService {
     /**
      * @description
      * Assigns the entity to the given Channels and saves all changes to the database.
+     *
+     * For a StoreAware entity, use `StoreAssignmentService.assignToStores()`.
      *
      * If the entity has a channel assignment entity with per-channel data (see
      * {@link ChannelAssignment}), each new assignment starts with a copy of the entity's data from an
@@ -285,10 +292,7 @@ export class ChannelService {
             );
         }
 
-        await this.eventBus.publish(
-            // TODO(v4-channels P1-6): ChangeChannelEvent is replaced by StoreAssignmentEvent for StoreAware entities.
-            new ChangeChannelEvent(ctx, entity, newChannelIds, 'assigned', entityType),
-        );
+        await this.publishAssignmentEvents(ctx, entity, entityType, newChannelIds, 'assigned');
         return entity;
     }
 
@@ -296,7 +300,7 @@ export class ChannelService {
         if (!assignedChannelIds.length) {
             return;
         }
-        // TODO(v4-channels P1-6): the assignment source Channel becomes the source Store of a StoreAware entity; compare with and return ctx.storeId.
+        // TODO(v4-channels P11-2): for Store-keyed rows the source is the active Store; its id equals ctx.channelId until then.
         if (assignedChannelIds.some(id => idsAreEqual(id, ctx.channelId))) {
             return ctx.channelId;
         }
@@ -342,11 +346,27 @@ export class ChannelService {
             .relation('channels')
             .of(entity.id)
             .remove(existingChannelIds);
-        await this.eventBus.publish(
-            // TODO(v4-channels P1-6): ChangeChannelEvent is replaced by StoreAssignmentEvent for StoreAware entities.
-            new ChangeChannelEvent(ctx, entity, existingChannelIds, 'removed', entityType),
-        );
+        await this.publishAssignmentEvents(ctx, entity, entityType, existingChannelIds, 'removed');
         return entity;
+    }
+
+    /**
+     * Publishes the ChangeChannelEvent and, for an entity whose `channels` relation is keyed by
+     * Store (such as Product and Collection), the StoreAssignmentEvent. Each Store has the id of the
+     * Channel it mirrors, so the Channel ids are also the Store ids.
+     */
+    private async publishAssignmentEvents<T extends ChannelAware & VendureEntity>(
+        ctx: RequestContext,
+        entity: T,
+        entityType: Type<T>,
+        channelIds: ID[],
+        type: 'assigned' | 'removed',
+    ) {
+        // TODO(v4-channels P11-2): ChangeChannelEvent goes with Channel.
+        await this.eventBus.publish(new ChangeChannelEvent(ctx, entity, channelIds, type, entityType));
+        if (getStoreScope(this.connection.rawConnection.getMetadata(entityType)) === 'storeAssignment') {
+            await this.eventBus.publish(new StoreAssignmentEvent(ctx, entity, entityType, channelIds, type));
+        }
     }
 
     /**
@@ -732,6 +752,20 @@ export class ChannelService {
                 message: ctx.translate('error.cannot-delete-owner-of-entities', {
                     ownerType: 'Channel',
                     tables: ownedTables.join(', '),
+                }),
+            };
+        }
+        // Store records (see StoreRecordColumns) reference the Store with RESTRICT
+        const recordTables = await findTablesWithStoreRecords(
+            this.connection.getRepository(ctx, Channel).manager,
+            id,
+        );
+        if (recordTables.length) {
+            return {
+                result: DeletionResult.NOT_DELETED,
+                message: ctx.translate('error.cannot-delete-store-with-records', {
+                    ownerType: 'Channel',
+                    tables: recordTables.join(', '),
                 }),
             };
         }
