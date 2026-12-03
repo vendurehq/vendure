@@ -140,7 +140,7 @@ export class ChannelService {
      * specified in the RequestContext. This method will not save the entity to the database, but
      * assigns the `channels` property of the entity.
      *
-     * @deprecated Use `StoreAssignmentService.assignToStore()` for a {@link StoreAware} entity.
+     * Deprecated: use `StoreAssignmentService.assignToStore()` for a {@link StoreAware} entity.
      * Channel is being replaced by Store, Market and SalesChannel.
      */
     async assignToCurrentChannel<T extends ChannelAware & VendureEntity>(

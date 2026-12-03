@@ -59,7 +59,7 @@ export interface GetEntityOrThrowOptions<T = any> extends VendureFindOneOptions<
      * An optional channelId to limit results to entities assigned to the given Channel. Should
      * only be used when getting entities that implement the {@link ChannelAware} interface.
      *
-     * @deprecated Use `storeId` for an entity which is assigned to Stores.
+     * Deprecated: use `storeId` for an entity which is assigned to Stores.
      */
     channelId?: ID;
     /**

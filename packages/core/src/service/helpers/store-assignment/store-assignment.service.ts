@@ -36,9 +36,9 @@ import { getStoreScope } from '../utils/store-scope';
 @Injectable()
 export class StoreAssignmentService {
     constructor(
-        private connection: TransactionalConnection,
-        private channelService: ChannelService,
-        private eventBus: EventBus,
+        private readonly connection: TransactionalConnection,
+        private readonly channelService: ChannelService,
+        private readonly eventBus: EventBus,
     ) {}
 
     /**

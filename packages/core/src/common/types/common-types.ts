@@ -13,7 +13,7 @@ import { LocaleString } from './locale-types';
  * @description
  * Entities which can be assigned to Channels should implement this interface.
  *
- * @deprecated Channel is being replaced by Store, Market and SalesChannel. An entity which is
+ * Deprecated: Channel is being replaced by Store, Market and SalesChannel. An entity which is
  * assigned to Stores implements {@link StoreAware}, and order-book data which belongs to one Store
  * implements {@link StoreRecord}. Entities which one Store or Seller edits implement {@link Owned}.
  *

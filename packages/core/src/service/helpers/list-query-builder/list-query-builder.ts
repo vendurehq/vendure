@@ -34,7 +34,7 @@ import {
     ChannelAssignmentService,
     LOADED_CHANNEL_ASSIGNMENT_PROPERTY,
 } from '../channel-assignment/channel-assignment.service';
-import { getStoreScope, restrictToStore, StoreScope } from '../utils/store-scope';
+import { getStoreScope, restrictToStore } from '../utils/store-scope';
 import { joinTreeRelationsDynamically } from '../utils/tree-relations-qb-joiner';
 
 import { resolveCalculatedColumnJoin } from './calculated-column-join';
@@ -79,7 +79,7 @@ export type ExtendedListQueryOptions<T extends VendureEntity> = {
      * @description
      * Limits the list to entities assigned to the given Channel.
      *
-     * @deprecated Use `storeId` for an entity which is assigned to Stores.
+     * Deprecated: use `storeId` for an entity which is assigned to Stores.
      */
     channelId?: ID;
     /**
@@ -328,10 +328,8 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         options: ListQueryOptions<T> = {},
         extendedOptions: ExtendedListQueryOptions<T> = {},
     ): SelectQueryBuilder<T> {
-        const storeScope = this.getStoreScopeOfOptions(entity, extendedOptions);
-        if (storeScope === 'storeAssignment') {
-            extendedOptions = { ...extendedOptions, channelId: extendedOptions.storeId };
-        }
+        const storeOption = this.resolveStoreOption(entity, extendedOptions);
+        extendedOptions = storeOption.extendedOptions;
         const apiType = extendedOptions.ctx?.apiType ?? 'shop';
         const { take, skip } = this.parseTakeSkipParams(apiType, options, extendedOptions.ignoreQueryLimits);
 
@@ -434,12 +432,7 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         if (extendedOptions.owners) {
             applyOwnerFilter(qb, extendedOptions.owners);
         }
-        if (
-            (storeScope === 'storeAware' || storeScope === 'storeRecord') &&
-            extendedOptions.storeId != null
-        ) {
-            restrictToStore(qb, storeScope, qb.alias, extendedOptions.storeId);
-        }
+        storeOption.restrict?.(qb);
 
         if (extendedOptions.channelId) {
             this.joinChannel(
@@ -817,15 +810,21 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
     }
 
     /**
-     * How the entity is scoped to Stores, when the `storeId` option is set. Throws for an entity
-     * which is not, or when `channelId` is also set.
+     * Resolves the `storeId` option. Product and Collection, whose `channels` rows are keyed by
+     * Store, are listed by `channelId`, since each Store has its Channel's id. Other entities are
+     * limited by `restrict()`. Throws for an entity which is not scoped to Stores, or when
+     * `channelId` is also set.
      */
-    private getStoreScopeOfOptions(
-        entity: Type<any>,
-        extendedOptions: ExtendedListQueryOptions<any>,
-    ): StoreScope | undefined {
-        if (extendedOptions.storeId == null) {
-            return;
+    private resolveStoreOption<T extends VendureEntity>(
+        entity: Type<T>,
+        extendedOptions: ExtendedListQueryOptions<T>,
+    ): {
+        extendedOptions: ExtendedListQueryOptions<T>;
+        restrict?: (qb: SelectQueryBuilder<T>) => void;
+    } {
+        const { storeId } = extendedOptions;
+        if (storeId == null) {
+            return { extendedOptions };
         }
         if (extendedOptions.channelId != null) {
             throw new InternalServerError('The ListQueryBuilder takes either storeId or channelId, not both');
@@ -836,7 +835,10 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
                 `${entity.name} is not scoped to Stores, so it cannot be listed with storeId`,
             );
         }
-        return scope;
+        if (scope === 'storeAssignment') {
+            return { extendedOptions: { ...extendedOptions, channelId: storeId } };
+        }
+        return { extendedOptions, restrict: qb => restrictToStore(qb, scope, qb.alias, storeId) };
     }
 
     /**
