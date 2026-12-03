@@ -1,16 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { ID, Type } from '@vendure/common/lib/shared-types';
-import { ObjectLiteral, SelectQueryBuilder } from 'typeorm';
+import DataLoader from 'dataloader';
+import { In, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
-import {
-    ProductStore,
-    ProductVariantChannel,
-} from '../../../entity/channel-assignment/channel-assignment.entities';
-import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
+import { TransactionalConnection } from '../../../connection/transactional-connection';
+import { ProductStore } from '../../../entity/channel-assignment/channel-assignment.entities';
+import { Listing } from '../../../entity/listing/listing.entity';
 import { Product } from '../../../entity/product/product.entity';
+import { ProductVariantPrice } from '../../../entity/product-variant/product-variant-price.entity';
+import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { ChannelAssignmentService } from '../channel-assignment/channel-assignment.service';
-import { getStoreCatalogAssignment } from '../channel-assignment/store-catalog-membership';
 
 /**
  * @description
@@ -25,8 +25,8 @@ export type ChannelEnabledEntityType = Type<Product> | Type<ProductVariant>;
 /**
  * @description
  * Decides whether a {@link Product} or {@link ProductVariant} is available in a Channel, from its
- * global `enabled` value and its `enabled` value in that Channel (`ProductStore.enabled` /
- * `ProductVariantChannel.enabled`, exposed in the Admin API as `enabledInChannel`).
+ * global `enabled` value and whether the Store of that Channel lists it (`ProductStore.enabled`, or
+ * the status of the ProductVariant's {@link Listing}, exposed in the Admin API as `enabledInChannel`).
  *
  * The global value is a master switch: the entity is available in a Channel only if it is enabled
  * globally and enabled in that Channel. `enabledInChannel` is `undefined` if the entity is not
@@ -80,7 +80,7 @@ export function enabledInChannelFilter(): EnabledInChannelFilter {
  * Checks and sets whether Products and ProductVariants are available in a Channel. A Product or
  * ProductVariant is available in a Channel only if it is enabled globally (`enabled`) *and*
  * enabled in that Channel (the `enabled` column of its {@link ProductStore} /
- * {@link ProductVariantChannel} row, `enabledInChannel` in the Admin API). See
+ * {@link Listing}, `enabledInChannel` in the Admin API). See
  * {@link isEnabledInChannel}.
  *
  * Use this helper rather than reading `enabled` directly when deciding what customers can see or
@@ -108,16 +108,22 @@ export function enabledInChannelFilter(): EnabledInChannelFilter {
  */
 @Injectable()
 export class ChannelEnabledChecker {
-    constructor(private channelAssignmentService: ChannelAssignmentService) {}
+    private readonly pricedLoaders = new WeakMap<RequestContext, DataLoader<ID, boolean, string>>();
+
+    constructor(
+        private channelAssignmentService: ChannelAssignmentService,
+        private connection: TransactionalConnection,
+    ) {}
 
     /**
      * @description
-     * Returns whether the entity is available in the active Channel: enabled globally, and enabled
-     * in the active Channel. A ProductVariant must be assigned to the Channel. A Product must be
-     * listed in the Store of the Channel, with or without a row there (see
-     * `ChannelAssignmentService.storeCatalogCondition()`). The row lookups of calls made in the
-     * same tick are batched into one query per entity type. A Product without a row costs one more
-     * query.
+     * Returns whether the entity is available in the active Channel: enabled globally, and listed
+     * in the Store of the Channel, with or without a row there (see
+     * `ChannelAssignmentService.storeCatalogCondition()`). A ProductVariant's row is its
+     * {@link Listing}, which lists it when it is `APPROVED`. A ProductVariant must also have a price
+     * in the Channel: an `ALL` Store lists a global variant without a Listing, also before it has
+     * priced it. The row lookups of calls made in the same tick are batched into one query per
+     * entity type, and so are the price lookups. An entity without a row costs one more query.
      */
     async isEnabled(
         ctx: RequestContext,
@@ -127,13 +133,23 @@ export class ChannelEnabledChecker {
         if (!entity.enabled) {
             return false;
         }
-        const assignment = await this.channelAssignmentService.getAssignment<
-            ProductStore | ProductVariantChannel
-        >(ctx, entityType, entity);
-        if (assignment || !getStoreCatalogAssignment(entityType)) {
-            return isEnabledInChannel(entity.enabled, assignment?.enabled);
+        if (entityType === ProductVariant && !(await this.hasPriceInChannel(ctx, entity.id))) {
+            return false;
         }
-        // A Product can be listed in a Store without a row there
+        const assignment = await this.channelAssignmentService.getAssignment<ProductStore | Listing>(
+            ctx,
+            entityType,
+            entity,
+            ctx.storeId,
+        );
+        if (assignment) {
+            const { listedWhen } = this.channelAssignmentService.getMetadataOrThrow(entityType);
+            return isEnabledInChannel(
+                entity.enabled,
+                (assignment as any)[listedWhen.property] === listedWhen.listed,
+            );
+        }
+        // A Product or ProductVariant can be listed in a Store without a row there
         const listed = await this.channelAssignmentService.getIdsListedInStore(
             ctx,
             entityType,
@@ -145,11 +161,11 @@ export class ChannelEnabledChecker {
 
     /**
      * @description
-     * Restricts the query to entities which are available in the active Channel. A ProductVariant's
-     * assignment row in that Channel is joined, which also restricts the query to the variants
-     * assigned to it. A Product must be listed in the Store of the Channel, with or without a row
-     * there. No separate join on `channels` is needed. `alias` is the alias of the
-     * Product or ProductVariant in the query, and defaults to the query's main alias.
+     * Restricts the query to entities which are available in the active Channel: enabled globally,
+     * and listed in the Store of the Channel, with or without a row there (see
+     * `ChannelAssignmentService.storeCatalogCondition()`). A ProductVariant must also have a price
+     * in the Channel. No separate join on `channels` is needed. `alias` is the alias of the Product
+     * or ProductVariant in the query, and defaults to the query's main alias.
      */
     applyToQuery<T extends ObjectLiteral>(
         ctx: RequestContext,
@@ -157,57 +173,80 @@ export class ChannelEnabledChecker {
         entityType: ChannelEnabledEntityType,
         alias: string = qb.alias,
     ): void {
-        const listedInStore = this.channelAssignmentService.storeCatalogCondition(
+        const listedInStore = this.channelAssignmentService.storeCatalogConditionOrThrow(
             qb,
             entityType,
             alias,
             ctx.storeId,
             'listed',
         );
-        if (listedInStore) {
-            const param = `${alias}__enabledInStore`;
-            qb.andWhere(`(${alias}.enabled = :${param} AND ${listedInStore})`, { [param]: true });
-            return;
+        const param = `${alias}__enabledInStore`;
+        qb.andWhere(`(${alias}.enabled = :${param} AND ${listedInStore})`, { [param]: true });
+        if (entityType === ProductVariant) {
+            const priceAlias = `${alias}__price`;
+            const channelParam = `${priceAlias}ChannelId`;
+            const priced = qb
+                .subQuery()
+                .select('1')
+                .from(ProductVariantPrice, priceAlias)
+                .where(`${priceAlias}.variantId = ${alias}.id`)
+                .andWhere(`${priceAlias}.channelId = :${channelParam}`)
+                .getQuery();
+            // TODO(v4-channels P2-4): the price row of the Channel; the variant needs a price-list entry for ctx.marketId instead.
+            qb.andWhere(`EXISTS ${priced}`, { [channelParam]: ctx.channelId });
         }
-        const { target, entityIdProperty, scopeIdProperty } =
-            this.channelAssignmentService.getMetadataOrThrow(entityType);
-        const rowAlias = `${alias}__enabledInChannel`;
-        const channelIdParam = `${rowAlias}ChannelId`;
-        const enabledParam = `${rowAlias}Enabled`;
-        qb.innerJoin(
-            target,
-            rowAlias,
-            `${rowAlias}.${entityIdProperty} = ${alias}.id AND ${rowAlias}.${scopeIdProperty} = :${channelIdParam}`,
-            // TODO(v4-channels P1-3): the enabled row of ProductVariantChannel becomes a Listing status per Store; join the Listing of ctx.storeId.
-            { [channelIdParam]: ctx.channelId },
-        ).andWhere(`(${alias}.enabled = :${enabledParam} AND ${rowAlias}.enabled = :${enabledParam})`, {
-            [enabledParam]: true,
+    }
+
+    // The checks of one tick are batched into one query. Nothing is cached, so a price added later
+    // in the request is seen.
+    private hasPriceInChannel(ctx: RequestContext, variantId: ID): Promise<boolean> {
+        let loader = this.pricedLoaders.get(ctx);
+        if (!loader) {
+            loader = new DataLoader<ID, boolean, string>(ids => this.getPricedIds(ctx, ids), {
+                cache: false,
+            });
+            this.pricedLoaders.set(ctx, loader);
+        }
+        return loader.load(variantId);
+    }
+
+    private async getPricedIds(ctx: RequestContext, variantIds: readonly ID[]): Promise<boolean[]> {
+        // TODO(v4-channels P2-4): the price row of the Channel; the variant needs a price-list entry for ctx.marketId instead.
+        const prices = await this.connection.getRepository(ctx, ProductVariantPrice).find({
+            select: { variantId: true },
+            where: { variantId: In([...variantIds]), channelId: ctx.channelId },
         });
+        const priced = new Set(prices.map(price => String(price.variantId)));
+        return variantIds.map(id => priced.has(String(id)));
     }
 
     /**
      * @description
-     * Sets whether the entities are enabled in the given Channel (defaults to the active Channel)
-     * from the `enabledInChannel` field of a create, update or assign-to-channel input. Does nothing
-     * if the field is omitted. The entities must already be assigned to the Channel.
+     * Sets whether the entities are enabled in the Store of the given Channel (defaults to the active
+     * Store) from the `enabledInChannel` field of a create, update or assign-to-channel input: a
+     * Product's `ProductStore.enabled`, or a ProductVariant's {@link Listing} status (`APPROVED` or
+     * `PAUSED`). Does nothing if the field is omitted. The entities must be members of the Store. A
+     * member without a row gets one.
      */
     async updateEnabledInChannel(
         ctx: RequestContext,
         entityType: ChannelEnabledEntityType,
         entityIds: ID | ID[],
         input: { enabledInChannel?: boolean | null },
-        // TODO(v4-channels P1-3): enabledInChannel becomes the PAUSED status of the Listing in ctx.storeId.
-        channelId: ID = ctx.channelId,
+        // TODO(v4-channels P11-2): the target is given as a Channel id, which is also the id of its Store while Channel exists.
+        channelId: ID = ctx.storeId,
     ): Promise<void> {
         if (input.enabledInChannel == null) {
             return;
         }
-        await this.channelAssignmentService.update<ProductStore | ProductVariantChannel>(
+        const { property, listed, offSale } =
+            this.channelAssignmentService.getMetadataOrThrow(entityType).listedWhen;
+        await this.channelAssignmentService.update<ProductStore | Listing>(
             ctx,
             entityType,
             Array.isArray(entityIds) ? entityIds : [entityIds],
             [channelId],
-            { enabled: input.enabledInChannel },
+            { [property]: input.enabledInChannel ? listed : offSale },
         );
     }
 }

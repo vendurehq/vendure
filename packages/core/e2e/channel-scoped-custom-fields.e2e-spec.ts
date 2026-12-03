@@ -266,8 +266,8 @@ describe('Channel-scoped custom fields (#490)', () => {
                         nullable: true,
                     },
                 ],
-                // The junction table of a list relation on an assignment entity has a long name:
-                // product_variant_channels_channel_custom_fields_channel_gallery_asset (68 chars)
+                // A list relation on the Listing, the assignment entity with its own primary key:
+                // listing_custom_fields_channel_gallery_asset
                 ProductVariant: [
                     { name: 'channelBarcode', type: 'string', scope: 'channel', nullable: true },
                     {

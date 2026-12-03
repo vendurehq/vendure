@@ -12,6 +12,7 @@ import { unique } from '@vendure/common/lib/unique';
 import { RequestContext } from '../../../api/common/request-context';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Channel } from '../../../entity/channel/channel.entity';
+import { Listing } from '../../../entity/listing/listing.entity';
 import { ProductOptionGroupTranslation } from '../../../entity/product-option-group/product-option-group-translation.entity';
 import { ProductOptionGroup } from '../../../entity/product-option-group/product-option-group.entity';
 import { ProductOptionTranslation } from '../../../entity/product-option/product-option-translation.entity';
@@ -190,8 +191,6 @@ export class FastImporterService {
             entityType: ProductVariant,
             translationType: ProductVariantTranslation,
             beforeSave: async variant => {
-                // TODO(v4-channels P1-8): new entities are assigned to the default and the import Channel; shared imports will write global data only.
-                variant.channels = unique([this.defaultChannel, this.importCtx.channel], 'id');
                 const { optionIds } = input;
                 if (optionIds && optionIds.length) {
                     variant.options = optionIds.map(id => ({ id }) as any);
@@ -206,6 +205,14 @@ export class FastImporterService {
                 }
             },
         });
+        // TODO(v4-channels P1-8): new entities are assigned to the default and the import Channel; shared imports will write global data only.
+        await this.connection.getRepository(this.importCtx, Listing).insert(
+            unique([this.defaultChannel.id, this.importChannelId]).map(storeId => ({
+                productVariantId: createdVariant.id,
+                storeId,
+                sellerId: null,
+            })),
+        );
         if (input.assetIds) {
             const variantAssets = input.assetIds.map(
                 (id, i) =>

@@ -1,6 +1,13 @@
 import { Injectable, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
 import { ID, Type } from '@vendure/common/lib/shared-types';
-import { EntityMetadata, In, SelectQueryBuilder } from 'typeorm';
+import {
+    EntityMetadata,
+    FindOptionsRelations,
+    FindOptionsWhere,
+    In,
+    IsNull,
+    SelectQueryBuilder,
+} from 'typeorm';
 import type {
     ChannelAssignment,
     StoreAssignment,
@@ -18,6 +25,7 @@ import { VendureEntity } from '../../../entity/base/base.entity';
 import {
     getAssignmentScopeIdProperty,
     getChannelAssignmentEntities,
+    getListedWhen,
     LOADED_CHANNEL_ASSIGNMENT_PROPERTY,
     RegisteredAssignmentEntityOptions,
 } from '../../../entity/channel-assignment/channel-assignment-registry';
@@ -26,6 +34,7 @@ import {
     registerChannelCustomFieldsStore,
     unregisterChannelCustomFieldsStore,
 } from '../../../entity/channel-assignment/channel-custom-fields';
+import { Channel } from '../../../entity/channel/channel.entity';
 import { Store } from '../../../entity/store/store.entity';
 
 import {
@@ -63,6 +72,21 @@ export interface ChannelAssignmentMetadata {
      * Channel, so they are not copied to a newly assigned Channel.
      */
     uniqueCustomFields: string[];
+    /**
+     * How the rows are stored: in the junction table of the entity's `channels` relation, or in a
+     * table of their own, such as {@link Listing}.
+     */
+    storage: 'junction' | 'entity';
+    /**
+     * Columns which are NULL on every row of the entity's assignments, e.g. `sellerId` for the shop's
+     * own Listings. Every read and write adds them to its conditions.
+     */
+    rowFilter: Record<string, null>;
+    /**
+     * The column which says whether a row lists the entity in its Store, its value when it does, and
+     * the value which takes the entity off sale.
+     */
+    listedWhen: { property: string; listed: unknown; offSale: unknown };
 }
 
 type AnyEntity = Type<any>;
@@ -193,7 +217,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         }
         requireChannelId(channelId);
         const rows = await this.connection.getRepository(ctx, meta.target).find({
-            where: { [meta.entityIdProperty]: In(entityIds), [meta.scopeIdProperty]: channelId },
+            where: rowWhere(meta, In(entityIds), channelId),
         });
         return new Map(rows.map((row: any) => [String(row[meta.entityIdProperty]), row as T]));
     }
@@ -285,6 +309,61 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
 
     /**
      * @description
+     * Returns the value of the column which says whether each of the given entities is listed in
+     * the Store (see {@link ChannelAssignmentService.getMetadata}), keyed by entity id: a
+     * ProductVariant's {@link Listing} status, or a Product's `enabled`. An entity which the Store
+     * lists without a row has the listed value, such as `APPROVED`. An entity which is not a member
+     * of the Store is left out.
+     *
+     * @since 4.0.0
+     */
+    async getListedValuesInStore(
+        ctx: RequestContext,
+        entityType: AnyEntity,
+        entityIds: ID[],
+        storeId: ID,
+    ): Promise<Map<string, unknown>> {
+        const { listedWhen } = this.getMetadataOrThrow(entityType);
+        const rows = await this.getAssignments<any>(ctx, entityType, entityIds, storeId);
+        const result = new Map<string, unknown>([...rows].map(([id, row]) => [id, row[listedWhen.property]]));
+        const withoutRow = entityIds.filter(id => !rows.has(String(id)));
+        const implicit = await this.getStoreIdsWithImplicitMembership(ctx, entityType, withoutRow, [storeId]);
+        for (const [id, storeIds] of implicit) {
+            if (storeIds.length) {
+                result.set(id, listedWhen.listed);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * @description
+     * Like {@link ChannelAssignmentService.trackStoreListing}, but gives the value of the column
+     * which says whether each entity is listed, from
+     * {@link ChannelAssignmentService.getListedValuesInStore}: `null` for an entity which is not a
+     * member of the Store. {@link ListingEvent} reports a ProductVariant's Listing status this way.
+     *
+     * @since 4.0.0
+     */
+    async trackListedValues<V>(
+        ctx: RequestContext,
+        entityType: AnyEntity,
+        entityIds: ID[],
+        storeId: ID,
+    ): Promise<() => Promise<(entityId: ID) => { before: V | null; after: V | null }>> {
+        const read = () => this.getListedValuesInStore(ctx, entityType, entityIds, storeId);
+        const before = await read();
+        return async () => {
+            const after = await read();
+            return entityId => ({
+                before: (before.get(String(entityId)) as V | undefined) ?? null,
+                after: (after.get(String(entityId)) as V | undefined) ?? null,
+            });
+        };
+    }
+
+    /**
+     * @description
      * Limits the query to the entities at `alias` which are in the Channel: for a Product or
      * Collection, the members of the Store with the Channel's id (see
      * {@link ChannelAssignmentService.storeCatalogCondition}); for any other ChannelAware entity,
@@ -343,6 +422,34 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
 
     /**
      * @description
+     * Returns the Channels of the Stores of which each of the given Products, Collections or
+     * ProductVariants is a member, keyed by entity id. It does not check that the entities are in
+     * the active Store.
+     *
+     * @since 4.0.0
+     */
+    async getChannelsOfMembers(
+        ctx: RequestContext,
+        entityType: AnyEntity,
+        entityIds: ID[],
+        relations?: FindOptionsRelations<Channel>,
+    ): Promise<Map<string, Channel[]>> {
+        const storeIds = await this.getStoreIdsOfMembers(ctx, entityType, entityIds);
+        const allIds = [...new Set([...storeIds.values()].flat())];
+        // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
+        const channels = allIds.length
+            ? await this.connection.getRepository(ctx, Channel).find({ where: { id: In(allIds) }, relations })
+            : [];
+        return new Map(
+            [...storeIds].map(([entityId, ids]) => [
+                entityId,
+                channels.filter(channel => ids.includes(String(channel.id))),
+            ]),
+        );
+    }
+
+    /**
+     * @description
      * Returns the ids of the given Stores of which each of the given Products or Collections is a
      * member even without a row there, keyed by entity id: its owner Store, and every Store whose
      * `globalCatalog` is `ALL` if it is global. Deleting its row there would not take it out of the
@@ -381,7 +488,8 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         const ids = [...implicit]
             .filter(([id, storeIds]) => storeIds.length && rows.has(id))
             .map(([id]) => id);
-        await this.update(ctx, entityType, ids, [storeId], { enabled: true });
+        const { property, listed } = this.getMetadataOrThrow(entityType).listedWhen;
+        await this.update(ctx, entityType, ids, [storeId], { [property]: listed });
     }
 
     /**
@@ -405,7 +513,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
             return;
         }
         const rows = await this.connection.getRepository(ctx, meta.target).find({
-            where: { [meta.entityIdProperty]: In(entityIds), [meta.scopeIdProperty]: In(storeIds) },
+            where: rowWhere(meta, In(entityIds), In(storeIds)),
         });
         for (const [entityId, implicitStoreIds] of implicit) {
             const storesMissingRow = implicitStoreIds.filter(
@@ -416,15 +524,86 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
                             String(row[meta.scopeIdProperty]) === storeId,
                     ),
             );
-            if (storesMissingRow.length) {
-                await this.connection
-                    .getRepository(ctx, entityType)
-                    .createQueryBuilder()
-                    .relation('channels')
-                    .of(entityId)
-                    .add(storesMissingRow);
-            }
+            await this.insertRows(ctx, entityType, entityId, storesMissingRow);
         }
+    }
+
+    /**
+     * @description
+     * Returns the ids of the Channels, or of the Stores, in which the entity has an assignment row.
+     *
+     * @since 4.0.0
+     */
+    async getScopeIdsOfRows(ctx: RequestContext, entityType: AnyEntity, entityId: ID): Promise<ID[]> {
+        const meta = this.getMetadataOrThrow(entityType);
+        const rows = await this.connection.getRepository(ctx, meta.target).find({
+            where: rowWhere(meta, entityId),
+            select: { [meta.scopeIdProperty]: true },
+        });
+        return rows.map((row: any) => row[meta.scopeIdProperty] as ID);
+    }
+
+    // The many-to-many channels relation of an entity whose assignments are a junction table
+    private channelsRelation(ctx: RequestContext, entityType: AnyEntity, entityId: ID) {
+        return this.connection
+            .getRepository(ctx, entityType)
+            .createQueryBuilder()
+            .relation('channels')
+            .of(entityId);
+    }
+
+    /**
+     * @description
+     * Inserts the assignment rows of the entity in the given Channels, or Stores, with the column
+     * defaults. A row which exists already is left as it is. It does not publish any event:
+     * `ChannelService.assignToChannels()` assigns an entity and publishes the event.
+     *
+     * @since 4.0.0
+     */
+    async insertRows(ctx: RequestContext, entityType: AnyEntity, entityId: ID, scopeIds: ID[]) {
+        if (!scopeIds.length) {
+            return;
+        }
+        const meta = this.getMetadataOrThrow(entityType);
+        if (meta.storage === 'junction') {
+            await this.channelsRelation(ctx, entityType, entityId).add(scopeIds);
+            return;
+        }
+        await this.connection
+            .getRepository(ctx, meta.target)
+            .createQueryBuilder()
+            .insert()
+            .values(
+                scopeIds.map(scopeId => ({
+                    [meta.entityIdProperty]: entityId,
+                    [meta.scopeIdProperty]: scopeId,
+                    ...meta.rowFilter,
+                })),
+            )
+            // A row inserted by a concurrent request since it was read is kept. updateEntity(false):
+            // on MySQL and MariaDB an ignored row reports insertId 0, which TypeORM would re-select.
+            .updateEntity(false)
+            .orIgnore()
+            .execute();
+    }
+
+    /**
+     * @description
+     * Deletes the assignment rows of the entity in the given Channels, or Stores. It does not publish
+     * any event: `ChannelService.removeFromChannels()` removes an entity and publishes the event.
+     *
+     * @since 4.0.0
+     */
+    async deleteRows(ctx: RequestContext, entityType: AnyEntity, entityId: ID, scopeIds: ID[]) {
+        if (!scopeIds.length) {
+            return;
+        }
+        const meta = this.getMetadataOrThrow(entityType);
+        if (meta.storage === 'junction') {
+            await this.channelsRelation(ctx, entityType, entityId).remove(scopeIds);
+            return;
+        }
+        await this.connection.getRepository(ctx, meta.target).delete(rowWhere(meta, entityId, In(scopeIds)));
     }
 
     /**
@@ -455,7 +634,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
             return result;
         }
         const rows = await this.connection.getRepository(ctx, meta.target).find({
-            where: { [meta.entityIdProperty]: In(entityIds) },
+            where: rowWhere(meta, In(entityIds)),
         });
         for (const row of rows as any[]) {
             const key = String(row[meta.entityIdProperty]);
@@ -487,10 +666,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         await this.insertMissingRowsOfImplicitMembers(ctx, entityType, entityIds, channelIds);
         await this.connection
             .getRepository(ctx, meta.target)
-            .update(
-                { [meta.entityIdProperty]: In(entityIds), [meta.scopeIdProperty]: In(channelIds) },
-                values,
-            );
+            .update(rowWhere(meta, In(entityIds), In(channelIds)), values);
     }
 
     /**
@@ -533,8 +709,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
             return;
         }
         const repo = this.connection.getRepository(ctx, meta.target);
-        const where = (channelId: ID | ReturnType<typeof In>) =>
-            ({ [meta.entityIdProperty]: entityId, [meta.scopeIdProperty]: channelId }) as any;
+        const where = (channelId: ID | ReturnType<typeof In>) => rowWhere(meta, entityId, channelId);
         const source = await repo.findOne({
             where: where(fromChannelId),
             relations: findOptionsArrayToObject(meta.dataRelations),
@@ -584,7 +759,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         const meta = this.getMetadataOrThrow(entityType);
         const repo = this.connection.getRepository(ctx, meta.target);
         const row: any = await repo.findOne({
-            where: { [meta.entityIdProperty]: entityId, [meta.scopeIdProperty]: channelId },
+            where: rowWhere(meta, entityId, channelId),
             relations: findOptionsArrayToObject(meta.dataRelations),
         });
         if (!row) {
@@ -664,7 +839,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         } else {
             const entityId = typeof entityOrId === 'object' ? entityOrId.id : entityOrId;
             row = await this.connection.getRepository(ctx, meta.target).findOne({
-                where: { [meta.entityIdProperty]: entityId, [meta.scopeIdProperty]: channelId },
+                where: rowWhere(meta, entityId, channelId),
                 relations: findOptionsArrayToObject(relations),
             });
         }
@@ -830,7 +1005,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         // Entities, or plain objects with an id saved with the repository of `entityType`
         const entities = (Array.isArray(result) ? result : [result]).filter(
             (e): e is { id: ID; customFields?: Record<string, any> } =>
-                e != null && typeof e === 'object' && (e as any).id != null,
+                e != null && typeof e === 'object' && e.id != null,
         );
         for (const entity of entities) {
             const type = (entity instanceof VendureEntity ? entity.constructor : entityType) as AnyEntity;
@@ -870,7 +1045,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
             const repo = this.connection.getRepository(ctx, meta.target);
             const findRow = () =>
                 repo.findOne({
-                    where: { [meta.entityIdProperty]: entity.id, [meta.scopeIdProperty]: channelId },
+                    where: rowWhere(meta, entity.id, channelId),
                     relations: findOptionsArrayToObject(meta.dataRelations),
                 });
             let row: any = await findRow();
@@ -1005,9 +1180,19 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
             return;
         }
         const { metadata: assignment, options } = found;
+        const entityIdProperty = `${options.entityProperty}Id`;
+        const scopeIdProperty = getAssignmentScopeIdProperty(options);
+        const rowFilter = options.rowFilter ?? {};
+        const keyProperties = new Set([entityIdProperty, scopeIdProperty, ...Object.keys(rowFilter)]);
         const dataProperties = new Set<string>();
         for (const column of assignment.columns) {
-            if (column.isPrimary) {
+            if (
+                column.isPrimary ||
+                column.isCreateDate ||
+                column.isUpdateDate ||
+                column.generatedType ||
+                keyProperties.has(column.propertyName)
+            ) {
                 continue;
             }
             if (column.embeddedMetadata) {
@@ -1026,8 +1211,8 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         return {
             target: assignment.target as Type<AnyAssignment>,
             entityType,
-            entityIdProperty: `${options.entityProperty}Id`,
-            scopeIdProperty: getAssignmentScopeIdProperty(options),
+            entityIdProperty,
+            scopeIdProperty,
             dataProperties: Array.from(dataProperties),
             dataRelations: assignment.relations.filter(r => r.embeddedMetadata).map(r => r.propertyPath),
             uniqueCustomFields: assignment.indices
@@ -1035,6 +1220,9 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
                 .flatMap(index => index.columns)
                 .filter(column => column.embeddedMetadata?.propertyName === 'customFields')
                 .map(column => column.propertyName),
+            storage: options.storage ?? 'junction',
+            rowFilter,
+            listedWhen: getListedWhen(options),
         };
     }
 
@@ -1095,6 +1283,25 @@ interface ChannelScopedFields {
     columns: string[];
     singleRelations: string[];
     listRelations: string[];
+}
+
+/**
+ * The find conditions of the assignment rows of the given entities, in the given Channels or Stores
+ * (all of them if omitted), including the row filter of the assignment entity.
+ */
+function rowWhere(
+    meta: Pick<ChannelAssignmentMetadata, 'entityIdProperty' | 'scopeIdProperty' | 'rowFilter'>,
+    entityIds: ID | ReturnType<typeof In>,
+    scopeIds?: ID | ReturnType<typeof In>,
+): FindOptionsWhere<any> {
+    const where: FindOptionsWhere<any> = { [meta.entityIdProperty]: entityIds };
+    if (scopeIds !== undefined) {
+        where[meta.scopeIdProperty] = scopeIds;
+    }
+    for (const column of Object.keys(meta.rowFilter)) {
+        where[column] = IsNull();
+    }
+    return where;
 }
 
 /**

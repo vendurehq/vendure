@@ -16,10 +16,9 @@ import {
     FacetValueChannel,
     OrderChannel,
     PaymentMethodChannel,
-    ProductStore,
     ProductOptionChannel,
     ProductOptionGroupChannel,
-    ProductVariantChannel,
+    ProductStore,
     PromotionChannel,
     ShippingMethodChannel,
     StockLocationChannel,
@@ -40,6 +39,7 @@ import { GlobalSettings } from './global-settings/global-settings.entity';
 import { CustomerHistoryEntry } from './history-entry/customer-history-entry.entity';
 import { HistoryEntry } from './history-entry/history-entry.entity';
 import { OrderHistoryEntry } from './history-entry/order-history-entry.entity';
+import { Listing } from './listing/listing.entity';
 import { Market } from './market/market.entity';
 import { CancellationLine } from './order-line-reference/cancellation-line.entity';
 import { FulfillmentLine } from './order-line-reference/fulfillment-line.entity';
@@ -135,6 +135,7 @@ export const coreEntitiesMap = {
     Market,
     NativeAuthenticationMethod,
     OrderModificationLine,
+    Listing,
     Order,
     OrderHistoryEntry,
     OrderLine,
@@ -164,7 +165,6 @@ export const coreEntitiesMap = {
     ProductStore,
     ProductOptionChannel,
     ProductOptionGroupChannel,
-    ProductVariantChannel,
     PromotionChannel,
     ShippingMethodChannel,
     StockLocationChannel,

@@ -151,15 +151,10 @@ export const productDuplicator = new EntityDuplicator({
         const duplicatedProduct = await productService.create(ctx, productInput, { generatedSlugs: true });
 
         if (args.includeVariants) {
-            const productVariants = await connection.getRepository(ctx, ProductVariant).find({
+            const allVariants = await connection.getRepository(ctx, ProductVariant).find({
                 where: {
                     productId: id,
                     deletedAt: IsNull(),
-                    // A Product can be assigned to a channel without all of its variants
-                    // being assigned too, so the variants are scoped to the active channel
-                    // as well as the parent Product.
-                    // TODO(v4-channels P1-3): compares a Store id with Channel rows; valid only while Store id = Channel id.
-                    channels: { id: ctx.storeId },
                 },
                 relations: {
                     options: {
@@ -173,6 +168,15 @@ export const productDuplicator = new EntityDuplicator({
                     taxCategory: true,
                 },
             });
+            // A Store can list a Product without all of its variants, so only the variants which the
+            // active Store lists, with or without a Listing, are copied.
+            const inStore = await channelAssignmentService.getStoreIdsOfMembers(
+                ctx,
+                ProductVariant,
+                allVariants.map(v => v.id),
+                [ctx.storeId],
+            );
+            const productVariants = allVariants.filter(v => !!inStore.get(String(v.id))?.length);
             // Share option groups with the duplicated product instead of copying them. A product
             // uses only global groups or its owner's, so a group of another owner is copied, with
             // its options. Each duplicate makes its own copies: a second duplicate of the same

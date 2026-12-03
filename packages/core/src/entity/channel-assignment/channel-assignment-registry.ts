@@ -39,6 +39,57 @@ export type AssignmentScope = 'channel' | 'store';
 export interface RegisteredAssignmentEntityOptions extends ChannelAssignmentEntityOptions {
     /** @default 'channel' */
     scope?: AssignmentScope;
+    /**
+     * How the rows are stored. `junction`: the table is the junction table of the entity's
+     * `channels` relation, keyed by the entity and the Channel or Store, and rows are added and
+     * removed through that relation. `entity`: the assignment entity is a table of its own, with its
+     * own primary key, such as {@link Listing}. Its rows are inserted and deleted directly, and the
+     * entity has no `channels` relation.
+     *
+     * @default 'junction'
+     */
+    storage?: 'junction' | 'entity';
+    /**
+     * Columns which are NULL on every row this registration reads and writes. The table may hold other
+     * rows, such as the Listings of Sellers (`sellerId` set), which are not assignments of the entity.
+     */
+    rowFilter?: Record<string, null>;
+    /**
+     * The column which says whether a row in a Store lists the entity there, its value when it does,
+     * and the value which takes the entity off sale.
+     *
+     * @default { property: 'enabled', listed: true, offSale: false }
+     */
+    listedWhen?: { property: string; listed: unknown; offSale: unknown };
+    /**
+     * For an entity which has no owner columns of its own, such as ProductVariant: the owned entity
+     * whose owner it follows, and the property holding that entity's id, e.g. `productId`.
+     */
+    ownerVia?: { entity: () => Type<any>; idProperty: string };
+}
+
+const DEFAULT_LISTED_WHEN = { property: 'enabled', listed: true, offSale: false };
+
+/**
+ * Returns the column, and values, which say whether a row of the assignment entity lists its entity
+ * in a Store. See {@link RegisteredAssignmentEntityOptions}.
+ */
+export function getListedWhen(options: Pick<RegisteredAssignmentEntityOptions, 'listedWhen'>): {
+    property: string;
+    listed: unknown;
+    offSale: unknown;
+} {
+    return options.listedWhen ?? DEFAULT_LISTED_WHEN;
+}
+
+/**
+ * Returns the SQL conditions, joined with `AND`, of the row filter of an assignment entity for the row
+ * at `alias`, with a leading ` AND `, or an empty string if it has none.
+ */
+export function rowFilterSql(options: Pick<RegisteredAssignmentEntityOptions, 'rowFilter'>, alias: string) {
+    return Object.keys(options.rowFilter ?? {})
+        .map(column => ` AND ${alias}.${column} IS NULL`)
+        .join('');
 }
 
 const registry = new Map<Type<any>, RegisteredAssignmentEntityOptions>();
@@ -50,6 +101,20 @@ const registry = new Map<Type<any>, RegisteredAssignmentEntityOptions>();
  */
 export function getChannelAssignmentEntities(): Map<Type<any>, RegisteredAssignmentEntityOptions> {
     return registry;
+}
+
+/**
+ * Registers an assignment entity which is stored as a table of its own (`storage: 'entity'`), such as
+ * {@link Listing}. Entities stored in a junction table are declared with `@ChannelAssignmentEntity()`
+ * or `@StoreAssignmentEntity()` instead.
+ *
+ * @internal
+ */
+export function registerAssignmentEntity(
+    target: Type<any>,
+    options: Omit<RegisteredAssignmentEntityOptions, 'storage' | 'channelOnUpdate'>,
+) {
+    registry.set(target, { ...options, storage: 'entity' });
 }
 
 /**

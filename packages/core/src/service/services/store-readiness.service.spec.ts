@@ -28,6 +28,10 @@ function build(overrides: Record<string, unknown> = {}) {
                 if (prop === 'getCount') return () => Promise.resolve(0);
                 if (prop === 'getRawMany') return () => Promise.resolve([]);
                 if (prop === 'getOne') return () => Promise.resolve({ id: 'v1', passwordHash: 'hash' });
+                // Read by the Store membership condition of the variant queries
+                if (prop === 'parentQueryBuilder') return undefined;
+                if (prop === 'expressionMap') return { parameters: {} };
+                if (prop === 'getQuery') return () => '(subquery)';
                 return () => queryBuilder;
             },
         },

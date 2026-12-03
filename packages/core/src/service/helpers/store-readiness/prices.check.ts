@@ -11,7 +11,7 @@ import {
     StoreReadinessSeverity,
     toFinding,
 } from './store-readiness-types';
-import { countChannelVariants } from './variant-queries';
+import { countChannelVariants, variantsInChannel } from './variant-queries';
 
 export const missingPrices = defineError<{ channel: Channel; currencyCode: CurrencyCode; missing: number }>({
     code: 'store.channel.missing-prices',
@@ -34,12 +34,9 @@ export async function checkPrices(
     const findings: StoreReadinessFinding[] = [];
     for (const currencyCode of currencies) {
         // One query per currency, counting the priced variants together rather than variant by variant.
-        const priced = await connection
-            .getRepository(ctx, ProductVariantPrice)
-            .createQueryBuilder('price')
-            .innerJoin('price.variant', 'variant')
-            .innerJoin('variant.channels', 'channel', 'channel.id = :channelId', { channelId: channel.id })
-            .where('price.channelId = :channelId', { channelId: channel.id })
+        const priced = await variantsInChannel(ctx, connection, channel.id)
+            .innerJoin(ProductVariantPrice, 'price', 'price.variantId = variant.id')
+            .andWhere('price.channelId = :channelId', { channelId: channel.id })
             .andWhere('price.currencyCode = :currencyCode', { currencyCode })
             .andWhere('variant.deletedAt IS NULL')
             .select('COUNT(DISTINCT price.variantId)', 'count')

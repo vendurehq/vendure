@@ -500,11 +500,11 @@ describe('Per-channel enabled for Products and ProductVariants (#3777)', () => {
     describe('schema synchronization', () => {
         it('keeps the per-channel values', async () => {
             const dataSource = server.app.get(TransactionalConnection).rawConnection;
-            const repo = dataSource.getRepository('ProductVariantChannel');
+            const repo = dataSource.getRepository('Listing');
             const disabled = () =>
                 repo.find({
-                    where: { enabled: false },
-                    order: { productVariantId: 'ASC', channelId: 'ASC' },
+                    where: { status: 'PAUSED' },
+                    order: { productVariantId: 'ASC', storeId: 'ASC' },
                 });
             const disabledBefore = await disabled();
             expect(disabledBefore.length).toBeGreaterThan(0);

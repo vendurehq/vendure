@@ -115,6 +115,8 @@ export const CacheKey = {
     CollectionBreadcrumbs: 'CollectionService.getBreadcrumbsForMany',
     ProductChannelsLoader: 'ProductAdminEntityResolver.channelsLoader',
     ProductEnabledInChannelLoader: 'ProductAdminEntityResolver.enabledInChannelLoader',
+    ProductVariantChannelsLoader: 'ProductVariantAdminEntityResolver.channelsLoader',
+    ProductVariantEnabledInChannelLoader: 'ProductVariantAdminEntityResolver.enabledInChannelLoader',
     ExhaustedPromotions: (storeId: ID, customerId: ID | undefined) =>
         `ExhaustedPromotions:${storeId}:${customerId ?? 'guest'}`,
 };
