@@ -664,29 +664,30 @@ export class ProductVariantService {
     private async updateSingle(ctx: RequestContext, input: UpdateProductVariantInput): Promise<ID> {
         const existingVariant = await this.connection.getEntityOrThrow(ctx, ProductVariant, input.id, {
             channelId: ctx.storeId,
-            relations: ['facetValues', 'facetValues.channels'],
+            relations: ['facetValues', 'facetValues.channels', 'assets', 'options'],
         });
         // A variant follows its Product. Others may set the per-Store values: the price, the stock
-        // and whether it is enabled in the Store.
+        // levels and whether it is enabled in the Store.
         // TODO(v4-channels P2-4): the per-Store price fields move to the Store's price list.
-        const product = await this.getProductOwner(ctx, existingVariant.productId);
-        await this.ownerAccessChecker.assertCanUpdate(
-            ctx,
-            product,
-            'ProductVariant',
+        await this.ownerAccessChecker.assertCanUpdate(ctx, {
+            owner: await this.getProductOwner(ctx, existingVariant.productId),
+            entityType: ProductVariant,
+            entity: existingVariant,
             input,
-            [
-                'enabledInChannel',
-                'price',
-                'prices',
-                'stockOnHand',
-                'stockLevels',
-                'outOfStockThreshold',
-                'useGlobalOutOfStockThreshold',
-                'trackInventory',
-            ],
-            [Permission.UpdateCatalog, Permission.UpdateProduct],
-        );
+            storeFields: ['enabledInChannel', 'price', 'prices', 'stockOnHand', 'stockLevels'],
+            currentValues: {
+                assetIds: [...existingVariant.assets]
+                    .sort((a, b) => a.position - b.position)
+                    .map(a => a.assetId),
+                // The FacetValues an update replaces: those in the active Channel.
+                facetValueIds: existingVariant.facetValues
+                    .filter(fv => fv.channels.some(channel => idsAreEqual(channel.id, ctx.storeId)))
+                    .map(fv => fv.id),
+                optionIds: existingVariant.options.map(option => option.id),
+            },
+            orderedFields: ['assetIds'],
+            permissions: [Permission.UpdateCatalog, Permission.UpdateProduct],
+        });
         if (
             input.stockOnHand &&
             input.stockOnHand < (await this.getStockOnHandLowerLimit(ctx, existingVariant))
@@ -1448,10 +1449,6 @@ export class ProductVariantService {
         return result;
     }
 
-    /**
-     * Checks that the given option ids name exactly one option from each of the Product's
-     * option groups.
-     */
     private async getProductOwner(ctx: RequestContext, productId: ID): Promise<Product> {
         const product = await this.connection.getRepository(ctx, Product).findOne({
             where: { id: productId },
@@ -1471,6 +1468,10 @@ export class ProductVariantService {
         }
     }
 
+    /**
+     * Checks that the given option ids name exactly one option from each of the Product's
+     * option groups.
+     */
     private async validateVariantOptionIds(ctx: RequestContext, productId: ID, optionIds: ID[]) {
         // this could be done with fewer queries but depending on the data, node will crash
         // https://github.com/vendurehq/vendure/issues/328

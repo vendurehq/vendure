@@ -1,13 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { OwnerInput, OwnerKind, Permission } from '@vendure/common/lib/generated-types';
+import { Type } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { ForbiddenError, UserInputError } from '../../../common/error/errors';
 import { Owned } from '../../../common/types/common-types';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
-import { getChannelScopedCustomFields } from '../../../config/custom-field/custom-field-types';
+import { CustomFields, getChannelScopedCustomFields } from '../../../config/custom-field/custom-field-types';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
+import { VendureEntity } from '../../../entity/base/base.entity';
 import { Store } from '../../../entity/store/store.entity';
 import { RoleService } from '../../services/role.service';
 import { canEditOwned, getDefaultCreateOwner, OwnerColumnValues } from '../utils/owner-scope';
@@ -56,23 +58,19 @@ export class OwnerAccessChecker {
 
     /**
      * @description
-     * Throws a `ForbiddenError` if an update input changes base data of the entity which may not be
-     * edited in the context. Any other context may still set the per-Store values: the fields named
-     * in `storeFields`, and the entity's channel-scoped custom fields. Fields which are `undefined`
-     * in the input are not changes. The `id` field is ignored.
+     * Throws a `ForbiddenError` if an update input changes base data which may not be edited in
+     * the context. Any other context may still set the per-Store values: the fields named in
+     * `storeFields`, and the entity's channel-scoped custom fields.
+     *
+     * A field is a change only if its value differs from the entity's current value, so a client
+     * which sends back every field of the entity, changed or not, is not refused. Fields which are
+     * `undefined` in the input are not changes, and the `id` field is ignored.
      */
-    async assertCanUpdate(
-        ctx: RequestContext,
-        entity: Owned,
-        entityName: string,
-        input: Record<string, any>,
-        storeFields: string[],
-        permissions: Permission[],
-    ): Promise<void> {
-        if (!this.changesBaseData(entityName, input, storeFields)) {
+    async assertCanUpdate(ctx: RequestContext, options: OwnedUpdateCheck): Promise<void> {
+        if (!(await this.changesBaseData(ctx, options))) {
             return;
         }
-        await this.assertCanEdit(ctx, entity, permissions);
+        await this.assertCanEdit(ctx, options.owner, options.permissions);
     }
 
     /**
@@ -103,42 +101,116 @@ export class OwnerAccessChecker {
             await this.connection.getEntityOrThrow(ctx, Store, input.storeId);
             owner = { ownerStoreId: input.storeId, ownerSellerId: null };
         }
-        const isDefault =
-            owner.ownerStoreId == null
-                ? defaultOwner.ownerStoreId == null
-                : defaultOwner.ownerStoreId != null &&
-                  idsAreEqual(owner.ownerStoreId, defaultOwner.ownerStoreId);
-        if (
-            !isDefault &&
-            !ctx.isGlobal &&
-            ctx.activeUserId != null &&
-            !(await this.isGlobalAdmin(ctx, permissions))
-        ) {
+        if (!(await this.canCreateFor(ctx, owner, permissions))) {
             throw new ForbiddenError();
         }
         return owner;
     }
 
-    private changesBaseData(entityName: string, input: Record<string, any>, storeFields: string[]): boolean {
-        const ignored = new Set(['id', 'customFields', ...storeFields]);
-        if (Object.entries(input).some(([key, value]) => value !== undefined && !ignored.has(key))) {
+    /**
+     * @description
+     * True if an entity with the given owner may be created in the context: the context's own
+     * owner (see `resolveCreateOwner()`), or any owner for a global admin.
+     */
+    async canCreateFor(
+        ctx: RequestContext,
+        owner: OwnerColumnValues,
+        permissions: Permission[],
+    ): Promise<boolean> {
+        const defaultOwner = getDefaultCreateOwner(ctx);
+        const isDefault =
+            owner.ownerSellerId == null &&
+            (owner.ownerStoreId == null
+                ? defaultOwner.ownerStoreId == null
+                : defaultOwner.ownerStoreId != null &&
+                  idsAreEqual(owner.ownerStoreId, defaultOwner.ownerStoreId));
+        if (isDefault || ctx.isGlobal || ctx.activeUserId == null) {
             return true;
         }
-        const customFields: Record<string, unknown> | undefined = input.customFields;
-        if (!customFields) {
-            return false;
+        return this.isGlobalAdmin(ctx, permissions);
+    }
+
+    private async changesBaseData(ctx: RequestContext, options: OwnedUpdateCheck): Promise<boolean> {
+        const { entity, entityType, input, storeFields, currentValues = {}, orderedFields = [] } = options;
+        const ignored = new Set(['id', 'customFields', 'translations', ...storeFields]);
+        for (const [key, value] of Object.entries(input)) {
+            if (value === undefined || ignored.has(key)) {
+                continue;
+            }
+            const current = key in currentValues ? currentValues[key] : (entity as any)[key];
+            if (!valuesEqual(value, current, orderedFields.includes(key))) {
+                return true;
+            }
         }
+        if (input.translations && this.translationsChange(input.translations, (entity as any).translations)) {
+            return true;
+        }
+        return input.customFields ? this.customFieldsChange(ctx, options) : false;
+    }
+
+    private translationsChange(inputTranslations: any[], currentTranslations: any[] | undefined): boolean {
+        return inputTranslations.some(translation => {
+            const current = currentTranslations?.find(t => t.languageCode === translation.languageCode);
+            if (!current) {
+                return true;
+            }
+            return Object.entries(translation).some(([key, value]) => {
+                if (value === undefined || key === 'id' || key === 'languageCode') {
+                    return false;
+                }
+                if (key === 'customFields') {
+                    return Object.entries((value as Record<string, unknown>) ?? {}).some(
+                        ([field, fieldValue]) =>
+                            fieldValue !== undefined &&
+                            !valuesEqual(fieldValue, current.customFields?.[field]),
+                    );
+                }
+                return !valuesEqual(value, current[key]);
+            });
+        });
+    }
+
+    private async customFieldsChange(ctx: RequestContext, options: OwnedUpdateCheck): Promise<boolean> {
+        const { entity, entityType, input } = options;
+        const fieldConfigs = this.configService.customFields[entityType.name as keyof CustomFields] ?? [];
         // TODO(v4-channels P1-4): the per-Store custom fields are the ones with scope 'store'.
         const storeScoped = new Set(
-            getChannelScopedCustomFields(this.configService.customFields, entityName).flatMap(field => [
-                field.name,
-                `${field.name}Id`,
-                `${field.name}Ids`,
-            ]),
+            getChannelScopedCustomFields(this.configService.customFields, entityType.name).map(f => f.name),
         );
-        return Object.entries(customFields).some(
-            ([key, value]) => value !== undefined && !storeScoped.has(key),
-        );
+        const relationNames: string[] = [];
+        for (const [key, value] of Object.entries(input.customFields as Record<string, unknown>)) {
+            if (value === undefined) {
+                continue;
+            }
+            const relationField = fieldConfigs.find(
+                f => f.type === 'relation' && (key === `${f.name}Id` || key === `${f.name}Ids`),
+            );
+            const name = relationField?.name ?? key;
+            if (storeScoped.has(name)) {
+                continue;
+            }
+            if (relationField) {
+                relationNames.push(name);
+                continue;
+            }
+            if (!valuesEqual(value, (entity as any).customFields?.[name])) {
+                return true;
+            }
+        }
+        if (!relationNames.length) {
+            return false;
+        }
+        const withRelations = await this.connection.getRepository(ctx, entityType).findOne({
+            where: { id: entity.id },
+            relations: { customFields: Object.fromEntries(relationNames.map(n => [n, true])) },
+            loadEagerRelations: false,
+        } as any);
+        return relationNames.some(name => {
+            const current = (withRelations as any)?.customFields?.[name];
+            const inputValue = input.customFields[`${name}Id`] ?? input.customFields[`${name}Ids`];
+            const currentIds = Array.isArray(current) ? current.map(r => r.id) : (current?.id ?? null);
+            return !valuesEqual(inputValue, currentIds);
+        });
     }
 
     // TODO(v4-channels P4-2): the global scope is the default Channel while Channel exists; read the user's global role assignments instead.
@@ -146,4 +218,66 @@ export class OwnerAccessChecker {
         const defaultChannelId = await this.roleService.getDefaultChannelId(ctx);
         return this.roleService.userHasAnyPermissionsOnChannel(ctx, defaultChannelId, permissions);
     }
+}
+
+/**
+ * @description
+ * The arguments of {@link OwnerAccessChecker}`.assertCanUpdate()`.
+ *
+ * @docsCategory service-helpers
+ * @since 4.0.0
+ */
+export interface OwnedUpdateCheck {
+    /** The entity whose owner decides who may edit, such as the Product of a ProductVariant */
+    owner: Owned;
+    /** The type of the entity being updated, for its custom field config */
+    entityType: Type<VendureEntity>;
+    /** The entity being updated, as it is now, with its translations */
+    entity: VendureEntity;
+    input: Record<string, any>;
+    /** The input fields which hold per-Store values */
+    storeFields: string[];
+    /**
+     * The current values of input fields which are not plain columns of the entity, such as
+     * `assetIds`, keyed by the input field name
+     */
+    currentValues?: Record<string, unknown>;
+    /** The list fields whose order is part of the data, such as `assetIds` */
+    orderedFields?: string[];
+    permissions: Permission[];
+}
+
+/**
+ * Compares an input value with a stored one: ids by their string form, dates by time, and lists as
+ * sets unless `ordered`. Null and undefined are equal.
+ */
+function valuesEqual(a: unknown, b: unknown, ordered = false): boolean {
+    if (a == null || b == null) {
+        return a == null && b == null;
+    }
+    if (a instanceof Date || b instanceof Date) {
+        return new Date(a as any).getTime() === new Date(b as any).getTime();
+    }
+    if (Array.isArray(a) || Array.isArray(b)) {
+        if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) {
+            return false;
+        }
+        const left = ordered ? a : [...a].sort(compareLoosely);
+        const right = ordered ? b : [...b].sort(compareLoosely);
+        return left.every((value, i) => valuesEqual(value, right[i], ordered));
+    }
+    if (typeof a === 'object' && typeof b === 'object') {
+        const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+        return [...keys].every(key => valuesEqual((a as any)[key], (b as any)[key], ordered));
+    }
+    if (typeof a !== typeof b && (typeof a === 'number' || typeof b === 'number')) {
+        return String(a) === String(b);
+    }
+    return a === b;
+}
+
+function compareLoosely(a: unknown, b: unknown): number {
+    const left = JSON.stringify(a) ?? '';
+    const right = JSON.stringify(b) ?? '';
+    return left < right ? -1 : left > right ? 1 : 0;
 }

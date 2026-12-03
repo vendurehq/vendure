@@ -25,7 +25,6 @@ import { Translated } from '../../common/types/locale-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { VendureFindManyOptions, VendureFindOneOptions } from '../../connection/types';
 import { Channel } from '../../entity/channel/channel.entity';
 import { FacetValue } from '../../entity/facet-value/facet-value.entity';
 import { ProductOptionGroup } from '../../entity/product-option-group/product-option-group.entity';
@@ -44,7 +43,9 @@ import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access
 import { SlugValidator } from '../helpers/slug-validator/slug-validator';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
-import { isOwnedBySameOwnerOrGlobal, isReadableOwned } from '../helpers/utils/owner-scope';
+import { isOptionGroupReadable } from '../helpers/utils/option-group-readability';
+import { isOwnedBySameOwnerOrGlobal } from '../helpers/utils/owner-scope';
+import { assignToOwnerStoreChannel } from '../helpers/utils/owner-store-channel';
 
 import { AssetService } from './asset.service';
 import { ChannelService } from './channel.service';
@@ -173,15 +174,17 @@ export class ProductService {
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
         FindOptionsUtils.joinEagerRelations(qb, qb.alias, qb.expressionMap.mainAlias!.metadata);
         // TODO(v4-channels P1-2): a Store's products come from its ProductStore rows and its globalCatalog setting.
-        qb.leftJoin('product.channels', 'channel')
+        return qb
+            .leftJoin('product.channels', 'channel')
             .andWhere('product.deletedAt IS NULL')
             .andWhere('product.id IN (:...ids)', { ids: productIds })
-            .andWhere('channel.id = :channelId', { channelId: ctx.storeId });
-        return qb.getMany().then(products => {
-            return products.map(product =>
-                this.translator.translate(product, ctx, ['facetValues', ['facetValues', 'facet']]),
-            );
-        });
+            .andWhere('channel.id = :channelId', { channelId: ctx.storeId })
+            .getMany()
+            .then(products => {
+                return products.map(product =>
+                    this.translator.translate(product, ctx, ['facetValues', ['facetValues', 'facet']]),
+                );
+            });
     }
 
     /**
@@ -189,8 +192,10 @@ export class ProductService {
      * Returns all Channels to which the Product is assigned.
      */
     async getProductChannels(ctx: RequestContext, productId: ID): Promise<Channel[]> {
-        const product = await this.getProductInChannelOrThrow(ctx, productId, {
+        // TODO(v4-channels P1-2): a Store's products come from its ProductStore rows and its globalCatalog setting.
+        const product = await this.connection.getEntityOrThrow(ctx, Product, productId, {
             relations: ['channels'],
+            channelId: ctx.storeId,
         });
         return product.channels;
     }
@@ -234,6 +239,7 @@ export class ProductService {
             beforeSave: async p => {
                 Object.assign(p, owner);
                 await this.channelService.assignToCurrentChannel(p, ctx);
+                assignToOwnerStoreChannel(p, owner.ownerStoreId);
                 if (input.facetValueIds) {
                     p.facetValues = await this.facetValueService.findByIds(ctx, input.facetValueIds);
                 }
@@ -249,18 +255,28 @@ export class ProductService {
     }
 
     async update(ctx: RequestContext, input: UpdateProductInput): Promise<Translated<Product>> {
-        const product = await this.getProductInChannelOrThrow(ctx, input.id, {
-            relations: ['facetValues', 'facetValues.channels'],
+        // TODO(v4-channels P1-2): a Store's products come from its ProductStore rows and its globalCatalog setting.
+        const product = await this.connection.getEntityOrThrow(ctx, Product, input.id, {
+            channelId: ctx.storeId,
+            relations: ['facetValues', 'facetValues.channels', 'assets'],
         });
-        // Only the owner, or a global admin, may edit the base data. Others may set the per-Store values.
-        await this.ownerAccessChecker.assertCanUpdate(
-            ctx,
-            product,
-            'Product',
+        // Only the owner, or a global admin, may change the base data. Others may set the per-Store values.
+        await this.ownerAccessChecker.assertCanUpdate(ctx, {
+            owner: product,
+            entityType: Product,
+            entity: product,
             input,
-            ['enabledInChannel'],
-            [Permission.UpdateCatalog, Permission.UpdateProduct],
-        );
+            storeFields: ['enabledInChannel'],
+            currentValues: {
+                assetIds: [...product.assets].sort((a, b) => a.position - b.position).map(a => a.assetId),
+                // The FacetValues an update replaces: those in the active Channel.
+                facetValueIds: product.facetValues
+                    .filter(fv => fv.channels.some(channel => idsAreEqual(channel.id, ctx.storeId)))
+                    .map(fv => fv.id),
+            },
+            orderedFields: ['assetIds'],
+            permissions: [Permission.UpdateCatalog, Permission.UpdateProduct],
+        });
         await this.slugValidator.validateSlugs(ctx, input, ProductTranslation);
         const updatedProduct = await this.translatableSaver.update({
             ctx,
@@ -290,9 +306,11 @@ export class ProductService {
     }
 
     async softDelete(ctx: RequestContext, productId: ID): Promise<DeletionResponse> {
-        const product = await this.getProductInChannelOrThrow(ctx, productId, {
+        // TODO(v4-channels P1-2): a Store's products come from its ProductStore rows and its globalCatalog setting.
+        const product = await this.connection.getEntityOrThrow(ctx, Product, productId, {
             relationLoadStrategy: 'query',
             loadEagerRelations: false,
+            channelId: ctx.storeId,
             relations: ['variants', 'optionGroups'],
         });
         await this.ownerAccessChecker.assertCanEdit(ctx, product, [
@@ -342,11 +360,18 @@ export class ProductService {
             throw new ForbiddenError();
         }
         // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
-        const productsWithVariants = await this.findProductsInChannel(ctx, input.productIds, {
-            relations: { variants: true, assets: true, optionGroups: { options: true } },
-            relationLoadStrategy: 'query',
-            loadEagerRelations: false,
-        });
+        // TODO(v4-channels P1-2): a Store's products come from its ProductStore rows and its globalCatalog setting.
+        const productsWithVariants = await this.connection.findByIdsInChannel(
+            ctx,
+            Product,
+            input.productIds,
+            ctx.storeId,
+            {
+                relations: { variants: true, assets: true, optionGroups: { options: true } },
+                relationLoadStrategy: 'query',
+                loadEagerRelations: false,
+            },
+        );
         if (productsWithVariants.length === 0) {
             return [];
         }
@@ -423,11 +448,18 @@ export class ProductService {
             throw new ForbiddenError();
         }
         // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
-        const productsWithVariants = await this.findProductsInChannel(ctx, input.productIds, {
-            relations: { variants: true, optionGroups: { options: true } },
-            relationLoadStrategy: 'query',
-            loadEagerRelations: false,
-        });
+        // TODO(v4-channels P1-2): a Store's products come from its ProductStore rows and its globalCatalog setting.
+        const productsWithVariants = await this.connection.findByIdsInChannel(
+            ctx,
+            Product,
+            input.productIds,
+            ctx.storeId,
+            {
+                relations: { variants: true, optionGroups: { options: true } },
+                relationLoadStrategy: 'query',
+                loadEagerRelations: false,
+            },
+        );
         if (productsWithVariants.length === 0) {
             return [];
         }
@@ -504,7 +536,7 @@ export class ProductService {
             ctx.storeId,
             {},
         );
-        if (!optionGroup || !isReadableOwned(ctx, optionGroup)) {
+        if (!optionGroup || !(await isOptionGroupReadable(ctx, this.connection, optionGroup))) {
             throw new EntityNotFoundError('ProductOptionGroup', optionGroupId);
         }
         // A product uses global option groups or those of its own owner.
@@ -573,44 +605,13 @@ export class ProductService {
     }
 
     private async getProductWithOptionGroups(ctx: RequestContext, productId: ID): Promise<Product> {
-        return this.getProductInChannelOrThrow(ctx, productId, {
+        // TODO(v4-channels P1-2): a Store's products come from its ProductStore rows and its globalCatalog setting.
+        return this.connection.getEntityOrThrow(ctx, Product, productId, {
             relationLoadStrategy: 'query',
             loadEagerRelations: false,
+            channelId: ctx.storeId,
             where: { deletedAt: IsNull() },
             relations: ['optionGroups', 'variants', 'variants.options'],
         });
-    }
-
-    /**
-     * Loads a Product in the active Channel. Its owner does not limit reads: a Product's assignment
-     * decides where it is used, and its owner who may edit it.
-     */
-    private async getProductInChannelOrThrow(
-        ctx: RequestContext,
-        productId: ID,
-        options: VendureFindOneOptions<Product> = {},
-    ): Promise<Product> {
-        // TODO(v4-channels P1-2): a Store's products come from its ProductStore rows and its globalCatalog setting.
-        const product = await this.connection.getEntityOrThrow(ctx, Product, productId, {
-            ...options,
-            channelId: ctx.storeId,
-        });
-        return product;
-    }
-
-    private async findProductsInChannel(
-        ctx: RequestContext,
-        productIds: ID[],
-        options: VendureFindManyOptions<Product>,
-    ): Promise<Product[]> {
-        // TODO(v4-channels P1-2): a Store's products come from its ProductStore rows and its globalCatalog setting.
-        const products = await this.connection.findByIdsInChannel(
-            ctx,
-            Product,
-            productIds,
-            ctx.storeId,
-            options,
-        );
-        return products;
     }
 }

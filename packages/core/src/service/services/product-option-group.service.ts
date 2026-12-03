@@ -35,7 +35,9 @@ import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-build
 import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
-import { getReadableOwners, isReadableOwned } from '../helpers/utils/owner-scope';
+import { isOptionGroupReadable } from '../helpers/utils/option-group-readability';
+import { getReadableOwners } from '../helpers/utils/owner-scope';
+import { assignToOwnerStoreChannel } from '../helpers/utils/owner-store-channel';
 
 import { ChannelService } from './channel.service';
 import { ProductOptionService } from './product-option.service';
@@ -97,8 +99,8 @@ export class ProductOptionGroupService {
             .findOneInChannel(ctx, ProductOptionGroup, id, ctx.storeId, {
                 relations: relations ?? ['options'],
             })
-            .then(group => {
-                if (!group || !isReadableOwned(ctx, group)) {
+            .then(async group => {
+                if (!group || !(await isOptionGroupReadable(ctx, this.connection, group))) {
                     return undefined;
                 }
                 if (group.deletedAt && !findOneOptions?.includeSoftDeleted) {
@@ -140,7 +142,7 @@ export class ProductOptionGroupService {
      */
     getProductCount(ctx: RequestContext, optionGroupId: ID): Promise<number> {
         // TODO(v4-channels P1-2): the Products of the Store come from its ProductStore rows and its globalCatalog setting.
-        const qb = this.connection
+        return this.connection
             .getRepository(ctx, Product)
             .createQueryBuilder('product')
             .innerJoin('product.optionGroups', 'optionGroup', 'optionGroup.id = :optionGroupId', {
@@ -149,8 +151,8 @@ export class ProductOptionGroupService {
             .innerJoin('product.channels', 'channel', 'channel.id = :channelId', {
                 channelId: ctx.storeId,
             })
-            .where('product.deletedAt IS NULL');
-        return qb.getCount();
+            .where('product.deletedAt IS NULL')
+            .getCount();
     }
 
     async create(
@@ -170,6 +172,7 @@ export class ProductOptionGroupService {
             beforeSave: async g => {
                 Object.assign(g, owner);
                 await this.channelService.assignToCurrentChannel(g, ctx);
+                assignToOwnerStoreChannel(g, owner.ownerStoreId);
             },
         });
         const groupWithRelations = await this.customFieldRelationService.updateRelations(
@@ -396,7 +399,10 @@ export class ProductOptionGroupService {
         const groups = await this.connection.findByIdsInChannel(ctx, ProductOptionGroup, ids, ctx.storeId, {
             relations: { options: true },
         });
-        return groups.filter(group => isReadableOwned(ctx, group));
+        const readable = await Promise.all(
+            groups.map(group => isOptionGroupReadable(ctx, this.connection, group)),
+        );
+        return groups.filter((_, i) => readable[i]);
     }
 
     private async getReadableGroupOrThrow(
@@ -409,7 +415,7 @@ export class ProductOptionGroupService {
             ...options,
             channelId: ctx.storeId,
         });
-        if (!isReadableOwned(ctx, group)) {
+        if (!(await isOptionGroupReadable(ctx, this.connection, group))) {
             throw new EntityNotFoundError('ProductOptionGroup', id);
         }
         return group;

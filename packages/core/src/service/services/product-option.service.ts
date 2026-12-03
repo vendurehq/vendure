@@ -30,7 +30,9 @@ import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-build
 import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
-import { getReadableOwners, isReadableOwned } from '../helpers/utils/owner-scope';
+import { isOptionGroupReadable } from '../helpers/utils/option-group-readability';
+import { getReadableOwners } from '../helpers/utils/owner-scope';
+import { assignToOwnerStoreChannel } from '../helpers/utils/owner-store-channel';
 
 import { ChannelService } from './channel.service';
 
@@ -54,7 +56,7 @@ export class ProductOptionService {
         private ownerAccessChecker: OwnerAccessChecker,
     ) {}
 
-    findAll(
+    async findAll(
         ctx: RequestContext,
         options?: ListQueryOptions<ProductOption>,
         groupId?: ID,
@@ -71,18 +73,27 @@ export class ProductOptionService {
             relations,
         });
         if (groupId) {
+            // The options of one group are readable where the group is.
+            const group = await this.connection
+                .getRepository(ctx, ProductOptionGroup)
+                .findOne({ where: { id: groupId }, loadEagerRelations: false });
+            if (!group || !(await isOptionGroupReadable(ctx, this.connection, group))) {
+                return { items: [], totalItems: 0 };
+            }
             qb.andWhere('option.groupId = :groupId', { groupId });
+        } else {
+            // Otherwise an option follows the owner of its group.
+            const owners = getReadableOwners(ctx);
+            if (owners) {
+                qb.innerJoin('option.group', 'option_owner_group');
+                applyOwnerFilter(qb, owners, 'option_owner_group');
+            }
         }
-        // An option follows the owner of its group.
-        const owners = getReadableOwners(ctx);
-        if (owners) {
-            qb.innerJoin('option.group', 'option_owner_group');
-            applyOwnerFilter(qb, owners, 'option_owner_group');
-        }
-        return qb.getManyAndCount().then(([items, totalItems]) => ({
+        const [items, totalItems] = await qb.getManyAndCount();
+        return {
             items: items.map(option => this.translator.translate(option, ctx)),
             totalItems,
-        }));
+        };
     }
 
     findOne(
@@ -110,7 +121,11 @@ export class ProductOptionService {
                 : await this.connection.getEntityOrThrow(ctx, ProductOptionGroup, group, {
                       channelId: ctx.storeId,
                   });
-        if (!isReadableOwned(ctx, productOptionGroup)) {
+        // A group passed in was just created, or already loaded by the caller.
+        if (
+            !(group instanceof ProductOptionGroup) &&
+            !(await isOptionGroupReadable(ctx, this.connection, productOptionGroup))
+        ) {
             throw new EntityNotFoundError('ProductOptionGroup', productOptionGroup.id);
         }
         // An option follows its group: only the group's owner, or a global admin, may add one.
@@ -126,6 +141,8 @@ export class ProductOptionService {
             beforeSave: async po => {
                 po.group = productOptionGroup;
                 await this.channelService.assignToCurrentChannel(po, ctx);
+                // An option is used where its group is.
+                assignToOwnerStoreChannel(po, productOptionGroup.ownerStoreId);
             },
         });
         const optionWithRelations = await this.customFieldRelationService.updateRelations(
@@ -208,19 +225,16 @@ export class ProductOptionService {
     }
 
     /**
-     * An option follows the owner of its group.
+     * An option is readable where its group is.
      */
     private async groupIsReadable(ctx: RequestContext, option: ProductOption): Promise<boolean> {
-        if (ctx.isGlobal) {
-            return true;
-        }
         const group =
             option.group ??
             (await this.connection.getRepository(ctx, ProductOptionGroup).findOne({
                 where: { id: option.groupId },
                 loadEagerRelations: false,
             }));
-        return !!group && isReadableOwned(ctx, group);
+        return !!group && isOptionGroupReadable(ctx, this.connection, group);
     }
 
     /**
@@ -233,7 +247,7 @@ export class ProductOptionService {
         permissions: Permission[],
     ): Promise<ProductOption> {
         const option = await this.findOneInChannel(ctx, id, ['group']);
-        if (!option || !option.group || !isReadableOwned(ctx, option.group)) {
+        if (!option || !option.group || !(await isOptionGroupReadable(ctx, this.connection, option.group))) {
             throw new EntityNotFoundError('ProductOption', id);
         }
         await this.ownerAccessChecker.assertCanEdit(ctx, option.group, permissions);

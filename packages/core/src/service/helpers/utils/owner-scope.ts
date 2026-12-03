@@ -1,6 +1,7 @@
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../../api/common/request-context';
+import { InternalServerError } from '../../../common/error/errors';
 import { Owned } from '../../../common/types/common-types';
 import { idsAreEqual } from '../../../common/utils';
 import { EntityOwner } from '../../../connection/types';
@@ -76,6 +77,10 @@ export function canEditOwned(ctx: RequestContext, entity: Owned): boolean {
  * @internal
  */
 export function toOwnerResult(entity: Owned): { kind: 'GLOBAL' | 'STORE'; storeId: ID | null } {
+    // TODO(v4-channels P4-1): add a SELLER owner kind to the Admin API once Seller contexts can create rows.
+    if (entity.ownerSellerId != null) {
+        throw new InternalServerError('error.seller-owner-not-supported');
+    }
     return entity.ownerStoreId != null
         ? { kind: 'STORE', storeId: entity.ownerStoreId }
         : { kind: 'GLOBAL', storeId: null };
