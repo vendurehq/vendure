@@ -62,6 +62,7 @@ import { SORTING_TABLE_OPTIONS } from './data-table-utils.js';
 // The items before the first load. One array, so the row model does not rebuild
 // on every render.
 const NO_ITEMS: never[] = [];
+const NO_COLUMN_FILTERS: ColumnFiltersState = [];
 
 const DRAG_HANDLE_COLUMN_ID = '__drag_handle__';
 // The drag handle's loading cell: an empty box of the grip icon's size, so the handle
@@ -171,6 +172,11 @@ interface DataTableProps<TData> {
     itemsPerPage?: number;
     sorting?: SortingState;
     columnFilters?: ColumnFiltersState;
+    /**
+     * Use columnFilters as the current filters. Handle edits and any pagination
+     * reset in onFilterChange.
+     */
+    controlledColumnFilters?: boolean;
     onPageChange?: (table: TableType<TData>, page: number, itemsPerPage: number) => void;
     onSortChange?: (table: TableType<TData>, sorting: SortingState) => void;
     onFilterChange?: (table: TableType<TData>, columnFilters: ColumnFilter[]) => void;
@@ -347,7 +353,8 @@ export function DataTable<TData>({
     page,
     itemsPerPage,
     sorting: sortingInitialState,
-    columnFilters: filtersInitialState,
+    columnFilters: columnFiltersProp,
+    controlledColumnFilters = false,
     onPageChange,
     onSortChange,
     onFilterChange,
@@ -377,7 +384,12 @@ export function DataTable<TData>({
     footerRows,
 }: Readonly<DataTableProps<TData>>) {
     const [sorting, setSorting] = React.useState<SortingState>(sortingInitialState || []);
-    const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>(filtersInitialState || []);
+    const [localColumnFilters, setLocalColumnFilters] = React.useState(
+        columnFiltersProp ?? NO_COLUMN_FILTERS,
+    );
+    const columnFilters = controlledColumnFilters
+        ? (columnFiltersProp ?? NO_COLUMN_FILTERS)
+        : localColumnFilters;
     const [searchTerm, setSearchTerm] = React.useState<string>('');
     const { activeChannel } = useChannel();
     const { pageId } = usePage();
@@ -409,6 +421,14 @@ export function DataTable<TData>({
     // molecule. The ref feeds change callbacks without causing renders; the state
     // copy feeds the DataTableProvider so saved-view components can reach it.
     const tableRef = useRef<TableType<TData>>(undefined as any);
+    const setColumnFilters: React.Dispatch<React.SetStateAction<ColumnFiltersState>> = update => {
+        if (controlledColumnFilters) {
+            const filters = typeof update === 'function' ? update(columnFilters) : update;
+            onFilterChange?.(tableRef.current, filters);
+        } else {
+            setLocalColumnFilters(update);
+        }
+    };
     const [tableInstance, setTableInstance] = React.useState<TableType<TData>>();
     const handleTableReady = (table: TableType<TData>) => {
         tableRef.current = table;
@@ -521,6 +541,9 @@ export function DataTable<TData>({
     }, [onPageChange, searchTerm]);
 
     useEffect(() => {
+        if (controlledColumnFilters) {
+            return;
+        }
         onFilterChange?.(tableRef.current, columnFilters);
         if (
             page &&
@@ -786,6 +809,7 @@ export function DataTable<TData>({
             setSorting={setSorting}
             pageId={pageId}
             onFilterChange={onFilterChange}
+            controlledColumnFilters={controlledColumnFilters}
             onSearchTermChange={onSearchTermChange}
             onRefresh={onRefresh}
             isLoading={isLoading}

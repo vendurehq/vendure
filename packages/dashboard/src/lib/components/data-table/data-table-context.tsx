@@ -32,6 +32,8 @@ export interface DataTableProviderProps {
     setSorting: React.Dispatch<React.SetStateAction<SortingState>>;
     pageId?: string;
     onFilterChange?: (table: Table<any>, filters: ColumnFiltersState) => void;
+    /** setColumnFilters already reports edits to onFilterChange in controlled mode. */
+    controlledColumnFilters?: boolean;
     onSearchTermChange?: (searchTerm: string) => void;
     onRefresh?: () => void;
     isLoading?: boolean;
@@ -48,6 +50,7 @@ export function DataTableProvider({
     setSorting,
     pageId,
     onFilterChange,
+    controlledColumnFilters,
     onSearchTermChange,
     onRefresh,
     isLoading,
@@ -65,7 +68,7 @@ export function DataTableProvider({
             setSearchTerm(viewSearchTerm);
             onSearchTermChange(viewSearchTerm);
         }
-        if (onFilterChange && table) {
+        if (!controlledColumnFilters && onFilterChange && table) {
             onFilterChange(table, filters);
         }
 

@@ -16,6 +16,7 @@ import { TypedDocumentNode } from '@graphql-typed-document-node/core';
 import { AnyRoute, AnyRouter, useNavigate } from '@tanstack/react-router';
 import { ColumnFiltersState, SortingState, Table } from '@tanstack/react-table';
 import { TableOptions } from '@tanstack/table-core';
+import { useEffect, useMemo } from 'react';
 
 import { BulkActionsInput } from '@/vdb/framework/extension-api/types/index.js';
 import {
@@ -595,7 +596,7 @@ export function ListPage<
     const route = typeof routeOrFn === 'function' ? routeOrFn() : routeOrFn;
     const routeSearch = route.useSearch();
     const navigate = useNavigate<AnyRouter>({ from: route.fullPath });
-    const { setTableSettings, settings } = useUserSettings();
+    const { setTableSettings, settings, settingsReady } = useUserSettings();
     const tableSettings = pageId ? settings.tableSettings?.[pageId] : undefined;
     const { activeChannel } = useChannel();
     // The selection belongs to this list in this channel: another list or channel
@@ -609,9 +610,18 @@ export function ListPage<
             : (tableSettings?.pageSize ?? 10),
     };
 
-    // Column visibility/order user-settings merging is owned by useViewOptionDefaults inside
-    // PaginatedListDataTable, so only raw code defaults are passed down here.
-    const columnFilters = pageId ? tableSettings?.columnFilters : routeSearch.filters;
+    const searchFilters: unknown = routeSearch.filters;
+    const urlFilters = useMemo(
+        () =>
+            Array.isArray(searchFilters)
+                ? searchFilters.filter(
+                      (filter): filter is ColumnFiltersState[number] =>
+                          typeof filter?.id === 'string' && 'value' in filter,
+                  )
+                : undefined,
+        [searchFilters],
+    );
+    const columnFilters = urlFilters ?? tableSettings?.columnFilters;
 
     const sorting: SortingState = (routeSearch.sort ?? '')
         .split(',')
@@ -627,27 +637,41 @@ export function ListPage<
         sorting.push(...defaultSort);
     }
 
-    function sortToString(sortingStates?: SortingState) {
-        return sortingStates?.map(s => `${s.desc ? '-' : ''}${s.id}`).join(',');
+    function sortToString(sortingStates: SortingState) {
+        return sortingStates.map(s => `${s.desc ? '-' : ''}${s.id}`).join(',');
     }
 
-    function persistListStateToUrl(
-        table: Table<any>,
-        listState: {
-            page?: number;
-            perPage?: number;
-            sort?: SortingState;
-            filters?: ColumnFiltersState;
-        },
-    ) {
-        const tableState = table.getState();
-        const page = listState.page || tableState.pagination.pageIndex + 1;
-        const perPage = listState.perPage || tableState.pagination.pageSize;
-        const sort = sortToString(listState.sort ?? tableState.sorting);
-        const filters = listState.filters ?? tableState.columnFilters;
-        navigate({
-            search: (prev: Record<string, unknown>) =>
-                ({ ...prev, sort, page, perPage, filters: filters.length ? filters : undefined }) as never,
+    const sortToRecord = routeSearch.sort === undefined ? sortToString(sorting) : '';
+    const recordFilterDefaults = Boolean(pageId && settingsReady && urlFilters === undefined);
+    const pageSizeToRecord =
+        pageId && settingsReady && routeSearch.perPage === undefined ? pagination.itemsPerPage : undefined;
+    useEffect(() => {
+        if (sortToRecord || recordFilterDefaults || pageSizeToRecord !== undefined) {
+            // Record the defaults on this history entry so Back can restore them
+            // after the user saves different filters or changes the page size.
+            void navigate({
+                replace: true,
+                search: (prev: Record<string, unknown>) =>
+                    ({
+                        ...prev,
+                        ...(sortToRecord && prev.sort === undefined && { sort: sortToRecord }),
+                        ...(recordFilterDefaults &&
+                            !Array.isArray(prev.filters) && { filters: columnFilters ?? [] }),
+                        ...(pageSizeToRecord !== undefined &&
+                            prev.perPage === undefined && { perPage: pageSizeToRecord }),
+                    }) as never,
+            });
+        }
+    }, [sortToRecord, recordFilterDefaults, columnFilters, pageSizeToRecord, navigate]);
+
+    function persistListStateToUrl(listState: {
+        page?: number;
+        perPage?: number;
+        sort?: string;
+        filters?: ColumnFiltersState;
+    }) {
+        void navigate({
+            search: (prev: Record<string, unknown>) => ({ ...prev, ...listState }) as never,
         });
     }
 
@@ -665,17 +689,27 @@ export function ListPage<
         itemsPerPage: pagination.itemsPerPage,
         sorting,
         columnFilters,
-        onPageChange: (table: Table<any>, page: number, perPage: number) => {
-            persistListStateToUrl(table, { page, perPage });
-            if (pageId) {
+        controlledColumnFilters: true,
+        onPageChange: (_table: Table<any>, page: number, perPage: number) => {
+            if (page === pagination.page && perPage === pagination.itemsPerPage) {
+                return;
+            }
+            persistListStateToUrl({ page, perPage });
+            if (pageId && perPage !== pagination.itemsPerPage) {
                 setTableSettings(pageId, 'pageSize', perPage);
             }
         },
-        onSortChange: (table: Table<any>, sorting: SortingState) => {
-            persistListStateToUrl(table, { sort: sorting });
+        onSortChange: (_table: Table<any>, newSorting: SortingState) => {
+            const sort = sortToString(newSorting);
+            if (sort !== sortToString(sorting)) {
+                persistListStateToUrl({ sort });
+            }
         },
-        onFilterChange: (table: Table<any>, filters: ColumnFiltersState) => {
-            persistListStateToUrl(table, { filters });
+        onFilterChange: (_table: Table<any>, filters: ColumnFiltersState) => {
+            if (JSON.stringify(filters) === JSON.stringify(columnFilters ?? [])) {
+                return;
+            }
+            persistListStateToUrl({ filters, page: 1 });
             if (pageId) {
                 setTableSettings(pageId, 'columnFilters', filters);
             }
