@@ -2,13 +2,13 @@
 title: "FacetValueService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/facet-value.service.ts" sourceLine="43" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/facet-value.service.ts" sourceLine="47" packageName="@vendure/core" />
 
 Contains methods relating to [FacetValue](/reference/typescript-api/entities/facet-value#facetvalue) entities.
 
 ```ts title="Signature"
 class FacetValueService {
-    constructor(connection: TransactionalConnection, translatableSaver: TranslatableSaver, configService: ConfigService, customFieldRelationService: CustomFieldRelationService, channelService: ChannelService, eventBus: EventBus, translator: TranslatorService, listQueryBuilder: ListQueryBuilder, requestCache: RequestContextCacheService)
+    constructor(connection: TransactionalConnection, translatableSaver: TranslatableSaver, configService: ConfigService, customFieldRelationService: CustomFieldRelationService, channelService: ChannelService, eventBus: EventBus, translator: TranslatorService, listQueryBuilder: ListQueryBuilder, requestCache: RequestContextCacheService, ownerAccessChecker: OwnerAccessChecker)
     findAll(ctx: RequestContext, lang: LanguageCode) => Promise<Array<Translated<FacetValue>>>;
     findAllList(ctx: RequestContext, options?: ListQueryOptions<FacetValue>, relations?: RelationPaths<FacetValue>) => Promise<PaginatedList<Translated<FacetValue>>>;
     findOne(ctx: RequestContext, id: ID) => Promise<Translated<FacetValue> | undefined>;

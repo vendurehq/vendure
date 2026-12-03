@@ -32,6 +32,7 @@
         "core.channel-stock-setting-cannot-be-null",
         "core.collection-id-or-slug-must-be-provided",
         "core.collection-id-slug-mismatch",
+        "core.collection-parent-owner-mismatch",
         "core.conditions-required-for-action",
         "core.config.duplicate-refund-destination-code",
         "core.config.incompatible-plugin",

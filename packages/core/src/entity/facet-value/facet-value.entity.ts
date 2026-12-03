@@ -1,8 +1,8 @@
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { Column, Entity, Index, JoinTable, ManyToMany, ManyToOne, OneToMany } from 'typeorm';
-
 import type { RequestContext } from '../../api/common/request-context';
-import { ChannelAware } from '../../common/types/common-types';
+
+import { ChannelAware, Owned } from '../../common/types/common-types';
 import { LocaleString, Translatable, Translation } from '../../common/types/locale-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
@@ -14,8 +14,11 @@ import { Channel } from '../channel/channel.entity';
 import { CustomFacetValueFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';
 import { Facet } from '../facet/facet.entity';
+import { OwnerColumns } from '../owner/owner-columns.decorator';
 import { ProductVariant } from '../product-variant/product-variant.entity';
 import { Product } from '../product/product.entity';
+import { Seller } from '../seller/seller.entity';
+import { Store } from '../store/store.entity';
 
 import { FacetValueTranslation } from './facet-value-translation.entity';
 
@@ -25,11 +28,17 @@ import { FacetValueTranslation } from './facet-value-translation.entity';
  *
  * @docsCategory entities
  */
+@OwnerColumns()
 @Entity()
-export class FacetValue extends VendureEntity implements Translatable, HasCustomFields, ChannelAware {
+export class FacetValue extends VendureEntity implements Translatable, HasCustomFields, ChannelAware, Owned {
     constructor(input?: DeepPartial<FacetValue>) {
         super(input);
     }
+
+    ownerStoreId: ID | null;
+    ownerStore?: Store | null;
+    ownerSellerId: ID | null;
+    ownerSeller?: Seller | null;
     name: LocaleString;
 
     @Column() code: string;

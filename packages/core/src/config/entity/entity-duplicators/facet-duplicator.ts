@@ -5,11 +5,13 @@ import {
     Permission,
 } from '@vendure/common/lib/generated-types';
 
+import { EntityNotFoundError } from '../../../common/error/errors';
 import { Injector } from '../../../common/injector';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { FacetValue } from '../../../entity/facet-value/facet-value.entity';
 import { Facet } from '../../../entity/facet/facet.entity';
 import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
+import { isReadableOwned } from '../../../service/helpers/utils/owner-scope';
 import { FacetValueService } from '../../../service/services/facet-value.service';
 import { FacetService } from '../../../service/services/facet.service';
 import { EntityDuplicator } from '../entity-duplicator';
@@ -48,9 +50,13 @@ export const facetDuplicator = new EntityDuplicator({
     },
     async duplicate({ ctx, id, args }) {
         const facet = await connection.getEntityOrThrow(ctx, Facet, id, {
-            // TODO(v4-channels P1-1): compares a Store id with Channel rows; valid only while Store id = Channel id.
+            // TODO(v4-channels P11-2): the Channel rows are a filter kept next to the owner; it goes with Channel.
             channelId: ctx.storeId,
         });
+        // Only a Facet the context may read can be copied. The copy belongs to the context.
+        if (!isReadableOwned(ctx, facet)) {
+            throw new EntityNotFoundError('Facet', id);
+        }
         const translations: FacetTranslationInput[] = facet.translations.map(translation => {
             return {
                 name: translation.name + ' (copy)',
@@ -73,11 +79,11 @@ export const facetDuplicator = new EntityDuplicator({
             const facetValues = await connection.getRepository(ctx, FacetValue).find({
                 where: {
                     facet: { id: facet.id },
-                    // TODO(v4-channels P1-1): compares a Store id with Channel rows; valid only while Store id = Channel id.
+                    // TODO(v4-channels P11-2): the Channel rows are a filter kept next to the owner; it goes with Channel.
                     channels: { id: ctx.storeId },
                 },
             });
-            for (const value of facetValues) {
+            for (const value of facetValues.filter(fv => isReadableOwned(ctx, fv))) {
                 const newValue = await facetValueService.create(ctx, duplicatedFacet, {
                     code: value.code + '-copy',
                     translations: value.translations.map(translation => ({

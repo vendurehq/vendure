@@ -29,6 +29,31 @@ class MigrationEntityPlugin {}
 class CompositeMigrationPlugin {}
 
 /**
+ * Runs the statements of the `up()` method of a generated migration file. TypeORM records generated
+ * columns, such as an owner scope key, with a parameterized insert into its metadata table, which a
+ * migration run would create.
+ */
+function runUpStatements(db: BetterSqlite3.Database, migrationFile: string) {
+    const src = fs.readFileSync(migrationFile, 'utf-8');
+    const upBody = src.slice(src.indexOf('up(queryRunner'), src.indexOf('public async down'));
+    // The parameters are a JSON array literal, which TypeORM writes on one line
+    const re = /queryRunner\.query\(`([\s\S]*?)`,\s*(undefined|\[[^\n]*?\])\);/g;
+    let match: RegExpExecArray | null;
+    while ((match = re.exec(upBody)) !== null) {
+        const sql = match[1].replace(/\\`/g, '`');
+        if (match[2] === 'undefined') {
+            db.exec(sql);
+        } else {
+            db.exec(
+                'CREATE TABLE IF NOT EXISTS "typeorm_metadata" ("type" varchar NOT NULL, "database" varchar, ' +
+                    '"schema" varchar, "table" varchar, "name" varchar, "value" text)',
+            );
+            db.prepare(sql).run(...(JSON.parse(match[2]) as unknown[]));
+        }
+    }
+}
+
+/**
  * Integration coverage for the `fromEmpty` (shadow-database) baseline generation. Uses
  * `better-sqlite3` so the test is self-contained and needs no external database server.
  *
@@ -49,28 +74,13 @@ describe('generateMigration fromEmpty', () => {
         },
     };
 
-    /** Extracts the `up()` SQL statements from a generated migration file. */
-    function extractUpSql(migrationFile: string): string[] {
-        const src = fs.readFileSync(migrationFile, 'utf-8');
-        const upBody = src.slice(src.indexOf('up(queryRunner'), src.indexOf('public async down'));
-        const re = /queryRunner\.query\(`([\s\S]*?)`,\s*undefined\)/g;
-        const statements: string[] = [];
-        let match: RegExpExecArray | null;
-        while ((match = re.exec(upBody)) !== null) {
-            statements.push(match[1].replace(/\\`/g, '`'));
-        }
-        return statements;
-    }
-
     // Populate the on-disk database up front (via a shadow-generated baseline) so the tests below do
     // not depend on execution order.
     beforeAll(async () => {
         const seed = await generateMigration(config, { name: 'seed', outputDir, fromEmpty: true });
         const db = new BetterSqlite3(dbPath);
         db.pragma('foreign_keys = OFF');
-        for (const statement of extractUpSql(seed as string)) {
-            db.exec(statement);
-        }
+        runUpStatements(db, seed as string);
         db.pragma('foreign_keys = ON');
         db.close();
     }, 60_000);
@@ -496,18 +506,6 @@ describe.each([
     ({ naming, namingStrategy, columnName, expectedTargets }) => {
         const col = (propertyName: string) => `"${columnName(propertyName)}"`;
 
-        function extractUpSql(migrationFile: string): string[] {
-            const src = fs.readFileSync(migrationFile, 'utf-8');
-            const upBody = src.slice(src.indexOf('up(queryRunner'), src.indexOf('public async down'));
-            const re = /queryRunner\.query\(`([\s\S]*?)`,\s*undefined\)/g;
-            const statements: string[] = [];
-            let match: RegExpExecArray | null;
-            while ((match = re.exec(upBody)) !== null) {
-                statements.push(match[1].replace(/\\`/g, '`'));
-            }
-            return statements;
-        }
-
         /** Evaluates the array which the generated migration passes to `deduplicateTranslations`. */
         function extractDeduplicationTargets(migrationFile: string) {
             const src = fs.readFileSync(migrationFile, 'utf-8');
@@ -543,9 +541,7 @@ describe.each([
                     });
                     const db = new BetterSqlite3(dbPath);
                     db.pragma('foreign_keys = OFF');
-                    for (const statement of extractUpSql(seed as string)) {
-                        db.exec(statement);
-                    }
+                    runUpStatements(db, seed as string);
                     const { sql: createSql } = db
                         .prepare(
                             "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'product_translation'",
@@ -615,9 +611,7 @@ describe.each([
                     }
                     const db = new BetterSqlite3(dbPath);
                     db.pragma('foreign_keys = OFF');
-                    for (const statement of extractUpSql(migrationFile as string)) {
-                        db.exec(statement);
-                    }
+                    runUpStatements(db, migrationFile as string);
                     const rows = db
                         .prepare(
                             `SELECT ${col('languageCode')} AS "languageCode", "name" FROM "product_translation" ORDER BY ${col('languageCode')}`,

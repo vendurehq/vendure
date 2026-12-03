@@ -27,7 +27,7 @@ export const CHANNEL_EVENT_REPLACEMENTS = new Map<string, string>([
     ],
     [
         'AssetChannelEvent',
-        'AssetChannelEvent is removed: a change of owner is an AssetEvent of type "updated". Likely AssetEvent.',
+        'AssetChannelEvent is removed: assigning an Asset to a Channel, or removing it from one, publishes an AssetEvent of type "updated". Likely AssetEvent.',
     ],
     ['ChannelStockSettingsEvent', 'ChannelStockSettingsEvent is renamed. Likely StoreStockSettingsEvent.'],
     [

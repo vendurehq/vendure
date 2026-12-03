@@ -44,7 +44,7 @@ import { SlugValidator } from '../helpers/slug-validator/slug-validator';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { isOptionGroupReadable } from '../helpers/utils/option-group-readability';
-import { isOwnedBySameOwnerOrGlobal } from '../helpers/utils/owner-scope';
+import { getFacetValuesHiddenFromContext, isOwnedBySameOwnerOrGlobal } from '../helpers/utils/owner-scope';
 import { assignToOwnerStoreChannel } from '../helpers/utils/owner-store-channel';
 
 import { AssetService } from './asset.service';
@@ -260,6 +260,8 @@ export class ProductService {
             channelId: ctx.storeId,
             relations: ['facetValues', 'facetValues.channels', 'assets'],
         });
+        // An update replaces only the FacetValues the context sees, and keeps the others
+        const hiddenFacetValues = getFacetValuesHiddenFromContext(ctx, product.facetValues);
         // Only the owner, or a global admin, may change the base data. Others may set the per-Store values.
         await this.ownerAccessChecker.assertCanUpdate(ctx, {
             owner: product,
@@ -269,9 +271,8 @@ export class ProductService {
             storeFields: ['enabledInChannel'],
             currentValues: {
                 assetIds: [...product.assets].sort((a, b) => a.position - b.position).map(a => a.assetId),
-                // The FacetValues an update replaces: those in the active Channel.
                 facetValueIds: product.facetValues
-                    .filter(fv => fv.channels.some(channel => idsAreEqual(channel.id, ctx.storeId)))
+                    .filter(fv => !hiddenFacetValues.includes(fv))
                     .map(fv => fv.id),
             },
             orderedFields: ['assetIds'],
@@ -285,12 +286,8 @@ export class ProductService {
             translationType: ProductTranslation,
             beforeSave: async p => {
                 if (input.facetValueIds) {
-                    // TODO(v4-channels P1-1): a FacetValue can be owned globally; filter a global FacetValue by its owner, not by ctx.storeId.
-                    const facetValuesInOtherChannels = product.facetValues.filter(fv =>
-                        fv.channels.every(channel => !idsAreEqual(channel.id, ctx.storeId)),
-                    );
                     p.facetValues = [
-                        ...facetValuesInOtherChannels,
+                        ...hiddenFacetValues,
                         ...(await this.facetValueService.findByIds(ctx, input.facetValueIds)),
                     ];
                 }

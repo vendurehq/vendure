@@ -19,6 +19,7 @@ import { ConfigService } from '../../../config/config.service';
 import { Logger } from '../../../config/logger/vendure-logger';
 import { findOptionsArrayToObject } from '../../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
+import { Asset } from '../../../entity/asset/asset.entity';
 import {
     ProductStore,
     ProductVariantChannel,
@@ -34,6 +35,7 @@ import { isEnabledInChannel } from '../../../service/helpers/channel-enabled-che
 import { EntityHydrator } from '../../../service/helpers/entity-hydrator/entity-hydrator.service';
 import { ProductPriceApplicator } from '../../../service/helpers/product-price-applicator/product-price-applicator';
 import { RequestContextService } from '../../../service/helpers/request-context/request-context.service';
+import { isVisibleInStore } from '../../../service/helpers/utils/owner-scope';
 import { ProductVariantService } from '../../../service/services/product-variant.service';
 import { PLUGIN_INIT_OPTIONS } from '../constants';
 import { SearchIndexItem } from '../entities/search-index-item.entity';
@@ -270,6 +272,15 @@ export class IndexerController {
             .getRepository(ctx, SearchIndexItem)
             .update({ productVariantAssetId: id }, { productVariantAssetId: null });
         return true;
+    }
+
+    /**
+     * The Asset if the Store's shop sees it. The default Channel's rows use the default Store's
+     * view, though the Admin API in the default Channel reads every owner.
+     */
+    private visibleInStore(asset: Asset | null | undefined, storeId: ID | undefined): Asset | undefined {
+        // TODO(v4-channels P7-1): default-Channel rows hide other Stores' Assets from a global admin; the per-Store index takes the Store from the row.
+        return asset && isVisibleInStore(asset, storeId) ? asset : undefined;
     }
 
     /**
@@ -538,6 +549,10 @@ export class IndexerController {
                         );
 
                         await this.productPriceApplicator.applyChannelPriceAndTax(variant, ctx);
+                        // The row is read by this Store's shop, which does not see an Asset owned
+                        // by another Store
+                        const productAsset = this.visibleInStore(product.featuredAsset, ctx.store?.id);
+                        const variantAsset = this.visibleInStore(variant.featuredAsset, ctx.store?.id);
                         const item = new SearchIndexItem({
                             // TODO(v4-channels P7-1): SearchIndexItem rows are keyed by channelId; the normalised index keys them by Store. Likely ctx.storeId.
                             channelId: ctx.channelId,
@@ -563,16 +578,12 @@ export class IndexerController {
                             productName: this.constrainIndexedText(productTranslation?.name ?? ''),
                             description: this.constrainIndexedText(productTranslation?.description ?? ''),
                             productVariantName: this.constrainIndexedText(variantTranslation?.name ?? ''),
-                            productAssetId: product.featuredAsset ? product.featuredAsset.id : null,
-                            productPreviewFocalPoint: product.featuredAsset
-                                ? product.featuredAsset.focalPoint
-                                : null,
-                            productVariantPreviewFocalPoint: variant.featuredAsset
-                                ? variant.featuredAsset.focalPoint
-                                : null,
-                            productVariantAssetId: variant.featuredAsset ? variant.featuredAsset.id : null,
-                            productPreview: product.featuredAsset ? product.featuredAsset.preview : '',
-                            productVariantPreview: variant.featuredAsset ? variant.featuredAsset.preview : '',
+                            productAssetId: productAsset ? productAsset.id : null,
+                            productPreviewFocalPoint: productAsset ? productAsset.focalPoint : null,
+                            productVariantPreviewFocalPoint: variantAsset ? variantAsset.focalPoint : null,
+                            productVariantAssetId: variantAsset ? variantAsset.id : null,
+                            productPreview: productAsset ? productAsset.preview : '',
+                            productVariantPreview: variantAsset ? variantAsset.preview : '',
                             channelIds: channelIds.map(x => x.toString()),
                             facetIds: this.getFacetIds(variant, product),
                             facetValueIds: this.getFacetValueIds(variant, product),
@@ -624,6 +635,7 @@ export class IndexerController {
      */
     private async saveSyntheticVariant(ctx: RequestContext, product: Product) {
         const productTranslation = this.getTranslation(product, ctx.languageCode);
+        const productAsset = this.visibleInStore(product.featuredAsset, ctx.store?.id);
         const item = new SearchIndexItem({
             // TODO(v4-channels P7-1): SearchIndexItem rows are keyed by channelId; the normalised index keys them by Store. Likely ctx.storeId.
             channelId: ctx.channelId,
@@ -639,11 +651,11 @@ export class IndexerController {
             productName: this.constrainIndexedText(productTranslation.name),
             description: this.constrainIndexedText(productTranslation.description),
             productVariantName: this.constrainIndexedText(productTranslation.name),
-            productAssetId: product.featuredAsset?.id ?? null,
-            productPreviewFocalPoint: product.featuredAsset?.focalPoint ?? null,
+            productAssetId: productAsset?.id ?? null,
+            productPreviewFocalPoint: productAsset?.focalPoint ?? null,
             productVariantPreviewFocalPoint: null,
             productVariantAssetId: null,
-            productPreview: product.featuredAsset?.preview ?? '',
+            productPreview: productAsset?.preview ?? '',
             productVariantPreview: '',
             // TODO(v4-channels P7-1): channelIds lists the channels the item is available in; the normalised index replaces it with the item's Store assignments.
             channelIds: [ctx.channelId.toString()],

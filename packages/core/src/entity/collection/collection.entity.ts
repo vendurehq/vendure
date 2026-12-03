@@ -12,9 +12,9 @@ import {
     TreeChildren,
     TreeParent,
 } from 'typeorm';
-
 import type { RequestContext } from '../../api/common/request-context';
-import { ChannelAware, Orderable } from '../../common/types/common-types';
+
+import { ChannelAware, Orderable, Owned } from '../../common/types/common-types';
 import { LocaleString, Translatable, Translation } from '../../common/types/locale-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { Asset } from '../asset/asset.entity';
@@ -26,7 +26,10 @@ import {
 import { Channel } from '../channel/channel.entity';
 import { CustomCollectionFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';
+import { OwnerColumns } from '../owner/owner-columns.decorator';
 import { ProductVariant } from '../product-variant/product-variant.entity';
+import { Seller } from '../seller/seller.entity';
+import { Store } from '../store/store.entity';
 
 import { CollectionAsset } from './collection-asset.entity';
 import { CollectionTranslation } from './collection-translation.entity';
@@ -37,15 +40,21 @@ import { CollectionTranslation } from './collection-translation.entity';
  *
  * @docsCategory entities
  */
+@OwnerColumns()
 @Entity()
 @Tree('closure-table')
 export class Collection
     extends VendureEntity
-    implements Translatable, HasCustomFields, ChannelAware, Orderable
+    implements Translatable, HasCustomFields, ChannelAware, Owned, Orderable
 {
     constructor(input?: DeepPartial<Collection>) {
         super(input);
     }
+
+    ownerStoreId: ID | null;
+    ownerStore?: Store | null;
+    ownerSellerId: ID | null;
+    ownerSeller?: Seller | null;
 
     @Column({ default: false })
     isRoot: boolean;
