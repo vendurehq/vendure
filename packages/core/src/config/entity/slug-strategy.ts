@@ -66,7 +66,8 @@ export interface SlugUniquenessScopeParams {
     entityId?: ID;
     /**
      * The channels the entity belongs to, or will belong to: for a new entity, the active
-     * channel; for an assignment, the target channel.
+     * channel; for an assignment, the target channel. The Stores which list a global entity only
+     * because their `globalCatalog` is `ALL` are not included.
      */
     channelIds: ID[];
 }

@@ -70,7 +70,6 @@ import { TranslatorService } from '../helpers/translator/translator.service';
 import { getFacetValuesHiddenFromContext, isReadableOwned } from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
 import { samplesEach } from '../helpers/utils/samples-each';
-import { isSkuTaken } from '../helpers/utils/sku';
 
 import { AssetService } from './asset.service';
 import { BuyerIdentityService } from './buyer-identity.service';
@@ -1549,9 +1548,48 @@ export class ProductVariantService {
      */
     private async assertSkuIsUnused(ctx: RequestContext, productId: ID, sku: string, variantId?: ID) {
         const owner = await this.getProductOwner(ctx, productId);
-        if (await isSkuTaken(this.connection, ctx, owner, sku, variantId)) {
+        if ((await this.findTakenSkus(ctx, owner, [sku], variantId)).length) {
             throw new UserInputError('error.sku-already-in-use', { sku });
         }
+    }
+
+    /**
+     * Returns those of the SKUs which a non-deleted variant of a Product with the same owner uses,
+     * as they are stored. An empty SKU is never taken. Imports through the FastImporterService are
+     * not checked.
+     *
+     * @internal
+     */
+    async findTakenSkus(
+        ctx: RequestContext,
+        owner: Pick<Product, 'ownerStoreId' | 'ownerSellerId'>,
+        skus: string[],
+        excludeVariantId?: ID,
+    ): Promise<string[]> {
+        const candidates = skus.filter(sku => !!sku);
+        if (!candidates.length) {
+            return [];
+        }
+        const qb = this.connection
+            .getRepository(ctx, ProductVariant)
+            .createQueryBuilder('variant')
+            .innerJoin('variant.product', 'product')
+            .select('variant.sku', 'sku')
+            .where('variant.sku IN (:...candidates)', { candidates })
+            .andWhere('variant.deletedAt IS NULL')
+            .andWhere('product.deletedAt IS NULL');
+        for (const column of ['ownerStoreId', 'ownerSellerId'] as const) {
+            if (owner[column] == null) {
+                qb.andWhere(`product.${column} IS NULL`);
+            } else {
+                qb.andWhere(`product.${column} = :${column}`, { [column]: owner[column] });
+            }
+        }
+        if (excludeVariantId != null) {
+            qb.andWhere('variant.id != :excludeVariantId', { excludeVariantId });
+        }
+        const rows: Array<{ sku: string }> = await qb.getRawMany();
+        return rows.map(row => row.sku);
     }
 
     /**

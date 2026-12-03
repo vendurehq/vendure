@@ -6,7 +6,7 @@ import { RequestContext } from '../../api/common/request-context';
 import { UserInputError } from '../../common/error/errors';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 
-import { SlugValidator } from './slug-validator/slug-validator';
+import { SlugScope, SlugValidator } from './slug-validator/slug-validator';
 import { SlugService } from './slug.service';
 
 /**
@@ -35,7 +35,7 @@ export interface GenerateSlugFromInputParams {
 interface StoreScope {
     translationEntity: Type<any>;
     relation: string;
-    storeIds: ID[];
+    scope: Exclude<SlugScope, 'global'>;
 }
 
 /**
@@ -96,7 +96,7 @@ export class EntitySlugService {
                 storeScope = {
                     translationEntity: entityMetadata.target as any,
                     relation: ownerRelationPropertyName,
-                    storeIds: scope,
+                    scope,
                 };
             }
         }
@@ -245,11 +245,11 @@ export class EntitySlugService {
         if (!matches.length) {
             return false;
         }
-        const storeIds = await this.slugValidator.getStoreIdsOfEntities(
+        const storeIds = await this.slugValidator.getStoreIdsInScope(
             ctx,
             storeScope.translationEntity,
             matches.map(m => m.id),
-            storeScope.storeIds,
+            storeScope.scope,
         );
         return [...storeIds.values()].some(ids => ids.length);
     }

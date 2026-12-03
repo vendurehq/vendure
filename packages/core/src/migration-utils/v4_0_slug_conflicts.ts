@@ -110,6 +110,7 @@ function readSlugRows(
                 t.${esc('languageCode')} AS ${esc('languageCode')}, t.${esc('slug')} AS ${esc('slug')}
          FROM ${tbl(`${base}_translation`)} t
          INNER JOIN ${tbl(base)} b ON b.${esc('id')} = t.${esc('baseId')}
+         ${joinSharedSlugs(queryRunner, base)}
          INNER JOIN ${escTable(queryRunner, assignments.table)} j ON j.${esc(`${base}Id`)} = b.${esc('id')}
          INNER JOIN ${tbl('channel')} c ON c.${esc('id')} = j.${scopeId}
          WHERE t.${esc('slug')} IS NOT NULL ${notDeleted}`,
@@ -134,18 +135,36 @@ async function readImplicitSlugRows(
     const esc = (name: string) => getDataSource(queryRunner).driver.escape(name);
     const tbl = (name: string) => escTable(queryRunner, qualifiedTableName(queryRunner, name));
     const notDeleted = softDelete ? `AND b.${esc('deletedAt')} IS NULL` : '';
-    return queryRunner.query(
+    const [query, parameters] = queryRunner.connection.driver.escapeQueryWithParameters(
         `SELECT b.${esc('id')} AS ${esc('id')}, c.${esc('id')} AS ${esc('channelId')},
                 c.${esc('code')} AS ${esc('channelCode')},
                 t.${esc('languageCode')} AS ${esc('languageCode')}, t.${esc('slug')} AS ${esc('slug')}
          FROM ${tbl(`${base}_translation`)} t
          INNER JOIN ${tbl(base)} b ON b.${esc('id')} = t.${esc('baseId')}
+         ${joinSharedSlugs(queryRunner, base)}
          INNER JOIN ${tbl('store')} s ON s.${esc('id')} = b.${esc('ownerStoreId')}
              OR (b.${esc('ownerStoreId')} IS NULL AND b.${esc('ownerSellerId')} IS NULL
-                 AND s.${esc('globalCatalog')} = 'ALL')
+                 AND s.${esc('globalCatalog')} = :all)
          INNER JOIN ${tbl('channel')} c ON c.${esc('id')} = s.${esc('id')}
          WHERE t.${esc('slug')} IS NOT NULL ${notDeleted}`,
+        { all: 'ALL' },
     );
+    // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists, so the join to channel gives its code.
+    return queryRunner.query(query, parameters);
+}
+
+/**
+ * Limits the translations `t` to the slugs which more than one entity uses in a language, so that
+ * only possible conflicts are read.
+ */
+function joinSharedSlugs(queryRunner: QueryRunner, base: CatalogEntity): string {
+    const esc = (name: string) => getDataSource(queryRunner).driver.escape(name);
+    const table = escTable(queryRunner, qualifiedTableName(queryRunner, `${base}_translation`));
+    return `INNER JOIN (
+             SELECT ${esc('languageCode')}, ${esc('slug')} FROM ${table}
+             GROUP BY ${esc('languageCode')}, ${esc('slug')}
+             HAVING COUNT(DISTINCT ${esc('baseId')}) > 1
+         ) d ON d.${esc('languageCode')} = t.${esc('languageCode')} AND d.${esc('slug')} = t.${esc('slug')}`;
 }
 
 /**

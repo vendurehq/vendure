@@ -7,8 +7,10 @@ import {
     ProductTranslationInput,
 } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
+import { unique } from '@vendure/common/lib/unique';
 import { IsNull } from 'typeorm';
 
+import { RequestContext } from '../../../api/common/request-context';
 import { idsAreEqual } from '../../../common';
 import { Injector } from '../../../common/injector';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
@@ -19,7 +21,6 @@ import { Product } from '../../../entity/product/product.entity';
 import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
 import { OwnerAccessChecker } from '../../../service/helpers/owner-access-checker/owner-access-checker';
 import { isOwnedBySameOwnerOrGlobal } from '../../../service/helpers/utils/owner-scope';
-import { isSkuTaken } from '../../../service/helpers/utils/sku';
 import { ProductOptionGroupService } from '../../../service/services/product-option-group.service';
 import { ProductOptionService } from '../../../service/services/product-option.service';
 import { ProductVariantService } from '../../../service/services/product-variant.service';
@@ -33,6 +34,39 @@ let productVariantService: ProductVariantService;
 let productOptionGroupService: ProductOptionGroupService;
 let productOptionService: ProductOptionService;
 let ownerAccessChecker: OwnerAccessChecker;
+
+/**
+ * The SKUs of the copied variants: `ABC-copy`, or `ABC-copy-2` and so on where that is taken,
+ * because a SKU is unique per owner. The candidates of all variants are checked together, ten
+ * numbers at a time.
+ */
+async function getCopySkus(ctx: RequestContext, owner: Product, sourceSkus: string[]): Promise<string[]> {
+    const result: string[] = [];
+    // Lower-cased, because some databases compare SKUs without regard to case
+    const used = new Set<string>();
+    let pending = sourceSkus.map((sku, index) => ({ sku, index }));
+    for (let first = 1; pending.length; first += 10) {
+        const candidatesOf = (sku: string) =>
+            Array.from({ length: 10 }, (_, i) =>
+                first + i === 1 ? `${sku}-copy` : `${sku}-copy-${first + i}`,
+            );
+        const taken = await productVariantService.findTakenSkus(
+            ctx,
+            owner,
+            unique(pending.flatMap(({ sku }) => candidatesOf(sku))),
+        );
+        taken.forEach(sku => used.add(sku.toLowerCase()));
+        pending = pending.filter(({ sku, index }) => {
+            const free = candidatesOf(sku).find(candidate => !used.has(candidate.toLowerCase()));
+            if (free) {
+                used.add(free.toLowerCase());
+                result[index] = free;
+            }
+            return !free;
+        });
+    }
+    return result;
+}
 
 /**
  * @description
@@ -186,19 +220,11 @@ export const productDuplicator = new EntityDuplicator({
                     channelAssignmentService.getCustomFieldsToCopy(ctx, ProductVariant, variant),
                 ),
             );
-            // A SKU is unique per owner, so a second copy of a variant gets a numbered SKU
-            const skus: string[] = [];
-            for (const variant of productVariants) {
-                let sku = `${variant.sku}-copy`;
-                for (
-                    let n = 2;
-                    skus.includes(sku) || (await isSkuTaken(connection, ctx, duplicatedProduct, sku));
-                    n++
-                ) {
-                    sku = `${variant.sku}-copy-${n}`;
-                }
-                skus.push(sku);
-            }
+            const skus = await getCopySkus(
+                ctx,
+                duplicatedProduct,
+                productVariants.map(variant => variant.sku),
+            );
             const variantInput: CreateProductVariantInput[] = productVariants.map((variant, i) => {
                 // Shared option groups keep their option ids; copied groups have new ones
                 const optionIds = variant.options.map(o => copiedOptionIds.get(o.id.toString()) ?? o.id);

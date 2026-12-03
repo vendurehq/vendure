@@ -3,7 +3,7 @@ import { LanguageCode } from '@vendure/common/lib/generated-types';
 import { normalizeString } from '@vendure/common/lib/normalize-string';
 import { ID, Type } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
-import { In } from 'typeorm';
+import { In, Not } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { UserInputError } from '../../../common/error/errors';
@@ -44,10 +44,11 @@ export type TranslationEntity = VendureEntity & {
 
 /**
  * @description
- * The set of Stores (which have the ids of their Channels) within which a slug must be unique.
- * `'global'` means every Store.
+ * The Stores (which have the ids of their Channels) within which a slug must be unique: those in
+ * `storeIds` and, if `allStores` is true, every Store whose `globalCatalog` is `ALL`. The latter
+ * are not listed one by one, as there may be very many of them. `'global'` means every Store.
  */
-export type SlugScope = ID[] | 'global';
+export type SlugScope = { storeIds: ID[]; allStores: boolean } | 'global';
 
 interface SlugHolder {
     base: any;
@@ -85,8 +86,8 @@ export class SlugValidator {
      * Normalizes the slug to be URL-safe, and ensures it is unique for the given languageCode
      * within the Stores the entity is in. Mutates the input.
      *
-     * Pass the `owner` of an entity which is being created, if it is not the default owner of the
-     * context. The owner of an existing entity is read from the database.
+     * @param owner The owner of an entity which is being created, if it is not the default owner
+     * of the context. The owner of an existing entity is read from the database. Since 4.0.0.
      */
     async validateSlugs<T extends InputWithSlug, E extends TranslationEntity>(
         ctx: RequestContext,
@@ -113,10 +114,13 @@ export class SlugValidator {
                 let suffix = 1;
                 const alreadySuffixed = /-\d+$/;
                 let holders: SlugHolder[];
+                // Only the requested slug can be rejected, so that an error never names a slug
+                // which the user did not type
+                let isRequestedSlug = true;
                 do {
                     holders = await this.findSlugHolders(ctx, translationEntity, t, scope, input.id);
                     if (holders.length) {
-                        if (isGlobalEntity) {
+                        if (isGlobalEntity && isRequestedSlug) {
                             await this.assertNotTakenInStore(ctx, t.slug, holders);
                         }
                         suffix++;
@@ -125,6 +129,7 @@ export class SlugValidator {
                         } else {
                             t.slug = `${t.slug}-${suffix}`;
                         }
+                        isRequestedSlug = false;
                     }
                 } while (holders.length);
             }
@@ -313,29 +318,20 @@ export class SlugValidator {
         owner?: OwnerColumnValues,
     ): Promise<SlugScope> {
         const defaultChannel = await this.channelService.getDefaultChannel(ctx);
-        let storeIds: ID[] = [];
+        const isCatalogEntity = !!getStoreCatalogAssignment(this.getBaseType(translationEntity));
+        const entityOwner =
+            baseId != null
+                ? await this.getOwner(ctx, translationEntity, baseId)
+                : (owner ?? (await this.getOwner(ctx, translationEntity)));
+        const storeIds: ID[] = [];
         if (baseId != null) {
-            const byEntity = await this.getStoreIdsOfEntities(ctx, translationEntity, [baseId]);
-            storeIds = [...byEntity.values()].flat();
-        } else {
-            const newOwner = owner ?? (await this.getOwner(ctx, translationEntity));
-            if (!ctx.isGlobal) {
-                storeIds.push(ctx.storeId);
-            }
-            if (newOwner?.ownerStoreId != null) {
-                storeIds.push(newOwner.ownerStoreId);
-            } else if (
-                newOwner &&
-                newOwner.ownerSellerId == null &&
-                getStoreCatalogAssignment(this.getBaseType(translationEntity))
-            ) {
-                // A new global entity is listed at once in every Store with `globalCatalog: ALL`
-                const allStores = await this.connection.getRepository(ctx, Store).find({
-                    where: { globalCatalog: StoreGlobalCatalog.ALL },
-                    select: { id: true },
-                });
-                storeIds.push(...allStores.map(store => store.id));
-            }
+            const rows = await this.getAssignedStoreIds(ctx, translationEntity, [baseId]);
+            storeIds.push(...rows.map(r => r.channelId));
+        } else if (!ctx.isGlobal) {
+            storeIds.push(ctx.storeId);
+        }
+        if (entityOwner?.ownerStoreId != null) {
+            storeIds.push(entityOwner.ownerStoreId);
         }
         // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
         const channelIds = storeIds.length ? uniqueIds(storeIds) : [ctx.channelId];
@@ -344,28 +340,68 @@ export class SlugValidator {
             return 'global';
         }
         const nonDefault = channelIds.filter(id => !idsAreEqual(id, defaultChannel.id));
+        // A global entity is also listed in every Store with `globalCatalog: ALL`
+        const allStores =
+            isCatalogEntity &&
+            entityOwner != null &&
+            entityOwner.ownerStoreId == null &&
+            entityOwner.ownerSellerId == null &&
+            (await this.connection.getRepository(ctx, Store).exists({
+                where: { globalCatalog: StoreGlobalCatalog.ALL, id: Not(defaultChannel.id) },
+            }));
         // An entity that is only in the default channel is checked against every entity.
-        return nonDefault.length ? nonDefault : 'global';
+        return nonDefault.length || allStores ? { storeIds: nonDefault, allStores } : 'global';
     }
 
     /**
-     * Returns the ids of the Stores each of the entities is in, keyed by entity id, limited to the
-     * given Stores, if any. For a Product or Collection this includes the Stores which list it
-     * without a row.
+     * Returns the ids of the Stores of the scope which each of the entities is in, keyed by entity
+     * id. For a Product or Collection this includes the Stores which list it without a row.
      *
      * @internal
      */
-    async getStoreIdsOfEntities(
+    async getStoreIdsInScope(
         ctx: RequestContext,
         translationEntity: Type<any>,
         baseIds: ID[],
-        storeIds?: ID[],
+        scope: Exclude<SlugScope, 'global'>,
     ): Promise<Map<string, ID[]>> {
         const baseType = this.getBaseType(translationEntity);
+        const result = new Map<string, ID[]>();
         if (getStoreCatalogAssignment(baseType)) {
-            return this.channelAssignmentService.getStoreIdsOfMembers(ctx, baseType, baseIds, storeIds);
+            const members = await this.channelAssignmentService.getStoreIdsOfMembers(ctx, baseType, baseIds);
+            members.forEach((storeIds, baseId) => result.set(baseId, storeIds));
+        } else {
+            for (const row of await this.getAssignedStoreIds(ctx, translationEntity, baseIds)) {
+                result.set(String(row.id), [...(result.get(String(row.id)) ?? []), row.channelId]);
+            }
         }
-        const qb = this.connection
+        const inScope = new Set(scope.storeIds.map(String));
+        if (scope.allStores) {
+            const defaultChannel = await this.channelService.getDefaultChannel(ctx);
+            const allStores = await this.connection.getRepository(ctx, Store).find({
+                where: { globalCatalog: StoreGlobalCatalog.ALL, id: Not(defaultChannel.id) },
+                select: { id: true },
+            });
+            allStores.forEach(store => inScope.add(String(store.id)));
+        }
+        for (const [baseId, storeIds] of result) {
+            result.set(
+                baseId,
+                storeIds.filter(id => inScope.has(String(id))),
+            );
+        }
+        return result;
+    }
+
+    /**
+     * The Channels each of the entities is assigned to, with a row.
+     */
+    private getAssignedStoreIds(
+        ctx: RequestContext,
+        translationEntity: Type<any>,
+        baseIds: ID[],
+    ): Promise<Array<{ id: ID; channelId: ID }>> {
+        return this.connection
             .getRepository(ctx, translationEntity)
             .createQueryBuilder('translation')
             .innerJoin('translation.base', 'base')
@@ -373,22 +409,14 @@ export class SlugValidator {
             .where('base.id IN (:...baseIds)', { baseIds })
             .select('base.id', 'id')
             .addSelect('channel.id', 'channelId')
-            .distinct(true);
-        if (storeIds) {
-            qb.andWhere('channel.id IN (:...storeIds)', { storeIds });
-        }
-        const rows: Array<{ id: ID; channelId: ID }> = await qb.getRawMany();
-        const result = new Map<string, ID[]>();
-        for (const row of rows) {
-            result.set(String(row.id), [...(result.get(String(row.id)) ?? []), row.channelId]);
-        }
-        return result;
+            .distinct(true)
+            .getRawMany();
     }
 
     /**
-     * The non-deleted entities which use the slug in the scope, with the Stores in the scope each
-     * of them is in. Only the Stores of the entities which hold the slug are looked up, so the cost
-     * does not grow with the number of Stores the slug is checked in.
+     * The non-deleted entities which use the slug in the scope, with the Stores of the scope each
+     * of them is in. The query does not list the Stores of the scope: it finds the entities with
+     * the slug, and their Stores are then compared with the scope.
      */
     private async findSlugHolders(
         ctx: RequestContext,
@@ -413,7 +441,7 @@ export class SlugValidator {
         if (scope === 'global' || !matches.length) {
             return matches.map(m => ({ base: m.base, storeIds: [] }));
         }
-        const storeIds = await this.getStoreIdsOfEntities(
+        const storeIds = await this.getStoreIdsInScope(
             ctx,
             translationEntity,
             matches.map(m => m.base.id),
