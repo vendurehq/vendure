@@ -1143,6 +1143,7 @@ export class OrderService implements OnApplicationBootstrap {
                 listPriceIncludesTax: ctx.channel.pricesIncludeTax,
                 order,
                 ...surchargeInput,
+                source: 'intent',
             }),
         );
         order.surcharges.push(surcharge);
@@ -2933,7 +2934,7 @@ export class OrderService implements OnApplicationBootstrap {
         await this.promotionService.runPromotionSideEffects(ctx, order, activePromotionsPre);
         await this.connection.getRepository(ctx, OrderLine).save(updatedOrder.lines, { reload: false });
         await this.connection.getRepository(ctx, ShippingLine).save(order.shippingLines, { reload: false });
-        await saveSurchargePrices(ctx, this.connection, order.surcharges);
+        await saveSurchargePrices(ctx, this.connection, order);
 
         return assertFound(this.findOne(ctx, order.id, relations));
     }

@@ -98,6 +98,7 @@ export function readStoredPriceResult(order: Order): OrderPriceResult {
         shippingLines,
         surcharges: (order.surcharges ?? []).map(surcharge => ({
             surchargeId: surcharge.id,
+            source: surcharge.source ?? 'intent',
             type: surcharge.type ?? 'surcharge',
             description: surcharge.description,
             sku: surcharge.sku,

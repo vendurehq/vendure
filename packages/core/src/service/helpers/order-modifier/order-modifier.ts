@@ -430,7 +430,7 @@ export class OrderModifier {
         await this.connection
             .getRepository(ctx, ShippingLine)
             .save(fullOrder.shippingLines, { reload: false });
-        await saveSurchargePrices(ctx, this.connection, fullOrder.surcharges);
+        await saveSurchargePrices(ctx, this.connection, fullOrder);
         // The value of the cancelled units of each line: the line before the cancellation minus
         // the line after it. Refunds of these units read it.
         for (const value of pricing.values) {
@@ -696,6 +696,7 @@ export class OrderModifier {
                     listPrice: surchargeInput.price,
                     listPriceIncludesTax: surchargeInput.priceIncludesTax,
                     taxLines,
+                    source: 'intent',
                     order,
                 }),
             );
@@ -920,7 +921,7 @@ export class OrderModifier {
             .save(modification);
         await this.connection.getRepository(ctx, Order).save(order);
         await this.connection.getRepository(ctx, ShippingLine).save(order.shippingLines, { reload: false });
-        await saveSurchargePrices(ctx, this.connection, order.surcharges);
+        await saveSurchargePrices(ctx, this.connection, order);
         await this.eventBus.publish(new OrderEvent(ctx, order, 'updated', input));
         return { order, modification: createdModification, promotionsFrozen: freezePromotions };
     }

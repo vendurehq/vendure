@@ -69,10 +69,23 @@ describe('Order pricing snapshot', () => {
     // Counts the pricing runs: a cancellation is priced from the stored snapshot, without one
     const strategy = new DefaultOrderPricingStrategy();
     let priceOrderCalls = 0;
+    // When set, the strategy adds a handling fee of this price as its own part on every run
+    let handlingFee: number | undefined;
     const priceOrder = strategy.priceOrder.bind(strategy);
-    strategy.priceOrder = (requestContext, input) => {
+    strategy.priceOrder = async (requestContext, input) => {
         priceOrderCalls++;
-        return priceOrder(requestContext, input);
+        const result = await priceOrder(requestContext, input);
+        if (handlingFee != null) {
+            result.surcharges.push({
+                type: 'fee',
+                description: 'Handling',
+                sku: 'HANDLING',
+                price: handlingFee,
+                priceWithTax: handlingFee,
+                taxLines: [],
+            });
+        }
+        return result;
     };
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
@@ -701,6 +714,80 @@ describe('Order pricing snapshot', () => {
     });
 
     // OSS-1819
+    // OSS-1821
+    describe('surcharge ownership', () => {
+        const orderSurchargesDocument = adminGraphql(`
+            query OrderSurcharges($id: ID!) {
+                order(id: $id) {
+                    surchargeTotalWithTax
+                    totalWithTax
+                    surcharges {
+                        sku
+                        source
+                        priceWithTax
+                    }
+                }
+            }
+        `);
+
+        async function surchargeRows(orderId: string) {
+            return connection.rawConnection
+                .getRepository('Surcharge')
+                .find({ where: { order: { id: orderId.replace('T_', '') } } }) as Promise<any[]>;
+        }
+
+        it("replaces the strategy's own part on every run, and keeps it through a partial cancellation", async () => {
+            handlingFee = 50;
+            try {
+                const placed = await placeOrder([{ variantId: 'T_1', quantity: 2 }]);
+                // Many runs priced the cart: each replaced the part of the run before it
+                const rows = await surchargeRows(placed.id);
+                expect(rows.map(r => [r.sku, r.source, r.priceWithTax])).toEqual([
+                    ['HANDLING', 'pricing', 50],
+                ]);
+                const { order } = await adminClient.query(orderSurchargesDocument, { id: placed.id });
+                expect(order!.surcharges).toEqual([{ sku: 'HANDLING', source: 'pricing', priceWithTax: 50 }]);
+                expect(order!.surchargeTotalWithTax).toBe(50);
+
+                // A cancellation keeps the strategy's part as paid until the last line goes
+                await adminClient.query(cancelOrderDocument, {
+                    input: { orderId: placed.id, lines: [{ orderLineId: placed.lines[0].id, quantity: 1 }] },
+                });
+                const afterPartial = await surchargeRows(placed.id);
+                expect(afterPartial.map(r => [r.id, r.priceWithTax])).toEqual([[rows[0].id, 50]]);
+
+                await adminClient.query(cancelOrderDocument, {
+                    input: { orderId: placed.id, lines: [{ orderLineId: placed.lines[0].id, quantity: 1 }] },
+                });
+                const cancelled = await loadOrder(placed.id);
+                expect(cancelled.surcharges.map(s => [s.id, s.priceWithTax])).toEqual([[rows[0].id, 0]]);
+                expect(cancelled.surchargeTotalWithTax).toBe(0);
+            } finally {
+                handlingFee = undefined;
+            }
+        });
+
+        it('shows a surcharge an admin added, and one stored before v4, as intent', async () => {
+            const placed = await placeOrder([{ variantId: 'T_1', quantity: 1 }]);
+            await adminClient.query(adminTransitionToStateDocument, { id: placed.id, state: 'Modifying' });
+            const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                input: {
+                    orderId: placed.id,
+                    dryRun: false,
+                    surcharges: [
+                        { description: 'Gift wrap', sku: 'WRAP', price: 300, priceIncludesTax: true },
+                    ],
+                },
+            });
+            expect((modifyOrder as any).errorCode).toBeUndefined();
+            const [row] = await surchargeRows(placed.id);
+            expect(row.source).toBe('intent');
+            await connection.rawConnection.getRepository('Surcharge').update(row.id, { source: null });
+            const { order } = await adminClient.query(orderSurchargesDocument, { id: placed.id });
+            expect(order!.surcharges).toEqual([{ sku: 'WRAP', source: 'intent', priceWithTax: 300 }]);
+        });
+    });
+
     describe('stability', () => {
         let cartId: string;
 

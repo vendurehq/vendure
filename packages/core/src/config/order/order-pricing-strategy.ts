@@ -7,6 +7,7 @@ import {
     PricedCharge,
     SnapshotTaxLine,
     SnapshotTaxSummaryEntry,
+    SurchargeSource,
     SurchargeType,
 } from '../../common/order-pricing/order-price-snapshot-types';
 import { InjectableStrategy } from '../../common/types/injectable-strategy';
@@ -79,6 +80,8 @@ export interface OrderPricingOptions {
  * @description
  * What the customer asked for. `order` is a working copy: a detached `Order` with its lines,
  * shipping lines, surcharges, promotions and customer. Saving it, or any of its parts, throws.
+ * Its surcharges are the ones an admin or plugin added (`source` `intent`): the strategy's own
+ * parts from the last run aren't in it.
  */
 export interface OrderPricingInput {
     order: Order;
@@ -171,9 +174,17 @@ export interface ShippingLinePriceResult {
 export interface SurchargePriceResult {
     /**
      * Set for a surcharge an admin or plugin added. Missing for a part the strategy adds, such
-     * as a `rounding` surcharge.
+     * as a `rounding` surcharge, and for a surcharge of `order` that isn't saved yet, which is
+     * returned at its own position in `order.surcharges`.
      */
     surchargeId?: ID;
+    /**
+     * Who owns the surcharge. Vendure sets it on the result: `intent` for a surcharge of `order`,
+     * `pricing` for a part the strategy adds. A strategy may change the tax of an `intent`
+     * surcharge, never its price. Every run replaces the `pricing` surcharges, so a strategy
+     * returns its parts on every run.
+     */
+    source?: SurchargeSource;
     type: SurchargeType;
     description: string;
     sku: string;

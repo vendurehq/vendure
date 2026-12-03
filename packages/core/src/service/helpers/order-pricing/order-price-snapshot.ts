@@ -9,6 +9,7 @@ import {
     SnapshotTaxSummaryEntry,
 } from '../../../common/order-pricing/order-price-snapshot-types';
 import { orderLineUnitPriceChangeSinceAdded } from '../../../common/order-pricing/price-arithmetic';
+import { roundMoney } from '../../../common/round-money';
 import { sumTaxAmounts } from '../../../common/tax-utils';
 import { idsAreEqual } from '../../../common/utils';
 import {
@@ -22,6 +23,7 @@ import {
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { Promotion } from '../../../entity/promotion/promotion.entity';
+import { Surcharge } from '../../../entity/surcharge/surcharge.entity';
 
 export interface OrderLineSnapshot extends OrderLinePriceResult {
     discountedLinePrice: number;
@@ -69,7 +71,7 @@ export interface OrderPriceSnapshot {
 }
 
 export interface OrderPricingViolation {
-    invariant: 'I1' | 'I2' | 'I3' | 'I4' | 'I5' | 'I6' | 'I7';
+    invariant: 'I1' | 'I2' | 'I3' | 'I4' | 'I5' | 'I6' | 'I7' | 'intent-surcharge';
     part: string;
     message: string;
 }
@@ -428,9 +430,68 @@ function unmatchedParts(order: Order, snapshot: OrderPriceSnapshot): string[] {
             .filter((ss, i) => !findPart(order.shippingLines, ss.shippingLineId, i))
             .map(ss => `ShippingLine:${String(ss.shippingLineId)}`),
         ...snapshot.surcharges
-            .filter((sur, i) => !findPart(order.surcharges, sur.surchargeId, i))
+            .filter((sur, i) => !findSurcharge(order, sur, i) && !isNewPart(sur))
             .map(sur => `Surcharge:${String(sur.surchargeId ?? sur.sku)}`),
     ];
+}
+
+/** A part the strategy returned in this run, which is stored as a new row. */
+function isNewPart(sur: SurchargePriceResult) {
+    return sur.source === 'pricing' && sur.surchargeId == null;
+}
+
+/**
+ * The stored surcharge of a result surcharge: an `intent` one by its ID or position among the
+ * intent surcharges, a `pricing` one by its ID (a cancellation lists the strategy's parts as stored).
+ */
+function findSurcharge(order: Order, sur: SurchargePriceResult, index: number) {
+    if (sur.source === 'pricing') {
+        return sur.surchargeId == null ? undefined : findPart(order.surcharges, sur.surchargeId, index);
+    }
+    return findPart(intentSurcharges(order), sur.surchargeId, index);
+}
+
+/**
+ * @description
+ * The surcharges that an admin or a plugin added: every surcharge but the
+ * {@link OrderPricingStrategy}'s own parts. A surcharge without a `source` was stored before v4,
+ * and counts as `intent`.
+ */
+export function intentSurcharges(order: Order): Surcharge[] {
+    return (order.surcharges ?? []).filter(surcharge => surcharge.source !== 'pricing');
+}
+
+/**
+ * @description
+ * Sets the `source` of each surcharge in a strategy's result, and checks that the strategy kept
+ * the price of every `intent` surcharge. A result surcharge is `intent` when it has the ID of a
+ * surcharge of the working copy, or when it has no ID and stands at the position of a surcharge
+ * that isn't saved yet. Every other one is `pricing`, unless the strategy set that itself. A
+ * strategy may change the tax of an `intent` surcharge, never its list price on its own tax basis.
+ */
+export function assignSurchargeSources(
+    workingCopy: Order,
+    surcharges: SurchargePriceResult[],
+): OrderPricingViolation[] {
+    const intent = workingCopy.surcharges ?? [];
+    const violations: OrderPricingViolation[] = [];
+    surcharges.forEach((sur, i) => {
+        const surcharge = sur.source === 'pricing' ? undefined : findPart(intent, sur.surchargeId, i);
+        sur.source = surcharge || sur.surchargeId != null ? 'intent' : 'pricing';
+        if (!surcharge) {
+            return;
+        }
+        const listPrice = roundMoney(surcharge.listPrice);
+        const priced = surcharge.listPriceIncludesTax ? sur.priceWithTax : sur.price;
+        if (priced !== listPrice) {
+            violations.push({
+                invariant: 'intent-surcharge',
+                part: `Surcharge:${String(surcharge.id ?? surcharge.sku)}`,
+                message: `the price of a surcharge the strategy doesn't own changed (${priced} != ${listPrice})`,
+            });
+        }
+    });
+    return violations;
 }
 
 /**
@@ -536,16 +597,32 @@ export function storeOrderPriceSnapshot(order: Order, workingCopy: Order, snapsh
         shippingLine.charges = [];
         shippingLine.taxLines = ss.taxLines;
     });
+    // The surcharges of the result are updated in place. A part that the strategy returned in this
+    // run is a new row, and replaces the strategy's parts from the last run, which the result
+    // doesn't list: saveSurchargePrices() deletes those.
+    const kept: Surcharge[] = [];
     snapshot.surcharges.forEach((sur, i) => {
-        const surcharge = findPart(order.surcharges, sur.surchargeId, i);
+        const surcharge = isNewPart(sur)
+            ? new Surcharge({
+                  source: 'pricing',
+                  description: sur.description,
+                  sku: sur.sku,
+                  listPrice: sur.price,
+                  listPriceIncludesTax: false,
+              })
+            : findSurcharge(order, sur, i);
         if (!surcharge) {
             return;
         }
+        kept.push(surcharge);
         surcharge.type = sur.type;
         surcharge.price = sur.price;
         surcharge.priceWithTax = sur.priceWithTax;
         surcharge.taxLines = sur.taxLines;
     });
+    if (order.surcharges) {
+        order.surcharges = [...intentSurcharges(order), ...kept.filter(s => s.source === 'pricing')];
+    }
     order.subTotal = snapshot.subTotal;
     order.subTotalWithTax = snapshot.subTotalWithTax;
     order.surchargeTotal = snapshot.surchargeTotal;

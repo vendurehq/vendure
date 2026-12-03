@@ -27,6 +27,8 @@ import {
 } from './order-cancellation';
 import {
     assembleOrderPriceSnapshot,
+    assignSurchargeSources,
+    intentSurcharges,
     OrderPriceSnapshot,
     OrderPricingValidationError,
     storeOrderPriceSnapshot,
@@ -110,11 +112,12 @@ export class OrderPricingRunner {
             promotions: run.promotions,
             fingerprint,
         });
+        const sourceViolations = assignSurchargeSources(workingCopy, result.surcharges);
         const lines = workingCopy.lines ?? [];
         const snapshot = assembleOrderPriceSnapshot(result, {
             grossPricedLineIds: lines.filter(line => line.listPriceIncludesTax).map(line => line.id),
         });
-        const violations = validateOrderPriceSnapshot(snapshot);
+        const violations = [...sourceViolations, ...validateOrderPriceSnapshot(snapshot)];
         if (violations.length) {
             throw new OrderPricingValidationError(violations);
         }
@@ -407,7 +410,8 @@ export function orderPricingFingerprint(
             taxLines(s.taxLines),
             s.customFields,
         ]),
-        surcharges: (order.surcharges ?? []).map(s => [
+        // The strategy's own surcharges are its output, not part of the intent.
+        surcharges: intentSurcharges(order).map(s => [
             id(s.id),
             s.sku,
             s.description,
