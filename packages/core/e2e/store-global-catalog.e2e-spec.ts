@@ -77,6 +77,17 @@ const adminCollectionDocument = graphql(`
     }
 `);
 
+const channelsGlobalCatalogDocument = graphql(`
+    query GlobalCatalogChannels {
+        channels(options: { sort: { id: ASC } }) {
+            items {
+                code
+                globalCatalog
+            }
+        }
+    }
+`);
+
 const setGlobalCatalogDocument = graphql(`
     mutation GlobalCatalogSetGlobalCatalog($id: ID!, $globalCatalog: StoreGlobalCatalog!) {
         updateChannel(input: { id: $id, globalCatalog: $globalCatalog }) {
@@ -268,6 +279,11 @@ describe('Store globalCatalog', () => {
             ['selected-store', StoreGlobalCatalog.SELECTED],
             ['all-store', StoreGlobalCatalog.ALL],
         ]);
+        // The Admin API shows the value of each Channel's Store
+        const { channels } = await adminClient.query(channelsGlobalCatalogDocument);
+        expect(channels.items.map(c => [c.code, c.globalCatalog])).toEqual(
+            stores.map(s => [s.code, s.globalCatalog]),
+        );
     });
 
     describe('a global Product without a row', () => {

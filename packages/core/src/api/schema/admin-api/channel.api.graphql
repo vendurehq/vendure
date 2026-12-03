@@ -25,6 +25,11 @@ type ChannelList implements PaginatedList {
 
 input ChannelListOptions
 
+extend type Channel {
+    "Which global Products and Collections the Channel's Store sells. Null if the Channel has no Store. Since 4.0.0"
+    globalCatalog: StoreGlobalCatalog
+}
+
 input CreateChannelInput {
     code: String!
     token: String!

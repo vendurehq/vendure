@@ -545,6 +545,8 @@ export type Channel = Node & {
   defaultLanguageCode: LanguageCode;
   defaultShippingZone?: Maybe<Zone>;
   defaultTaxZone?: Maybe<Zone>;
+  /** Which global Products and Collections the Channel's Store sells. Null if the Channel has no Store. Since 4.0.0 */
+  globalCatalog?: Maybe<StoreGlobalCatalog>;
   id: Scalars['ID']['output'];
   /** The stock level below which a ProductVariant with `useGlobalOutOfStockThreshold` may not be sold in this Channel. Since 4.0.0 */
   outOfStockThreshold?: Maybe<Scalars['Int']['output']>;
@@ -577,6 +579,8 @@ export type ChannelFilterParameter = {
   createdAt?: InputMaybe<DateOperators>;
   defaultCurrencyCode?: InputMaybe<StringOperators>;
   defaultLanguageCode?: InputMaybe<StringOperators>;
+  /** Which global Products and Collections the Channel's Store sells. Null if the Channel has no Store. Since 4.0.0 */
+  globalCatalog?: InputMaybe<StringOperators>;
   id?: InputMaybe<IdOperators>;
   /** The stock level below which a ProductVariant with `useGlobalOutOfStockThreshold` may not be sold in this Channel. Since 4.0.0 */
   outOfStockThreshold?: InputMaybe<NumberOperators>;
