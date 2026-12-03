@@ -596,14 +596,13 @@ export class IndexerController {
                 }
                 productMap.set(variant.productId, product);
             }
-            // TODO(v4-channels P7-1): the indexed languages come from the Channel; they will come from the Markets of the Store.
-            const availableLanguageCodes = unique(ctx.channel.availableLanguageCodes);
-            for (const languageCode of availableLanguageCodes) {
-                const productTranslation = this.getTranslation(product, languageCode);
-                const variantTranslation = this.getTranslation(variant, languageCode);
-                const channelIds = variantChannels.map(x => x.id);
-
-                for (const channel of variantChannels) {
+            const channelIds = variantChannels.map(x => x.id);
+            for (const channel of variantChannels) {
+                // Each Channel's rows are written in its own languages, whichever Store the context has
+                // TODO(v4-channels P7-1): the indexed languages come from each Channel; they will come from the Markets of its Store.
+                for (const languageCode of unique(channel.availableLanguageCodes)) {
+                    const productTranslation = this.getTranslation(product, languageCode);
+                    const variantTranslation = this.getTranslation(variant, languageCode);
                     const availableCurrencyCodes = this.options.indexCurrencyCode
                         ? unique(channel.availableCurrencyCodes)
                         : [channel.defaultCurrencyCode];

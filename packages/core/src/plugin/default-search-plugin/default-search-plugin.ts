@@ -253,15 +253,14 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
             .pipe(
                 buffer(closingNotifier$),
                 filter(events => 0 < events.length),
-                // One update per context: one filters job publishes the events of global
-                // Collections in a global context, and those of a Store's Collections in that
-                // Store's context, which sees only the Store's products.
-                map(events => groupByContext(events)),
+                map(events => ({
+                    ctx: events[0].ctx,
+                    ids: events.reduce((ids, e) => [...ids, ...e.productVariantIds], [] as ID[]),
+                })),
+                filter(e => 0 < e.ids.length),
             )
-            .subscribe(groups => {
-                for (const { ctx, ids } of groups) {
-                    void this.searchIndexService.updateVariantsById(ctx, ids);
-                }
+            .subscribe(events => {
+                return this.searchIndexService.updateVariantsById(events.ctx, events.ids);
             });
 
         this.eventBus
@@ -346,20 +345,4 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
             PrimaryColumn({ type: 'varchar', length: 3 })(instance, 'currencyCode');
         }
     }
-}
-
-/**
- * Groups buffered CollectionModificationEvents by the scope of their context, global or the
- * Store, with the variant ids of each group.
- */
-function groupByContext(events: CollectionModificationEvent[]): Array<{ ctx: RequestContext; ids: ID[] }> {
-    const groups = new Map<string, { ctx: RequestContext; ids: ID[] }>();
-    for (const event of events) {
-        // ctx.storeId throws in a global context without a Store
-        const key = `${String(event.ctx.isGlobal)}:${String(event.ctx.store?.id ?? '')}`;
-        const group = groups.get(key) ?? { ctx: event.ctx, ids: [] };
-        group.ids.push(...event.productVariantIds);
-        groups.set(key, group);
-    }
-    return [...groups.values()].filter(group => 0 < group.ids.length);
 }

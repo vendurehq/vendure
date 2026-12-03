@@ -28,6 +28,7 @@ import {
 } from '@vendure/testing';
 import { fail } from 'assert';
 import path from 'node:path';
+import { Subscription } from 'rxjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
@@ -2789,6 +2790,7 @@ describe('Collection resolver', () => {
         let storeAVariantIds: string[];
         let globalVariantIds: string[];
         let seenJobIds: Set<string>;
+        let subscription: Subscription | undefined;
         // The context of each CollectionModificationEvent, by Collection id
         const eventContexts = new Map<string, { isGlobal: boolean; storeId?: string }>();
 
@@ -2857,7 +2859,7 @@ describe('Collection resolver', () => {
             const { product: laptop } = await adminClient.query(productVariantIdsDocument, { id: 'T_1' });
             globalVariantIds = [...(laptop?.variants.map(v => v.id) ?? []), ...storeAVariantIds].sort();
             expect(storeAVariantIds.length).toBeGreaterThan(0);
-            server.app
+            subscription = server.app
                 .get(EventBus)
                 .ofType(CollectionModificationEvent)
                 .subscribe(event =>
@@ -2871,6 +2873,7 @@ describe('Collection resolver', () => {
         });
 
         afterAll(() => {
+            subscription?.unsubscribe();
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         });
 

@@ -2252,7 +2252,10 @@ describe('Default search plugin', () => {
                         'Instant Camera',
                         'Laptop de', // language de
                         'Orchid',
-                        'product de', // language de
+                        // T_4 was indexed before the default Channel had de, and each Channel's
+                        // rows are written in its own languages, so this falls back to en until
+                        // T_4 is indexed again, like the other Products in the list
+                        'product en',
                         'Road Bike',
                         'Running Shoe',
                         'Skipping Rope',

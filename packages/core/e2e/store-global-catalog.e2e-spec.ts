@@ -5,6 +5,7 @@ import {
 } from '@vendure/common/lib/generated-types';
 import {
     ChannelAssignmentService,
+    ChannelService,
     CollectionService,
     CollectionStore,
     DefaultJobQueuePlugin,
@@ -43,6 +44,7 @@ import {
     createProductVariantsDocument,
     removeProductFromChannelDocument,
     removeProductVariantFromChannelDocument,
+    updateChannelDocument,
     updateCollectionDocument,
     updateProductDocument,
 } from './graphql/shared-definitions';
@@ -810,11 +812,16 @@ describe('Store globalCatalog', () => {
             return searchIndexedProductIds({ collectionId: id });
         }
 
-        async function searchIndexedProductIds(input: { collectionId?: string; collectionSlug?: string }) {
+        async function searchIndexedProductIds(
+            input: { collectionId?: string; collectionSlug?: string },
+            languageCode = LanguageCode.en,
+        ) {
             await awaitRunningJobs(adminClient, 30_000);
-            const { search } = await shopClient.query(searchProductsShopDocument, {
-                input: { ...input, groupByProduct: true },
-            });
+            const { search } = await shopClient.query(
+                searchProductsShopDocument,
+                { input: { ...input, groupByProduct: true } },
+                { languageCode },
+            );
             return search.items.map(i => i.productId);
         }
 
@@ -842,10 +849,10 @@ describe('Store globalCatalog', () => {
         });
 
         // One filters job publishes the events of a Store's Collection in the Store's context and
-        // those of a global Collection in a global context. The search plugin batches them, and
-        // must index each with its own context: the SELECTED Store doesn't list the global
-        // Collection's Product, so indexing it in that Store's context fails.
-        it("indexes a Store's and a global Collection of one job, each in its own context", async () => {
+        // those of a global Collection in a global context. The search plugin indexes the batch
+        // with the first event's context, here the SELECTED Store's, which doesn't list the global
+        // Collection's Product. The indexer still writes each variant's rows in its own Stores.
+        it("indexes a Store's and a global Collection of one job in a batch", async () => {
             // Product T_8 is in the SELECTED Store (see the membership rules above)
             const storeCollectionId = await createCollection('selected-store', 'own-collection', 'T_8');
             const globalCollectionId = await createCollection(
@@ -857,7 +864,6 @@ describe('Store globalCatalog', () => {
 
             // The Store's Collection first
             expect(await indexJobsOfOneFiltersJob([storeCollectionId, globalCollectionId])).toEqual([
-                ['update-variants-by-id', 'COMPLETED', null],
                 ['update-variants-by-id', 'COMPLETED', null],
             ]);
             expect(await searchCollectionProductIds(globalCollectionId)).toEqual(['T_2']);
@@ -941,12 +947,13 @@ describe('Store globalCatalog', () => {
             // A Product created in a Store also gets a row in the default Store, which the API
             // can't remove. Without it, the default Store, the Store of a global context, doesn't
             // have the Product, as with rows which were written in another way.
+            const defaultChannel = await server.app.get(ChannelService).getDefaultChannel();
             await server.app
                 .get(TransactionalConnection)
                 .rawConnection.createQueryBuilder()
                 .relation(Product, 'channels')
                 .of(numericId(product.id))
-                .remove(1);
+                .remove(defaultChannel.id);
             const globalCollectionId = await createCollection(
                 E2E_DEFAULT_CHANNEL_TOKEN,
                 'matches-a-store-product',
@@ -988,6 +995,31 @@ describe('Store globalCatalog', () => {
             ).toEqual([['update-variants-by-id', 'COMPLETED', null]]);
             asChannel('all-store');
             expect(await searchIndexedProductIds({ collectionSlug: 'edited-in-a-store' })).toEqual(['T_2']);
+        });
+
+        // A global Collection's filters run in a global context, which is in the default Channel.
+        // Each Store's rows are still written in the Store's own languages.
+        it("writes a Store's rows in its own languages for a global Collection", async () => {
+            await adminClient.query(updateChannelDocument, {
+                input: { id: allChannelId, availableLanguageCodes: [LanguageCode.en, LanguageCode.de] },
+            });
+            // Rebuilt in the Store's context, so that the Store has rows in both languages
+            asChannel('all-store');
+            await adminClient.query(reindexDocument);
+            await awaitRunningJobs(adminClient, 30_000);
+            const globalCollectionId = await createCollection(
+                E2E_DEFAULT_CHANNEL_TOKEN,
+                'in-every-language',
+                'T_8',
+            );
+
+            await adminClient.query(updateCollectionDocument, {
+                input: { id: globalCollectionId, filters: [productIdFilter('T_2')] },
+            });
+            asChannel('all-store');
+            expect(
+                await searchIndexedProductIds({ collectionId: globalCollectionId }, LanguageCode.de),
+            ).toEqual(['T_2']);
         });
     });
 });
