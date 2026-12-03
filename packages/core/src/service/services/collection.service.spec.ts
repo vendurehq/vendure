@@ -126,7 +126,9 @@ describe('CollectionService apply-collection-filters job', () => {
         // Each context records the options it was created with
         createContext = vi.fn((config: any) => Promise.resolve({ createdWith: config }));
         const mockChannelService = {
-            findOne: (ctx: any, id: ID) => Promise.resolve({ id, token: `store-${String(id)}` }),
+            // Store 8 has no Channel, so its context cannot be created
+            findOne: (ctx: any, id: ID) =>
+                Promise.resolve(id === 8 ? undefined : { id, token: `store-${String(id)}` }),
         };
 
         const service = new CollectionService(
@@ -259,25 +261,7 @@ describe('CollectionService apply-collection-filters job', () => {
             return publish.mock.calls.map(([event]) => (event as CollectionModificationEvent).ctx as any);
         }
 
-        it('applies a global Collection in a global context', async () => {
-            await process(mockJob());
-
-            expect(eventContexts().map(ctx => ctx.createdWith)).toEqual([
-                { apiType: 'admin', languageCode: 'en', isGlobal: true },
-            ]);
-        });
-
-        it("applies a Store's Collection in that Store's context", async () => {
-            collections = [new Collection({ id: 42, inheritFilters: false, filters: [], ownerStoreId: 7 })];
-
-            await process(mockJob({ ctx: { languageCode: 'en' as any, storeId: 7, marketId: 7 } }));
-
-            expect(eventContexts().map(ctx => ctx.createdWith)).toEqual([
-                { apiType: 'admin', languageCode: 'en', channelOrToken: 'store-7' },
-            ]);
-        });
-
-        it('creates one context per owner when a buffer has merged the jobs of several owners', async () => {
+        it('applies each Collection in a context of its owner, created once per owner', async () => {
             collections = [
                 new Collection({ id: 42, inheritFilters: false, filters: [] }),
                 new Collection({ id: 43, inheritFilters: false, filters: [], ownerStoreId: 7 }),
@@ -291,8 +275,24 @@ describe('CollectionService apply-collection-filters job', () => {
                 'store-7',
                 'store-7',
             ]);
-            // The global context, and the Store's (which starts from a global one)
-            expect(createContext.mock.calls.filter(([config]) => config.channelOrToken)).toHaveLength(1);
+            expect(createContext.mock.calls.map(([config]) => config.channelOrToken)).toEqual([
+                // The global context, and the Store's, which starts from a global one
+                undefined,
+                undefined,
+                'store-7',
+            ]);
+        });
+
+        it("records a Collection whose owner's context cannot be created as failed, and goes on", async () => {
+            collections = [
+                new Collection({ id: 42, inheritFilters: false, filters: [], ownerStoreId: 8 }),
+                new Collection({ id: 43, inheritFilters: false, filters: [] }),
+            ];
+
+            await expect(process(mockJob())).rejects.toThrow(
+                /Could not apply the filters of 1 of 2 Collections \(ids: 42 \(GraphQLError: error\.entity-with-id-not-found\)\)/,
+            );
+            expect(eventContexts().map(ctx => ctx.createdWith.isGlobal)).toEqual([true]);
         });
     });
 });

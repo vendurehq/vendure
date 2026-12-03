@@ -9,9 +9,11 @@ import {
 import { ROOT_COLLECTION_NAME } from '@vendure/common/lib/shared-constants';
 import {
     Collection,
+    CollectionModificationEvent,
     CollectionService,
     CollectionTranslation,
     DefaultJobQueuePlugin,
+    EventBus,
     facetValueCollectionFilter,
     productIdCollectionFilter,
     TransactionalConnection,
@@ -2786,6 +2788,8 @@ describe('Collection resolver', () => {
         let globalCollectionId: string;
         let storeAVariantIds: string[];
         let seenJobIds: Set<string>;
+        // The context of each CollectionModificationEvent, by Collection id
+        const eventContexts = new Map<string, { isGlobal: boolean; storeId?: string }>();
 
         const numericId = (id: string) => id.replace('T_', '');
         const productIdFilter = (productIds: string[]) => [
@@ -2826,8 +2830,7 @@ describe('Collection resolver', () => {
             fresh.forEach(job => seenJobIds.add(job.id));
             return fresh.map(job => ({
                 state: job.state,
-                storeId: job.data.ctx.storeId == null ? undefined : String(job.data.ctx.storeId),
-                marketId: job.data.ctx.marketId == null ? undefined : String(job.data.ctx.marketId),
+                ctx: job.data.ctx,
                 collectionIds: job.data.collectionIds.map(String),
                 processedCollections: job.result?.processedCollections,
             }));
@@ -2850,6 +2853,15 @@ describe('Collection resolver', () => {
             });
             storeAVariantIds = assignProductsToChannel[0].variants.map(v => v.id).sort();
             expect(storeAVariantIds.length).toBeGreaterThan(0);
+            server.app
+                .get(EventBus)
+                .ofType(CollectionModificationEvent)
+                .subscribe(event =>
+                    eventContexts.set(String(event.collection.id), {
+                        isGlobal: event.ctx.isGlobal,
+                        storeId: event.ctx.store?.id == null ? undefined : String(event.ctx.store.id),
+                    }),
+                );
             seenJobIds = new Set();
             await newFilterJobs();
         });
@@ -2858,7 +2870,7 @@ describe('Collection resolver', () => {
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         });
 
-        it('runs the filters of a new global Collection once, in a global job', async () => {
+        it('runs the filters of a new global Collection once, in a global context', async () => {
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             const { createCollection } = await adminClient.query(createCollectionDocument, {
                 input: {
@@ -2878,12 +2890,16 @@ describe('Collection resolver', () => {
             expect(await newFilterJobs()).toEqual([
                 {
                     state: 'COMPLETED',
-                    storeId: undefined,
-                    marketId: undefined,
+                    ctx: { languageCode: LanguageCode.en },
                     collectionIds: [numericId(globalCollectionId)],
                     processedCollections: 1,
                 },
             ]);
+            // With several Stores, a global context has no Store
+            expect(eventContexts.get(numericId(globalCollectionId))).toEqual({
+                isGlobal: true,
+                storeId: undefined,
+            });
         });
 
         it('shows in each Store only the variants that Store sells', async () => {
@@ -2904,7 +2920,7 @@ describe('Collection resolver', () => {
             expect(await newFilterJobs()).toEqual([]);
         });
 
-        it("runs a Store's own Collection in a job for that Store and its Market", async () => {
+        it("runs a Store's own Collection in that Store's context", async () => {
             adminClient.setChannelToken(STORE_A_TOKEN);
             const { createCollection } = await adminClient.query(createCollectionDocument, {
                 input: {
@@ -2923,16 +2939,19 @@ describe('Collection resolver', () => {
             expect(await newFilterJobs()).toEqual([
                 {
                     state: 'COMPLETED',
-                    storeId: numericId(storeAId),
-                    marketId: numericId(storeAId),
+                    ctx: { languageCode: LanguageCode.en },
                     collectionIds: [numericId(createCollection.id)],
                     processedCollections: 1,
                 },
             ]);
+            expect(eventContexts.get(numericId(createCollection.id))).toEqual({
+                isGlobal: false,
+                storeId: numericId(storeAId),
+            });
             expect(await variantIdsIn(STORE_A_TOKEN, createCollection.id)).toEqual(storeAVariantIds);
         });
 
-        it('a product change in a Store runs the global Collections once, and that Store its own', async () => {
+        it('a product change in a Store runs one job for every Collection', async () => {
             adminClient.setChannelToken(STORE_A_TOKEN);
             await adminClient.query(createProductDocument, {
                 input: {
@@ -2947,32 +2966,18 @@ describe('Collection resolver', () => {
                 },
             });
 
-            const jobs = await newFilterJobs();
-            // One job per owner: the global Collections, and the Collections of each Store which
-            // owns some (Store A, and the Stores of earlier tests)
-            const collections = await server.app
+            const collectionCount = await server.app
                 .get(TransactionalConnection)
                 .rawConnection.getRepository(Collection)
-                .find({ select: { id: true, ownerStoreId: true } });
-            const countByOwner = new Map<string | undefined, number>();
-            for (const { ownerStoreId } of collections) {
-                const owner = ownerStoreId == null ? undefined : String(ownerStoreId);
-                countByOwner.set(owner, (countByOwner.get(owner) ?? 0) + 1);
-            }
-            expect(countByOwner.get(numericId(storeAId))).toBe(1);
-            const byOwner = (a: { storeId?: string }, b: { storeId?: string }) =>
-                (a.storeId ?? '').localeCompare(b.storeId ?? '');
-            expect([...jobs].sort(byOwner)).toEqual(
-                [...countByOwner.entries()]
-                    .map(([storeId, count]) => ({
-                        state: 'COMPLETED',
-                        storeId,
-                        marketId: storeId,
-                        collectionIds: [],
-                        processedCollections: count,
-                    }))
-                    .sort(byOwner),
-            );
+                .count();
+            expect(await newFilterJobs()).toEqual([
+                {
+                    state: 'COMPLETED',
+                    ctx: { languageCode: LanguageCode.en },
+                    collectionIds: [],
+                    processedCollections: collectionCount,
+                },
+            ]);
         });
     });
 
