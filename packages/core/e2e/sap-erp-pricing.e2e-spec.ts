@@ -711,11 +711,18 @@ describe('SAP-style ERP pricing', () => {
             const afterCancel = (await adminClient.query(ADMIN_ORDER, { id: placed.id })).order;
             const remaining = line(afterCancel, 'BOTTLE');
             expect(remaining.linePrice).toBe(4000);
-            const [charge] = remaining.charges;
-            expect(charge.amount).toBe(100);
-            expect(charge.amountWithTax).toBe(100 + charge.taxLines[0].amount);
+            // The deposit keeps 4 of its 6 paid units: 1.00 and 4/6 of 0.08, which is 0.05.
+            expect(remaining.charges).toEqual([
+                {
+                    adjustmentSource: 'erp:DEPO',
+                    description: 'Deposit',
+                    amount: 100,
+                    amountWithTax: 105,
+                    taxLines: [{ taxRate: 5, amount: 5 }],
+                },
+            ]);
             expect(remaining.taxLines[0].amount).toBe(760);
-            expect(afterCancel.subTotalWithTax).toBe(4000 + 760 + charge.amountWithTax);
+            expect(afterCancel.subTotalWithTax).toBe(4000 + 760 + 105);
 
             // The 4 remaining bottles come back empty: the deposit is refunded with a refund that
             // names the line, without cancelling it.
