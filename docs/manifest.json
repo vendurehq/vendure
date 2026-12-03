@@ -2308,7 +2308,7 @@
                   "title": "Event Types",
                   "slug": "event-types",
                   "file": "docs/reference/typescript-api/events/event-types.mdx",
-                  "lastModified": "2026-12-03T10:04:03+01:00"
+                  "lastModified": "2026-12-03T11:38:07Z"
                 },
                 {
                   "title": "EventBus",
@@ -3754,7 +3754,7 @@
                   "title": "ChannelAssignmentService",
                   "slug": "channel-assignment-service",
                   "file": "docs/reference/typescript-api/services/channel-assignment-service.mdx",
-                  "lastModified": "2026-12-03T07:57:37Z"
+                  "lastModified": "2026-12-03T11:38:07Z"
                 },
                 {
                   "title": "ChannelService",
@@ -3766,7 +3766,7 @@
                   "title": "CollectionService",
                   "slug": "collection-service",
                   "file": "docs/reference/typescript-api/services/collection-service.mdx",
-                  "lastModified": "2026-12-03T10:04:03+01:00"
+                  "lastModified": "2026-12-03T11:38:07Z"
                 },
                 {
                   "title": "CountryService",
@@ -3880,7 +3880,7 @@
                   "title": "ProductService",
                   "slug": "product-service",
                   "file": "docs/reference/typescript-api/services/product-service.mdx",
-                  "lastModified": "2026-12-03T08:27:59Z"
+                  "lastModified": "2026-12-03T11:38:07Z"
                 },
                 {
                   "title": "ProductVariantService",
