@@ -25,6 +25,7 @@ export type DashboardNavMenuItemDefinition = Omit<Partial<NavMenuItem>, 'shortcu
  *
  * @docsCategory extensions-api
  * @docsPage Routes
+ * @docsWeight 0
  * @since 3.4.0
  */
 export interface DashboardRouteDefinition {
