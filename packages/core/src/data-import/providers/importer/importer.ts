@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ImportInfo, LanguageCode } from '@vendure/common/lib/generated-types';
 import { normalizeString } from '@vendure/common/lib/normalize-string';
 import { ID, Type } from '@vendure/common/lib/shared-types';
+import { unique } from '@vendure/common/lib/unique';
 import { Observable } from 'rxjs';
 import { Stream } from 'stream';
 
@@ -29,6 +30,7 @@ import {
     ImportParser,
     ParsedFacet,
     ParsedOptionGroup,
+    ParsedProductVariant,
     ParsedProductWithVariants,
 } from '../import-parser/import-parser';
 
@@ -201,9 +203,11 @@ export class Importer {
         }
         const priceFactor = 10 ** getMoneyPrecision(this.configService.entityOptions.moneyStrategy);
         await this.fastImporter.initialize(ctx);
-        errors = errors.concat(this.getSkippedStoreValueErrors(rows));
+        errors = errors.concat(this.getSkippedStoreValueErrors(ctx, rows));
         // The ProductVariants this import creates: a later row with the same SKU does not update them
         const createdVariantIds = new Set<string>();
+        // The existing ProductVariants this import updates: a later row with the same SKU is an error
+        const updatedVariantIds = new Set<string>();
 
         // Build a map of shared option groups (only groups with an explicit code are shared)
         const sharedGroupMap = await this.buildSharedOptionGroupMap(ctx, rows);
@@ -222,18 +226,30 @@ export class Importer {
                 product.translations[0].customFields,
                 this.configService.customFields.Product,
             );
-            const existingVariants = (
-                await this.fastImporter.findProductVariantsBySku(variants.map(v => v.sku))
-            ).filter(v => !createdVariantIds.has(String(v.id)));
-            const existingProductId = existingVariants[0]?.productId;
+            const variantMatches = await this.findExistingVariants(variants, createdVariantIds);
+            const existingVariants = unique([...variantMatches.values()], 'id');
+            const notYetUpdated = existingVariants.filter(v => !updatedVariantIds.has(String(v.id)));
+            if (existingVariants.length && !notYetUpdated.length) {
+                errors.push(
+                    `The SKUs of product "${productMainTranslation.name}" were imported by an earlier row ` +
+                        'of the file, so the row is not imported',
+                );
+                continue;
+            }
+            const existingProductId = notYetUpdated[0]?.productId;
+            // An update leaves out every field which the row does not supply: an absent column or a
+            // blank cell leaves the value unchanged, as an Admin API update input does
+            const isUpdate = existingProductId != null;
+            const productFacetValueIds = await this.getFacetValueIds(ctx, product.facets, ctx.languageCode);
             const productInput = {
                 featuredAssetId: productAssets.length ? productAssets[0].id : undefined,
-                facetValueIds: await this.getFacetValueIds(ctx, product.facets, ctx.languageCode),
+                facetValueIds: isUpdate && !product.facets.length ? undefined : productFacetValueIds,
                 translations: product.translations.map(translation => {
                     return {
                         languageCode: translation.languageCode,
                         name: translation.name,
-                        description: translation.description,
+                        description:
+                            isUpdate && !translation.description ? undefined : translation.description,
                         slug: translation.slug,
                         customFields: this.processCustomFieldValues(
                             translation.customFields,
@@ -257,6 +273,7 @@ export class Importer {
                       });
             const existingGroups =
                 existingProductId != null ? await this.fastImporter.getProductOptionGroups(productId) : [];
+            const sharedGroupIds = new Set([...sharedGroupMap.values()].map(g => String(g.groupId)));
 
             const optionsMap: { [optionName: string]: ID } = {};
             for (const [optionGroup, optionGroupIndex] of product.optionGroups.map(
@@ -287,10 +304,13 @@ export class Importer {
                         `${productMainTranslation.name}-${optionGroupMainTranslation.name}`,
                         '-',
                     );
+                    // Not a shared group, which the Product may also have: its options are not this
+                    // Product's own
                     const existingGroup = existingGroups.find(
                         g =>
-                            g.code === code ||
-                            g.translations.some(t => t.name === optionGroupMainTranslation.name),
+                            !sharedGroupIds.has(String(g.id)) &&
+                            (g.code === code ||
+                                g.translations.some(t => t.name === optionGroupMainTranslation.name)),
                     );
                     const groupId =
                         existingGroup?.id ??
@@ -335,22 +355,29 @@ export class Importer {
                 const optionIds = variantMainTranslation.optionValues.map(
                     (v, index) => optionsMap[`${index}_${v}`],
                 );
-                const existingVariant = variant.sku
-                    ? existingVariants.find(v => v.sku === variant.sku)
-                    : undefined;
-                if (existingVariant && !idsAreEqual(existingVariant.productId, productId)) {
-                    errors.push(
-                        `The SKU "${variant.sku}" of product "${productMainTranslation.name}" belongs to another ` +
-                            `Product (id ${String(existingVariant.productId)}), so the row is not imported`,
-                    );
+                const existingVariant = variant.sku ? variantMatches.get(variant.sku) : undefined;
+                const variantError = this.getVariantRowError(
+                    variant,
+                    productMainTranslation.name,
+                    productId,
+                    existingProductId,
+                    existingVariant,
+                    updatedVariantIds,
+                );
+                if (variantError) {
+                    errors.push(variantError);
                     continue;
                 }
                 const variantInput = {
-                    facetValueIds,
+                    facetValueIds: existingVariant && !variant.facets.length ? undefined : facetValueIds,
                     featuredAssetId: variantAssets.length ? variantAssets[0].id : undefined,
                     assetIds: variantAssets.map(a => a.id),
                     sku: variant.sku,
-                    taxCategoryId: this.getMatchingTaxCategoryId(variant.taxCategory, taxCategories.items),
+                    // An empty cell leaves an existing variant's tax category unchanged
+                    taxCategoryId:
+                        existingVariant && !variant.taxCategory
+                            ? undefined
+                            : this.getMatchingTaxCategoryId(variant.taxCategory, taxCategories.items),
                     stockOnHand: variant.stockOnHand,
                     trackInventory: variant.trackInventory,
                     optionIds,
@@ -372,10 +399,12 @@ export class Importer {
                             ),
                         };
                     }),
-                    price: Math.round(variant.price * priceFactor),
+                    // An empty cell is undefined: 0 for a new variant, unchanged for an existing one
+                    price: variant.price == null ? undefined : Math.round(variant.price * priceFactor),
                     customFields: variantCustomFields,
                 };
                 if (existingVariant) {
+                    updatedVariantIds.add(String(existingVariant.id));
                     await this.fastImporter.updateProductVariant({
                         ...variantInput,
                         id: existingVariant.id,
@@ -470,6 +499,66 @@ export class Importer {
     }
 
     /**
+     * The existing ProductVariants which the variant rows update, keyed by the SKU of the row. The
+     * database compares SKUs by the collation of the column, which ignores case on MySQL and
+     * MariaDB by default, so a SKU which matches no returned SKU exactly is looked up on its own,
+     * and the database decides. Variants created earlier in this import are left out.
+     */
+    private async findExistingVariants(
+        variants: ParsedProductVariant[],
+        createdVariantIds: Set<string>,
+    ): Promise<Map<string, { id: ID; sku: string; productId: ID }>> {
+        const skus = unique(variants.map(v => v.sku).filter(sku => !!sku));
+        const notCreated = (found: Array<{ id: ID; sku: string; productId: ID }>) =>
+            found.filter(v => !createdVariantIds.has(String(v.id)));
+        const rows = notCreated(await this.fastImporter.findProductVariantsBySku(skus));
+        const matches = new Map<string, { id: ID; sku: string; productId: ID }>();
+        const inexact = rows.some(row => !skus.includes(row.sku));
+        for (const sku of skus) {
+            const match =
+                rows.find(row => row.sku === sku) ??
+                (inexact
+                    ? notCreated(await this.fastImporter.findProductVariantsBySku([sku]))[0]
+                    : undefined);
+            if (match) {
+                matches.set(sku, match);
+            }
+        }
+        return matches;
+    }
+
+    /**
+     * Why a variant row is not imported, if it is not: its SKU belongs to a variant of another
+     * Product, an earlier row of the file updated that variant already, or it has no SKU although
+     * its Product is updated, so it cannot be matched to one of the Product's variants.
+     */
+    private getVariantRowError(
+        variant: ParsedProductVariant,
+        productName: string,
+        productId: ID,
+        existingProductId: ID | undefined,
+        existingVariant: { id: ID; productId: ID } | undefined,
+        updatedVariantIds: Set<string>,
+    ): string | undefined {
+        if (!variant.sku && existingProductId != null) {
+            return (
+                `A variant of product "${productName}" has no SKU, so it cannot be matched to a variant of ` +
+                'the existing Product, and the row is not imported'
+            );
+        }
+        if (existingVariant && !idsAreEqual(existingVariant.productId, productId)) {
+            return (
+                `The SKU "${variant.sku}" of product "${productName}" belongs to another ` +
+                `Product (id ${String(existingVariant.productId)}), so the row is not imported`
+            );
+        }
+        if (existingVariant && updatedVariantIds.has(String(existingVariant.id))) {
+            return `The SKU "${variant.sku}" was imported by an earlier row of the file, so the row is not imported`;
+        }
+        return undefined;
+    }
+
+    /**
      * An existing Facet or FacetValue which a Store import uses is assigned to the import Channel,
      * so that the Store sees it. A shared import assigns nothing: it writes no Store rows.
      */
@@ -523,8 +612,8 @@ export class Importer {
      * A shared import does not write the values of channel-scoped custom fields, which belong to a
      * Store. One error for each such field which has a value in the rows.
      */
-    private getSkippedStoreValueErrors(rows: ParsedProductWithVariants[]): string[] {
-        if (!this.fastImporter.isSharedImport) {
+    private getSkippedStoreValueErrors(ctx: RequestContext, rows: ParsedProductWithVariants[]): string[] {
+        if (!ctx.isGlobal) {
             return [];
         }
         const errors: string[] = [];

@@ -21,6 +21,8 @@ import {
     RoleService,
     ShippingMethodService,
 } from '../../../service';
+import { Store, StoreGlobalCatalog } from '../../../entity/store/store.entity';
+import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
 import { ChannelService } from '../../../service/services/channel.service';
 import { CountryService } from '../../../service/services/country.service';
 import { SearchService } from '../../../service/services/search.service';
@@ -63,6 +65,7 @@ export class Populator {
         private configService: ConfigService,
         private connection: TransactionalConnection,
         private requestContextService: RequestContextService,
+        private channelAssignmentService: ChannelAssignmentService,
     ) {}
 
     /**
@@ -119,12 +122,14 @@ export class Populator {
      * @description
      * Should be run *after* the products have been populated, otherwise the expected FacetValues will not
      * yet exist. Without a `channel`, the Collections are created in a global context, so they are
-     * global; with one, they are owned by the Channel's Store.
+     * global, and a Store whose `globalCatalog` is `ALL` lists them without a `CollectionStore`
+     * row. With a `channel`, they are owned by the Channel's Store.
      */
     async populateCollections(data: InitialData, channel?: Channel) {
         const ctx = await this.createRequestContext(data, channel);
 
         const allFacetValues = await this.facetValueService.findAll(ctx, ctx.languageCode);
+        const listsGlobalCatalog = await this.storeListsGlobalCatalog(ctx);
         const collectionMap = new Map<string, Collection>();
         for (const collectionDef of data.collections) {
             const parent = collectionDef.parentName && collectionMap.get(collectionDef.parentName);
@@ -154,12 +159,30 @@ export class Populator {
                 filters,
                 inheritFilters: collectionDef.inheritFilters ?? true,
             });
+            if (listsGlobalCatalog && collection.ownerStoreId == null) {
+                // A Store whose globalCatalog is ALL lists a global Collection without a row, and a
+                // global context writes no Store rows: remove the row which create() wrote.
+                // TODO(v4-channels P1-2): ChannelService.assignToCurrentChannel() writes the active Store's row for a global Collection; then this goes.
+                await this.channelAssignmentService.deleteRows(ctx, Collection, collection.id, [ctx.storeId]);
+            }
             collectionMap.set(collectionDef.name, collection);
         }
         // Wait for the created collection operations to complete before running
         // the reindex of the search index.
         await new Promise(resolve => setTimeout(resolve, 50));
         await this.searchService.reindex(ctx);
+    }
+
+    /** True in a global context whose Store sells the whole global catalog. */
+    private async storeListsGlobalCatalog(ctx: RequestContext): Promise<boolean> {
+        if (!ctx.isGlobal || !ctx.store) {
+            return false;
+        }
+        const store = await this.connection.getRepository(ctx, Store).findOne({
+            where: { id: ctx.store.id },
+            select: { id: true, globalCatalog: true },
+        });
+        return store?.globalCatalog === StoreGlobalCatalog.ALL;
     }
 
     private processFilterDefinition(

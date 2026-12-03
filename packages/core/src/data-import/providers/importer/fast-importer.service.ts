@@ -59,6 +59,10 @@ import { StockMovementService } from '../../../service/services/stock-movement.s
  * Store and to the default Channel, and writes the Store-scoped custom field values for that
  * Store, as the Admin API does.
  *
+ * The service is a singleton, and `initialize()` sets the context of every later call, which
+ * decides the owner of what they create and whether they write Store rows. So two imports must not
+ * run at the same time in one process, for example a shared import and a Store import.
+ *
  * The `update` methods let an import upsert: the {@link Importer} matches a ProductVariant by its
  * SKU, among the ProductVariants with the same owner as the import, and updates it in place,
  * leaving its Store rows as they are. A ProductVariant which is deleted and then created again is
@@ -69,6 +73,7 @@ import { StockMovementService } from '../../../service/services/stock-movement.s
 @Injectable()
 export class FastImporterService {
     private defaultChannel: Channel;
+    // TODO(v4-channels P11-2): initialize(channel) goes with Channel; take the RequestContext in each method, so concurrent imports can't share it.
     private importCtx: RequestContext;
 
     /** @internal */
@@ -285,8 +290,9 @@ export class FastImporterService {
     /**
      * @description
      * Returns the ProductVariants with the given SKUs whose Product has the owner of the import:
-     * global in a shared import, the Store otherwise. SKUs are unique per owner, so these are the
-     * ones an import updates. Deleted ProductVariants and Products are left out.
+     * global in a shared import, the Store otherwise, oldest first. Deleted ProductVariants and
+     * Products are left out. The Admin API keeps SKUs unique per owner, but an import does not check
+     * them, so a SKU can have several variants; the {@link Importer} updates the oldest.
      *
      * @since 4.0.0
      */
@@ -383,8 +389,9 @@ export class FastImporterService {
      * Updates a ProductVariant which an earlier import created. Its translations are matched by
      * language. Its options and FacetValues are replaced by the given ones, and its Assets too if
      * `assetIds` is given. A given `price` is written as {@link FastImporterService} `createProductVariant()`
-     * writes it, and a given `stockOnHand` or `stockLevels` sets the stock. In a shared import, it
-     * writes no Store row, so the variant's Listings, and their pauses, stay as they are.
+     * writes it, and a given `stockOnHand` or `stockLevels` sets the stock. Of the price fields, only
+     * `price` is written: `prices` is ignored. In a shared import, it writes no Store row, so the
+     * variant's Listings, and their pauses, stay as they are.
      *
      * @since 4.0.0
      */
@@ -400,6 +407,7 @@ export class FastImporterService {
             assetIds,
             ...rest
         } = input;
+        // TODO(v4-channels P2-4): only price is written, in the default Channel's currency; write price list entries, also for the prices input.
         const { prices, taxCategoryId, ...entityInput } = rest;
         await this.translatableSaver.update({
             ctx: this.importCtx,

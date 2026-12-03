@@ -59,6 +59,21 @@ describe('ImportParser', () => {
             expect(result.results).toMatchSnapshot();
         });
 
+        // An empty cell is undefined, so that a reimport leaves the value unchanged
+        it('gives undefined for empty price, stockOnHand and trackInventory cells', async () => {
+            const importParser = new ImportParser(mockConfigService);
+            const input = [
+                'name,slug,description,assets,facets,optionGroups,optionValues,sku,price,taxCategory,stockOnHand,trackInventory,variantAssets,variantFacets',
+                'Mug,mug,A mug,,,,,MUG-1,,standard,,,,',
+                'Cup,cup,A cup,,,,,CUP-1,0,standard,0,false,,',
+            ].join('\n');
+            const result = await importParser.parseProducts(input);
+
+            const [mug, cup] = result.results.map(r => r.variants[0]);
+            expect(mug).toMatchObject({ price: undefined, stockOnHand: undefined, trackInventory: undefined });
+            expect(cup).toMatchObject({ price: 0, stockOnHand: 0, trackInventory: 'FALSE' });
+        });
+
         it('single product with a multiple variants', async () => {
             const importParser = new ImportParser(mockConfigService);
 

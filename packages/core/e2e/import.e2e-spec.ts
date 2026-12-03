@@ -1,13 +1,14 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 
-import { CurrencyCode, LanguageCode, StoreGlobalCatalog } from '@vendure/common/lib/generated-types';
 import { omit } from '@vendure/common/lib/omit';
+import { CurrencyCode, LanguageCode, StoreGlobalCatalog } from '@vendure/common/lib/generated-types';
 import { ID, Type } from '@vendure/common/lib/shared-types';
 import {
     DefaultAssetImportStrategy,
     Listing,
     ListingStatus,
     Product,
+    ProductAsset,
     ProductOptionGroup,
     ProductStore,
     ProductVariant,
@@ -339,15 +340,21 @@ describe('Import resolver', () => {
         // channel (created by the earlier 'imports products' test) so we can assert the
         // re-import REUSES them rather than creating duplicates in the new channel.
         const defaultResult = await adminClient.query(getProductsDocument1, { options: {} });
-        const defaultSmock = defaultResult.products.items.find((p: any) => p.name === 'Artists Smock');
+        const defaultSmock = defaultResult.products.items.find(
+            (p: any) => p.name === 'Artists Smock',
+        );
         const defaultPaper = defaultResult.products.items.find(
             (p: any) => p.name === 'Perfect Paper Stretcher',
         );
         if (!defaultSmock || !defaultPaper) {
-            throw new Error('Expected products to exist in the default channel from the earlier import');
+            throw new Error(
+                'Expected products to exist in the default channel from the earlier import',
+            );
         }
         const defaultSmockFacetValueIds = idsByName(defaultSmock.facetValues);
-        const defaultPaperVariantFacetValueIds = idsByName(defaultPaper.variants[0].facetValues);
+        const defaultPaperVariantFacetValueIds = idsByName(
+            defaultPaper.variants[0].facetValues,
+        );
 
         // Create a new channel
         await adminClient.query(createChannelDocument, {
@@ -390,7 +397,9 @@ describe('Import resolver', () => {
             const paperStretcher = productResult.products.items.find(
                 (p: any) => p.name === 'Perfect Paper Stretcher',
             );
-            const smock = productResult.products.items.find((p: any) => p.name === 'Artists Smock');
+            const smock = productResult.products.items.find(
+                (p: any) => p.name === 'Artists Smock',
+            );
 
             if (!paperStretcher || !smock) {
                 throw new Error('Expected products to be found in second channel');
@@ -400,7 +409,10 @@ describe('Import resolver', () => {
             expect(smock.facetValues.map(byName).sort()).toEqual(['Denim', 'clothes']);
 
             // Verify variant-level facets are present in the new channel
-            expect(paperStretcher.variants[0].facetValues.map(byName).sort()).toEqual(['Accessory', 'KB']);
+            expect(paperStretcher.variants[0].facetValues.map(byName).sort()).toEqual([
+                'Accessory',
+                'KB',
+            ]);
 
             // Assert the facets/facetValues are the SAME entities as the default channel
             // (reused and assigned to this channel), not freshly-created duplicates.
@@ -418,13 +430,20 @@ describe('Import resolver', () => {
 
         // The default channel must be unharmed by the re-import (entities shared, not moved).
         const defaultAfter = await adminClient.query(getProductsDocument1, { options: {} });
-        const smockAfter = defaultAfter.products.items.find((p: any) => p.name === 'Artists Smock');
-        const paperAfter = defaultAfter.products.items.find((p: any) => p.name === 'Perfect Paper Stretcher');
+        const smockAfter = defaultAfter.products.items.find(
+            (p: any) => p.name === 'Artists Smock',
+        );
+        const paperAfter = defaultAfter.products.items.find(
+            (p: any) => p.name === 'Perfect Paper Stretcher',
+        );
         if (!smockAfter || !paperAfter) {
             throw new Error('Expected products to still exist in the default channel after re-import');
         }
         expect(smockAfter.facetValues.map(byName).sort()).toEqual(['Denim', 'clothes']);
-        expect(paperAfter.variants[0].facetValues.map(byName).sort()).toEqual(['Accessory', 'KB']);
+        expect(paperAfter.variants[0].facetValues.map(byName).sort()).toEqual([
+            'Accessory',
+            'KB',
+        ]);
     }, 30000);
 
     describe('asset urls', () => {
@@ -687,6 +706,84 @@ describe('Import resolver', () => {
             });
         });
 
+        it('an empty cell leaves the value unchanged, and a new option value joins the group', async () => {
+            const [white] = await variantsBySku('KETTLE-W');
+            const before = await repository(ProductVariant).findOneOrFail({
+                where: { id: white.id },
+                relations: { taxCategory: true },
+            });
+            const result = await importCsv('product-import-store-state-empty-cells.csv');
+            expect(result.errors).toEqual([]);
+
+            const after = await adminVariant(
+                white.id,
+                E2E_DEFAULT_CHANNEL_TOKEN,
+                storeVariantWithPriceDocument,
+            );
+            expect(after?.price).toBe(9000);
+            expect((await adminVariant(white.id, E2E_DEFAULT_CHANNEL_TOKEN))?.stockOnHand).toBe(5);
+            const reloaded = await repository(ProductVariant).findOneOrFail({
+                where: { id: white.id },
+                relations: { taxCategory: true },
+            });
+            expect(reloaded.trackInventory).toBe(before.trackInventory);
+            expect(reloaded.taxCategory.id).toEqual(before.taxCategory.id);
+
+            // The new value Red is an option of the Product's own colour group
+            const [red] = await variantsBySku('KETTLE-R');
+            expect(red.productId).toEqual(white.productId);
+            const product = await repository(Product).findOneOrFail({
+                where: { id: white.productId },
+                relations: { optionGroups: { options: { translations: true } } },
+            });
+            expect(product.optionGroups.length).toBe(1);
+            expect(
+                product.optionGroups[0].options
+                    .filter(o => o.deletedAt == null)
+                    .map(o => o.translations[0].name)
+                    .sort(),
+            ).toEqual(['Black', 'Red', 'White']);
+        });
+
+        it('a reimport without stock columns and with blank facet cells leaves them unchanged', async () => {
+            const [white] = await variantsBySku('KETTLE-W');
+            const load = () =>
+                repository(ProductVariant).findOneOrFail({
+                    where: { id: white.id },
+                    relations: { facetValues: true, product: { facetValues: true, translations: true } },
+                });
+            const before = await load();
+            expect(before.product.facetValues.length).toBe(1);
+            const result = await importCsv('product-import-store-state-no-stock.csv');
+            expect(result.errors).toEqual([]);
+
+            const after = await load();
+            expect((await adminVariant(white.id, E2E_DEFAULT_CHANNEL_TOKEN))?.stockOnHand).toBe(5);
+            expect(after.trackInventory).toBe(before.trackInventory);
+            expect(after.product.facetValues.map(fv => fv.id)).toEqual(before.product.facetValues.map(fv => fv.id));
+            expect(after.facetValues.map(fv => fv.id)).toEqual(before.facetValues.map(fv => fv.id));
+            expect(after.product.translations[0].description).toBe(before.product.translations[0].description);
+        });
+
+        it('keeps the assets of a Product when the row names none, and replaces them when it names some', async () => {
+            const [white] = await variantsBySku('KETTLE-W');
+            // Asset names are translated, so they are read from the translations
+            const assetNames = async () =>
+                (
+                    await repository(ProductAsset).find({
+                        where: { productId: white.productId },
+                        relations: { asset: { translations: true } },
+                        order: { position: 'ASC' },
+                    })
+                ).map(pa => pa.asset.translations[0]?.name);
+            expect((await importCsv('product-import-store-state-assets.csv')).errors).toEqual([]);
+            expect(await assetNames()).toEqual(['pps1.jpg', 'pps2.jpg']);
+            expect((await importCsv('product-import-store-state-empty-cells.csv')).errors).toEqual([]);
+            expect(await assetNames()).toEqual(['pps1.jpg', 'pps2.jpg']);
+            expect((await importCsv('product-import-store-state-assets-2.csv')).errors).toEqual([]);
+            expect(await assetNames()).toEqual(['pps2.jpg']);
+        });
+
         it('a shared import does not write channel-scoped values', async () => {
             const result = await importCsv('product-import-store-values.csv');
             expect(result.errors).toEqual([
@@ -720,10 +817,49 @@ describe('Import resolver', () => {
         });
 
         it('reimporting shared option groups reuses them', async () => {
-            const before = await repository(ProductOptionGroup).countBy({ deletedAt: IsNull() });
-            const result = await importCsv('product-import-shared-options.csv');
-            expect(result.errors).toEqual([]);
-            expect(await repository(ProductOptionGroup).countBy({ deletedAt: IsNull() })).toBe(before);
+            const sharedGroups = async () =>
+                (
+                    await repository(ProductOptionGroup).find({
+                        where: {
+                            code: In(['shoe-size', 'tshirt-size', 'apparel-color']),
+                            deletedAt: IsNull(),
+                        },
+                        relations: { options: true },
+                        order: { id: 'ASC' },
+                    })
+                ).map(g => ({ id: g.id, code: g.code, options: g.options.map(o => o.id).sort() }));
+            expect((await importCsv('product-import-shared-options.csv')).errors).toEqual([]);
+            const before = await sharedGroups();
+            const groupCount = await repository(ProductOptionGroup).countBy({ deletedAt: IsNull() });
+            expect(before.map(g => g.code).sort()).toEqual(['apparel-color', 'shoe-size', 'tshirt-size']);
+
+            expect((await importCsv('product-import-shared-options.csv')).errors).toEqual([]);
+            expect(await sharedGroups()).toEqual(before);
+            expect(await repository(ProductOptionGroup).countBy({ deletedAt: IsNull() })).toBe(groupCount);
+        });
+
+        it('reports the rows it cannot match, and imports the others', async () => {
+            expect((await importCsv('product-import-row-errors-base.csv')).errors).toEqual([]);
+            const [beta] = await variantsBySku('BETA-1');
+
+            const result = await importCsv('product-import-row-errors.csv');
+            expect(result.errors).toEqual([
+                `The SKU "BETA-1" of product "Alpha" belongs to another Product (id ${String(beta.productId)}), so the row is not imported`,
+                'A variant of product "Alpha" has no SKU, so it cannot be matched to a variant of the existing ' +
+                    'Product, and the row is not imported',
+                'The SKUs of product "Alpha again" were imported by an earlier row of the file, so the row is not imported',
+            ]);
+            // ALPHA-1 is updated once, by the first row; BETA-1 stays with its own Product
+            const [alpha] = await variantsBySku('ALPHA-1');
+            expect((await variantsBySku('ALPHA-1')).length).toBe(1);
+            expect(
+                (await adminVariant(alpha.id, E2E_DEFAULT_CHANNEL_TOKEN, storeVariantWithPriceDocument))
+                    ?.price,
+            ).toBe(1100);
+            expect((await variantsBySku('BETA-1')).map(v => v.productId)).toEqual([beta.productId]);
+            expect(
+                await repository(ProductVariant).countBy({ productId: alpha.productId, deletedAt: IsNull() }),
+            ).toBe(1);
         });
     });
 });

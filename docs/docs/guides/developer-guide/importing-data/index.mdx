@@ -91,7 +91,17 @@ Use of language codes has to be consistent throughout the file. You don't have t
 
 ### Reimporting
 
-An import upserts. A row whose `sku` matches an existing product variant updates that variant and its product in place, rather than creating new ones: their names, descriptions, slugs, facets, custom fields, price, tax category and stock are set from the file, and their option groups and options are reused. Assets are replaced only when the row lists some. The match is among the variants with the same owner as the import: global products for a shared import, the Store's own products for an import in a Store. Rows without a SKU always create new products. Variants which the file does not mention are left as they are.
+An import upserts. A row whose `sku` matches an existing product variant updates that variant and its product in place, rather than creating new ones: their names, descriptions, slugs, facets, custom fields, price, tax category and stock are set from the file, and their option groups and options are reused. A new option value is added to the product's option group. The match is among the variants with the same owner as the import: global products for a shared import, the Store's own products for an import in a Store. If an earlier import created several variants with one SKU, the oldest is updated. Variants which the file does not mention are left as they are.
+
+* **What the row doesn't supply is left unchanged.** On an update, an absent column or a blank cell leaves the value as it is, as an Admin API `update` input does. That covers `description`, `facets`, `price`, `taxCategory`, `stockOnHand`, `trackInventory`, `variantFacets`, `assets`, `variantAssets` and custom field columns. A new variant gets a price and stock of 0, `trackInventory` `INHERIT` and the first tax category. A blank `slug` is generated from the name, on an update too.
+* **SKUs are compared as the database compares them.** On MySQL and MariaDB with their default collations that ignores case, so `abc-1` updates the variant `ABC-1`.
+* **Only `price` is written.** It is the price in the default Channel's currency. A Store's own prices are not touched.
+* **Rows which cannot be matched are reported**, and the rest of the file is imported:
+  * a variant row without a SKU, under a product which another row's SKU matched: it can't be matched to one of the product's variants. Give it a SKU. Products whose variants have no SKUs at all are created anew on every import.
+  * a SKU which belongs to a variant of another product than the row's product;
+  * a SKU which an earlier row of the same file already updated.
+* **The `imported` count** of the result counts the products the import created and the ones it updated.
+* **Rebuild the search index after a reimport.** The import publishes no events, so the search index keeps the old names and prices until it is rebuilt, for example with the `reindex` mutation. The CSV has no `id` column. A custom importer which knows the ids can update by id with the `updateProduct()` and `updateProductVariant()` methods of the [FastImporterService](/reference/typescript-api/import-export/fast-importer-service/).
 
 ### Shared imports and Stores
 
@@ -100,6 +110,8 @@ An import in a global context is a **shared import**. The `importProducts` mutat
 * a new product is on sale at once in every Store whose `globalCatalog` is `ALL`, and waits for the merchant to list it in a Store whose `globalCatalog` is `SELECTED`;
 * what a Store keeps for a product survives every reimport: its pause, its own price and its values of channel-scoped custom fields;
 * channel-scoped custom field columns are not imported, and the import reports one error for each. Import them in the context of the Store they are for.
+
+`populate()` without a Channel token also creates the Collections of the initial data as global Collections, and a Store whose `globalCatalog` is `ALL` lists them without a row.
 
 Deleting a variant and importing it again creates a **new** variant. Every Store's pause, price and channel-scoped values for the old variant are gone, so update variants in place rather than deleting them before a reimport.
 

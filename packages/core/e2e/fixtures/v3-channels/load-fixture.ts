@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import {
+    Collection,
+    CollectionStore,
     Listing,
     mergeConfig,
     Product,
@@ -103,9 +105,9 @@ export async function loadFixture(
 }
 
 /**
- * The seed is a shared import, which writes no Store rows. In a v3 database every Product and
- * ProductVariant is assigned to the default Channel, so the fixture writes those rows: the default
- * Store has the default Channel's id.
+ * The seed is a shared import, which writes no Store rows. In a v3 database every Product,
+ * ProductVariant and Collection is assigned to the default Channel, so the fixture writes those
+ * rows: the default Store has the default Channel's id.
  */
 async function assignCatalogToDefaultStore(connection: TransactionalConnection) {
     const manager = connection.rawConnection.manager;
@@ -117,6 +119,16 @@ async function assignCatalogToDefaultStore(connection: TransactionalConnection) 
             .insert()
             .into(ProductStore)
             .values(productIds.map(productId => ({ productId, storeId: 1 })))
+            .orIgnore()
+            .execute();
+    }
+    const collectionIds = (await manager.find(Collection, { select: { id: true } })).map(c => c.id);
+    if (collectionIds.length) {
+        await manager
+            .createQueryBuilder()
+            .insert()
+            .into(CollectionStore)
+            .values(collectionIds.map(collectionId => ({ collectionId, storeId: 1 })))
             .orIgnore()
             .execute();
     }

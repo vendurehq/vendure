@@ -1,5 +1,5 @@
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
-import { Listing, ProductStore, TransactionalConnection, User } from '@vendure/core';
+import { CollectionStore, Listing, ProductStore, TransactionalConnection, User } from '@vendure/core';
 import { populate } from '@vendure/core/cli';
 import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
@@ -161,11 +161,16 @@ describe('populate() function', () => {
             expect(collections.items.map(i => i.name).sort()).toEqual(['Collection 1']);
         });
 
-        // Products imported without a Channel are global: the default Store lists them without rows
-        it('writes no ProductStore or Listing rows for the products', async () => {
+        // Populated without a Channel, the catalog is global: the default Store lists it without rows
+        it('writes no ProductStore, Listing or CollectionStore rows', async () => {
             const rawConnection = server.app.get(TransactionalConnection).rawConnection;
             expect(await rawConnection.getRepository(ProductStore).count()).toBe(0);
             expect(await rawConnection.getRepository(Listing).count()).toBe(0);
+            // Only the root Collection, which bootstrap creates, has a row
+            const collectionRows = await rawConnection
+                .getRepository(CollectionStore)
+                .find({ relations: { collection: true } });
+            expect(collectionRows.filter(row => !row.collection.isRoot)).toEqual([]);
         });
     });
 
