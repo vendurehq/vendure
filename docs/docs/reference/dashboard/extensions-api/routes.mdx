@@ -2,6 +2,8 @@
 title: "Routes"
 generated: true
 ---
+## DashboardRouteDefinition
+
 <GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/navigation.ts" sourceLine="30" packageName="@vendure/dashboard" since="3.4.0" />
 
 Defines a custom route for the dashboard with optional navigation menu integration.
@@ -13,6 +15,7 @@ interface DashboardRouteDefinition {
     navMenuItem?: DashboardNavMenuItemDefinition;
     loader?: RouteOptions<any>['loader'];
     validateSearch?: RouteOptions<any>['validateSearch'];
+    staticData?: RouteOptions<any>['staticData'];
     authenticated?: boolean;
 }
 ```
@@ -53,12 +56,46 @@ The value is a TanStack Router
 Optional search parameter validation function.
 The value is a TanStack Router
 [validateSearch function](https://tanstack.com/router/latest/docs/framework/react/guide/search-params#search-param-validation)
+### staticData
+
+<MemberInfo kind="property" type={`RouteOptions<any>['staticData']`}   />
+
+Data available before the route loader resolves. Set `pendingBreadcrumb` to
+show known links followed by placeholders for labels supplied by the loader.
 ### authenticated
 
 <MemberInfo kind="property" type={`boolean`} default={`true`}   />
 
 Define if the route should be under the authentication context, i.e have the authenticated route
 as a parent.
+
+
+</div>
+## PendingBreadcrumb
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/layout/generated-breadcrumbs.tsx" sourceLine="39" packageName="@vendure/dashboard" />
+
+The breadcrumb trail shown while a detail route loads.
+
+```ts title="Signature"
+interface PendingBreadcrumb {
+    leading: BreadcrumbPair[];
+    entityCrumbs: number;
+}
+```
+
+<div className="members-wrapper">
+
+### leading
+
+<MemberInfo kind="property" type={`BreadcrumbPair[]`}   />
+
+Links whose labels are known before the loader resolves, in display order.
+### entityCrumbs
+
+<MemberInfo kind="property" type={`number`}   />
+
+Number of placeholders for the remaining labels supplied by the loader.
 
 
 </div>

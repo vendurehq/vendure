@@ -37,9 +37,15 @@ export type PageBreadcrumb = BreadcrumbPair | BreadcrumbShorthand;
  * @docsPage Routes
  */
 export interface PendingBreadcrumb {
-    /** Links whose labels are known before the loader resolves, in display order. */
+    /**
+     * @description
+     * Links whose labels are known before the loader resolves, in display order.
+     */
     leading: BreadcrumbPair[];
-    /** Number of placeholders for the remaining labels supplied by the loader. */
+    /**
+     * @description
+     * Number of placeholders for the remaining labels supplied by the loader.
+     */
     entityCrumbs: number;
 }
 
