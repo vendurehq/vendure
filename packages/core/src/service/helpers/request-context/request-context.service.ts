@@ -106,7 +106,7 @@ export class RequestContextService {
         /**
          * @description
          * Creates a global context with no fallback to the default Channel's Store. With
-         * several Stores, the context then has no Store, unless `channelOrToken` names the
+         * several Stores, the context then has no Store, unless channelOrToken names the
          * default Channel. Since 4.0.0.
          */
         isGlobal?: boolean;
