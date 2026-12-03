@@ -3,7 +3,7 @@ import { LanguageCode } from '@vendure/common/lib/generated-types';
 import { normalizeString } from '@vendure/common/lib/normalize-string';
 import { ID, Type } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
-import { In, Not } from 'typeorm';
+import { In } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { UserInputError } from '../../../common/error/errors';
@@ -44,11 +44,19 @@ export type TranslationEntity = VendureEntity & {
 
 /**
  * @description
- * The Stores (which have the ids of their Channels) within which a slug must be unique: those in
- * `storeIds` and, if `allStores` is true, every Store whose `globalCatalog` is `ALL`. The latter
- * are not listed one by one, as there may be very many of them. `'global'` means every Store.
+ * Where a slug must be unique. `'global'` means among all entities. Otherwise:
+ *
+ * - for a global entity (`isGlobalEntity`): among all other global entities, and among the entities
+ *   of the Stores which list it, which are those in `storeIds` and every Store whose
+ *   `globalCatalog` is `ALL`. The latter are not listed.
+ * - for any other entity: among the entities of the Stores in `storeIds`.
+ *
+ * Stores have the ids of their Channels.
  */
-export type SlugScope = { storeIds: ID[]; allStores: boolean } | 'global';
+export type SlugScope = { storeIds: ID[]; isGlobalEntity: boolean } | 'global';
+
+/** Whether a Store, by id, is `ALL` */
+type AllStoreCache = Map<string, boolean>;
 
 interface SlugHolder {
     base: any;
@@ -66,9 +74,9 @@ interface SlugHolder {
  * exception: a global entity whose slug is taken in a Store by an entity owned by that Store (or by
  * a Seller) is rejected with an error which names the Store.
  *
- * While Channel exists, the default Channel is a special case: every entity is assigned to it, so
- * it is only taken into account for entities that are in no other Store. Such entities are checked
- * against every entity, which keeps a single-channel shop behaving exactly as before.
+ * Global entities are always unique among themselves. While Channel exists, the default Channel is a
+ * special case: every entity is assigned to it, so it does not count as a Store which lists a global
+ * entity. A Store-owned entity which is only in the default Channel is checked against every entity.
  *
  * @docsCategory service-helpers
  * @docsWeight 0
@@ -99,9 +107,10 @@ export class SlugValidator {
             return input;
         }
         const entityOwner = await this.getOwner(ctx, translationEntity, input.id ?? undefined, owner);
-        const isGlobalEntity =
-            entityOwner != null && entityOwner.ownerStoreId == null && entityOwner.ownerSellerId == null;
+        const isGlobalEntity = entityOwner != null && isGlobalOwner(entityOwner);
         const scope = await this.getScope(ctx, translationEntity, input.id ?? undefined, entityOwner);
+        // Which Stores are `ALL`, looked up once for all slugs and suffixes of this call
+        const allStoreCache: AllStoreCache = new Map();
         const storedSlugs = await this.getStoredSlugs(ctx, translationEntity, input.id ?? undefined);
         for (const t of input.translations) {
             if (t.slug) {
@@ -118,7 +127,14 @@ export class SlugValidator {
                 // which the user did not type
                 let isRequestedSlug = true;
                 do {
-                    holders = await this.findSlugHolders(ctx, translationEntity, t, scope, input.id);
+                    holders = await this.findSlugHolders(
+                        ctx,
+                        translationEntity,
+                        t,
+                        scope,
+                        allStoreCache,
+                        input.id,
+                    );
                     if (holders.length) {
                         if (isGlobalEntity && isRequestedSlug) {
                             await this.assertNotTakenInStore(ctx, t.slug, holders);
@@ -307,9 +323,9 @@ export class SlugValidator {
 
     /**
      * @description
-     * Returns the Stores within which the slug must be unique for this entity, or `'global'`.
-     * Also used by the {@link EntitySlugService} so that `slugForEntity` suggestions agree with
-     * the validation. The `owner` is that of an entity which is being created.
+     * Returns where the slug of this entity must be unique, see {@link SlugScope}. Also used by the
+     * {@link EntitySlugService} so that `slugForEntity` suggestions agree with the validation. Pass
+     * the `owner` of the entity if it is already known, or that of an entity which is being created.
      */
     async getScope(
         ctx: RequestContext,
@@ -318,11 +334,7 @@ export class SlugValidator {
         owner?: OwnerColumnValues,
     ): Promise<SlugScope> {
         const defaultChannel = await this.channelService.getDefaultChannel(ctx);
-        const isCatalogEntity = !!getStoreCatalogAssignment(this.getBaseType(translationEntity));
-        const entityOwner =
-            baseId != null
-                ? await this.getOwner(ctx, translationEntity, baseId)
-                : (owner ?? (await this.getOwner(ctx, translationEntity)));
+        const entityOwner = owner ?? (await this.getOwner(ctx, translationEntity, baseId));
         const storeIds: ID[] = [];
         if (baseId != null) {
             const rows = await this.getAssignedStoreIds(ctx, translationEntity, [baseId]);
@@ -340,57 +352,103 @@ export class SlugValidator {
             return 'global';
         }
         const nonDefault = channelIds.filter(id => !idsAreEqual(id, defaultChannel.id));
-        // A global entity is also listed in every Store with `globalCatalog: ALL`
-        const allStores =
-            isCatalogEntity &&
-            entityOwner != null &&
-            entityOwner.ownerStoreId == null &&
-            entityOwner.ownerSellerId == null &&
-            (await this.connection.getRepository(ctx, Store).exists({
-                where: { globalCatalog: StoreGlobalCatalog.ALL, id: Not(defaultChannel.id) },
-            }));
+        const isGlobalEntity = entityOwner != null && isGlobalOwner(entityOwner);
+        if (isGlobalEntity) {
+            return { storeIds: nonDefault, isGlobalEntity };
+        }
         // An entity that is only in the default channel is checked against every entity.
-        return nonDefault.length || allStores ? { storeIds: nonDefault, allStores } : 'global';
+        return nonDefault.length ? { storeIds: nonDefault, isGlobalEntity } : 'global';
     }
 
     /**
-     * Returns the ids of the Stores of the scope which each of the entities is in, keyed by entity
-     * id. For a Product or Collection this includes the Stores which list it without a row.
+     * Returns those of the entities which are in the scope, keyed by id, each with the Stores of the
+     * scope it is in. A global entity in the scope of a global entity has no Stores listed, because
+     * it is in the scope anyway.
      *
      * @internal
      */
-    async getStoreIdsInScope(
+    async findEntitiesInScope(
         ctx: RequestContext,
         translationEntity: Type<any>,
         baseIds: ID[],
         scope: Exclude<SlugScope, 'global'>,
+        allStoreCache: AllStoreCache = new Map(),
     ): Promise<Map<string, ID[]>> {
-        const baseType = this.getBaseType(translationEntity);
         const result = new Map<string, ID[]>();
+        const baseMetadata = this.connection.rawConnection
+            .getMetadata(translationEntity)
+            .findRelationWithPropertyPath('base')?.inverseEntityMetadata;
+        const baseType = this.getBaseType(translationEntity);
+        let otherIds = baseIds;
+        if (scope.isGlobalEntity && baseMetadata?.findColumnWithPropertyName('ownerStoreId')) {
+            const entities = await this.connection.getRepository(ctx, baseType).find({
+                where: { id: In(baseIds) },
+                select: { id: true, ownerStoreId: true, ownerSellerId: true } as any,
+                loadEagerRelations: false,
+            });
+            for (const entity of entities as unknown as Array<OwnerColumnValues & { id: ID }>) {
+                if (isGlobalOwner(entity)) {
+                    result.set(String(entity.id), []);
+                }
+            }
+            otherIds = baseIds.filter(id => !result.has(String(id)));
+        }
+        if (!otherIds.length) {
+            return result;
+        }
+        // A global entity may be listed in any `ALL` Store, so the Stores of the others are all
+        // read. They are owned, or already limited to the scope, so no `ALL` Stores are added.
+        const limit = scope.isGlobalEntity ? undefined : scope.storeIds;
+        const storesOf = new Map<string, ID[]>();
         if (getStoreCatalogAssignment(baseType)) {
-            const members = await this.channelAssignmentService.getStoreIdsOfMembers(ctx, baseType, baseIds);
-            members.forEach((storeIds, baseId) => result.set(baseId, storeIds));
+            const members = await this.channelAssignmentService.getStoreIdsOfMembers(
+                ctx,
+                baseType,
+                otherIds,
+                limit,
+            );
+            members.forEach((storeIds, baseId) => storesOf.set(baseId, storeIds));
         } else {
-            for (const row of await this.getAssignedStoreIds(ctx, translationEntity, baseIds)) {
-                result.set(String(row.id), [...(result.get(String(row.id)) ?? []), row.channelId]);
+            for (const row of await this.getAssignedStoreIds(ctx, translationEntity, otherIds)) {
+                storesOf.set(String(row.id), [...(storesOf.get(String(row.id)) ?? []), row.channelId]);
             }
         }
         const inScope = new Set(scope.storeIds.map(String));
-        if (scope.allStores) {
-            const defaultChannel = await this.channelService.getDefaultChannel(ctx);
-            const allStores = await this.connection.getRepository(ctx, Store).find({
-                where: { globalCatalog: StoreGlobalCatalog.ALL, id: Not(defaultChannel.id) },
-                select: { id: true },
-            });
-            allStores.forEach(store => inScope.add(String(store.id)));
+        if (scope.isGlobalEntity) {
+            const allStores = await this.getAllStoresAmong(ctx, [...storesOf.values()].flat(), allStoreCache);
+            allStores.forEach(id => inScope.add(id));
         }
-        for (const [baseId, storeIds] of result) {
-            result.set(
-                baseId,
-                storeIds.filter(id => inScope.has(String(id))),
-            );
+        for (const [baseId, storeIds] of storesOf) {
+            const matching = storeIds.filter(id => inScope.has(String(id)));
+            if (matching.length) {
+                result.set(baseId, matching);
+            }
         }
         return result;
+    }
+
+    /**
+     * Returns those of the Stores whose `globalCatalog` is `ALL`, without the default Channel's.
+     */
+    private async getAllStoresAmong(
+        ctx: RequestContext,
+        storeIds: ID[],
+        cache: AllStoreCache,
+    ): Promise<string[]> {
+        const unknown = uniqueIds(storeIds).filter(id => !cache.has(String(id)));
+        if (unknown.length) {
+            const defaultChannel = await this.channelService.getDefaultChannel(ctx);
+            const allStores = await this.connection.getRepository(ctx, Store).find({
+                where: { id: In(unknown), globalCatalog: StoreGlobalCatalog.ALL },
+                select: { id: true },
+            });
+            for (const id of unknown) {
+                const isAll =
+                    !idsAreEqual(id, defaultChannel.id) && allStores.some(s => idsAreEqual(s.id, id));
+                cache.set(String(id), isAll);
+            }
+        }
+        return storeIds.map(String).filter(id => cache.get(id));
     }
 
     /**
@@ -415,14 +473,14 @@ export class SlugValidator {
 
     /**
      * The non-deleted entities which use the slug in the scope, with the Stores of the scope each
-     * of them is in. The query does not list the Stores of the scope: it finds the entities with
-     * the slug, and their Stores are then compared with the scope.
+     * of them is in. See {@link SlugValidator.findEntitiesInScope}.
      */
     private async findSlugHolders(
         ctx: RequestContext,
         translationEntity: Type<TranslationEntity>,
         translation: { slug?: string | null; languageCode: LanguageCode },
         scope: SlugScope,
+        allStoreCache: AllStoreCache,
         excludeBaseId?: ID | null,
     ): Promise<SlugHolder[]> {
         const qb = this.connection
@@ -441,15 +499,16 @@ export class SlugValidator {
         if (scope === 'global' || !matches.length) {
             return matches.map(m => ({ base: m.base, storeIds: [] }));
         }
-        const storeIds = await this.getStoreIdsInScope(
+        const inScope = await this.findEntitiesInScope(
             ctx,
             translationEntity,
             matches.map(m => m.base.id),
             scope,
+            allStoreCache,
         );
         return matches
-            .map(m => ({ base: m.base, storeIds: storeIds.get(String(m.base.id)) ?? [] }))
-            .filter(holder => holder.storeIds.length);
+            .filter(m => inScope.has(String(m.base.id)))
+            .map(m => ({ base: m.base, storeIds: inScope.get(String(m.base.id)) ?? [] }));
     }
 
     /**
@@ -549,6 +608,10 @@ export class SlugValidator {
             .findRelationWithPropertyPath('base')?.inverseEntityMetadata;
         return baseMetadata?.findColumnWithPropertyName('deletedAt') ? 'base.deletedAt IS NULL' : '1 = 1';
     }
+}
+
+function isGlobalOwner(owner: OwnerColumnValues): boolean {
+    return owner.ownerStoreId == null && owner.ownerSellerId == null;
 }
 
 function uniqueIds(ids: ID[]): ID[] {

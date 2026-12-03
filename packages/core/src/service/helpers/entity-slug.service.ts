@@ -245,12 +245,12 @@ export class EntitySlugService {
         if (!matches.length) {
             return false;
         }
-        const storeIds = await this.slugValidator.getStoreIdsInScope(
+        const inScope = await this.slugValidator.findEntitiesInScope(
             ctx,
             storeScope.translationEntity,
             matches.map(m => m.id),
             storeScope.scope,
         );
-        return [...storeIds.values()].some(ids => ids.length);
+        return inScope.size > 0;
     }
 }

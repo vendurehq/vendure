@@ -216,8 +216,11 @@ describe('findSlugConflicts()', () => {
 
         expect(await find()).toEqual([]);
         await setGlobalCatalog(StoreGlobalCatalog.ALL);
-        expect(await find()).toEqual(['mig-c']);
-        await setGlobalCatalog(StoreGlobalCatalog.SELECTED);
+        try {
+            expect(await find()).toEqual(['mig-c']);
+        } finally {
+            await setGlobalCatalog(StoreGlobalCatalog.SELECTED);
+        }
     });
 
     // On a database being migrated, the assignments are still in the v3 tables

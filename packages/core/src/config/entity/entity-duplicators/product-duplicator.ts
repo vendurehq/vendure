@@ -35,19 +35,22 @@ let productOptionGroupService: ProductOptionGroupService;
 let productOptionService: ProductOptionService;
 let ownerAccessChecker: OwnerAccessChecker;
 
+/** How many numbered SKUs of each variant one query checks */
+const SKU_NUMBERS_PER_QUERY = 10;
+
 /**
  * The SKUs of the copied variants: `ABC-copy`, or `ABC-copy-2` and so on where that is taken,
- * because a SKU is unique per owner. The candidates of all variants are checked together, ten
- * numbers at a time.
+ * because a SKU is unique per owner. The candidates of all variants are checked together, in
+ * batches of numbers.
  */
 async function getCopySkus(ctx: RequestContext, owner: Product, sourceSkus: string[]): Promise<string[]> {
     const result: string[] = [];
     // Lower-cased, because some databases compare SKUs without regard to case
     const used = new Set<string>();
     let pending = sourceSkus.map((sku, index) => ({ sku, index }));
-    for (let first = 1; pending.length; first += 10) {
+    for (let first = 1; pending.length; first += SKU_NUMBERS_PER_QUERY) {
         const candidatesOf = (sku: string) =>
-            Array.from({ length: 10 }, (_, i) =>
+            Array.from({ length: SKU_NUMBERS_PER_QUERY }, (_, i) =>
                 first + i === 1 ? `${sku}-copy` : `${sku}-copy-${first + i}`,
             );
         const taken = await productVariantService.findTakenSkus(
