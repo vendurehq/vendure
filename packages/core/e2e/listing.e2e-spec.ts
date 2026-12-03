@@ -26,11 +26,13 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-conf
 import { graphql } from './graphql/graphql-admin';
 import { graphql as shopGraphql } from './graphql/graphql-shop';
 import {
+    assignProductToChannelDocument,
     assignProductVariantToChannelDocument,
     createChannelDocument,
     createProductDocument,
     createProductVariantsDocument,
     deleteChannelDocument,
+    getProductWithVariantListDocument,
     removeProductVariantFromChannelDocument,
     updateChannelDocument,
     updateProductVariantsDocument,
@@ -211,6 +213,16 @@ describe('Listing', () => {
                 options: { filter: { enabledInChannel: { eq: false } } },
             });
             expect(productVariants.items.map(v => v.id)).toEqual(['T_5']);
+            // The variantList of a Product is not scoped by channelId, and joins the Listing for the filter
+            const variantListIds = async (enabledInChannel: boolean) => {
+                const { product } = await adminClient.query(getProductWithVariantListDocument, {
+                    id: 'T_2',
+                    variantListOptions: { filter: { enabledInChannel: { eq: enabledInChannel } } },
+                });
+                return product?.variantList.items.map(v => v.id);
+            };
+            expect(await variantListIds(false)).toEqual(['T_5']);
+            expect(await variantListIds(true)).toEqual([]);
             expect(await shopVariantIds('T_2')).toEqual([]);
             await expect(
                 shopClient.query(addItemToOrderDocument, { productVariantId: 'T_5', quantity: 1 }),
@@ -351,6 +363,44 @@ describe('Listing', () => {
             asChannel('listing-all');
             expect(await shopVariantIds('T_1')).toEqual(['T_1']);
         });
+    });
+
+    // A new variant is listed wherever its Product is. Every ListingEvent of the create says so.
+    it('a new variant gets created ListingEvents in each Store of its Product', async () => {
+        asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+        const { createProduct } = await adminClient.query(createProductDocument, {
+            input: {
+                translations: [
+                    { languageCode: LanguageCode.en, name: 'Shared', slug: 'shared', description: '' },
+                ],
+            },
+        });
+        await adminClient.query(assignProductToChannelDocument, {
+            input: { channelId: selectedChannelId, productIds: [createProduct.id] },
+        });
+        const { createProductVariants } = await adminClient.query(createProductVariantsDocument, {
+            input: [
+                {
+                    productId: createProduct.id,
+                    sku: 'SHARED-1',
+                    price: 500,
+                    translations: [{ languageCode: LanguageCode.en, name: 'Shared 1' }],
+                },
+            ],
+        });
+        const variantId = (createProductVariants[0] as { id: string }).id;
+
+        const created = await eventsFor(variantId, 2);
+        expect(created.map(e => e.store).sort()).toEqual(['1', String(numericId(selectedChannelId))].sort());
+        expect(created.map(e => e.status)).toEqual([
+            { before: null, after: ListingStatus.APPROVED },
+            { before: null, after: ListingStatus.APPROVED },
+        ]);
+        expect(
+            events
+                .filter(e => String(e.productVariant.id) === String(numericId(variantId)))
+                .map(e => e.variantCreated),
+        ).toEqual([true, true]);
     });
 
     // The variants of a Product owned by a Store are listed in that Store without a Listing.

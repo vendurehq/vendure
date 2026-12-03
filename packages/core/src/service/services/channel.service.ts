@@ -27,7 +27,7 @@ import {
 } from '../../common/error/errors';
 import { LanguageNotAvailableError } from '../../common/error/generated-graphql-admin-errors';
 import { Instrument } from '../../common/instrument-decorator';
-import { ChannelAware, ListQueryOptions } from '../../common/types/common-types';
+import { ChannelAware, ListQueryOptions, StoreListed } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
 import { findTablesOwnedBy, findTablesWithStoreRecords } from '../../connection/owner-metadata';
@@ -167,7 +167,7 @@ export class ChannelService {
      * @returns A promise that resolves to an array of objects, each containing a channel ID.
      * @private
      */
-    private async getAssignedEntityChannels<T extends (ChannelAware | ProductVariant) & VendureEntity>(
+    private async getAssignedEntityChannels<T extends StoreListed>(
         ctx: RequestContext,
         entityType: Type<T>,
         entityId: T['id'],
@@ -220,7 +220,7 @@ export class ChannelService {
      *
      * @since 4.0.0 - also takes a ProductVariant, which is assigned to a Store with a {@link Listing}.
      */
-    async assignToChannels<T extends (ChannelAware | ProductVariant) & VendureEntity>(
+    async assignToChannels<T extends StoreListed>(
         ctx: RequestContext,
         entityType: Type<T>,
         entityId: ID,
@@ -359,7 +359,7 @@ export class ChannelService {
      * @description
      * Removes the entity from the given Channels and saves.
      */
-    async removeFromChannels<T extends (ChannelAware | ProductVariant) & VendureEntity>(
+    async removeFromChannels<T extends StoreListed>(
         ctx: RequestContext,
         entityType: Type<T>,
         entityId: ID,
@@ -415,7 +415,7 @@ export class ChannelService {
      * Store (such as Product and Collection), the StoreAssignmentEvent. Each Store has the id of the
      * Channel it mirrors, so the Channel ids are also the Store ids.
      */
-    private async publishAssignmentEvents<T extends (ChannelAware | ProductVariant) & VendureEntity>(
+    private async publishAssignmentEvents<T extends StoreListed>(
         ctx: RequestContext,
         entity: T,
         entityType: Type<T>,

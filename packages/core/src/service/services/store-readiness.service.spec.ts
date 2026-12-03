@@ -6,6 +6,13 @@ import { Logger } from '../../config/logger/vendure-logger';
 
 import { StoreReadinessService } from './store-readiness.service';
 
+// The variant queries limit the variants to the Store with SQL subqueries, which the query builder
+// stand-in below does not build. The e2e tests cover that condition.
+vi.mock('../helpers/channel-assignment/store-catalog-membership', async importOriginal => ({
+    ...(await importOriginal<typeof import('../helpers/channel-assignment/store-catalog-membership')>()),
+    restrictToChannel: vi.fn(),
+}));
+
 const channel = {
     id: 1,
     code: 'default',
@@ -28,10 +35,6 @@ function build(overrides: Record<string, unknown> = {}) {
                 if (prop === 'getCount') return () => Promise.resolve(0);
                 if (prop === 'getRawMany') return () => Promise.resolve([]);
                 if (prop === 'getOne') return () => Promise.resolve({ id: 'v1', passwordHash: 'hash' });
-                // Read by the Store membership condition of the variant queries
-                if (prop === 'parentQueryBuilder') return undefined;
-                if (prop === 'expressionMap') return { parameters: {} };
-                if (prop === 'getQuery') return () => '(subquery)';
                 return () => queryBuilder;
             },
         },

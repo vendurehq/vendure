@@ -53,7 +53,6 @@ export enum ListingStatus {
 @StoreAssignmentEntity({
     entity: () => ProductVariant,
     entityProperty: 'productVariant',
-    tableName: 'listing',
     storage: 'entity',
     rowFilter: { sellerId: null },
     listedWhen: {

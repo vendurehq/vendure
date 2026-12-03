@@ -36,7 +36,12 @@ export type AssignmentScope = 'channel' | 'store';
 /**
  * The options of a registered assignment entity: those it was declared with, and its scope.
  */
-export interface RegisteredAssignmentEntityOptions extends ChannelAssignmentEntityOptions {
+export interface RegisteredAssignmentEntityOptions extends Omit<ChannelAssignmentEntityOptions, 'tableName'> {
+    /**
+     * The junction table of the entity's `channels` relation. Not used with `storage: 'entity'`: the
+     * assignment entity's own `@Entity()` names its table.
+     */
+    tableName?: string;
     /** @default 'channel' */
     scope?: AssignmentScope;
     /**

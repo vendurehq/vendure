@@ -33,6 +33,13 @@ import { checkTaxRateOverlaps } from './tax-rate-overlaps.check';
 import * as taxRatesModule from './tax-rates.check';
 import { checkTaxRates } from './tax-rates.check';
 
+// variantsInChannel() limits the variant queries to the Store with SQL subqueries, which the query
+// builder stand-ins below do not build. The e2e tests cover that condition.
+vi.mock('../channel-assignment/store-catalog-membership', async importOriginal => ({
+    ...(await importOriginal<typeof import('../channel-assignment/store-catalog-membership')>()),
+    restrictToChannel: vi.fn(),
+}));
+
 const ctx = {} as any;
 /** The context each sample order gets, so a cached tax zone does not carry over. */
 const freshCtx = { fresh: true } as any;
@@ -72,13 +79,6 @@ function input(overrides: Partial<ChannelReadinessInput> = {}): ChannelReadiness
     };
 }
 
-/** The members of a query builder which the Store membership condition of the variant queries reads */
-const storeConditionProps: Record<string, unknown> = {
-    parentQueryBuilder: undefined,
-    expressionMap: { parameters: {} },
-    getQuery: () => '(subquery)',
-};
-
 /** A TypeORM query builder stand-in: every chained call returns it, and the terminal calls resolve. */
 function queryBuilder(results: { getOne?: unknown; getCount?: number; getRawMany?: unknown[] }) {
     const builder: any = new Proxy(
@@ -88,7 +88,6 @@ function queryBuilder(results: { getOne?: unknown; getCount?: number; getRawMany
                 if (prop === 'getOne') return () => Promise.resolve(results.getOne);
                 if (prop === 'getCount') return () => Promise.resolve(results.getCount ?? 0);
                 if (prop === 'getRawMany') return () => Promise.resolve(results.getRawMany ?? []);
-                if (prop in storeConditionProps) return storeConditionProps[prop as string];
                 return () => builder;
             },
         },
@@ -697,7 +696,6 @@ describe('checkPrices', () => {
                             currency = params?.currencyCode ?? currency;
                             return builder;
                         };
-                    if (prop in storeConditionProps) return storeConditionProps[prop as string];
                     return () => builder;
                 },
             },

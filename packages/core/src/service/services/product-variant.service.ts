@@ -698,10 +698,11 @@ export class ProductVariantService {
         for (const storeId of productStoreIds) {
             if (!idsAreEqual(storeId, ctx.storeId) && !idsAreEqual(storeId, defaultChannel.id)) {
                 // TODO(v4-channels P11-2): the Store's Channel has the Store's id while Channel exists.
-                await this.assignVariantsToChannelUnchecked(ctx, {
-                    productVariantIds: [createdVariant.id],
-                    channelId: storeId,
-                });
+                await this.assignVariantsToChannelUnchecked(
+                    ctx,
+                    { productVariantIds: [createdVariant.id], channelId: storeId },
+                    { created: true },
+                );
             }
         }
 
@@ -1321,6 +1322,8 @@ export class ProductVariantService {
     private async assignVariantsToChannelUnchecked(
         ctx: RequestContext,
         input: AssignProductVariantsToChannelInput,
+        // The variants are being created: their ListingEvents have `variantCreated` and no status before
+        options: { created?: boolean } = {},
     ): Promise<Array<Translated<ProductVariant>>> {
         // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
         const variants = await this.connection.findByIdsInChannel(
@@ -1407,7 +1410,8 @@ export class ProductVariantService {
             ctx,
             variants.map(v => v.id),
         );
-        await this.publishListingEvents(ctx, store, variants, await statusChanges());
+        const statusOf = await statusChanges();
+        await this.publishListingEvents(ctx, store, variants, statusOf, !!options.created);
         return result;
     }
 
@@ -1446,16 +1450,7 @@ export class ProductVariantService {
         await change();
         for (const { store, statusChanges } of trackers) {
             const statusOf = await statusChanges();
-            await this.publishListingEvents(
-                ctx,
-                store,
-                variants,
-                variantId => {
-                    const status = statusOf(variantId);
-                    return options.created ? { before: null, after: status.after } : status;
-                },
-                !!options.created,
-            );
+            await this.publishListingEvents(ctx, store, variants, statusOf, !!options.created);
         }
     }
 
@@ -1470,9 +1465,18 @@ export class ProductVariantService {
         variantCreated = false,
     ) {
         for (const variant of variants) {
+            const status = statusOf(variant.id);
             // TODO(v4-channels P6-1): the shop's own Listing only; a Seller's Listing gives its Seller.
             await this.eventBus.publish(
-                new ListingEvent(ctx, variant, store, null, statusOf(variant.id), variantCreated),
+                new ListingEvent(
+                    ctx,
+                    variant,
+                    store,
+                    null,
+                    // A new variant had no status before, also where a Store lists it without a row
+                    variantCreated ? { before: null, after: status.after } : status,
+                    variantCreated,
+                ),
             );
         }
     }

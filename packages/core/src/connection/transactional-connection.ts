@@ -24,7 +24,7 @@ import {
     TRANSACTION_NO_RETRY_KEY,
 } from '../common/constants';
 import { EntityNotFoundError, InternalServerError } from '../common/error/errors';
-import { ChannelAware, Owned, SoftDeletable } from '../common/types/common-types';
+import { ChannelAware, Owned, SoftDeletable, StoreListed } from '../common/types/common-types';
 import { EntityAccessControlStrategy } from '../config/auth/entity-access-control-strategy';
 import { ConfigService } from '../config/config.service';
 import { isChannelScopedCustomField } from '../config/custom-field/custom-field-types';
@@ -39,7 +39,6 @@ import {
     applyChannelCustomFields,
     persistChannelCustomFields,
 } from '../entity/channel-assignment/channel-custom-fields';
-import type { ProductVariant } from '../entity/product-variant/product-variant.entity';
 import { restrictToChannel } from '../service/helpers/channel-assignment/store-catalog-membership';
 import { getStoreScope, restrictToStore } from '../service/helpers/utils/store-scope';
 import { joinTreeRelationsDynamically } from '../service/helpers/utils/tree-relations-qb-joiner';
@@ -655,7 +654,7 @@ export class TransactionalConnection {
      * `findOneOwnedBy()` for an {@link Owned} entity. Channel is being replaced by Store, Market and
      * SalesChannel.
      */
-    findOneInChannel<T extends (ChannelAware | ProductVariant) & VendureEntity>(
+    findOneInChannel<T extends StoreListed>(
         ctx: RequestContext,
         entity: Type<T>,
         id: ID,
@@ -685,7 +684,7 @@ export class TransactionalConnection {
      *
      * @since 4.0.0
      */
-    findInChannel<T extends (ChannelAware | ProductVariant) & VendureEntity>(
+    findInChannel<T extends StoreListed>(
         ctx: RequestContext,
         entity: Type<T>,
         channelId: ID,
@@ -705,7 +704,7 @@ export class TransactionalConnection {
      * @deprecated Use `findInStore()` with an `id` condition for an entity which is assigned to
      * Stores. Channel is being replaced by Store, Market and SalesChannel.
      */
-    findByIdsInChannel<T extends (ChannelAware | ProductVariant) & VendureEntity>(
+    findByIdsInChannel<T extends ChannelAware | VendureEntity>(
         ctx: RequestContext,
         entity: Type<T>,
         ids: ID[],

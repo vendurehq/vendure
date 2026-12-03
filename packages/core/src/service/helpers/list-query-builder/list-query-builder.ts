@@ -81,6 +81,11 @@ interface ChannelAssignmentJoin {
     rowFilter: string;
 }
 
+/** Whether a filter or sort of the list reads the assignment row, as a column or an expression */
+function usesAssignmentRow(join: ChannelAssignmentJoin | undefined): join is ChannelAssignmentJoin {
+    return !!join && (join.columns.size > 0 || join.filterExpressions.size > 0);
+}
+
 /**
  * @description
  * Options which can be passed to the ListQueryBuilder's `build()` method.
@@ -399,8 +404,7 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
                 ? this.getChannelAssignmentJoin(qb, entity, options, providedCustomPropertyMap)
                 : undefined;
         const customPropertyMap =
-            (channelAssignmentJoin?.columns.size || channelAssignmentJoin?.filterExpressions.size) &&
-            !providedCustomPropertyMap
+            usesAssignmentRow(channelAssignmentJoin) && !providedCustomPropertyMap
                 ? {}
                 : providedCustomPropertyMap;
         // Store the original customPropertyMap before normalization for EXISTS subquery generation.
@@ -469,7 +473,7 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
                 loadChannelAssignment: extendedOptions.loadChannelAssignment ?? false,
                 storeCatalogCondition: extendedOptions.storeCatalogCondition ?? 'member',
             });
-        } else if (channelAssignmentJoin?.columns.size && assignmentChannelId != null) {
+        } else if (usesAssignmentRow(channelAssignmentJoin) && assignmentChannelId != null) {
             this.leftJoinChannelAssignment(qb, assignmentChannelId, channelAssignmentJoin, sortParams);
         }
 

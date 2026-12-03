@@ -155,9 +155,7 @@ export function ChannelAssignmentEntity(options: ChannelAssignmentEntityOptions)
  * @docsCategory entities
  * @since 4.0.0
  */
-export function StoreAssignmentEntity(
-    options: Omit<RegisteredAssignmentEntityOptions, 'channelOnUpdate' | 'scope'>,
-) {
+export function StoreAssignmentEntity(options: StoreAssignmentEntityOptions) {
     return (target: Type<StoreAssignment> | Type<VendureEntity>) => {
         if (options.storage === 'entity') {
             // The entity declares its own table, key columns and relations, as Listing does
@@ -167,6 +165,23 @@ export function StoreAssignmentEntity(
         declareAssignmentEntity(target as Type<StoreAssignment>, options, 'store', () => Store);
     };
 }
+
+/**
+ * @description
+ * The options of {@link StoreAssignmentEntity}. A junction table (the default storage) needs its
+ * `tableName`; an assignment entity with `storage: 'entity'` names its table with its own `@Entity()`.
+ *
+ * @docsCategory entities
+ * @since 4.0.0
+ */
+export type StoreAssignmentEntityOptions =
+    | (Omit<RegisteredAssignmentEntityOptions, 'channelOnUpdate' | 'scope' | 'storage' | 'tableName'> & {
+          storage?: 'junction';
+          tableName: string;
+      })
+    | (Omit<RegisteredAssignmentEntityOptions, 'channelOnUpdate' | 'scope' | 'storage' | 'tableName'> & {
+          storage: 'entity';
+      });
 
 function declareAssignmentEntity(
     target: Type<ChannelAssignment | StoreAssignment>,
