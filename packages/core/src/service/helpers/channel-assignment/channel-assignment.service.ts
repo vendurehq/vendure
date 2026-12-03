@@ -866,7 +866,8 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
      * Channel assignment rows), or `undefined` if the entity is not in that Store. An entity which
      * is in the Store without a row there, as a global Product is in a Store whose `globalCatalog`
      * is `ALL`, reads the fields' `defaultValue`s. Relation fields are only set if they are listed
-     * in `options.relations`. Throws if no Store is given and the context has none.
+     * in `options.relations`. A global context without a Store reads `undefined`, and one
+     * without a Channel (e.g. `RequestContext.empty()`) throws unless a Store is given.
      *
      * Entities expose this as a typed method, e.g. `product.getChannelCustomFields(ctx)`. An entity
      * loaded with a RequestContext already has the values of its Store on `customFields`, so this
@@ -883,10 +884,12 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         options: ChannelCustomFieldsOptions<any> = {},
     ): Promise<Record<string, unknown> | undefined> {
         const meta = this.getMetadataOrThrow(entityType);
-        const channelId =
-            options.channelId != null
-                ? options.channelId
-                : requireAssignmentScopeId(ctx, meta.scopeIdProperty, entityType.name);
+        const scopeId = options.channelId ?? getAssignmentScopeId(ctx, meta.scopeIdProperty);
+        if (scopeId == null && ctx.channelId != null) {
+            // A global context without a Store reads no Store-scoped values, as entity reads do
+            return undefined;
+        }
+        const channelId = scopeId ?? requireAssignmentScopeId(ctx, meta.scopeIdProperty, entityType.name);
         const relations = (options.relations ?? []).map(name => `customFields.${name}`);
         const unknownRelations = relations.filter(path => !meta.dataRelations.includes(path));
         if (unknownRelations.length) {
@@ -998,8 +1001,10 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
                     : await this.getValuesOfMembersWithoutRow(ctx, type, withoutRow, scopeId);
             for (const [id, entities] of byId) {
                 const row = rows.get(id);
-                const values = row?.customFields ?? defaults.get(id);
                 for (const entity of entities) {
+                    // Each entity gets its own copy of the defaults, so that changing a list or
+                    // struct value changes neither another entity nor the config
+                    const values = row?.customFields ?? structuredClone(defaults.get(id));
                     if (row) {
                         // So that getChannelCustomFields() and the GraphQL resolver reuse it
                         entity[LOADED_CHANNEL_ASSIGNMENT_PROPERTY] = row;
@@ -1007,7 +1012,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
                     const customFields = entity.customFields ?? (entity.customFields = {});
                     const loaded: Record<string, string> = {};
                     for (const name of names) {
-                        // An entity which is not assigned to the Channel reads null, as in the API
+                        // An entity which is not in the Store, or read without a Store, reads null
                         customFields[name] = values?.[name] ?? null;
                         loaded[name] = JSON.stringify(customFields[name]);
                     }

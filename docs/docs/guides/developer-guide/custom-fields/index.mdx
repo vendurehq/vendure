@@ -887,7 +887,8 @@ How the values behave:
 - A `defaultValue` is the value each Store starts with. Without one, a value which has not been set is `null`.
 - A global Product, ProductVariant or Collection is in a Store whose `globalCatalog` is `ALL` without a row
   there. Setting a value in such a Store writes the row (an override row), and the entity stays listed. Until
-  then, it reads the `defaultValue`, also in list filters and sorts.
+  then, it reads the `defaultValue`, also in list filters and sorts. The row is explicit membership, and it
+  stays: if the Store later switches its `globalCatalog` to `SELECTED`, the entity is still in it.
 - When an entity is assigned to another Store, the new Store starts with a copy of the values of an existing
   assignment (the active Store's, if the entity is assigned to it). Later changes in one Store are not copied to
   the other.

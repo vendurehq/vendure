@@ -141,7 +141,9 @@ export type BaseTypedCustomFieldConfig<T extends CustomFieldType, C extends Cust
      *   (see below). Without a `defaultValue`, a value which is not set reads `null`.
      * - A global Product, ProductVariant or Collection is in a Store whose `globalCatalog` is
      *   `ALL` without a row there. Setting a value in such a Store writes the row (an override
-     *   row), which keeps the entity listed.
+     *   row), which keeps the entity listed. Until then, it reads the `defaultValue`. The row is
+     *   explicit membership, and stays: if the Store later switches to `SELECTED`, the entity
+     *   is still in it.
      * - When the entity is assigned to another Store with `ChannelService.assignToChannels()`,
      *   the new Store starts with a copy of the values of an existing assignment: the active
      *   Store's if the entity is assigned to it, otherwise the default Store's, otherwise any.

@@ -1,6 +1,6 @@
-import type { RequestContext } from '../../api/common/request-context';
 import { ID } from '@vendure/common/lib/shared-types';
 
+import type { RequestContext } from '../../api/common/request-context';
 import { InternalServerError } from '../../common/error/errors';
 
 /**
@@ -18,31 +18,28 @@ export function getAssignmentScopeId(
     ctx: RequestContext,
     scopeIdProperty: AssignmentScopeIdProperty,
 ): ID | undefined {
-    // TODO(v4-channels P11-2): the Channel rows (e.g. OrderChannel) hold Store-scoped values by Channel id, which is the Store id under the mirror.
+    // TODO(v4-channels P11-2): Channel rows (e.g. OrderChannel) hold Store-scoped values by Channel id.
     return scopeIdProperty === 'storeId' ? ctx.store?.id : (ctx.channelId ?? undefined);
 }
 
 /**
- * Like {@link getAssignmentScopeId}, for writes: throws an error which says how to name the Store
- * when the context has none, rather than dropping the values.
+ * Like {@link getAssignmentScopeId}, for writes, which throw rather than drop the values. A global
+ * context without a Store throws `error.request-context-global-without-store`, which says how to
+ * name the Store; a context without a Channel (e.g. `RequestContext.empty()`) throws too.
  */
 export function requireAssignmentScopeId(
     ctx: RequestContext,
     scopeIdProperty: AssignmentScopeIdProperty,
     entityName: string,
 ): ID {
-    const scopeId = getAssignmentScopeId(ctx, scopeIdProperty);
-    if (scopeId != null) {
-        return scopeId;
+    // ctx.storeId throws the global-without-Store error
+    const scopeId = scopeIdProperty === 'storeId' ? ctx.storeId : ctx.channelId;
+    if (scopeId == null) {
+        throw new InternalServerError(
+            `The Store-scoped custom fields of ${entityName} are read and written for a Store, but the ` +
+                'RequestContext has no Channel (e.g. RequestContext.empty()). Use a RequestContext of a ' +
+                'Channel, or pass a channelId.',
+        );
     }
-    const reason =
-        ctx.isGlobal && ctx.channelId != null
-            ? 'the RequestContext is global and has no Store. Create the RequestContext for the Channel ' +
-              'of a Store (e.g. RequestContextService.create() with channelOrToken)'
-            : 'the RequestContext has no Channel (e.g. RequestContext.empty()). Use a RequestContext of a ' +
-              'Channel';
-    throw new InternalServerError(
-        `The Store-scoped custom fields of ${entityName} are read and written for a Store, but ${reason}, ` +
-            'or pass a channelId.',
-    );
+    return scopeId;
 }

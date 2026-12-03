@@ -313,6 +313,19 @@ describe('validateCustomFieldsConfig()', () => {
             expect(validateCustomFieldsConfig(config, allEntities)).toEqual({ valid: true, errors: [] });
         });
 
+        it('rejects the old scope name "channel" and unknown scopes', () => {
+            const config = {
+                Product: [
+                    { name: 'old', type: 'string', scope: 'channel', nullable: true },
+                    { name: 'unknown', type: 'string', scope: 'market', nullable: true },
+                ],
+            } as unknown as CustomFields;
+            expect(validateCustomFieldsConfig(config, allEntities).errors).toEqual([
+                'Product entity custom field "old" has scope "channel", which has been renamed to "store"',
+                'Product entity custom field "unknown" has scope "market", but the scope must be "global" or "store"',
+            ]);
+        });
+
         it('rejects Store-scoped fields on an entity without a channel assignment entity', () => {
             const config: CustomFields = {
                 User: [{ name: 'note', type: 'string', scope: 'store' }],

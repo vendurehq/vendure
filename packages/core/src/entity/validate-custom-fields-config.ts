@@ -26,8 +26,30 @@ function validateCustomFieldsForEntity(
         ...assertNoEagerSelfRelations(entity.name, customFields),
         ...assertValidIndexConfiguration(entity.name, customFields, dbEngine),
         ...(isTranslatable(entity) ? [] : assertNoLocalizedFields(entity.name, customFields)),
+        ...assertValidScopes(entity.name, customFields),
         ...assertValidStoreScopedFields(entity, customFields),
     ];
+}
+
+/**
+ * Assert that every `scope` is `'global'` or `'store'`. Another value would read as `'global'`,
+ * moving the column and losing the per-Store values, and `'channel'` is the old name of `'store'`.
+ */
+function assertValidScopes(entityName: string, customFields: CustomFieldConfig[]): string[] {
+    const errors: string[] = [];
+    for (const field of customFields) {
+        const scope: unknown = field.scope;
+        if (scope === undefined || scope === 'global' || scope === 'store') {
+            continue;
+        }
+        const prefix = `${entityName} entity custom field "${field.name}" has scope ${JSON.stringify(scope)}`;
+        errors.push(
+            scope === 'channel'
+                ? `${prefix}, which has been renamed to "store"`
+                : `${prefix}, but the scope must be "global" or "store"`,
+        );
+    }
+    return errors;
 }
 
 /**
