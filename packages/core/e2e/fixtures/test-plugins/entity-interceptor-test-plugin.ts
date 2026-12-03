@@ -1,15 +1,12 @@
-import { OnApplicationBootstrap } from '@nestjs/common';
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import {
     Ctx,
-    EventBus,
     ID,
     PluginCommonModule,
     RequestContext,
     Transaction,
     TransactionalConnection,
     VendureEntity,
-    VendureEvent,
     VendurePlugin,
 } from '@vendure/core';
 import gql from 'graphql-tag';
@@ -25,21 +22,9 @@ export class InterceptedNote extends VendureEntity {
     value: string;
 }
 
-export const PUBLISH_EVENT_VALUE = 'publishes-event';
-export const WRITTEN_BY_EVENT_SUBSCRIBER_VALUE = 'written-by-event-subscriber';
-
-class InterceptedNoteCreatedEvent extends VendureEvent {
-    constructor(public ctx: RequestContext) {
-        super();
-    }
-}
-
 @Resolver()
 class ShopInterceptedNoteResolver {
-    constructor(
-        protected connection: TransactionalConnection,
-        private eventBus: EventBus,
-    ) {}
+    constructor(protected connection: TransactionalConnection) {}
 
     @Transaction()
     @Mutation()
@@ -51,9 +36,6 @@ class ShopInterceptedNoteResolver {
                     .getRepository(ctx, InterceptedNote)
                     .save(new InterceptedNote({ value })),
             );
-            if (value === PUBLISH_EVENT_VALUE) {
-                await this.eventBus.publish(new InterceptedNoteCreatedEvent(ctx));
-            }
         }
         return notes;
     }
@@ -75,6 +57,15 @@ class InterceptedNoteResolver extends ShopInterceptedNoteResolver {
 
     @Mutation()
     createInterceptedNoteWithoutTransaction(
+        @Ctx() ctx: RequestContext,
+        @Args() { value }: { value: string },
+    ) {
+        return this.connection.getRepository(ctx, InterceptedNote).save(new InterceptedNote({ value }));
+    }
+
+    @Transaction('manual')
+    @Mutation()
+    createInterceptedNoteBeforeManualTransaction(
         @Ctx() ctx: RequestContext,
         @Args() { value }: { value: string },
     ) {
@@ -129,6 +120,7 @@ class InterceptedNoteResolver extends ShopInterceptedNoteResolver {
             extend type Mutation {
                 createInterceptedNotes(values: [String!]!): [InterceptedNote!]!
                 createInterceptedNoteWithoutTransaction(value: String!): InterceptedNote!
+                createInterceptedNoteBeforeManualTransaction(value: String!): InterceptedNote!
                 updateInterceptedNote(id: ID!, value: String!): InterceptedNote!
                 deleteInterceptedNote(id: ID!): Boolean!
             }
@@ -136,19 +128,4 @@ class InterceptedNoteResolver extends ShopInterceptedNoteResolver {
         resolvers: [InterceptedNoteResolver],
     },
 })
-export class EntityInterceptorTestPlugin implements OnApplicationBootstrap {
-    constructor(
-        private connection: TransactionalConnection,
-        private eventBus: EventBus,
-    ) {}
-
-    onApplicationBootstrap() {
-        this.eventBus
-            .ofType(InterceptedNoteCreatedEvent)
-            .subscribe(event =>
-                this.connection
-                    .getRepository(event.ctx, InterceptedNote)
-                    .save(new InterceptedNote({ value: WRITTEN_BY_EVENT_SUBSCRIBER_VALUE })),
-            );
-    }
-}
+export class EntityInterceptorTestPlugin {}

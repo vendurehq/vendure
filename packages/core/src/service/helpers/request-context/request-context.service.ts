@@ -174,16 +174,12 @@ export class RequestContextService {
      * Creates a new RequestContext based on an Express request object. This is used internally
      * in the API layer by the AuthGuard, and creates the RequestContext which is then passed
      * to all resolvers & controllers.
-     *
-     * When `info` belongs to a mutation, the `args` of the mutation become the
-     * `apiInput` of the context.
      */
     async fromRequest(
         req: Request,
         info?: GraphQLResolveInfo,
         requiredPermissions?: Permission[],
         session?: CachedSession,
-        args?: Record<string, unknown>,
     ): Promise<RequestContext> {
         const channelToken = this.getChannelToken(req);
         const channel = await this.channelService.getChannelFromToken(channelToken);
@@ -209,10 +205,6 @@ export class RequestContextService {
             isAuthorized,
             authorizedAsOwnerOnly,
             translationFn,
-            apiInput:
-                info?.parentType.name === 'Mutation' && args
-                    ? { apiType, operation: info.fieldName, args }
-                    : undefined,
         });
     }
 

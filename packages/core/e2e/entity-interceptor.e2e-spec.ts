@@ -1,12 +1,14 @@
 import { DeletionResult, LanguageCode } from '@vendure/common/lib/generated-types';
 import {
-    ApiInput,
     EntityInterceptor,
+    EntityInterceptorApiInput,
+    EntityInterceptorContext,
     EntityInterceptorUpdateContext,
     mergeConfig,
     Product,
     ProductOption,
     RequestContext,
+    Session,
     Tag,
 } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
@@ -20,8 +22,6 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-conf
 import {
     EntityInterceptorTestPlugin,
     InterceptedNote,
-    PUBLISH_EVENT_VALUE,
-    WRITTEN_BY_EVENT_SUBSCRIBER_VALUE,
 } from './fixtures/test-plugins/entity-interceptor-test-plugin';
 import {
     createTagDocument,
@@ -30,9 +30,11 @@ import {
     getTagListDocument,
     updateTagDocument,
 } from './graphql/admin-definitions';
+import { graphql } from './graphql/graphql-admin';
 import {
     createProductOptionGroupDocument,
     deleteProductDocument,
+    getOptionGroupDocument,
     getProductSimpleDocument,
 } from './graphql/shared-definitions';
 
@@ -43,8 +45,8 @@ interface InterceptorCall {
     hook: 'willCreate' | 'willUpdate' | 'willDelete';
     entity: string;
     value: string;
-    apiInput: ApiInput | undefined;
-    update?: EntityInterceptorUpdateContext<Intercepted>;
+    apiInput: EntityInterceptorApiInput | undefined;
+    update?: Pick<EntityInterceptorUpdateContext<Intercepted>, 'before' | 'changedFields'>;
 }
 
 const calls: InterceptorCall[] = [];
@@ -55,11 +57,8 @@ const SECOND_REJECTION = 'The second interceptor rejects this value.';
 class FirstInterceptor implements EntityInterceptor<Intercepted> {
     entities = [Tag, InterceptedNote];
 
-    async willCreate(ctx: RequestContext, entity: Intercepted) {
-        this.record('willCreate', ctx, entity);
-        if (entity.value === 'slow') {
-            await new Promise(resolve => setTimeout(resolve, 500));
-        }
+    willCreate(ctx: RequestContext, entity: Intercepted, { apiInput }: EntityInterceptorContext) {
+        this.record('willCreate', entity, apiInput);
         if (entity.value === 'blocked-create') {
             return FIRST_REJECTION;
         }
@@ -68,16 +67,16 @@ class FirstInterceptor implements EntityInterceptor<Intercepted> {
     async willUpdate(
         ctx: RequestContext,
         entity: Intercepted,
-        update: EntityInterceptorUpdateContext<Intercepted>,
+        { apiInput, before, changedFields }: EntityInterceptorUpdateContext<Intercepted>,
     ) {
-        this.record('willUpdate', ctx, entity, { ...update, before: { ...update.before } });
+        this.record('willUpdate', entity, apiInput, { before: { ...before }, changedFields });
         if (entity.value === 'blocked-update') {
             return FIRST_REJECTION;
         }
     }
 
-    willDelete(ctx: RequestContext, entity: Intercepted) {
-        this.record('willDelete', ctx, entity);
+    willDelete(ctx: RequestContext, entity: Intercepted, { apiInput }: EntityInterceptorContext) {
+        this.record('willDelete', entity, apiInput);
         if (entity.value === 'protected') {
             return FIRST_REJECTION;
         }
@@ -85,8 +84,8 @@ class FirstInterceptor implements EntityInterceptor<Intercepted> {
 
     private record(
         hook: InterceptorCall['hook'],
-        ctx: RequestContext,
         entity: Intercepted,
+        apiInput: EntityInterceptorApiInput | undefined,
         update?: InterceptorCall['update'],
     ) {
         calls.push({
@@ -94,7 +93,7 @@ class FirstInterceptor implements EntityInterceptor<Intercepted> {
             hook,
             entity: entity.constructor.name,
             value: entity.value,
-            apiInput: ctx.apiInput,
+            apiInput,
             ...(update ? { update } : {}),
         });
     }
@@ -103,13 +102,13 @@ class FirstInterceptor implements EntityInterceptor<Intercepted> {
 class SecondInterceptor implements EntityInterceptor<Tag> {
     entities = [Tag];
 
-    async willCreate(ctx: RequestContext, tag: Tag) {
+    async willCreate(ctx: RequestContext, tag: Tag, { apiInput }: EntityInterceptorContext) {
         calls.push({
             interceptor: 'second',
             hook: 'willCreate',
             entity: 'Tag',
             value: tag.value,
-            apiInput: ctx.apiInput,
+            apiInput,
         });
         if (tag.value === 'blocked-create' || tag.value === 'blocked-second') {
             return SECOND_REJECTION;
@@ -118,18 +117,28 @@ class SecondInterceptor implements EntityInterceptor<Tag> {
 }
 
 const PRODUCT_DELETE_REJECTION = 'Products cannot be deleted.';
+const productHooks: string[] = [];
 
 class ProductDeleteInterceptor implements EntityInterceptor<Product> {
     entities = [Product];
 
-    willUpdate(
-        ctx: RequestContext,
-        product: Product,
-        { changedFields }: EntityInterceptorUpdateContext<Product>,
-    ) {
-        if (changedFields.includes('deletedAt')) {
-            return PRODUCT_DELETE_REJECTION;
-        }
+    willUpdate() {
+        productHooks.push('willUpdate');
+    }
+
+    willDelete() {
+        productHooks.push('willDelete');
+        return PRODUCT_DELETE_REJECTION;
+    }
+}
+
+const createdSessions: string[] = [];
+
+class SessionInterceptor implements EntityInterceptor<Session> {
+    entities = [Session];
+
+    willCreate(ctx: RequestContext, session: Session) {
+        createdSessions.push(session.constructor.name);
     }
 }
 
@@ -155,6 +164,7 @@ describe('EntityInterceptor', () => {
                     new SecondInterceptor(),
                     new ProductDeleteInterceptor(),
                     new ProductOptionDeleteInterceptor(),
+                    new SessionInterceptor(),
                 ],
             },
         }),
@@ -202,6 +212,12 @@ describe('EntityInterceptor', () => {
     }
 
     describe('core entity', () => {
+        it('runs an interceptor for a parent class for its subclasses', async () => {
+            await adminClient.asSuperAdmin();
+
+            expect(createdSessions).toContain('AuthenticatedSession');
+        });
+
         it('rejects a create without calling the later interceptors, and saves nothing', async () => {
             await expect(createTag('blocked-create')).rejects.toThrow(FIRST_REJECTION);
 
@@ -231,11 +247,12 @@ describe('EntityInterceptor', () => {
             expect(stored?.value).toBe('protected');
         });
 
-        it('sees a soft delete as an update of deletedAt', async () => {
+        it('calls willDelete(), not willUpdate(), for a delete which sets deletedAt', async () => {
             await expect(adminClient.query(deleteProductDocument, { id: 'T_1' })).rejects.toThrow(
                 PRODUCT_DELETE_REJECTION,
             );
 
+            expect(productHooks).toEqual(['willDelete']);
             const { product } = await adminClient.query(getProductSimpleDocument, { id: 'T_1' });
             expect(product?.id).toBe('T_1');
         });
@@ -257,18 +274,16 @@ describe('EntityInterceptor', () => {
                 },
             );
 
-            const { deleteProductOption } = await adminClient.query<{
-                deleteProductOption: { result: DeletionResult; message: string | null };
-            }>(deleteProductOptionDocument, { id: group.options[0].id });
+            const { deleteProductOption } = await adminClient.query(deleteProductOptionDocument, {
+                id: group.options[0].id,
+            });
 
             expect(deleteProductOption).toEqual({
                 result: DeletionResult.NOT_DELETED,
                 message: PRODUCT_OPTION_DELETE_REJECTION,
             });
-            const { productOptionGroup } = await adminClient.query<{
-                productOptionGroup: { options: Array<{ code: string }> };
-            }>(getProductOptionGroupOptionsDocument, { id: group.id });
-            expect(productOptionGroup.options.map(o => o.code)).toEqual(['protected-option']);
+            const { productOptionGroup } = await adminClient.query(getOptionGroupDocument, { id: group.id });
+            expect(productOptionGroup?.options.map(o => o.code)).toEqual(['protected-option']);
         });
     });
 
@@ -325,22 +340,6 @@ describe('EntityInterceptor', () => {
     });
 
     describe('interceptor input', () => {
-        it('gets the API operation and its arguments', async () => {
-            await createTag('with-api-input');
-
-            expect(calls[0]).toEqual({
-                interceptor: 'first',
-                hook: 'willCreate',
-                entity: 'Tag',
-                value: 'with-api-input',
-                apiInput: {
-                    apiType: 'admin',
-                    operation: 'createTag',
-                    args: { input: { value: 'with-api-input' } },
-                },
-            });
-        });
-
         it('gets the changed fields and their previous values on update', async () => {
             const tag = await createTag('old-value');
             calls.length = 0;
@@ -379,15 +378,6 @@ describe('EntityInterceptor', () => {
             });
         });
 
-        it('does not run for a write an event subscriber makes outside a transaction', async () => {
-            await createNotes([PUBLISH_EVENT_VALUE]);
-            await expect
-                .poll(() => noteValues(), { timeout: 5000 })
-                .toContain(WRITTEN_BY_EVENT_SUBSCRIBER_VALUE);
-
-            expect(calls.map(c => c.value)).not.toContain(WRITTEN_BY_EVENT_SUBSCRIBER_VALUE);
-        });
-
         it('does not run for a mutation without a transaction', async () => {
             await adminClient.query(createInterceptedNoteWithoutTransactionDocument, {
                 value: 'without-transaction',
@@ -397,28 +387,20 @@ describe('EntityInterceptor', () => {
             expect(calls.map(c => c.value)).not.toContain('without-transaction');
         });
 
+        it('runs for a save in a manual transaction which has not started', async () => {
+            await adminClient.query(createInterceptedNoteBeforeManualTransactionDocument, {
+                value: 'before-manual-start',
+            });
+
+            expect(calls.map(c => c.value)).toContain('before-manual-start');
+        });
+
         it('is undefined for a write which no mutation caused', async () => {
             await adminClient.query(interceptedNoteSavedByQueryDocument, { value: 'from-query' });
 
             const call = calls.find(c => c.value === 'from-query');
             expect(call?.hook).toBe('willCreate');
             expect(call?.apiInput).toBeUndefined();
-        });
-    });
-
-    describe('requests which run at the same time', () => {
-        it('gets the context of its own request while another request writes', async () => {
-            const slowRequest = createNotes(['slow', 'blocked-create']);
-            await new Promise(resolve => setTimeout(resolve, 100));
-            await createNotes(['fast']);
-
-            await expect(slowRequest).rejects.toThrow(FIRST_REJECTION);
-            expect(await noteValues()).not.toContain('slow');
-            expect(await noteValues()).not.toContain('blocked-create');
-            expect(calls.find(c => c.value === 'blocked-create')?.apiInput?.args).toEqual({
-                values: ['slow', 'blocked-create'],
-            });
-            expect(calls.find(c => c.value === 'fast')?.apiInput?.args).toEqual({ values: ['fast'] });
         });
 
         it('gets the arguments of its own call when a mutation is called twice under aliases', async () => {
@@ -505,21 +487,19 @@ const createInterceptedNoteWithoutTransactionDocument = gql`
     }
 `;
 
-const deleteProductOptionDocument = gql`
+const createInterceptedNoteBeforeManualTransactionDocument = gql`
+    mutation CreateInterceptedNoteBeforeManualTransaction($value: String!) {
+        createInterceptedNoteBeforeManualTransaction(value: $value) {
+            id
+        }
+    }
+`;
+
+const deleteProductOptionDocument = graphql(`
     mutation DeleteProductOption($id: ID!) {
         deleteProductOption(id: $id) {
             result
             message
         }
     }
-`;
-
-const getProductOptionGroupOptionsDocument = gql`
-    query GetProductOptionGroupOptions($id: ID!) {
-        productOptionGroup(id: $id) {
-            options {
-                code
-            }
-        }
-    }
-`;
+`);

@@ -160,33 +160,6 @@ export interface RequestContextScope {
 export type DeserializedCachedSession = Omit<CachedSession, 'token'> & { token?: undefined };
 
 /**
- * @description
- * The GraphQL mutation which a {@link RequestContext} was created for.
- *
- * @docsCategory request
- * @since 4.0.0
- */
-export interface ApiInput {
-    /**
-     * @description
-     * The API which received the mutation.
-     */
-    apiType: ApiType;
-    /**
-     * @description
-     * The name of the mutation, for example `updateCustomer`.
-     */
-    operation: string;
-    /**
-     * @description
-     * The arguments of the mutation, as its resolver receives them. From the resolver on, IDs are
-     * decoded by the {@link EntityIdStrategy}. Code which runs before the resolver, such as an
-     * {@link EntityAccessControlStrategy}, sees the encoded IDs.
-     */
-    args: Record<string, unknown>;
-}
-
-/**
  * This object is used to store the RequestContext on the Express Request object.
  */
 interface RequestContextStore {
@@ -244,8 +217,11 @@ export function internal_setRequestContext(
         const map = req[REQUEST_CONTEXT_MAP_KEY] || new Map();
         item = map.get(executionContext.getHandler());
         const ctxHasTransaction = Object.getOwnPropertySymbols(ctx).includes(TRANSACTION_MANAGER_KEY);
-        if (item && ctxHasTransaction) {
-            item.withTransactionManager = ctx;
+        if (item) {
+            item.default = item.default ?? ctx;
+            if (ctxHasTransaction) {
+                item.withTransactionManager = ctx;
+            }
         } else {
             item = {
                 default: ctx,
@@ -346,7 +322,6 @@ export class RequestContext {
     private readonly _apiType: ApiType;
     private readonly _req?: Request;
     private readonly _requestId?: string;
-    private readonly _apiInput?: ApiInput;
     private _replicationMode?: ReplicationMode;
 
     /**
@@ -368,7 +343,6 @@ export class RequestContext {
         authorizedAsOwnerOnly: boolean;
         translationFn?: TFunction;
         requestId?: string;
-        apiInput?: ApiInput;
     }) {
         const { req, apiType, channel, session, languageCode, currencyCode, translationFn } = options;
         this._req = req;
@@ -390,7 +364,6 @@ export class RequestContext {
         this._authorizedAsOwnerOnly = options.authorizedAsOwnerOnly;
         this._translationFn = translationFn || (((key: string) => key) as any);
         this._requestId = options.requestId ?? getRequestIdOfRequest(req) ?? getRequestId();
-        this._apiInput = options.apiInput;
     }
 
     /**
@@ -843,17 +816,6 @@ export class RequestContext {
      */
     get apiType(): ApiType {
         return this._apiType;
-    }
-
-    /**
-     * @description
-     * The GraphQL mutation which this context was created for. It is `undefined` for a query, a
-     * REST request, and a context which no API request created, such as the context of a job.
-     *
-     * @since 4.0.0
-     */
-    get apiInput(): ApiInput | undefined {
-        return this._apiInput;
     }
 
     /**

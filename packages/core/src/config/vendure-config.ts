@@ -1308,8 +1308,8 @@ export interface EntityOptions {
      * An array of {@link EntityInterceptor} instances which can reject the creation, update or
      * deletion of an entity before it is saved. They run in the order of this array.
      *
-     * @since 4.0.0
      * @default []
+     * @since 4.0.0
      */
     entityInterceptors?: EntityInterceptor[];
     /**

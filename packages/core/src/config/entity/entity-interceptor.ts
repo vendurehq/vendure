@@ -1,8 +1,52 @@
-import { Type } from '@vendure/common/lib/shared-types';
-
+import { ApiType } from '../../api/common/get-api-type';
 import { RequestContext } from '../../api/common/request-context';
 import { InjectableStrategy } from '../../common/types/injectable-strategy';
 import { VendureEntity } from '../../entity/base/base.entity';
+
+/**
+ * @description
+ * The GraphQL mutation which caused a write.
+ *
+ * @docsCategory configuration
+ * @docsPage EntityInterceptor
+ * @since 4.0.0
+ */
+export interface EntityInterceptorApiInput {
+    /**
+     * @description
+     * The API which received the mutation.
+     */
+    apiType: ApiType;
+    /**
+     * @description
+     * The name of the mutation, for example `updateCustomer`.
+     */
+    operation: string;
+    /**
+     * @description
+     * The arguments of the mutation, as its resolver receives them.
+     */
+    args: Record<string, unknown>;
+}
+
+/**
+ * @description
+ * The context passed to every method of an {@link EntityInterceptor}.
+ *
+ * @docsCategory configuration
+ * @docsPage EntityInterceptor
+ * @since 4.0.0
+ */
+export interface EntityInterceptorContext {
+    /**
+     * @description
+     * The mutation whose transaction the write is made in. One mutation can write several
+     * entities, and each write gets the same `apiInput`. It is `undefined` when the write is not
+     * made in the transaction of a mutation with the {@link Transaction} decorator, for example
+     * in a job.
+     */
+    apiInput?: EntityInterceptorApiInput;
+}
 
 /**
  * @description
@@ -12,7 +56,7 @@ import { VendureEntity } from '../../entity/base/base.entity';
  * @docsPage EntityInterceptor
  * @since 4.0.0
  */
-export interface EntityInterceptorUpdateContext<T extends VendureEntity> {
+export interface EntityInterceptorUpdateContext<T extends VendureEntity> extends EntityInterceptorContext {
     /**
      * @description
      * The entity as it is stored in the database before the update. It has every column of the
@@ -35,28 +79,15 @@ export interface EntityInterceptorUpdateContext<T extends VendureEntity> {
  *
  * Each method returns nothing to let the change through, or a message to reject it. A rejection
  * throws a `UserInputError` with that message, so the transaction is rolled back and nothing
- * which the request wrote is saved. A few delete methods of Vendure core catch the error and
- * return a `NOT_DELETED` result with the message instead. The Entity Interceptors guide lists them.
+ * which the request wrote is saved.
  *
- * Interceptors are registered in `entityOptions.entityInterceptors`. Each one runs only for the
- * entities listed in its `entities` array, in the order the interceptors were registered, and the
- * first rejection stops the change.
+ * Interceptors run in the order of the `entityOptions.entityInterceptors` array, and the first
+ * rejection stops the change. The `ctx` they get is the {@link RequestContext} of the transaction
+ * which the write is made in.
  *
- * The `apiInput` of the {@link RequestContext} describes the GraphQL mutation which caused the
- * write. One mutation can write several entities, and each write gets the same `apiInput`. It is
- * `undefined` when no mutation caused the write, for example in a job.
- *
- * Interceptors only run for writes which happen inside a transaction that has a
- * {@link RequestContext}, as in every resolver which uses the {@link Transaction} decorator, or in
- * `TransactionalConnection.withTransaction()`. Every insert runs `willCreate()`. Updates and
- * deletions only run interceptors when they go through TypeORM's `save()`, `remove()` or
- * `softRemove()`, because TypeORM does not pass the entity to its subscribers for `update()`,
- * `delete()`, `increment()` or a QueryBuilder update or delete. The Entity Interceptors guide lists
- * the places where Vendure core writes entities in those ways.
- *
- * An entity which Vendure deletes by saving it with a `deletedAt` date, such as Product, calls
- * `willUpdate()` with `deletedAt` in `changedFields`. The Entity Interceptors guide lists which
- * entities are deleted this way.
+ * Not every write runs interceptors. The
+ * [Entity interceptors guide](/guides/developer-guide/entity-interceptors/) explains when they
+ * run and lists the writes of Vendure core which they do not see.
  *
  * :::info
  *
@@ -83,9 +114,6 @@ export interface EntityInterceptorUpdateContext<T extends VendureEntity> {
  *         }
  *     }
  * }
- *
- * // In the VendureConfig, or in the `configuration` function of a plugin
- * config.entityOptions.entityInterceptors.push(new ExternalIdInterceptor());
  * ```
  *
  * @docsCategory configuration
@@ -96,22 +124,26 @@ export interface EntityInterceptorUpdateContext<T extends VendureEntity> {
 export interface EntityInterceptor<T extends VendureEntity = VendureEntity> extends InjectableStrategy {
     /**
      * @description
-     * The entities which this interceptor runs for. An entity matches when its class is one of
-     * these classes. A subclass does not match its parent class, so to run for every kind of
-     * Session, list both `AuthenticatedSession` and `AnonymousSession`.
+     * The entity classes which this interceptor runs for. A class also matches its subclasses,
+     * so `Session` matches both `AuthenticatedSession` and `AnonymousSession`.
      */
-    entities: Array<Type<T>>;
+    entities: Array<{ prototype: T }>;
 
     /**
      * @description
      * Called before a new entity is inserted. When it is inserted with `insert()`, `upsert()` or
      * the QueryBuilder, `entity` holds the inserted values rather than an instance of the class.
      */
-    willCreate?(ctx: RequestContext, entity: T): Promise<void | string> | void | string;
+    willCreate?(
+        ctx: RequestContext,
+        entity: T,
+        context: EntityInterceptorContext,
+    ): Promise<void | string> | void | string;
 
     /**
      * @description
-     * Called before an existing entity is updated. It is not called when a save changes nothing.
+     * Called before an existing entity is updated. It is not called when a save changes nothing,
+     * or when the save is a deletion which sets `deletedAt`.
      */
     willUpdate?(
         ctx: RequestContext,
@@ -121,7 +153,13 @@ export interface EntityInterceptor<T extends VendureEntity = VendureEntity> exte
 
     /**
      * @description
-     * Called before an entity is removed with `remove()` or `softRemove()`.
+     * Called before an entity is deleted: when it is removed with `remove()` or `softRemove()`,
+     * and when a save sets its `deletedAt` date, which is how Vendure deletes entities such as
+     * Product.
      */
-    willDelete?(ctx: RequestContext, entity: T): Promise<void | string> | void | string;
+    willDelete?(
+        ctx: RequestContext,
+        entity: T,
+        context: EntityInterceptorContext,
+    ): Promise<void | string> | void | string;
 }

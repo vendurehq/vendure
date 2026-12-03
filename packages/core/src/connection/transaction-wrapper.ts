@@ -12,6 +12,7 @@ import {
     TRANSACTION_NO_RETRY_KEY,
 } from '../common/constants';
 import { ConfigService } from '../config/config.service';
+import { EntityInterceptorApiInput } from '../config/entity/entity-interceptor';
 import { Logger } from '../config/logger/vendure-logger';
 
 import { getDatabaseType } from './database-type';
@@ -23,13 +24,18 @@ import { TransactionSubscriber } from './transaction-subscriber';
  * This helper class is used to wrap operations in a TypeORM transaction in order to ensure
  * atomic operations on the database.
  */
+interface RunningTransaction {
+    ctx: RequestContext;
+    queryRunner: QueryRunner;
+    apiInput: EntityInterceptorApiInput | undefined;
+    workIsRunning: boolean;
+}
+
 @Injectable()
 export class TransactionWrapper {
-    private readonly transactionStorage = new AsyncLocalStorage<{
-        ctx: RequestContext;
-        queryRunner: QueryRunner;
-        open: boolean;
-    }>();
+    // The SQLite drivers of TypeORM share one QueryRunner between all requests, so the transaction
+    // of a request cannot be stored on its QueryRunner.
+    private readonly transactionStorage = new AsyncLocalStorage<RunningTransaction>();
 
     constructor(
         private configService: ConfigService,
@@ -52,6 +58,7 @@ export class TransactionWrapper {
         mode: TransactionMode,
         isolationLevel: TransactionIsolationLevel | undefined,
         connection: DataSource,
+        apiInput?: EntityInterceptorApiInput,
     ): Promise<T> {
         // Copy to make sure original context will remain valid after transaction completes
         let ctx = originalCtx.copy();
@@ -75,7 +82,7 @@ export class TransactionWrapper {
 
         try {
             const result = await this.runWithRetries(
-                () => this.runAttempt(ctx, queryRunner, work),
+                () => this.runAttempt(ctx, queryRunner, apiInput, work),
                 () => queryRunner,
                 // A retry has to roll the transaction back and start a fresh one. That is only
                 // ours to do when we opened the transaction in the first place. When the runner
@@ -119,29 +126,29 @@ export class TransactionWrapper {
         }
     }
 
-    /**
-     * @description
-     * Returns the RequestContext of the transaction which the current call runs in, while the work
-     * of that transaction runs, the given QueryRunner is the one of that transaction, and the
-     * transaction is active on it.
-     */
-    getRequestContext(queryRunner: QueryRunner): RequestContext | undefined {
+    getRunningTransaction(queryRunner: QueryRunner): RunningTransaction | undefined {
         const transaction = this.transactionStorage.getStore();
-        return transaction?.open && transaction.queryRunner === queryRunner && queryRunner.isTransactionActive
-            ? transaction.ctx
+        return transaction?.workIsRunning && transaction.queryRunner === queryRunner
+            ? transaction
             : undefined;
     }
 
     private async runAttempt<T>(
         ctx: RequestContext,
         queryRunner: QueryRunner,
+        apiInput: EntityInterceptorApiInput | undefined,
         work: (ctx: RequestContext) => Observable<T> | Promise<T>,
     ): Promise<T> {
-        const transaction = { ctx, queryRunner, open: true };
+        const transaction: RunningTransaction = {
+            ctx,
+            queryRunner,
+            apiInput: apiInput ?? this.getRunningTransaction(queryRunner)?.apiInput,
+            workIsRunning: true,
+        };
         try {
             return await this.transactionStorage.run(transaction, () => lastValueFrom(from(work(ctx))));
         } finally {
-            transaction.open = false;
+            transaction.workIsRunning = false;
         }
     }
 

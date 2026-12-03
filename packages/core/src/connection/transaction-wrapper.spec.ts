@@ -13,8 +13,7 @@ import { TransactionWrapper } from './transaction-wrapper';
 
 /**
  * A minimal stand-in for a TypeORM QueryRunner which records the transaction lifecycle, so a test
- * can assert that a retry actually rolled back and started a fresh transaction. Like TypeORM, it
- * keeps the transaction active until the outermost one ends.
+ * can assert that a retry actually rolled back and started a fresh transaction.
  */
 function mockQueryRunner() {
     const calls: string[] = [];
@@ -22,7 +21,6 @@ function mockQueryRunner() {
         calls,
         isReleased: false,
         isTransactionActive: false,
-        transactionDepth: 0,
         manager: {},
         data: {} as Record<string, unknown>,
         query: vi.fn(async (sql: string) => {
@@ -30,18 +28,15 @@ function mockQueryRunner() {
         }),
         startTransaction: vi.fn(async () => {
             calls.push('start');
-            self.transactionDepth += 1;
             self.isTransactionActive = true;
         }),
         commitTransaction: vi.fn(async () => {
             calls.push('commit');
-            self.transactionDepth -= 1;
-            self.isTransactionActive = self.transactionDepth > 0;
+            self.isTransactionActive = false;
         }),
         rollbackTransaction: vi.fn(async () => {
             calls.push('rollback');
-            self.transactionDepth -= 1;
-            self.isTransactionActive = self.transactionDepth > 0;
+            self.isTransactionActive = false;
         }),
         release: vi.fn(async () => {
             calls.push('release');
@@ -337,7 +332,7 @@ describe('TransactionWrapper', () => {
         expect(runner.release).toHaveBeenCalled();
     });
 
-    describe('getRequestContext()', () => {
+    describe('getRunningTransaction()', () => {
         it('returns the context of the work for its QueryRunner while the work runs', async () => {
             const connection = mockConnection();
             const w = wrapper();
@@ -347,7 +342,10 @@ describe('TransactionWrapper', () => {
                 ctx,
                 async c => {
                     workCtx = c;
-                    seen = [w.getRequestContext(runner), w.getRequestContext(mockQueryRunner())];
+                    seen = [
+                        w.getRunningTransaction(runner)?.ctx,
+                        w.getRunningTransaction(mockQueryRunner())?.ctx,
+                    ];
                 },
                 'auto',
                 undefined,
@@ -355,7 +353,7 @@ describe('TransactionWrapper', () => {
             );
 
             expect(seen).toEqual([workCtx, undefined]);
-            expect(w.getRequestContext(runner)).toBeUndefined();
+            expect(w.getRunningTransaction(runner)?.ctx).toBeUndefined();
         });
 
         it('returns nothing to code which the work started but which runs after the work ended', async () => {
@@ -366,7 +364,7 @@ describe('TransactionWrapper', () => {
                 ctx,
                 async () => {
                     afterWork = new Promise(resolve =>
-                        setTimeout(() => resolve(w.getRequestContext(runner)), 10),
+                        setTimeout(() => resolve(w.getRunningTransaction(runner)?.ctx), 10),
                     );
                 },
                 'auto',
@@ -377,29 +375,6 @@ describe('TransactionWrapper', () => {
             expect(await afterWork).toBeUndefined();
         });
 
-        it('returns nothing while the QueryRunner of a manual transaction has no active transaction', async () => {
-            const connection = mockConnection();
-            const w = wrapper();
-            const seen: Array<RequestContext | undefined> = [];
-            let workCtx: RequestContext | undefined;
-            await w.executeInTransaction(
-                ctx,
-                async c => {
-                    workCtx = c;
-                    seen.push(w.getRequestContext(runner));
-                    await runner.startTransaction();
-                    seen.push(w.getRequestContext(runner));
-                    await runner.commitTransaction();
-                    seen.push(w.getRequestContext(runner));
-                },
-                'manual',
-                undefined,
-                connection,
-            );
-
-            expect(seen).toEqual([undefined, workCtx, undefined]);
-        });
-
         it('returns the context of the current attempt when the work is retried', async () => {
             const connection = mockConnection();
             const w = wrapper();
@@ -407,7 +382,7 @@ describe('TransactionWrapper', () => {
             await w.executeInTransaction(
                 ctx,
                 async c => {
-                    seen.push({ found: w.getRequestContext(runner), ctx: c });
+                    seen.push({ found: w.getRunningTransaction(runner)?.ctx, ctx: c });
                     if (seen.length === 1) {
                         throw deadlock();
                     }
@@ -433,13 +408,13 @@ describe('TransactionWrapper', () => {
                         outer,
                         async nested => {
                             seen.nested = nested;
-                            seen.inNested = w.getRequestContext(runner);
+                            seen.inNested = w.getRunningTransaction(runner)?.ctx;
                         },
                         'auto',
                         undefined,
                         connection,
                     );
-                    seen.afterNested = w.getRequestContext(runner);
+                    seen.afterNested = w.getRunningTransaction(runner)?.ctx;
                 },
                 'auto',
                 undefined,
@@ -448,6 +423,32 @@ describe('TransactionWrapper', () => {
 
             expect(seen.inNested).toBe(seen.nested);
             expect(seen.afterNested).toBe(seen.outer);
+        });
+
+        it('gives a nested transaction the API input of the transaction around it', async () => {
+            const connection = mockConnection();
+            const w = wrapper();
+            const apiInput = { apiType: 'admin' as const, operation: 'createTag', args: {} };
+            let inNested: unknown;
+            await w.executeInTransaction(
+                ctx,
+                outer =>
+                    w.executeInTransaction(
+                        outer,
+                        async () => {
+                            inNested = w.getRunningTransaction(runner)?.apiInput;
+                        },
+                        'auto',
+                        undefined,
+                        connection,
+                    ),
+                'auto',
+                undefined,
+                connection,
+                apiInput,
+            );
+
+            expect(inNested).toBe(apiInput);
         });
 
         it('returns the context of each request when two requests share a QueryRunner', async () => {
@@ -463,7 +464,7 @@ describe('TransactionWrapper', () => {
                 async c => {
                     works.first = c;
                     await firstMayContinue;
-                    seen.first = w.getRequestContext(runner);
+                    seen.first = w.getRunningTransaction(runner)?.ctx;
                 },
                 'auto',
                 undefined,
@@ -473,7 +474,7 @@ describe('TransactionWrapper', () => {
                 ctx,
                 async c => {
                     works.second = c;
-                    seen.second = w.getRequestContext(runner);
+                    seen.second = w.getRunningTransaction(runner)?.ctx;
                 },
                 'auto',
                 undefined,

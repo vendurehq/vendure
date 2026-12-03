@@ -51,11 +51,15 @@ An interceptor is an [InjectableStrategy](/reference/typescript-api/common/injec
 
 ## What an interceptor receives
 
-Every method gets the `RequestContext` of the request and the entity.
+Every method gets a `RequestContext`, the entity and a context object.
 
-`ctx.apiInput` describes the GraphQL mutation which caused the write. It has the `apiType` (`'admin'` or `'shop'`), the `operation`, which is the name of the mutation such as `updateCustomer`, and the `args` the resolver received. IDs in `args` are already decoded. One mutation can write several entities, and each of them gets the same `apiInput`, so check the operation before you rely on the arguments. `apiInput` is `undefined` when no mutation caused the write, for example in a job. An event subscriber gets a copy of the `RequestContext` of the request which published the event, so the writes it makes with that context carry the `apiInput` of the mutation.
+The `RequestContext` is the one of the transaction which the write is made in. When a service writes with a different context inside that transaction, for example one for another Channel, the interceptor still gets the context of the transaction.
 
-`willUpdate()` also gets an object with:
+`context.apiInput` describes the GraphQL mutation which caused the write. It has the `apiType` (`'admin'` or `'shop'`), the `operation`, which is the name of the mutation such as `updateCustomer`, and the `args` the resolver received, with decoded IDs. One mutation can write several entities, and each of them gets the same `apiInput`, so check the operation before you rely on the arguments.
+
+`apiInput` is set for every write made while the transaction of the mutation runs, when the mutation has the `Transaction` decorator. It is `undefined` for every other write, for example in a job, or in a `withTransaction()` call of a mutation which has no decorator.
+
+For `willUpdate()` the context object also has:
 
 - `before`: the entity as it is stored in the database. It has every column. A relation is only there when the saved entity has it too, and then it only has the `id` of the related entity.
 - `changedFields`: the property paths of the columns and relations which change, for example `['emailAddress', 'customFields.externalId']`.
@@ -64,20 +68,22 @@ In `willCreate()` the entity has no `id` yet when the database generates it.
 
 ## When interceptors run
 
-Interceptors run in the order of the `entityInterceptors` array, and only for the entities listed in their `entities` array. An entity matches when its class is listed. A subclass does not match its parent class, so to run for every kind of Session, list both `AuthenticatedSession` and `AnonymousSession`. The first rejection stops the change, and the interceptors after it are not called.
+Interceptors run in the order of the `entityInterceptors` array, and only for the entities listed in their `entities` array. An entity matches when its class or a parent class is listed, so `Session` matches both `AuthenticatedSession` and `AnonymousSession`. The first rejection stops the change, and the interceptors after it are not called.
 
 Interceptors run for writes inside a database transaction which has a `RequestContext`. That covers every call to `TransactionalConnection.withTransaction()` and every resolver with the [`Transaction` decorator](/reference/typescript-api/request/transaction-decorator/). All of Vendure's own mutations use the decorator, apart from the ones listed below. Outside a transaction, a rejection cannot undo the writes the request made before it, so interceptors do not run there.
 
 Interceptors do not run for:
 
 - writes without a `RequestContext`, such as the ones Vendure makes when it starts and in migrations.
-- writes outside a transaction. With `@Transaction('manual')`, that means the writes before `startTransaction()` and after `commitOpenTransaction()`. Jobs only run interceptors when they use `withTransaction()`. These Admin API mutations have no transaction: `reindex`, `runPendingSearchIndexUpdates`, `importProducts`, `updateScheduledTask`, `runScheduledTask`, `setSettingsStoreValue`, `setSettingsStoreValues`, `removeSettledJobs`, `cancelJob` and `flushBufferedJobs`.
+- writes outside a transaction. Jobs only run interceptors when they use `withTransaction()`. These Admin API mutations have no transaction: `reindex`, `runPendingSearchIndexUpdates`, `importProducts`, `updateScheduledTask`, `runScheduledTask`, `setSettingsStoreValue`, `setSettingsStoreValues`, `removeSettledJobs`, `cancelJob` and `flushBufferedJobs`.
+
+A resolver with `@Transaction('manual')` runs interceptors for all its writes, also the ones before `startTransaction()` and after `commitOpenTransaction()`. A rejection there only undoes the write it rejects, because no transaction holds the writes before it.
 
 Imports and seed scripts do run interceptors for the writes which core wraps in `withTransaction()`. Stock adjustments always run in `withTransaction()`, and presets and seed scenarios run all their writes in one transaction. An interceptor which rejects those changes makes the import or the seed fail.
 
 `withTransaction()` called without a `RequestContext` runs interceptors with `RequestContext.empty()`, which has no user and no `apiInput`.
 
-Interceptors also run for the writes of a `modifyOrder` mutation with `dryRun: true`. Vendure makes the changes and then rolls them back to show the result. A rejection turns the preview into an error. To skip a dry run, check `ctx.apiInput?.args`, whose `input.dryRun` is `true`.
+Interceptors also run for the writes of a `modifyOrder` mutation with `dryRun: true`. Vendure makes the changes and then rolls them back to show the result. A rejection turns the preview into an error. To skip a dry run, check `context.apiInput?.args`, whose `input.dryRun` is `true`.
 
 Interceptors run inside the transaction of the request, which keeps its database connection and row locks until the interceptor returns. An interceptor can call an external system, for example to ask an ERP whether a change is allowed, but a slow call slows down every request which waits for those locks.
 
@@ -144,15 +150,7 @@ The name, slug and description of a translatable entity are stored on its transl
 
 ### Soft deletes
 
-Vendure deletes some entities by setting their `deletedAt` column. Products, ProductVariants, ProductOptions, ProductOptionGroups and ShippingMethods are saved with `save()`, so `willUpdate()` is called with `deletedAt` in `changedFields`:
-
-```ts
-willUpdate(ctx: RequestContext, product: Product, { changedFields }: EntityInterceptorUpdateContext<Product>) {
-    if (changedFields.includes('deletedAt')) {
-        return 'Products cannot be deleted';
-    }
-}
-```
+Vendure deletes some entities by setting their `deletedAt` column. Products, ProductVariants, ProductOptions, ProductOptionGroups and ShippingMethods are saved with `save()`, so `willDelete()` is called for them, and `willUpdate()` is not.
 
 Customers, Administrators, Users, API keys and Promotions are deleted with `update()`, so interceptors do not see their deletion. See the table above.
 

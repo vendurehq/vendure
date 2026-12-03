@@ -12,7 +12,7 @@ import {
 import { RequestContext } from '../api/common/request-context';
 import { UserInputError } from '../common/error/errors';
 import { ConfigService } from '../config/config.service';
-import { EntityInterceptor } from '../config/entity/entity-interceptor';
+import { EntityInterceptor, EntityInterceptorContext } from '../config/entity/entity-interceptor';
 import { VendureEntity } from '../entity/base/base.entity';
 
 import { TransactionWrapper } from './transaction-wrapper';
@@ -32,8 +32,8 @@ export class EntityInterceptorSubscriber implements EntitySubscriberInterface {
         if (event.entity === undefined) {
             return;
         }
-        await this.intercept(event.queryRunner, event.metadata, (interceptor, ctx) =>
-            interceptor.willCreate?.(ctx, event.entity),
+        await this.intercept(event.queryRunner, event.metadata, (interceptor, ctx, context) =>
+            interceptor.willCreate?.(ctx, event.entity, context),
         );
     }
 
@@ -47,8 +47,15 @@ export class EntityInterceptorSubscriber implements EntitySubscriberInterface {
             ...event.updatedColumns.map(column => column.propertyPath),
             ...event.updatedRelations.map(relation => relation.propertyPath),
         ];
-        await this.intercept(event.queryRunner, event.metadata, (interceptor, ctx) =>
-            interceptor.willUpdate?.(ctx, entity as VendureEntity, { before: databaseEntity, changedFields }),
+        const isSoftDelete = changedFields.includes('deletedAt') && entity.deletedAt != null;
+        await this.intercept(event.queryRunner, event.metadata, (interceptor, ctx, context) =>
+            isSoftDelete
+                ? interceptor.willDelete?.(ctx, entity as VendureEntity, context)
+                : interceptor.willUpdate?.(ctx, entity as VendureEntity, {
+                      ...context,
+                      before: databaseEntity,
+                      changedFields,
+                  }),
         );
     }
 
@@ -56,8 +63,8 @@ export class EntityInterceptorSubscriber implements EntitySubscriberInterface {
         if (event.entity === undefined) {
             return;
         }
-        await this.intercept(event.queryRunner, event.metadata, (interceptor, ctx) =>
-            interceptor.willDelete?.(ctx, event.entity),
+        await this.intercept(event.queryRunner, event.metadata, (interceptor, ctx, context) =>
+            interceptor.willDelete?.(ctx, event.entity, context),
         );
     }
 
@@ -71,17 +78,21 @@ export class EntityInterceptorSubscriber implements EntitySubscriberInterface {
         callHook: (
             interceptor: EntityInterceptor,
             ctx: RequestContext,
+            context: EntityInterceptorContext,
         ) => Promise<void | string> | void | string,
     ) {
-        const ctx = this.transactionWrapper.getRequestContext(queryRunner);
-        if (!ctx) {
+        const transaction = this.transactionWrapper.getRunningTransaction(queryRunner);
+        if (!transaction) {
             return;
         }
+        const { ctx, apiInput } = transaction;
         const interceptors = this.configService.entityOptions.entityInterceptors.filter(interceptor =>
-            interceptor.entities.some(entityType => entityType === metadata.target),
+            interceptor.entities.some(
+                entityType => entityType === metadata.target || entityType.isPrototypeOf(metadata.target),
+            ),
         );
         for (const interceptor of interceptors) {
-            const rejection = await callHook(interceptor, ctx);
+            const rejection = await callHook(interceptor, ctx, { apiInput });
             if (rejection) {
                 throw new UserInputError(rejection);
             }
