@@ -181,8 +181,8 @@ describe('reconcileGrossAmounts()', () => {
             unitPriceWithTax: 1200,
             discountedUnitPrice: 1000,
             discountedUnitPriceWithTax: 1200,
-            proratedUnitPrice: 1000,
-            proratedUnitPriceWithTax: 1200,
+            proratedUnitPrice: 1100,
+            proratedUnitPriceWithTax: 1100,
         });
         const feeTax = erpTax(7, 7);
         const result = reconcileGrossAmounts(withFee, [erpTax(200)], {
@@ -196,8 +196,9 @@ describe('reconcileGrossAmounts()', () => {
         expect(result.taxLines).toEqual([erpTax(200)]);
         expect(prorated(result)).toEqual({ net: 1100, gross: 1307 });
         expect(taxOf(result) + 7).toBe(prorated(result).gross - prorated(result).net);
-        // The display unit prices leave the charge out.
-        expect(result.proratedUnitPriceWithTax).toBe(1200);
+        // OSS-1825: the prorated unit prices include the charge, and its own tax.
+        expect(result.discountedUnitPriceWithTax).toBe(1200);
+        expect(result.proratedUnitPriceWithTax).toBe(1307);
     });
 
     it('throws for charge tax lines whose charge is not on the line', () => {

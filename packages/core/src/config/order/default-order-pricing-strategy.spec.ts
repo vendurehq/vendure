@@ -840,24 +840,55 @@ describe('DefaultOrderPricingStrategy', () => {
             expect(line.linePriceWithTax).toBe(1200);
             expect(line.charges).toEqual([{ ...deposit, amountWithTax: 107, taxLines: depositTax }]);
             expect(line.taxLines).toEqual(vat(200));
-            // The display unit prices leave the charge out.
-            expect(line.proratedUnitPrice).toBe(1000);
-            expect(line.proratedUnitPriceWithTax).toBe(1200);
+            // OSS-1825: the prorated unit prices include the charge, as the prorated line price does.
+            expect(line.unitPriceWithTax).toBe(1200);
+            expect(line.proratedUnitPrice).toBe(1100);
+            expect(line.proratedUnitPriceWithTax).toBe(1307);
         });
 
-        it('prices a line with a charge from the rates without the charge', async () => {
+        // OSS-1825
+        it('prices a charge from the rates, taxed like its line', async () => {
             const ctx = createRequestContext({ pricesIncludeTax: false });
-            const { result } = await runner.priceOrder(ctx, orderWithDeposit(ctx), run([]));
-            expect(result.lines[0].charges).toEqual([]);
-            expect(result.lines[0].linePriceWithTax).toBe(1200);
+            const { result, snapshot } = await runner.priceOrder(ctx, orderWithDeposit(ctx), run([]));
+            const [line] = result.lines;
+            expect(line.charges).toEqual([{ ...deposit, amountWithTax: 120 }]);
+            expect(line.linePriceWithTax).toBe(1200);
+            expect(line.taxLines.map(t => t.amount)).toEqual([220]);
+            expect(line.proratedUnitPriceWithTax).toBe(1320);
+            expect(snapshot.subTotal).toBe(1100);
+            expect(snapshot.subTotalWithTax).toBe(1320);
         });
 
-        it('prices a line with a charge without the charge under OrderLevelTaxCalculationStrategy', async () => {
+        // OSS-1825
+        it('prices a charge with its own tax lines at their rates', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            const order = orderWithDeposit(ctx);
+            order.lines[0].charges = [{ ...deposit, taxLines: [{ ...depositTax[0], amount: 0 }] }];
+            const { result, snapshot } = await runner.priceOrder(ctx, order, run([]));
+            const [line] = result.lines;
+            expect(line.charges).toEqual([{ ...deposit, amountWithTax: 107, taxLines: depositTax }]);
+            expect(line.taxLines.map(t => t.amount)).toEqual([200]);
+            expect(snapshot.subTotalWithTax).toBe(1307);
+        });
+
+        // OSS-1825
+        it('keeps the gross amount of a charge on a gross-priced line', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: true });
+            const order = testOrder(ctx, [{ listPrice: 1200 }]);
+            order.lines[0].charges = [{ ...deposit, amount: 120, amountWithTax: 120 }];
+            const { result } = await runner.priceOrder(ctx, order, run([]));
+            expect(result.lines[0].charges).toEqual([{ ...deposit, amount: 100, amountWithTax: 120 }]);
+            expect(result.lines[0].taxLines.map(t => t.amount)).toEqual([220]);
+        });
+
+        // OSS-1825
+        it('rounds the tax of a charge with its line under OrderLevelTaxCalculationStrategy', async () => {
             const ctx = createRequestContext({ pricesIncludeTax: false });
             setTax(new OrderLevelTaxCalculationStrategy());
-            const { result } = await runner.priceOrder(ctx, orderWithDeposit(ctx), run([]));
-            expect(result.lines[0].charges).toEqual([]);
-            expect(result.lines[0].linePriceWithTax).toBe(1200);
+            const { result, snapshot } = await runner.priceOrder(ctx, orderWithDeposit(ctx), run([]));
+            expect(result.lines[0].charges).toEqual([{ ...deposit, amountWithTax: 120 }]);
+            expect(result.lines[0].taxLines.map(t => t.amount)).toEqual([220]);
+            expect(snapshot.subTotalWithTax).toBe(1320);
         });
 
         it('throws for a charge that is not on the line or is returned twice', async () => {

@@ -150,7 +150,8 @@ export interface OrderLinePriceResult {
      */
     taxLines: SnapshotTaxLine[];
     /**
-     * For display only. Never read back into a calculation.
+     * For display only. Never read back into a calculation. The prorated unit prices include the
+     * line's charges, as `proratedLinePrice` does; the unit and discounted unit prices don't.
      */
     unitPrice: number;
     unitPriceWithTax: number;

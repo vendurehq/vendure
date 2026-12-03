@@ -13,6 +13,7 @@ import { readWithFrozenPriceInputs } from '../../common/order-pricing/frozen-pri
 import {
     ChargeTaxLines,
     PricedAdjustment,
+    PricedCharge,
     SnapshotTaxLine,
 } from '../../common/order-pricing/order-price-snapshot-types';
 import {
@@ -28,7 +29,13 @@ import {
 } from '../../common/order-pricing/reconcile-gross-amounts';
 import { storedLineValues } from '../../common/order-pricing/stored-line-values';
 import { roundMoney } from '../../common/round-money';
-import { StoredTaxLine, sumTaxAmounts, withoutTaxAmounts } from '../../common/tax-utils';
+import {
+    grossPriceOf,
+    netPriceOf,
+    StoredTaxLine,
+    sumTaxAmounts,
+    withoutTaxAmounts,
+} from '../../common/tax-utils';
 import { idsAreEqual } from '../../common/utils';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
@@ -485,7 +492,12 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
             }
         };
         run([
-            ...order.lines.map(part => ({ part, net: orderLinePriceValues(part).proratedLinePrice })),
+            ...order.lines.map(part => ({
+                part,
+                net:
+                    orderLinePriceValues(part).proratedLinePrice +
+                    summate(chargesTaxedLikeLine(part), 'amount'),
+            })),
             ...(order.surcharges ?? []).map(part => ({ part, net: surchargePriceValues(part).price })),
         ]);
         run(
@@ -656,6 +668,9 @@ function steppedAdjustments(
  * {@link reconcileGrossAmounts}. A gross-priced line keeps its gross values and its net values
  * move, because the tax is inside the gross price; a net-priced line keeps its net values.
  *
+ * The line's charges are priced by {@link priceChargesFromRates}. The prorated unit prices include
+ * them, as the prorated line price does.
+ *
  * It reads only the line, so it can price a stored line without a pricing run.
  */
 export function priceLineFromRates(line: OrderLine, tax?: LineTax): OrderLinePriceResult {
@@ -679,30 +694,77 @@ export function priceLineFromRates(line: OrderLine, tax?: LineTax): OrderLinePri
         }
     });
     const last = rateNet.length - 1;
+    const charges = priceChargesFromRates(line);
+    const lineTaxed = charges.filter(c => !c.taxLines?.length);
     const rateResult: OrderLinePriceResult = {
         orderLineId: line.id,
         linePrice: rateNet[0],
         linePriceWithTax: rateGross[0],
         adjustments: steppedAdjustments(ordered, rateNet, rateGross),
-        // The rate arithmetic and the group rounding have no charges yet, so only tax from
-        // calculateOrderTaxLines keeps a line's charges. OSS-1825 prices them from the rates.
-        charges: tax?.charges ? (line.charges ?? []) : [],
-        taxLines: splitTax(line.taxLines, rateGross[last] - rateNet[last]),
+        charges,
+        taxLines: splitTax(
+            line.taxLines,
+            rateGross[last] -
+                rateNet[last] +
+                summate(lineTaxed, 'amountWithTax') -
+                summate(lineTaxed, 'amount'),
+        ),
         unitPrice: v.unitPrice,
         unitPriceWithTax: v.unitPriceWithTax,
         discountedUnitPrice: v.discountedUnitPrice,
         discountedUnitPriceWithTax: v.discountedUnitPriceWithTax,
-        proratedUnitPrice: v.proratedUnitPrice,
-        proratedUnitPriceWithTax: v.proratedUnitPriceWithTax,
+        // The prorated unit prices include the charges, as the prorated line price does.
+        proratedUnitPrice: v.proratedUnitPrice + perUnit(summate(charges, 'amount'), line.quantity),
+        proratedUnitPriceWithTax:
+            v.proratedUnitPriceWithTax + perUnit(summate(charges, 'amountWithTax'), line.quantity),
     };
     if (!tax) {
         return rateResult;
     }
+    // A charge with its own tax lines that the tax amounts don't cover keeps the tax from its rates.
+    const listed = new Set((tax.charges ?? []).map(c => c.adjustmentSource));
+    const chargeTax: ChargeTaxLines[] = [
+        ...(tax.charges ?? []),
+        ...charges
+            .filter(c => c.taxLines?.length && !listed.has(c.adjustmentSource))
+            .map(c => ({ adjustmentSource: c.adjustmentSource, taxLines: c.taxLines ?? [] })),
+    ];
     return reconcileGrossAmounts(rateResult, tax.taxLines, {
         quantity: line.quantity,
         basis: line.listPriceIncludesTax ? 'gross' : 'net',
-        charges: tax.charges,
+        charges: chargeTax,
     });
+}
+
+function perUnit(total: number, quantity: number): number {
+    return quantity ? roundMoney(total / quantity) : 0;
+}
+
+/**
+ * The line's charges, priced from the rates. The amount on the side of the line's price basis
+ * stands, and the other side follows from the rates. A charge with its own tax lines is taxed at
+ * those rates and gets their amounts. Any other charge is taxed at the line's rates, and its tax is
+ * part of the line's tax lines.
+ */
+export function priceChargesFromRates(line: OrderLine): PricedCharge[] {
+    const gross = !!line.listPriceIncludesTax;
+    return (line.charges ?? []).map(charge => {
+        const own = charge.taxLines?.length ? charge.taxLines : undefined;
+        const rate = (own ?? line.taxLines ?? []).reduce((total, t) => total + t.taxRate, 0);
+        const kept = gross ? charge.amountWithTax : charge.amount;
+        const other = roundMoney(gross ? netPriceOf(kept, rate) : grossPriceOf(kept, rate));
+        const amount = gross ? other : kept;
+        const amountWithTax = gross ? kept : other;
+        const { taxLines: _taxLines, ...rest } = charge;
+        return own
+            ? { ...rest, amount, amountWithTax, taxLines: splitTax(own, amountWithTax - amount) }
+            : { ...rest, amount, amountWithTax };
+    });
+}
+
+/** The charges of the line that are taxed like it, priced from the rates. */
+function chargesTaxedLikeLine(line: OrderLine): PricedCharge[] {
+    return priceChargesFromRates(line).filter(c => !c.taxLines?.length);
 }
 
 /**
