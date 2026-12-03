@@ -610,12 +610,16 @@ export function ListPage<
             : (tableSettings?.pageSize ?? 10),
     };
 
+    const searchFilters: unknown = routeSearch.filters;
     const urlFilters = useMemo(
         () =>
-            Array.isArray(routeSearch.filters)
-                ? routeSearch.filters.filter(filter => typeof filter?.id === 'string')
+            Array.isArray(searchFilters)
+                ? searchFilters.filter(
+                      (filter): filter is ColumnFiltersState[number] =>
+                          typeof filter?.id === 'string' && 'value' in filter,
+                  )
                 : undefined,
-        [routeSearch.filters],
+        [searchFilters],
     );
     const columnFilters = urlFilters ?? tableSettings?.columnFilters;
 
