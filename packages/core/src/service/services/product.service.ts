@@ -17,7 +17,7 @@ import { FindOptionsUtils, In, IsNull } from 'typeorm';
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
 import { ErrorResultUnion } from '../../common/error/error-result';
-import { EntityNotFoundError, ForbiddenError } from '../../common/error/errors';
+import { EntityNotFoundError, ForbiddenError, UserInputError } from '../../common/error/errors';
 import { ProductOptionInUseError } from '../../common/error/generated-graphql-admin-errors';
 import { Instrument } from '../../common/instrument-decorator';
 import { ListQueryOptions } from '../../common/types/common-types';
@@ -39,9 +39,13 @@ import { ProductOptionGroupChangeEvent } from '../../event-bus/events/product-op
 import { ChannelEnabledChecker } from '../helpers/channel-enabled-checker/channel-enabled-checker';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
+import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
 import { SlugValidator } from '../helpers/slug-validator/slug-validator';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
+import { isOptionGroupReadable } from '../helpers/utils/option-group-readability';
+import { isOwnedBySameOwnerOrGlobal } from '../helpers/utils/owner-scope';
+import { assignToOwnerStoreChannel } from '../helpers/utils/owner-store-channel';
 
 import { AssetService } from './asset.service';
 import { ChannelService } from './channel.service';
@@ -76,6 +80,7 @@ export class ProductService {
         private productOptionGroupService: ProductOptionGroupService,
         private roleService: RoleService,
         private channelEnabledChecker: ChannelEnabledChecker,
+        private ownerAccessChecker: OwnerAccessChecker,
     ) {}
 
     async findAll(
@@ -110,7 +115,7 @@ export class ProductService {
             customPropertyMap.optionGroupId = 'optionGroups.id';
         }
 
-        // TODO(v4-channels P1-1): a Product can be owned globally; filter a global Product by its owner, not by ctx.storeId.
+        // TODO(v4-channels P1-2): a Store's products come from its ProductStore rows and its globalCatalog setting.
         return this.listQueryBuilder
             .build(Product, options, {
                 relations: effectiveRelations,
@@ -144,7 +149,7 @@ export class ProductService {
             // when serving via the Shop API.
             effectiveRelations.push('facetValues.facet');
         }
-        // TODO(v4-channels P1-1): a Product can be owned globally; filter a global Product by its owner, not by ctx.storeId.
+        // TODO(v4-channels P1-2): a Store's products come from its ProductStore rows and its globalCatalog setting.
         const product = await this.connection.findOneInChannel(ctx, Product, productId, ctx.storeId, {
             relations: unique(effectiveRelations),
             where: {
@@ -168,7 +173,7 @@ export class ProductService {
             .setFindOptions({ relations: findOptionsArrayToObject<Product>(this.relations) });
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
         FindOptionsUtils.joinEagerRelations(qb, qb.alias, qb.expressionMap.mainAlias!.metadata);
-        // TODO(v4-channels P1-1): a Product can be owned globally; filter a global Product by its owner, not by ctx.storeId.
+        // TODO(v4-channels P1-2): a Store's products come from its ProductStore rows and its globalCatalog setting.
         return qb
             .leftJoin('product.channels', 'channel')
             .andWhere('product.deletedAt IS NULL')
@@ -187,7 +192,7 @@ export class ProductService {
      * Returns all Channels to which the Product is assigned.
      */
     async getProductChannels(ctx: RequestContext, productId: ID): Promise<Channel[]> {
-        // TODO(v4-channels P1-1): a Product can be owned globally; filter a global Product by its owner, not by ctx.storeId.
+        // TODO(v4-channels P1-2): a Store's products come from its ProductStore rows and its globalCatalog setting.
         const product = await this.connection.getEntityOrThrow(ctx, Product, productId, {
             relations: ['channels'],
             channelId: ctx.storeId,
@@ -220,14 +225,21 @@ export class ProductService {
     }
 
     async create(ctx: RequestContext, input: CreateProductInput): Promise<Translated<Product>> {
+        const { owner: ownerInput, ...productInput } = input;
+        const owner = await this.ownerAccessChecker.resolveCreateOwner(ctx, ownerInput, [
+            Permission.CreateCatalog,
+            Permission.CreateProduct,
+        ]);
         await this.slugValidator.validateSlugs(ctx, input, ProductTranslation);
         const product = await this.translatableSaver.create({
             ctx,
-            input,
+            input: productInput,
             entityType: Product,
             translationType: ProductTranslation,
             beforeSave: async p => {
+                Object.assign(p, owner);
                 await this.channelService.assignToCurrentChannel(p, ctx);
+                assignToOwnerStoreChannel(p, owner.ownerStoreId);
                 if (input.facetValueIds) {
                     p.facetValues = await this.facetValueService.findByIds(ctx, input.facetValueIds);
                 }
@@ -243,10 +255,27 @@ export class ProductService {
     }
 
     async update(ctx: RequestContext, input: UpdateProductInput): Promise<Translated<Product>> {
-        // TODO(v4-channels P1-1): a Product can be owned globally; filter a global Product by its owner, not by ctx.storeId.
+        // TODO(v4-channels P1-2): a Store's products come from its ProductStore rows and its globalCatalog setting.
         const product = await this.connection.getEntityOrThrow(ctx, Product, input.id, {
             channelId: ctx.storeId,
-            relations: ['facetValues', 'facetValues.channels'],
+            relations: ['facetValues', 'facetValues.channels', 'assets'],
+        });
+        // Only the owner, or a global admin, may change the base data. Others may set the per-Store values.
+        await this.ownerAccessChecker.assertCanUpdate(ctx, {
+            owner: product,
+            entityType: Product,
+            entity: product,
+            input,
+            storeFields: ['enabledInChannel'],
+            currentValues: {
+                assetIds: [...product.assets].sort((a, b) => a.position - b.position).map(a => a.assetId),
+                // The FacetValues an update replaces: those in the active Channel.
+                facetValueIds: product.facetValues
+                    .filter(fv => fv.channels.some(channel => idsAreEqual(channel.id, ctx.storeId)))
+                    .map(fv => fv.id),
+            },
+            orderedFields: ['assetIds'],
+            permissions: [Permission.UpdateCatalog, Permission.UpdateProduct],
         });
         await this.slugValidator.validateSlugs(ctx, input, ProductTranslation);
         const updatedProduct = await this.translatableSaver.update({
@@ -277,13 +306,17 @@ export class ProductService {
     }
 
     async softDelete(ctx: RequestContext, productId: ID): Promise<DeletionResponse> {
-        // TODO(v4-channels P1-1): a Product can be owned globally; filter a global Product by its owner, not by ctx.storeId.
+        // TODO(v4-channels P1-2): a Store's products come from its ProductStore rows and its globalCatalog setting.
         const product = await this.connection.getEntityOrThrow(ctx, Product, productId, {
             relationLoadStrategy: 'query',
             loadEagerRelations: false,
             channelId: ctx.storeId,
             relations: ['variants', 'optionGroups'],
         });
+        await this.ownerAccessChecker.assertCanEdit(ctx, product, [
+            Permission.DeleteCatalog,
+            Permission.DeleteProduct,
+        ]);
         product.deletedAt = new Date();
         // Detach option groups from the product (they may be shared with other products)
         product.optionGroups = [];
@@ -327,7 +360,7 @@ export class ProductService {
             throw new ForbiddenError();
         }
         // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
-        // TODO(v4-channels P1-1): a Product can be owned globally; filter a global Product by its owner, not by ctx.storeId.
+        // TODO(v4-channels P1-2): a Store's products come from its ProductStore rows and its globalCatalog setting.
         const productsWithVariants = await this.connection.findByIdsInChannel(
             ctx,
             Product,
@@ -415,7 +448,7 @@ export class ProductService {
             throw new ForbiddenError();
         }
         // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
-        // TODO(v4-channels P1-1): a Product can be owned globally; filter a global Product by its owner, not by ctx.storeId.
+        // TODO(v4-channels P1-2): a Store's products come from its ProductStore rows and its globalCatalog setting.
         const productsWithVariants = await this.connection.findByIdsInChannel(
             ctx,
             Product,
@@ -491,7 +524,11 @@ export class ProductService {
         optionGroupId: ID,
     ): Promise<Translated<Product>> {
         const product = await this.getProductWithOptionGroups(ctx, productId);
-        // TODO(v4-channels P1-1): an option group can be owned globally; filter a global option group by its owner, not by ctx.storeId.
+        await this.ownerAccessChecker.assertCanEdit(ctx, product, [
+            Permission.UpdateCatalog,
+            Permission.UpdateProduct,
+        ]);
+        // TODO(v4-channels P11-2): the option group channel table stays as a filter next to the owner filter until Channel goes.
         const optionGroup = await this.connection.findOneInChannel(
             ctx,
             ProductOptionGroup,
@@ -499,8 +536,14 @@ export class ProductService {
             ctx.storeId,
             {},
         );
-        if (!optionGroup) {
+        if (!optionGroup || !(await isOptionGroupReadable(ctx, this.connection, optionGroup))) {
             throw new EntityNotFoundError('ProductOptionGroup', optionGroupId);
+        }
+        // A product uses global option groups or those of its own owner.
+        if (!isOwnedBySameOwnerOrGlobal(optionGroup, product)) {
+            throw new UserInputError('error.option-group-owner-does-not-match-product', {
+                optionGroupCode: optionGroup.code,
+            });
         }
 
         // Idempotent: if already linked, just return
@@ -522,6 +565,10 @@ export class ProductService {
         force?: boolean,
     ): Promise<ErrorResultUnion<RemoveOptionGroupFromProductResult, Translated<Product>>> {
         const product = await this.getProductWithOptionGroups(ctx, productId);
+        await this.ownerAccessChecker.assertCanEdit(ctx, product, [
+            Permission.UpdateCatalog,
+            Permission.UpdateProduct,
+        ]);
         const optionGroup = product.optionGroups.find(g => idsAreEqual(g.id, optionGroupId));
         if (!optionGroup) {
             throw new EntityNotFoundError('ProductOptionGroup', optionGroupId);
@@ -558,7 +605,7 @@ export class ProductService {
     }
 
     private async getProductWithOptionGroups(ctx: RequestContext, productId: ID): Promise<Product> {
-        // TODO(v4-channels P1-1): a Product can be owned globally; filter a global Product by its owner, not by ctx.storeId.
+        // TODO(v4-channels P1-2): a Store's products come from its ProductStore rows and its globalCatalog setting.
         return this.connection.getEntityOrThrow(ctx, Product, productId, {
             relationLoadStrategy: 'query',
             loadEagerRelations: false,

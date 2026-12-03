@@ -107,6 +107,8 @@ input CreateProductInput {
     assetIds: [ID!]
     facetValueIds: [ID!]
     translations: [ProductTranslationInput!]!
+    "The owner of the Product. Defaults to the context: global in a global context, and the active Store otherwise. Since 4.0.0"
+    owner: OwnerInput
 }
 
 input UpdateProductInput {

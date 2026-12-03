@@ -1,8 +1,8 @@
-import { DeepPartial } from '@vendure/common/lib/shared-types';
+import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { Column, Entity, JoinTable, ManyToMany, OneToMany } from 'typeorm';
 
 import type { RequestContext } from '../../api/common/request-context';
-import { ChannelAware, SoftDeletable } from '../../common/types/common-types';
+import { ChannelAware, Owned, SoftDeletable } from '../../common/types/common-types';
 import { LocaleString, Translatable, Translation } from '../../common/types/locale-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
@@ -12,8 +12,11 @@ import {
 } from '../channel-assignment/channel-custom-fields';
 import { Channel } from '../channel/channel.entity';
 import { CustomProductOptionGroupFields } from '../custom-entity-fields';
+import { OwnerColumns } from '../owner/owner-columns.decorator';
 import { ProductOption } from '../product-option/product-option.entity';
 import { Product } from '../product/product.entity';
+import { Seller } from '../seller/seller.entity';
+import { Store } from '../store/store.entity';
 
 import { ProductOptionGroupTranslation } from './product-option-group-translation.entity';
 
@@ -23,14 +26,21 @@ import { ProductOptionGroupTranslation } from './product-option-group-translatio
  *
  * @docsCategory entities
  */
+@OwnerColumns()
 @Entity()
 export class ProductOptionGroup
     extends VendureEntity
-    implements Translatable, HasCustomFields, SoftDeletable, ChannelAware
+    implements Translatable, HasCustomFields, SoftDeletable, ChannelAware, Owned
 {
     constructor(input?: DeepPartial<ProductOptionGroup>) {
         super(input);
     }
+
+    ownerStoreId: ID | null;
+    ownerStore?: Store | null;
+    ownerSellerId: ID | null;
+    ownerSeller?: Seller | null;
+
     @Column({ type: Date, nullable: true })
     deletedAt: Date | null;
 

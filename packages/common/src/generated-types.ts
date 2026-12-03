@@ -1088,6 +1088,8 @@ export type CreateProductInput = {
   enabledInChannel?: InputMaybe<Scalars['Boolean']['input']>;
   facetValueIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   featuredAssetId?: InputMaybe<Scalars['ID']['input']>;
+  /** The owner of the Product. Defaults to the context: global in a global context, and the active Store otherwise. Since 4.0.0 */
+  owner?: InputMaybe<OwnerInput>;
   translations: Array<ProductTranslationInput>;
 };
 
@@ -1095,6 +1097,8 @@ export type CreateProductOptionGroupInput = {
   code: Scalars['String']['input'];
   customFields?: InputMaybe<Scalars['JSON']['input']>;
   options?: InputMaybe<Array<CreateGroupOptionInput>>;
+  /** The owner of the ProductOptionGroup. Defaults to the context: global in a global context, and the active Store otherwise. Since 4.0.0 */
+  owner?: InputMaybe<OwnerInput>;
   translations: Array<ProductOptionGroupTranslationInput>;
 };
 
@@ -1600,6 +1604,7 @@ export type CustomFields = {
   Fulfillment: Array<CustomFieldConfig>;
   GlobalSettings: Array<CustomFieldConfig>;
   HistoryEntry: Array<CustomFieldConfig>;
+  Market: Array<CustomFieldConfig>;
   Order: Array<CustomFieldConfig>;
   OrderLine: Array<CustomFieldConfig>;
   Payment: Array<CustomFieldConfig>;
@@ -1613,6 +1618,7 @@ export type CustomFields = {
   Refund: Array<CustomFieldConfig>;
   Region: Array<CustomFieldConfig>;
   Role: Array<CustomFieldConfig>;
+  SalesChannel: Array<CustomFieldConfig>;
   Seller: Array<CustomFieldConfig>;
   Session: Array<CustomFieldConfig>;
   ShippingLine: Array<CustomFieldConfig>;
@@ -1620,6 +1626,7 @@ export type CustomFields = {
   StockLevel: Array<CustomFieldConfig>;
   StockLocation: Array<CustomFieldConfig>;
   StockMovement: Array<CustomFieldConfig>;
+  Store: Array<CustomFieldConfig>;
   TaxCategory: Array<CustomFieldConfig>;
   TaxRate: Array<CustomFieldConfig>;
   User: Array<CustomFieldConfig>;
@@ -4807,6 +4814,42 @@ export enum OrderType {
   Seller = 'Seller'
 }
 
+/**
+ * The owner of an entity.
+ *
+ * @since 4.0.0
+ */
+export type Owner = {
+  __typename?: 'Owner';
+  kind: OwnerKind;
+  /** The id of the owning Store, when `kind` is `STORE` */
+  storeId?: Maybe<Scalars['ID']['output']>;
+};
+
+/**
+ * The owner of an entity being created. When it is not given, the owner comes from the context:
+ * global in a global context, and the active Store otherwise. Any other owner needs a global admin.
+ *
+ * @since 4.0.0
+ */
+export type OwnerInput = {
+  kind: OwnerKind;
+  /** Required when `kind` is `STORE` */
+  storeId?: InputMaybe<Scalars['ID']['input']>;
+};
+
+/**
+ * The kind of owner of an entity. The owner decides who may edit the entity's base data.
+ *
+ * @since 4.0.0
+ */
+export enum OwnerKind {
+  /** Owned globally: only a global admin may edit it */
+  GLOBAL = 'GLOBAL',
+  /** Owned by a Store: an admin of that Store, or a global admin, may edit it */
+  STORE = 'STORE'
+}
+
 export type PaginatedList = {
   items: Array<Node>;
   totalItems: Scalars['Int']['output'];
@@ -5261,6 +5304,11 @@ export type Product = Node & {
   languageCode: LanguageCode;
   name: Scalars['String']['output'];
   optionGroups: Array<ProductOptionGroup>;
+  /**
+   * The owner of the Product, who may edit its base data and its variants. It is null for a Product
+   * owned by a Seller, which this version of the Admin API cannot describe yet. Since 4.0.0
+   */
+  owner?: Maybe<Owner>;
   slug: Scalars['String']['output'];
   translations: Array<ProductTranslation>;
   updatedAt: Scalars['DateTime']['output'];
@@ -5351,6 +5399,11 @@ export type ProductOptionGroup = Node & {
   languageCode: LanguageCode;
   name: Scalars['String']['output'];
   options: Array<ProductOption>;
+  /**
+   * The owner of the ProductOptionGroup, who may edit it and its options. It is null for a group
+   * owned by a Seller, which this version of the Admin API cannot describe yet. Since 4.0.0
+   */
+  owner?: Maybe<Owner>;
   /** The number of products that use this option group */
   productCount: Scalars['Int']['output'];
   translations: Array<ProductOptionGroupTranslation>;

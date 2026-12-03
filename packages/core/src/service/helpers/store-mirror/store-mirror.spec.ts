@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import { ensureConfigLoaded } from '../../../config/config-helpers';
 import { AutoIncrementIdStrategy } from '../../../config/entity/auto-increment-id-strategy';
+import { initializeDataSource } from '../../../connection/initialize-data-source';
 import { Channel } from '../../../entity/channel/channel.entity';
 import { CustomerPool } from '../../../entity/customer-pool/customer-pool.entity';
 import { coreEntitiesMap } from '../../../entity/entities';
@@ -26,13 +27,13 @@ describe('store mirror', () => {
     beforeAll(async () => {
         await ensureConfigLoaded();
         setEntityIdStrategy(new AutoIncrementIdStrategy(), entities);
-        dataSource = new DataSource({
+        // Owned entities need the owner metadata aligned before the schema is created
+        dataSource = await initializeDataSource({
             type: 'sqljs',
             entities,
             subscribers: [StoreMirrorInsertGuard],
             synchronize: true,
         });
-        await dataSource.initialize();
     });
 
     afterAll(async () => {

@@ -1,0 +1,34 @@
+"""
+The kind of owner of an entity. The owner decides who may edit the entity's base data.
+
+@since 4.0.0
+"""
+enum OwnerKind {
+    "Owned globally: only a global admin may edit it"
+    GLOBAL
+    "Owned by a Store: an admin of that Store, or a global admin, may edit it"
+    STORE
+}
+
+"""
+The owner of an entity.
+
+@since 4.0.0
+"""
+type Owner {
+    kind: OwnerKind!
+    "The id of the owning Store, when `kind` is `STORE`"
+    storeId: ID
+}
+
+"""
+The owner of an entity being created. When it is not given, the owner comes from the context:
+global in a global context, and the active Store otherwise. Any other owner needs a global admin.
+
+@since 4.0.0
+"""
+input OwnerInput {
+    kind: OwnerKind!
+    "Required when `kind` is `STORE`"
+    storeId: ID
+}

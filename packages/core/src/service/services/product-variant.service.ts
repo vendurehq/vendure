@@ -44,6 +44,8 @@ import {
     StockLocation,
     TaxCategory,
 } from '../../entity';
+import { AssetUsage } from '../../entity/asset/asset-usage';
+import { Asset } from '../../entity/asset/asset.entity';
 import { FacetValue } from '../../entity/facet-value/facet-value.entity';
 import { ProductOption } from '../../entity/product-option/product-option.entity';
 import { ProductVariantTranslation } from '../../entity/product-variant/product-variant-translation.entity';
@@ -51,12 +53,14 @@ import { ProductVariant } from '../../entity/product-variant/product-variant.ent
 import { ProductTranslation } from '../../entity/product/product-translation.entity';
 import { Product } from '../../entity/product/product.entity';
 import { EventBus } from '../../event-bus/event-bus';
+import { AssetChannelEvent } from '../../event-bus/events/asset-channel-event';
 import { ProductVariantChannelEvent } from '../../event-bus/events/product-variant-channel-event';
 import { ProductVariantEvent } from '../../event-bus/events/product-variant-event';
 import { ProductVariantPriceEvent } from '../../event-bus/events/product-variant-price-event';
 import { ChannelEnabledChecker } from '../helpers/channel-enabled-checker/channel-enabled-checker';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
+import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
 import { ProductPriceApplicator } from '../helpers/product-price-applicator/product-price-applicator';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
 import { SlugValidator } from '../helpers/slug-validator/slug-validator';
@@ -170,6 +174,7 @@ export class ProductVariantService {
         private buyerIdentityService: BuyerIdentityService,
         private channelEnabledChecker: ChannelEnabledChecker,
         private requestContextService: RequestContextService,
+        private ownerAccessChecker: OwnerAccessChecker,
     ) {}
 
     async findAll(
@@ -549,6 +554,12 @@ export class ProductVariantService {
         // optionIds is nullable in the GraphQL input, so it can arrive as null. Both checks
         // below read its length, so normalise it first.
         input.optionIds ??= [];
+        // A variant follows its Product: only the Product's owner, or a global admin, may add one.
+        await this.assertCanEditProducts(
+            ctx,
+            [input.productId],
+            [Permission.CreateCatalog, Permission.CreateProduct],
+        );
         await this.validateVariantOptionIds(ctx, input.productId, input.optionIds);
         await this.assertOptionCombinationIsUnused(ctx, input.productId, input.optionIds);
         if (input.price == null) {
@@ -631,6 +642,7 @@ export class ProductVariantService {
         // (pricesIncludeTax + defaultCurrencyCode), stock-level seeding, asset assignment,
         // option and option group assignment, and ProductVariantChannelEvent — matching the flow in
         // ProductService.assignProductsToChannel().
+        // TODO(v4-channels P1-3): a variant's Store assignment becomes its Listing; the owner adding a variant should not need rights in each listing Store.
         const product = await this.connection.getRepository(ctx, Product).findOne({
             where: { id: input.productId },
             relations: { channels: true },
@@ -638,9 +650,24 @@ export class ProductVariantService {
             loadEagerRelations: false,
         });
         if (product) {
+            const isOtherChannel = (id: ID) =>
+                !idsAreEqual(id, ctx.channelId) && !idsAreEqual(id, defaultChannel.id);
+            // The owner Store of the Product always gets the variant, with a price row, so that it
+            // can price and stock a variant which a global admin added. The owner check above has
+            // allowed the variant, so the user needs no permission in the owner Store's Channel.
+            // TODO(v4-channels P1-2): the owner Store's Channel has the Store's id while Channel exists.
+            const ownerChannelId = product.ownerStoreId;
+            if (ownerChannelId != null && isOtherChannel(ownerChannelId)) {
+                await this.assignVariantsToChannelUnchecked(ctx, {
+                    productVariantIds: [createdVariant.id],
+                    channelId: ownerChannelId,
+                });
+            }
             const additionalChannelIds = product.channels
                 .map(c => c.id)
-                .filter(id => !idsAreEqual(id, ctx.channelId) && !idsAreEqual(id, defaultChannel.id));
+                .filter(
+                    id => isOtherChannel(id) && (ownerChannelId == null || !idsAreEqual(id, ownerChannelId)),
+                );
 
             for (const additionalChannelId of additionalChannelIds) {
                 await this.assignProductVariantsToChannel(ctx, {
@@ -656,7 +683,29 @@ export class ProductVariantService {
     private async updateSingle(ctx: RequestContext, input: UpdateProductVariantInput): Promise<ID> {
         const existingVariant = await this.connection.getEntityOrThrow(ctx, ProductVariant, input.id, {
             channelId: ctx.storeId,
-            relations: ['facetValues', 'facetValues.channels'],
+            relations: ['facetValues', 'facetValues.channels', 'assets', 'options'],
+        });
+        // A variant follows its Product. Others may set the per-Store values: the price, the stock
+        // levels and whether it is enabled in the Store.
+        // TODO(v4-channels P2-4): the per-Store price fields move to the Store's price list.
+        await this.ownerAccessChecker.assertCanUpdate(ctx, {
+            owner: await this.getProductOwner(ctx, existingVariant.productId),
+            entityType: ProductVariant,
+            entity: existingVariant,
+            input,
+            storeFields: ['enabledInChannel', 'price', 'prices', 'stockOnHand', 'stockLevels'],
+            currentValues: {
+                assetIds: [...existingVariant.assets]
+                    .sort((a, b) => a.position - b.position)
+                    .map(a => a.assetId),
+                // The FacetValues an update replaces: those in the active Channel.
+                facetValueIds: existingVariant.facetValues
+                    .filter(fv => fv.channels.some(channel => idsAreEqual(channel.id, ctx.storeId)))
+                    .map(fv => fv.id),
+                optionIds: existingVariant.options.map(option => option.id),
+            },
+            orderedFields: ['assetIds'],
+            permissions: [Permission.UpdateCatalog, Permission.UpdateProduct],
         });
         if (
             input.stockOnHand &&
@@ -919,6 +968,11 @@ export class ProductVariantService {
             if (missingId != null) {
                 throw new EntityNotFoundError('ProductVariant', missingId);
             }
+            // A variant follows its Product. Without the channel check, the caller has checked the Product.
+            await this.assertCanEditProducts(ctx, unique(variants.map(v => v.productId)), [
+                Permission.DeleteCatalog,
+                Permission.DeleteProduct,
+            ]);
         } else {
             variants = await this.connection
                 .getRepository(ctx, ProductVariant)
@@ -1202,6 +1256,36 @@ export class ProductVariantService {
         if (!hasPermission) {
             throw new ForbiddenError();
         }
+        return this.assignVariantsToChannelUnchecked(ctx, input);
+    }
+
+    /**
+     * Assigns the variants to the Channel, as {@link ProductVariantService.assignProductVariantsToChannel}
+     * does, without checking the user's permission in that Channel. The caller has already checked
+     * that the user may do it.
+     */
+    /**
+     * Assigns the variant's library Assets to the Channel, as `AssetService.assignToChannel()` does,
+     * without checking the user's permission in that Channel. The caller has already checked it.
+     */
+    // TODO(v4-channels P1-1): an Asset's owner decides where it can be read, so this assignment goes.
+    private async assignAssetsToChannelUnchecked(ctx: RequestContext, assetIds: ID[], channelId: ID) {
+        if (!assetIds.length) {
+            return;
+        }
+        const assets = (
+            await this.connection.findByIdsInChannel(ctx, Asset, assetIds, ctx.storeId, {})
+        ).filter(asset => asset.usage === AssetUsage.LIBRARY);
+        for (const asset of assets) {
+            await this.channelService.assignToChannels(ctx, Asset, asset.id, [channelId]);
+            await this.eventBus.publish(new AssetChannelEvent(ctx, asset, channelId, 'assigned'));
+        }
+    }
+
+    private async assignVariantsToChannelUnchecked(
+        ctx: RequestContext,
+        input: AssignProductVariantsToChannelInput,
+    ): Promise<Array<Translated<ProductVariant>>> {
         // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
         const variants = await this.connection.findByIdsInChannel(
             ctx,
@@ -1241,7 +1325,7 @@ export class ProductVariantService {
                 targetChannel.defaultCurrencyCode,
             );
             const assetIds = variant.assets?.map(a => a.assetId) || [];
-            await this.assetService.assignToChannel(ctx, { channelId: input.channelId, assetIds });
+            await this.assignAssetsToChannelUnchecked(ctx, assetIds, input.channelId);
             // An active variant can still reference a soft-deleted option or group.
             // assignToChannels throws on those, so they are skipped.
             for (const option of variant.options ?? []) {
@@ -1412,6 +1496,25 @@ export class ProductVariantService {
             await this.eventBus.publish(new ProductVariantChannelEvent(ctx, variant, channelId, 'removed'));
         }
         return result;
+    }
+
+    private async getProductOwner(ctx: RequestContext, productId: ID): Promise<Product> {
+        const product = await this.connection.getRepository(ctx, Product).findOne({
+            where: { id: productId },
+            select: { id: true, ownerStoreId: true, ownerSellerId: true },
+            loadEagerRelations: false,
+        });
+        if (!product) {
+            throw new EntityNotFoundError('Product', productId);
+        }
+        return product;
+    }
+
+    private async assertCanEditProducts(ctx: RequestContext, productIds: ID[], permissions: Permission[]) {
+        for (const productId of productIds) {
+            const product = await this.getProductOwner(ctx, productId);
+            await this.ownerAccessChecker.assertCanEdit(ctx, product, permissions);
+        }
     }
 
     /**
