@@ -155,7 +155,16 @@ describe('setOrderLinePrices()', () => {
             [{ adjustments: [{ ...erpDiscount, type: AdjustmentType.OTHER }] }, 'of type PROMOTION or'],
             [{ adjustments: [{ ...erpDiscount, amount: 10 }] }, 'zero or negative integer adjustments'],
             [{ adjustments: [{ ...erpDiscount, amount: -0.5 }] }, 'zero or negative integer adjustments'],
-            [{ charges: [{ ...erpCharge, amount: -1 }] }, 'non-negative integer charges'],
+            [{ charges: [{ ...erpCharge, amount: -1 }] }, 'positive integer charges'],
+            [{ charges: [{ ...erpCharge, amount: 0 }] }, 'positive integer charges'],
+            [
+                { charges: [{ ...erpCharge, taxLines: [{ description: 'VAT', taxRate: NaN }] }] },
+                'non-negative tax rates',
+            ],
+            [
+                { charges: [{ ...erpCharge, taxLines: [{ description: 'VAT', taxRate: -7 }] }] },
+                'non-negative tax rates',
+            ],
             [{ charges: [erpCharge, erpCharge] }, 'more than once'],
         ])('rejects invalid parts %#', async (parts, message) => {
             await expect(

@@ -188,8 +188,13 @@ function checkLineParts(quote: LinePriceResult) {
     }
     const sources = new Set<string>();
     for (const charge of quote.charges ?? []) {
-        if (!Number.isSafeInteger(charge.amount) || charge.amount < 0) {
-            throw new InternalServerError('calculateLinePrices must return non-negative integer charges');
+        if (!Number.isSafeInteger(charge.amount) || charge.amount <= 0) {
+            throw new InternalServerError('calculateLinePrices must return positive integer charges');
+        }
+        if ((charge.taxLines ?? []).some(t => !Number.isFinite(t.taxRate) || t.taxRate < 0)) {
+            throw new InternalServerError(
+                `calculateLinePrices must return finite, non-negative tax rates for the charge ${charge.adjustmentSource}`,
+            );
         }
         if (sources.has(charge.adjustmentSource)) {
             throw new InternalServerError(

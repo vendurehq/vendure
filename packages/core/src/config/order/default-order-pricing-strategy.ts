@@ -351,7 +351,8 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
             (await this.orderCalculator.taxTargetChangedSinceLastCalculation(ctx, order));
         let lines = order.lines.filter(line => changedLineIds.some(id => idsAreEqual(id, line.id)));
         const quotesEveryLine =
-            (lines.length > 0 || order.active) && !!orderItemPriceCalculationStrategy?.calculateLinePrices;
+            (lines.length > 0 || !order.orderPlacedAt) &&
+            !!orderItemPriceCalculationStrategy?.calculateLinePrices;
         if (currencyChanged || taxTargetChanged || quotesEveryLine) {
             lines = order.lines;
         }

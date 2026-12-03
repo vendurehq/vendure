@@ -420,7 +420,7 @@ describe('SAP-style ERP pricing', () => {
             SapLinePriceStrategy.lineCalls = [];
             await setAddress();
             expect(SapLinePriceStrategy.lineCalls).toEqual([2]);
-            // The same request read again prices nothing.
+            // Reading the order does not price it again.
             await activeOrder();
             expect(SapLinePriceStrategy.lineCalls).toEqual([2]);
         });

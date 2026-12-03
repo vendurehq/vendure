@@ -39,7 +39,6 @@ import { DefaultTaxLineCalculationStrategy } from '../tax/default-tax-line-calcu
 import { DefaultTaxZoneStrategy } from '../tax/default-tax-zone-strategy';
 import { OrderLevelTaxCalculationStrategy } from '../tax/order-level-tax-calculation-strategy';
 import { OrderTaxLinesResult } from '../tax/tax-line-calculation-strategy';
-import { LinePriceCharge } from './order-item-price-calculation-strategy';
 
 import { DefaultOrderPricingStrategy } from './default-order-pricing-strategy';
 import { LinePriceCharge } from './order-item-price-calculation-strategy';
@@ -682,6 +681,33 @@ describe('DefaultOrderPricingStrategy', () => {
             const { snapshot } = await runner.priceOrder(ctx, order, { ...run([]), priceLines: false });
             expect(paid).toEqual(vat(6));
             expect(snapshot.lines[0].taxLines).toEqual(vat(99));
+        });
+
+        // OSS-1825 review: a draft order isn't active, and a change to it requotes every line too
+        it('quotes every line of a draft order when the order changes', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            const order = testOrder(ctx, [{ listPrice: 1000 }, { listPrice: 1000 }]);
+            order.active = false;
+            const strategy = config.orderOptions.orderPricingStrategy as any;
+            const previousVariants = strategy.productVariantService;
+            const previousLinePrices = config.orderOptions.orderItemPriceCalculationStrategy;
+            strategy.productVariantService = { applyChannelPriceAndTax: (v: any) => v };
+            const quoted: number[] = [];
+            config.orderOptions.orderItemPriceCalculationStrategy = {
+                calculateUnitPrice: () => ({ price: 1000, priceIncludesTax: false }),
+                calculateLinePrices: (c, o, lines) => {
+                    quoted.push(lines.length);
+                    return lines.map(() => ({ price: 900, priceIncludesTax: false }));
+                },
+            };
+            try {
+                const { snapshot } = await runner.priceOrder(ctx, order, run([]));
+                expect(quoted).toEqual([2]);
+                expect(snapshot.lines.map(l => l.proratedLinePrice)).toEqual([900, 900]);
+            } finally {
+                strategy.productVariantService = previousVariants;
+                config.orderOptions.orderItemPriceCalculationStrategy = previousLinePrices;
+            }
         });
 
         // OSS-1825 review: a requote of every line must not lose the paid tax of an unchanged

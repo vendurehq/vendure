@@ -119,7 +119,8 @@ export interface OrderItemPriceCalculationStrategy extends InjectableStrategy {
      * `{ price: 2470, priceIncludesTax: true }` for that line. The line total is then exactly 24.70,
      * and the unit price shown for the line is the rounded 1.24.
      *
-     * Vendure calls this once each time it prices an active Order, with every line of the Order, so
+     * Vendure calls this once each time it prices an Order that is not placed, such as an active or
+     * a draft Order, with every line of the Order, so
      * that an ERP can price them in a single request and a change to one line, or to the Order,
      * can change the price of another. Identical pricing runs within a request are priced once. On
      * a placed Order it is called with every line whenever a line is added or changed. Return an
@@ -228,6 +229,10 @@ export interface LinePriceCharge {
     adjustmentSource: string;
     description: string;
     amount: number;
+    /**
+     * @description
+     * The charge's own tax rates. Each rate must be a finite number, zero or more.
+     */
     taxLines?: Array<{ description: string; taxRate: number }>;
 }
 
