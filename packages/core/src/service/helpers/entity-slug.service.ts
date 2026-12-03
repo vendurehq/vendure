@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { ID, Type } from '@vendure/common/lib/shared-types';
+import { Type } from '@vendure/common/lib/shared-types';
 import { EntityMetadata, ObjectLiteral, Repository } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
@@ -238,19 +238,8 @@ export class EntitySlugService {
         if (!storeScope) {
             return (await qb.getCount()) > 0;
         }
-        const matches: Array<{ id: ID }> = await qb
-            .innerJoin(`entity.${storeScope.relation}`, '_owner')
-            .select('_owner.id', 'id')
-            .getRawMany();
-        if (!matches.length) {
-            return false;
-        }
-        const inScope = await this.slugValidator.findEntitiesInScope(
-            ctx,
-            storeScope.translationEntity,
-            matches.map(m => m.id),
-            storeScope.scope,
-        );
-        return inScope.size > 0;
+        qb.innerJoin(`entity.${storeScope.relation}`, 'base');
+        await this.slugValidator.restrictToScope(ctx, qb, storeScope.translationEntity, storeScope.scope);
+        return (await qb.getCount()) > 0;
     }
 }

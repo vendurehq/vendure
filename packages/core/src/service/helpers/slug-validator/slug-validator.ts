@@ -3,7 +3,7 @@ import { LanguageCode } from '@vendure/common/lib/generated-types';
 import { normalizeString } from '@vendure/common/lib/normalize-string';
 import { ID, Type } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
-import { In } from 'typeorm';
+import { EntityMetadata, SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { UserInputError } from '../../../common/error/errors';
@@ -15,7 +15,7 @@ import { VendureEntity } from '../../../entity/base/base.entity';
 import { Store, StoreGlobalCatalog } from '../../../entity/store/store.entity';
 import { ChannelService } from '../../services/channel.service';
 import { ChannelAssignmentService } from '../channel-assignment/channel-assignment.service';
-import { getStoreCatalogAssignment } from '../channel-assignment/store-catalog-membership';
+import { storeCatalogMemberCondition } from '../channel-assignment/store-catalog-membership';
 import { getDefaultCreateOwner, OwnerColumnValues } from '../utils/owner-scope';
 
 /**
@@ -55,13 +55,24 @@ export type TranslationEntity = VendureEntity & {
  */
 export type SlugScope = { storeIds: ID[]; isGlobalEntity: boolean } | 'global';
 
-/** Whether a Store, by id, is `ALL` */
-type AllStoreCache = Map<string, boolean>;
-
-interface SlugHolder {
-    base: any;
-    storeIds: ID[];
+/**
+ * @description
+ * Options for {@link SlugValidator}`.validateSlugs()`.
+ *
+ * @docsCategory service-helpers
+ * @docsPage SlugValidator
+ * @since 4.0.0
+ */
+export interface ValidateSlugsOptions {
+    /**
+     * @description
+     * The slugs were generated, e.g. for a copy, and not typed by a user. A taken one always gets
+     * a suffix, and is never rejected.
+     */
+    generatedSlugs?: boolean;
 }
+
+type SlugHolder = { id: ID } & Partial<OwnerColumnValues>;
 
 /**
  * @description
@@ -96,12 +107,14 @@ export class SlugValidator {
      *
      * @param owner The owner of an entity which is being created, if it is not the default owner
      * of the context. The owner of an existing entity is read from the database. Since 4.0.0.
+     * @param options Since 4.0.0.
      */
     async validateSlugs<T extends InputWithSlug, E extends TranslationEntity>(
         ctx: RequestContext,
         input: T,
         translationEntity: Type<E>,
         owner?: OwnerColumnValues,
+        options: ValidateSlugsOptions = {},
     ): Promise<T> {
         if (!input.translations?.some(t => !!t.slug)) {
             return input;
@@ -109,8 +122,6 @@ export class SlugValidator {
         const entityOwner = await this.getOwner(ctx, translationEntity, input.id ?? undefined, owner);
         const isGlobalEntity = entityOwner != null && isGlobalOwner(entityOwner);
         const scope = await this.getScope(ctx, translationEntity, input.id ?? undefined, entityOwner);
-        // Which Stores are `ALL`, looked up once for all slugs and suffixes of this call
-        const allStoreCache: AllStoreCache = new Map();
         const storedSlugs = await this.getStoredSlugs(ctx, translationEntity, input.id ?? undefined);
         for (const t of input.translations) {
             if (t.slug) {
@@ -125,19 +136,12 @@ export class SlugValidator {
                 let holders: SlugHolder[];
                 // Only the requested slug can be rejected, so that an error never names a slug
                 // which the user did not type
-                let isRequestedSlug = true;
+                let isRequestedSlug = !options.generatedSlugs;
                 do {
-                    holders = await this.findSlugHolders(
-                        ctx,
-                        translationEntity,
-                        t,
-                        scope,
-                        allStoreCache,
-                        input.id,
-                    );
+                    holders = await this.findSlugHolders(ctx, translationEntity, t, scope, input.id);
                     if (holders.length) {
-                        if (isGlobalEntity && isRequestedSlug) {
-                            await this.assertNotTakenInStore(ctx, t.slug, holders);
+                        if (isGlobalEntity && isRequestedSlug && holders.some(h => !isGlobalOwner(h))) {
+                            await this.assertNotTakenInStore(ctx, translationEntity, t, scope, input.id);
                         }
                         suffix++;
                         if (alreadySuffixed.test(t.slug)) {
@@ -270,9 +274,7 @@ export class SlugValidator {
             }
         }
         qb.select('base.id', 'id');
-        const isOwned = !!repo.metadata
-            .findRelationWithPropertyPath('base')
-            ?.inverseEntityMetadata.findColumnWithPropertyName('ownerStoreId');
+        const isOwned = !!this.getBaseMetadata(translationEntity)?.findColumnWithPropertyName('ownerStoreId');
         if (isOwned) {
             qb.addSelect('base.ownerStoreId', 'ownerStoreId').addSelect(
                 'base.ownerSellerId',
@@ -361,94 +363,75 @@ export class SlugValidator {
     }
 
     /**
-     * Returns those of the entities which are in the scope, keyed by id, each with the Stores of the
-     * scope it is in. A global entity in the scope of a global entity has no Stores listed, because
-     * it is in the scope anyway.
+     * Limits the query to the entities at the alias `base` which are in the scope: the global ones,
+     * if the scope is that of a global entity, and those in one of its Stores. The condition is
+     * all SQL, so no `ALL` Stores are listed.
      *
      * @internal
      */
-    async findEntitiesInScope(
+    async restrictToScope(
         ctx: RequestContext,
+        qb: SelectQueryBuilder<any>,
         translationEntity: Type<any>,
-        baseIds: ID[],
         scope: Exclude<SlugScope, 'global'>,
-        allStoreCache: AllStoreCache = new Map(),
-    ): Promise<Map<string, ID[]>> {
-        const result = new Map<string, ID[]>();
-        const baseMetadata = this.connection.rawConnection
-            .getMetadata(translationEntity)
-            .findRelationWithPropertyPath('base')?.inverseEntityMetadata;
-        const baseType = this.getBaseType(translationEntity);
-        let otherIds = baseIds;
-        if (scope.isGlobalEntity && baseMetadata?.findColumnWithPropertyName('ownerStoreId')) {
-            const entities = await this.connection.getRepository(ctx, baseType).find({
-                where: { id: In(baseIds) },
-                select: { id: true, ownerStoreId: true, ownerSellerId: true } as any,
-                loadEagerRelations: false,
-            });
-            for (const entity of entities as unknown as Array<OwnerColumnValues & { id: ID }>) {
-                if (isGlobalOwner(entity)) {
-                    result.set(String(entity.id), []);
-                }
-            }
-            otherIds = baseIds.filter(id => !result.has(String(id)));
+    ): Promise<void> {
+        const conditions: string[] = [];
+        if (
+            scope.isGlobalEntity &&
+            this.getBaseMetadata(translationEntity)?.findColumnWithPropertyName('ownerStoreId')
+        ) {
+            conditions.push('(base.ownerStoreId IS NULL AND base.ownerSellerId IS NULL)');
         }
-        if (!otherIds.length) {
-            return result;
+        if (scope.storeIds.length || scope.isGlobalEntity) {
+            const stores = qb.subQuery().select('1').from(Store, 'scopestore');
+            await this.restrictToScopeStores(ctx, stores, scope);
+            stores.andWhere(this.isInStore(qb, translationEntity, 'scopestore.id'));
+            conditions.push(`EXISTS ${stores.getQuery()}`);
         }
-        // A global entity may be listed in any `ALL` Store, so the Stores of the others are all
-        // read. They are owned, or already limited to the scope, so no `ALL` Stores are added.
-        const limit = scope.isGlobalEntity ? undefined : scope.storeIds;
-        const storesOf = new Map<string, ID[]>();
-        if (getStoreCatalogAssignment(baseType)) {
-            const members = await this.channelAssignmentService.getStoreIdsOfMembers(
-                ctx,
-                baseType,
-                otherIds,
-                limit,
-            );
-            members.forEach((storeIds, baseId) => storesOf.set(baseId, storeIds));
-        } else {
-            for (const row of await this.getAssignedStoreIds(ctx, translationEntity, otherIds)) {
-                storesOf.set(String(row.id), [...(storesOf.get(String(row.id)) ?? []), row.channelId]);
-            }
-        }
-        const inScope = new Set(scope.storeIds.map(String));
-        if (scope.isGlobalEntity) {
-            const allStores = await this.getAllStoresAmong(ctx, [...storesOf.values()].flat(), allStoreCache);
-            allStores.forEach(id => inScope.add(id));
-        }
-        for (const [baseId, storeIds] of storesOf) {
-            const matching = storeIds.filter(id => inScope.has(String(id)));
-            if (matching.length) {
-                result.set(baseId, matching);
-            }
-        }
-        return result;
+        qb.andWhere(`(${conditions.join(' OR ')})`);
     }
 
     /**
-     * Returns those of the Stores whose `globalCatalog` is `ALL`, without the default Channel's.
+     * Limits a query on Stores, at the alias `scopestore`, to the Stores of the scope.
      */
-    private async getAllStoresAmong(
+    private async restrictToScopeStores(
         ctx: RequestContext,
-        storeIds: ID[],
-        cache: AllStoreCache,
-    ): Promise<string[]> {
-        const unknown = uniqueIds(storeIds).filter(id => !cache.has(String(id)));
-        if (unknown.length) {
-            const defaultChannel = await this.channelService.getDefaultChannel(ctx);
-            const allStores = await this.connection.getRepository(ctx, Store).find({
-                where: { id: In(unknown), globalCatalog: StoreGlobalCatalog.ALL },
-                select: { id: true },
-            });
-            for (const id of unknown) {
-                const isAll =
-                    !idsAreEqual(id, defaultChannel.id) && allStores.some(s => idsAreEqual(s.id, id));
-                cache.set(String(id), isAll);
-            }
+        qb: SelectQueryBuilder<any>,
+        scope: Exclude<SlugScope, 'global'>,
+    ) {
+        const conditions: string[] = [];
+        if (scope.storeIds.length) {
+            conditions.push('scopestore.id IN (:...scopeStoreIds)');
+            qb.setParameter('scopeStoreIds', scope.storeIds);
         }
-        return storeIds.map(String).filter(id => cache.get(id));
+        if (scope.isGlobalEntity) {
+            const defaultChannel = await this.channelService.getDefaultChannel(ctx);
+            conditions.push(
+                '(scopestore.globalCatalog = :scopeAll AND scopestore.id != :scopeDefaultStoreId)',
+            );
+            qb.setParameter('scopeAll', StoreGlobalCatalog.ALL);
+            qb.setParameter('scopeDefaultStoreId', defaultChannel.id);
+        }
+        qb.andWhere(`(${conditions.join(' OR ')})`);
+    }
+
+    /**
+     * The condition that the entity at the alias `base` is in the Store given as an SQL expression.
+     */
+    private isInStore(qb: SelectQueryBuilder<any>, translationEntity: Type<any>, storeRef: string): string {
+        const baseType = this.getBaseType(translationEntity);
+        const member = storeCatalogMemberCondition(qb, baseType, 'base', storeRef);
+        if (member) {
+            return member;
+        }
+        const channels = qb
+            .subQuery()
+            .select('1')
+            .from(baseType, 'assigned')
+            .innerJoin('assigned.channels', 'channel')
+            .where('assigned.id = base.id')
+            .andWhere(`channel.id = ${storeRef}`);
+        return `EXISTS ${channels.getQuery()}`;
     }
 
     /**
@@ -472,66 +455,86 @@ export class SlugValidator {
     }
 
     /**
-     * The non-deleted entities which use the slug in the scope, with the Stores of the scope each
-     * of them is in. See {@link SlugValidator.findEntitiesInScope}.
+     * A query for the non-deleted entities which use the slug, with the aliases `translation` and
+     * `base`.
+     */
+    private querySlugUse(
+        qb: SelectQueryBuilder<any>,
+        translationEntity: Type<TranslationEntity>,
+        translation: { slug?: string | null; languageCode: LanguageCode },
+        excludeBaseId?: ID | null,
+    ) {
+        qb.andWhere('translation.slug = :slug', { slug: translation.slug })
+            .andWhere('translation.languageCode = :languageCode', {
+                languageCode: translation.languageCode,
+            })
+            .andWhere(this.notDeleted(translationEntity));
+        if (excludeBaseId) {
+            qb.andWhere('base.id != :id', { id: excludeBaseId });
+        }
+    }
+
+    /**
+     * The entities which use the slug in the scope.
      */
     private async findSlugHolders(
         ctx: RequestContext,
         translationEntity: Type<TranslationEntity>,
         translation: { slug?: string | null; languageCode: LanguageCode },
         scope: SlugScope,
-        allStoreCache: AllStoreCache,
         excludeBaseId?: ID | null,
     ): Promise<SlugHolder[]> {
         const qb = this.connection
             .getRepository(ctx, translationEntity)
             .createQueryBuilder('translation')
-            .innerJoinAndSelect('translation.base', 'base')
-            .where('translation.slug = :slug', { slug: translation.slug })
-            .andWhere('translation.languageCode = :languageCode', {
-                languageCode: translation.languageCode,
-            })
-            .andWhere(this.notDeleted(translationEntity));
-        if (excludeBaseId) {
-            qb.andWhere('translation.base != :id', { id: excludeBaseId });
+            .innerJoin('translation.base', 'base')
+            .select('base.id', 'id');
+        if (this.getBaseMetadata(translationEntity)?.findColumnWithPropertyName('ownerStoreId')) {
+            qb.addSelect('base.ownerStoreId', 'ownerStoreId').addSelect(
+                'base.ownerSellerId',
+                'ownerSellerId',
+            );
         }
-        const matches = await qb.getMany();
-        if (scope === 'global' || !matches.length) {
-            return matches.map(m => ({ base: m.base, storeIds: [] }));
+        this.querySlugUse(qb, translationEntity, translation, excludeBaseId);
+        if (scope !== 'global') {
+            await this.restrictToScope(ctx, qb, translationEntity, scope);
         }
-        const inScope = await this.findEntitiesInScope(
-            ctx,
-            translationEntity,
-            matches.map(m => m.base.id),
-            scope,
-            allStoreCache,
-        );
-        return matches
-            .filter(m => inScope.has(String(m.base.id)))
-            .map(m => ({ base: m.base, storeIds: inScope.get(String(m.base.id)) ?? [] }));
+        return qb.getRawMany();
     }
 
     /**
      * A global entity must not take over a slug which a Store, or a Seller, uses for its own
-     * entity in a Store which also lists the global one.
+     * entity in a Store which also lists the global one. Throws, naming those Stores, if the scope
+     * has such a Store.
      */
-    private async assertNotTakenInStore(ctx: RequestContext, slug: string, holders: SlugHolder[]) {
-        const storeIds = uniqueIds(
-            holders
-                .filter(h => h.base.ownerStoreId != null || h.base.ownerSellerId != null)
-                .flatMap(h => h.storeIds),
-        );
-        if (!storeIds.length) {
+    private async assertNotTakenInStore(
+        ctx: RequestContext,
+        translationEntity: Type<TranslationEntity>,
+        translation: { slug?: string | null; languageCode: LanguageCode },
+        scope: SlugScope,
+        excludeBaseId?: ID | null,
+    ) {
+        if (scope === 'global') {
             return;
         }
-        const stores = await this.connection.getRepository(ctx, Store).find({
-            where: { id: In(storeIds) },
-            order: { code: 'ASC' },
-        });
-        throw new UserInputError('error.slug-taken-in-store', {
-            slug,
-            store: stores.map(store => store.code).join(', '),
-        });
+        const qb = this.connection
+            .getRepository(ctx, Store)
+            .createQueryBuilder('scopestore')
+            .select('scopestore.code', 'code')
+            .distinct(true)
+            .innerJoin(translationEntity, 'translation', '1 = 1')
+            .innerJoin('translation.base', 'base')
+            .where('(base.ownerStoreId IS NOT NULL OR base.ownerSellerId IS NOT NULL)');
+        this.querySlugUse(qb, translationEntity, translation, excludeBaseId);
+        await this.restrictToScopeStores(ctx, qb, scope);
+        qb.andWhere(this.isInStore(qb, translationEntity, 'scopestore.id'));
+        const stores: Array<{ code: string }> = await qb.orderBy('scopestore.code', 'ASC').getRawMany();
+        if (stores.length) {
+            throw new UserInputError('error.slug-taken-in-store', {
+                slug: translation.slug as string,
+                stores: stores.map(store => store.code).join(', '),
+            });
+        }
     }
 
     /**
@@ -544,9 +547,7 @@ export class SlugValidator {
         baseId?: ID,
         newOwner?: OwnerColumnValues,
     ): Promise<OwnerColumnValues | undefined> {
-        const baseMetadata = this.connection.rawConnection
-            .getMetadata(translationEntity)
-            .findRelationWithPropertyPath('base')?.inverseEntityMetadata;
+        const baseMetadata = this.getBaseMetadata(translationEntity);
         if (!baseMetadata?.findColumnWithPropertyName('ownerStoreId')) {
             return;
         }
@@ -561,10 +562,14 @@ export class SlugValidator {
         return (entity as OwnerColumnValues | null) ?? undefined;
     }
 
-    private getBaseType(translationEntity: Type<any>): Type<any> {
+    private getBaseMetadata(translationEntity: Type<any>): EntityMetadata | undefined {
         return this.connection.rawConnection
             .getMetadata(translationEntity)
-            .findRelationWithPropertyPath('base')?.inverseEntityMetadata.target as Type<any>;
+            .findRelationWithPropertyPath('base')?.inverseEntityMetadata;
+    }
+
+    private getBaseType(translationEntity: Type<any>): Type<any> {
+        return this.getBaseMetadata(translationEntity)?.target as Type<any>;
     }
 
     private async getStoredSlugs(
@@ -596,21 +601,17 @@ export class SlugValidator {
         if (!strategy?.getUniquenessScope) {
             return 'channel';
         }
-        const entityName =
-            this.connection.rawConnection.getMetadata(translationEntity).findRelationWithPropertyPath('base')
-                ?.inverseEntityMetadata.name ?? translationEntity.name;
+        const entityName = this.getBaseMetadata(translationEntity)?.name ?? translationEntity.name;
         return strategy.getUniquenessScope(ctx, { entityName, entityId, channelIds });
     }
 
     private notDeleted<E extends TranslationEntity>(translationEntity: Type<E>): string {
-        const baseMetadata = this.connection.rawConnection
-            .getMetadata(translationEntity)
-            .findRelationWithPropertyPath('base')?.inverseEntityMetadata;
+        const baseMetadata = this.getBaseMetadata(translationEntity);
         return baseMetadata?.findColumnWithPropertyName('deletedAt') ? 'base.deletedAt IS NULL' : '1 = 1';
     }
 }
 
-function isGlobalOwner(owner: OwnerColumnValues): boolean {
+function isGlobalOwner(owner: Partial<OwnerColumnValues>): boolean {
     return owner.ownerStoreId == null && owner.ownerSellerId == null;
 }
 

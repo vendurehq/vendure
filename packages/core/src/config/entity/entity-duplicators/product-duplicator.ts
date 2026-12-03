@@ -148,7 +148,7 @@ export const productDuplicator = new EntityDuplicator({
             customFields: await channelAssignmentService.getCustomFieldsToCopy(ctx, Product, product),
         };
 
-        const duplicatedProduct = await productService.create(ctx, productInput);
+        const duplicatedProduct = await productService.create(ctx, productInput, { generatedSlugs: true });
 
         if (args.includeVariants) {
             const productVariants = await connection.getRepository(ctx, ProductVariant).find({

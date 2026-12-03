@@ -106,6 +106,23 @@ export function storeCatalogConditionOrThrow(
 }
 
 /**
+ * Like the `member` condition of {@link storeCatalogCondition}, for the Store given as an SQL
+ * expression: a column of a surrounding or joined query, such as `store.id`. Its alias must be
+ * lower case, because Postgres folds an unquoted name.
+ *
+ * @internal
+ */
+export function storeCatalogMemberCondition(
+    qb: SelectQueryBuilder<any>,
+    entityType: Type<any>,
+    alias: string,
+    storeRef: string,
+): string | undefined {
+    const assignment = getStoreCatalogAssignment(entityType);
+    return assignment && buildCondition(qb, assignment, alias, storeRef, 'member', nextSuffix(qb));
+}
+
+/**
  * Limits the query to the entities at `alias` which are in the Channel: for a Product or
  * Collection, the members of the Store with the Channel's id; for any other ChannelAware entity,
  * those assigned to the Channel.

@@ -58,7 +58,7 @@ import { CustomFieldRelationService } from '../helpers/custom-field-relation/cus
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
-import { SlugValidator } from '../helpers/slug-validator/slug-validator';
+import { SlugValidator, ValidateSlugsOptions } from '../helpers/slug-validator/slug-validator';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { moveToIndex } from '../helpers/utils/move-to-index';
@@ -740,7 +740,11 @@ export class CollectionService implements OnModuleInit {
         }));
     }
 
-    async create(ctx: RequestContext, input: CreateCollectionInput): Promise<Translated<Collection>> {
+    async create(
+        ctx: RequestContext,
+        input: CreateCollectionInput,
+        slugOptions?: ValidateSlugsOptions,
+    ): Promise<Translated<Collection>> {
         const parent = await this.getParentCollection(ctx, input.parentId);
         if (input.parentId && !parent) {
             throw new EntityNotFoundError('Collection', input.parentId);
@@ -754,7 +758,7 @@ export class CollectionService implements OnModuleInit {
                       ownerSellerId: parent.ownerSellerId ?? null,
                   }
                 : getDefaultCreateOwner(ctx);
-        await this.slugValidator.validateSlugs(ctx, input, CollectionTranslation, owner);
+        await this.slugValidator.validateSlugs(ctx, input, CollectionTranslation, owner, slugOptions);
         const collection = await this.translatableSaver.create({
             ctx,
             input,

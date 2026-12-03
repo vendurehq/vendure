@@ -30,6 +30,13 @@ describe('Slug and SKU uniqueness per Store', () => {
             }
         }
     `);
+    const productSlug = graphql(`
+        query ScopeProductSlug($id: ID!) {
+            product(id: $id) {
+                slug
+            }
+        }
+    `);
     const updateChannel = graphql(`
         mutation ScopeUpdateChannel($input: UpdateChannelInput!) {
             updateChannel(input: $input) {
@@ -126,7 +133,7 @@ describe('Slug and SKU uniqueness per Store', () => {
     ];
 
     const slugTaken = (slug: string) =>
-        `The slug "${slug}" is already used in the Store "${ALL_TOKEN}". Choose another slug`;
+        `The slug "${slug}" is already used in these Stores: ${ALL_TOKEN}. Choose another slug`;
     const skuTaken = (sku: string) =>
         `The SKU "${sku}" is already used by another ProductVariant with the same owner`;
     const raw = (id: string) => id.replace(/^T_/, '');
@@ -344,6 +351,30 @@ describe('Slug and SKU uniqueness per Store', () => {
             });
             // Suffixed rather than rejected: the child is not global
             expect(child.slug).toBe('global-shelf-2');
+        });
+
+        it('duplicating never rejects the generated slug of the copy', async () => {
+            const global = await newProduct(E2E_DEFAULT_CHANNEL_TOKEN, 'copied-chair');
+            const copySlug = async (token: string) => {
+                adminClient.setChannelToken(token);
+                const { duplicateEntity: result } = await adminClient.query(duplicateEntity, {
+                    input: {
+                        entityName: 'Product',
+                        entityId: global.id,
+                        duplicatorInput: {
+                            code: 'product-duplicator',
+                            arguments: [{ name: 'includeVariants', value: 'false' }],
+                        },
+                    },
+                });
+                const { product } = await adminClient.query(productSlug, {
+                    id: (result as { newEntityId: string }).newEntityId,
+                });
+                return product?.slug;
+            };
+            expect(await copySlug(ALL_TOKEN)).toBe('copied-chair-copy');
+            // The Store's copy holds the slug which the global copy would get
+            expect(await copySlug(E2E_DEFAULT_CHANNEL_TOKEN)).toBe('copied-chair-copy-2');
         });
 
         it('collections follow the same rules', async () => {

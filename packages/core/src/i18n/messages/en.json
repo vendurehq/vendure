@@ -78,7 +78,7 @@
     "no-buyer-price-for-product-variant": "The ProductVariant with the id \"{ productVariantId }\" has no price for this buyer",
     "sku-already-in-use": "The SKU \"{ sku }\" is already used by another ProductVariant with the same owner",
     "slug-conflict-in-channel": "The target channel already uses these slugs: { slugs }. Change the slugs before assigning to this channel",
-    "slug-taken-in-store": "The slug \"{ slug }\" is already used in the Store \"{ store }\". Choose another slug",
+    "slug-taken-in-store": "The slug \"{ slug }\" is already used in these Stores: { stores }. Choose another slug",
     "product-option-group-already-assigned": "The ProductOptionGroup \"{ groupCode }\" is already assigned to the Product \"{ productName }\"",
     "product-variant-option-ids-not-compatible": "ProductVariant optionIds must include one optionId from each of the groups: {groupNames}",
     "product-variant-options-combination-already-exists": "A ProductVariant with the selected options already exists: {variantName}",
