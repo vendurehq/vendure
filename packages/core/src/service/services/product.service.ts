@@ -110,10 +110,11 @@ export class ProductService {
             customPropertyMap.optionGroupId = 'optionGroups.id';
         }
 
+        // TODO(v4-channels P1-1): a Product can be owned globally; filter a global Product by its owner, not by ctx.storeId.
         return this.listQueryBuilder
             .build(Product, options, {
                 relations: effectiveRelations,
-                channelId: ctx.channelId,
+                channelId: ctx.storeId,
                 where: { deletedAt: IsNull() },
                 ctx,
                 customPropertyMap,
@@ -143,7 +144,8 @@ export class ProductService {
             // when serving via the Shop API.
             effectiveRelations.push('facetValues.facet');
         }
-        const product = await this.connection.findOneInChannel(ctx, Product, productId, ctx.channelId, {
+        // TODO(v4-channels P1-1): a Product can be owned globally; filter a global Product by its owner, not by ctx.storeId.
+        const product = await this.connection.findOneInChannel(ctx, Product, productId, ctx.storeId, {
             relations: unique(effectiveRelations),
             where: {
                 deletedAt: IsNull(),
@@ -166,11 +168,12 @@ export class ProductService {
             .setFindOptions({ relations: findOptionsArrayToObject<Product>(this.relations) });
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
         FindOptionsUtils.joinEagerRelations(qb, qb.alias, qb.expressionMap.mainAlias!.metadata);
+        // TODO(v4-channels P1-1): a Product can be owned globally; filter a global Product by its owner, not by ctx.storeId.
         return qb
             .leftJoin('product.channels', 'channel')
             .andWhere('product.deletedAt IS NULL')
             .andWhere('product.id IN (:...ids)', { ids: productIds })
-            .andWhere('channel.id = :channelId', { channelId: ctx.channelId })
+            .andWhere('channel.id = :channelId', { channelId: ctx.storeId })
             .getMany()
             .then(products => {
                 return products.map(product =>
@@ -184,9 +187,10 @@ export class ProductService {
      * Returns all Channels to which the Product is assigned.
      */
     async getProductChannels(ctx: RequestContext, productId: ID): Promise<Channel[]> {
+        // TODO(v4-channels P1-1): a Product can be owned globally; filter a global Product by its owner, not by ctx.storeId.
         const product = await this.connection.getEntityOrThrow(ctx, Product, productId, {
             relations: ['channels'],
-            channelId: ctx.channelId,
+            channelId: ctx.storeId,
         });
         return product.channels;
     }
@@ -239,8 +243,9 @@ export class ProductService {
     }
 
     async update(ctx: RequestContext, input: UpdateProductInput): Promise<Translated<Product>> {
+        // TODO(v4-channels P1-1): a Product can be owned globally; filter a global Product by its owner, not by ctx.storeId.
         const product = await this.connection.getEntityOrThrow(ctx, Product, input.id, {
-            channelId: ctx.channelId,
+            channelId: ctx.storeId,
             relations: ['facetValues', 'facetValues.channels'],
         });
         await this.slugValidator.validateSlugs(ctx, input, ProductTranslation);
@@ -251,8 +256,9 @@ export class ProductService {
             translationType: ProductTranslation,
             beforeSave: async p => {
                 if (input.facetValueIds) {
+                    // TODO(v4-channels P1-1): a FacetValue can be owned globally; filter a global FacetValue by its owner, not by ctx.storeId.
                     const facetValuesInOtherChannels = product.facetValues.filter(fv =>
-                        fv.channels.every(channel => !idsAreEqual(channel.id, ctx.channelId)),
+                        fv.channels.every(channel => !idsAreEqual(channel.id, ctx.storeId)),
                     );
                     p.facetValues = [
                         ...facetValuesInOtherChannels,
@@ -271,10 +277,11 @@ export class ProductService {
     }
 
     async softDelete(ctx: RequestContext, productId: ID): Promise<DeletionResponse> {
+        // TODO(v4-channels P1-1): a Product can be owned globally; filter a global Product by its owner, not by ctx.storeId.
         const product = await this.connection.getEntityOrThrow(ctx, Product, productId, {
             relationLoadStrategy: 'query',
             loadEagerRelations: false,
-            channelId: ctx.channelId,
+            channelId: ctx.storeId,
             relations: ['variants', 'optionGroups'],
         });
         product.deletedAt = new Date();
@@ -320,11 +327,12 @@ export class ProductService {
             throw new ForbiddenError();
         }
         // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
+        // TODO(v4-channels P1-1): a Product can be owned globally; filter a global Product by its owner, not by ctx.storeId.
         const productsWithVariants = await this.connection.findByIdsInChannel(
             ctx,
             Product,
             input.productIds,
-            ctx.channelId,
+            ctx.storeId,
             {
                 relations: { variants: true, assets: true, optionGroups: { options: true } },
                 relationLoadStrategy: 'query',
@@ -386,6 +394,7 @@ export class ProductService {
             .getRepository(ctx, Product)
             .find({ where: { id: In(productIds) } });
         for (const product of products) {
+            // TODO(v4-channels P1-2): ProductChannelEvent is replaced by ProductStoreEvent(ctx, product, store, listed: { before, after }).
             await this.eventBus.publish(new ProductChannelEvent(ctx, product, input.channelId, 'assigned'));
         }
         return this.findByIds(
@@ -406,11 +415,12 @@ export class ProductService {
             throw new ForbiddenError();
         }
         // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
+        // TODO(v4-channels P1-1): a Product can be owned globally; filter a global Product by its owner, not by ctx.storeId.
         const productsWithVariants = await this.connection.findByIdsInChannel(
             ctx,
             Product,
             input.productIds,
-            ctx.channelId,
+            ctx.storeId,
             {
                 relations: { variants: true, optionGroups: { options: true } },
                 relationLoadStrategy: 'query',
@@ -466,6 +476,7 @@ export class ProductService {
             .getRepository(ctx, Product)
             .find({ where: { id: In(productIds) } });
         for (const product of products) {
+            // TODO(v4-channels P1-2): ProductChannelEvent is replaced by ProductStoreEvent(ctx, product, store, listed: { before, after }).
             await this.eventBus.publish(new ProductChannelEvent(ctx, product, input.channelId, 'removed'));
         }
         return this.findByIds(
@@ -480,11 +491,12 @@ export class ProductService {
         optionGroupId: ID,
     ): Promise<Translated<Product>> {
         const product = await this.getProductWithOptionGroups(ctx, productId);
+        // TODO(v4-channels P1-1): an option group can be owned globally; filter a global option group by its owner, not by ctx.storeId.
         const optionGroup = await this.connection.findOneInChannel(
             ctx,
             ProductOptionGroup,
             optionGroupId,
-            ctx.channelId,
+            ctx.storeId,
             {},
         );
         if (!optionGroup) {
@@ -546,10 +558,11 @@ export class ProductService {
     }
 
     private async getProductWithOptionGroups(ctx: RequestContext, productId: ID): Promise<Product> {
+        // TODO(v4-channels P1-1): a Product can be owned globally; filter a global Product by its owner, not by ctx.storeId.
         return this.connection.getEntityOrThrow(ctx, Product, productId, {
             relationLoadStrategy: 'query',
             loadEagerRelations: false,
-            channelId: ctx.channelId,
+            channelId: ctx.storeId,
             where: { deletedAt: IsNull() },
             relations: ['optionGroups', 'variants', 'variants.options'],
         });

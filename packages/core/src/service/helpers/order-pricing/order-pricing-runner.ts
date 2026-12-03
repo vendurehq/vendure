@@ -128,7 +128,8 @@ export class OrderPricingRunner {
     /**
      * @description
      * Prices the Order and writes the result to it and its parts: the inputs the steps changed
-     * (line prices, tax target, currency, chosen shipping) and the snapshot. The caller saves them.
+     * (line prices, line custom fields, tax target, currency, chosen shipping) and the snapshot.
+     * The caller saves them.
      */
     async priceAndStore(
         ctx: RequestContext,
@@ -317,8 +318,10 @@ function structuredClonePriceResult(result: OrderPriceResult): OrderPriceResult 
 }
 
 /**
- * A copy of a run result that shares nothing mutable with it: the priced parts are cloned, the
- * working copy is copied again, and only the Promotion entities are shared.
+ * A copy of a run result: the priced parts are cloned, apart from the shared Promotion entities,
+ * and the working copy is copied again. Like the first working copy, that copy has its own parts
+ * and custom fields, and shares the entities of relations, such as the variants and the entities
+ * of relation custom fields.
  */
 function copyRunResult({ result, snapshot, workingCopy }: OrderPricingRunResult): OrderPricingRunResult {
     const { promotions: resultPromotions, ...resultParts } = result;
@@ -420,7 +423,9 @@ export function orderPricingFingerprint(
         taxCountryCode: order.taxCountryCode ?? null,
         orderCurrencyCode: order.currencyCode ?? null,
         orderCustomFields: order.customFields,
+        // TODO(v4-channels P3-2): the pricing cache key keeps the Channel id; key on the order's Store and Market once orders record them.
         channelId: String(ctx.channelId),
+        // TODO(v4-channels P3-2): the pricing cache key reads the Channel's pricesIncludeTax; key on the order's Market once orders record it.
         pricesIncludeTax: ctx.channel?.pricesIncludeTax ?? null,
         currencyCode: ctx.currencyCode,
         reason: run.reason,

@@ -138,6 +138,7 @@ export class StoreReadinessService {
         for (const channel of await this.findChannelsToCheck(ctx, options.channelIds)) {
             const input: ChannelReadinessInput = {
                 ctx: await this.createChannelContext(ctx, channel),
+                // TODO(v4-channels P3-8): the readiness check is run per Channel and remembers the caller's Channel; run it per Store with the caller's ctx.storeId.
                 callerChannelId: ctx.channelId,
                 newContext: () => this.createChannelContext(ctx, channel),
                 channel,

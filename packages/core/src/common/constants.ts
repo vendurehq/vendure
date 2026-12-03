@@ -109,10 +109,10 @@ export const CacheKey = {
     // Keyed by Order too: the Zone can depend on the Order, and a price with no Order must not
     // share the Zone of an Order priced in the same request.
     ActiveTaxZone: (channelId: ID, orderId?: ID) => `ActiveTaxZone:${channelId}:${orderId ?? ''}`,
-    ActiveTaxZone_PPA: (channelId: ID, orderId?: ID) => `ActiveTaxZone_PPA:${channelId}:${orderId ?? ''}`,
+    ActiveTaxZone_PPA: (marketId: ID, orderId?: ID) => `ActiveTaxZone_PPA:${marketId}:${orderId ?? ''}`,
     CollectionVariantCounts: 'CollectionService.getProductVariantCounts',
     CollectionVariantCountLoader: 'CollectionEntityResolver.productVariantCountLoader',
     CollectionBreadcrumbs: 'CollectionService.getBreadcrumbsForMany',
-    ExhaustedPromotions: (channelId: ID, customerId: ID | undefined) =>
-        `ExhaustedPromotions:${channelId}:${customerId ?? 'guest'}`,
+    ExhaustedPromotions: (storeId: ID, customerId: ID | undefined) =>
+        `ExhaustedPromotions:${storeId}:${customerId ?? 'guest'}`,
 };

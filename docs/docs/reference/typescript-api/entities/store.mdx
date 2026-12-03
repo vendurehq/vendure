@@ -1,0 +1,106 @@
+---
+title: "Store"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/entity/store/store.entity.ts" sourceLine="40" packageName="@vendure/core" since="4.0.0" />
+
+A Store is a brand's or tenant's order book, team and merchandising. It sells into one or more
+[Market](/reference/typescript-api/entities/market#market)s, through one or more [SalesChannel](/reference/typescript-api/entities/sales-channel#saleschannel)s, and its customers come from one
+[CustomerPool](/reference/typescript-api/entities/customer-pool#customerpool).
+
+Part of the v4 Channel redesign. While [Channel](/reference/typescript-api/entities/channel#channel) still exists, the [ChannelService](/reference/typescript-api/services/channel-service#channelservice)keeps one Store per Channel, with the Channel's primary key, so that a Store's id is its
+Channel's id. Nothing reads the Store yet.
+
+```ts title="Signature"
+class Store extends VendureEntity implements HasCustomFields {
+    constructor(input?: DeepPartial<Store>)
+    @Column({ unique: true })
+    code: string;
+    @Index()
+    @ManyToOne(type => CustomerPool, pool => pool.stores, { nullable: false })
+    pool: CustomerPool;
+    @EntityId()
+    poolId: ID;
+    @Column('varchar')
+    defaultLanguageCode: LanguageCode;
+    @Column('varchar', { default: StoreGlobalCatalog.ALL })
+    globalCatalog: StoreGlobalCatalog;
+    @Column({ default: true })
+    trackInventory: boolean;
+    @Column({ default: 0 })
+    outOfStockThreshold: number;
+    @Column(type => CustomStoreFields)
+    customFields: CustomStoreFields;
+    @OneToMany(type => Market, market => market.store)
+    markets: Market[];
+    @OneToMany(type => SalesChannel, salesChannel => salesChannel.store)
+    salesChannels: SalesChannel[];
+}
+```
+* Extends: [`VendureEntity`](/reference/typescript-api/entities/vendure-entity#vendureentity)
+
+
+* Implements: HasCustomFields
+
+
+
+<div className="members-wrapper">
+
+### code
+
+<MemberInfo kind="property" type={`string`}   />
+
+A unique code which identifies the Store.
+### pool
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/customer-pool#customerpool'>CustomerPool</a>`}   />
+
+
+### poolId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### defaultLanguageCode
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/language-code#languagecode'>LanguageCode</a>`}   />
+
+The language of the Store's admin contexts, which have no [Market](/reference/typescript-api/entities/market#market), and the fallback
+language of its translations.
+### globalCatalog
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/store-global-catalog#storeglobalcatalog'>StoreGlobalCatalog</a>`}   />
+
+Which globally owned products and collections the Store sells. See [StoreGlobalCatalog](/reference/typescript-api/entities/store-global-catalog#storeglobalcatalog).
+
+Reserved: not read yet. Phase 1 uses it.
+### trackInventory
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+Whether inventory is tracked for the Store's ProductVariants and StockLevels whose
+`trackInventory` is `INHERIT`.
+### outOfStockThreshold
+
+<MemberInfo kind="property" type={`number`}   />
+
+The stock level below which a ProductVariant with `useGlobalOutOfStockThreshold` may not be
+sold in the Store. A negative value allows backorders.
+### customFields
+
+<MemberInfo kind="property" type={`CustomStoreFields`}   />
+
+
+### markets
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/market#market'>Market</a>[]`}   />
+
+
+### salesChannels
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>[]`}   />
+
+
+
+
+</div>

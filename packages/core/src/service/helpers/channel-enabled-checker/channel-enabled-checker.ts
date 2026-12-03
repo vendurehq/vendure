@@ -149,6 +149,7 @@ export class ChannelEnabledChecker {
             target,
             rowAlias,
             `${rowAlias}.${entityIdProperty} = ${alias}.id AND ${rowAlias}.channelId = :${channelIdParam}`,
+            // TODO(v4-channels P1-3): the enabled row of ProductVariantChannel becomes a Listing status per Store; join the Listing of ctx.storeId.
             { [channelIdParam]: ctx.channelId },
         ).andWhere(`(${alias}.enabled = :${enabledParam} AND ${rowAlias}.enabled = :${enabledParam})`, {
             [enabledParam]: true,
@@ -166,6 +167,7 @@ export class ChannelEnabledChecker {
         entityType: ChannelEnabledEntityType,
         entityIds: ID | ID[],
         input: { enabledInChannel?: boolean | null },
+        // TODO(v4-channels P1-3): enabledInChannel becomes the PAUSED status of the Listing in ctx.storeId.
         channelId: ID = ctx.channelId,
     ): Promise<void> {
         if (input.enabledInChannel == null) {

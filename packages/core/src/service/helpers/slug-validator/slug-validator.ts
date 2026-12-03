@@ -226,6 +226,7 @@ export class SlugValidator {
         slug: string,
     ): Promise<ID | undefined> {
         const repo = this.connection.getRepository(ctx, translationEntity);
+        // TODO(v4-channels P1-5): resolveSlug is generic over entity types and runs in global contexts, where ctx.storeId throws.
         const rows: Array<{ id: ID; languageCode: LanguageCode; createdAt: Date | string }> = await repo
             .createQueryBuilder('translation')
             .innerJoin('translation.base', 'base')
@@ -244,6 +245,7 @@ export class SlugValidator {
             if (code === ctx.languageCode) {
                 return 2;
             }
+            // TODO(v4-channels P5-6): slug lookups also run in a global context (no Store); global: config default, else ctx.store.defaultLanguageCode.
             return code === ctx.channel.defaultLanguageCode ? 1 : 0;
         };
         const best = new Map<string, { id: ID; rank: number; createdAt: number }>();
@@ -304,10 +306,12 @@ export class SlugValidator {
                 .getRawMany();
             channelIds = rows.map(r => r.id);
             if (!channelIds.length) {
+                // TODO(v4-channels P1-5): slugs become unique per Store; the uniqueness scope is ctx.storeId, or global data in a global context.
                 channelIds = [ctx.channelId];
             }
         } else {
             // A new entity is assigned to the active channel and the default channel.
+            // TODO(v4-channels P1-5): slugs become unique per Store; the uniqueness scope is ctx.storeId, or global data in a global context.
             channelIds = [ctx.channelId];
         }
         const uniqueness = await this.getUniquenessScope(ctx, translationEntity, baseId, channelIds);

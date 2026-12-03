@@ -1,0 +1,37 @@
+---
+title: "OwnerColumns"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/entity/owner/owner-columns.decorator.ts" sourceLine="44" packageName="@vendure/core" since="4.0.0" />
+
+Adds the owner columns of an [Owned](/reference/typescript-api/entities/interfaces#owned) entity: the nullable `ownerStoreId` and
+`ownerSellerId`, the `ownerStore` and `ownerSeller` relations, an index on each, and a check constraint so that
+at most one of them is set. Both null means the entity is owned globally.
+
+The entity declares the properties of the [Owned](/reference/typescript-api/entities/interfaces#owned) interface without decorators:
+
+```ts
+@OwnerColumns()
+@Entity()
+export class Brand extends VendureEntity implements Owned {
+    ownerStoreId: ID | null;
+    ownerStore?: Store | null;
+    ownerSellerId: ID | null;
+    ownerSeller?: Seller | null;
+
+    @Column() name: string;
+}
+```
+
+The owner relations are not deleted with their owner: deleting a Store or Seller which still owns
+entities fails. They are deliberately not set to null either, because that would turn the
+owner's entities into global ones.
+
+TypeORM does not create check constraints on MySQL and MariaDB, so Vendure adds the owner
+check there itself, both on schema synchronization and in generated migrations. MySQL enforces
+check constraints from 8.0.16 and MariaDB from 10.2.1. On older versions Vendure adds no check
+and logs a warning, so the database does not stop an entity from having both owners.
+
+```ts title="Signature"
+function OwnerColumns(): void
+```

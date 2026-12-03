@@ -380,6 +380,7 @@ export class AdministratorService {
                 ctx,
                 administrator.user.id,
                 input.roleIds,
+                // TODO(v4-channels P4-1): the role assignment scope is the request Channel; it becomes global, a Store or a Seller.
                 ctx.channelId,
             );
             updatedAdministrator = await assertFound(this.findOne(ctx, administrator.id));
@@ -480,6 +481,7 @@ export class AdministratorService {
             throw new EntityNotFoundError('Administrator', administratorId);
         }
         await this.roleAssignmentService.assign(ctx, administrator.user.id, [
+            // TODO(v4-channels P4-1): the role assignment scope is the request Channel; it becomes global, a Store or a Seller.
             { roleId, channelId: ctx.channelId },
         ]);
         return assertFound(this.findOne(ctx, administratorId));
