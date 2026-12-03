@@ -1,7 +1,8 @@
 import { ID, Type } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api';
-import { VendureEntity } from '../../entity';
+import { ChannelAware } from '../../common/types/common-types';
+import { ProductVariant, VendureEntity } from '../../entity';
 import { VendureEvent } from '../vendure-event';
 
 /**
@@ -18,7 +19,9 @@ import { VendureEvent } from '../vendure-event';
  * @docsPage Event Types
  * @since 1.4
  */
-export class ChangeChannelEvent<T extends VendureEntity> extends VendureEvent {
+export class ChangeChannelEvent<
+    T extends (ChannelAware | ProductVariant) & VendureEntity,
+> extends VendureEvent {
     constructor(
         public ctx: RequestContext,
         public entity: T,

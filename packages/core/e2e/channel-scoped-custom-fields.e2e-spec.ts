@@ -266,8 +266,9 @@ describe('Channel-scoped custom fields (#490)', () => {
                         nullable: true,
                     },
                 ],
-                // A list relation on the Listing, the assignment entity with its own primary key:
-                // listing_custom_fields_channel_gallery_asset
+                // ProductVariant's channel-scoped values are stored on its Listing, which has its own
+                // primary key, so the list relation's join table is keyed by the Listing's id
+                // (listing_custom_fields_channel_gallery_asset), not by the variant and the Store.
                 ProductVariant: [
                     { name: 'channelBarcode', type: 'string', scope: 'channel', nullable: true },
                     {

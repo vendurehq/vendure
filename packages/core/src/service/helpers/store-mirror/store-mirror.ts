@@ -6,7 +6,6 @@ import { Logger } from '../../../config/logger/vendure-logger';
 import { findTablesOwnedBy, findTablesWithStoreRecords } from '../../../connection/owner-metadata';
 import { Channel } from '../../../entity/channel/channel.entity';
 import { CustomerPool } from '../../../entity/customer-pool/customer-pool.entity';
-import { Listing } from '../../../entity/listing/listing.entity';
 import { Market } from '../../../entity/market/market.entity';
 import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
 import { mirroredColumns, MirrorEntityName, mirrorValues } from '../../../entity/store/store-mirror-columns';
@@ -384,8 +383,6 @@ function takenBy(channelIdByValue: Map<string, ID>, value: string): ID {
  * @internal
  */
 export async function deleteStoreMirror(manager: EntityManager, channelId: ID): Promise<void> {
-    // The Store's Listings go with it. Their foreign key to the Store does not cascade.
-    await manager.getRepository(Listing).delete({ storeId: channelId });
     await manager.getRepository(SalesChannel).delete({ storeId: channelId });
     await manager.getRepository(Market).delete({ storeId: channelId });
     await manager.getRepository(Store).delete(channelId);

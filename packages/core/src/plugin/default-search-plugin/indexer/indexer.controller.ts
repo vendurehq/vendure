@@ -14,7 +14,7 @@ import {
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
 import { AsyncQueue } from '../../../common/async-queue';
 import { Translatable, Translation } from '../../../common/types/locale-types';
-import { asyncObservable, idsAreEqual } from '../../../common/utils';
+import { asyncObservable } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { Logger } from '../../../config/logger/vendure-logger';
 import { findOptionsArrayToObject } from '../../../connection/find-options-array-to-object';
@@ -29,6 +29,7 @@ import { Product } from '../../../entity/product/product.entity';
 import { Job } from '../../../job-queue/job';
 import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
 import { isEnabledInChannel } from '../../../service/helpers/channel-enabled-checker/channel-enabled-checker';
+import { isPricedInChannel } from '../../../service/helpers/channel-enabled-checker/variant-price-rule';
 import { EntityHydrator } from '../../../service/helpers/entity-hydrator/entity-hydrator.service';
 import { ProductPriceApplicator } from '../../../service/helpers/product-price-applicator/product-price-applicator';
 import { RequestContextService } from '../../../service/helpers/request-context/request-context.service';
@@ -630,9 +631,7 @@ export class IndexerController {
                                     variant.enabled,
                                     !!listedVariants.get(String(channel.id))?.has(String(variant.id)),
                                 ) &&
-                                // An ALL Store lists a global variant before it has priced it
-                                // TODO(v4-channels P2-4): the price row of the Channel; the variant needs a price-list entry for the Store's Markets instead.
-                                variant.productVariantPrices.some(p => idsAreEqual(p.channelId, channel.id)),
+                                isPricedInChannel(variant.productVariantPrices, channel.id),
                             slug: productTranslation?.slug ?? '',
                             productId: product.id,
                             productName: this.constrainIndexedText(productTranslation?.name ?? ''),

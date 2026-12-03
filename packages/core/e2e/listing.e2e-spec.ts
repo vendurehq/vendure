@@ -1,9 +1,11 @@
 import {
     CurrencyCode,
+    GlobalFlag,
     LanguageCode,
     StoreGlobalCatalog as StoreGlobalCatalogInput,
 } from '@vendure/common/lib/generated-types';
 import {
+    Channel,
     DefaultJobQueuePlugin,
     DefaultSearchPlugin,
     EventBus,
@@ -11,6 +13,7 @@ import {
     ListingEvent,
     ListingStatus,
     mergeConfig,
+    ProductVariantPrice,
     TransactionalConnection,
 } from '@vendure/core';
 import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
@@ -29,6 +32,7 @@ import {
     createProductVariantsDocument,
     deleteChannelDocument,
     removeProductVariantFromChannelDocument,
+    updateChannelDocument,
     updateProductVariantsDocument,
 } from './graphql/shared-definitions';
 import { addItemToOrderDocument, searchProductsShopDocument } from './graphql/shop-definitions';
@@ -198,6 +202,10 @@ describe('Listing', () => {
             await setEnabledInChannel('T_5', false);
 
             expect((await listing('T_5', selectedChannelId))?.status).toBe(ListingStatus.PAUSED);
+            expect((await eventsFor('T_5', 2))[1].status).toEqual({
+                before: ListingStatus.APPROVED,
+                after: ListingStatus.PAUSED,
+            });
             expect((await adminVariant('T_5'))?.enabledInChannel).toBe(false);
             const { productVariants } = await adminClient.query(adminVariantsDocument, {
                 options: { filter: { enabledInChannel: { eq: false } } },
@@ -214,6 +222,10 @@ describe('Listing', () => {
             await setEnabledInChannel('T_5', true);
 
             expect((await listing('T_5', selectedChannelId))?.status).toBe(ListingStatus.APPROVED);
+            expect((await eventsFor('T_5', 3))[2].status).toEqual({
+                before: ListingStatus.PAUSED,
+                after: ListingStatus.APPROVED,
+            });
             expect((await adminVariant('T_5'))?.enabledInChannel).toBe(true);
             expect(await shopVariantIds('T_2')).toEqual(['T_5']);
             await awaitRunningJobs(adminClient, 30_000);
@@ -230,7 +242,7 @@ describe('Listing', () => {
             });
 
             expect(await listing('T_5', selectedChannelId)).toBeNull();
-            expect((await eventsFor('T_5', 2))[1].status).toEqual({
+            expect((await eventsFor('T_5', 4))[3].status).toEqual({
                 before: ListingStatus.APPROVED,
                 after: null,
             });
@@ -262,15 +274,56 @@ describe('Listing', () => {
             expect(await shopVariantIds('T_1')).toEqual(['T_1']);
         });
 
+        // The lowest stockOnHand is the lowest out-of-stock threshold of the Channels that track
+        // the variant, which include those of the Stores listing it without a Listing row.
+        it('limits stockOnHand by the threshold of a Store that lists the variant without a Listing', async () => {
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            const channels = server.app.get(TransactionalConnection).rawConnection.getRepository(Channel);
+            const defaultChannel = await channels.findOneByOrFail({ id: 1 });
+            const updateChannel = (id: string, trackInventory: boolean, outOfStockThreshold: number) =>
+                adminClient.query(updateChannelDocument, {
+                    input: { id, trackInventory, outOfStockThreshold },
+                });
+            const updateVariant = (input: Record<string, unknown>) =>
+                adminClient.query(updateProductVariantsDocument, { input: [{ id: 'T_1', ...input }] });
+            // Tracked only in the ALL Store, whose threshold applies
+            await updateVariant({ useGlobalOutOfStockThreshold: true, trackInventory: GlobalFlag.INHERIT });
+            await updateChannel('T_1', false, 0);
+            await updateChannel(allChannelId, true, -3);
+            try {
+                await expect(updateVariant({ stockOnHand: -2 })).resolves.toBeDefined();
+                await expect(updateVariant({ stockOnHand: -4 })).rejects.toThrow(
+                    'stockOnHand cannot be a negative value',
+                );
+            } finally {
+                await updateVariant({ stockOnHand: 100 });
+                await updateChannel(allChannelId, false, 0);
+                await updateChannel(
+                    'T_1',
+                    defaultChannel.trackInventory,
+                    defaultChannel.outOfStockThreshold ?? 0,
+                );
+            }
+        });
+
         it('pausing writes a PAUSED Listing, and unpausing sets it APPROVED', async () => {
             asChannel('listing-all');
             await setEnabledInChannel('T_1', false);
             expect((await listing('T_1', allChannelId))?.status).toBe(ListingStatus.PAUSED);
+            // Listed without a row before, so as if APPROVED
+            expect((await eventsFor('T_1', 1))[0].status).toEqual({
+                before: ListingStatus.APPROVED,
+                after: ListingStatus.PAUSED,
+            });
             expect((await adminVariant('T_1'))?.enabledInChannel).toBe(false);
             expect(await shopVariantIds('T_1')).toEqual([]);
 
             await setEnabledInChannel('T_1', true);
             expect((await listing('T_1', allChannelId))?.status).toBe(ListingStatus.APPROVED);
+            expect((await eventsFor('T_1', 2))[1].status).toEqual({
+                before: ListingStatus.PAUSED,
+                after: ListingStatus.APPROVED,
+            });
             expect(await shopVariantIds('T_1')).toEqual(['T_1']);
         });
 
@@ -280,14 +333,20 @@ describe('Listing', () => {
                 input: { channelId: allChannelId, productVariantIds: ['T_1'] },
             });
             expect((await listing('T_1', allChannelId))?.status).toBe(ListingStatus.PAUSED);
-            const [removed] = await eventsFor('T_1', 1);
+            // The Store still lists the variant as a paused member, so its price there is kept
+            const prices = await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(ProductVariantPrice)
+                .findBy({ variantId: 1, channelId: numericId(allChannelId) });
+            expect(prices.map(p => p.price)).toEqual([1000]);
+            const [, , removed] = await eventsFor('T_1', 3);
             expect(removed.status).toEqual({ before: ListingStatus.APPROVED, after: ListingStatus.PAUSED });
 
             await adminClient.query(assignProductVariantToChannelDocument, {
                 input: { channelId: allChannelId, productVariantIds: ['T_1'], priceFactor: 1 },
             });
             expect((await listing('T_1', allChannelId))?.status).toBe(ListingStatus.APPROVED);
-            const [, assigned] = await eventsFor('T_1', 2);
+            const [, , , assigned] = await eventsFor('T_1', 4);
             expect(assigned.status).toEqual({ before: ListingStatus.PAUSED, after: ListingStatus.APPROVED });
             asChannel('listing-all');
             expect(await shopVariantIds('T_1')).toEqual(['T_1']);
@@ -315,6 +374,19 @@ describe('Listing', () => {
             ],
         });
         const variantId = (createProductVariants[0] as { id: string }).id;
+        // Created with a Listing in the active Store and in the default one
+        expect((await eventsFor(variantId, 2)).map(e => e.store).sort()).toEqual(
+            [String(numericId(selectedChannelId)), '1'].sort(),
+        );
+        expect(
+            events
+                .filter(e => String(e.productVariant.id) === String(numericId(variantId)))
+                .map(e => e.variantCreated),
+        ).toEqual([true, true]);
+        expect((await eventsFor(variantId, 2)).map(e => e.status)).toEqual([
+            { before: null, after: ListingStatus.APPROVED },
+            { before: null, after: ListingStatus.APPROVED },
+        ]);
         await listings().delete({
             productVariantId: numericId(variantId),
             storeId: numericId(selectedChannelId),
@@ -328,9 +400,14 @@ describe('Listing', () => {
     it('allows only one shop Listing per variant and Store', async () => {
         const existing = await listings().findOneByOrFail({ productVariantId: 2, storeId: 1 });
         expect(existing.sellerId).toBeNull();
-        await expect(
-            listings().insert({ productVariantId: 2, storeId: 1, sellerId: null }),
-        ).rejects.toThrow();
+        await expect(listings().insert({ productVariantId: 2, storeId: 1, sellerId: null })).rejects.toThrow(
+            /unique|duplicate/i,
+        );
+        // The same variant in another Store is a Listing of its own
+        const otherStore = { productVariantId: 2, storeId: numericId(selectedChannelId) };
+        expect(await listings().findOneBy(otherStore)).toBeNull();
+        await listings().insert({ ...otherStore, sellerId: null });
+        await listings().delete(otherStore);
     });
 
     it('deleting a Channel deletes the Listings of its Store', async () => {

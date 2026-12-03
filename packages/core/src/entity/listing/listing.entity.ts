@@ -2,12 +2,12 @@ import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { Column, Entity, Index, ManyToOne } from 'typeorm';
 
 import { VendureEntity } from '../base/base.entity';
-import { registerAssignmentEntity } from '../channel-assignment/channel-assignment-registry';
+import { StoreAssignmentEntity } from '../channel-assignment/channel-assignment';
 import { CustomProductVariantFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';
 import { ScopeKeyColumn } from '../owner/scope-key-column.decorator';
-import { Product } from '../product/product.entity';
 import { ProductVariant } from '../product-variant/product-variant.entity';
+import { Product } from '../product/product.entity';
 import { Seller } from '../seller/seller.entity';
 import { Store } from '../store/store.entity';
 
@@ -50,6 +50,19 @@ export enum ListingStatus {
  * @since 4.0.0
  */
 @Entity()
+@StoreAssignmentEntity({
+    entity: () => ProductVariant,
+    entityProperty: 'productVariant',
+    tableName: 'listing',
+    storage: 'entity',
+    rowFilter: { sellerId: null },
+    listedWhen: {
+        property: 'status',
+        listed: ListingStatus.APPROVED,
+        offSale: ListingStatus.PAUSED,
+    },
+    ownerVia: { entity: () => Product, idProperty: 'productId' },
+})
 @Index(['productVariantId', 'storeId', 'sellerScopeKey'], { unique: true })
 @Index(['storeId', 'productVariantId'])
 export class Listing extends VendureEntity {
@@ -63,8 +76,7 @@ export class Listing extends VendureEntity {
     @EntityId()
     productVariantId: ID;
 
-    // Store rows are only deleted with their Channel, which deletes the Store's Listings first.
-    @ManyToOne(type => Store, { onDelete: 'NO ACTION' })
+    @ManyToOne(type => Store, { onDelete: 'CASCADE' })
     store: Store;
 
     @EntityId()
@@ -107,17 +119,3 @@ export class Listing extends VendureEntity {
      */
     customFields: Partial<CustomProductVariantFields>;
 }
-
-registerAssignmentEntity(Listing, {
-    entity: () => ProductVariant,
-    entityProperty: 'productVariant',
-    tableName: 'listing',
-    scope: 'store',
-    rowFilter: { sellerId: null },
-    listedWhen: {
-        property: 'status',
-        listed: ListingStatus.APPROVED,
-        offSale: ListingStatus.PAUSED,
-    },
-    ownerVia: { entity: () => Product, idProperty: 'productId' },
-});

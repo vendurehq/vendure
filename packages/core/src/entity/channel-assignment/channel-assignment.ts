@@ -1,6 +1,7 @@
 import { DeepPartial, ID, Type } from '@vendure/common/lib/shared-types';
 import { Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 
+import { VendureEntity } from '../base/base.entity';
 import { Channel } from '../channel/channel.entity';
 import { EntityId } from '../entity-id.decorator';
 import { Store } from '../store/store.entity';
@@ -9,6 +10,7 @@ import {
     AssignmentScope,
     ChannelAssignmentEntityOptions,
     getChannelAssignmentEntities,
+    RegisteredAssignmentEntityOptions,
 } from './channel-assignment-registry';
 
 /**
@@ -146,12 +148,23 @@ export function ChannelAssignmentEntity(options: ChannelAssignmentEntityOptions)
  * }
  * ```
  *
+ * With `storage: 'entity'`, the assignment entity is a table of its own, which declares its own
+ * `@Entity()`, key columns and relations, and has its own primary key, such as {@link Listing}. The
+ * decorator then only registers it, and the assigned entity has no `channels` relation.
+ *
  * @docsCategory entities
  * @since 4.0.0
  */
-export function StoreAssignmentEntity(options: Omit<ChannelAssignmentEntityOptions, 'channelOnUpdate'>) {
-    return (target: Type<StoreAssignment>) => {
-        declareAssignmentEntity(target, options, 'store', () => Store);
+export function StoreAssignmentEntity(
+    options: Omit<RegisteredAssignmentEntityOptions, 'channelOnUpdate' | 'scope'>,
+) {
+    return (target: Type<StoreAssignment> | Type<VendureEntity>) => {
+        if (options.storage === 'entity') {
+            // The entity declares its own table, key columns and relations, as Listing does
+            getChannelAssignmentEntities().set(target, { ...options, scope: 'store' });
+            return;
+        }
+        declareAssignmentEntity(target as Type<StoreAssignment>, options, 'store', () => Store);
     };
 }
 

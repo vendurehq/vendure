@@ -23,11 +23,16 @@ export interface ListingStatusChange {
 
 /**
  * @description
- * This event is fired when a {@link ProductVariant} is assigned to a {@link Store}, or removed from
- * it, which writes its {@link Listing} there. `seller` is the Seller of the Listing, or `null` for the
- * shop's own. `status` gives the Listing's status before and after the change (see
+ * This event is fired when the {@link Listing} of a {@link ProductVariant} in a {@link Store} is
+ * written: when the variant is created, assigned to the Store or removed from it, or when its
+ * `enabledInChannel` changes. `seller` is the Seller of the Listing, or `null` for the shop's own.
+ * `status` gives the Listing's status before and after the change (see
  * {@link ListingStatusChange}). It is fired for every variant in the request, also when nothing
  * changes.
+ *
+ * `variantCreated` is `true` when the Listing is written as the variant is created. The
+ * {@link ProductVariantEvent} of type `created` covers such a variant in all its Stores, so a
+ * subscriber which reacts to both can skip these.
  *
  * It replaces the `ProductVariantChannelEvent`.
  *
@@ -42,6 +47,7 @@ export class ListingEvent extends VendureEvent {
         public store: Store,
         public seller: Seller | null,
         public status: ListingStatusChange,
+        public variantCreated = false,
     ) {
         super();
     }

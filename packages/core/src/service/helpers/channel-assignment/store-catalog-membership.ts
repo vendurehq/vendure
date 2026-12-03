@@ -55,8 +55,8 @@ interface StoreCatalogAssignment {
 const assignmentCache = new Map<Type<any>, StoreCatalogAssignment | null>();
 
 /**
- * Returns the Store assignment entity of an owned catalog entity such as Product or Collection, or
- * undefined for any other entity, whose rows alone decide where it is.
+ * Returns the Store assignment entity of a catalog entity such as Product, Collection or
+ * ProductVariant (its {@link Listing}), or undefined for any other entity, whose rows alone decide where it is.
  */
 export function getStoreCatalogAssignment(entityType: Type<any>): StoreCatalogAssignment | undefined {
     if (!assignmentCache.has(entityType)) {

@@ -104,20 +104,6 @@ export function getChannelAssignmentEntities(): Map<Type<any>, RegisteredAssignm
 }
 
 /**
- * Registers an assignment entity which is stored as a table of its own (`storage: 'entity'`), such as
- * {@link Listing}. Entities stored in a junction table are declared with `@ChannelAssignmentEntity()`
- * or `@StoreAssignmentEntity()` instead.
- *
- * @internal
- */
-export function registerAssignmentEntity(
-    target: Type<any>,
-    options: Omit<RegisteredAssignmentEntityOptions, 'storage' | 'channelOnUpdate'>,
-) {
-    registry.set(target, { ...options, storage: 'entity' });
-}
-
-/**
  * The property, and column, which holds the id of the Channel or Store of an assignment row:
  * `channelId` or `storeId`.
  */

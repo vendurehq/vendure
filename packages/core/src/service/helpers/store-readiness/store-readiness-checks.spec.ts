@@ -72,7 +72,6 @@ function input(overrides: Partial<ChannelReadinessInput> = {}): ChannelReadiness
     };
 }
 
-/** A TypeORM query builder stand-in: every chained call returns it, and the terminal calls resolve. */
 /** The members of a query builder which the Store membership condition of the variant queries reads */
 const storeConditionProps: Record<string, unknown> = {
     parentQueryBuilder: undefined,
@@ -80,6 +79,7 @@ const storeConditionProps: Record<string, unknown> = {
     getQuery: () => '(subquery)',
 };
 
+/** A TypeORM query builder stand-in: every chained call returns it, and the terminal calls resolve. */
 function queryBuilder(results: { getOne?: unknown; getCount?: number; getRawMany?: unknown[] }) {
     const builder: any = new Proxy(
         {},

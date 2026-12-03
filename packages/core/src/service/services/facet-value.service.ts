@@ -28,7 +28,7 @@ import { FacetValue } from '../../entity/facet-value/facet-value.entity';
 import { Facet } from '../../entity/facet/facet.entity';
 import { EventBus } from '../../event-bus';
 import { FacetValueEvent } from '../../event-bus/events/facet-value-event';
-import { restrictToChannel } from '../helpers/channel-assignment/store-catalog-membership';
+import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
@@ -59,6 +59,7 @@ export class FacetValueService {
         private listQueryBuilder: ListQueryBuilder,
         private requestCache: RequestContextCacheService,
         private ownerAccessChecker: OwnerAccessChecker,
+        private channelAssignmentService: ChannelAssignmentService,
     ) {}
 
     findAll(ctx: RequestContext, lang: LanguageCode): Promise<Array<Translated<FacetValue>>> {
@@ -397,7 +398,12 @@ export class FacetValueService {
                 .andWhere('product_channel.id = :channelId')
                 .andWhere('channel.id = :channelId')
                 .setParameter('channelId', channelId);
-            restrictToChannel(consumingVariantsQb, ProductVariant, 'variant', channelId);
+            this.channelAssignmentService.restrictToChannel(
+                consumingVariantsQb,
+                ProductVariant,
+                'variant',
+                channelId,
+            );
             consumingVariantsQb
                 .leftJoin('facetValues.channels', 'channel')
                 .andWhere('channel.id = :channelId')

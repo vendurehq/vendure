@@ -1,16 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import { ID, Type } from '@vendure/common/lib/shared-types';
 import DataLoader from 'dataloader';
-import { In, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
+import { ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
+import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
+import { CacheKey } from '../../../common/constants';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { ProductStore } from '../../../entity/channel-assignment/channel-assignment.entities';
 import { Listing } from '../../../entity/listing/listing.entity';
-import { Product } from '../../../entity/product/product.entity';
-import { ProductVariantPrice } from '../../../entity/product-variant/product-variant-price.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
+import { Product } from '../../../entity/product/product.entity';
 import { ChannelAssignmentService } from '../channel-assignment/channel-assignment.service';
+
+import { getIdsPricedInChannel, pricedInChannelCondition } from './variant-price-rule';
 
 /**
  * @description
@@ -108,11 +111,10 @@ export function enabledInChannelFilter(): EnabledInChannelFilter {
  */
 @Injectable()
 export class ChannelEnabledChecker {
-    private readonly pricedLoaders = new WeakMap<RequestContext, DataLoader<ID, boolean, string>>();
-
     constructor(
         private channelAssignmentService: ChannelAssignmentService,
         private connection: TransactionalConnection,
+        private requestContextCache: RequestContextCacheService,
     ) {}
 
     /**
@@ -183,41 +185,32 @@ export class ChannelEnabledChecker {
         const param = `${alias}__enabledInStore`;
         qb.andWhere(`(${alias}.enabled = :${param} AND ${listedInStore})`, { [param]: true });
         if (entityType === ProductVariant) {
-            const priceAlias = `${alias}__price`;
-            const channelParam = `${priceAlias}ChannelId`;
-            const priced = qb
-                .subQuery()
-                .select('1')
-                .from(ProductVariantPrice, priceAlias)
-                .where(`${priceAlias}.variantId = ${alias}.id`)
-                .andWhere(`${priceAlias}.channelId = :${channelParam}`)
-                .getQuery();
-            // TODO(v4-channels P2-4): the price row of the Channel; the variant needs a price-list entry for ctx.marketId instead.
-            qb.andWhere(`EXISTS ${priced}`, { [channelParam]: ctx.channelId });
+            qb.andWhere(pricedInChannelCondition(qb, alias, ctx.channelId));
         }
     }
 
     // The checks of one tick are batched into one query. Nothing is cached, so a price added later
     // in the request is seen.
     private hasPriceInChannel(ctx: RequestContext, variantId: ID): Promise<boolean> {
-        let loader = this.pricedLoaders.get(ctx);
-        if (!loader) {
-            loader = new DataLoader<ID, boolean, string>(ids => this.getPricedIds(ctx, ids), {
-                cache: false,
-            });
-            this.pricedLoaders.set(ctx, loader);
-        }
-        return loader.load(variantId);
-    }
-
-    private async getPricedIds(ctx: RequestContext, variantIds: readonly ID[]): Promise<boolean[]> {
-        // TODO(v4-channels P2-4): the price row of the Channel; the variant needs a price-list entry for ctx.marketId instead.
-        const prices = await this.connection.getRepository(ctx, ProductVariantPrice).find({
-            select: { variantId: true },
-            where: { variantId: In([...variantIds]), channelId: ctx.channelId },
-        });
-        const priced = new Set(prices.map(price => String(price.variantId)));
-        return variantIds.map(id => priced.has(String(id)));
+        return this.requestContextCache
+            .get(
+                ctx,
+                CacheKey.VariantPricedInChannelLoader(ctx.channelId),
+                () =>
+                    new DataLoader<ID, boolean, string>(
+                        async ids => {
+                            const priced = await getIdsPricedInChannel(
+                                this.connection,
+                                ctx,
+                                ids,
+                                ctx.channelId,
+                            );
+                            return ids.map(id => priced.has(String(id)));
+                        },
+                        { cache: false },
+                    ),
+            )
+            .load(variantId);
     }
 
     /**

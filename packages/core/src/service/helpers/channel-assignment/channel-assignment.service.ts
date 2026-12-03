@@ -224,11 +224,11 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
 
     /**
      * @description
-     * Returns the ids of the given entities which the Store lists. A Product or Collection is listed
-     * when it is a member of the Store and its row there, if it has one, is enabled: see
-     * {@link ChannelAssignmentService.storeCatalogCondition}. Any other entity is listed when it has
-     * a row in the Store. ProductStoreEvent and CollectionStoreEvent report it before and after a
-     * change.
+     * Returns the ids of the given entities which the Store lists. A Product, ProductVariant or
+     * Collection is listed when it is a member of the Store and its row there, if it has one, lists
+     * it: see {@link ChannelAssignmentService.storeCatalogCondition}. Any other entity is listed when
+     * it has a row in the Store. ProductStoreEvent, CollectionStoreEvent and {@link ListingEvent}
+     * report it before and after a change.
      *
      * @since 4.0.0
      */
@@ -257,13 +257,16 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
     /**
      * @description
      * Adds the parameters of an SQL condition to the query, and returns the condition: that the
-     * Product or Collection at `alias` is a member of the Store (`'member'`), or is listed in it
-     * (`'listed'`). Returns undefined for any other entity.
+     * Product, ProductVariant or Collection at `alias` is a member of the Store (`'member'`), or is
+     * listed in it (`'listed'`). Returns undefined for any other entity.
      *
      * - A member has a row in the Store, or is owned by the Store, or is global (has no owner) and
-     *   the Store's `globalCatalog` is `ALL`. The Admin API lists and finds the members of a Store.
-     * - A member is listed unless its row in the Store has `enabled: false`, which takes it off sale.
-     *   The Shop API also requires the entity's own `enabled` flag, where it has one.
+     *   the Store's `globalCatalog` is `ALL`. A ProductVariant has no owner of its own: its Product's
+     *   owner decides, and its row is the shop's {@link Listing}. The Admin API lists and finds the
+     *   members of a Store.
+     * - A member is listed unless its row in the Store takes it off sale: `enabled: false` for a
+     *   Product or Collection, a Listing that is not `APPROVED` for a ProductVariant. The Shop API
+     *   also requires the entity's own `enabled` flag, where it has one.
      *
      * @since 4.0.0
      */
@@ -315,7 +318,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
      * lists without a row has the listed value, such as `APPROVED`. An entity which is not a member
      * of the Store is left out.
      *
-     * @since 4.0.0
+     * @internal
      */
     async getListedValuesInStore(
         ctx: RequestContext,
@@ -343,7 +346,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
      * {@link ChannelAssignmentService.getListedValuesInStore}: `null` for an entity which is not a
      * member of the Store. {@link ListingEvent} reports a ProductVariant's Listing status this way.
      *
-     * @since 4.0.0
+     * @internal
      */
     async trackListedValues<V>(
         ctx: RequestContext,
@@ -364,8 +367,8 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
 
     /**
      * @description
-     * Limits the query to the entities at `alias` which are in the Channel: for a Product or
-     * Collection, the members of the Store with the Channel's id (see
+     * Limits the query to the entities at `alias` which are in the Channel: for a Product,
+     * ProductVariant or Collection, the members of the Store with the Channel's id (see
      * {@link ChannelAssignmentService.storeCatalogCondition}); for any other ChannelAware entity,
      * those assigned to the Channel.
      *
@@ -383,7 +386,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
     /**
      * @description
      * Like {@link ChannelAssignmentService.storeCatalogCondition}, but throws for an entity other
-     * than a Product or Collection.
+     * than a Product, ProductVariant or Collection.
      *
      * @since 4.0.0
      */
@@ -532,7 +535,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
      * @description
      * Returns the ids of the Channels, or of the Stores, in which the entity has an assignment row.
      *
-     * @since 4.0.0
+     * @internal
      */
     async getScopeIdsOfRows(ctx: RequestContext, entityType: AnyEntity, entityId: ID): Promise<ID[]> {
         const meta = this.getMetadataOrThrow(entityType);
@@ -554,11 +557,33 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
 
     /**
      * @description
+     * Returns whether any entity matching `entityWhere` has an assignment row in the given Channel,
+     * or Store, e.g. whether any variant of a Product has a shop {@link Listing} in a Store.
+     * Members without a row are not counted.
+     *
+     * @internal
+     */
+    async hasRowsInScope<T>(
+        ctx: RequestContext,
+        entityType: Type<T>,
+        entityWhere: FindOptionsWhere<T>,
+        scopeId: ID,
+    ): Promise<boolean> {
+        const meta = this.getMetadataOrThrow(entityType);
+        const where: FindOptionsWhere<any> = {
+            ...rowWhere(meta, undefined, scopeId),
+            [meta.entityIdProperty.replace(/Id$/, '')]: entityWhere,
+        };
+        return this.connection.getRepository(ctx, meta.target).exists({ where });
+    }
+
+    /**
+     * @description
      * Inserts the assignment rows of the entity in the given Channels, or Stores, with the column
      * defaults. A row which exists already is left as it is. It does not publish any event:
      * `ChannelService.assignToChannels()` assigns an entity and publishes the event.
      *
-     * @since 4.0.0
+     * @internal
      */
     async insertRows(ctx: RequestContext, entityType: AnyEntity, entityId: ID, scopeIds: ID[]) {
         if (!scopeIds.length) {
@@ -592,7 +617,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
      * Deletes the assignment rows of the entity in the given Channels, or Stores. It does not publish
      * any event: `ChannelService.removeFromChannels()` removes an entity and publishes the event.
      *
-     * @since 4.0.0
+     * @internal
      */
     async deleteRows(ctx: RequestContext, entityType: AnyEntity, entityId: ID, scopeIds: ID[]) {
         if (!scopeIds.length) {
@@ -662,7 +687,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         if (!entityIds.length || !channelIds.length || !Object.keys(values).length) {
             return;
         }
-        // A Product or Collection can be in a Store without a row there
+        // A Product, ProductVariant or Collection can be in a Store without a row there
         await this.insertMissingRowsOfImplicitMembers(ctx, entityType, entityIds, channelIds);
         await this.connection
             .getRepository(ctx, meta.target)
@@ -1050,7 +1075,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
                 });
             let row: any = await findRow();
             if (!row) {
-                // A Product or Collection can be in a Store without a row there
+                // A Product, ProductVariant or Collection can be in a Store without a row there
                 await this.insertMissingRowsOfImplicitMembers(ctx, type, [entity.id], [channelId]);
                 row = await findRow();
             }
@@ -1291,10 +1316,11 @@ interface ChannelScopedFields {
  */
 function rowWhere(
     meta: Pick<ChannelAssignmentMetadata, 'entityIdProperty' | 'scopeIdProperty' | 'rowFilter'>,
-    entityIds: ID | ReturnType<typeof In>,
+    entityIds: ID | ReturnType<typeof In> | undefined,
     scopeIds?: ID | ReturnType<typeof In>,
 ): FindOptionsWhere<any> {
-    const where: FindOptionsWhere<any> = { [meta.entityIdProperty]: entityIds };
+    const where: FindOptionsWhere<any> =
+        entityIds === undefined ? {} : { [meta.entityIdProperty]: entityIds };
     if (scopeIds !== undefined) {
         where[meta.scopeIdProperty] = scopeIds;
     }

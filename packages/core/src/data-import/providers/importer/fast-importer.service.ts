@@ -12,7 +12,6 @@ import { unique } from '@vendure/common/lib/unique';
 import { RequestContext } from '../../../api/common/request-context';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Channel } from '../../../entity/channel/channel.entity';
-import { Listing } from '../../../entity/listing/listing.entity';
 import { ProductOptionGroupTranslation } from '../../../entity/product-option-group/product-option-group-translation.entity';
 import { ProductOptionGroup } from '../../../entity/product-option-group/product-option-group.entity';
 import { ProductOptionTranslation } from '../../../entity/product-option/product-option-translation.entity';
@@ -24,6 +23,7 @@ import { ProductVariant } from '../../../entity/product-variant/product-variant.
 import { ProductAsset } from '../../../entity/product/product-asset.entity';
 import { ProductTranslation } from '../../../entity/product/product-translation.entity';
 import { Product } from '../../../entity/product/product.entity';
+import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
 import { CustomFieldRelationService } from '../../../service/helpers/custom-field-relation/custom-field-relation.service';
 import { RequestContextService } from '../../../service/helpers/request-context/request-context.service';
 import { TranslatableSaver } from '../../../service/helpers/translatable-saver/translatable-saver';
@@ -53,6 +53,7 @@ export class FastImporterService {
         private translatableSaver: TranslatableSaver,
         private requestContextService: RequestContextService,
         private customFieldRelationService: CustomFieldRelationService,
+        private channelAssignmentService: ChannelAssignmentService,
     ) {}
 
     /**
@@ -206,12 +207,11 @@ export class FastImporterService {
             },
         });
         // TODO(v4-channels P1-8): new entities are assigned to the default and the import Channel; shared imports will write global data only.
-        await this.connection.getRepository(this.importCtx, Listing).insert(
-            unique([this.defaultChannel.id, this.importChannelId]).map(storeId => ({
-                productVariantId: createdVariant.id,
-                storeId,
-                sellerId: null,
-            })),
+        await this.channelAssignmentService.insertRows(
+            this.importCtx,
+            ProductVariant,
+            createdVariant.id,
+            unique([this.defaultChannel.id, this.importChannelId]),
         );
         if (input.assetIds) {
             const variantAssets = input.assetIds.map(

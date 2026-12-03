@@ -57,6 +57,9 @@ let existsSubqueryCounter = 0;
  */
 const CHANNEL_ASSIGNMENT_ALIAS = 'lqb__channelAssignment';
 
+// The value of the row column which lists the entity, in the enabledInChannel filter expression
+const LISTED_VALUE_PARAM = 'lqb__listedValue';
+
 interface ChannelAssignmentJoin {
     /** The assignment entity: a channel assignment entity, or a Store assignment entity such as `ProductStore` */
     target: Type<any>;
@@ -69,9 +72,11 @@ interface ChannelAssignmentJoin {
     /**
      * Per-channel properties used by the filter which are an SQL expression on the row rather than
      * a column, mapped to the expression: `enabledInChannel` of a ProductVariant, from the status of
-     * its {@link Listing}.
+     * its {@link Listing}. Filtering only: Boolean fields have no sort parameter.
      */
     filterExpressions: Map<string, string>;
+    /** The parameters of the filter expressions */
+    filterParameters: Record<string, unknown>;
     /** The SQL conditions of the row filter, e.g. that a Listing is the shop's own */
     rowFilter: string;
 }
@@ -206,8 +211,8 @@ export type ExtendedListQueryOptions<T extends VendureEntity> = {
     loadChannelAssignment?: boolean;
     /**
      * @description
-     * When the list is scoped to a Store (`channelId`) and the entity is a Product or Collection,
-     * which members of the Store it lists: see {@link StoreCatalogCondition}. The Shop API lists
+     * When the list is scoped to a Store (`channelId`) and the entity is a Product, ProductVariant or
+     * Collection, which members of the Store it lists: see {@link StoreCatalogCondition}. The Shop API lists
      * only those which are `listed`.
      *
      * @since 4.0.0
@@ -414,6 +419,7 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
             for (const [property, expression] of channelAssignmentJoin.filterExpressions) {
                 customPropertyMap[property] = expression;
             }
+            qb.setParameters(channelAssignmentJoin.filterParameters);
         }
 
         const customFieldsForType = this.configService.customFields[entity.name as keyof CustomFields];
@@ -1009,17 +1015,16 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         // `enabledInChannel` of an entity whose row says whether it is listed in another column, such
         // as the status of a ProductVariant's Listing. A member without a row is listed.
         const filterExpressions = new Map<string, string>();
+        const filterParameters: Record<string, unknown> = {};
         const { property: listedProperty, listed } = assignment.listedWhen;
         if (listedProperty !== 'enabled' && !reserved.has('enabledInChannel')) {
             if (this.isPropertyUsedInFilter('enabledInChannel', options.filter as FilterParameter<any>)) {
                 const column = `${CHANNEL_ASSIGNMENT_ALIAS}.${listedProperty}`;
                 filterExpressions.set(
                     'enabledInChannel',
-                    `(COALESCE(${column}, '${String(listed)}') = '${String(listed)}')`,
+                    `(COALESCE(${column}, :${LISTED_VALUE_PARAM}) = :${LISTED_VALUE_PARAM})`,
                 );
-            }
-            if ((options.sort as Record<string, unknown> | undefined)?.enabledInChannel) {
-                columns.set('enabledInChannel', listedProperty);
+                filterParameters[LISTED_VALUE_PARAM] = listed;
             }
         }
         return {
@@ -1028,6 +1033,7 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
             scopeColumn: assignment.scopeIdProperty,
             columns,
             filterExpressions,
+            filterParameters,
             rowFilter: rowFilterSql(assignment, CHANNEL_ASSIGNMENT_ALIAS),
         };
     }

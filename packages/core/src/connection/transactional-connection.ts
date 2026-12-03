@@ -39,6 +39,7 @@ import {
     applyChannelCustomFields,
     persistChannelCustomFields,
 } from '../entity/channel-assignment/channel-custom-fields';
+import type { ProductVariant } from '../entity/product-variant/product-variant.entity';
 import { restrictToChannel } from '../service/helpers/channel-assignment/store-catalog-membership';
 import { getStoreScope, restrictToStore } from '../service/helpers/utils/store-scope';
 import { joinTreeRelationsDynamically } from '../service/helpers/utils/tree-relations-qb-joiner';
@@ -654,7 +655,7 @@ export class TransactionalConnection {
      * `findOneOwnedBy()` for an {@link Owned} entity. Channel is being replaced by Store, Market and
      * SalesChannel.
      */
-    findOneInChannel<T extends VendureEntity>(
+    findOneInChannel<T extends (ChannelAware | ProductVariant) & VendureEntity>(
         ctx: RequestContext,
         entity: Type<T>,
         id: ID,
@@ -684,7 +685,7 @@ export class TransactionalConnection {
      *
      * @since 4.0.0
      */
-    findInChannel<T extends VendureEntity>(
+    findInChannel<T extends (ChannelAware | ProductVariant) & VendureEntity>(
         ctx: RequestContext,
         entity: Type<T>,
         channelId: ID,
@@ -704,7 +705,7 @@ export class TransactionalConnection {
      * @deprecated Use `findInStore()` with an `id` condition for an entity which is assigned to
      * Stores. Channel is being replaced by Store, Market and SalesChannel.
      */
-    findByIdsInChannel<T extends VendureEntity>(
+    findByIdsInChannel<T extends (ChannelAware | ProductVariant) & VendureEntity>(
         ctx: RequestContext,
         entity: Type<T>,
         ids: ID[],

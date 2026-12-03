@@ -218,6 +218,10 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
             }
         });
         this.eventBus.ofType(ListingEvent).subscribe(event => {
+            if (event.variantCreated) {
+                // The ProductVariantEvent of type 'created' indexes the new variant in all its Stores
+                return;
+            }
             // A PAUSED variant stays in the index of the Store, as a disabled item
             // TODO(v4-channels P11-2): the search index is keyed by Channel, and a Store has the id of its Channel while Channel exists.
             if (event.status.after != null) {

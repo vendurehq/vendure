@@ -167,7 +167,7 @@ export class ChannelService {
      * @returns A promise that resolves to an array of objects, each containing a channel ID.
      * @private
      */
-    private async getAssignedEntityChannels<T extends VendureEntity>(
+    private async getAssignedEntityChannels<T extends (ChannelAware | ProductVariant) & VendureEntity>(
         ctx: RequestContext,
         entityType: Type<T>,
         entityId: T['id'],
@@ -220,7 +220,7 @@ export class ChannelService {
      *
      * @since 4.0.0 - also takes a ProductVariant, which is assigned to a Store with a {@link Listing}.
      */
-    async assignToChannels<T extends VendureEntity>(
+    async assignToChannels<T extends (ChannelAware | ProductVariant) & VendureEntity>(
         ctx: RequestContext,
         entityType: Type<T>,
         entityId: ID,
@@ -359,7 +359,7 @@ export class ChannelService {
      * @description
      * Removes the entity from the given Channels and saves.
      */
-    async removeFromChannels<T extends VendureEntity>(
+    async removeFromChannels<T extends (ChannelAware | ProductVariant) & VendureEntity>(
         ctx: RequestContext,
         entityType: Type<T>,
         entityId: ID,
@@ -415,7 +415,7 @@ export class ChannelService {
      * Store (such as Product and Collection), the StoreAssignmentEvent. Each Store has the id of the
      * Channel it mirrors, so the Channel ids are also the Store ids.
      */
-    private async publishAssignmentEvents<T extends VendureEntity>(
+    private async publishAssignmentEvents<T extends (ChannelAware | ProductVariant) & VendureEntity>(
         ctx: RequestContext,
         entity: T,
         entityType: Type<T>,
