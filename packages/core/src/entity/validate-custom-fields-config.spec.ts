@@ -297,28 +297,28 @@ describe('validateCustomFieldsConfig()', () => {
         expect(result.errors).toEqual([]);
     });
 
-    describe("scope: 'channel'", () => {
-        it('accepts channel-scoped fields on an entity with a channel assignment entity', () => {
+    describe("scope: 'store'", () => {
+        it('accepts Store-scoped fields on an entity with a channel assignment entity', () => {
             const config: CustomFields = {
                 Product: [
-                    { name: 'note', type: 'string', scope: 'channel', nullable: true },
+                    { name: 'note', type: 'string', scope: 'store', nullable: true },
                     {
                         name: 'featured',
                         type: 'relation',
                         entity: coreEntitiesMap.Asset,
-                        scope: 'channel',
+                        scope: 'store',
                     },
                 ],
             };
             expect(validateCustomFieldsConfig(config, allEntities)).toEqual({ valid: true, errors: [] });
         });
 
-        it('rejects channel-scoped fields on an entity without a channel assignment entity', () => {
+        it('rejects Store-scoped fields on an entity without a channel assignment entity', () => {
             const config: CustomFields = {
-                User: [{ name: 'note', type: 'string', scope: 'channel' }],
+                User: [{ name: 'note', type: 'string', scope: 'store' }],
             };
             expect(validateCustomFieldsConfig(config, allEntities).errors).toEqual([
-                'User entity custom field(s) "note" have scope "channel", but the entity has no channel ' +
+                'User entity custom field(s) "note" have scope "store", but the entity has no channel ' +
                     'assignment entity (declared with @ChannelAssignmentEntity or @StoreAssignmentEntity)',
             ]);
         });
@@ -330,17 +330,17 @@ describe('validateCustomFieldsConfig()', () => {
                         name: 'structured',
                         type: 'struct',
                         fields: [{ name: 'a', type: 'string' }],
-                        scope: 'channel',
+                        scope: 'store',
                     },
-                    { name: 'tags', type: 'string', list: true, scope: 'channel' },
-                    { name: 'uniqueValue', type: 'string', unique: true, scope: 'channel' },
-                    { name: 'hidden', type: 'string', secret: true, scope: 'channel' },
+                    { name: 'tags', type: 'string', list: true, scope: 'store' },
+                    { name: 'uniqueValue', type: 'string', unique: true, scope: 'store' },
+                    { name: 'hidden', type: 'string', secret: true, scope: 'store' },
                     {
                         name: 'many',
                         type: 'relation',
                         entity: coreEntitiesMap.Asset,
                         list: true,
-                        scope: 'channel',
+                        scope: 'store',
                     },
                 ],
             };
@@ -350,13 +350,13 @@ describe('validateCustomFieldsConfig()', () => {
         it('rejects nullable: false on lists and relations, and onDelete which would affect the assignment row', () => {
             const config: CustomFields = {
                 Product: [
-                    { name: 'tags', type: 'string', list: true, nullable: false, scope: 'channel' },
+                    { name: 'tags', type: 'string', list: true, nullable: false, scope: 'store' },
                     {
                         name: 'banner',
                         type: 'relation',
                         entity: coreEntitiesMap.Asset,
                         nullable: false,
-                        scope: 'channel',
+                        scope: 'store',
                     },
                     {
                         name: 'gallery',
@@ -364,14 +364,14 @@ describe('validateCustomFieldsConfig()', () => {
                         entity: coreEntitiesMap.Asset,
                         list: true,
                         onDelete: 'NO ACTION',
-                        scope: 'channel',
+                        scope: 'store',
                     },
                     {
                         name: 'cascading',
                         type: 'relation',
                         entity: coreEntitiesMap.Asset,
                         onDelete: 'CASCADE',
-                        scope: 'channel',
+                        scope: 'store',
                     },
                 ],
             };
@@ -380,16 +380,16 @@ describe('validateCustomFieldsConfig()', () => {
             expect(errors).toEqual(
                 expect.arrayContaining([
                     expect.stringContaining(
-                        '"tags" has scope "channel", which does not support "nullable: false"',
+                        '"tags" has scope "store", which does not support "nullable: false"',
                     ),
                     expect.stringContaining(
-                        '"banner" has scope "channel", which does not support "nullable: false"',
+                        '"banner" has scope "store", which does not support "nullable: false"',
                     ),
                     expect.stringContaining(
-                        `"gallery" has scope "channel", which only supports "onDelete: 'CASCADE'" on a list relation`,
+                        `"gallery" has scope "store", which only supports "onDelete: 'CASCADE'" on a list relation`,
                     ),
                     expect.stringContaining(
-                        `"cascading" has scope "channel", which does not support "onDelete: 'CASCADE'"`,
+                        `"cascading" has scope "store", which does not support "onDelete: 'CASCADE'"`,
                     ),
                 ]),
             );
@@ -397,10 +397,10 @@ describe('validateCustomFieldsConfig()', () => {
 
         it('rejects the field types and options which are not supported', () => {
             const config: CustomFields = {
-                Product: [{ name: 'localized', type: 'localeString', scope: 'channel' }],
+                Product: [{ name: 'localized', type: 'localeString', scope: 'store' }],
             };
             expect(validateCustomFieldsConfig(config, allEntities).errors).toEqual([
-                'Product entity custom field "localized" has scope "channel", which does not support type "localeString"',
+                'Product entity custom field "localized" has scope "store", which does not support type "localeString"',
             ]);
         });
     });

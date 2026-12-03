@@ -57,11 +57,11 @@ export class FastImporterService {
     ) {}
 
     /**
-     * The Channel whose channel-scoped custom field values are written. Without a `channel`,
+     * The Channel whose Store-scoped custom field values are written. Without a `channel`,
      * `initialize()` uses `RequestContext.empty()`, whose Channel has no id, so the default Channel's.
      */
     private get importChannelId(): ID {
-        // TODO(v4-channels P1-8): the import writes channel-scoped custom field values for the import channel; shared imports will write global data only.
+        // TODO(v4-channels P1-8): the import writes Store-scoped custom field values for the import channel; shared imports will write global data only.
         return this.importCtx.channelId ?? this.defaultChannel.id;
     }
 
@@ -119,7 +119,7 @@ export class FastImporterService {
                 .getRepository(this.importCtx, ProductAsset)
                 .save(productAssets, { reload: false });
         }
-        await this.customFieldRelationService.updateChannelScopedFields(
+        await this.customFieldRelationService.updateStoreScopedFields(
             this.importCtx,
             Product,
             input.customFields,
@@ -245,7 +245,7 @@ export class FastImporterService {
                 .save(variantPrice, { reload: false });
         }
 
-        await this.customFieldRelationService.updateChannelScopedFields(
+        await this.customFieldRelationService.updateStoreScopedFields(
             this.importCtx,
             ProductVariant,
             input.customFields,

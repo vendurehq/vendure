@@ -98,7 +98,7 @@ export class Asset
 
     /**
      * @description
-     * Returns the values of the Asset's channel-scoped custom fields in a Channel, or `undefined` if
+     * Returns the values of the Asset's Store-scoped custom fields in a Channel, or `undefined` if
      * it is not assigned to that Channel. An Asset loaded with a RequestContext already has the
      * values of its Channel on `customFields`: see {@link ChannelAssignmentService.getChannelCustomFields}
      * for when to use this method, and its options.

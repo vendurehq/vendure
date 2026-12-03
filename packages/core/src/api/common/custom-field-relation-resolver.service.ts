@@ -7,11 +7,12 @@ import { FindOptionsUtils } from 'typeorm/find-options/FindOptionsUtils';
 import { RequestContextCacheService } from '../../cache/request-context-cache.service';
 import { Translatable } from '../../common/types/locale-types';
 import {
-    isChannelScopedCustomField,
+    isStoreScopedCustomField,
     RelationCustomFieldConfig,
 } from '../../config/custom-field/custom-field-types';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { VendureEntity } from '../../entity/base/base.entity';
+import { getAssignmentScopeId } from '../../entity/channel-assignment/channel-assignment-registry';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { TaxCategory } from '../../entity/tax-category/tax-category.entity';
 import { ChannelAssignmentService } from '../../service/helpers/channel-assignment/channel-assignment.service';
@@ -148,8 +149,8 @@ export class CustomFieldRelationResolverService {
         ids: ID[],
     ): Promise<VendureEntity[][]> {
         // Fetch the parent -> relation id mapping for all batched parent ids in a single query.
-        // Channel-scoped fields live on the entity's channel assignment row for the active Channel.
-        const assignment = isChannelScopedCustomField(fieldDef)
+        // Store-scoped fields live on the entity's assignment row in the active Store.
+        const assignment = isStoreScopedCustomField(fieldDef)
             ? this.channelAssignmentService.getMetadataByEntityName(entityName)
             : undefined;
         // Only the queried table, its id column and the Channel condition differ
@@ -162,10 +163,12 @@ export class CustomFieldRelationResolverService {
             .addSelect('relationEntity.id', 'relation_id')
             .where(`${idColumn} IN (:...ids)`, { ids });
         if (assignment) {
-            // TODO(v4-channels P1-4): channel-scoped custom field values are keyed by channel; scope 'store' keys them by Store. Likely ctx.storeId.
-            mappingQb.andWhere(`entity.${assignment.scopeIdProperty} = :channelId`, {
-                channelId: ctx.channelId,
-            });
+            const scopeId = getAssignmentScopeId(ctx, assignment.scopeIdProperty);
+            if (scopeId == null) {
+                // No Store in the context, so no Store-scoped values
+                return ids.map(() => []);
+            }
+            mappingQb.andWhere(`entity.${assignment.scopeIdProperty} = :scopeId`, { scopeId });
         }
 
         const rawMappings = await mappingQb.getRawMany();

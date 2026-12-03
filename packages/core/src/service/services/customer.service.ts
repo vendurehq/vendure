@@ -953,7 +953,7 @@ export class CustomerService {
         }
         const saved = await this.connection.getRepository(ctx, Customer).save(customer);
         // Once assigned to the Channel, so that its channel assignment row exists
-        await this.customFieldRelationService.updateChannelScopedFields(
+        await this.customFieldRelationService.updateStoreScopedFields(
             ctx,
             Customer,
             input.customFields,
@@ -965,7 +965,7 @@ export class CustomerService {
     /**
      * Assigns an existing Customer to the active Channel, unless it is already, with
      * `ChannelService.assignToChannels()`, so that its new assignment starts with the per-channel data
-     * (such as channel-scoped custom fields) of an existing one. Its loaded `channels` are updated
+     * (such as Store-scoped custom fields) of an existing one. Its loaded `channels` are updated
      * too, so that saving it keeps the assignment.
      */
     private async assignExistingCustomerToChannel(ctx: RequestContext, customer: Customer) {

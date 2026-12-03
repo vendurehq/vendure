@@ -225,7 +225,7 @@ export class ProductOptionGroupService {
         input: UpdateProductOptionGroupInput,
     ): Promise<Translated<ProductOptionGroup>> {
         // Only the owner, or a global admin, may edit the group's base data. Any Store which reads
-        // the group may set its channel-scoped custom fields.
+        // the group may set its Store-scoped custom fields.
         const existing = await this.getReadableGroupOrThrow(ctx, input.id, { relations: ['translations'] });
         await this.ownerAccessChecker.assertCanUpdate(ctx, {
             owner: existing,

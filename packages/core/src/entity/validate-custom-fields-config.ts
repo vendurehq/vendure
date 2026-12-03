@@ -5,8 +5,8 @@ import { DataSourceOptions, getMetadataArgsStorage } from 'typeorm';
 import {
     CustomFieldConfig,
     CustomFields,
-    isChannelScopedCustomField,
     isLocalizedCustomFieldType,
+    isStoreScopedCustomField,
 } from '../config/custom-field/custom-field-types';
 
 import { VendureEntity } from './base/base.entity';
@@ -26,32 +26,32 @@ function validateCustomFieldsForEntity(
         ...assertNoEagerSelfRelations(entity.name, customFields),
         ...assertValidIndexConfiguration(entity.name, customFields, dbEngine),
         ...(isTranslatable(entity) ? [] : assertNoLocalizedFields(entity.name, customFields)),
-        ...assertValidChannelScopedFields(entity, customFields),
+        ...assertValidStoreScopedFields(entity, customFields),
     ];
 }
 
 /**
- * Assert that channel-scoped custom fields are only declared on entities with a channel assignment
+ * Assert that Store-scoped custom fields are only declared on entities with a channel assignment
  * entity, and only with the field types and options which are supported there.
  */
-function assertValidChannelScopedFields(entity: Type<any>, customFields: CustomFieldConfig[]): string[] {
-    const channelScoped = customFields.filter(isChannelScopedCustomField);
-    if (!channelScoped.length) {
+function assertValidStoreScopedFields(entity: Type<any>, customFields: CustomFieldConfig[]): string[] {
+    const storeScoped = customFields.filter(isStoreScopedCustomField);
+    if (!storeScoped.length) {
         return [];
     }
     const hasAssignmentEntity = Array.from(getChannelAssignmentEntities().values()).some(
         options => options.entity() === entity,
     );
     if (!hasAssignmentEntity) {
-        const names = channelScoped.map(f => JSON.stringify(f.name)).join(', ');
+        const names = storeScoped.map(f => JSON.stringify(f.name)).join(', ');
         return [
             `${entity.name} entity custom field(s) ${names} ` +
-                'have scope "channel", but the entity has no channel assignment entity (declared with @ChannelAssignmentEntity or @StoreAssignmentEntity)',
+                'have scope "store", but the entity has no channel assignment entity (declared with @ChannelAssignmentEntity or @StoreAssignmentEntity)',
         ];
     }
     const errors: string[] = [];
-    for (const field of channelScoped) {
-        const prefix = `${entity.name} entity custom field "${field.name}" has scope "channel"`;
+    for (const field of storeScoped) {
+        const prefix = `${entity.name} entity custom field "${field.name}" has scope "store"`;
         if (isLocalizedCustomFieldType(field.type)) {
             errors.push(`${prefix}, which does not support type "${field.type}"`);
         }
@@ -64,7 +64,7 @@ function assertValidChannelScopedFields(entity: Type<any>, customFields: CustomF
                     'its value is set after the entity is assigned to a Channel',
             );
         }
-        // The foreign key actions of a channel-scoped relation apply to the channel assignment row,
+        // The foreign key actions of a Store-scoped relation apply to the channel assignment row,
         // not to the entity.
         if (field.type === 'relation') {
             if (field.list && field.onDelete && field.onDelete !== 'CASCADE') {

@@ -56,37 +56,37 @@ export function isLocalizedCustomFieldType(type: CustomFieldType | undefined): b
 
 /**
  * @description
- * Where the value of a custom field lives: `'global'` (one value for the entity) or `'channel'` (a
- * separate value per Channel). See the `scope` property of the custom field config.
+ * Where the value of a custom field lives: `'global'` (one value for the entity) or `'store'` (a
+ * separate value per Store). See the `scope` property of the custom field config.
  *
  * @docsCategory custom-fields
  * @since 4.0.0
  */
-export type CustomFieldScope = 'global' | 'channel';
+export type CustomFieldScope = 'global' | 'store';
 
 /**
  * @description
- * Whether the custom field holds a separate value per Channel (`scope: 'channel'`).
+ * Whether the custom field holds a separate value per Store (`scope: 'store'`).
  *
  * @docsCategory custom-fields
  * @since 4.0.0
  */
-export function isChannelScopedCustomField(field: { scope?: CustomFieldScope }): boolean {
-    return field.scope === 'channel';
+export function isStoreScopedCustomField(field: { scope?: CustomFieldScope }): boolean {
+    return field.scope === 'store';
 }
 
 /**
  * @description
- * Returns the channel-scoped custom fields (`scope: 'channel'`) of the given entity.
+ * Returns the Store-scoped custom fields (`scope: 'store'`) of the given entity.
  *
  * @docsCategory custom-fields
  * @since 4.0.0
  */
-export function getChannelScopedCustomFields(
+export function getStoreScopedCustomFields(
     customFields: CustomFields | undefined,
     entityName: string,
 ): CustomFieldConfig[] {
-    return (customFields?.[entityName as keyof CustomFields] ?? []).filter(isChannelScopedCustomField);
+    return (customFields?.[entityName as keyof CustomFields] ?? []).filter(isStoreScopedCustomField);
 }
 
 // prettier-ignore
@@ -128,33 +128,36 @@ export type BaseTypedCustomFieldConfig<T extends CustomFieldType, C extends Cust
      * Where the value of the field lives:
      *
      * - `'global'`: one value for the entity, stored on the entity's own table.
-     * - `'channel'`: a separate value per Channel ("channel-scoped"). It is only supported on
-     * {@link ChannelAware} entities which have a channel assignment entity (see
-     * `ChannelAssignment`), e.g. `Product`: the value is stored on the entity's row for each Channel
-     * (e.g. `ProductStore`), and the `customFields` API reads and writes the value in the active
-     * Channel.
+     * - `'store'`: a separate value per {@link Store} ("Store-scoped"). It is only supported on
+     * entities which have an assignment entity (see `ChannelAssignment`), e.g. `Product`: the value
+     * is stored on the entity's row in each Store (e.g. `ProductStore` for a Product, the shop's
+     * `Listing` for a ProductVariant), and the `customFields` API reads and writes the value in the
+     * active Store.
      *
-     * - There is no fallback between Channels: each Channel has its own value, which is never
-     *   read from another Channel, such as the default Channel.
+     * - There is no fallback between Stores: each Store has its own value, which is never read
+     *   from another Store.
      * - A `defaultValue` is the column default of the assignment row, as for an ordinary custom
-     *   field, so each Channel starts with it, except when an assignment copies existing values
+     *   field, so each Store starts with it, except when an assignment copies existing values
      *   (see below). Without a `defaultValue`, a value which is not set reads `null`.
-     * - When the entity is assigned to another Channel with `ChannelService.assignToChannels()`,
-     *   the new Channel starts with a copy of the values of an existing assignment: the active
-     *   Channel's if the entity is assigned to it, otherwise the default Channel's, otherwise any.
-     *   Later changes in one Channel are not copied to the other.
-     * - An entity which is not assigned to the active Channel reads `null`.
-     * - Removing the entity from a Channel deletes its values in that Channel.
+     * - A global Product, ProductVariant or Collection is in a Store whose `globalCatalog` is
+     *   `ALL` without a row there. Setting a value in such a Store writes the row (an override
+     *   row), which keeps the entity listed.
+     * - When the entity is assigned to another Store with `ChannelService.assignToChannels()`,
+     *   the new Store starts with a copy of the values of an existing assignment: the active
+     *   Store's if the entity is assigned to it, otherwise the default Store's, otherwise any.
+     *   Later changes in one Store are not copied to the other.
+     * - An entity which is not in the active Store reads `null`.
+     * - Removing the entity from a Store deletes its values in that Store.
      *
      * In TypeScript code, declare their types on the entity's custom fields interface (e.g.
      * `CustomProductFields`), like other custom fields. An entity loaded with a RequestContext (by an
      * entity service, or with `TransactionalConnection.getRepository(ctx, ...)`) has the values of
-     * that RequestContext's Channel on `customFields`, and saving it with such a repository writes
-     * changed values to that Channel. To read another Channel's values, relation fields, or the values
+     * that RequestContext's Store on `customFields`, and saving it with such a repository writes
+     * changed values to that Store. To read another Store's values, relation fields, or the values
      * of an entity loaded without a RequestContext, use the entity's `getChannelCustomFields(ctx)`.
      *
-     * A `unique` channel-scoped field is unique within each Channel: the same value can be used in
-     * different Channels.
+     * A `unique` Store-scoped field is unique within each Store: the same value can be used in
+     * different Stores.
      *
      * Not supported with the localized types (`localeString`, `localeText`).
      *

@@ -206,7 +206,7 @@ describe('Store globalCatalog', () => {
         mergeConfig(testConfig(), {
             plugins: [DefaultSearchPlugin.init({ bufferUpdates: false }), DefaultJobQueuePlugin],
             customFields: {
-                Product: [{ name: 'storeNote', type: 'string', scope: 'channel', nullable: true }],
+                Product: [{ name: 'storeNote', type: 'string', scope: 'store', nullable: true }],
             },
         }),
     );
@@ -390,7 +390,7 @@ describe('Store globalCatalog', () => {
             expect(shopProduct).toBeNull();
         });
 
-        it('a channel-scoped custom field is written to a new row', async () => {
+        it('a Store-scoped custom field is written to a new row', async () => {
             await deleteDefaultStoreRow(6);
             await adminClient.query(updateStoreNoteDocument, { id: 'T_6', storeNote: 'only here' });
 

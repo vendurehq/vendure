@@ -439,10 +439,10 @@ function CustomFieldFormItem({
 }: Readonly<CustomFieldFormItemProps>) {
     const fieldId = `field-${fieldPath}`;
     const { activeChannel, channels } = useChannel();
-    // A channel-scoped custom field holds a separate value in each channel, and the form shows and
-    // saves the active channel's value. Only worth saying when there is more than one channel.
+    // A Store-scoped custom field holds a separate value in each Store, and the form shows and saves
+    // the value of the active channel's Store. Only worth saying when there is more than one channel.
     const showChannelScopedHint =
-        'scope' in fieldDef && fieldDef.scope === 'channel' && channels.length > 1;
+        'scope' in fieldDef && fieldDef.scope === 'store' && channels.length > 1;
     return (
         <Field data-invalid={fieldState?.invalid || undefined}>
             <FieldLabel htmlFor={fieldId}>{getTranslation(fieldDef.label) ?? fieldDef.name}</FieldLabel>

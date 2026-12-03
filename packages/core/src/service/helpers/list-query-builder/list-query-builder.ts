@@ -396,7 +396,7 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
 
         const { customPropertyMap: providedCustomPropertyMap } = extendedOptions;
         // A list scoped to a Channel joins the assignment rows of that Channel. A list which is not,
-        // but filters or sorts by a per-channel column (e.g. a channel-scoped custom field), joins
+        // but filters or sorts by a per-channel column (e.g. a Store-scoped custom field), joins
         // the rows of the active Channel without restricting the list to it.
         // TODO(v4-channels P5-1): Customer is listed by ctx.pool, not by its channels. Store-keyed rows use this id too.
         const assignmentChannelId = extendedOptions.channelId ?? extendedOptions.ctx?.channelId;
@@ -902,7 +902,7 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         // A Product, Collection or ProductVariant can be in a Store without a row there (see storeCatalogCondition),
         // so the list is restricted by the Store's condition and the row is left-joined. For any other
         // entity, the row decides, so it is inner-joined.
-        // TODO(v4-channels P1-2): a filter on another row column (a channel-scoped custom field) leaves out the members without a row.
+        // TODO(v4-channels P1-2): a filter on another row column (a Store-scoped custom field) leaves out the members without a row.
         const storeCondition = this.channelAssignmentService.storeCatalogCondition(
             qb,
             entity,
@@ -993,7 +993,7 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         // Maps the filter/sort property to the column's property path on the assignment entity
         const columns = new Map<string, string>();
         for (const column of qb.connection.getMetadata(assignment.target).columns) {
-            // The foreign key of a channel-scoped single relation custom field (`<name>Id`) is a
+            // The foreign key of a Store-scoped single relation custom field (`<name>Id`) is a
             // relation column too, but can be filtered and sorted by
             const isCustomFieldRelation =
                 !!column.relationMetadata && column.embeddedMetadata?.propertyName === 'customFields';

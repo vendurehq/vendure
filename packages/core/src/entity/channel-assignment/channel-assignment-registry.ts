@@ -1,4 +1,4 @@
-import { Type } from '@vendure/common/lib/shared-types';
+import { ID, Type } from '@vendure/common/lib/shared-types';
 
 // Kept free of entity imports, so that code which only needs the registry (e.g. DataSource
 // initialization) doesn't load the entity graph.
@@ -114,6 +114,22 @@ export function getChannelAssignmentEntities(): Map<Type<any>, RegisteredAssignm
  */
 export function getAssignmentScopeIdProperty(options: { scope?: AssignmentScope }): 'channelId' | 'storeId' {
     return options.scope === 'store' ? 'storeId' : 'channelId';
+}
+
+/**
+ * The id, in the given context, of the Channel or Store whose assignment rows hold the values of
+ * Store-scoped custom fields: the Store id for Store assignment rows (`storeId`), and the Channel
+ * id for the others. `undefined` when the context has none, as in `RequestContext.empty()`, or in
+ * a global context without a Store, which reads no Store-scoped values.
+ *
+ * Takes the context's shape rather than RequestContext, to keep this module free of imports.
+ */
+export function getAssignmentScopeId(
+    ctx: { readonly channelId: ID; readonly store?: { readonly id: ID } },
+    scopeIdProperty: 'channelId' | 'storeId',
+): ID | undefined {
+    // TODO(v4-channels P11-2): the Channel rows (e.g. OrderChannel) hold Store-scoped values by Channel id, which is the Store id under the mirror.
+    return scopeIdProperty === 'storeId' ? ctx.store?.id : (ctx.channelId ?? undefined);
 }
 
 /**

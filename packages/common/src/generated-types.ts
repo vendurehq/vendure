@@ -1583,10 +1583,10 @@ export type CustomField = {
 
 export type CustomFieldConfig = BooleanCustomFieldConfig | DateTimeCustomFieldConfig | FloatCustomFieldConfig | IntCustomFieldConfig | LocaleStringCustomFieldConfig | LocaleTextCustomFieldConfig | RelationCustomFieldConfig | StringCustomFieldConfig | StructCustomFieldConfig | TextCustomFieldConfig;
 
-/** Where the value of a custom field lives: one value for the entity, or a separate value per Channel. */
+/** Where the value of a custom field lives: one value for the entity, or a separate value per Store. */
 export enum CustomFieldScope {
-  channel = 'channel',
-  global = 'global'
+  global = 'global',
+  store = 'store'
 }
 
 /**

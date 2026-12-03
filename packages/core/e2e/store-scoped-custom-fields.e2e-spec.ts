@@ -1,9 +1,10 @@
 /**
- * Channel-scoped custom fields (#490).
+ * Store-scoped custom fields (#490).
  *
- * A custom field with `scope: 'channel'` is stored on the entity's channel assignment row
- * (e.g. `ProductStore`), and the normal `customFields` API reads and writes the value of the
- * active Channel. The tests run in order and share the state they set up.
+ * A custom field with `scope: 'store'` is stored on the entity's assignment row (e.g.
+ * `ProductStore`, or the shop's `Listing` for a variant), and the normal `customFields` API reads
+ * and writes the value of the active Store. Each Channel has a Store with the same id. The tests
+ * run in order and share the state they set up.
  */
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import { REDACTED_SECRET_PLACEHOLDER } from '@vendure/common/lib/shared-constants';
@@ -218,7 +219,7 @@ const CUSTOMER_BY_EMAIL = gql`
     }
 `;
 
-describe('Channel-scoped custom fields (#490)', () => {
+describe('Store-scoped custom fields (#490)', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
             systemOptions: {
@@ -229,29 +230,29 @@ describe('Channel-scoped custom fields (#490)', () => {
             },
             customFields: {
                 Product: [
-                    { name: 'channelNote', type: 'string', scope: 'channel', nullable: true },
+                    { name: 'channelNote', type: 'string', scope: 'store', nullable: true },
                     {
                         name: 'channelFeaturedAsset',
                         type: 'relation',
                         entity: Asset,
-                        scope: 'channel',
+                        scope: 'store',
                         nullable: true,
                     },
                     { name: 'globalNote', type: 'string', nullable: true },
-                    { name: 'channelPriority', type: 'int', scope: 'channel', defaultValue: 5 },
-                    { name: 'channelTags', type: 'string', list: true, scope: 'channel', nullable: true },
-                    { name: 'channelSku', type: 'string', unique: true, scope: 'channel', nullable: true },
+                    { name: 'channelPriority', type: 'int', scope: 'store', defaultValue: 5 },
+                    { name: 'channelTags', type: 'string', list: true, scope: 'store', nullable: true },
+                    { name: 'channelSku', type: 'string', unique: true, scope: 'store', nullable: true },
                     {
                         name: 'channelApiKey',
                         type: 'string',
                         secret: true,
-                        scope: 'channel',
+                        scope: 'store',
                         nullable: true,
                     },
                     {
                         name: 'channelSpecs',
                         type: 'struct',
-                        scope: 'channel',
+                        scope: 'store',
                         fields: [
                             { name: 'label', type: 'string' },
                             { name: 'rank', type: 'int' },
@@ -262,32 +263,32 @@ describe('Channel-scoped custom fields (#490)', () => {
                         type: 'relation',
                         entity: Asset,
                         list: true,
-                        scope: 'channel',
+                        scope: 'store',
                         nullable: true,
                     },
                 ],
-                // ProductVariant's channel-scoped values are stored on its Listing, which has its own
+                // ProductVariant's Store-scoped values are stored on its Listing, which has its own
                 // primary key, so the list relation's join table is keyed by the Listing's id
                 // (listing_custom_fields_channel_gallery_asset), not by the variant and the Store.
                 ProductVariant: [
-                    { name: 'channelBarcode', type: 'string', scope: 'channel', nullable: true },
+                    { name: 'channelBarcode', type: 'string', scope: 'store', nullable: true },
                     {
                         name: 'channelGallery',
                         type: 'relation',
                         entity: Asset,
                         list: true,
-                        scope: 'channel',
+                        scope: 'store',
                         nullable: true,
                     },
                 ],
                 // Entities which OrderService locks, and which CollectionService queries with GROUP BY
-                Order: [{ name: 'channelLabel', type: 'string', scope: 'channel', nullable: true }],
-                ShippingMethod: [{ name: 'carrierNote', type: 'string', scope: 'channel', nullable: true }],
-                PaymentMethod: [{ name: 'methodNote', type: 'string', scope: 'channel', nullable: true }],
-                Promotion: [{ name: 'channelLabel', type: 'string', scope: 'channel', nullable: true }],
-                Collection: [{ name: 'channelLabel', type: 'string', scope: 'channel', nullable: true }],
-                StockLocation: [{ name: 'channelLabel', type: 'string', scope: 'channel', nullable: true }],
-                Customer: [{ name: 'channelNickname', type: 'string', scope: 'channel', nullable: true }],
+                Order: [{ name: 'channelLabel', type: 'string', scope: 'store', nullable: true }],
+                ShippingMethod: [{ name: 'carrierNote', type: 'string', scope: 'store', nullable: true }],
+                PaymentMethod: [{ name: 'methodNote', type: 'string', scope: 'store', nullable: true }],
+                Promotion: [{ name: 'channelLabel', type: 'string', scope: 'store', nullable: true }],
+                Collection: [{ name: 'channelLabel', type: 'string', scope: 'store', nullable: true }],
+                StockLocation: [{ name: 'channelLabel', type: 'string', scope: 'store', nullable: true }],
+                Customer: [{ name: 'channelNickname', type: 'string', scope: 'store', nullable: true }],
             },
         }),
     );
@@ -353,7 +354,7 @@ describe('Channel-scoped custom fields (#490)', () => {
         await server.destroy();
     });
 
-    it('stores channel-scoped fields on the assignment row, not the entity', async () => {
+    it('stores Store-scoped fields on the assignment row, not the entity', async () => {
         const dataSource = server.app.get(TransactionalConnection).rawConnection;
         const columns = (table: string) => dataSource.getMetadata(table).columns.map(c => c.databaseName);
         expect(columns('Product')).toContain('customFieldsGlobalnote');
@@ -361,7 +362,7 @@ describe('Channel-scoped custom fields (#490)', () => {
         expect(columns('ProductStore')).toEqual(
             expect.arrayContaining(['customFieldsChannelnote', 'customFieldsChannelfeaturedassetid']),
         );
-        // Entities without channel-scoped fields get no customFields columns on their row
+        // Entities without Store-scoped fields get no customFields columns on their row
         expect(columns('FacetChannel').some(c => c.startsWith('customFields'))).toBe(false);
     });
 
@@ -393,15 +394,15 @@ describe('Channel-scoped custom fields (#490)', () => {
             }
         `);
         const expected = [
-            { name: 'channelNote', scope: 'channel' },
-            { name: 'channelFeaturedAsset', scope: 'channel' },
+            { name: 'channelNote', scope: 'store' },
+            { name: 'channelFeaturedAsset', scope: 'store' },
             { name: 'globalNote', scope: 'global' },
-            { name: 'channelPriority', scope: 'channel' },
-            { name: 'channelTags', scope: 'channel' },
-            { name: 'channelSku', scope: 'channel' },
-            { name: 'channelApiKey', scope: 'channel' },
-            { name: 'channelSpecs', scope: 'channel' },
-            { name: 'channelGallery', scope: 'channel' },
+            { name: 'channelPriority', scope: 'store' },
+            { name: 'channelTags', scope: 'store' },
+            { name: 'channelSku', scope: 'store' },
+            { name: 'channelApiKey', scope: 'store' },
+            { name: 'channelSpecs', scope: 'store' },
+            { name: 'channelGallery', scope: 'store' },
         ];
         const { entityCustomFields, customFieldConfig } = globalSettings.serverConfig;
         expect(entityCustomFields.find((e: any) => e.entityName === 'Product').customFields).toEqual(
@@ -481,7 +482,7 @@ describe('Channel-scoped custom fields (#490)', () => {
         });
     });
 
-    it('null clears a channel-scoped value in the active channel only', async () => {
+    it('null clears a Store-scoped value in the active channel only', async () => {
         asChannel(CHANNEL_B_TOKEN);
         await adminClient.query(UPDATE_PRODUCT, {
             input: { id: 'T_1', customFields: { channelFeaturedAssetId: null } },
@@ -780,7 +781,7 @@ describe('Channel-scoped custom fields (#490)', () => {
         );
     });
 
-    it('duplicating an entity copies its channel-scoped values in the active channel, except unique ones', async () => {
+    it('duplicating an entity copies its Store-scoped values in the active channel, except unique ones', async () => {
         asChannel(CHANNEL_B_TOKEN);
         // A list relation is copied too
         await adminClient.query(UPDATE_PRODUCT_LIST_FIELDS, {
@@ -840,7 +841,7 @@ describe('Channel-scoped custom fields (#490)', () => {
         });
     });
 
-    it('createProduct writes channel-scoped values to the active channel only', async () => {
+    it('createProduct writes Store-scoped values to the active channel only', async () => {
         asChannel(CHANNEL_B_TOKEN);
         const { createProduct } = await adminClient.query(
             gql`
@@ -957,7 +958,7 @@ describe('Channel-scoped custom fields (#490)', () => {
         await expect(
             // The type only accepts relation fields; this checks the error for untyped callers
             inDefault!.getChannelCustomFields(ctxDefault, { relations: ['channelNote'] as any }),
-        ).rejects.toThrow('is not a channel-scoped relation custom field');
+        ).rejects.toThrow('is not a Store-scoped relation custom field');
 
         // Not assigned to channel B
         const notInB = await productService.findOne(ctxDefault, 3);
@@ -1030,7 +1031,7 @@ describe('Channel-scoped custom fields (#490)', () => {
         // Without a RequestContext the value is not loaded, so reading it throws
         const raw: any = await connection.rawConnection.getRepository(Product).findOne({ where: { id: 1 } });
         expect(() => raw.customFields.channelNote).toThrow(
-            '"channelNote" is a channel-scoped custom field of Product, whose value is only set on entities ' +
+            '"channelNote" is a Store-scoped custom field of Product, whose value is only set on entities ' +
                 'loaded with a RequestContext',
         );
         expect(() => raw.customFields.channelFeaturedAssetId).toThrow('"channelFeaturedAssetId"');
@@ -1091,7 +1092,7 @@ describe('Channel-scoped custom fields (#490)', () => {
 
     // Postgres rejects FOR UPDATE on the nullable side of an outer join, and needs the selected
     // columns in the GROUP BY, so such queries must not join the assignment row
-    it('queries with a lock or a GROUP BY work for entities with channel-scoped fields', async () => {
+    it('queries with a lock or a GROUP BY work for entities with Store-scoped fields', async () => {
         const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
         const connection = server.app.get(TransactionalConnection);
 
@@ -1126,7 +1127,7 @@ describe('Channel-scoped custom fields (#490)', () => {
         expect(product).toBeDefined();
     });
 
-    it('saving a plain object writes its channel-scoped values', async () => {
+    it('saving a plain object writes its Store-scoped values', async () => {
         const ctxB = await server.app
             .get(RequestContextService)
             .create({ apiType: 'admin', channelOrToken: CHANNEL_B_TOKEN });
@@ -1177,14 +1178,14 @@ describe('Channel-scoped custom fields (#490)', () => {
         expect(await stockLocation!.getChannelCustomFields(ctx)).toEqual({ channelLabel: 'updated' });
     });
 
-    it('EntityHydrator rejects channel-scoped custom fields and points to getChannelCustomFields()', async () => {
+    it('EntityHydrator rejects Store-scoped custom fields and points to getChannelCustomFields()', async () => {
         const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
         const hydrator = server.app.get(EntityHydrator);
         const product = await server.app.get(ProductService).findOne(ctx, 1);
         await expect(
             hydrator.hydrate(ctx, product!, { relations: ['customFields.channelFeaturedAsset'] }),
         ).rejects.toThrow(
-            'Cannot hydrate "customFields.channelFeaturedAsset": "channelFeaturedAsset" is a channel-scoped ' +
+            'Cannot hydrate "customFields.channelFeaturedAsset": "channelFeaturedAsset" is a Store-scoped ' +
                 'custom field of Product',
         );
         // Also on a related entity
@@ -1250,7 +1251,7 @@ describe('Channel-scoped custom fields (#490)', () => {
 
     // Regression tests from the review of #5749
 
-    it('entities with channel-scoped fields can be put in job data', async () => {
+    it('entities with Store-scoped fields can be put in job data', async () => {
         const ctxB = await server.app
             .get(RequestContextService)
             .create({ apiType: 'admin', channelOrToken: CHANNEL_B_TOKEN });
@@ -1266,7 +1267,7 @@ describe('Channel-scoped custom fields (#490)', () => {
         expect((job.data as any).raw.customFields.globalNote).toBe('shared');
     });
 
-    it('createCustomer for a Customer registered in another channel saves its channel-scoped values', async () => {
+    it('createCustomer for a Customer registered in another channel saves its Store-scoped values', async () => {
         const createCustomer = gql`
             mutation CreateCustomer($input: CreateCustomerInput!, $password: String) {
                 createCustomer(input: $input, password: $password) {
@@ -1326,7 +1327,7 @@ describe('Channel-scoped custom fields (#490)', () => {
         expect(customers.items[0].customFields.channelNickname).toBe('nick');
     });
 
-    it('modifyOrder saves channel-scoped Order fields', async () => {
+    it('modifyOrder saves Store-scoped Order fields', async () => {
         asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
         await shopClient.asAnonymousUser();
         await shopClient.query(ADD_ITEM, { productVariantId: 'T_1', quantity: 1 });
@@ -1380,7 +1381,7 @@ describe('Channel-scoped custom fields (#490)', () => {
         expect(modified.customFields.channelLabel).toBe('AM');
     });
 
-    it('shipping and payment method types of the Shop and Admin APIs resolve channel-scoped fields', async () => {
+    it('shipping and payment method types of the Shop and Admin APIs resolve Store-scoped fields', async () => {
         asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
         await adminClient.query(
             gql`
@@ -1487,7 +1488,7 @@ describe('Channel-scoped custom fields (#490)', () => {
         expect(byId(eligibleShippingMethodsForDraftOrder, 'T_1')).toEqual({ carrierNote: 'carrier note' });
     });
 
-    it('lists which are not scoped to a channel filter and sort by channel-scoped fields of the active channel', async () => {
+    it('lists which are not scoped to a channel filter and sort by Store-scoped fields of the active channel', async () => {
         asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
         await adminClient.query(
             gql`
@@ -1534,7 +1535,7 @@ describe('Channel-scoped custom fields (#490)', () => {
         expect(inB.variantList.items).toEqual([]);
     });
 
-    it('lists filter and sort by a channel-scoped single relation', async () => {
+    it('lists filter and sort by a Store-scoped single relation', async () => {
         asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
         const products = gql`
             query ($options: ProductListOptions) {
@@ -1559,7 +1560,7 @@ describe('Channel-scoped custom fields (#490)', () => {
         }
     });
 
-    it('customFields.<name>Id of a channel-scoped single relation resolves to the id', async () => {
+    it('customFields.<name>Id of a Store-scoped single relation resolves to the id', async () => {
         asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
         const { product } = await adminClient.query(gql`
             {
@@ -1585,7 +1586,7 @@ describe('Channel-scoped custom fields (#490)', () => {
             .rawConnection.getRepository(Product)
             .findOne({ where: { id: 1 } });
         await expect(product!.getChannelCustomFields(RequestContext.empty())).rejects.toThrow(
-            'Channel-scoped custom fields are read and written for a Channel, but the RequestContext has none',
+            'Store-scoped custom fields are read and written for a Channel, but the RequestContext has none',
         );
         await expect(
             server.app
@@ -1593,11 +1594,11 @@ describe('Channel-scoped custom fields (#490)', () => {
                 .updateCustomFields(RequestContext.empty(), Product, 1, undefined as any, {
                     channelNote: 'x',
                 }),
-        ).rejects.toThrow('Channel-scoped custom fields are read and written for a Channel');
+        ).rejects.toThrow('Store-scoped custom fields are read and written for a Channel');
     });
 
-    // #5793 — unknown ids in relation input are rejected, also for channel-scoped relations
-    it('rejects an unknown id in channel-scoped relation input', async () => {
+    // #5793 — unknown ids in relation input are rejected, also for Store-scoped relations
+    it('rejects an unknown id in Store-scoped relation input', async () => {
         asChannel(CHANNEL_B_TOKEN);
         await expect(
             adminClient.query(UPDATE_PRODUCT, {
@@ -1609,5 +1610,105 @@ describe('Channel-scoped custom fields (#490)', () => {
                 input: { id: 'T_1', customFields: { channelGalleryIds: ['T_1', 'T_999'] } },
             }),
         ).rejects.toThrow('No Asset with the id "999" could be found');
+    });
+
+    describe('in a Store whose globalCatalog is ALL', () => {
+        const rowsOf = (table: 'ProductStore' | 'Listing', where: Record<string, unknown>) =>
+            server.app.get(TransactionalConnection).rawConnection.getRepository(table).findBy(where);
+        let storeC: number;
+
+        beforeAll(async () => {
+            storeC = Number(channelCId.replace('T_', ''));
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.query(
+                gql`
+                    mutation ($id: ID!) {
+                        updateChannel(input: { id: $id, globalCatalog: ALL }) {
+                            ... on Channel {
+                                id
+                            }
+                        }
+                    }
+                `,
+                { id: channelCId },
+            );
+        });
+
+        it('a global product without a row reads null, and defaultValue, before any write', async () => {
+            // T_5 was never assigned to channel C, so it is listed there without a row
+            expect(await rowsOf('ProductStore', { productId: 5, storeId: storeC })).toEqual([]);
+            asChannel(CHANNEL_C_TOKEN);
+            const { product } = await adminClient.query(ADMIN_PRODUCT, { id: 'T_5' });
+            expect(product.customFields).toEqual({
+                channelNote: null,
+                globalNote: null,
+                channelFeaturedAsset: null,
+            });
+            const { product: withPriority } = await adminClient.query(PRODUCT_PRIORITY, { id: 'T_5' });
+            expect(withPriority.customFields.channelPriority).toBe(5);
+        });
+
+        it('setting a value writes an override row, which keeps the product listed', async () => {
+            asChannel(CHANNEL_C_TOKEN);
+            const { updateProduct } = await adminClient.query(UPDATE_PRODUCT, {
+                input: { id: 'T_5', customFields: { channelNote: 'override in C' } },
+            });
+            expect(updateProduct.customFields.channelNote).toBe('override in C');
+            expect(await rowsOf('ProductStore', { productId: 5, storeId: storeC })).toEqual([
+                expect.objectContaining({ enabled: true }),
+            ]);
+            const { product } = await shopClient.query(SHOP_PRODUCT, { id: 'T_5' });
+            expect(product?.customFields.channelNote).toBe('override in C');
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            const { product: inDefault } = await adminClient.query(ADMIN_PRODUCT, { id: 'T_5' });
+            expect(inDefault.customFields.channelNote).toBeNull();
+        });
+
+        it('a relation value given as input writes the override row too', async () => {
+            expect(await rowsOf('ProductStore', { productId: 6, storeId: storeC })).toEqual([]);
+            asChannel(CHANNEL_C_TOKEN);
+            const { updateProduct } = await adminClient.query(UPDATE_PRODUCT, {
+                input: { id: 'T_6', customFields: { channelFeaturedAssetId: 'T_2' } },
+            });
+            expect(updateProduct.customFields.channelFeaturedAsset).toEqual({ id: 'T_2' });
+            expect(await rowsOf('ProductStore', { productId: 6, storeId: storeC })).toHaveLength(1);
+        });
+
+        it('a variant value writes an override Listing for the shop', async () => {
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            const { product } = await adminClient.query(
+                gql`
+                    query ($id: ID!) {
+                        product(id: $id) {
+                            variants {
+                                id
+                            }
+                        }
+                    }
+                `,
+                { id: 'T_7' },
+            );
+            const variantId = product.variants[0].id;
+            const productVariantId = Number(variantId.replace('T_', ''));
+            expect(await rowsOf('Listing', { productVariantId, storeId: storeC })).toEqual([]);
+            asChannel(CHANNEL_C_TOKEN);
+            const { updateProductVariants } = await adminClient.query(
+                gql`
+                    mutation ($input: [UpdateProductVariantInput!]!) {
+                        updateProductVariants(input: $input) {
+                            id
+                            customFields {
+                                channelBarcode
+                            }
+                        }
+                    }
+                `,
+                { input: [{ id: variantId, customFields: { channelBarcode: 'barcode in C' } }] },
+            );
+            expect(updateProductVariants[0].customFields.channelBarcode).toBe('barcode in C');
+            expect(await rowsOf('Listing', { productVariantId, storeId: storeC })).toEqual([
+                expect.objectContaining({ sellerId: null, status: 'APPROVED' }),
+            ]);
+        });
     });
 });
