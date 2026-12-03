@@ -396,7 +396,7 @@ describe('storeOrderPriceSnapshot()', () => {
     });
 
     // OSS-1821
-    it("replaces the strategy's parts from the last run with the parts of this run", () => {
+    it("stores the strategy's parts on its rows from the last run", () => {
         const o = order();
         o.surcharges.push(
             new Surcharge({ id: 2, source: 'pricing', sku: 'OLD', description: 'old', taxLines: [] }),
@@ -404,9 +404,10 @@ describe('storeOrderPriceSnapshot()', () => {
         const part = { ...result().surcharges[0], surchargeId: undefined, source: 'pricing' as const };
         const r = result({ surcharges: [{ ...result().surcharges[0], source: 'intent' }, part] });
         storeOrderPriceSnapshot(o, order(), snapshotOf(r));
+        // The part takes the strategy's row from the last run, so its ID stays the same
         expect(o.surcharges.map(s => [s.id, s.source, s.sku])).toEqual([
             [1, undefined, 'FEE'],
-            [undefined, 'pricing', 'FEE'],
+            [2, 'pricing', 'FEE'],
         ]);
         expect(o.surcharges[1].priceWithTax).toBe(119);
         expect(o.surchargeTotalWithTax).toBe(238);
@@ -438,9 +439,9 @@ describe('storeOrderPriceSnapshot()', () => {
 
 // OSS-1821
 describe('assignSurchargeSources()', () => {
-    const surcharge = (id?: number) =>
+    const surcharge = (id?: number | string) =>
         new Surcharge({ id, sku: 'FEE', description: 'fee', listPrice: 100, listPriceIncludesTax: false });
-    const priced = (surchargeId?: number, price = 100) => ({
+    const priced = (surchargeId?: number | string, price = 100) => ({
         ...result().surcharges[0],
         surchargeId,
         price,
@@ -454,11 +455,13 @@ describe('assignSurchargeSources()', () => {
         expect(surcharges.map(s => s.source)).toEqual(['intent', 'pricing']);
     });
 
-    it('matches a surcharge that is not saved yet by its position', () => {
-        const copy = new Order({ surcharges: [surcharge(1), surcharge(undefined)] });
-        const surcharges = [priced(1), priced(undefined), priced(undefined)];
-        assignSurchargeSources(copy, surcharges);
-        expect(surcharges.map(s => s.source)).toEqual(['intent', 'intent', 'pricing']);
+    it('matches a surcharge that is not saved yet by its temporary ID', () => {
+        const unsaved = surcharge(undefined);
+        unsaved.id = 'unsaved-surcharge:1';
+        const copy = new Order({ surcharges: [surcharge(1), unsaved] });
+        const surcharges = [priced(undefined), priced(1), priced('unsaved-surcharge:1')];
+        expect(assignSurchargeSources(copy, surcharges)).toEqual([]);
+        expect(surcharges.map(s => s.source)).toEqual(['pricing', 'intent', 'intent']);
     });
 
     it('lets the strategy change the tax of an intent surcharge, but not its price', () => {

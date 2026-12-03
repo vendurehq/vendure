@@ -7444,8 +7444,8 @@ export type SurchargeInput = {
 };
 
 export enum SurchargeSource {
-  intent = 'intent',
-  pricing = 'pricing'
+  INTENT = 'INTENT',
+  PRICING = 'PRICING'
 }
 
 export type Tag = Node & {

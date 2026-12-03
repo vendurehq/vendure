@@ -17,6 +17,7 @@ import {
 } from '../../../config/order/order-pricing-strategy';
 import { Order } from '../../../entity/order/order.entity';
 import { Promotion } from '../../../entity/promotion/promotion.entity';
+import { Surcharge } from '../../../entity/surcharge/surcharge.entity';
 
 import {
     cancellationIncrease,
@@ -33,6 +34,7 @@ import {
     intentSurcharges,
     OrderPriceSnapshot,
     OrderPricingValidationError,
+    OrderPricingViolation,
     storeOrderPriceSnapshot,
     validateOrderPriceSnapshot,
 } from './order-price-snapshot';
@@ -64,6 +66,13 @@ export interface OrderPricingRun {
  * @description
  * The outcome of a pricing run. The snapshot has passed the invariant checks.
  */
+interface UncheckedRun {
+    runResult: OrderPricingRunResult;
+    violations: OrderPricingViolation[];
+    /** Caches the run, once it is checked. */
+    remember?: () => void;
+}
+
 export interface OrderPricingRunResult {
     result: OrderPriceResult;
     snapshot: OrderPriceSnapshot;
@@ -92,7 +101,7 @@ export class OrderPricingRunner {
         run: OrderPricingRun,
         strategy: OrderPricingStrategy = this.configService.orderOptions.orderPricingStrategy,
     ): Promise<OrderPricingRunResult> {
-        return this.price(ctx, order, run, strategy, false) as Promise<OrderPricingRunResult>;
+        return this.checked(await this.runStrategy(ctx, order, run, strategy));
     }
 
     /**
@@ -109,21 +118,28 @@ export class OrderPricingRunner {
         run: OrderPricingRun,
         strategy: OrderPricingStrategy = this.configService.orderOptions.orderPricingStrategy,
     ): Promise<OrderPricingRunResult | OrderTotalWouldBeNegativeError> {
-        const runResult = await this.price(ctx, order, run, strategy, true);
-        if (runResult instanceof OrderTotalWouldBeNegativeError) {
-            return runResult;
+        const priced = await this.runStrategy(ctx, order, run, strategy);
+        // A negative total can have a business reason when the run adds a Surcharge, such as a
+        // voucher larger than the Order. Otherwise it is a bug in the strategy, which I7 reports.
+        const { totalWithTax } = priced.runResult.snapshot;
+        if (totalWithTax < 0) {
+            return new OrderTotalWouldBeNegativeError({ totalWithTax });
         }
-        storeOrderPriceSnapshot(order, runResult.workingCopy, runResult.snapshot);
+        const runResult = this.checked(priced);
+        this.store(order, runResult);
         return runResult;
     }
 
-    private async price(
+    /**
+     * Runs the strategy, or takes the run from the request cache, and assembles the snapshot. The
+     * result isn't checked yet: see `checked()`.
+     */
+    private async runStrategy(
         ctx: RequestContext,
         order: Order,
         run: OrderPricingRun,
         strategy: OrderPricingStrategy,
-        refuseNegativeTotal: boolean,
-    ): Promise<OrderPricingRunResult | OrderTotalWouldBeNegativeError> {
+    ): Promise<UncheckedRun> {
         const fingerprint = orderPricingFingerprint(ctx, run.workingCopy ?? order, run);
         // A caller that brings its own working copy needs that copy priced, so it isn't cached.
         const cache =
@@ -135,7 +151,7 @@ export class OrderPricingRunner {
         const cacheKey = `${String(order.id)}:${fingerprint}`;
         const cached = cache?.get(cacheKey);
         if (cached) {
-            return copyRunResult(cached);
+            return { runResult: copyRunResult(cached), violations: [] };
         }
         const workingCopy = run.workingCopy ?? createPricingWorkingCopy(order);
         const result = await strategy.priceOrder(ctx, {
@@ -154,27 +170,37 @@ export class OrderPricingRunner {
         const snapshot = assembleOrderPriceSnapshot(result, {
             grossPricedLineIds: lines.filter(line => line.listPriceIncludesTax).map(line => line.id),
         });
-        // A negative total can have a business reason, such as a voucher larger than the Order,
-        // when the run adds a Surcharge. Otherwise it is a bug in the strategy, which I7 reports.
-        if (refuseNegativeTotal && snapshot.totalWithTax < 0) {
-            return new OrderTotalWouldBeNegativeError({ totalWithTax: snapshot.totalWithTax });
-        }
-        const violations = [...sourceViolations, ...validateOrderPriceSnapshot(snapshot)];
+        const runResult: OrderPricingRunResult = { result, snapshot, workingCopy };
+        return {
+            runResult,
+            violations: [...sourceViolations, ...validateOrderPriceSnapshot(snapshot)],
+            remember: cache ? () => cache.set(cacheKey, copyRunResult(runResult)) : undefined,
+        };
+    }
+
+    /** Throws when the run broke an invariant, and caches a good run. */
+    private checked({ runResult, violations, remember }: UncheckedRun): OrderPricingRunResult {
         if (violations.length) {
             throw new OrderPricingValidationError(violations);
         }
-        const runResult: OrderPricingRunResult = { result, snapshot, workingCopy };
-        if (cache) {
-            cache.set(cacheKey, copyRunResult(runResult));
-        }
+        remember?.();
         return runResult;
+    }
+
+    private store(order: Order, runResult: OrderPricingRunResult) {
+        storeOrderPriceSnapshot(
+            order,
+            runResult.workingCopy,
+            runResult.snapshot,
+            input => new Surcharge(input),
+        );
     }
 
     /**
      * @description
      * Prices the Order and writes the result to it and its parts: the inputs the steps changed
      * (line prices, line custom fields, tax target, currency, chosen shipping) and the snapshot.
-     * The caller saves them.
+     * The caller saves them, and saves the Surcharges with {@link saveSurchargePrices}.
      */
     async priceAndStore(
         ctx: RequestContext,
@@ -183,7 +209,7 @@ export class OrderPricingRunner {
         strategy?: OrderPricingStrategy,
     ): Promise<OrderPricingRunResult> {
         const runResult = await this.priceOrder(ctx, order, run, strategy);
-        storeOrderPriceSnapshot(order, runResult.workingCopy, runResult.snapshot);
+        this.store(order, runResult);
         return runResult;
     }
 

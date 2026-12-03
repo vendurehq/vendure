@@ -11,8 +11,8 @@ enum AdjustmentType {
 }
 
 enum SurchargeSource {
-    intent
-    pricing
+    INTENT
+    PRICING
 }
 
 enum DeletionResult {

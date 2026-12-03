@@ -181,16 +181,16 @@ export interface ShippingLinePriceResult {
 
 export interface SurchargePriceResult {
     /**
-     * Set for a surcharge an admin or plugin added. Missing for a part the strategy adds, such
-     * as a `rounding` surcharge, and for a surcharge of `order` that isn't saved yet, which is
-     * returned at its own position in `order.surcharges`.
+     * The ID of a surcharge of `order`, which an admin or plugin added. A surcharge that isn't
+     * saved yet has a temporary ID in the working copy. Missing for a part the strategy adds,
+     * such as a `rounding` surcharge.
      */
     surchargeId?: ID;
     /**
      * Who owns the surcharge. Vendure sets it on the result: `intent` for a surcharge of `order`,
      * `pricing` for a part the strategy adds. A strategy may change the tax of an `intent`
      * surcharge, never its price. Every run replaces the `pricing` surcharges, so a strategy
-     * returns its parts on every run.
+     * returns its parts on every run. They keep their IDs while the strategy returns as many.
      */
     source?: SurchargeSource;
     type: SurchargeType;

@@ -55,7 +55,8 @@ export class OrderCalculator {
      * @description
      * Prices the Order with the configured {@link OrderPricingStrategy} and writes the prices to
      * the Order and its parts. The list prices of the lines are kept as they are: only the
-     * `updatedOrderLines` are rated again. Mutates the order object; nothing is saved.
+     * `updatedOrderLines` are rated again. Mutates the order object; nothing is saved. Save the
+     * Surcharges with {@link saveSurchargePrices}: the strategy's own surcharges can be new rows.
      */
     async applyPriceAdjustments(
         ctx: RequestContext,

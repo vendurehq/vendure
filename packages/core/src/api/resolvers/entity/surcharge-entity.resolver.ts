@@ -1,6 +1,6 @@
 import { Parent, ResolveField, Resolver } from '@nestjs/graphql';
+import { SurchargeSource } from '@vendure/common/lib/generated-types';
 
-import { SurchargeSource } from '../../../common/order-pricing/order-price-snapshot-types';
 import { Surcharge } from '../../../entity/surcharge/surcharge.entity';
 
 @Resolver('Surcharge')
@@ -10,6 +10,6 @@ export class SurchargeEntityResolver {
      */
     @ResolveField()
     source(@Parent() surcharge: Surcharge): SurchargeSource {
-        return surcharge.source ?? 'intent';
+        return surcharge.source === 'pricing' ? SurchargeSource.PRICING : SurchargeSource.INTENT;
     }
 }

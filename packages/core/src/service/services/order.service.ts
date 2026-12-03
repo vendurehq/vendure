@@ -2880,8 +2880,7 @@ export class OrderService implements OnApplicationBootstrap {
         relations?: RelationPaths<Order>,
         options?: ApplyPriceAdjustmentsOptions,
     ): Promise<Order> {
-        // Without a new Surcharge, the run doesn't return an OrderTotalWouldBeNegativeError
-        return this.priceAndSave(ctx, order, updatedOrderLines, relations, options, []) as Promise<Order>;
+        return this.priceAndSave(ctx, order, updatedOrderLines, relations, options);
     }
 
     /**
@@ -2894,7 +2893,22 @@ export class OrderService implements OnApplicationBootstrap {
         updatedOrderLines: OrderLine[] | undefined,
         relations: RelationPaths<Order> | undefined,
         options: ApplyPriceAdjustmentsOptions | undefined,
+    ): Promise<Order>;
+    private async priceAndSave(
+        ctx: RequestContext,
+        order: Order,
+        updatedOrderLines: OrderLine[] | undefined,
+        relations: RelationPaths<Order> | undefined,
+        options: ApplyPriceAdjustmentsOptions | undefined,
         newSurcharges: Surcharge[],
+    ): Promise<Order | OrderTotalWouldBeNegativeError>;
+    private async priceAndSave(
+        ctx: RequestContext,
+        order: Order,
+        updatedOrderLines: OrderLine[] | undefined,
+        relations: RelationPaths<Order> | undefined,
+        options: ApplyPriceAdjustmentsOptions | undefined,
+        newSurcharges: Surcharge[] = [],
     ): Promise<Order | OrderTotalWouldBeNegativeError> {
         const allPromotions = await this.promotionService.getActivePromotionsInChannel(ctx);
         const activePromotionsPre = await this.promotionService.getActivePromotionsOnOrder(ctx, order.id);

@@ -658,15 +658,22 @@ export class OrderModifier {
                 if (customFields) {
                     patchEntity(orderLine, { customFields });
                 }
-                const kept =
-                    quantity < initialLineQuantity && reductionPricing && 'snapshot' in reductionPricing
-                        ? reductionPricing.snapshot.lines.find(l => idsAreEqual(l.orderLineId, orderLine.id))
-                        : undefined;
-                if (kept) {
+                if (quantity < initialLineQuantity) {
                     // The units were cancelled above, with the other lowered quantities.
                     // cancelOrderByOrderLines() stores the reduced line on its own copy of the
                     // line. This copy is saved below, so it takes the same stored values. The
                     // strategy keeps them, unless the line's custom fields changed.
+                    const kept =
+                        reductionPricing && 'snapshot' in reductionPricing
+                            ? reductionPricing.snapshot.lines.find(l =>
+                                  idsAreEqual(l.orderLineId, orderLine.id),
+                              )
+                            : undefined;
+                    if (!kept) {
+                        throw new InternalServerError(
+                            `The lowered OrderLine ${String(orderLine.id)} has no cancellation`,
+                        );
+                    }
                     orderLine.quantity = quantity;
                     writeOrderLineSnapshot(orderLine, structuredClone(kept));
                     if (!customFields) {
@@ -881,11 +888,10 @@ export class OrderModifier {
             return priced;
         }
         const pricingResult = priced.result;
-        for (const surcharge of newSurcharges) {
-            surcharge.order = order;
-            await this.connection.getRepository(ctx, Surcharge).save(surcharge);
-            modification.surcharges.push(surcharge);
-        }
+        // Saves the new Surcharges and the strategy's parts now, so that a dry run returns them
+        // with IDs too. The resolver rolls a dry run back.
+        await saveSurchargePrices(ctx, this.connection, order);
+        modification.surcharges.push(...newSurcharges);
         if (shippingMethodsSet) {
             // applyShipping() falls back to another option or method when the chosen option is not
             // offered, and the chosen options of an Order whose shipping is kept may no longer be

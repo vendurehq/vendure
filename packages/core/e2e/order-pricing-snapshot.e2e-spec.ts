@@ -94,6 +94,7 @@ describe('Order pricing snapshot', () => {
         mergeConfig(testConfig(), {
             paymentOptions: { paymentMethodHandlers: [testSuccessfulPaymentMethod] },
             orderOptions: { orderPricingStrategy: strategy },
+            customFields: { OrderLine: [{ name: 'giftNote', type: 'string' }] },
         }),
     );
     let connection: TransactionalConnection;
@@ -719,7 +720,11 @@ describe('Order pricing snapshot', () => {
     // OSS-1819
     // OSS-1821
     describe('modifications that lower a quantity', () => {
-        async function lowerQuantity(placed: { id: string; lines: Array<{ id: string }> }, options: any) {
+        async function lowerQuantity(
+            placed: { id: string; lines: Array<{ id: string }> },
+            options: any,
+            customFields?: Record<string, string>,
+        ) {
             const payment: any = await connection.rawConnection
                 .getRepository('Payment')
                 .findOneOrFail({ where: { order: { id: placed.id.replace('T_', '') } } });
@@ -728,7 +733,13 @@ describe('Order pricing snapshot', () => {
                 input: {
                     dryRun: false,
                     orderId: placed.id,
-                    adjustOrderLines: [{ orderLineId: placed.lines[0].id, quantity: 1 }],
+                    adjustOrderLines: [
+                        {
+                            orderLineId: placed.lines[0].id,
+                            quantity: 1,
+                            ...(customFields ? { customFields } : {}),
+                        } as any,
+                    ],
                     refund: { paymentId: `T_${String(payment.id)}` },
                     options,
                 },
@@ -762,12 +773,27 @@ describe('Order pricing snapshot', () => {
             expect(after.totalWithTax).toBe(paid.totalWithTax - rows[0].priceWithTax);
         });
 
-        it('passes the lowered line as kept with recalculateTax, for the strategy to price again', async () => {
+        it('prices the lowered line again with recalculateTax, from the current rates', async () => {
             const placed = await placeOrder([{ variantId: 'T_1', quantity: 3 }], 'ONE_OFF');
             await lowerQuantity(placed, { freezePromotions: true, recalculateTax: true });
             expect(lastPriceOrderInput!.keptLines).toHaveLength(1);
-            const after = await loadOrder(placed.id);
-            expect(after.lines[0].quantity).toBe(1);
+            const line = (await loadOrder(placed.id)).lines[0];
+            expect(line.quantity).toBe(1);
+            const [taxLine] = line.taxLines;
+            expect(taxLine.amount).toBe(Math.round((line.proratedLinePrice * taxLine.taxRate) / 100));
+            expect(line.proratedLinePriceWithTax).toBe(line.proratedLinePrice + taxLine.amount!);
+        });
+
+        it('prices a lowered line whose custom fields change as a changed line', async () => {
+            const placed = await placeOrder([{ variantId: 'T_1', quantity: 3 }]);
+            await lowerQuantity(placed, { freezePromotions: true }, { giftNote: 'For Sam' });
+            expect(lastPriceOrderInput!.keptLines).toBeUndefined();
+            expect(lastPriceOrderInput!.changedLineIds.map(String)).toEqual([
+                placed.lines[0].id.replace('T_', ''),
+            ]);
+            const line = (await loadOrder(placed.id)).lines[0];
+            expect(line.quantity).toBe(1);
+            expect((line.customFields as any).giftNote).toBe('For Sam');
         });
     });
 
@@ -782,6 +808,24 @@ describe('Order pricing snapshot', () => {
                         sku
                         source
                         priceWithTax
+                    }
+                }
+            }
+        `);
+
+        const modifyOrderSurchargesDocument = adminGraphql(`
+            mutation ModifyOrderSurcharges($input: ModifyOrderInput!) {
+                modifyOrder(input: $input) {
+                    ... on Order {
+                        surcharges {
+                            id
+                            sku
+                            source
+                        }
+                    }
+                    ... on ErrorResult {
+                        errorCode
+                        message
                     }
                 }
             }
@@ -803,7 +847,7 @@ describe('Order pricing snapshot', () => {
                     ['HANDLING', 'pricing', 50],
                 ]);
                 const { order } = await adminClient.query(orderSurchargesDocument, { id: placed.id });
-                expect(order!.surcharges).toEqual([{ sku: 'HANDLING', source: 'pricing', priceWithTax: 50 }]);
+                expect(order!.surcharges).toEqual([{ sku: 'HANDLING', source: 'PRICING', priceWithTax: 50 }]);
                 expect(order!.surchargeTotalWithTax).toBe(50);
 
                 // A cancellation keeps the strategy's part as paid until the last line goes
@@ -819,6 +863,72 @@ describe('Order pricing snapshot', () => {
                 const cancelled = await loadOrder(placed.id);
                 expect(cancelled.surcharges.map(s => [s.id, s.priceWithTax])).toEqual([[rows[0].id, 0]]);
                 expect(cancelled.surchargeTotalWithTax).toBe(0);
+            } finally {
+                handlingFee = undefined;
+            }
+        });
+
+        it("keeps the ID of the strategy's part, and returns it with an ID from a dry run", async () => {
+            handlingFee = 50;
+            try {
+                const placed = await placeOrder([{ variantId: 'T_1', quantity: 1 }]);
+                const [part] = await surchargeRows(placed.id);
+                await adminClient.query(adminTransitionToStateDocument, {
+                    id: placed.id,
+                    state: 'Modifying',
+                });
+                const { modifyOrder } = await adminClient.query(modifyOrderSurchargesDocument, {
+                    input: {
+                        dryRun: true,
+                        orderId: placed.id,
+                        surcharges: [
+                            { description: 'Gift wrap', sku: 'WRAP', price: 300, priceIncludesTax: true },
+                        ],
+                    },
+                });
+                expect(
+                    (modifyOrder as any).surcharges.map((s: any) => [s.sku, s.source, s.id != null]),
+                ).toEqual([
+                    ['WRAP', 'INTENT', true],
+                    ['HANDLING', 'PRICING', true],
+                ]);
+                expect((modifyOrder as any).surcharges[1].id).toBe(`T_${String(part.id)}`);
+                // The dry run is rolled back
+                expect((await surchargeRows(placed.id)).map(r => [r.id, r.sku])).toEqual([
+                    [part.id, 'HANDLING'],
+                ]);
+            } finally {
+                handlingFee = undefined;
+            }
+        });
+
+        it("prices a surcharge from addSurchargeToOrder together with the strategy's part", async () => {
+            handlingFee = 50;
+            try {
+                await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
+                const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                    productVariantId: 'T_1',
+                    quantity: 1,
+                });
+                const orderId = String((addItemToOrder as any).id).replace('T_', '');
+                const [part] = await surchargeRows(orderId);
+                const orderService = server.app.get(OrderService);
+                const added = await orderService.addSurchargeToOrder(ctx, orderId, {
+                    description: 'Gift wrap',
+                    listPrice: 300,
+                    listPriceIncludesTax: true,
+                });
+                expect((added as Order).surchargeTotalWithTax).toBe(350);
+                const rows = await surchargeRows(orderId);
+                expect(rows.map(r => [r.sku, r.source, r.priceWithTax]).sort()).toEqual([
+                    ['', 'intent', 300],
+                    ['HANDLING', 'pricing', 50],
+                ]);
+                expect(rows.find(r => r.source === 'pricing').id).toBe(part.id);
+                await shopClient.query(removeAllOrderLinesDocument);
+                for (const row of rows.filter(r => r.source === 'intent')) {
+                    await orderService.removeSurchargeFromOrder(ctx, orderId, row.id);
+                }
             } finally {
                 handlingFee = undefined;
             }
@@ -841,7 +951,7 @@ describe('Order pricing snapshot', () => {
             expect(row.source).toBe('intent');
             await connection.rawConnection.getRepository('Surcharge').update(row.id, { source: null });
             const { order } = await adminClient.query(orderSurchargesDocument, { id: placed.id });
-            expect(order!.surcharges).toEqual([{ sku: 'WRAP', source: 'intent', priceWithTax: 300 }]);
+            expect(order!.surcharges).toEqual([{ sku: 'WRAP', source: 'INTENT', priceWithTax: 300 }]);
         });
     });
 
