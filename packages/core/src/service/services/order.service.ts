@@ -1533,6 +1533,8 @@ export class OrderService implements OnApplicationBootstrap {
         input: ModifyOrderInput,
     ): Promise<ErrorResultUnion<ModifyOrderResult, Order>> {
         const order = await this.getOrderOrThrow(ctx, input.orderId);
+        // The modifier writes the new prices to this Order
+        const { total: previousTotal, totalWithTax: previousTotalWithTax } = order;
         const result = await this.orderModifier.modifyOrder(ctx, input, order);
 
         if (isGraphQlErrorResult(result)) {
@@ -1550,6 +1552,10 @@ export class OrderService implements OnApplicationBootstrap {
             data: {
                 modificationId: result.modification.id,
                 promotionsFrozen: result.promotionsFrozen,
+                previousTotal,
+                previousTotalWithTax,
+                total: result.order.total,
+                totalWithTax: result.order.totalWithTax,
             },
         });
         return this.getOrderOrThrow(ctx, input.orderId);
