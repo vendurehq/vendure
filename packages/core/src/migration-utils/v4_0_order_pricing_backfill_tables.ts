@@ -1,11 +1,11 @@
 import { ID } from '@vendure/common/lib/shared-types';
+import { randomUUID } from 'crypto';
 import { EntityMetadata, QueryRunner } from 'typeorm';
 
 import { coreEntitiesMap } from '../entity/entities';
 
 // The database side of the v4 order pricing backfill (OSS-1833): table and column names from the
-// entity metadata, and batched writes. Postgres updates with `UPDATE ... FROM (VALUES ...)`; the
-// other databases use a CASE per column, which is correct but slow (OSS-1834 makes them fast).
+// entity metadata, and batched writes.
 
 /** The rows to update in one table: the ID and a value per column, by property name. */
 export interface BackfillUpdateRow {
@@ -23,6 +23,11 @@ export class BackfillTables {
     readonly isPostgres: boolean;
     readonly isSqlite: boolean;
     readonly isMysql: boolean;
+    /**
+     * Whether the primary keys are integers that the database generates in insertion order. With
+     * UUIDs, only `createdAt` orders the rows.
+     */
+    readonly idsAreOrdered: boolean;
     readonly order: EntityMetadata;
     readonly line: EntityMetadata;
     readonly shipping: EntityMetadata;
@@ -48,6 +53,7 @@ export class BackfillTables {
         this.history = connection.getMetadata(e.OrderHistoryEntry);
         this.modification = connection.getMetadata(e.OrderModification);
         this.modificationLine = connection.getMetadata(e.OrderModificationLine);
+        this.idsAreOrdered = !isUuidPrimaryKey(this.order);
     }
 
     esc(name: string): string {
@@ -71,12 +77,12 @@ export class BackfillTables {
      * set it on every row. Setting it to itself keeps it: the backfill doesn't change the order,
      * and the high-water mark of a later run reads it.
      */
-    keepUpdatedAt(metadata: EntityMetadata): string {
+    keepUpdatedAt(metadata: EntityMetadata, alias = ''): string {
         const column = metadata.updateDateColumn;
         if (!this.isMysql || !column) {
             return '';
         }
-        const name = this.esc(column.databaseName);
+        const name = `${alias}${this.esc(column.databaseName)}`;
         return `, ${name} = ${name}`;
     }
 
@@ -147,7 +153,7 @@ export class BackfillTables {
         return queryRunner === this.queryRunner ? this : new BackfillTables(queryRunner);
     }
 
-    /** A Postgres cast, so a parameter in a VALUES list or a CASE takes the column's type. */
+    /** A Postgres cast, so a parameter in a VALUES list takes the column's type. */
     private cast(metadata: EntityMetadata, propertyName: string): string {
         if (!this.isPostgres) {
             return '';
@@ -165,8 +171,10 @@ export class BackfillTables {
     }
 
     /**
-     * Updates `properties` of the given rows. Each row has a value for every property. Postgres
-     * joins a VALUES list on the ID; the others use a CASE per column.
+     * Updates `properties` of the given rows. Each row has a value for every property. Each batch
+     * is one statement that joins the table on a list of the rows: `UPDATE ... FROM (VALUES ...)`
+     * on Postgres and SQLite, and a join on a `UNION ALL` of the rows on MySQL and MariaDB, where
+     * the forms of a VALUES list differ between the two.
      */
     async update(
         metadata: EntityMetadata,
@@ -177,50 +185,47 @@ export class BackfillTables {
         if (!rows.length || !properties.length) {
             return;
         }
-        const qr = this.queryRunner;
-        const id = this.col(metadata, 'id');
         for (let offset = 0; offset < rows.length; offset += batchSize) {
             const batch = rows.slice(offset, offset + batchSize);
             const params: unknown[] = [];
             const p = (value: unknown) => this.param(params.push(value) - 1);
-            if (this.isPostgres) {
-                const names = ['id', ...properties.map((_, k) => `c${k}`)];
-                const tuples = batch.map(
-                    row =>
-                        `(${[
-                            `${p(row.id)}${this.cast(metadata, 'id')}`,
-                            ...properties.map(
-                                property =>
-                                    `${p(this.value(metadata, property, row.values[property]))}${this.cast(metadata, property)}`,
-                            ),
-                        ].join(', ')})`,
-                );
-                const sets = properties.map(
-                    (property, k) => `${this.col(metadata, property)} = v.${names[k + 1]}`,
-                );
-                await qr.query(
-                    `UPDATE ${this.table(metadata)} AS x SET ${sets.join(', ')}
-                     FROM (VALUES ${tuples.join(', ')}) AS v(${names.join(', ')})
-                     WHERE x.${id} = v.id`,
-                    params,
-                );
-            } else {
-                const sets = properties.map(property => {
-                    const whens = batch
-                        .map(
-                            row =>
-                                `WHEN ${p(row.id)} THEN ${p(this.value(metadata, property, row.values[property]))}`,
-                        )
-                        .join(' ');
-                    return `${this.col(metadata, property)} = CASE ${id} ${whens} END`;
-                });
-                const ids = batch.map(row => p(row.id)).join(', ');
-                await qr.query(
-                    `UPDATE ${this.table(metadata)} SET ${sets.join(', ')}${this.keepUpdatedAt(metadata)} WHERE ${id} IN (${ids})`,
-                    params,
-                );
-            }
+            // The row's values, in the order of `names`, as parameters.
+            const tuple = (row: BackfillUpdateRow) => [
+                `${p(row.id)}${this.cast(metadata, 'id')}`,
+                ...properties.map(
+                    property =>
+                        `${p(this.value(metadata, property, row.values[property]))}${this.cast(metadata, property)}`,
+                ),
+            ];
+            const names = ['id', ...properties.map((_, k) => `c${k}`)].map(name => this.esc(name));
+            const sets = properties.map(
+                (property, k) => `${this.col(metadata, property)} = v.${names[k + 1]}`,
+            );
+            await this.queryRunner.query(this.updateQuery(metadata, names, sets, batch.map(tuple)), params);
         }
+    }
+
+    private updateQuery(metadata: EntityMetadata, names: string[], sets: string[], tuples: string[][]) {
+        const table = this.table(metadata);
+        const id = this.col(metadata, 'id');
+        if (this.isMysql) {
+            const rows = tuples.map((row, i) =>
+                i === 0
+                    ? `SELECT ${row.map((value, k) => `${value} AS ${names[k]}`).join(', ')}`
+                    : `SELECT ${row.join(', ')}`,
+            );
+            return `UPDATE ${table} x JOIN (${rows.join(' UNION ALL ')}) v ON x.${id} = v.${names[0]}
+                    SET ${sets.map(set => `x.${set}`).join(', ')}${this.keepUpdatedAt(metadata, 'x.')}`;
+        }
+        const values = tuples.map(row => `(${row.join(', ')})`).join(', ');
+        if (this.isSqlite) {
+            // SQLite names the columns of a VALUES list column1, column2, ...; the CTE renames them.
+            return `WITH v(${names.join(', ')}) AS (VALUES ${values})
+                    UPDATE ${table} SET ${sets.join(', ')} FROM v WHERE ${table}.${id} = v.${names[0]}`;
+        }
+        return `UPDATE ${table} AS x SET ${sets.join(', ')}
+                FROM (VALUES ${values}) AS v(${names.join(', ')})
+                WHERE x.${id} = v.${names[0]}`;
     }
 
     /**
@@ -237,7 +242,11 @@ export class BackfillTables {
         if (!rows.length) {
             return;
         }
+        // The database generates an integer ID; a UUID comes from the application, as TypeORM's
+        // own inserts do on MySQL and SQLite.
+        const uuid = isUuidPrimaryKey(metadata);
         const columns = [
+            ...(uuid ? [this.col(metadata, 'id')] : []),
             ...(discriminator ? [this.discriminator(metadata)] : []),
             ...properties.map(property => this.col(metadata, property)),
         ];
@@ -248,6 +257,7 @@ export class BackfillTables {
             const tuples = batch.map(
                 row =>
                     `(${[
+                        ...(uuid ? [`${p(randomUUID())}${this.cast(metadata, 'id')}`] : []),
                         ...(discriminator ? [p(discriminator)] : []),
                         ...properties.map(property => p(this.value(metadata, property, row[property]))),
                     ].join(', ')})`,
@@ -258,4 +268,10 @@ export class BackfillTables {
             );
         }
     }
+}
+
+/** Whether an entity's primary key is a UUID (`UuidIdStrategy`). */
+export function isUuidPrimaryKey(metadata: Pick<EntityMetadata, 'primaryColumns'>): boolean {
+    const [id] = metadata.primaryColumns;
+    return !!id && (id.generationStrategy === 'uuid' || ['uuid', 'varchar', String].includes(id.type as any));
 }

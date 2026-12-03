@@ -3,7 +3,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { ensureConfigLoaded } from '../config/config-helpers';
 
-import { assertBackfillSchema, assertNumericIds } from './v4_0_order_pricing_backfill';
+import { assertBackfillSchema } from './v4_0_order_pricing_backfill';
+import { isUuidPrimaryKey } from './v4_0_order_pricing_backfill_tables';
 import { V4_ORDER_PRICING_SNAPSHOT_COLUMNS } from './v4_0_order_pricing_snapshot_columns';
 
 describe('order pricing backfill runner', () => {
@@ -11,13 +12,11 @@ describe('order pricing backfill runner', () => {
         await ensureConfigLoaded();
     });
 
-    describe('assertNumericIds()', () => {
-        const tables = (column: Record<string, unknown>) => ({ order: { primaryColumns: [column] } }) as any;
+    describe('isUuidPrimaryKey()', () => {
+        const metadata = (column: Record<string, unknown>) => ({ primaryColumns: [column] }) as any;
 
-        it('accepts an integer primary key', () => {
-            expect(() =>
-                assertNumericIds(tables({ generationStrategy: 'increment', type: 'int' })),
-            ).not.toThrow();
+        it('returns false for an integer primary key', () => {
+            expect(isUuidPrimaryKey(metadata({ generationStrategy: 'increment', type: 'int' }))).toBe(false);
         });
 
         it.each([
@@ -25,8 +24,8 @@ describe('order pricing backfill runner', () => {
             ['a uuid column', { type: 'uuid' }],
             ['a varchar column', { type: 'varchar' }],
             ['a String column', { type: String }],
-        ])('refuses %s', (_, column) => {
-            expect(() => assertNumericIds(tables(column))).toThrow(/numeric entity IDs only/);
+        ])('recognises %s', (_, column) => {
+            expect(isUuidPrimaryKey(metadata(column))).toBe(true);
         });
     });
 
@@ -62,6 +61,7 @@ describe('order pricing backfill runner', () => {
             add('order_line_reference', 'priceWithTax');
             add('shipping_line', 'shippingMethodId', options.methodNullable ?? true);
             return {
+                query: () => Promise.resolve([{ version: '3.45.1' }]),
                 getTable: (name: string) =>
                     Promise.resolve(
                         new Table({
@@ -90,6 +90,18 @@ describe('order pricing backfill runner', () => {
             );
             await expect(assertBackfillSchema(columnsOf({ without: ['order.total'] }), t)).rejects.toThrow(
                 'order.total is missing',
+            );
+        });
+
+        it('refuses SQLite before 3.33, which has no UPDATE … FROM', async () => {
+            const sqlite = { ...t, isSqlite: true };
+            const withVersion = (version: string) => ({
+                ...columnsOf(),
+                query: () => Promise.resolve([{ version }]),
+            });
+            await expect(assertBackfillSchema(withVersion('3.33.0'), sqlite)).resolves.toBeUndefined();
+            await expect(assertBackfillSchema(withVersion('3.32.3'), sqlite)).rejects.toThrow(
+                'needs SQLite 3.33 or later, for UPDATE … FROM. This database runs SQLite 3.32.3.',
             );
         });
 
