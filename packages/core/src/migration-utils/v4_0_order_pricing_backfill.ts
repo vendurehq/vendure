@@ -1186,41 +1186,45 @@ function selection(t: BackfillTables, options: RunOptions, p: (v: unknown) => st
 }
 
 /**
- * Splits the IDs of the orders to backfill into one range per worker, `(from, to]`, of about the
- * same number of orders, so each worker reads its orders with a range scan of the primary key.
+ * One worker's share of the orders: the IDs after `after` (from the first, when it is undefined)
+ * up to and including `to`. The bounds are IDs as the database returns them and are only
+ * compared by the database, so no arithmetic assumes a numeric ID.
+ */
+interface OrderIdRange {
+    after?: ID;
+    to: ID;
+}
+
+/**
+ * Splits the IDs of the orders to backfill into one range per worker, of about the same number of
+ * orders, so each worker reads its orders with a range scan of the primary key.
  */
 async function idRanges(
     qr: QueryRunner,
     t: BackfillTables,
     options: RunOptions,
     workers: number,
-): Promise<Array<[number, number]>> {
+): Promise<OrderIdRange[]> {
     const params: unknown[] = [];
     const id = t.col(t.order, 'id');
-    const [row] = await qr.query(
-        `SELECT MIN(${id}) AS ${t.esc('min')}, MAX(${id}) AS ${t.esc('max')} FROM ${t.table(t.order)}
-         WHERE ${selection(t, options, v => t.param(params.push(v) - 1))}`,
-        params,
-    );
-    if (row?.min == null) {
-        return [];
-    }
-    const min = Number(row.min) - 1;
     if (workers === 1) {
-        return [[min, Number(row.max)]];
+        const [row] = await qr.query(
+            `SELECT MAX(${id}) AS ${t.esc('max')} FROM ${t.table(t.order)}
+             WHERE ${selection(t, options, v => t.param(params.push(v) - 1))}`,
+            params,
+        );
+        return row?.max == null ? [] : [{ to: row.max }];
     }
     // The highest ID of each of `workers` groups of the same size, in ID order, so a stretch of
     // orders that are done already isn't one worker's share.
-    const tileParams: unknown[] = [];
     const tiles: any[] = await qr.query(
         `SELECT MAX(${t.esc('id')}) AS ${t.esc('to')} FROM (
              SELECT ${id} AS ${t.esc('id')}, NTILE(${workers}) OVER (ORDER BY ${id}) AS ${t.esc('tile')}
-             FROM ${t.table(t.order)} WHERE ${selection(t, options, v => t.param(tileParams.push(v) - 1))}
+             FROM ${t.table(t.order)} WHERE ${selection(t, options, v => t.param(params.push(v) - 1))}
          ) q GROUP BY ${t.esc('tile')} ORDER BY 1`,
-        tileParams,
+        params,
     );
-    const bounds = [min, ...tiles.map(tile => Number(tile.to))];
-    return bounds.slice(1).map((to, i) => [bounds[i], to]);
+    return tiles.map((tile, i) => ({ after: i === 0 ? undefined : tiles[i - 1].to, to: tile.to }));
 }
 
 async function runWorkers(
@@ -1275,12 +1279,12 @@ async function runWorkers(
     // once all of them have stopped.
     let failed = false;
     const settled = await Promise.allSettled(
-        ranges.map(async ([from, to], w) => {
+        ranges.map(async ({ after, to }, w) => {
             const qr = workers === 1 ? queryRunner : queryRunner.connection.createQueryRunner();
             const result = emptyResult();
             const runner = new ChunkRunner(qr, t.withQueryRunner(qr), schema, options, result);
             const limit = options.limit != null ? Math.ceil(options.limit / workers) : Infinity;
-            let lastId: ID = from;
+            let lastId: ID | undefined = after;
             try {
                 while (result.orders < limit && !failed) {
                     const s = Date.now();
@@ -1292,7 +1296,7 @@ async function runWorkers(
                     const orderRows: any[] = await qr.query(
                         `SELECT ${orderColumns.map(c => `${t.col(t.order, c)} AS ${t.esc(c)}`).join(', ')}${customFieldSelect}
                          FROM ${t.table(t.order)}
-                         WHERE ${selection(t, options, p)} AND ${id} > ${p(lastId)} AND ${id} <= ${p(to)}
+                         WHERE ${selection(t, options, p)}${lastId != null ? ` AND ${id} > ${p(lastId)}` : ''} AND ${id} <= ${p(to)}
                          ORDER BY ${id} LIMIT ${p(Math.min(chunkSize, limit - result.orders))}`,
                         params,
                     );
