@@ -84,7 +84,8 @@ export interface OrderPricingBackfillOptions {
     /**
      * @description
      * Whether an order was imported from another platform, for example
-     * `order => order.customFields.isLegacyOrder`. An imported order without a shipping line gets
+     * `order => order.customFields.isLegacyOrder`. The custom fields are as TypeORM reads them,
+     * except that a boolean is a boolean on every database. An imported order without a shipping line gets
      * one with no ShippingMethod, from its stored `shipping` and `shippingWithTax`. Any difference
      * from its stored totals goes into an "Imported order difference" surcharge, and its
      * `pricingMeta` is `{ source: 'v3-import' }`.
@@ -307,6 +308,13 @@ const groupBy = <T>(rows: T[], key: (row: T) => string): Map<string, T[]> => {
     return groups;
 };
 
+/**
+ * Vendure stores a boolean custom field as `tinyint` on MySQL, which TypeORM reads as 1 or 0. The
+ * GraphQL API shows it as a boolean, so `isImportedOrder` gets one on every database.
+ */
+const booleanCustomField = (t: BackfillTables, column: { type: unknown }, value: unknown) =>
+    t.isMysql && column.type === 'tinyint' && value != null ? !!Number(value) : value;
+
 /** The row with the highest ID. */
 const newest = <T extends { id: ID }>(rows: T[]): T | undefined =>
     rows.reduce<T | undefined>((a, b) => (!a || Number(b.id) > Number(a.id) ? b : a), undefined);
@@ -387,23 +395,44 @@ class ChunkRunner {
     }
 
     /** Deletes the rows that an earlier backfill of these orders created. */
+    /**
+     * Deletes the rows an earlier backfill created. The rows are found with a plain SELECT and
+     * deleted by ID: on MySQL a `DELETE ... WHERE orderId IN (...)` takes gap locks even where it
+     * matches nothing, and parallel workers that insert into those gaps wait on each other.
+     */
     private async deleteCreatedRows(orderIds: ID[]) {
         const { t } = this;
         let params: unknown[] = [];
-        await this.qr.query(
-            `DELETE FROM ${t.table(t.surcharge)}
+        const surcharges: any[] = await this.qr.query(
+            `SELECT ${t.col(t.surcharge, 'id')} AS ${t.esc('id')} FROM ${t.table(t.surcharge)}
              WHERE ${t.col(t.surcharge, 'order')} IN (${this.inList(orderIds, params)})
                AND ${t.col(t.surcharge, 'sku')} IN (${this.inList([...V3_BACKFILL_SURCHARGE_SKUS], params)})`,
             params,
         );
         // On 3.x every shipping line has a ShippingMethod; one without is the backfill's.
         params = [];
-        await this.qr.query(
-            `DELETE FROM ${t.table(t.shipping)}
+        const shippingLines: any[] = await this.qr.query(
+            `SELECT ${t.col(t.shipping, 'id')} AS ${t.esc('id')} FROM ${t.table(t.shipping)}
              WHERE ${t.col(t.shipping, 'order')} IN (${this.inList(orderIds, params)})
                AND ${t.col(t.shipping, 'shippingMethodId')} IS NULL`,
             params,
         );
+        for (const [metadata, rows] of [
+            [t.surcharge, surcharges],
+            [t.shipping, shippingLines],
+        ] as const) {
+            if (rows.length) {
+                params = [];
+                await this.qr.query(
+                    `DELETE FROM ${t.table(metadata)}
+                     WHERE ${t.col(metadata, 'id')} IN (${this.inList(
+                         rows.map(r => r.id),
+                         params,
+                     )})`,
+                    params,
+                );
+            }
+        }
     }
 
     /** The last OrderModification of each of the chunk's orders that has one. */
@@ -1221,7 +1250,11 @@ async function runWorkers(
         row.customFields = Object.fromEntries(
             customFieldColumns.map((c, k) => [
                 c.propertyName,
-                queryRunner.connection.driver.prepareHydratedValue(row[`cf${k}`], c),
+                booleanCustomField(
+                    t,
+                    c,
+                    queryRunner.connection.driver.prepareHydratedValue(row[`cf${k}`], c),
+                ),
             ]),
         );
         return row;
