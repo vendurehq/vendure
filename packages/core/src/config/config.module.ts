@@ -244,7 +244,8 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
         const { process: fulfillmentProcess, shippingLineAssignmentStrategy } =
             this.configService.shippingOptions;
         const { process: paymentProcess, refundDestinations } = this.configService.paymentOptions;
-        const { entityIdStrategy, moneyStrategy, slugStrategy } = this.configService.entityOptions;
+        const { entityIdStrategy, moneyStrategy, slugStrategy, entityInterceptors } =
+            this.configService.entityOptions;
         const { errorHandlers } = this.configService.systemOptions;
         const { assetImportStrategy } = this.configService.importExportOptions;
         const { refundProcess: refundProcess } = this.configService.paymentOptions;
@@ -299,6 +300,7 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
             ...(encryptionStrategy ? [encryptionStrategy] : []),
             ...(secretAccessStrategy ? [secretAccessStrategy] : []),
             ...orderInterceptors,
+            ...entityInterceptors,
             schedulerStrategy,
             adminApiKeyStrategy,
             shopApiKeyStrategy,

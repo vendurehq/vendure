@@ -7,6 +7,7 @@ import ms, { type StringValue } from 'ms';
 import { IsNull } from 'typeorm';
 
 import { ForbiddenError } from '../../common/error/errors';
+import { GqlExecutionContext } from '../../common/nestjs-graphql-internals';
 import { API_KEY_AUTH_STRATEGY_NAME } from '../../config';
 import { ConfigService } from '../../config/config.service';
 import { Logger, LogLevel } from '../../config/logger/vendure-logger';
@@ -73,7 +74,14 @@ export class AuthGuard implements CanActivate {
                 // default, so clearing it here would log the user out of the API they belong to.
                 session = undefined;
             }
-            requestContext = await this.requestContextService.fromRequest(req, info, permissions, session);
+            const args = info ? GqlExecutionContext.create(context).getArgs() : undefined;
+            requestContext = await this.requestContextService.fromRequest(
+                req,
+                info,
+                permissions,
+                session,
+                args,
+            );
 
             const updatedSession = await this.setActiveChannel(requestContext, session);
             if (updatedSession) {
@@ -85,6 +93,7 @@ export class AuthGuard implements CanActivate {
                     info,
                     permissions,
                     updatedSession,
+                    args,
                 );
             }
             const sessionOutOfScope = await this.withoutOutOfScopeCustomer(
@@ -97,6 +106,7 @@ export class AuthGuard implements CanActivate {
                     info,
                     permissions,
                     sessionOutOfScope,
+                    args,
                 );
             }
             internal_setRequestContext(req, requestContext, context);

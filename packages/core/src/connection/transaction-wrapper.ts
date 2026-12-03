@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { from, lastValueFrom, Observable } from 'rxjs';
 import { DataSource, EntityManager, QueryRunner } from 'typeorm';
 import { TransactionAlreadyStartedError } from 'typeorm/error/TransactionAlreadyStartedError';
@@ -24,6 +25,11 @@ import { TransactionSubscriber } from './transaction-subscriber';
  */
 @Injectable()
 export class TransactionWrapper {
+    private readonly transactionStorage = new AsyncLocalStorage<{
+        ctx: RequestContext;
+        queryRunner: QueryRunner;
+    }>();
+
     constructor(
         private configService: ConfigService,
         private transactionSubscriber: TransactionSubscriber,
@@ -68,7 +74,7 @@ export class TransactionWrapper {
 
         try {
             const result = await this.runWithRetries(
-                () => work(ctx),
+                () => this.transactionStorage.run({ ctx, queryRunner }, () => lastValueFrom(from(work(ctx)))),
                 () => queryRunner,
                 // A retry has to roll the transaction back and start a fresh one. That is only
                 // ours to do when we opened the transaction in the first place. When the runner
@@ -110,6 +116,16 @@ export class TransactionWrapper {
                 await queryRunner.release();
             }
         }
+    }
+
+    /**
+     * @description
+     * Returns the RequestContext of the transaction which the current call runs in, when the
+     * given QueryRunner is the one of that transaction.
+     */
+    getRequestContext(queryRunner: QueryRunner): RequestContext | undefined {
+        const transaction = this.transactionStorage.getStore();
+        return transaction?.queryRunner === queryRunner ? transaction.ctx : undefined;
     }
 
     /**
