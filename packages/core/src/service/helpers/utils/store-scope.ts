@@ -65,8 +65,9 @@ function computeStoreScope(metadata: EntityMetadata): StoreScope | undefined {
  * Limits the query to the rows of the given alias which are in the given Store: assigned to it, for
  * a StoreAware entity, or belonging to it, for a Store record.
  *
- * Entities scoped by `storeAssignment` are limited through their `channels` relation instead, as
- * every other ChannelAware entity is, because the Store's id is also its Channel's id.
+ * Entities scoped by `storeAssignment` (Product and Collection) are limited by
+ * `ChannelAssignmentService.restrictToChannel()` instead, with the Store's id as the Channel id: it
+ * also finds the members a Store has without a row, such as the global ones of an `ALL` Store.
  */
 export function restrictToStore<T extends ObjectLiteral>(
     qb: SelectQueryBuilder<T>,
