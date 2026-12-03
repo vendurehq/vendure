@@ -5,6 +5,7 @@ import type {
     ChannelAssignment,
     StoreAssignment,
 } from '../../../entity/channel-assignment/channel-assignment';
+import type { StoreListingChange } from '../../../event-bus/events/store-listing-change';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
@@ -25,6 +26,7 @@ import {
     registerChannelCustomFieldsStore,
     unregisterChannelCustomFieldsStore,
 } from '../../../entity/channel-assignment/channel-custom-fields';
+import { Store } from '../../../entity/store/store.entity';
 
 /**
  * Describes how a ChannelAware entity's channel assignment rows are stored.
@@ -184,6 +186,64 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
             where: { [meta.entityIdProperty]: In(entityIds), [meta.scopeIdProperty]: channelId },
         });
         return new Map(rows.map((row: any) => [String(row[meta.entityIdProperty]), row as T]));
+    }
+
+    /**
+     * @description
+     * Returns the ids of the given entities which the Store lists: those with an assignment row in
+     * the Store. ProductStoreEvent and CollectionStoreEvent report it before and after a change.
+     *
+     * @since 4.0.0
+     */
+    async getIdsListedInStore(
+        ctx: RequestContext,
+        entityType: AnyEntity,
+        entityIds: ID[],
+        storeId: ID,
+    ): Promise<Set<string>> {
+        return new Set((await this.getAssignments(ctx, entityType, entityIds, storeId)).keys());
+    }
+
+    /**
+     * @description
+     * Reads which of the given entities the Store lists now, and returns a function which reads it
+     * again after a change. That resolves to a function which gives an entity's
+     * {@link StoreListingChange} by its id.
+     * ProductStoreEvent and CollectionStoreEvent report these changes.
+     *
+     * @example
+     * ```ts
+     * const listingChanges = await channelAssignmentService.trackStoreListing(ctx, Product, ids, store.id);
+     * // ...assign or remove the Products...
+     * const changeOf = await listingChanges();
+     * changeOf(product.id); // { before: true, after: false }
+     * ```
+     *
+     * @since 4.0.0
+     */
+    async trackStoreListing(
+        ctx: RequestContext,
+        entityType: AnyEntity,
+        entityIds: ID[],
+        storeId: ID,
+    ): Promise<() => Promise<(entityId: ID) => StoreListingChange>> {
+        const before = await this.getIdsListedInStore(ctx, entityType, entityIds, storeId);
+        return async () => {
+            const after = await this.getIdsListedInStore(ctx, entityType, entityIds, storeId);
+            return entityId => ({ before: before.has(String(entityId)), after: after.has(String(entityId)) });
+        };
+    }
+
+    /**
+     * @description
+     * Returns the Store which an assignment input names by a Channel id, such as the target of
+     * `assignProductsToChannel`.
+     *
+     * @since 4.0.0
+     */
+    getStoreOfChannel(ctx: RequestContext, channelId: ID): Promise<Store> {
+        // TODO(v4-channels P11-2): the target is given as a Channel id, which is also the id of its Store while Channel exists.
+        return this.connection.getEntityOrThrow(ctx, Store, channelId);
     }
 
     /**

@@ -1,7 +1,7 @@
 ---
-title: "Breaking API Changes"
-metaTitle: "Vendure v3 to v4 Breaking API Changes"
-metaDescription: "Breaking API changes in Vendure v4 that affect plugins, custom code and Admin API clients, with the codemods and searches that find them."
+title: 'Breaking API Changes'
+metaTitle: 'Vendure v3 to v4 Breaking API Changes'
+metaDescription: 'Breaking API changes in Vendure v4 that affect plugins, custom code and Admin API clients, with the codemods and searches that find them.'
 order: 3
 ---
 
@@ -9,8 +9,8 @@ This page lists the v4 changes that break plugins, custom code and Admin API cli
 
 ## Codemods
 
-| Codemod | Change |
-|---|---|
+| Codemod                                       | Change                                                                                      |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | `npx vendure codemod role-assignments [path]` | [Role assignments](/developer-guide/migrating-from-v3/role-assignments#running-the-codemod) |
 
 A codemod makes the edits that have one right answer. Where the replacement depends on what your code is meant to do, it adds a `// TODO(vendure-v4):` comment naming the replacement instead.
@@ -34,18 +34,18 @@ rg -n "useExperimentalBundle|tanstackRouterPluginOptions|from '@/(vdb|graphql)/"
 rg -n "productVariantPrices|implements ProductVariantPrice(Selection|Calculation)Strategy"
 ```
 
-| Match | What to do |
-|---|---|
-| `RoleChangeEvent` | Subscribe to `RoleAssignmentEvent`. See [Events](/developer-guide/migrating-from-v3/role-assignments#events). |
-| `trackInventory`, `outOfStockThreshold`, `StockLocationStrategy`, `getAvailableStock(`, `createCancellationsForOrderLines` | See [Updating your code](/developer-guide/migrating-from-v3/inventory-tracking#updating-your-code). |
-| `getCustomerRole`, `CUSTOMER_ROLE_CODE`, `CUSTOMER_ROLE_DESCRIPTION` | Remove. There is no Customer role. See [Customers](/developer-guide/migrating-from-v3/role-assignments#customers). |
-| `getChannelsForRole`, `assignRoleToChannel`, `assertActiveUserCanGrantRoles`, `createApiKeyUser(`, `createAdministratorAndUser(` | See [Services](/developer-guide/migrating-from-v3/role-assignments#services). |
-| `user_roles_role`, `role_channels_channel` in SQL | Query the `role_assignment` table. See [Entities](/developer-guide/migrating-from-v3/role-assignments#entities). |
-| `implements SessionCacheStrategy` | Check that it stores `globalPermissions`. See [Sessions and permission checks](/developer-guide/migrating-from-v3/role-assignments#sessions-and-permission-checks). |
-| `roleIds` in Admin API calls | Works on the active Channel only. Move multi-channel clients to `assignRolesToUser`. See [Admin API](/developer-guide/migrating-from-v3/role-assignments#admin-api). |
-| Anything matched by the three searches before the last | See [Removed deprecated APIs](#removed-deprecated-apis). |
-| `useExperimentalBundle`, `tanstackRouterPluginOptions`, imports from `@/vdb/` or `@/graphql/` | See [The Dashboard is served from its pre-built bundle](#the-dashboard-is-served-from-its-pre-built-bundle). |
-| `productVariantPrices`, a custom `ProductVariantPriceSelectionStrategy` or `ProductVariantPriceCalculationStrategy` | See [ProductVariant prices are loaded per Channel](#productvariant-prices-are-loaded-per-channel). |
+| Match                                                                                                                            | What to do                                                                                                                                                           |
+| -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `RoleChangeEvent`                                                                                                                | Subscribe to `RoleAssignmentEvent`. See [Events](/developer-guide/migrating-from-v3/role-assignments#events).                                                        |
+| `trackInventory`, `outOfStockThreshold`, `StockLocationStrategy`, `getAvailableStock(`, `createCancellationsForOrderLines`       | See [Updating your code](/developer-guide/migrating-from-v3/inventory-tracking#updating-your-code).                                                                  |
+| `getCustomerRole`, `CUSTOMER_ROLE_CODE`, `CUSTOMER_ROLE_DESCRIPTION`                                                             | Remove. There is no Customer role. See [Customers](/developer-guide/migrating-from-v3/role-assignments#customers).                                                   |
+| `getChannelsForRole`, `assignRoleToChannel`, `assertActiveUserCanGrantRoles`, `createApiKeyUser(`, `createAdministratorAndUser(` | See [Services](/developer-guide/migrating-from-v3/role-assignments#services).                                                                                        |
+| `user_roles_role`, `role_channels_channel` in SQL                                                                                | Query the `role_assignment` table. See [Entities](/developer-guide/migrating-from-v3/role-assignments#entities).                                                     |
+| `implements SessionCacheStrategy`                                                                                                | Check that it stores `globalPermissions`. See [Sessions and permission checks](/developer-guide/migrating-from-v3/role-assignments#sessions-and-permission-checks).  |
+| `roleIds` in Admin API calls                                                                                                     | Works on the active Channel only. Move multi-channel clients to `assignRolesToUser`. See [Admin API](/developer-guide/migrating-from-v3/role-assignments#admin-api). |
+| Anything matched by the three searches before the last                                                                           | See [Removed deprecated APIs](#removed-deprecated-apis).                                                                                                             |
+| `useExperimentalBundle`, `tanstackRouterPluginOptions`, imports from `@/vdb/` or `@/graphql/`                                    | See [The Dashboard is served from its pre-built bundle](#the-dashboard-is-served-from-its-pre-built-bundle).                                                         |
+| `productVariantPrices`, a custom `ProductVariantPriceSelectionStrategy` or `ProductVariantPriceCalculationStrategy`              | See [ProductVariant prices are loaded per Channel](#productvariant-prices-are-loaded-per-channel).                                                                   |
 
 **Done when:** every match is updated, and `npx tsc --noEmit` passes.
 
@@ -127,9 +127,9 @@ A ShippingMethod can now offer several priced [shipping options](/core-concepts/
 - **`OrderModifier.setShippingMethods()`** returns a `SetShippingMethodsResult` with the `order` and a `selectionKept()` function rather than the Order itself. As before, it does not price the ShippingLines: recalculate the Order afterwards, then pass its ShippingLines to `selectionKept()` to find out whether a selected option was refused. `OrderService.setShippingMethod()` does both.
 - **`ShippingLine`** has two new nullable columns, `shippingOptionCode` and `shippingOptionName`. The generated migration adds them.
 - **A ShippingLine can have no ShippingMethod**, such as the shipping of an order imported from another platform. Its price and adjustments are fixed: recalculating the Order keeps them, and shipping promotions do not apply to it. Code which reads the ShippingMethod of a ShippingLine must handle `null`:
-  - The GraphQL field `ShippingLine.shippingMethod` is nullable. Generated TypeScript types change accordingly.
-  - The entity property `ShippingLine.shippingMethod` has the type `ShippingMethod | null`, for example in a `ShippingLineAssignmentStrategy`: write `shippingLine.shippingMethod?.customFields`.
-  - The `shippingMethodId` column of the `shipping_line` table is nullable. The generated migration changes it.
+    - The GraphQL field `ShippingLine.shippingMethod` is nullable. Generated TypeScript types change accordingly.
+    - The entity property `ShippingLine.shippingMethod` has the type `ShippingMethod | null`, for example in a `ShippingLineAssignmentStrategy`: write `shippingLine.shippingMethod?.customFields`.
+    - The `shippingMethodId` column of the `shipping_line` table is nullable. The generated migration changes it.
 
 ## Tax rates
 
@@ -183,6 +183,16 @@ Facets, FacetValues, Assets and Collections now have an owner: global, or a Stor
 - **Facet codes are unique per owner.** A Store can have a Facet with the same code as a global Facet. `FacetService.findByCode()` returns the Store's own Facet first, then the global one. A global context finds only the global one.
 - **A Collection sits under the root, under a global Collection, or under a Collection with the same owner.** So a Store's Collection can sit under a global parent, but a global Collection cannot move under a Store's Collection. A Collection created in a global context under a Store's Collection belongs to that Store. A `parentId` which is not in the active Channel is now an error. In v3 the Collection was created without a parent. `updateCollection` with a new `parentId` now moves the Collection as `moveCollection` does, to the end of its new siblings, with the same checks.
 - **`AssetChannelEvent` is removed.** Assigning an Asset to a Channel, or removing it from one, publishes an `AssetEvent` of type `updated`. Subscribe to `AssetEvent` instead.
+
+## Product and Collection Store events
+
+Products and Collections are assigned to Stores (see [Product and Collection assignments](/developer-guide/migrating-from-v3/database-migration#product-and-collection-assignments)), and their events say so.
+
+- **`ProductChannelEvent` is replaced by `ProductStoreEvent`.** It carries the `product`, the `store` and `listed` (a `StoreListingChange`, `{ before, after }`), which says whether the Store lists the Product before and after the change, instead of `channelId` and `type`. `type: 'assigned'` becomes `listed.after === true`, and `type: 'removed'` becomes `listed.after === false`. While Channels exist, each Store has the id of its Channel, so `event.store.id` is the id that `event.channelId` was. Treat it as a Store id: it will stop matching a Channel id when Channels are removed.
+- **`CollectionStoreEvent` is new.** Assigning a Collection to a Store, or removing it from one, publishes it, with the same shape. `CollectionModificationEvent` is still published as before.
+- The events are published for every Product or Collection in the request, as `ProductChannelEvent` was, also when nothing changes. So `listed.before` and `listed.after` can be equal: assigning one which the Store already lists gives `true` for both, and removing one which it does not list gives `false` for both. Check `listed.before !== listed.after` to react only to changes.
+
+Search your code for `ProductChannelEvent` and update each subscriber by hand, since the payload changes.
 
 ## Changed defaults
 
@@ -297,23 +307,23 @@ orderOptions: {
 
 The Vendure CLI signs in with a device login, so the browser login API that `@vendure/cli` exported since v3.8.0 is removed. It was not deprecated first.
 
-| Removed | Use instead |
-|---|---|
-| `loginWithBrowser()`, `ConsoleBrowserLoginOptions` | `loginWithDevice()`, which stores the login the CLI shares. See [Console authentication](https://github.com/vendurehq/vendure/blob/major/packages/cli/CONSOLE_AUTH.md). |
-| `refreshSession()`, `ConsoleRefreshOptions`, `ConsoleTokenGrantError` | `getAccessToken()`, which renews the stored login, or `refreshAccessToken()` after a 401 |
-| Imports from `@vendure/cli/dist/commands/console/cli-auth` | The package root, `@vendure/cli` |
-| `ConsoleSession.refreshToken` | Nothing. The session an `afterConsoleLink` hook gets never carried one. |
+| Removed                                                               | Use instead                                                                                                                                                             |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `loginWithBrowser()`, `ConsoleBrowserLoginOptions`                    | `loginWithDevice()`, which stores the login the CLI shares. See [Console authentication](https://github.com/vendurehq/vendure/blob/major/packages/cli/CONSOLE_AUTH.md). |
+| `refreshSession()`, `ConsoleRefreshOptions`, `ConsoleTokenGrantError` | `getAccessToken()`, which renews the stored login, or `refreshAccessToken()` after a 401                                                                                |
+| Imports from `@vendure/cli/dist/commands/console/cli-auth`            | The package root, `@vendure/cli`                                                                                                                                        |
+| `ConsoleSession.refreshToken`                                         | Nothing. The session an `afterConsoleLink` hook gets never carried one.                                                                                                 |
 
 ## vendure dev
 
 `vendure dev` is declared with `defineCommand`, like the CLI's other agent-ready commands.
 
-| Before | In v4 |
-|---|---|
-| `vendure dev --project <dir>` | `vendure dev --dir <dir>`. `--project` names the Vendure Cloud project. |
-| Ctrl+C ended the run with exit code 130 | A run stopped with Ctrl+C or SIGTERM ends with exit code 0. A run that a process ends with an error exits 1. |
-| `vendure dev` stopped at once on Ctrl+C or SIGTERM | `vendure dev` waits up to 30 s for its processes after Ctrl+C or SIGTERM, then gives up with `cli.cancelled`. A second Ctrl+C ends it at once. |
-| `devCommand()`, imported from `@vendure/cli/dist/commands/dev/dev.js` | Run `vendure dev`. Files under `dist` are not a public API of `@vendure/cli`. |
+| Before                                                                            | In v4                                                                                                                                                                                                                                                                                        |
+| --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vendure dev --project <dir>`                                                     | `vendure dev --dir <dir>`. `--project` names the Vendure Cloud project.                                                                                                                                                                                                                      |
+| Ctrl+C ended the run with exit code 130                                           | A run stopped with Ctrl+C or SIGTERM ends with exit code 0. A run that a process ends with an error exits 1.                                                                                                                                                                                 |
+| `vendure dev` stopped at once on Ctrl+C or SIGTERM                                | `vendure dev` waits up to 30 s for its processes after Ctrl+C or SIGTERM, then gives up with `cli.cancelled`. A second Ctrl+C ends it at once.                                                                                                                                               |
+| `devCommand()`, imported from `@vendure/cli/dist/commands/dev/dev.js`             | Run `vendure dev`. Files under `dist` are not a public API of `@vendure/cli`.                                                                                                                                                                                                                |
 | A CLI plugin could add options to `dev` and wrap its action with `extendCommands` | That extension is skipped, with a warning, and the rest of the plugin still loads. Declare an `extensions` entry with `defineCommandExtension` instead, which adds typed fields and wraps `run` with `next()` (see [Extending a command](/guides/developer-guide/cli/#extending-a-command)). |
 
 Update scripts, `package.json` scripts and CI jobs that pass `--project` to `vendure dev`.
@@ -323,18 +333,18 @@ Update scripts, `package.json` scripts and CI jobs that pass `--project` to `ven
 `vendure console link`, `status` and `unlink` are declared with `defineCommand`, like the CLI's other agent-ready
 commands. They are also tools of the Developer MCP.
 
-| Before | In v4 |
-|---|---|
-| `vendure console link --project <dir>` | `vendure console link --dir <dir>`. The same applies to `status` and `unlink`. |
-| `vendure console link --console-project <id\|slug>` | `vendure console link --project <id\|slug>`. A `--project` value that is a Vendure project directory is refused with the coded error `console.project-is-directory`. |
-| `--force` replaced a link with another Console Project, or removed a link, without asking | Each needs a named consent: `replaceLink` for `link`, and `removeLink` for `unlink`. A person at a terminal is asked. Without one, the command returns `incomplete` with a `consent` need, and you run it again with `--replace-link <digest>` or `--remove-link <digest>`. |
-| `vendure console link --force` without `--console-project` chose a new Project in the terminal | Run `vendure console unlink`, then `vendure console link`. |
-| `--yes` answered the CLI's confirmations, including replacing and removing a link | `--yes` is gone from `vendure console`. It never gives a consent. Without a person at a terminal, a repair runs plugin setup without asking, as before. |
-| `--json` wrote a `ConsoleCommandResult` (`schemaVersion`, `operation`, `outcome`, `data`, `needs`, `nextSteps`) | `--json` writes the envelope that every command writes. `link` returns `outcome`, `manifestPath`, `project`, `account`, `plugins` and `nextSteps` as its output, its needs as an `incomplete` result, a plugin setup that failed after the link as a `failed` result with that output, and a link that failed as the coded error `console.link-failed`. `ConsoleCommandResult` is deprecated. |
-| `--non-interactive` | Removed. A run never prompts without a person at a terminal: under `--json`, through the Developer MCP, with `CI` or `VENDURE_CLI_NON_INTERACTIVE` set, or without a TTY. |
-| A CLI plugin could add options to `console` and wrap its action with `extendCommands` | That extension is skipped, with a warning. Declare an `extensions` entry with `defineCommandExtension` instead (see [Extending a command](/guides/developer-guide/cli/#extending-a-command)). `afterConsoleLink` hooks run as before. |
-| An `afterConsoleLink` hook read the parsed options in `context.options`: `project` (the directory), `consoleProject`, `organization`, `force`, `yes`, `json`, `nonInteractive` and plugin flags | `context.options` holds the command's input: `dir` (the directory, which was `project`), `consoleProject` (unchanged) and `organization`. Hooks no longer get `project`. `json`, `nonInteractive`, `yes`, `force` and plugin flags are gone. Read `context.force` for the `replaceLink` consent, and `context.outputMode` and `context.isNonInteractive` for the rest. |
-| An `afterConsoleLink` hook's `needs` went into the `--json` result as they were | Without a person, a need with a `fix`, or an `input` need for `dir`, `project` or `organization`, makes the result `incomplete`. Any other need is reported as a next step, and the result is `failed`. |
+| Before                                                                                                                                                                                          | In v4                                                                                                                                                                                                                                                                                                                                                                                         |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vendure console link --project <dir>`                                                                                                                                                          | `vendure console link --dir <dir>`. The same applies to `status` and `unlink`.                                                                                                                                                                                                                                                                                                                |
+| `vendure console link --console-project <id\|slug>`                                                                                                                                             | `vendure console link --project <id\|slug>`. A `--project` value that is a Vendure project directory is refused with the coded error `console.project-is-directory`.                                                                                                                                                                                                                          |
+| `--force` replaced a link with another Console Project, or removed a link, without asking                                                                                                       | Each needs a named consent: `replaceLink` for `link`, and `removeLink` for `unlink`. A person at a terminal is asked. Without one, the command returns `incomplete` with a `consent` need, and you run it again with `--replace-link <digest>` or `--remove-link <digest>`.                                                                                                                   |
+| `vendure console link --force` without `--console-project` chose a new Project in the terminal                                                                                                  | Run `vendure console unlink`, then `vendure console link`.                                                                                                                                                                                                                                                                                                                                    |
+| `--yes` answered the CLI's confirmations, including replacing and removing a link                                                                                                               | `--yes` is gone from `vendure console`. It never gives a consent. Without a person at a terminal, a repair runs plugin setup without asking, as before.                                                                                                                                                                                                                                       |
+| `--json` wrote a `ConsoleCommandResult` (`schemaVersion`, `operation`, `outcome`, `data`, `needs`, `nextSteps`)                                                                                 | `--json` writes the envelope that every command writes. `link` returns `outcome`, `manifestPath`, `project`, `account`, `plugins` and `nextSteps` as its output, its needs as an `incomplete` result, a plugin setup that failed after the link as a `failed` result with that output, and a link that failed as the coded error `console.link-failed`. `ConsoleCommandResult` is deprecated. |
+| `--non-interactive`                                                                                                                                                                             | Removed. A run never prompts without a person at a terminal: under `--json`, through the Developer MCP, with `CI` or `VENDURE_CLI_NON_INTERACTIVE` set, or without a TTY.                                                                                                                                                                                                                     |
+| A CLI plugin could add options to `console` and wrap its action with `extendCommands`                                                                                                           | That extension is skipped, with a warning. Declare an `extensions` entry with `defineCommandExtension` instead (see [Extending a command](/guides/developer-guide/cli/#extending-a-command)). `afterConsoleLink` hooks run as before.                                                                                                                                                         |
+| An `afterConsoleLink` hook read the parsed options in `context.options`: `project` (the directory), `consoleProject`, `organization`, `force`, `yes`, `json`, `nonInteractive` and plugin flags | `context.options` holds the command's input: `dir` (the directory, which was `project`), `consoleProject` (unchanged) and `organization`. Hooks no longer get `project`. `json`, `nonInteractive`, `yes`, `force` and plugin flags are gone. Read `context.force` for the `replaceLink` consent, and `context.outputMode` and `context.isNonInteractive` for the rest.                        |
+| An `afterConsoleLink` hook's `needs` went into the `--json` result as they were                                                                                                                 | Without a person, a need with a `fix`, or an `input` need for `dir`, `project` or `organization`, makes the result `incomplete`. Any other need is reported as a next step, and the result is `failed`.                                                                                                                                                                                       |
 
 Update scripts and CI jobs that pass `--project <dir>`, `--console-project`, `--force`, `--yes` or `--non-interactive`
 to `vendure console`.
@@ -349,70 +359,70 @@ they are.
 
 A CLI plugin no longer declares commands. A package adds its commands by declaring each one with `defineCommand` from `@vendure/common/lib/command` and shipping the command manifest built from them. This gives every command `--json`, `--input`, coded errors and a tool in the Developer MCP. See [Commands declared with `defineCommand`](/guides/developer-guide/cli/#commands-declared-with-definecommand).
 
-| Before | In v4 |
-|---|---|
-| `CliPlugin.commands` declared Commander-style commands, groups and subcommands | Removed. A CLI plugin that declares a non-empty `commands` array fails to load with the coded error `plugin.commands-removed`, and the rest of the CLI keeps working. Declare the commands with `defineCommand` and `defineCommandGroup`, build the manifest with `writeCommandManifest` from `@vendure/common/lib/command/manifest`, and list it in `package.json` as `vendure.commandManifest` and `vendure.commandDefinitions`. A plugin that was built with `commands: []` keeps loading. `CliPlugin` no longer declares `commands`, so the source of a TypeScript plugin drops `commands: []` when it is rebuilt against v4. |
-| `replaces: true` on a plugin command replaced a built-in command, and `CliCommandDefinition.replaces` declared it | Removed. A plugin cannot replace a built-in. Extend a `defineCommand` command with `defineCommandExtension`, and a built-in Commander command such as `start` with `extendCommands`. |
-| `requiresProject` on a plugin command | The field stays on the command types of the built-in commands. It no longer applies to plugins, since they declare no commands. |
-| `vendure.cliCommands` in `package.json` listed a plugin's command names for hints | Removed. The CLI reads the command names from the command manifest, without loading the package's code. |
-| `vendure plugins --json` listed `declaredCommands` and `loadedCommands` | Removed. `manifestCommands` lists the top-level commands of the package's manifest. |
-| `CLI_PLUGIN_EXTENSION_POINTS` included `commands`, `subcommands` and `requiresProject` | Removed from the list. A plugin that checks for `commands` learns from its absence that it has to declare its commands with `defineCommand`. |
-| The `command.replaced` error of a Developer MCP tool call to a command that a plugin replaced | Removed, because no plugin can replace a command. |
+| Before                                                                                                            | In v4                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CliPlugin.commands` declared Commander-style commands, groups and subcommands                                    | Removed. A CLI plugin that declares a non-empty `commands` array fails to load with the coded error `plugin.commands-removed`, and the rest of the CLI keeps working. Declare the commands with `defineCommand` and `defineCommandGroup`, build the manifest with `writeCommandManifest` from `@vendure/common/lib/command/manifest`, and list it in `package.json` as `vendure.commandManifest` and `vendure.commandDefinitions`. A plugin that was built with `commands: []` keeps loading. `CliPlugin` no longer declares `commands`, so the source of a TypeScript plugin drops `commands: []` when it is rebuilt against v4. |
+| `replaces: true` on a plugin command replaced a built-in command, and `CliCommandDefinition.replaces` declared it | Removed. A plugin cannot replace a built-in. Extend a `defineCommand` command with `defineCommandExtension`, and a built-in Commander command such as `start` with `extendCommands`.                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `requiresProject` on a plugin command                                                                             | The field stays on the command types of the built-in commands. It no longer applies to plugins, since they declare no commands.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `vendure.cliCommands` in `package.json` listed a plugin's command names for hints                                 | Removed. The CLI reads the command names from the command manifest, without loading the package's code.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `vendure plugins --json` listed `declaredCommands` and `loadedCommands`                                           | Removed. `manifestCommands` lists the top-level commands of the package's manifest.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `CLI_PLUGIN_EXTENSION_POINTS` included `commands`, `subcommands` and `requiresProject`                            | Removed from the list. A plugin that checks for `commands` learns from its absence that it has to declare its commands with `defineCommand`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| The `command.replaced` error of a Developer MCP tool call to a command that a plugin replaced                     | Removed, because no plugin can replace a command.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 ## Removed deprecated APIs
 
 These APIs were deprecated during v3 or earlier and are removed in v4. Each has a replacement that also works in v3, so you can move to it before you upgrade.
 
-| Removed | Use instead |
-|---|---|
-| `apiOptions.adminApiPlayground`, `apiOptions.shopApiPlayground` | The [GraphiQL plugin](/reference/core-plugins/graphiql-plugin/) |
-| `apiOptions.adminApiDebug`, `apiOptions.shopApiDebug` | Nothing. They have had no effect since v3.8.0. |
+| Removed                                                                                                                                                                                                            | Use instead                                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `apiOptions.adminApiPlayground`, `apiOptions.shopApiPlayground`                                                                                                                                                    | The [GraphiQL plugin](/reference/core-plugins/graphiql-plugin/)                                                                        |
+| `apiOptions.adminApiDebug`, `apiOptions.shopApiDebug`                                                                                                                                                              | Nothing. They have had no effect since v3.8.0.                                                                                         |
 | `systemOptions.healthChecks`, `HealthCheckStrategy`, `HttpHealthCheckStrategy`, `TypeORMHealthCheckStrategy`, `HealthCheckRegistryService`, `HealthIndicator`, `HealthCheckError` and the `HealthIndicator*` types | Health checks in your infrastructure. `/health` still returns `{ "status": "ok" }`. See [Health checks](/core-concepts/healthchecks/). |
-| BullMQ `RedisHealthCheckStrategy` | Health checks in your infrastructure |
-| Top-level `entityIdStrategy` in the VendureConfig, and `ConfigService.entityIdStrategy` | `entityOptions.entityIdStrategy` |
-| `shippingOptions.customFulfillmentProcess` | `shippingOptions.process`. Keep `defaultFulfillmentProcess` in the array. |
-| `paymentOptions.customPaymentProcess` | `paymentOptions.process`. Keep `defaultPaymentProcess` in the array. |
-| `CustomOrderProcess`, `CustomPaymentProcess`, `CustomFulfillmentProcess`, `CustomRefundProcess` | `OrderProcess`, `PaymentProcess`, `FulfillmentProcess`, `RefundProcess` |
-| `CustomOrderStates`, `CustomPaymentStates`, `CustomFulfillmentStates`, `CustomRefundStates` | Declare your states on `OrderStates`, `PaymentStates`, `FulfillmentStates`, `RefundStates` |
-| `TransactionalConnection.getRepository(Entity)` without a `RequestContext` | `getRepository(ctx, Entity)`, or `rawConnection.getRepository(Entity)` outside a request |
-| `TtlCache` | `CacheService` |
-| `FacetService.findByCode(code, lang)` | `findByCode(ctx, code, lang)` |
-| `FacetValueService.findAll(lang)` | `findAll(ctx, lang)` |
-| `PromotionService.addPromotionsToOrder()` | Nothing. It was not used. |
-| `ProductOptionGroupService.deleteGroupAndOptionsFromProduct()` | `ProductOptionGroupService.delete()` |
-| `ActiveOrderService.getOrderFromContext()` | `ActiveOrderService.getActiveOrder(ctx, undefined, createIfNotExists)` |
-| `SettingsStoreService` `get`, `getMany`, `set` and `setMany` with `ctx` as the last argument | Pass `ctx` as the first argument |
-| `SettingsStoreService.hasPermission()` | `hasReadPermission()` and `hasWritePermission()` |
-| `RequestContext.isAuthorized` | `RequestContext.userHasPermissions()` |
-| `TaxRateModificationEvent` | `TaxRateEvent`. It is also published on delete, so check `event.type`. |
-| `AssetEvent.asset`, `CustomerEvent.customer`, `CustomerAddressEvent.address`, `OrderEvent.order`, `ProductEvent.product`, `ProductVariantEvent.variants` | `event.entity` |
+| BullMQ `RedisHealthCheckStrategy`                                                                                                                                                                                  | Health checks in your infrastructure                                                                                                   |
+| Top-level `entityIdStrategy` in the VendureConfig, and `ConfigService.entityIdStrategy`                                                                                                                            | `entityOptions.entityIdStrategy`                                                                                                       |
+| `shippingOptions.customFulfillmentProcess`                                                                                                                                                                         | `shippingOptions.process`. Keep `defaultFulfillmentProcess` in the array.                                                              |
+| `paymentOptions.customPaymentProcess`                                                                                                                                                                              | `paymentOptions.process`. Keep `defaultPaymentProcess` in the array.                                                                   |
+| `CustomOrderProcess`, `CustomPaymentProcess`, `CustomFulfillmentProcess`, `CustomRefundProcess`                                                                                                                    | `OrderProcess`, `PaymentProcess`, `FulfillmentProcess`, `RefundProcess`                                                                |
+| `CustomOrderStates`, `CustomPaymentStates`, `CustomFulfillmentStates`, `CustomRefundStates`                                                                                                                        | Declare your states on `OrderStates`, `PaymentStates`, `FulfillmentStates`, `RefundStates`                                             |
+| `TransactionalConnection.getRepository(Entity)` without a `RequestContext`                                                                                                                                         | `getRepository(ctx, Entity)`, or `rawConnection.getRepository(Entity)` outside a request                                               |
+| `TtlCache`                                                                                                                                                                                                         | `CacheService`                                                                                                                         |
+| `FacetService.findByCode(code, lang)`                                                                                                                                                                              | `findByCode(ctx, code, lang)`                                                                                                          |
+| `FacetValueService.findAll(lang)`                                                                                                                                                                                  | `findAll(ctx, lang)`                                                                                                                   |
+| `PromotionService.addPromotionsToOrder()`                                                                                                                                                                          | Nothing. It was not used.                                                                                                              |
+| `ProductOptionGroupService.deleteGroupAndOptionsFromProduct()`                                                                                                                                                     | `ProductOptionGroupService.delete()`                                                                                                   |
+| `ActiveOrderService.getOrderFromContext()`                                                                                                                                                                         | `ActiveOrderService.getActiveOrder(ctx, undefined, createIfNotExists)`                                                                 |
+| `SettingsStoreService` `get`, `getMany`, `set` and `setMany` with `ctx` as the last argument                                                                                                                       | Pass `ctx` as the first argument                                                                                                       |
+| `SettingsStoreService.hasPermission()`                                                                                                                                                                             | `hasReadPermission()` and `hasWritePermission()`                                                                                       |
+| `RequestContext.isAuthorized`                                                                                                                                                                                      | `RequestContext.userHasPermissions()`                                                                                                  |
+| `TaxRateModificationEvent`                                                                                                                                                                                         | `TaxRateEvent`. It is also published on delete, so check `event.type`.                                                                 |
+| `AssetEvent.asset`, `CustomerEvent.customer`, `CustomerAddressEvent.address`, `OrderEvent.order`, `ProductEvent.product`, `ProductVariantEvent.variants`                                                           | `event.entity`                                                                                                                         |
 
 `FacetValueChecker` must be obtained from the injector (`injector.get(FacetValueChecker)`). Creating it with `new` no longer works without an `EventBus`.
 
 ### Plugins and Dashboard
 
-| Removed | Use instead |
-|---|---|
-| `AssetServerPlugin` options `previewMaxWidth` and `previewMaxHeight` | `previewStrategy: new SharpAssetPreviewStrategy({ maxWidth, maxHeight })` |
-| `BullMQJobQueuePlugin` options `setRetries` and `setBackoff` | `setJobOptions`, returning `attempts` (retries + 1) and `backoff` |
-| `MockDataService.populateCustomers()` in `@vendure/testing` | `MockDataService.getCustomers()`, or the `populateCustomers()` function |
-| The top-level `widgets` option of `defineDashboardExtension()` | `insights.widgets` |
-| `PageActionBarLeft` and `PageActionBarRight` | Put `ActionBarItem` components (or buttons) directly inside `PageActionBar`, and pass `dropdownMenuItems` to `PageActionBar` |
-| `isStructFieldConfig` | `isStructCustomFieldConfig` |
-| `setWidgetLayout()` of the user settings context | `saveWidgetInstanceLayouts()` |
-| The `refresh` field of `DashboardMetricSummaryInput` | Nothing. Metrics are calculated on every request. |
-| The `useExperimentalBundle` option of `vendureDashboardPlugin` | Nothing. The bundle is always used. |
-| The `tanstackRouterPluginOptions` option of `vendureDashboardPlugin` | Nothing. The TanStack Router plugin no longer runs in your project. |
+| Removed                                                              | Use instead                                                                                                                  |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `AssetServerPlugin` options `previewMaxWidth` and `previewMaxHeight` | `previewStrategy: new SharpAssetPreviewStrategy({ maxWidth, maxHeight })`                                                    |
+| `BullMQJobQueuePlugin` options `setRetries` and `setBackoff`         | `setJobOptions`, returning `attempts` (retries + 1) and `backoff`                                                            |
+| `MockDataService.populateCustomers()` in `@vendure/testing`          | `MockDataService.getCustomers()`, or the `populateCustomers()` function                                                      |
+| The top-level `widgets` option of `defineDashboardExtension()`       | `insights.widgets`                                                                                                           |
+| `PageActionBarLeft` and `PageActionBarRight`                         | Put `ActionBarItem` components (or buttons) directly inside `PageActionBar`, and pass `dropdownMenuItems` to `PageActionBar` |
+| `isStructFieldConfig`                                                | `isStructCustomFieldConfig`                                                                                                  |
+| `setWidgetLayout()` of the user settings context                     | `saveWidgetInstanceLayouts()`                                                                                                |
+| The `refresh` field of `DashboardMetricSummaryInput`                 | Nothing. Metrics are calculated on every request.                                                                            |
+| The `useExperimentalBundle` option of `vendureDashboardPlugin`       | Nothing. The bundle is always used.                                                                                          |
+| The `tanstackRouterPluginOptions` option of `vendureDashboardPlugin` | Nothing. The TanStack Router plugin no longer runs in your project.                                                          |
 
 ### GraphQL API
 
-| Removed | Use instead |
-|---|---|
+| Removed                                                                               | Use instead                                                                                                                                      |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `SearchInput.facetValueIds` and `SearchInput.facetValueOperator` (Shop and Admin API) | `SearchInput.facetValueFilters`. `facetValueIds: [a, b]` with `AND` becomes `[{ and: a }, { and: b }]`; with `OR` it becomes `[{ or: [a, b] }]`. |
-| `Channel.currencyCode` (Shop and Admin API) | `Channel.defaultCurrencyCode` |
-| `currencyCode` on `CreateChannelInput` and `UpdateChannelInput` | `defaultCurrencyCode`. It is now required on `CreateChannelInput`. |
-| `Fulfillment.summary` (Shop and Admin API) | `Fulfillment.lines` |
-| `RefundOrderInput.shipping` and `RefundOrderInput.adjustment` | `RefundOrderInput.amount`, or `targets` to split a refund over several Payments |
+| `Channel.currencyCode` (Shop and Admin API)                                           | `Channel.defaultCurrencyCode`                                                                                                                    |
+| `currencyCode` on `CreateChannelInput` and `UpdateChannelInput`                       | `defaultCurrencyCode`. It is now required on `CreateChannelInput`.                                                                               |
+| `Fulfillment.summary` (Shop and Admin API)                                            | `Fulfillment.lines`                                                                                                                              |
+| `RefundOrderInput.shipping` and `RefundOrderInput.adjustment`                         | `RefundOrderInput.amount`, or `targets` to split a refund over several Payments                                                                  |
 
 `refundOrder` no longer works out the amount from `lines`, `shipping` and `adjustment`. Give the amount with `amount` or `targets`; without either, it returns a `NothingToRefundError`. `lines` is still accepted and records which OrderLines the refund relates to. An `amount` must fit within the selected Payment: to refund more than one Payment holds, use `targets`. Before v4 a line-based refund was split over the Order's Payments automatically.
 
