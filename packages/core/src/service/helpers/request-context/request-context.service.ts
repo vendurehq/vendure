@@ -277,6 +277,10 @@ export class RequestContextService {
      * `{ keepCurrencyAndLanguage: true }` to keep the context's own, as a seller's Order must keep
      * the buyer's currency.
      *
+     * Pass `{ withStore: true }` for work in the Channel's Store, such as pricing or indexing that
+     * Store's rows. The copy then always has the Channel's Store, Market and SalesChannel, also when
+     * a global context without a Store is copied to the default Channel. It stays global there.
+     *
      * @example
      * ```ts
      * const sellerChannel = await channelService.getChannelFromToken(ctx, sellerChannelToken);
@@ -290,10 +294,12 @@ export class RequestContextService {
     async forChannel<T extends RequestContext>(
         ctx: T,
         channel: Channel,
-        options?: { keepCurrencyAndLanguage?: boolean },
+        options?: { keepCurrencyAndLanguage?: boolean; withStore?: boolean },
     ): Promise<T> {
-        // A global context without a Store is in the default Channel, and stays without one there
-        const keepsNoStore = ctx.isGlobal && !ctx.store && idsAreEqual(channel.id, ctx.channelId);
+        // A global context without a Store is in the default Channel, and stays without one there,
+        // unless the caller needs the Channel's Store
+        const keepsNoStore =
+            !options?.withStore && ctx.isGlobal && !ctx.store && idsAreEqual(channel.id, ctx.channelId);
         const scope = keepsNoStore ? undefined : await this.getStoreMirror(channel, ctx);
         return ctx.copy(channel, scope, options) as T;
     }
