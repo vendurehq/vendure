@@ -12,7 +12,8 @@ import { takeRemovedSurcharges } from '../order-pricing/order-price-snapshot';
  * Saves the Surcharges of a priced Order, which are not saved together with the Order: the
  * stored prices of the saved ones, a new row for each one without an ID (a Surcharge that was
  * priced before it was saved, or a new part of the {@link OrderPricingStrategy}), and the
- * deletion of the strategy's surcharges that the run removed. An Order loaded without its Surcharges is left as it is.
+ * deletion of the strategy's surcharges that the run removed. An Order loaded without its
+ * Surcharges is left as it is.
  *
  * @docsCategory orders
  * @since 4.0.0

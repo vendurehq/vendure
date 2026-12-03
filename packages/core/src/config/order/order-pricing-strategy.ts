@@ -80,7 +80,7 @@ export interface OrderPricingOptions {
  * @description
  * What the customer asked for. `order` is a working copy: a detached `Order` with its lines,
  * shipping lines, surcharges, promotions and customer. Saving it, or any of its parts, throws.
- * Its surcharges are the ones an admin or plugin added (`source` `intent`): the strategy's own
+ * Its surcharges are the ones an admin or plugin added (`source` `INTENT`): the strategy's own
  * parts from the last run aren't in it.
  */
 export interface OrderPricingInput {

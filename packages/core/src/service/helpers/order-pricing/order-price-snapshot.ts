@@ -476,9 +476,9 @@ function findIntentSurcharge(order: Order, sur: SurchargePriceResult, index: num
  * Where each surcharge of the snapshot is stored: an `INTENT` one on its row, a part of the
  * strategy on the row with its ID (a cancellation lists them as stored), and a new part of the
  * strategy on one of the strategy's rows from the last run: the one with its sku and type, or
- * else the next one, so that their IDs stay the same while the strategy returns as many parts. `undefined` marks a new part that needs a
- * new row, `null` a surcharge that the Order lacks. Also returns the strategy's rows that no part
- * takes, which are deleted.
+ * else the next one, so that their IDs stay the same while the strategy returns as many parts.
+ * `undefined` marks a new part that needs a new row, `null` a surcharge that the Order lacks.
+ * Also returns the strategy's rows that no part takes, which are deleted.
  */
 function placeSurcharges(order: Order, snapshot: OrderPriceSnapshot) {
     const stored = (order.surcharges ?? []).filter(s => s.source === SurchargeSource.PRICING);
@@ -486,7 +486,6 @@ function placeSurcharges(order: Order, snapshot: OrderPriceSnapshot) {
         snapshot.surcharges.filter(sur => sur.source === SurchargeSource.PRICING && sur.surchargeId != null),
     );
     const free = stored.filter(row => ![...listed].some(sur => idsAreEqual(sur.surchargeId, row.id)));
-    // A new part takes the free row with its sku and type first, then the next free row
     const sameKind = snapshot.surcharges.map(sur => {
         const row = isNewPart(sur) ? free.find(r => r.sku === sur.sku && r.type === sur.type) : undefined;
         if (row) {
@@ -601,8 +600,8 @@ function unitPriceChangesSinceAdded(line: OrderLine | undefined) {
  *
  * The {@link OrderPricingStrategy}'s own surcharges (`source` `PRICING`) take its surcharges from
  * the last run, matched by sku and type and then in order, so their IDs stay the same while it
- * returns as many. When it returns
- * more, `createSurcharge` makes the new ones, which have no ID until they are saved.
+ * returns as many. When it returns more, `createSurcharge` makes the new ones, which have no ID
+ * until they are saved.
  *
  * Throws, before writing anything, when the snapshot has a part that the Order lacks: its price
  * is in the totals, so storing the rest would leave totals that its parts don't add up to.
