@@ -311,6 +311,11 @@ type Surcharge implements Node {
     sku: String
     "`surcharge` by default, or a type that an OrderPricingStrategy sets, such as `rounding` or `fee`"
     type: String!
+    """
+    Who owns the Surcharge: `intent` for one that an admin or a plugin added, `pricing` for a part
+    that the OrderPricingStrategy returned. Every pricing run replaces the `pricing` surcharges.
+    """
+    source: SurchargeSource!
     taxLines: [TaxLine!]!
     price: Money!
     priceWithTax: Money!

@@ -6,6 +6,7 @@ import {
     PricedAdjustment,
     PricedCharge,
     SnapshotTaxLine,
+    SurchargeSource,
 } from '../../../common/order-pricing/order-price-snapshot-types';
 import { roundMoney } from '../../../common/round-money';
 import { idsAreEqual } from '../../../common/utils';
@@ -59,7 +60,7 @@ export const CANCELLATION_ORDER_RELATIONS: RelationPaths<Order> = [
  * The surcharge `source` of a part that the {@link OrderPricingStrategy} owns, such as a rounding
  * difference.
  */
-export const STRATEGY_SURCHARGE_SOURCE = 'pricing';
+export const STRATEGY_SURCHARGE_SOURCE: SurchargeSource = 'pricing';
 
 /**
  * @description

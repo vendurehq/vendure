@@ -3701,12 +3701,22 @@ export type Surcharge = Node & {
   price: Scalars['Money']['output'];
   priceWithTax: Scalars['Money']['output'];
   sku?: Maybe<Scalars['String']['output']>;
+  /**
+   * Who owns the Surcharge: `intent` for one that an admin or a plugin added, `pricing` for a part
+   * that the OrderPricingStrategy returned. Every pricing run replaces the `pricing` surcharges.
+   */
+  source: SurchargeSource;
   taxLines: Array<TaxLine>;
   taxRate: Scalars['Float']['output'];
   /** `surcharge` by default, or a type that an OrderPricingStrategy sets, such as `rounding` or `fee` */
   type: Scalars['String']['output'];
   updatedAt: Scalars['DateTime']['output'];
 };
+
+export enum SurchargeSource {
+  intent = 'intent',
+  pricing = 'pricing'
+}
 
 export type Tag = Node & {
   __typename?: 'Tag';

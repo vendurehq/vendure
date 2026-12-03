@@ -10,6 +10,11 @@ enum AdjustmentType {
     OTHER
 }
 
+enum SurchargeSource {
+    intent
+    pricing
+}
+
 enum DeletionResult {
     "The entity was successfully deleted"
     DELETED
