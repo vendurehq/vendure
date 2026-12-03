@@ -173,6 +173,17 @@ v4 adds `ctx.isGlobal`. A global context works on global data rather than on one
 - **`create({ isGlobal: true })` has no Store when there are several Stores**, so its `storeId`, `marketId` and `salesChannelId` throw `error.request-context-global-without-store`. Adding a second Store changes such a context, and Vendure logs this once. Use `isGlobal: true` only for work on global data. `isGlobal: true` with the default Channel as `channelOrToken` keeps the default Channel's Store.
 - **A global context is always in the default Channel.** `isGlobal: true` with any other Channel throws `error.global-context-in-non-default-channel`, in `create()` and in the `RequestContext` constructor. `ctx.copy(channel)` and `RequestContextService.forChannel(ctx, channel)` to another Channel give a context which is not global, with that Channel's Store. To the default Channel, the copy is global.
 
+## Facets, Assets and Collections have an owner
+
+Facets, FacetValues, Assets and Collections now have an owner: global, or a Store. While Channels still exist, each Channel has one Store.
+
+- **A row created in a global context is global.** A row created in any other Channel belongs to that Channel's Store. Existing rows are global until the migration helper gives them owners.
+- **Only the owner, or a global admin, may edit or delete a row.** An admin who has permissions only in a Store gets a `FORBIDDEN` error for a global Facet, FacetValue, Asset or Collection. Deleting a global Asset in a Store removes it from that Store only. Deleting a Store's own Asset there deletes it.
+- **A Store-owned Facet, FacetValue or Asset is visible only in its Store**, even when it is assigned to another Channel and even on a global Product. A Store can add its own values to a global Facet. Only a global context in the Admin API sees every owner. A Shop API request in the default Channel is the default Store's shop, so it does not see the rows of other Stores. Collections are listed by their Channel assignment, as Products are.
+- **Facet codes are unique per owner.** A Store can have a Facet with the same code as a global Facet. `FacetService.findByCode()` returns the Store's own Facet first, then the global one. A global context finds only the global one.
+- **A Collection sits under the root, under a global Collection, or under a Collection with the same owner.** So a Store's Collection can sit under a global parent, but a global Collection cannot move under a Store's Collection. A Collection created in a global context under a Store's Collection belongs to that Store. A `parentId` which is not in the active Channel is now an error. In v3 the Collection was created without a parent. `updateCollection` with a new `parentId` now moves the Collection as `moveCollection` does, to the end of its new siblings, with the same checks.
+- **`AssetChannelEvent` is removed.** Assigning an Asset to a Channel, or removing it from one, publishes an `AssetEvent` of type `updated`. Subscribe to `AssetEvent` instead.
+
 ## Changed defaults
 
 Some defaults which were kept for compatibility during v3 have changed. Set the old value to keep the v3 behaviour.

@@ -18,6 +18,7 @@
     "cannot-locate-customer-for-user": "Cannot locate a Customer for the user",
     "cannot-modify-role": "The role \"{ roleCode }\" cannot be modified",
     "cannot-move-collection-into-self": "Cannot move a Collection into itself",
+    "collection-parent-owner-mismatch": "A Collection can only sit under a global Collection or under a Collection with the same owner",
     "cannot-set-password-without-native-credential": "A password cannot be set for a User with no native authentication method",
     "cannot-transition-payment-from-to": "Cannot transition Payment from \"{ fromState }\" to \"{ toState }\"",
     "cannot-transition-refund-from-to": "Cannot transition Refund from \"{ fromState }\" to \"{ toState }\"",

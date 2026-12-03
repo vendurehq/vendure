@@ -15,6 +15,7 @@ import { ProductVariant } from '../../../entity/product-variant/product-variant.
 import { StockMovement } from '../../../entity/stock-movement/stock-movement.entity';
 import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
 import { LocaleStringHydrator } from '../../../service/helpers/locale-string-hydrator/locale-string-hydrator';
+import { isReadableOwned, readableOrUndefined } from '../../../service/helpers/utils/owner-scope';
 import { AssetService } from '../../../service/services/asset.service';
 import { ProductVariantService } from '../../../service/services/product-variant.service';
 import { StockLevelService } from '../../../service/services/stock-level.service';
@@ -105,7 +106,8 @@ export class ProductVariantEntityResolver {
         @Parent() productVariant: ProductVariant,
     ): Promise<Asset | undefined> {
         if (productVariant.featuredAsset !== undefined) {
-            return productVariant.featuredAsset;
+            // A featured Asset owned by another Store is not shown, as in getFeaturedAsset()
+            return readableOrUndefined(ctx, productVariant.featuredAsset);
         }
         return this.assetService.getFeaturedAsset(ctx, productVariant);
     }
@@ -133,9 +135,9 @@ export class ProductVariantEntityResolver {
         let facetValues: Array<Translated<FacetValue>>;
         if (productVariant.facetValues?.[0]?.channels) {
             // Loaded with the variant, with all their Channels.
-            facetValues = (productVariant.facetValues as Array<Translated<FacetValue>>).filter(fv =>
-                // TODO(v4-channels P1-1): FacetValues are filtered by channel membership; with owners, a Store sees its own and the global FacetValues.
-                fv.channels.some(c => idsAreEqual(c.id, ctx.channelId)),
+            // A Store sees the global FacetValues and its own, even on a global variant.
+            facetValues = (productVariant.facetValues as Array<Translated<FacetValue>>).filter(
+                fv => fv.channels.some(c => idsAreEqual(c.id, ctx.channelId)) && isReadableOwned(ctx, fv),
             );
         } else {
             // Already limited to the active Channel.

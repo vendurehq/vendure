@@ -53,7 +53,7 @@ import { ProductVariant } from '../../entity/product-variant/product-variant.ent
 import { ProductTranslation } from '../../entity/product/product-translation.entity';
 import { Product } from '../../entity/product/product.entity';
 import { EventBus } from '../../event-bus/event-bus';
-import { AssetChannelEvent } from '../../event-bus/events/asset-channel-event';
+import { AssetEvent } from '../../event-bus/events/asset-event';
 import { ProductVariantChannelEvent } from '../../event-bus/events/product-variant-channel-event';
 import { ProductVariantEvent } from '../../event-bus/events/product-variant-event';
 import { ProductVariantPriceEvent } from '../../event-bus/events/product-variant-price-event';
@@ -66,6 +66,7 @@ import { RequestContextService } from '../helpers/request-context/request-contex
 import { SlugValidator } from '../helpers/slug-validator/slug-validator';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
+import { getFacetValuesHiddenFromContext, isReadableOwned } from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
 import { samplesEach } from '../helpers/utils/samples-each';
 
@@ -392,7 +393,12 @@ export class ProductVariantService {
                 where: { productVariants: { id: variantId, channels: { id: ctx.storeId } } },
                 relations: { facet: true },
             })
-            .then(facetValues => facetValues.map(value => this.translator.translate(value, ctx, ['facet'])));
+            .then(facetValues =>
+                facetValues
+                    // A Store sees the global FacetValues and its own, even on a global variant.
+                    .filter(value => isReadableOwned(ctx, value))
+                    .map(value => this.translator.translate(value, ctx, ['facet'])),
+            );
     }
 
     /**
@@ -685,6 +691,8 @@ export class ProductVariantService {
             channelId: ctx.storeId,
             relations: ['facetValues', 'facetValues.channels', 'assets', 'options'],
         });
+        // An update replaces only the FacetValues the context sees, and keeps the others
+        const hiddenFacetValues = getFacetValuesHiddenFromContext(ctx, existingVariant.facetValues);
         // A variant follows its Product. Others may set the per-Store values: the price, the stock
         // levels and whether it is enabled in the Store.
         // TODO(v4-channels P2-4): the per-Store price fields move to the Store's price list.
@@ -698,9 +706,8 @@ export class ProductVariantService {
                 assetIds: [...existingVariant.assets]
                     .sort((a, b) => a.position - b.position)
                     .map(a => a.assetId),
-                // The FacetValues an update replaces: those in the active Channel.
                 facetValueIds: existingVariant.facetValues
-                    .filter(fv => fv.channels.some(channel => idsAreEqual(channel.id, ctx.storeId)))
+                    .filter(fv => !hiddenFacetValues.includes(fv))
                     .map(fv => fv.id),
                 optionIds: existingVariant.options.map(option => option.id),
             },
@@ -740,11 +747,8 @@ export class ProductVariantService {
                     v.options = selectedOptions;
                 }
                 if (input.facetValueIds) {
-                    const facetValuesInOtherChannels = existingVariant.facetValues.filter(fv =>
-                        fv.channels.every(channel => !idsAreEqual(channel.id, ctx.storeId)),
-                    );
                     v.facetValues = [
-                        ...facetValuesInOtherChannels,
+                        ...hiddenFacetValues,
                         ...(await this.facetValueService.findByIds(ctx, input.facetValueIds)),
                     ];
                 }
@@ -1260,15 +1264,10 @@ export class ProductVariantService {
     }
 
     /**
-     * Assigns the variants to the Channel, as {@link ProductVariantService.assignProductVariantsToChannel}
-     * does, without checking the user's permission in that Channel. The caller has already checked
-     * that the user may do it.
-     */
-    /**
      * Assigns the variant's library Assets to the Channel, as `AssetService.assignToChannel()` does,
      * without checking the user's permission in that Channel. The caller has already checked it.
      */
-    // TODO(v4-channels P1-1): an Asset's owner decides where it can be read, so this assignment goes.
+    // TODO(v4-channels P11-2): Asset reads still check the Channel assignment as a shim; the assignment goes when only the owner decides where an Asset can be read.
     private async assignAssetsToChannelUnchecked(ctx: RequestContext, assetIds: ID[], channelId: ID) {
         if (!assetIds.length) {
             return;
@@ -1278,10 +1277,15 @@ export class ProductVariantService {
         ).filter(asset => asset.usage === AssetUsage.LIBRARY);
         for (const asset of assets) {
             await this.channelService.assignToChannels(ctx, Asset, asset.id, [channelId]);
-            await this.eventBus.publish(new AssetChannelEvent(ctx, asset, channelId, 'assigned'));
+            await this.eventBus.publish(new AssetEvent(ctx, asset, 'updated', asset.id));
         }
     }
 
+    /**
+     * Assigns the variants to the Channel, as {@link ProductVariantService.assignProductVariantsToChannel}
+     * does, without checking the user's permission in that Channel. The caller has already checked
+     * that the user may do it.
+     */
     private async assignVariantsToChannelUnchecked(
         ctx: RequestContext,
         input: AssignProductVariantsToChannelInput,

@@ -16,6 +16,7 @@ import { Translated } from '../../../common/types/locale-types';
 import { CollectionFilter } from '../../../config/catalog/collection-filter';
 import { Asset, Collection, ProductVariant } from '../../../entity';
 import { LocaleStringHydrator } from '../../../service/helpers/locale-string-hydrator/locale-string-hydrator';
+import { readableOrUndefined } from '../../../service/helpers/utils/owner-scope';
 import { AssetService } from '../../../service/services/asset.service';
 import { CollectionService } from '../../../service/services/collection.service';
 import { ProductVariantService } from '../../../service/services/product-variant.service';
@@ -168,7 +169,8 @@ export class CollectionEntityResolver {
         @Parent() collection: Collection,
     ): Promise<Asset | undefined> {
         if (collection.featuredAsset !== undefined) {
-            return collection.featuredAsset;
+            // A featured Asset owned by another Store is not shown, as in getFeaturedAsset()
+            return readableOrUndefined(ctx, collection.featuredAsset);
         }
         return this.assetService.getFeaturedAsset(ctx, collection);
     }

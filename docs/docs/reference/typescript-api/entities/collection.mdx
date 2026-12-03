@@ -2,13 +2,17 @@
 title: "Collection"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/collection/collection.entity.ts" sourceLine="40" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/collection/collection.entity.ts" sourceLine="43" packageName="@vendure/core" />
 
 A Collection is a grouping of [Product](/reference/typescript-api/entities/product#product)s based on various configurable criteria.
 
 ```ts title="Signature"
-class Collection extends VendureEntity implements Translatable, HasCustomFields, ChannelAware, Orderable {
+class Collection extends VendureEntity implements Translatable, HasCustomFields, ChannelAware, Owned, Orderable {
     constructor(input?: DeepPartial<Collection>)
+    ownerStoreId: ID | null;
+    ownerStore?: Store | null;
+    ownerSellerId: ID | null;
+    ownerSeller?: Seller | null;
     @Column({ default: false })
     isRoot: boolean;
     @Column()
@@ -54,11 +58,31 @@ class Collection extends VendureEntity implements Translatable, HasCustomFields,
 * Extends: [`VendureEntity`](/reference/typescript-api/entities/vendure-entity#vendureentity)
 
 
-* Implements: [`Translatable`](/reference/typescript-api/entities/interfaces#translatable), HasCustomFields, [`ChannelAware`](/reference/typescript-api/entities/interfaces#channelaware), [`Orderable`](/reference/typescript-api/entities/interfaces#orderable)
+* Implements: [`Translatable`](/reference/typescript-api/entities/interfaces#translatable), HasCustomFields, [`ChannelAware`](/reference/typescript-api/entities/interfaces#channelaware), [`Owned`](/reference/typescript-api/entities/interfaces#owned), [`Orderable`](/reference/typescript-api/entities/interfaces#orderable)
 
 
 
 <div className="members-wrapper">
+
+### ownerStoreId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### ownerStore
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/store#store'>Store</a> | null`}   />
+
+
+### ownerSellerId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### ownerSeller
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/seller#seller'>Seller</a> | null`}   />
+
 
 ### isRoot
 

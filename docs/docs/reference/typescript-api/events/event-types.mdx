@@ -104,27 +104,6 @@ class ApiKeyEvent extends VendureEntityEvent<ApiKey, ApiKeyInputTypes> {
 
 
 </div>
-## AssetChannelEvent
-
-<GenerationInfo sourceFile="packages/core/src/event-bus/events/asset-channel-event.ts" sourceLine="15" packageName="@vendure/core" />
-
-This event is fired whenever an [Asset](/reference/typescript-api/entities/asset#asset) is assigned or removed
-From a channel.
-
-```ts title="Signature"
-class AssetChannelEvent extends VendureEvent {
-    constructor(ctx: RequestContext, asset: Asset, channelId: ID, type: 'assigned' | 'removed')
-}
-```
-* Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
-
-
-
-<div className="members-wrapper">
-
-
-
-</div>
 ## AssetEvent
 
 <GenerationInfo sourceFile="packages/core/src/event-bus/events/asset-event.ts" sourceLine="18" packageName="@vendure/core" since="1.4" />

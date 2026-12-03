@@ -89,6 +89,69 @@ export function toOwnerResult(entity: Owned): { kind: OwnerKind; storeId: ID | n
 
 /**
  * @description
+ * True if the entity can be read in the context, as {@link getReadableOwners} defines it.
+ *
+ * @internal
+ */
+export function isReadableOwned(ctx: RequestContext, entity: Owned): boolean {
+    return readsEveryOwner(ctx) || isVisibleInStore(entity, ctx.store?.id);
+}
+
+/**
+ * @description
+ * The entity if it can be read in the context, and `undefined` otherwise. For example, a featured
+ * Asset owned by another Store is not returned.
+ *
+ * @internal
+ */
+export function readableOrUndefined<T extends Owned>(
+    ctx: RequestContext,
+    entity: T | null | undefined,
+): T | undefined {
+    return entity && isReadableOwned(ctx, entity) ? entity : undefined;
+}
+
+/**
+ * @description
+ * True if the entity can be seen in the given Store: it is global, or owned by that Store. A
+ * Seller-owned entity is not, and nothing but a global entity is visible without a Store. For
+ * example, the search index builds the rows of each Store with this, as that Store's shop sees them.
+ *
+ * @internal
+ */
+export function isVisibleInStore(entity: Owned, storeId: ID | null | undefined): boolean {
+    if (entity.ownerSellerId != null) {
+        return false;
+    }
+    if (entity.ownerStoreId == null) {
+        return true;
+    }
+    return storeId != null && idsAreEqual(entity.ownerStoreId, storeId);
+}
+
+/**
+ * @description
+ * The FacetValues of an entity which the context does not see: those which are not assigned to the
+ * context's Store, and those owned by another Store. An input which sets an entity's FacetValues
+ * lists only the ones the context sees, so these are kept.
+ *
+ * Requires `channels` to be loaded on each FacetValue.
+ *
+ * @internal
+ */
+export function getFacetValuesHiddenFromContext<T extends Owned & { channels: Array<{ id: ID }> }>(
+    ctx: RequestContext,
+    facetValues: T[],
+): T[] {
+    return facetValues.filter(
+        fv =>
+            // TODO(v4-channels P11-2): compares a Store id with Channel rows; valid only while Store id = Channel id.
+            fv.channels.every(channel => !idsAreEqual(channel.id, ctx.storeId)) || !isReadableOwned(ctx, fv),
+    );
+}
+
+/**
+ * @description
  * True if the entity is owned globally, or by the owner of the other entity. For example, a
  * Product uses global option groups or those of its own owner.
  *

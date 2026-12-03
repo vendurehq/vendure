@@ -26,6 +26,7 @@ import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
 import { TRANSACTION_MANAGER_KEY } from '../../common/constants';
 import {
+    EntityNotFoundError,
     ForbiddenError,
     IllegalOperationError,
     InternalServerError,
@@ -39,6 +40,7 @@ import { ConfigService } from '../../config/config.service';
 import { Logger } from '../../config/logger/vendure-logger';
 import { TransactionSubscriber, TransactionSubscriberError } from '../../connection/transaction-subscriber';
 import { TransactionalConnection } from '../../connection/transactional-connection';
+import { VendureFindOneOptions } from '../../connection/types';
 import { CollectionTranslation } from '../../entity/collection/collection-translation.entity';
 import { Collection } from '../../entity/collection/collection.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
@@ -52,11 +54,13 @@ import { JobQueueService } from '../../job-queue/job-queue.service';
 import { ConfigArgService } from '../helpers/config-arg/config-arg.service';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
+import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
 import { SlugValidator } from '../helpers/slug-validator/slug-validator';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { moveToIndex } from '../helpers/utils/move-to-index';
+import { getDefaultCreateOwner, isOwnedBySameOwnerOrGlobal } from '../helpers/utils/owner-scope';
 
 import { AssetService } from './asset.service';
 import { ChannelService } from './channel.service';
@@ -142,6 +146,7 @@ export class CollectionService implements OnModuleInit {
         private roleService: RoleService,
         private requestContextService: RequestContextService,
         private transactionSubscriber: TransactionSubscriber,
+        private ownerAccessChecker: OwnerAccessChecker,
     ) {}
 
     /**
@@ -250,7 +255,6 @@ export class CollectionService implements OnModuleInit {
         options?: ListQueryOptions<Collection> & { topLevelOnly?: boolean },
         relations?: RelationPaths<Collection>,
     ): Promise<PaginatedList<Translated<Collection>>> {
-        // TODO(v4-channels P1-1): a Collection can be owned globally; filter a global Collection by its owner, not by ctx.storeId.
         const qb = this.listQueryBuilder.build(Collection, options, {
             relations: relations ?? ['featuredAsset', 'parent', 'channels'],
             channelId: ctx.storeId,
@@ -281,7 +285,6 @@ export class CollectionService implements OnModuleInit {
         collectionId: ID,
         relations?: RelationPaths<Collection>,
     ): Promise<Translated<Collection> | undefined> {
-        // TODO(v4-channels P1-1): a Collection can be owned globally; filter a global Collection by its owner, not by ctx.storeId.
         const collection = await this.connection.findOneInChannel(
             ctx,
             Collection,
@@ -303,7 +306,6 @@ export class CollectionService implements OnModuleInit {
         ids: ID[],
         relations?: RelationPaths<Collection>,
     ): Promise<Array<Translated<Collection>>> {
-        // TODO(v4-channels P1-1): a Collection can be owned globally; filter a global Collection by its owner, not by ctx.storeId.
         const collections = this.connection.findByIdsInChannel(ctx, Collection, ids, ctx.storeId, {
             relations: relations ?? ['featuredAsset', 'assets', 'channels', 'parent'],
             loadEagerRelations: true,
@@ -722,7 +724,22 @@ export class CollectionService implements OnModuleInit {
             beforeSave: async coll => {
                 await this.channelService.assignToCurrentChannel(coll, ctx);
                 const parent = await this.getParentCollection(ctx, input.parentId);
+                if (input.parentId && !parent) {
+                    throw new EntityNotFoundError('Collection', input.parentId);
+                }
+                // A Collection created in a global context under a Store's Collection belongs to
+                // that Store, so the Store's part of the tree stays its own.
+                Object.assign(
+                    coll,
+                    ctx.isGlobal && parent && !parent.isRoot
+                        ? {
+                              ownerStoreId: parent.ownerStoreId ?? null,
+                              ownerSellerId: parent.ownerSellerId ?? null,
+                          }
+                        : getDefaultCreateOwner(ctx),
+                );
                 if (parent) {
+                    this.assertParentOwner(coll, parent);
                     coll.parent = parent;
                 }
                 coll.position = await this.getNextPositionInParent(ctx, input.parentId || undefined);
@@ -731,6 +748,14 @@ export class CollectionService implements OnModuleInit {
             },
         });
         await this.assetService.updateEntityAssets(ctx, collection, input);
+        if (ctx.isGlobal && collection.ownerStoreId != null) {
+            // A Collection created in a global context under a Store's Collection is used in that
+            // Store.
+            // TODO(v4-channels P1-2): assign the Collection to the Store with a CollectionStore row; the Store's Channel has the Store's id while Channel exists.
+            await this.channelService.assignToChannels(ctx, Collection, collection.id, [
+                collection.ownerStoreId,
+            ]);
+        }
         const collectionWithRelations = await this.customFieldRelationService.updateRelations(
             ctx,
             Collection,
@@ -748,14 +773,19 @@ export class CollectionService implements OnModuleInit {
         // Ensure the entity belongs to the active channel before updating. The loaded entity also
         // provides the previously-stored (encrypted) filter values, needed to preserve `secret`
         // filter args that were not re-entered by the caller.
-        // TODO(v4-channels P1-1): a Collection can be owned globally; filter a global Collection by its owner, not by ctx.storeId.
-        const existing = await this.connection.getEntityOrThrow(ctx, Collection, input.id, {
-            channelId: ctx.storeId,
-        });
+        const existing = await this.getInChannelOrThrow(ctx, input.id, { relations: ['parent'] });
+        await this.ownerAccessChecker.assertCanEdit(ctx, existing, [
+            Permission.UpdateCatalog,
+            Permission.UpdateCollection,
+        ]);
         await this.slugValidator.validateSlugs(ctx, input, CollectionTranslation);
+        // A new parent goes through the same checks as moveCollection, and moves the Collection in
+        // the tree. Patching the parent column would skip both.
+        const { parentId, ...inputWithoutParent } = input;
+        const parentChanged = parentId != null && !idsAreEqual(parentId, existing.parent?.id);
         const collection = await this.translatableSaver.update({
             ctx,
-            input,
+            input: inputWithoutParent,
             entityType: Collection,
             translationType: CollectionTranslation,
             beforeSave: async coll => {
@@ -767,7 +797,12 @@ export class CollectionService implements OnModuleInit {
             },
         });
         await this.customFieldRelationService.updateRelations(ctx, Collection, input, collection);
-        if (input.filters) {
+        if (parentChanged) {
+            // At the end of its new siblings
+            const updated = await this.getInChannelOrThrow(ctx, collection.id, { relations: ['parent'] });
+            await this.moveInParent(ctx, updated, parentId, Number.MAX_SAFE_INTEGER);
+        }
+        if (input.filters || parentChanged) {
             await this.triggerApplyFiltersJob(ctx, {
                 collectionIds: [collection.id],
                 applyToChangedVariantsOnly: false,
@@ -781,10 +816,11 @@ export class CollectionService implements OnModuleInit {
     }
 
     async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
-        // TODO(v4-channels P1-1): a Collection can be owned globally; filter a global Collection by its owner, not by ctx.storeId.
-        const collection = await this.connection.getEntityOrThrow(ctx, Collection, id, {
-            channelId: ctx.storeId,
-        });
+        const collection = await this.getInChannelOrThrow(ctx, id);
+        await this.ownerAccessChecker.assertCanEdit(ctx, collection, [
+            Permission.DeleteCatalog,
+            Permission.DeleteCollection,
+        ]);
         const deletedCollection = new Collection(collection);
         const descendants = await this.getDescendants(ctx, collection.id);
         for (const coll of [...descendants.reverse(), collection]) {
@@ -818,33 +854,12 @@ export class CollectionService implements OnModuleInit {
      * its siblings.
      */
     async move(ctx: RequestContext, input: MoveCollectionInput): Promise<Translated<Collection>> {
-        // TODO(v4-channels P1-1): a Collection can be owned globally; filter a global Collection by its owner, not by ctx.storeId.
-        const target = await this.connection.getEntityOrThrow(ctx, Collection, input.collectionId, {
-            channelId: ctx.storeId,
-            relations: ['parent'],
-        });
-        const descendants = await this.getDescendants(ctx, input.collectionId);
-
-        if (
-            idsAreEqual(input.parentId, target.id) ||
-            descendants.some(cat => idsAreEqual(input.parentId, cat.id))
-        ) {
-            throw new IllegalOperationError('error.cannot-move-collection-into-self');
-        }
-
-        let siblings = await this.connection
-            .getRepository(ctx, Collection)
-            .createQueryBuilder('collection')
-            .leftJoin('collection.parent', 'parent')
-            .where('parent.id = :id', { id: input.parentId })
-            .getMany();
-
-        if (!idsAreEqual(target.parent.id, input.parentId)) {
-            target.parent = new Collection({ id: input.parentId });
-        }
-        siblings = moveToIndex(input.index, target, siblings);
-
-        await this.connection.getRepository(ctx, Collection).save(siblings);
+        const target = await this.getInChannelOrThrow(ctx, input.collectionId, { relations: ['parent'] });
+        await this.ownerAccessChecker.assertCanEdit(ctx, target, [
+            Permission.UpdateCatalog,
+            Permission.UpdateCollection,
+        ]);
+        await this.moveInParent(ctx, target, input.parentId, input.index);
         await this.triggerApplyFiltersJob(ctx, {
             collectionIds: [target.id],
         });
@@ -1214,7 +1229,6 @@ export class CollectionService implements OnModuleInit {
         parentId?: ID | null,
     ): Promise<Collection | undefined> {
         if (parentId) {
-            // TODO(v4-channels P1-1): a Collection can be owned globally; filter a global Collection by its owner, not by ctx.storeId.
             return this.connection
                 .getRepository(ctx, Collection)
                 .createQueryBuilder('collection')
@@ -1225,6 +1239,74 @@ export class CollectionService implements OnModuleInit {
                 .then(result => result ?? undefined);
         } else {
             return this.getRootCollection(ctx);
+        }
+    }
+
+    /**
+     * Moves the target, with its `parent` loaded, to the given index among the children of the
+     * given parent. The parent must be in the active Channel and allowed by the owner rule.
+     *
+     * The siblings include Collections which the context may not edit, such as those of other
+     * Stores under a global parent. Only the siblings which the context may edit are saved, so the
+     * others keep their positions, and two siblings may then share a position.
+     */
+    private async moveInParent(ctx: RequestContext, target: Collection, parentId: ID, index: number) {
+        const descendants = await this.getDescendants(ctx, target.id);
+        if (idsAreEqual(parentId, target.id) || descendants.some(cat => idsAreEqual(parentId, cat.id))) {
+            throw new IllegalOperationError('error.cannot-move-collection-into-self');
+        }
+
+        const siblings = await this.connection
+            .getRepository(ctx, Collection)
+            .createQueryBuilder('collection')
+            .leftJoin('collection.parent', 'parent')
+            .where('parent.id = :id', { id: parentId })
+            .getMany();
+
+        if (!idsAreEqual(target.parent.id, parentId)) {
+            const newParent = await this.getParentCollection(ctx, parentId);
+            if (!newParent) {
+                throw new EntityNotFoundError('Collection', parentId);
+            }
+            this.assertParentOwner(target, newParent);
+            target.parent = new Collection({ id: parentId });
+        }
+        const reordered = moveToIndex(index, target, siblings);
+        const permissions = [Permission.UpdateCatalog, Permission.UpdateCollection];
+        const editable = await Promise.all(
+            reordered.map(async sibling =>
+                idsAreEqual(sibling.id, target.id)
+                    ? true
+                    : this.ownerAccessChecker.canEdit(ctx, sibling, permissions),
+            ),
+        );
+        await this.connection.getRepository(ctx, Collection).save(reordered.filter((_, i) => editable[i]));
+    }
+
+    /**
+     * A Collection assigned to the active Channel. As for Products, the assignment decides where a
+     * Collection is used, and its owner only who may edit it.
+     */
+    private async getInChannelOrThrow(
+        ctx: RequestContext,
+        id: ID,
+        options: VendureFindOneOptions<Collection> = {},
+    ): Promise<Collection> {
+        const collection = await this.connection.findOneInChannel(ctx, Collection, id, ctx.storeId, options);
+        if (!collection) {
+            throw new EntityNotFoundError('Collection', id);
+        }
+        return collection;
+    }
+
+    /**
+     * A Collection can sit under the root, under a global Collection, or under a Collection with
+     * the same owner. So a Store's own Collections can join the shared tree, but a global
+     * Collection cannot sit under a Store's Collection, where other Stores would not see it.
+     */
+    private assertParentOwner(collection: Collection, parent: Collection) {
+        if (!parent.isRoot && !isOwnedBySameOwnerOrGlobal(parent, collection)) {
+            throw new UserInputError('error.collection-parent-owner-mismatch');
         }
     }
 
@@ -1296,13 +1378,14 @@ export class CollectionService implements OnModuleInit {
             throw new ForbiddenError();
         }
         // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
-        // TODO(v4-channels P1-1): a Collection can be owned globally; filter a global Collection by its owner, not by ctx.storeId.
         const collectionsToAssign = await this.connection.findByIdsInChannel(
             ctx,
             Collection,
             input.collectionIds,
             ctx.storeId,
-            { relations: ['assets'] },
+            {
+                relations: ['assets'],
+            },
         );
         if (collectionsToAssign.length === 0) {
             return [];
@@ -1334,7 +1417,6 @@ export class CollectionService implements OnModuleInit {
             await this.eventBus.publish(new CollectionModificationEvent(ctx, collection, affectedVariantIds));
         }
 
-        // TODO(v4-channels P1-1): a Collection can be owned globally; filter a global Collection by its owner, not by ctx.storeId.
         return this.connection
             .findByIdsInChannel(
                 ctx,
@@ -1366,7 +1448,6 @@ export class CollectionService implements OnModuleInit {
             throw new UserInputError('error.items-cannot-be-removed-from-default-channel');
         }
         // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
-        // TODO(v4-channels P1-1): a Collection can be owned globally; filter a global Collection by its owner, not by ctx.storeId.
         const collectionsToRemove = await this.connection.findByIdsInChannel(
             ctx,
             Collection,
@@ -1387,7 +1468,6 @@ export class CollectionService implements OnModuleInit {
             }),
         );
 
-        // TODO(v4-channels P1-1): a Collection can be owned globally; filter a global Collection by its owner, not by ctx.storeId.
         return this.connection
             .findByIdsInChannel(
                 ctx,
