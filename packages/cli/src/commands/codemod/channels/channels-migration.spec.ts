@@ -509,11 +509,11 @@ async function load() {
         expect(text.match(/TODO\(v4-channels P1-6\)/g)).toHaveLength(2);
         expect(text).toContain(
             "// TODO(v4-channels P1-6): the join on product.channels changes with the entity's Store relation; " +
-                'update the join with it',
+                'use findInStore() or the ListQueryBuilder storeId option',
         );
         expect(text).toContain(
             "// TODO(v4-channels P1-6): the join on order.channels changes with the entity's Store relation; " +
-                "update the join with it\n        .innerJoin('order.channels'",
+                "use findInStore() or the ListQueryBuilder storeId option\n        .innerJoin('order.channels'",
         );
     });
 

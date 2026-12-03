@@ -22,6 +22,7 @@ import {
 } from '../../service/helpers/custom-field-relation/relation-target-scope';
 import { ProductPriceApplicator } from '../../service/helpers/product-price-applicator/product-price-applicator';
 import { TranslatorService } from '../../service/helpers/translator/translator.service';
+import { getReadStoreId, restrictToStore } from '../../service/helpers/utils/store-scope';
 
 import { RequestContext } from './request-context';
 
@@ -225,7 +226,8 @@ export class CustomFieldRelationResolverService {
 
     /**
      * Limits the related entities to those the caller may see: entities assigned to the active
-     * Channel if the target is ChannelAware, and in the Shop API, entities which are not
+     * Channel if the target is ChannelAware, entities in the active Store if it is StoreAware or a
+     * Store record (except in a global admin context), and in the Shop API, entities which are not
      * soft-deleted and, for Products and ProductVariants, enabled in the active Channel.
      */
     private applyTargetScope(
@@ -244,10 +246,15 @@ export class CustomFieldRelationResolverService {
                 'relation_channel',
                 'relation_channel.id = :relationChannelId',
                 {
-                    // TODO(v4-channels P1-6): a relation custom field to a ChannelAware entity is filtered by channel membership, which becomes a StoreAware check.
+                    // TODO(v4-channels P5-1): a pool-scoped target such as Customer is limited by its channels, not yet by ctx.pool.
                     relationChannelId: ctx.channelId,
                 },
             );
+        } else if (scope.storeScope) {
+            const storeId = getReadStoreId(ctx);
+            if (storeId != null) {
+                restrictToStore(qb, scope.storeScope, qb.alias, storeId);
+            }
         }
         if (isShop && scope.softDeletable) {
             qb.andWhere(`${qb.alias}.deletedAt IS NULL`);

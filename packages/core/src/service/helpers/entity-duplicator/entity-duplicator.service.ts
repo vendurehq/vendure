@@ -4,7 +4,7 @@ import {
     DuplicateEntityResult,
     EntityDuplicatorDefinition,
 } from '@vendure/common/lib/generated-types';
-import { ID } from '@vendure/common/lib/shared-types';
+import { ID, Type } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { EntityNotFoundError } from '../../../common/error/errors';
@@ -14,6 +14,7 @@ import { Logger } from '../../../config/logger/vendure-logger';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { ConfigArgService } from '../config-arg/config-arg.service';
 import { isChannelAwareMetadata } from '../utils/is-channel-aware-metadata';
+import { getReadStoreId, getStoreScope } from '../utils/store-scope';
 
 /**
  * @description
@@ -95,17 +96,26 @@ export class EntityDuplicatorService {
     }
 
     /**
-     * If the entity being duplicated is ChannelAware, then the source entity must belong to the
-     * active Channel. Without this check, an Administrator with a Channel-scoped role could copy
+     * If the entity being duplicated is StoreAware or a Store record, then the source entity must be
+     * in the active Store, except in a global admin context. If it is ChannelAware, then the source
+     * entity must belong to the active Channel. Without this check, an Administrator with a Channel-scoped role could copy
      * an entity out of a Channel they have no access to. The built-in duplicators also scope their
      * own lookups, but a custom duplicator cannot be relied on to do so.
      */
     private async assertSourceEntityIsInChannel(ctx: RequestContext, entityName: string, id: ID) {
         const metadata = this.connection.rawConnection.entityMetadatas.find(m => m.name === entityName);
-        if (!metadata || !isChannelAwareMetadata(metadata)) {
+        if (!metadata) {
             return;
         }
-        // TODO(v4-channels P1-6): the duplicated entity is any ChannelAware entity; check it against ctx.storeId only when it is StoreAware.
+        const storeScope = getStoreScope(metadata);
+        if (storeScope === 'storeAware' || storeScope === 'storeRecord') {
+            await this.assertSourceEntityIsInStore(ctx, metadata.target as Type<any>, entityName, id);
+            return;
+        }
+        if (!isChannelAwareMetadata(metadata)) {
+            return;
+        }
+        // Product and Collection rows are keyed by Store, which has the id of its Channel
         const existsInChannel = await this.connection
             .getRepository(ctx, metadata.target)
             .createQueryBuilder('entity')
@@ -114,6 +124,25 @@ export class EntityDuplicatorService {
             .andWhere('channel.id = :channelId', { channelId: ctx.channelId })
             .getExists();
         if (!existsInChannel) {
+            throw new EntityNotFoundError(entityName, id);
+        }
+    }
+
+    private async assertSourceEntityIsInStore(
+        ctx: RequestContext,
+        entityType: Type<any>,
+        entityName: string,
+        id: ID,
+    ) {
+        const storeId = getReadStoreId(ctx);
+        if (storeId == null) {
+            return;
+        }
+        const found = await this.connection.findOneInStore(ctx, entityType, id, storeId, {
+            select: ['id'],
+            loadEagerRelations: false,
+        });
+        if (!found) {
             throw new EntityNotFoundError(entityName, id);
         }
     }

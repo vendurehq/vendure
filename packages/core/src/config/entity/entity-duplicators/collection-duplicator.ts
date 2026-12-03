@@ -38,8 +38,7 @@ export const collectionDuplicator = new EntityDuplicator({
     },
     async duplicate({ ctx, id }) {
         const collection = await connection.getEntityOrThrow(ctx, Collection, id, {
-            // TODO(v4-channels P1-6): the channelId option joins the channels relation, whose rows point at Stores; use findOneInStore with ctx.storeId.
-            channelId: ctx.storeId,
+            storeId: ctx.storeId,
             relations: {
                 featuredAsset: true,
                 assets: true,

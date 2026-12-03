@@ -60,6 +60,7 @@ import {
     readableOrUndefined,
 } from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
+import { getReadStoreId, getStoreScope } from '../helpers/utils/store-scope';
 
 import { ChannelService } from './channel.service';
 import { RoleService } from './role.service';
@@ -176,17 +177,27 @@ export class AssetService {
         const entityType: Type<T> = Object.getPrototypeOf(entity).constructor;
         let entityWithFeaturedAsset: T | undefined;
 
-        if (this.channelService.isChannelAware(entity)) {
+        const findOptions = { relations: ['featuredAsset'], loadEagerRelations: false };
+        const storeScope = getStoreScope(this.connection.rawConnection.getMetadata(entityType));
+        const isStoreScoped = storeScope === 'storeAware' || storeScope === 'storeRecord';
+        // A global admin context reads StoreAware entities and Store records of every Store
+        const readStoreId = isStoreScoped ? getReadStoreId(ctx) : undefined;
+        if (readStoreId != null) {
+            entityWithFeaturedAsset = await this.connection.findOneInStore(
+                ctx,
+                entityType,
+                entity.id,
+                readStoreId,
+                findOptions,
+            );
+        } else if (!isStoreScoped && this.channelService.isChannelAware(entity)) {
+            // Product and Collection are found by the Store's id, which is also its Channel's id
             entityWithFeaturedAsset = await this.connection.findOneInChannel(
                 ctx,
                 entityType as Type<T & ChannelAware>,
                 entity.id,
-                // TODO(v4-channels P1-6): findOneInChannel on any ChannelAware entity; use ctx.storeId only when the entity is StoreAware.
                 ctx.channelId,
-                {
-                    relations: ['featuredAsset'],
-                    loadEagerRelations: false,
-                },
+                findOptions,
             );
         } else {
             entityWithFeaturedAsset = await this.connection

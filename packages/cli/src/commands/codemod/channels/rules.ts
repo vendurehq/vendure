@@ -112,7 +112,9 @@ export const OWNER_FILTER_NOTE: RewriteNote = {
 export function joinPathNote(joinPath: string): RewriteNote {
     return {
         prefix: '// TODO(v4-channels P1-6):',
-        message: `the join on ${joinPath} changes with the entity's Store relation; update the join with it`,
+        message:
+            `the join on ${joinPath} changes with the entity's Store relation; ` +
+            'use findInStore() or the ListQueryBuilder storeId option',
     };
 }
 
