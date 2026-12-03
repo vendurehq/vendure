@@ -62,14 +62,6 @@ export type OrderPricingStatus = 'estimate' | 'final';
  */
 export type SurchargeType = 'surcharge' | 'rounding' | 'fee' | (string & {});
 
-/**
- * @description
- * Who owns a Surcharge. `intent` is a surcharge that an admin or a plugin added: the
- * {@link OrderPricingStrategy} may change its tax, never its price. `pricing` is a part that the
- * strategy returns, such as a rounding difference: every pricing run replaces these.
- */
-export type SurchargeSource = 'intent' | 'pricing';
-
 export interface SnapshotTaxSummaryEntry {
     description: string;
     taxRate: number;

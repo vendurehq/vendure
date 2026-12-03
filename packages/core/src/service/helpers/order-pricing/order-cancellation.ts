@@ -1,4 +1,4 @@
-import { AdjustmentType, TaxLine } from '@vendure/common/lib/generated-types';
+import { AdjustmentType, SurchargeSource, TaxLine } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RelationPaths } from '../../../api/decorators/relations.decorator';
@@ -6,7 +6,6 @@ import {
     PricedAdjustment,
     PricedCharge,
     SnapshotTaxLine,
-    SurchargeSource,
 } from '../../../common/order-pricing/order-price-snapshot-types';
 import { roundMoney } from '../../../common/round-money';
 import { idsAreEqual } from '../../../common/utils';
@@ -57,13 +56,6 @@ export const CANCELLATION_ORDER_RELATIONS: RelationPaths<Order> = [
 
 /**
  * @description
- * The surcharge `source` of a part that the {@link OrderPricingStrategy} owns, such as a rounding
- * difference.
- */
-export const STRATEGY_SURCHARGE_SOURCE: SurchargeSource = 'pricing';
-
-/**
- * @description
  * The parts of an Order as stored, in the shape a strategy returns. A line without units keeps
  * its adjustments as a record of the discount that had applied, so they are read as 0 here. The
  * Order needs its `lines`, `shippingLines`, `surcharges` and `promotions`.
@@ -98,7 +90,7 @@ export function readStoredPriceResult(order: Order): OrderPriceResult {
         shippingLines,
         surcharges: (order.surcharges ?? []).map(surcharge => ({
             surchargeId: surcharge.id,
-            source: surcharge.source ?? 'intent',
+            source: surcharge.source ?? SurchargeSource.INTENT,
             type: surcharge.type ?? 'surcharge',
             description: surcharge.description,
             sku: surcharge.sku,

@@ -1,4 +1,4 @@
-import { AdjustmentType } from '@vendure/common/lib/generated-types';
+import { AdjustmentType, SurchargeSource } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { InternalServerError } from '../../../common/error/errors';
@@ -442,7 +442,7 @@ function unmatchedParts(
 
 /** A part the strategy returned in this run, without the ID of a stored row. */
 function isNewPart(sur: SurchargePriceResult) {
-    return sur.source === 'pricing' && sur.surchargeId == null;
+    return sur.source === SurchargeSource.PRICING && sur.surchargeId == null;
 }
 
 const UNSAVED_SURCHARGE_KEY = 'unsaved-surcharge:';
@@ -450,7 +450,7 @@ const UNSAVED_SURCHARGE_KEY = 'unsaved-surcharge:';
 /**
  * @description
  * The temporary ID that the working copy gives a Surcharge that isn't saved yet: its position
- * among the Order's `intent` surcharges.
+ * among the Order's `INTENT` surcharges.
  *
  * @internal
  */
@@ -459,7 +459,7 @@ export function unsavedSurchargeKey(index: number): string {
 }
 
 /**
- * The stored surcharge of an `intent` result surcharge: by its ID, by the temporary ID of a
+ * The stored surcharge of an `INTENT` result surcharge: by its ID, by the temporary ID of a
  * surcharge that isn't saved yet, or by its position when neither has an ID (a mock Order).
  */
 function findIntentSurcharge(order: Order, sur: SurchargePriceResult, index: number) {
@@ -473,24 +473,32 @@ function findIntentSurcharge(order: Order, sur: SurchargePriceResult, index: num
 }
 
 /**
- * Where each surcharge of the snapshot is stored: an `intent` one on its row, a part of the
+ * Where each surcharge of the snapshot is stored: an `INTENT` one on its row, a part of the
  * strategy on the row with its ID (a cancellation lists them as stored), and a new part of the
- * strategy on one of the strategy's rows from the last run, in order, so that their IDs stay
- * the same while the strategy returns as many parts. `undefined` marks a new part that needs a
+ * strategy on one of the strategy's rows from the last run: the one with its sku and type, or
+ * else the next one, so that their IDs stay the same while the strategy returns as many parts. `undefined` marks a new part that needs a
  * new row, `null` a surcharge that the Order lacks. Also returns the strategy's rows that no part
  * takes, which are deleted.
  */
 function placeSurcharges(order: Order, snapshot: OrderPriceSnapshot) {
-    const stored = (order.surcharges ?? []).filter(s => s.source === 'pricing');
+    const stored = (order.surcharges ?? []).filter(s => s.source === SurchargeSource.PRICING);
     const listed = new Set(
-        snapshot.surcharges.filter(sur => sur.source === 'pricing' && sur.surchargeId != null),
+        snapshot.surcharges.filter(sur => sur.source === SurchargeSource.PRICING && sur.surchargeId != null),
     );
     const free = stored.filter(row => ![...listed].some(sur => idsAreEqual(sur.surchargeId, row.id)));
+    // A new part takes the free row with its sku and type first, then the next free row
+    const sameKind = snapshot.surcharges.map(sur => {
+        const row = isNewPart(sur) ? free.find(r => r.sku === sur.sku && r.type === sur.type) : undefined;
+        if (row) {
+            free.splice(free.indexOf(row), 1);
+        }
+        return row;
+    });
     const places = snapshot.surcharges.map((sur, i): Surcharge | null | undefined => {
         if (isNewPart(sur)) {
-            return free.shift();
+            return sameKind[i] ?? free.shift();
         }
-        if (sur.source === 'pricing') {
+        if (sur.source === SurchargeSource.PRICING) {
             return stored.find(row => idsAreEqual(row.id, sur.surchargeId)) ?? null;
         }
         return findIntentSurcharge(order, sur, i) ?? null;
@@ -502,10 +510,10 @@ function placeSurcharges(order: Order, snapshot: OrderPriceSnapshot) {
  * @description
  * The surcharges that an admin or a plugin added: every surcharge but the
  * {@link OrderPricingStrategy}'s own parts. A surcharge without a `source` was stored before v4,
- * and counts as `intent`.
+ * and counts as `INTENT`.
  */
 export function intentSurcharges(order: Order): Surcharge[] {
-    return (order.surcharges ?? []).filter(surcharge => surcharge.source !== 'pricing');
+    return (order.surcharges ?? []).filter(surcharge => surcharge.source !== SurchargeSource.PRICING);
 }
 
 const removedSurcharges = new WeakMap<Order, Surcharge[]>();
@@ -525,11 +533,11 @@ export function takeRemovedSurcharges(order: Order): Surcharge[] {
 
 /**
  * @description
- * Sets the `source` of each surcharge in a strategy's result, and checks the `intent` ones. A
- * result surcharge with an ID is `intent`, unless the strategy set `pricing`: it must be a
+ * Sets the `source` of each surcharge in a strategy's result, and checks the `INTENT` ones. A
+ * result surcharge with an ID is `INTENT`, unless the strategy set `PRICING`: it must be a
  * surcharge of the working copy (a surcharge that isn't saved yet has a temporary ID there), and
  * the strategy may change its tax, never its list price on its own tax basis. A result
- * surcharge without an ID is a part of the strategy (`pricing`).
+ * surcharge without an ID is a part of the strategy (`PRICING`).
  *
  * @internal
  */
@@ -540,11 +548,11 @@ export function assignSurchargeSources(
     const intent = workingCopy.surcharges ?? [];
     const violations: OrderPricingViolation[] = [];
     surcharges.forEach(sur => {
-        if (sur.source === 'pricing' || sur.surchargeId == null) {
-            sur.source = 'pricing';
+        if (sur.source === SurchargeSource.PRICING || sur.surchargeId == null) {
+            sur.source = SurchargeSource.PRICING;
             return;
         }
-        sur.source = 'intent';
+        sur.source = SurchargeSource.INTENT;
         const part = `Surcharge:${String(sur.surchargeId)}`;
         const surcharge = intent.find(s => idsAreEqual(s.id, sur.surchargeId));
         if (!surcharge) {
@@ -591,8 +599,9 @@ function unitPriceChangesSinceAdded(line: OrderLine | undefined) {
  * is removed from `order.shippingLines`. Nothing is saved: save the Surcharges with
  * {@link saveSurchargePrices}, which also deletes the strategy's surcharges that the run removed.
  *
- * The {@link OrderPricingStrategy}'s own surcharges (`source` `pricing`) take its surcharges from
- * the last run, in order, so their IDs stay the same while it returns as many. When it returns
+ * The {@link OrderPricingStrategy}'s own surcharges (`source` `PRICING`) take its surcharges from
+ * the last run, matched by sku and type and then in order, so their IDs stay the same while it
+ * returns as many. When it returns
  * more, `createSurcharge` makes the new ones, which have no ID until they are saved.
  *
  * Throws, before writing anything, when the snapshot has a part that the Order lacks: its price
@@ -670,13 +679,18 @@ export function storeOrderPriceSnapshot(
     const parts: Surcharge[] = [];
     snapshot.surcharges.forEach((sur, i) => {
         const surcharge =
-            places[i] ?? createSurcharge?.({ source: 'pricing', description: sur.description, sku: sur.sku });
+            places[i] ??
+            createSurcharge?.({
+                source: SurchargeSource.PRICING,
+                description: sur.description,
+                sku: sur.sku,
+            });
         if (!surcharge) {
             return;
         }
-        if (sur.source === 'pricing') {
+        if (sur.source === SurchargeSource.PRICING) {
             parts.push(surcharge);
-            surcharge.source = 'pricing';
+            surcharge.source = SurchargeSource.PRICING;
             surcharge.description = sur.description;
             surcharge.sku = sur.sku;
             surcharge.listPrice = sur.price;

@@ -1,4 +1,4 @@
-import { AdjustmentType, LanguageCode } from '@vendure/common/lib/generated-types';
+import { AdjustmentType, LanguageCode, SurchargeSource } from '@vendure/common/lib/generated-types';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { RequestContext } from '../../../api/common/request-context';
@@ -114,7 +114,13 @@ describe('OrderPricingRunner', () => {
             reset();
             const order = orderWithFee();
             order.surcharges.push(
-                new Surcharge({ id: 7, source: 'pricing', sku: 'R', description: 'r', taxLines: [] }),
+                new Surcharge({
+                    id: 7,
+                    source: SurchargeSource.PRICING,
+                    sku: 'R',
+                    description: 'r',
+                    taxLines: [],
+                }),
             );
             nextResult = {
                 surcharges: [fee({ surchargeId: 5 }), fee({ sku: 'R1' }), fee({ sku: 'R2' })],
@@ -122,8 +128,8 @@ describe('OrderPricingRunner', () => {
             await runner.priceAndStore(createContext(), order, run);
             expect(order.surcharges.map(s => [s.id, s.source, s.sku])).toEqual([
                 [5, undefined, 'FEE'],
-                [7, 'pricing', 'R1'],
-                [undefined, 'pricing', 'R2'],
+                [7, SurchargeSource.PRICING, 'R1'],
+                [undefined, SurchargeSource.PRICING, 'R2'],
             ]);
 
             nextResult = { surcharges: [fee({ surchargeId: 5 })] };
@@ -132,6 +138,34 @@ describe('OrderPricingRunner', () => {
             expect(takeRemovedSurcharges(order).map(s => [s.id, s.sku])).toEqual([
                 [7, 'R1'],
                 [undefined, 'R2'],
+            ]);
+        });
+
+        it("gives a part the strategy's row with the same sku and type before the next free row", async () => {
+            reset();
+            const order = orderWithFee();
+            order.surcharges.push(
+                new Surcharge({
+                    id: 7,
+                    source: SurchargeSource.PRICING,
+                    type: 'fee',
+                    sku: 'HANDLING',
+                    description: 'h',
+                    taxLines: [],
+                }),
+            );
+            nextResult = {
+                surcharges: [
+                    fee({ surchargeId: 5 }),
+                    fee({ type: 'rounding', sku: 'ROUNDING' }),
+                    fee({ type: 'fee', sku: 'HANDLING' }),
+                ],
+            };
+            await runner.priceAndStore(createContext(), order, run);
+            expect(order.surcharges.map(s => [s.id, s.sku])).toEqual([
+                [5, 'FEE'],
+                [undefined, 'ROUNDING'],
+                [7, 'HANDLING'],
             ]);
         });
 
@@ -164,7 +198,7 @@ describe('OrderPricingRunner', () => {
             expect(order.surcharges.map(s => [s.sku, s.source])).toEqual([
                 ['FEE', undefined],
                 ['NEW', undefined],
-                ['PART', 'pricing'],
+                ['PART', SurchargeSource.PRICING],
             ]);
         });
     });

@@ -36,6 +36,7 @@ import {
     SettleRefundInput,
     ShippingMethodQuote,
     ShippingMethodSelectionInput,
+    SurchargeSource,
     TransitionPaymentToStateResult,
     UpdateOrderNoteInput,
 } from '@vendure/common/lib/generated-types';
@@ -1150,7 +1151,7 @@ export class OrderService implements OnApplicationBootstrap {
             // TODO(v4-channels P3-2): the Surcharge keeps the Channel's pricesIncludeTax so the order never mixes Market and Channel.
             listPriceIncludesTax: ctx.channel.pricesIncludeTax,
             ...surchargeInput,
-            source: 'intent',
+            source: SurchargeSource.INTENT,
         });
         return this.priceAndSave(ctx, order, undefined, undefined, undefined, [surcharge]);
     }

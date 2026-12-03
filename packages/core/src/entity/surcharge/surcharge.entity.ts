@@ -1,10 +1,10 @@
-import { TaxLine } from '@vendure/common/lib/generated-types';
+import { SurchargeSource, TaxLine } from '@vendure/common/lib/generated-types';
 import { DeepPartial } from '@vendure/common/lib/shared-types';
 import { summate } from '@vendure/common/lib/shared-utils';
 import { Column, Entity, Index, ManyToOne } from 'typeorm';
 
 import { Calculated } from '../../common/calculated-decorator';
-import { SurchargeSource, SurchargeType } from '../../common/order-pricing/order-price-snapshot-types';
+import { SurchargeType } from '../../common/order-pricing/order-price-snapshot-types';
 import { roundMoney } from '../../common/round-money';
 import { VendureEntity } from '../base/base.entity';
 import { Money } from '../money.decorator';
@@ -67,9 +67,10 @@ export class Surcharge extends VendureEntity {
 
     /**
      * @description
-     * Who owns the Surcharge: `intent` for one that an admin or a plugin added, `pricing` for a
-     * part that the {@link OrderPricingStrategy} returned. Every pricing run replaces the `pricing`
-     * surcharges. Null on rows that were written before v4, which count as `intent`.
+     * Who owns the Surcharge: `INTENT` for one that an admin or a plugin added, `PRICING` for a
+     * part that the {@link OrderPricingStrategy} returned. Each pricing run replaces the values of
+     * the `PRICING` surcharges, and they keep their IDs while the strategy returns as many. Null on
+     * rows that were written before v4, which count as `INTENT`.
      *
      * @since 4.0.0
      */

@@ -1,3 +1,4 @@
+import { SurchargeSource } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
@@ -7,7 +8,6 @@ import {
     PricedCharge,
     SnapshotTaxLine,
     SnapshotTaxSummaryEntry,
-    SurchargeSource,
     SurchargeType,
 } from '../../common/order-pricing/order-price-snapshot-types';
 import { InjectableStrategy } from '../../common/types/injectable-strategy';
@@ -187,10 +187,10 @@ export interface SurchargePriceResult {
      */
     surchargeId?: ID;
     /**
-     * Who owns the surcharge. Vendure sets it on the result: `intent` for a surcharge of `order`,
-     * `pricing` for a part the strategy adds. A strategy may change the tax of an `intent`
-     * surcharge, never its price. Every run replaces the `pricing` surcharges, so a strategy
-     * returns its parts on every run. They keep their IDs while the strategy returns as many.
+     * Who owns the surcharge. Vendure sets it on the result: `INTENT` for a surcharge of `order`,
+     * `PRICING` for a part the strategy adds. A strategy may change the tax of an `INTENT`
+     * surcharge, never its price. Each run replaces the values of the `PRICING` surcharges, so a
+     * strategy returns its parts on every run. They keep their IDs while it returns as many.
      */
     source?: SurchargeSource;
     type: SurchargeType;

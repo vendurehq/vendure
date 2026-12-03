@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { SurchargeSource } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import { createHash } from 'crypto';
 
@@ -26,7 +27,6 @@ import {
     cancellationValues,
     cancelOrderUnits,
     readStoredPriceResult,
-    STRATEGY_SURCHARGE_SOURCE,
 } from './order-cancellation';
 import {
     assembleOrderPriceSnapshot,
@@ -62,10 +62,7 @@ export interface OrderPricingRun {
     keptLines?: OrderLinePriceResult[];
 }
 
-/**
- * @description
- * The outcome of a pricing run. The snapshot has passed the invariant checks.
- */
+/** A pricing run before its invariants are checked: see `OrderPricingRunner.checked()`. */
 interface UncheckedRun {
     runResult: OrderPricingRunResult;
     violations: OrderPricingViolation[];
@@ -73,6 +70,10 @@ interface UncheckedRun {
     remember?: () => void;
 }
 
+/**
+ * @description
+ * The outcome of a pricing run. The snapshot has passed the invariant checks.
+ */
 export interface OrderPricingRunResult {
     result: OrderPriceResult;
     snapshot: OrderPriceSnapshot;
@@ -276,7 +277,7 @@ async function priceOrderCancellation(
               cancelled: request.cancelled,
               cancelShipping: request.cancelShipping,
               strategySurchargeIds: (order.surcharges ?? [])
-                  .filter(surcharge => surcharge.source === STRATEGY_SURCHARGE_SOURCE)
+                  .filter(surcharge => surcharge.source === SurchargeSource.PRICING)
                   .map(surcharge => surcharge.id),
           });
     const problems = cancellationResultProblems(order, stored, next, request);

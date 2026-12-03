@@ -24,6 +24,7 @@ import {
     cancelOrderDocument,
     createPromotionDocument,
     modifyOrderDocument,
+    updateTaxRateDocument,
 } from './graphql/shared-definitions';
 import {
     addItemToOrderDocument,
@@ -775,13 +776,30 @@ describe('Order pricing snapshot', () => {
 
         it('prices the lowered line again with recalculateTax, from the current rates', async () => {
             const placed = await placeOrder([{ variantId: 'T_1', quantity: 3 }], 'ONE_OFF');
-            await lowerQuantity(placed, { freezePromotions: true, recalculateTax: true });
-            expect(lastPriceOrderInput!.keptLines).toHaveLength(1);
-            const line = (await loadOrder(placed.id)).lines[0];
-            expect(line.quantity).toBe(1);
-            const [taxLine] = line.taxLines;
-            expect(taxLine.amount).toBe(Math.round((line.proratedLinePrice * taxLine.taxRate) / 100));
-            expect(line.proratedLinePriceWithTax).toBe(line.proratedLinePrice + taxLine.amount!);
+            const paid = await loadOrder(placed.id);
+            const variant: any = await connection.rawConnection
+                .getRepository('ProductVariant')
+                .findOneOrFail({ where: { id: paid.lines[0].productVariantId } });
+            const rate: any = await connection.rawConnection.getRepository('TaxRate').findOneOrFail({
+                where: { zone: { id: paid.taxZoneId }, category: { id: variant.taxCategoryId } },
+            });
+            expect(paid.lines[0].taxLines[0].taxRate).toBe(rate.value);
+            await adminClient.query(updateTaxRateDocument, {
+                input: { id: `T_${String(rate.id)}`, value: 25 },
+            });
+            try {
+                await lowerQuantity(placed, { freezePromotions: true, recalculateTax: true });
+                expect(lastPriceOrderInput!.keptLines).toHaveLength(1);
+                const line = (await loadOrder(placed.id)).lines[0];
+                expect(line.quantity).toBe(1);
+                // 129900 less its 33 share of the 1.00 off, taxed at the new 25%
+                expect(line.proratedLinePrice).toBe(129867);
+                expect(line.taxLines.map(t => [t.taxRate, t.amount])).toEqual([[25, 32467]]);
+            } finally {
+                await adminClient.query(updateTaxRateDocument, {
+                    input: { id: `T_${String(rate.id)}`, value: rate.value },
+                });
+            }
         });
 
         it('prices a lowered line whose custom fields change as a changed line', async () => {
@@ -844,7 +862,7 @@ describe('Order pricing snapshot', () => {
                 // Many runs priced the cart: each replaced the part of the run before it
                 const rows = await surchargeRows(placed.id);
                 expect(rows.map(r => [r.sku, r.source, r.priceWithTax])).toEqual([
-                    ['HANDLING', 'pricing', 50],
+                    ['HANDLING', 'PRICING', 50],
                 ]);
                 const { order } = await adminClient.query(orderSurchargesDocument, { id: placed.id });
                 expect(order!.surcharges).toEqual([{ sku: 'HANDLING', source: 'PRICING', priceWithTax: 50 }]);
@@ -921,12 +939,12 @@ describe('Order pricing snapshot', () => {
                 expect((added as Order).surchargeTotalWithTax).toBe(350);
                 const rows = await surchargeRows(orderId);
                 expect(rows.map(r => [r.sku, r.source, r.priceWithTax]).sort()).toEqual([
-                    ['', 'intent', 300],
-                    ['HANDLING', 'pricing', 50],
+                    ['', 'INTENT', 300],
+                    ['HANDLING', 'PRICING', 50],
                 ]);
-                expect(rows.find(r => r.source === 'pricing').id).toBe(part.id);
+                expect(rows.find(r => r.source === 'PRICING').id).toBe(part.id);
                 await shopClient.query(removeAllOrderLinesDocument);
-                for (const row of rows.filter(r => r.source === 'intent')) {
+                for (const row of rows.filter(r => r.source === 'INTENT')) {
                     await orderService.removeSurchargeFromOrder(ctx, orderId, row.id);
                 }
             } finally {
@@ -948,7 +966,7 @@ describe('Order pricing snapshot', () => {
             });
             expect((modifyOrder as any).errorCode).toBeUndefined();
             const [row] = await surchargeRows(placed.id);
-            expect(row.source).toBe('intent');
+            expect(row.source).toBe('INTENT');
             await connection.rawConnection.getRepository('Surcharge').update(row.id, { source: null });
             const { order } = await adminClient.query(orderSurchargesDocument, { id: placed.id });
             expect(order!.surcharges).toEqual([{ sku: 'WRAP', source: 'INTENT', priceWithTax: 300 }]);
@@ -1033,7 +1051,7 @@ describe('Order pricing snapshot', () => {
             });
             expect((added as Order).totalWithTax).toBe(before.totalWithTax - 100);
             const stored = await loadOrder(orderId);
-            expect(stored.surcharges.map(s => [s.source, s.priceWithTax])).toEqual([['intent', -100]]);
+            expect(stored.surcharges.map(s => [s.source, s.priceWithTax])).toEqual([['INTENT', -100]]);
             expect(stored.totalWithTax).toBe(before.totalWithTax - 100);
             expect(stored.surchargeTotalWithTax).toBe(-100);
             await orderService.removeSurchargeFromOrder(ctx, orderId, stored.surcharges[0].id);

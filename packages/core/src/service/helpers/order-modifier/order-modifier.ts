@@ -7,6 +7,7 @@ import {
     OrderLineInput,
     RefundOrderInput,
     ShippingMethodSelectionInput,
+    SurchargeSource,
 } from '@vendure/common/lib/generated-types';
 import { omit } from '@vendure/common/lib/omit';
 import { ID } from '@vendure/common/lib/shared-types';
@@ -722,7 +723,7 @@ export class OrderModifier {
                 listPrice: surchargeInput.price,
                 listPriceIncludesTax: surchargeInput.priceIncludesTax,
                 taxLines,
-                source: 'intent',
+                source: SurchargeSource.INTENT,
             });
             order.surcharges.push(surcharge);
             newSurcharges.push(surcharge);
@@ -955,7 +956,6 @@ export class OrderModifier {
             .save(modification);
         await this.connection.getRepository(ctx, Order).save(order);
         await this.connection.getRepository(ctx, ShippingLine).save(order.shippingLines, { reload: false });
-        await saveSurchargePrices(ctx, this.connection, order);
         await this.eventBus.publish(new OrderEvent(ctx, order, 'updated', input));
         return { order, modification: createdModification, promotionsFrozen: freezePromotions };
     }

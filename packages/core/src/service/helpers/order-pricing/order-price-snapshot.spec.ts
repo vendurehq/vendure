@@ -1,4 +1,4 @@
-import { AdjustmentType } from '@vendure/common/lib/generated-types';
+import { AdjustmentType, SurchargeSource } from '@vendure/common/lib/generated-types';
 import { describe, expect, it } from 'vitest';
 
 import { InternalServerError } from '../../../common/error/errors';
@@ -399,15 +399,23 @@ describe('storeOrderPriceSnapshot()', () => {
     it("stores the strategy's parts on its rows from the last run", () => {
         const o = order();
         o.surcharges.push(
-            new Surcharge({ id: 2, source: 'pricing', sku: 'OLD', description: 'old', taxLines: [] }),
+            new Surcharge({
+                id: 2,
+                source: SurchargeSource.PRICING,
+                sku: 'OLD',
+                description: 'old',
+                taxLines: [],
+            }),
         );
-        const part = { ...result().surcharges[0], surchargeId: undefined, source: 'pricing' as const };
-        const r = result({ surcharges: [{ ...result().surcharges[0], source: 'intent' }, part] });
+        const part = { ...result().surcharges[0], surchargeId: undefined, source: SurchargeSource.PRICING };
+        const r = result({
+            surcharges: [{ ...result().surcharges[0], source: SurchargeSource.INTENT }, part],
+        });
         storeOrderPriceSnapshot(o, order(), snapshotOf(r));
         // The part takes the strategy's row from the last run, so its ID stays the same
         expect(o.surcharges.map(s => [s.id, s.source, s.sku])).toEqual([
             [1, undefined, 'FEE'],
-            [2, 'pricing', 'FEE'],
+            [2, SurchargeSource.PRICING, 'FEE'],
         ]);
         expect(o.surcharges[1].priceWithTax).toBe(119);
         expect(o.surchargeTotalWithTax).toBe(238);
@@ -417,9 +425,15 @@ describe('storeOrderPriceSnapshot()', () => {
     it('keeps a stored part of the strategy that the result lists by its ID, as a cancellation does', () => {
         const o = order();
         o.surcharges.push(
-            new Surcharge({ id: 2, source: 'pricing', sku: 'R', description: 'rounding', taxLines: [] }),
+            new Surcharge({
+                id: 2,
+                source: SurchargeSource.PRICING,
+                sku: 'R',
+                description: 'rounding',
+                taxLines: [],
+            }),
         );
-        const part = { ...result().surcharges[0], surchargeId: 2, sku: 'R', source: 'pricing' as const };
+        const part = { ...result().surcharges[0], surchargeId: 2, sku: 'R', source: SurchargeSource.PRICING };
         storeOrderPriceSnapshot(
             o,
             order(),
@@ -452,7 +466,7 @@ describe('assignSurchargeSources()', () => {
         const copy = new Order({ surcharges: [surcharge(1)] });
         const surcharges = [priced(1), priced(undefined)];
         expect(assignSurchargeSources(copy, surcharges)).toEqual([]);
-        expect(surcharges.map(s => s.source)).toEqual(['intent', 'pricing']);
+        expect(surcharges.map(s => s.source)).toEqual([SurchargeSource.INTENT, SurchargeSource.PRICING]);
     });
 
     it('matches a surcharge that is not saved yet by its temporary ID', () => {
@@ -461,7 +475,11 @@ describe('assignSurchargeSources()', () => {
         const copy = new Order({ surcharges: [surcharge(1), unsaved] });
         const surcharges = [priced(undefined), priced(1), priced('unsaved-surcharge:1')];
         expect(assignSurchargeSources(copy, surcharges)).toEqual([]);
-        expect(surcharges.map(s => s.source)).toEqual(['pricing', 'intent', 'intent']);
+        expect(surcharges.map(s => s.source)).toEqual([
+            SurchargeSource.PRICING,
+            SurchargeSource.INTENT,
+            SurchargeSource.INTENT,
+        ]);
     });
 
     it('lets the strategy change the tax of an intent surcharge, but not its price', () => {

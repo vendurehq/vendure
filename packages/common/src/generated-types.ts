@@ -7423,8 +7423,9 @@ export type Surcharge = Node & {
   priceWithTax: Scalars['Money']['output'];
   sku?: Maybe<Scalars['String']['output']>;
   /**
-   * Who owns the Surcharge: `intent` for one that an admin or a plugin added, `pricing` for a part
-   * that the OrderPricingStrategy returned. Every pricing run replaces the `pricing` surcharges.
+   * Who owns the Surcharge: `INTENT` for one that an admin or a plugin added, `PRICING` for a part
+   * that the OrderPricingStrategy returned. Each pricing run replaces the values of the `PRICING`
+   * surcharges, and they keep their IDs while the strategy returns as many.
    */
   source: SurchargeSource;
   taxLines: Array<TaxLine>;
