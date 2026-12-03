@@ -1272,7 +1272,7 @@
                   "title": "Middleware",
                   "slug": "middleware",
                   "file": "docs/reference/typescript-api/common/middleware.mdx",
-                  "lastModified": "2026-12-03T06:32:43Z"
+                  "lastModified": "2026-12-03T12:47:30Z"
                 },
                 {
                   "title": "PaginatedList",
@@ -1290,7 +1290,7 @@
                   "title": "PriceCalculationResult",
                   "slug": "price-calculation-result",
                   "file": "docs/reference/typescript-api/common/price-calculation-result.mdx",
-                  "lastModified": "2026-12-03T06:32:43Z"
+                  "lastModified": "2026-12-03T12:47:30Z"
                 },
                 {
                   "title": "ProcessContext",
@@ -1610,7 +1610,7 @@
                   "title": "EntityOwner",
                   "slug": "entity-owner",
                   "file": "docs/reference/typescript-api/data-access/entity-owner.mdx",
-                  "lastModified": "2026-12-03T06:32:43Z"
+                  "lastModified": "2026-12-03T12:47:30Z"
                 },
                 {
                   "title": "FindOptionsArrayToObject",
@@ -1646,7 +1646,7 @@
                   "title": "GetEntityOrThrowOptions",
                   "slug": "get-entity-or-throw-options",
                   "file": "docs/reference/typescript-api/data-access/get-entity-or-throw-options.mdx",
-                  "lastModified": "2026-12-03T06:32:43Z"
+                  "lastModified": "2026-12-03T12:47:30Z"
                 },
                 {
                   "title": "HydrateOptions",
@@ -1658,13 +1658,13 @@
                   "title": "ListQueryBuilder",
                   "slug": "list-query-builder",
                   "file": "docs/reference/typescript-api/data-access/list-query-builder.mdx",
-                  "lastModified": "2026-12-03T07:57:37Z"
+                  "lastModified": "2026-12-03T12:47:30Z"
                 },
                 {
                   "title": "LockRowOptions",
                   "slug": "lock-row-options",
                   "file": "docs/reference/typescript-api/data-access/lock-row-options.mdx",
-                  "lastModified": "2026-12-03T07:57:37Z"
+                  "lastModified": "2026-12-03T12:47:30Z"
                 },
                 {
                   "title": "ToTypeOrmFindOptions",
@@ -1676,7 +1676,7 @@
                   "title": "TransactionalConnection",
                   "slug": "transactional-connection",
                   "file": "docs/reference/typescript-api/data-access/transactional-connection.mdx",
-                  "lastModified": "2026-12-03T07:57:37Z"
+                  "lastModified": "2026-12-03T12:47:30Z"
                 },
                 {
                   "title": "TypeOrmFindOptions",
@@ -1926,7 +1926,7 @@
                   "title": "Interfaces",
                   "slug": "interfaces",
                   "file": "docs/reference/typescript-api/entities/interfaces.mdx",
-                  "lastModified": "2026-12-03T06:32:43Z"
+                  "lastModified": "2026-12-03T12:47:30Z"
                 },
                 {
                   "title": "Market",
@@ -2199,6 +2199,12 @@
                   "lastModified": "2026-12-03T06:32:43Z"
                 },
                 {
+                  "title": "StoreRecordColumns",
+                  "slug": "store-record-columns",
+                  "file": "docs/reference/typescript-api/entities/store-record-columns.mdx",
+                  "lastModified": "2026-12-03T12:47:30Z"
+                },
+                {
                   "title": "Surcharge",
                   "slug": "surcharge",
                   "file": "docs/reference/typescript-api/entities/surcharge.mdx",
@@ -2308,7 +2314,7 @@
                   "title": "Event Types",
                   "slug": "event-types",
                   "file": "docs/reference/typescript-api/events/event-types.mdx",
-                  "lastModified": "2026-12-03T11:38:07Z"
+                  "lastModified": "2026-12-03T12:47:30Z"
                 },
                 {
                   "title": "EventBus",
@@ -3644,7 +3650,7 @@
                   "title": "EntityDuplicatorService",
                   "slug": "entity-duplicator-service",
                   "file": "docs/reference/typescript-api/service-helpers/entity-duplicator-service.mdx",
-                  "lastModified": "2026-09-01T11:20:23+02:00"
+                  "lastModified": "2026-12-03T12:47:30Z"
                 },
                 {
                   "title": "OrderCalculator",
@@ -3689,6 +3695,12 @@
                   "lastModified": "2026-11-12T12:08:18Z"
                 },
                 {
+                  "title": "StoreAssignmentService",
+                  "slug": "store-assignment-service",
+                  "file": "docs/reference/typescript-api/service-helpers/store-assignment-service.mdx",
+                  "lastModified": "2026-12-03T12:47:30Z"
+                },
+                {
                   "title": "TranslatableSaver",
                   "slug": "translatable-saver",
                   "file": "docs/reference/typescript-api/service-helpers/translatable-saver.mdx",
@@ -3698,7 +3710,7 @@
                   "title": "TranslatorService",
                   "slug": "translator-service",
                   "file": "docs/reference/typescript-api/service-helpers/translator-service.mdx",
-                  "lastModified": "2026-04-20T16:08:16+02:00"
+                  "lastModified": "2026-12-03T12:47:30Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
@@ -3718,7 +3730,7 @@
                   "title": "AssetService",
                   "slug": "asset-service",
                   "file": "docs/reference/typescript-api/services/asset-service.mdx",
-                  "lastModified": "2026-12-03T09:05:46Z"
+                  "lastModified": "2026-12-03T12:47:30Z"
                 },
                 {
                   "title": "AuthService",
@@ -3760,7 +3772,7 @@
                   "title": "ChannelService",
                   "slug": "channel-service",
                   "file": "docs/reference/typescript-api/services/channel-service.mdx",
-                  "lastModified": "2026-12-03T06:32:43Z"
+                  "lastModified": "2026-12-03T12:47:30Z"
                 },
                 {
                   "title": "CollectionService",
