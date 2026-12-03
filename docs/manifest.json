@@ -2636,7 +2636,7 @@
                   "title": "BackfillOrderPricingSnapshot",
                   "slug": "backfill-order-pricing-snapshot",
                   "file": "docs/reference/typescript-api/migration/backfill-order-pricing-snapshot.mdx",
-                  "lastModified": "2026-12-03T10:59:45Z"
+                  "lastModified": "2026-12-03T12:20:25Z"
                 },
                 {
                   "title": "CatalogAssignmentsMigrationOptions",
@@ -2804,13 +2804,13 @@
                   "title": "OrderPricingBackfillPreview",
                   "slug": "order-pricing-backfill-preview",
                   "file": "docs/reference/typescript-api/migration/order-pricing-backfill-preview.mdx",
-                  "lastModified": "2026-12-03T09:51:17Z"
+                  "lastModified": "2026-12-03T12:20:25Z"
                 },
                 {
                   "title": "OrderPricingBackfillResult",
                   "slug": "order-pricing-backfill-result",
                   "file": "docs/reference/typescript-api/migration/order-pricing-backfill-result.mdx",
-                  "lastModified": "2026-12-03T09:51:17Z"
+                  "lastModified": "2026-12-03T12:20:25Z"
                 },
                 {
                   "title": "OrderPricingSnapshotColumn",
@@ -2846,7 +2846,7 @@
                   "title": "PreviewOrderPricingBackfill",
                   "slug": "preview-order-pricing-backfill",
                   "file": "docs/reference/typescript-api/migration/preview-order-pricing-backfill.mdx",
-                  "lastModified": "2026-12-03T09:51:17Z"
+                  "lastModified": "2026-12-03T12:20:25Z"
                 },
                 {
                   "title": "PreviewRoleAssignmentMigration",
