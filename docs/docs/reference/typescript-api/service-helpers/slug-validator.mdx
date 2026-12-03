@@ -4,24 +4,28 @@ generated: true
 ---
 ## SlugValidator
 
-<GenerationInfo sourceFile="packages/core/src/service/helpers/slug-validator/slug-validator.ts" sourceLine="61" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/slug-validator/slug-validator.ts" sourceLine="95" packageName="@vendure/core" />
 
 Used to validate slugs to ensure they are URL-safe and unique. Designed to be used with translatable
 entities such as [Product](/reference/typescript-api/entities/product#product) and [Collection](/reference/typescript-api/entities/collection#collection).
 
 With the default uniqueness scope of `'channel'` (see [SlugStrategy](/reference/typescript-api/configuration/slug-strategy#slugstrategy)), a slug must be unique (per language)
-in every channel the entity belongs to. The default channel is a special case: every entity
-is assigned to it, so it is only taken into account for entities that belong to no other
-channel. Such entities are checked against every entity, which keeps a single-channel shop
-behaving exactly as before.
+in every Store the entity is in. That includes the global entities which the Store lists without
+a row, because its `globalCatalog` is `ALL`. If the slug is taken, a suffix is added. The one
+exception: a global entity whose slug is taken in a Store by an entity owned by that Store (or by
+a Seller) is rejected with an error which names the Store.
+
+Global entities are always unique among themselves. While Channel exists, the default Channel is a
+special case: every entity is assigned to it, so it does not count as a Store which lists a global
+entity. A Store-owned entity which is only in the default Channel is checked against every entity.
 
 ```ts title="Signature"
 class SlugValidator {
     constructor(connection: TransactionalConnection, configService: ConfigService, channelService: ChannelService, channelAssignmentService: ChannelAssignmentService)
-    validateSlugs(ctx: RequestContext, input: T, translationEntity: Type<E>) => Promise<T>;
+    validateSlugs(ctx: RequestContext, input: T, translationEntity: Type<E>, owner?: OwnerColumnValues, options: ValidateSlugsOptions = {}) => Promise<T>;
     assertNoConflictsInChannel(ctx: RequestContext, translationEntity: Type<E>, entityIds: ID[], channelId: ID) => Promise<void>;
     resolveSlug(ctx: RequestContext, translationEntity: Type<E>, slug: string) => Promise<ID | undefined>;
-    getScope(ctx: RequestContext, translationEntity: Type<any>, baseId?: ID) => Promise<SlugScope>;
+    getScope(ctx: RequestContext, translationEntity: Type<any>, baseId?: ID, owner?: OwnerColumnValues) => Promise<SlugScope>;
 }
 ```
 
@@ -29,7 +33,7 @@ class SlugValidator {
 
 ### validateSlugs
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: T, translationEntity: Type<E>) => Promise<T>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: T, translationEntity: Type<E>, owner?: OwnerColumnValues, options: <a href='/reference/typescript-api/service-helpers/slug-validator#validateslugsoptions'>ValidateSlugsOptions</a> = {}) => Promise<T>`}   />
 
 
 ### assertNoConflictsInChannel
@@ -46,27 +50,24 @@ assignment is the only behaviour that cannot silently change a URL in another ch
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, translationEntity: Type<E>, slug: string) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a> | undefined>`}   />
 
-Finds the id of the entity with this slug in the active channel. More than one entity can
-match: the slug may exist in several languages, and the default channel holds entities
-from every channel. The order is: a translation in the request language, then in the
-channel default language; then (in the default channel) an entity that belongs to no
-other channel; then the oldest entity, then the lowest id.
-
-It lives here because the order mirrors the uniqueness rule in `getScope`: an
-entity that only lives in the default channel owns its slug there.
+Finds the id of the entity with this slug in the context's Store. In a global context without
+a Store, every entity is searched. More than one entity can match: the slug may exist in
+several languages, and a global context sees the entities of every Store. The order is: a
+translation in the request language, then in the channel default language; then (in a global
+context) a globally owned entity; then the oldest entity, then the lowest id.
 ### getScope
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, translationEntity: Type<any>, baseId?: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<SlugScope>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, translationEntity: Type<any>, baseId?: <a href='/reference/typescript-api/common/id#id'>ID</a>, owner?: OwnerColumnValues) => Promise<SlugScope>`}   />
 
-Returns the channels within which the slug must be unique for this entity, or `'global'`.
-Also used by the [EntitySlugService](/reference/typescript-api/services/entity-slug-service#entityslugservice) so that `slugForEntity` suggestions agree with
-the validation.
+Returns where the slug of this entity must be unique, see `SlugScope`. Also used by the
+[EntitySlugService](/reference/typescript-api/services/entity-slug-service#entityslugservice) so that `slugForEntity` suggestions agree with the validation. Pass
+the `owner` of the entity if it is already known, or that of an entity which is being created.
 
 
 </div>
 ## InputWithSlug
 
-<GenerationInfo sourceFile="packages/core/src/service/helpers/slug-validator/slug-validator.ts" sourceLine="21" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/slug-validator/slug-validator.ts" sourceLine="25" packageName="@vendure/core" />
 
 
 
@@ -98,7 +99,7 @@ type InputWithSlug = {
 </div>
 ## TranslationEntity
 
-<GenerationInfo sourceFile="packages/core/src/service/helpers/slug-validator/slug-validator.ts" sourceLine="34" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/slug-validator/slug-validator.ts" sourceLine="38" packageName="@vendure/core" />
 
 
 
@@ -110,3 +111,26 @@ type TranslationEntity = VendureEntity & {
     base: any;
 }
 ```
+## ValidateSlugsOptions
+
+<GenerationInfo sourceFile="packages/core/src/service/helpers/slug-validator/slug-validator.ts" sourceLine="66" packageName="@vendure/core" since="4.0.0" />
+
+Options for [SlugValidator](/reference/typescript-api/service-helpers/slug-validator#slugvalidator)`.validateSlugs()`.
+
+```ts title="Signature"
+interface ValidateSlugsOptions {
+    generatedSlugs?: boolean;
+}
+```
+
+<div className="members-wrapper">
+
+### generatedSlugs
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+The slugs were generated, e.g. for a copy, and not typed by a user. A taken one always gets
+a suffix, and is never rejected.
+
+
+</div>
