@@ -310,74 +310,7 @@ export async function generateMigration(
 
     let migrationName: string | undefined;
     try {
-        // TODO: This can hopefully be simplified if/when TypeORM exposes this CLI command directly.
-        // See https://github.com/typeorm/typeorm/issues/4494
-        const pricingUpgrade = options.fromEmpty ? undefined : await getOrderPricingUpgrade(connection);
-        // On a v3 database the order pricing columns are added nullable: the backfill finds the
-        // orders it hasn't converted by `total IS NULL`, and the last migration sets the constraints.
-        const sqlInMemory = pricingUpgrade
-            ? await withSnapshotColumnsNullable(connection, () => logSchemaChanges(connection))
-            : await logSchemaChanges(connection);
-        // mysql escapes identifiers with backticks, so its migration query strings are wrapped in
-        // double quotes; every other driver uses template-literal backticks.
-        const isMysql = connection.driver instanceof MysqlDriver;
-        const upSqls = sqlInMemory.upQueries.map(q => formatMigrationQuery(q.query, q.parameters, isMysql));
-        const downSqls = sqlInMemory.downQueries.map(q =>
-            formatMigrationQuery(q.query, q.parameters, isMysql),
-        );
-        const translationTablesToDeduplicate = getTranslationTablesGainingUniqueConstraint(
-            connection.entityMetadatas,
-            sqlInMemory.upQueries.map(q => q.query),
-        );
-
-        if (upSqls.length) {
-            if (options.name) {
-                const timestamp = new Date().getTime();
-                const filename = timestamp.toString() + '-' + options.name + '.ts';
-                const directory = options.outputDir;
-                const outputPath = (file: string) =>
-                    directory ? path.join(directory, file) : path.join(process.cwd(), file);
-                const files: Array<{ file: string; content: string }> = [];
-                if (pricingUpgrade) {
-                    const backfillName = `${options.name}-order-pricing-backfill`;
-                    const constraintsName = `${options.name}-order-pricing-constraints`;
-                    files.push(
-                        {
-                            file: `${timestamp + 1}-${backfillName}.ts`,
-                            content: getOrderPricingBackfillTemplate(
-                                backfillName,
-                                timestamp + 1,
-                                pricingUpgrade,
-                            ),
-                        },
-                        {
-                            file: `${timestamp + 2}-${constraintsName}.ts`,
-                            content: getOrderPricingConstraintsTemplate(constraintsName, timestamp + 2),
-                        },
-                    );
-                }
-                const fileContent = getTemplate(
-                    options.name as any,
-                    timestamp,
-                    upSqls,
-                    downSqls.reverse(),
-                    translationTablesToDeduplicate,
-                    files.length
-                        ? `// The order pricing columns are added nullable here. The migrations after this one fill\n` +
-                              `// them and then set their constraints: ${files.map(f => f.file).join(', ')}.\n`
-                        : '',
-                );
-                files.unshift({ file: filename, content: fileContent });
-                for (const { file, content } of files) {
-                    await fs.ensureFile(outputPath(file));
-                    fs.writeFileSync(outputPath(file), content);
-                    log(pc.green(`Migration ${pc.blue(outputPath(file))} has been generated successfully.`));
-                }
-                migrationName = outputPath(filename);
-            }
-        } else {
-            log(pc.yellow('No changes in database schema were found - cannot generate a migration.'));
-        }
+        migrationName = await writeMigrationFiles(connection, options);
     } finally {
         // Nested so that a failing connection.destroy() still drops the shadow database (cleanup)
         // and resets the config, rather than orphaning the shadow DB and leaking the admin
@@ -390,6 +323,83 @@ export async function generateMigration(
             }
             resetConfig();
         }
+    }
+    return migrationName;
+}
+
+/**
+ * Writes the migration files of the schema changes of `connection`: the schema migration, and on
+ * a database with v3 orders the order pricing backfill and constraints after it. Returns the path
+ * of the schema migration.
+ *
+ * @internal
+ */
+export async function writeMigrationFiles(
+    connection: DataSource,
+    options: MigrationOptions,
+): Promise<string | undefined> {
+    let migrationName: string | undefined;
+    // TODO: This can hopefully be simplified if/when TypeORM exposes this CLI command directly.
+    // See https://github.com/typeorm/typeorm/issues/4494
+    const pricingUpgrade = options.fromEmpty ? undefined : await getOrderPricingUpgrade(connection);
+    // On a v3 database the order pricing columns are added nullable: the backfill finds the
+    // orders it hasn't converted by `total IS NULL`, and the last migration sets the constraints.
+    const sqlInMemory = pricingUpgrade
+        ? await withSnapshotColumnsNullable(connection, () => logSchemaChanges(connection))
+        : await logSchemaChanges(connection);
+    // mysql escapes identifiers with backticks, so its migration query strings are wrapped in
+    // double quotes; every other driver uses template-literal backticks.
+    const isMysql = connection.driver instanceof MysqlDriver;
+    const upSqls = sqlInMemory.upQueries.map(q => formatMigrationQuery(q.query, q.parameters, isMysql));
+    const downSqls = sqlInMemory.downQueries.map(q => formatMigrationQuery(q.query, q.parameters, isMysql));
+    const translationTablesToDeduplicate = getTranslationTablesGainingUniqueConstraint(
+        connection.entityMetadatas,
+        sqlInMemory.upQueries.map(q => q.query),
+    );
+
+    if (upSqls.length) {
+        if (options.name) {
+            const timestamp = new Date().getTime();
+            const filename = timestamp.toString() + '-' + options.name + '.ts';
+            const directory = options.outputDir;
+            const outputPath = (file: string) =>
+                directory ? path.join(directory, file) : path.join(process.cwd(), file);
+            const files: Array<{ file: string; content: string }> = [];
+            if (pricingUpgrade) {
+                const backfillName = `${options.name}-order-pricing-backfill`;
+                const constraintsName = `${options.name}-order-pricing-constraints`;
+                files.push(
+                    {
+                        file: `${timestamp + 1}-${backfillName}.ts`,
+                        content: getOrderPricingBackfillTemplate(backfillName, timestamp + 1, pricingUpgrade),
+                    },
+                    {
+                        file: `${timestamp + 2}-${constraintsName}.ts`,
+                        content: getOrderPricingConstraintsTemplate(constraintsName, timestamp + 2),
+                    },
+                );
+            }
+            const fileContent = getTemplate(
+                options.name as any,
+                timestamp,
+                upSqls,
+                downSqls.reverse(),
+                translationTablesToDeduplicate,
+                files.length
+                    ? `// The order pricing columns are added nullable here. The migrations after this one fill\n` +
+                          `// them and then set their constraints: ${files.map(f => f.file).join(', ')}.\n`
+                    : '',
+            );
+            files.unshift({ file: filename, content: fileContent });
+            for (const { file, content } of files) {
+                await fs.ensureFile(outputPath(file));
+                fs.writeFileSync(outputPath(file), content);
+                log(pc.green(`Migration ${pc.blue(outputPath(file))} has been generated successfully.`));
+            }
+            migrationName = outputPath(filename);
+        }
+    } else {
+        log(pc.yellow('No changes in database schema were found - cannot generate a migration.'));
     }
     return migrationName;
 }
