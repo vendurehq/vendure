@@ -93,7 +93,7 @@ describe('CustomFieldRelationResolverService', () => {
             { applyToQuery: vi.fn() } as any,
             // Only used for channel-scoped fields, which these tests don't define, and to limit a
             // ChannelAware target to the active Channel
-            channelAssignmentService,
+            channelAssignmentService as any,
         );
 
         fieldDef = { name: 'related', entity: {}, list: false };
