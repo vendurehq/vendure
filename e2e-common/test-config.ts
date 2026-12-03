@@ -58,9 +58,12 @@ export const testConfig = () => {
     });
 };
 
-const CORE_BASE_PORT = 3010;
-/** Core has the most e2e specs. Its range ends at 3199. */
-const CORE_PORTS = 190;
+/**
+ * Core has the most e2e specs. Its range, 10000 to 10399, is far from the ports of the services in
+ * `docker-compose.yml` and below the other packages' ports.
+ */
+const CORE_BASE_PORT = 10000;
+const CORE_PORTS = 400;
 /**
  * The other packages get ports from here. The ports are far from the ports of the services in
  * `docker-compose.yml`, and below the ephemeral port range of Linux and macOS.
