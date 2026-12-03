@@ -1,14 +1,16 @@
-import { AdjustmentType, TaxLine } from '@vendure/common/lib/generated-types';
+import { AdjustmentType } from '@vendure/common/lib/generated-types';
 import { summate } from '@vendure/common/lib/shared-utils';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { rateTaxAmounts } from '../../common/order-pricing/group-rounded-tax';
-import { TaxRateLine } from '../../common/order-pricing/order-price-snapshot-types';
-import { hasTaxAmounts } from '../../common/tax-utils';
 import { ensureConfigLoaded } from '../../config/config-helpers';
 import { DefaultOrderTaxCalculationStrategy } from '../../config/tax/default-order-tax-calculation-strategy';
-import { defineLivePrices } from '../../service/helpers/order-pricing/order-pricing-working-copy';
-import { createOrder, createRequestContext, taxCategoryStandard } from '../../testing/order-test-utils';
+import {
+    createOrder,
+    createRequestContext,
+    rates,
+    taxCategoryStandard,
+    withRateAmounts,
+} from '../../testing/order-test-utils';
 import { ShippingLine } from '../shipping-line/shipping-line.entity';
 import { Surcharge } from '../surcharge/surcharge.entity';
 
@@ -16,17 +18,6 @@ import { Order } from './order.entity';
 
 // Order.taxSummary is stored by the pricing run. These tests check the grouping of the default
 // tax strategy, on parts with live prices as on the pricing working copy.
-// Sets rates on a part, as the pricing pipeline does. The amounts are set from the rates when the
-// totals or the summary are read, except on a part whose tax lines have absolute amounts.
-const rates = (taxLines: TaxRateLine[]): TaxLine[] => taxLines.map(t => ({ amount: 0, ...t }));
-const withRateAmounts = (order: Order) => {
-    defineLivePrices(order);
-    for (const [part, taxLines] of rateTaxAmounts(order)) {
-        if (!hasTaxAmounts(part.taxLines)) {
-            part.taxLines = taxLines;
-        }
-    }
-};
 const taxSummaryOf = (order: Order) => {
     withRateAmounts(order);
     return new DefaultOrderTaxCalculationStrategy().calculateTaxSummary(order);

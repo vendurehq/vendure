@@ -2,6 +2,7 @@ import { summate } from '@vendure/common/lib/shared-utils';
 
 import { OrderTaxRounding } from '../../config/tax/order-tax-calculation-strategy';
 import { Order, OrderLine, ShippingLine, Surcharge } from '../../entity';
+import { InternalServerError } from '../error/errors';
 import { roundMoney } from '../round-money';
 import { grossPriceOf, netPriceOf, sumTaxAmounts } from '../tax-utils';
 
@@ -207,12 +208,16 @@ function withAmounts(
         const key = `${a.description}:${a.taxRate}`;
         byKey.set(key, [...(byKey.get(key) ?? []), a.amount]);
     }
-    return taxLines.map(({ description, taxRate, code }) => ({
-        description,
-        taxRate,
-        ...(code != null ? { code } : {}),
-        amount: byKey.get(`${description}:${taxRate}`)?.shift() ?? 0,
-    }));
+    return taxLines.map(({ description, taxRate, code }) => {
+        const amount = byKey.get(`${description}:${taxRate}`)?.shift();
+        if (amount == null) {
+            // The amounts are computed from these same tax lines, so each one has an amount.
+            throw new InternalServerError(
+                `No tax amount was computed for the tax line "${description}" at ${taxRate}%`,
+            );
+        }
+        return { description, taxRate, ...(code != null ? { code } : {}), amount };
+    });
 }
 
 /**

@@ -776,8 +776,6 @@ describe('Order pricing snapshot', () => {
         });
     });
 
-    // OSS-1819
-    // OSS-1821
     // OSS-1823
     describe('tax line amounts', () => {
         type TaxedOrder = {
@@ -872,6 +870,8 @@ describe('Order pricing snapshot', () => {
         });
     });
 
+    // OSS-1819
+    // OSS-1821
     describe('modifications that lower a quantity', () => {
         async function lowerQuantity(
             placed: { id: string; lines: Array<{ id: string }> },

@@ -1,33 +1,26 @@
-import { AdjustmentType, TaxLine } from '@vendure/common/lib/generated-types';
+import { AdjustmentType } from '@vendure/common/lib/generated-types';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { pricingRunTotals, rateTaxAmounts } from '../../common/order-pricing/group-rounded-tax';
-import { TaxRateLine } from '../../common/order-pricing/order-price-snapshot-types';
-import { hasTaxAmounts } from '../../common/tax-utils';
+import { pricingRunTotals } from '../../common/order-pricing/group-rounded-tax';
 import { Order } from '../../entity/order/order.entity';
 import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
 import { Surcharge } from '../../entity/surcharge/surcharge.entity';
 import { defineLivePrices } from '../../service/helpers/order-pricing/order-pricing-working-copy';
-import { createOrder, createRequestContext, taxCategoryStandard } from '../../testing/order-test-utils';
+import {
+    createOrder,
+    createRequestContext,
+    rates,
+    taxCategoryStandard,
+    withRateAmounts,
+} from '../../testing/order-test-utils';
 import { ensureConfigLoaded } from '../config-helpers';
 
 import { DefaultOrderTaxCalculationStrategy } from './default-order-tax-calculation-strategy';
 import { OrderLevelTaxCalculationStrategy } from './order-level-tax-calculation-strategy';
-import { OrderTaxCalculationStrategy, OrderTaxRounding } from './order-tax-calculation-strategy';
+import { OrderTaxCalculationStrategy } from './order-tax-calculation-strategy';
 
 // The price fields of the parts are stored. The strategies read them from a pricing working copy,
 // whose prices are live. Vendure adds up the totals, rounded as the strategy's taxRounding says.
-// Sets rates on a part, as the pricing pipeline does. The amounts are set from the rates when the
-// totals or the summary are read, except on a part whose tax lines have absolute amounts.
-const rates = (taxLines: TaxRateLine[]): TaxLine[] => taxLines.map(t => ({ amount: 0, ...t }));
-const withRateAmounts = (order: Order, taxRounding: OrderTaxRounding = 'line') => {
-    defineLivePrices(order);
-    for (const [part, taxLines] of rateTaxAmounts(order, taxRounding)) {
-        if (!hasTaxAmounts(part.taxLines)) {
-            part.taxLines = taxLines;
-        }
-    }
-};
 const totalsOf = (strategy: OrderTaxCalculationStrategy, order: Order) => {
     withRateAmounts(order, strategy.taxRounding);
     return pricingRunTotals(order, strategy.taxRounding);
