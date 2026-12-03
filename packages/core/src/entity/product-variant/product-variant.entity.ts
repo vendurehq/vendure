@@ -103,6 +103,7 @@ export class ProductVariant
     @Column({ default: true })
     enabled: boolean;
 
+    @Index()
     @Column()
     sku: string;
 

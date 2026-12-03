@@ -67,7 +67,9 @@ export const collectionDuplicator = new EntityDuplicator({
             })),
         };
 
-        const duplicatedCollection = await collectionService.create(ctx, collectionInput);
+        const duplicatedCollection = await collectionService.create(ctx, collectionInput, {
+            generatedSlugs: true,
+        });
         return duplicatedCollection;
     },
 });

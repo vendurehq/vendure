@@ -570,6 +570,7 @@ export class ProductVariantService {
         );
         await this.validateVariantOptionIds(ctx, input.productId, input.optionIds);
         await this.assertOptionCombinationIsUnused(ctx, input.productId, input.optionIds);
+        await this.assertSkuIsUnused(ctx, input.productId, input.sku);
         if (input.price == null) {
             input.price = 0;
         }
@@ -724,6 +725,10 @@ export class ProductVariantService {
         }
         if (input.optionIds) {
             await this.validateVariantOptionIds(ctx, existingVariant.productId, input.optionIds);
+        }
+        // An unchanged SKU is not checked, so that duplicates from before v4 can still be edited
+        if (input.sku != null && input.sku !== existingVariant.sku) {
+            await this.assertSkuIsUnused(ctx, existingVariant.productId, input.sku, existingVariant.id);
         }
         const inputWithoutPriceAndStockLevels = {
             ...input,
@@ -1535,6 +1540,56 @@ export class ProductVariantService {
             const product = await this.getProductOwner(ctx, productId);
             await this.ownerAccessChecker.assertCanEdit(ctx, product, permissions);
         }
+    }
+
+    /**
+     * A SKU is unique per owner: among the variants of global Products, and among those of each
+     * Store's and each Seller's Products.
+     */
+    private async assertSkuIsUnused(ctx: RequestContext, productId: ID, sku: string, variantId?: ID) {
+        const owner = await this.getProductOwner(ctx, productId);
+        if ((await this.findTakenSkus(ctx, owner, [sku], variantId)).length) {
+            throw new UserInputError('error.sku-already-in-use', { sku });
+        }
+    }
+
+    /**
+     * Returns those of the SKUs which a non-deleted variant of a Product with the same owner uses,
+     * as they are stored. An empty SKU is never taken. Imports through the FastImporterService are
+     * not checked.
+     *
+     * @internal
+     */
+    async findTakenSkus(
+        ctx: RequestContext,
+        owner: Pick<Product, 'ownerStoreId' | 'ownerSellerId'>,
+        skus: string[],
+        excludeVariantId?: ID,
+    ): Promise<string[]> {
+        const candidates = skus.filter(sku => !!sku);
+        if (!candidates.length) {
+            return [];
+        }
+        const qb = this.connection
+            .getRepository(ctx, ProductVariant)
+            .createQueryBuilder('variant')
+            .innerJoin('variant.product', 'product')
+            .select('variant.sku', 'sku')
+            .where('variant.sku IN (:...candidates)', { candidates })
+            .andWhere('variant.deletedAt IS NULL')
+            .andWhere('product.deletedAt IS NULL');
+        for (const column of ['ownerStoreId', 'ownerSellerId'] as const) {
+            if (owner[column] == null) {
+                qb.andWhere(`product.${column} IS NULL`);
+            } else {
+                qb.andWhere(`product.${column} = :${column}`, { [column]: owner[column] });
+            }
+        }
+        if (excludeVariantId != null) {
+            qb.andWhere('variant.id != :excludeVariantId', { excludeVariantId });
+        }
+        const rows: Array<{ sku: string }> = await qb.getRawMany();
+        return rows.map(row => row.sku);
     }
 
     /**

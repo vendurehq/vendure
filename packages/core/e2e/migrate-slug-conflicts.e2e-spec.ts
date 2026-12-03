@@ -1,6 +1,6 @@
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
-import { ProductTranslation, TransactionalConnection } from '@vendure/core';
+import { ProductTranslation, Store, StoreGlobalCatalog, TransactionalConnection } from '@vendure/core';
 import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -164,7 +164,9 @@ describe('findSlugConflicts()', () => {
         } finally {
             await queryRunner.release();
         }
-        const summary = conflicts.map(c => `${c.entity}:${c.channelCode}:${c.slug}:${c.entityIds.length}`);
+        const summary = conflicts.map(
+            c => `${c.entity}:${c.channelCodes.join()}:${c.slug}:${c.entityIds.length}`,
+        );
         expect(summary.sort()).toEqual(
             [
                 'Collection:mig-b:col:2',
@@ -192,12 +194,45 @@ describe('findSlugConflicts()', () => {
         ).rejects.toThrow(/dup/);
     });
 
+    // A Store with globalCatalog ALL holds every global entity, also without a row
+    it('reports a clash between an owned entity and a global one which an ALL Store lists', async () => {
+        const ds = connection();
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        await adminClient.query(createProduct, { input: { translations: translations('listed-in-all') } });
+        adminClient.setChannelToken(C_TOKEN);
+        const { createProduct: inC } = await adminClient.query(createProduct, {
+            input: { translations: translations('listed-in-all-tmp') },
+        });
+        await setSlug(inC.id, 'listed-in-all');
+        const find = async () => {
+            const queryRunner = ds.createQueryRunner();
+            try {
+                const conflicts = await findSlugConflicts(queryRunner);
+                return conflicts.filter(c => c.slug === 'listed-in-all').flatMap(c => c.channelCodes);
+            } finally {
+                await queryRunner.release();
+            }
+        };
+        const setGlobalCatalog = (globalCatalog: StoreGlobalCatalog) =>
+            ds.getRepository(Store).update(raw(channelIds['mig-c']), { globalCatalog });
+
+        expect(await find()).toEqual([]);
+        await setGlobalCatalog(StoreGlobalCatalog.ALL);
+        try {
+            expect(await find()).toEqual(['mig-c']);
+        } finally {
+            await setGlobalCatalog(StoreGlobalCatalog.SELECTED);
+        }
+    });
+
     // On a database being migrated, the assignments are still in the v3 tables
     it('reads the v3 assignment tables while the v4 tables are empty', async () => {
         const queryRunner = connection().createQueryRunner();
         try {
             const summarize = (conflicts: Awaited<ReturnType<typeof findSlugConflicts>>) =>
-                conflicts.map(c => `${c.entity}:${c.channelCode}:${c.slug}:${c.entityIds.join(',')}`).sort();
+                conflicts
+                    .map(c => `${c.entity}:${c.channelCodes.join()}:${c.slug}:${c.entityIds.join(',')}`)
+                    .sort();
             const inV4Tables = summarize(await findSlugConflicts(queryRunner));
             expect(inV4Tables.length).toBe(3);
             await rewindCatalogAssignmentsToV3Tables(queryRunner);
@@ -206,6 +241,41 @@ describe('findSlugConflicts()', () => {
             } finally {
                 await restoreCatalogAssignmentsFromV3Tables(queryRunner);
             }
+        } finally {
+            await queryRunner.release();
+        }
+    });
+
+    // The #2843 pattern: a copy of a global product in another Channel has the original's slug.
+    // The two never meet in one Channel, but global entities must be unique among themselves.
+    it('reports global entities which share a slug across Channels', async () => {
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        const { createProduct: original } = await adminClient.query(createProduct, {
+            input: { translations: translations('copied') },
+        });
+        const { createProduct: copy } = await adminClient.query(createProduct, {
+            input: { translations: translations('copied-tmp') },
+        });
+        await adminClient.query(assignProducts, {
+            input: { channelId: channelIds['mig-b'], productIds: [copy.id] },
+        });
+        await setSlug(copy.id, 'copied');
+
+        const queryRunner = connection().createQueryRunner();
+        try {
+            const conflicts = await findSlugConflicts(queryRunner);
+            const found = conflicts.filter(c => c.slug === 'copied');
+            expect(found).toEqual([
+                {
+                    entity: 'Product',
+                    isGlobal: true,
+                    channelCodes: ['mig-b'],
+                    languageCode: LanguageCode.en,
+                    slug: 'copied',
+                    entityIds: [raw(original.id), raw(copy.id)],
+                },
+            ]);
+            expect(formatSlugConflicts(found)).toContain('between global entities in channel mig-b');
         } finally {
             await queryRunner.release();
         }
