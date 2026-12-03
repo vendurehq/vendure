@@ -68,11 +68,11 @@ installs the committed lockfile, which is what `build_and_test.yml` does and wha
 project its v1 coverage.
 
 The v0.3 runs live in `typeorm_v0_3.yml`, kept separate from `build_and_test.yml` so that the
-second TypeORM version does not double the cost of every pull request. They run on every pull
-request into `major` and on every push to it, and on demand.
-
-To make a v0.3 break block merges into `major`, mark the workflow's jobs (build, unit tests and
-the e2e jobs) as required status checks in the branch protection rules for `major`.
+second TypeORM version does not double the cost of every pull request. They run on every push
+to `major`, and on demand. A pull request into `major` runs them only when it carries the
+`typeorm-v0.3` label, which is worth adding to anything touching entities, repositories,
+migrations or query building. A v0.3 break that slips through shows up in the push run after
+the merge.
 
 The v0.3 jobs cover one database per TypeORM dialect family — postgres, mariadb and sqljs. mysql
 is left out because it goes through the same TypeORM driver as mariadb, so it would repeat that
