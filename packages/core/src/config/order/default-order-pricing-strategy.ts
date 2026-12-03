@@ -746,7 +746,7 @@ function perUnit(total: number, quantity: number): number {
  * those rates and gets their amounts. Any other charge is taxed at the line's rates, and its tax is
  * part of the line's tax lines.
  */
-export function priceChargesFromRates(line: OrderLine): PricedCharge[] {
+function priceChargesFromRates(line: OrderLine): PricedCharge[] {
     const gross = !!line.listPriceIncludesTax;
     return (line.charges ?? []).map(charge => {
         const own = charge.taxLines?.length ? charge.taxLines : undefined;
