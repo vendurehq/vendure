@@ -49,11 +49,9 @@ export function OrderModificationSummary({
     onRecalculateShippingChange,
     onRecalculateTaxChange,
 }: Readonly<OrderModificationSummaryProps>) {
-    // Only orders whose tax came as absolute amounts from a tax strategy, such as an ERP, can have
-    // their paid tax replaced.
-    const hasTaxAmounts = originalOrder.lines.some(line =>
-        line.taxLines?.some(taxLine => taxLine.amount != null),
-    );
+    // A placed order keeps the tax that was paid unless the modification recalculates it, so the
+    // option applies to every order that has tax lines.
+    const hasTax = originalOrder.taxSummary.length > 0;
     // Map by line id for quick lookup
     const originalLineMap = new Map(originalOrder.lines.map(line => [line.id, line]));
 
@@ -283,7 +281,7 @@ export function OrderModificationSummary({
                     <Trans>Recalculate shipping</Trans>
                 </label>
             </div>
-            {hasTaxAmounts && (
+            {hasTax && (
                 <div className="mt-2 flex items-center gap-2" data-testid="recalculate-tax-field">
                     <Checkbox
                         id="recalculate-tax"
