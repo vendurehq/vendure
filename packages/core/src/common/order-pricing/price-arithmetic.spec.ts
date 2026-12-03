@@ -256,7 +256,6 @@ describe('price-arithmetic', () => {
                 surcharges: [],
             });
             expect(rateBasedOrderTotals(order)).toEqual(v3Totals);
-            expect(new DefaultOrderTaxCalculationStrategy().calculateOrderTotals(order)).toEqual(v3Totals);
         }
     });
 });

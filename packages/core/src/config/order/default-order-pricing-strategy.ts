@@ -11,11 +11,11 @@ import { InternalServerError } from '../../common/error/errors';
 import { Injector } from '../../common/injector';
 import { readWithFrozenPriceInputs } from '../../common/order-pricing/frozen-price-reads';
 import {
-    groupRoundedOrderTotals,
     groupRoundedTax,
     largestRemainder,
     priceChargesFromRates,
     PricedPart,
+    pricingRunTotals,
     splitTax,
 } from '../../common/order-pricing/group-rounded-tax';
 import {
@@ -50,7 +50,6 @@ import { Order } from '../../entity/order/order.entity';
 import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
 import { Surcharge } from '../../entity/surcharge/surcharge.entity';
 import { Logger } from '../logger/vendure-logger';
-import { OrderLevelTaxCalculationStrategy } from '../tax/order-level-tax-calculation-strategy';
 import { OrderTaxLinesResult } from '../tax/tax-line-calculation-strategy';
 
 import {
@@ -297,7 +296,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
 
     /**
      * Step 5. Prices every part with its final tax: from calculateOrderTaxLines, rounded once
-     * for the Order under OrderLevelTaxCalculationStrategy, or from the rates.
+     * per rate group when the `taxRounding` is `'rate-group'`, or from the rates.
      */
     private async applyFinalTax(
         ctx: RequestContext,
@@ -308,10 +307,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         const provided = taxLineCalculationStrategy.calculateOrderTaxLines
             ? matchOrderTaxLines(order, await taxLineCalculationStrategy.calculateOrderTaxLines(ctx, order))
             : undefined;
-        // OSS-1824 replaces calculateOrderTotals; until then only OrderLevelTaxCalculationStrategy
-        // changes the stored tax, and other OrderTaxCalculationStrategy implementations affect
-        // only the totals that promotions and shipping see during the run.
-        const groupRounded = !provided && this.isOrderLevelTax() ? groupRoundedTax(order) : undefined;
+        const groupRounded = !provided && this.isGroupRoundedTax() ? groupRoundedTax(order) : undefined;
         const strategyTax = provided?.taxLines ?? groupRounded?.parts;
         const lines = order.lines.map(line => {
             const paid = provided ? paidTaxLines.get(line) : undefined;
@@ -437,30 +433,22 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
 
     /**
      * The order totals on the working copy, so that promotions and shipping eligibility see
-     * current values. Uses the configured `OrderTaxCalculationStrategy`. With
-     * `OrderLevelTaxCalculationStrategy` the totals follow the rule of the stored prices: a
-     * gross-priced part keeps its gross and the group-rounded tax moves its net. The line charges
-     * are left out under both, so a promotion tests and discounts the goods only, while the stored
-     * `subTotal` includes the charges.
+     * current values. They are rounded as the `taxRounding` of the configured
+     * `OrderTaxCalculationStrategy` says, as the stored prices are. The line charges are left out,
+     * so a promotion tests and discounts the goods only, while the stored `subTotal` includes the
+     * charges.
      */
     private recalculateTotals(order: Order) {
-        if (this.isOrderLevelTax()) {
-            Object.assign(order, groupRoundedOrderTotals(order));
-            return;
-        }
-        const strategy = this.configService.taxOptions.orderTaxCalculationStrategy;
-        const result = readWithFrozenPriceInputs(order, () => strategy.calculateOrderTotals(order));
-        order.subTotal = result.subTotal;
-        order.subTotalWithTax = result.subTotalWithTax;
-        order.shipping = result.shipping;
-        order.shippingWithTax = result.shippingWithTax;
+        const { taxRounding } = this.configService.taxOptions.orderTaxCalculationStrategy;
+        const totals = readWithFrozenPriceInputs(order, () => pricingRunTotals(order, taxRounding));
+        order.subTotal = totals.subTotal;
+        order.subTotalWithTax = totals.subTotalWithTax;
+        order.shipping = totals.shipping;
+        order.shippingWithTax = totals.shippingWithTax;
     }
 
-    private isOrderLevelTax(): boolean {
-        return (
-            this.configService.taxOptions.orderTaxCalculationStrategy instanceof
-            OrderLevelTaxCalculationStrategy
-        );
+    private isGroupRoundedTax(): boolean {
+        return this.configService.taxOptions.orderTaxCalculationStrategy.taxRounding === 'rate-group';
     }
 
     /** See {@link priceLineFromRates}. */
@@ -596,8 +584,8 @@ function steppedAdjustments(
  * discounted and prorated values that Vendure derives from the parts equal the line's own totals
  * (cumulative rounding).
  *
- * `tax` with amounts (from `calculateOrderTaxLines` or the group rounding of
- * `OrderLevelTaxCalculationStrategy`) sets the tax of the prorated value, spread by
+ * `tax` with amounts (from `calculateOrderTaxLines` or the group rounding of a
+ * `'rate-group'` `taxRounding`) sets the tax of the prorated value, spread by
  * {@link reconcileGrossAmounts}. A gross-priced line keeps its gross values and its net values
  * move, because the tax is inside the gross price; a net-priced line keeps its net values.
  *

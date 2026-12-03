@@ -9,7 +9,12 @@ import type { ChargeTaxLines, PricedCharge, SnapshotTaxLine } from './order-pric
 import { roundMoney } from '../round-money';
 import { grossPriceOf, netPriceOf, sumTaxAmounts } from '../tax-utils';
 
-import { orderLinePriceValues, shippingLinePriceValues, surchargePriceValues } from './price-arithmetic';
+import {
+    orderLinePriceValues,
+    rateBasedOrderTotals,
+    shippingLinePriceValues,
+    surchargePriceValues,
+} from './price-arithmetic';
 
 /** The group-rounded tax of each part, and of each charge with its own tax lines. */
 export interface GroupRoundedTax {
@@ -24,7 +29,8 @@ export type PricedPart = OrderLine | ShippingLine | Surcharge;
  * Rounds the tax once per rate group. Every cent must be on
  * a part, so the group's tax is spread over its parts by largest remainder. Lines (with the
  * charges taxed like them), the charges with their own tax lines and the surcharges form one
- * set of groups, and shipping lines another, as that strategy groups them. The tax of a charge
+ * set of groups, and shipping lines another, as the tax summary of
+ * `OrderLevelTaxCalculationStrategy` groups them. The tax of a charge
  * with its own tax lines is returned in `charges`. Without `withCharges`, the charges are left
  * out, as for the totals that promotions test.
  */
@@ -60,7 +66,7 @@ export function groupRoundedTax(order: Order, withCharges = true): GroupRoundedT
     };
     const ownTaxCharges: Array<{ line: OrderLine; key: object; adjustmentSource: string }> = [];
     const lineParts: Part[] = [];
-    for (const line of order.lines) {
+    for (const line of order.lines ?? []) {
         const lineCharges = withCharges ? priceChargesFromRates(line) : [];
         const taxedLikeLine = lineCharges.filter(c => !c.taxLines?.length);
         lineParts.push({
@@ -97,12 +103,22 @@ export function groupRoundedTax(order: Order, withCharges = true): GroupRoundedT
         ]);
     }
     const parts = new Map<PricedPart, SnapshotTaxLine[]>(
-        [...order.lines, ...(order.surcharges ?? []), ...(order.shippingLines ?? [])].map(part => [
+        [...(order.lines ?? []), ...(order.surcharges ?? []), ...(order.shippingLines ?? [])].map(part => [
             part,
             amounts.get(part) ?? [],
         ]),
     );
     return { parts, charges: chargeTax };
+}
+
+/**
+ * @description
+ * The order totals during a pricing run: `subTotal` from the prorated line prices and `shipping`
+ * from the discounted shipping prices, with the tax rounded as `taxRounding` says. Surcharges and
+ * line charges are not part of either.
+ */
+export function pricingRunTotals(order: Order, taxRounding: 'line' | 'rate-group' = 'line') {
+    return taxRounding === 'rate-group' ? groupRoundedOrderTotals(order) : rateBasedOrderTotals(order);
 }
 
 /**
@@ -124,7 +140,7 @@ export function groupRoundedOrderTotals(order: Order) {
             { net: 0, gross: 0 },
         );
     const sub = totals(
-        order.lines.map(part => {
+        (order.lines ?? []).map(part => {
             const v = orderLinePriceValues(part);
             return { part, net: v.proratedLinePrice, gross: v.proratedLinePriceWithTax };
         }),

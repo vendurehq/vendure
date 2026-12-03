@@ -1,6 +1,7 @@
 import { AdjustmentType } from '@vendure/common/lib/generated-types';
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { pricingRunTotals } from '../../common/order-pricing/group-rounded-tax';
 import { Order } from '../../entity/order/order.entity';
 import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
 import { Surcharge } from '../../entity/surcharge/surcharge.entity';
@@ -13,10 +14,10 @@ import { OrderLevelTaxCalculationStrategy } from './order-level-tax-calculation-
 import { OrderTaxCalculationStrategy } from './order-tax-calculation-strategy';
 
 // The price fields of the parts are stored. The strategies read them from a pricing working copy,
-// whose prices are live.
+// whose prices are live. Vendure adds up the totals, rounded as the strategy's taxRounding says.
 const totalsOf = (strategy: OrderTaxCalculationStrategy, order: Order) => {
     defineLivePrices(order);
-    return strategy.calculateOrderTotals(order);
+    return pricingRunTotals(order, strategy.taxRounding);
 };
 const summaryOf = (strategy: OrderTaxCalculationStrategy, order: Order) => {
     defineLivePrices(order);
@@ -465,8 +466,10 @@ describe('OrderTaxCalculationStrategy', () => {
             const totals = totalsOf(strategy, order);
             const taxSummary = summaryOf(strategy, order);
 
-            expect(totals.subTotal).toBe(317);
-            expect(totals.subTotalWithTax).toBe(384);
+            // The lines keep their gross prices (123 + 260), and the net takes the group-rounded
+            // tax, 21% of the net 316.53 rounded once.
+            expect(totals.subTotal).toBe(316);
+            expect(totals.subTotalWithTax).toBe(383);
             expect(taxSummary).toEqual([{ description: 'VAT', taxRate: 21, taxBase: 317, taxTotal: 67 }]);
         });
 
@@ -507,9 +510,10 @@ describe('OrderTaxCalculationStrategy', () => {
             const totals = totalsOf(strategy, order);
             const taxSummary = summaryOf(strategy, order);
 
-            // 19950 from the amount, plus 5% of 102 = 5.1, rounded once for the group.
+            // The totals during a pricing run come from the rates: 5% of 399077, rounded once.
             expect(totals.subTotal).toBe(399077);
-            expect(totals.subTotalWithTax).toBe(399077 + 19955);
+            expect(totals.subTotalWithTax).toBe(399077 + 19954);
+            // The summary adds 19950 from the amount, plus 5% of 102 = 5.1, rounded once for the group.
             expect(taxSummary).toEqual([
                 { description: 'VAT', taxRate: 5, taxBase: 399077, taxTotal: 19955 },
             ]);
@@ -536,7 +540,7 @@ describe('OrderTaxCalculationStrategy', () => {
             expect(shippingLine.priceWithTax).toBe(600);
         });
 
-        it('uses the absolute tax amounts of shipping lines and surcharges', () => {
+        it('takes the shipping totals from the rates, not from tax amounts', () => {
             const ctx = createRequestContext({ pricesIncludeTax: false });
             const order = createOrder({
                 ctx,
@@ -562,15 +566,17 @@ describe('OrderTaxCalculationStrategy', () => {
 
             const totals = totalsOf(strategy, order);
 
-            // The subTotal is the lines only; the surcharge keeps its absolute tax amount
+            // The subTotal is the lines only. The surcharge keeps its absolute tax amount.
             expect(totals.subTotalWithTax).toBe(0);
             expect(order.surcharges[0].priceWithTax).toBe(1205);
-            expect(totals.shippingWithTax).toBe(599);
+            // Tax amounts come from calculateOrderTaxLines() at the end of a pricing run, so the
+            // totals during the run are taxed at the rate: 20% of 500.
+            expect(totals.shippingWithTax).toBe(600);
         });
 
         it('returns zeroed totals and an empty summary when order relations are undefined', () => {
             // Undefined `lines`, `surcharges` and `shippingLines` exercise the `?? []`
-            // fallbacks inside `groupOrder`.
+            // fallbacks inside `groupOrder` and `groupRoundedTax`.
             const order = new Order({});
 
             const totals = totalsOf(strategy, order);

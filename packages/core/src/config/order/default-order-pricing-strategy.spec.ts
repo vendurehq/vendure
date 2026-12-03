@@ -33,11 +33,14 @@ import { MockConfigService } from '../config.service.mock';
 import { Logger } from '../logger/vendure-logger';
 import { PromotionItemAction, PromotionOrderAction } from '../promotion/promotion-action';
 import { PromotionCondition } from '../promotion/promotion-condition';
+import { composeStrategy } from '../strategy-layer/compose-strategy';
+import { StrategyLayer } from '../strategy-layer/strategy-layer';
 
 import { DefaultOrderTaxCalculationStrategy } from '../tax/default-order-tax-calculation-strategy';
 import { DefaultTaxLineCalculationStrategy } from '../tax/default-tax-line-calculation-strategy';
 import { DefaultTaxZoneStrategy } from '../tax/default-tax-zone-strategy';
 import { OrderLevelTaxCalculationStrategy } from '../tax/order-level-tax-calculation-strategy';
+import { OrderTaxCalculationStrategy } from '../tax/order-tax-calculation-strategy';
 import { OrderTaxLinesResult } from '../tax/tax-line-calculation-strategy';
 
 import { DefaultOrderPricingStrategy } from './default-order-pricing-strategy';
@@ -1075,6 +1078,30 @@ describe('DefaultOrderPricingStrategy', () => {
                 chargeTax,
             );
             expect(result.lines.map(l => l.taxLines.map(t => t.amount))).toEqual([[200], [200], [200]]);
+            expect(snapshot.subTotalWithTax).toBe(3600 + 75 + 5);
+        });
+
+        // OSS-1824: the rounding is read from the strategy's taxRounding, so it works through a layer
+        it('rounds once per group under OrderLevelTaxCalculationStrategy wrapped in a layer', async () => {
+            class PassThroughTaxLayer extends StrategyLayer.passThrough<OrderTaxCalculationStrategy>() {
+                static priority = 100;
+            }
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            setTax(composeStrategy(PassThroughTaxLayer, new OrderLevelTaxCalculationStrategy()));
+            const order = testOrder(ctx, [{ listPrice: 1000 }, { listPrice: 1000 }, { listPrice: 1000 }]);
+            for (const l of order.lines) {
+                l.charges = [
+                    {
+                        ...deposit,
+                        amount: 25,
+                        amountWithTax: 25,
+                        taxLines: [{ ...depositTax[0], amount: 0 }],
+                    },
+                ];
+            }
+            const { result, snapshot } = await runner.priceOrder(ctx, order, run([]));
+            const chargeTax = result.lines.map(l => l.charges[0].taxLines?.[0].amount ?? 0);
+            expect(chargeTax.reduce((a, b) => a + b, 0)).toBe(5);
             expect(snapshot.subTotalWithTax).toBe(3600 + 75 + 5);
         });
 

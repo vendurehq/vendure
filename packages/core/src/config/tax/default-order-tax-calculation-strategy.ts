@@ -1,13 +1,12 @@
 import { OrderTaxSummary, TaxLine } from '@vendure/common/lib/generated-types';
 import { summate } from '@vendure/common/lib/shared-utils';
 
-import { rateBasedOrderTotals } from '../../common/order-pricing/price-arithmetic';
 import { hasTaxAmounts, sumTaxAmounts } from '../../common/tax-utils';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
 import { Surcharge } from '../../entity/surcharge/surcharge.entity';
 
-import { OrderTaxCalculationStrategy, OrderTotalsResult } from './order-tax-calculation-strategy';
+import { OrderTaxCalculationStrategy } from './order-tax-calculation-strategy';
 
 /**
  * @description
@@ -20,9 +19,7 @@ import { OrderTaxCalculationStrategy, OrderTotalsResult } from './order-tax-calc
  * @since 3.6.0
  */
 export class DefaultOrderTaxCalculationStrategy implements OrderTaxCalculationStrategy {
-    calculateOrderTotals(order: Order): OrderTotalsResult {
-        return rateBasedOrderTotals(order);
-    }
+    readonly taxRounding = 'line';
 
     calculateTaxSummary(order: Order): OrderTaxSummary[] {
         const taxRateMap = new Map<
