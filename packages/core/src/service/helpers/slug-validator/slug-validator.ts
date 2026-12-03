@@ -12,7 +12,7 @@ import { SlugUniquenessScope } from '../../../config/entity/slug-strategy';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { VendureEntity } from '../../../entity/base/base.entity';
 import { ChannelService } from '../../services/channel.service';
-import { storeCatalogCondition } from '../channel-assignment/store-catalog-membership';
+import { ChannelAssignmentService } from '../channel-assignment/channel-assignment.service';
 
 /**
  * @docsCategory service-helpers
@@ -64,6 +64,7 @@ export class SlugValidator {
         private connection: TransactionalConnection,
         private configService: ConfigService,
         private channelService: ChannelService,
+        private channelAssignmentService: ChannelAssignmentService,
     ) {}
 
     /**
@@ -229,19 +230,8 @@ export class SlugValidator {
         const repo = this.connection.getRepository(ctx, translationEntity);
         // TODO(v4-channels P1-5): resolveSlug is generic over entity types and runs in global contexts, where ctx.storeId throws.
         const qb = repo.createQueryBuilder('translation').innerJoin('translation.base', 'base');
-        // A Product or Collection can be in a Store without a row there: see storeCatalogCondition.
         const baseType = repo.metadata.findRelationWithPropertyPath('base')?.inverseEntityMetadata.target;
-        const inStore =
-            typeof baseType === 'function'
-                ? storeCatalogCondition(qb, baseType as Type<any>, 'base', ctx.channelId, 'member')
-                : undefined;
-        if (inStore) {
-            qb.where(inStore);
-        } else {
-            qb.innerJoin('base.channels', 'channel').where('channel.id = :channelId', {
-                channelId: ctx.channelId,
-            });
-        }
+        this.channelAssignmentService.restrictToChannel(qb, baseType as Type<any>, 'base', ctx.channelId);
         const rows: Array<{ id: ID; languageCode: LanguageCode; createdAt: Date | string }> = await qb
             .andWhere('translation.slug = :slug', { slug })
             .andWhere(this.notDeleted(translationEntity))

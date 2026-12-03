@@ -18,10 +18,12 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
+import { reindexDocument } from './graphql/admin-definitions';
 import { graphql } from './graphql/graphql-admin';
 import { graphql as shopGraphql } from './graphql/graphql-shop';
 import {
     assignProductToChannelDocument,
+    assignProductVariantToChannelDocument,
     createChannelDocument,
     createCollectionDocument,
     removeProductFromChannelDocument,
@@ -35,6 +37,9 @@ const adminProductDocument = graphql(`
             id
             enabledInChannel
             channels {
+                id
+            }
+            variants {
                 id
             }
         }
@@ -71,6 +76,9 @@ const shopProductDocument = shopGraphql(`
     query GlobalCatalogShopProduct($id: ID!) {
         product(id: $id) {
             id
+            variants {
+                id
+            }
         }
     }
 `);
@@ -112,7 +120,6 @@ describe('Store globalCatalog', () => {
         }),
     );
     const productEvents: ProductStoreEvent[] = [];
-    let selectedChannelId: string;
     let allChannelId: string;
     let collectionId: string;
 
@@ -155,8 +162,12 @@ describe('Store globalCatalog', () => {
         return search.items.map(i => i.productId);
     }
 
-    async function eventsSettled() {
-        await new Promise(resolve => setTimeout(resolve, 100));
+    // The events are published after the mutation's transaction commits.
+    async function eventsReceived(count: number) {
+        const deadline = Date.now() + 5000;
+        while (productEvents.length < count && Date.now() < deadline) {
+            await new Promise(resolve => setTimeout(resolve, 10));
+        }
     }
 
     beforeAll(async () => {
@@ -170,7 +181,7 @@ describe('Store globalCatalog', () => {
             .get(EventBus)
             .ofType(ProductStoreEvent)
             .subscribe(event => productEvents.push(event));
-        selectedChannelId = await createChannel('selected-store');
+        await createChannel('selected-store');
         allChannelId = await createChannel('all-store');
         await repository(Store).update(numericId(allChannelId), { globalCatalog: StoreGlobalCatalog.ALL });
         const { createCollection } = await adminClient.query(createCollectionDocument, {
@@ -218,16 +229,23 @@ describe('Store globalCatalog', () => {
         it('is on sale in the Shop API and in search', async () => {
             const { product } = await shopClient.query(shopProductDocument, { id: 'T_1' });
             expect(product?.id).toBe('T_1');
+            // Rebuilt from the Store's rows, which no longer include the Product
+            await adminClient.query(reindexDocument);
             expect(await shopProductIds()).toContain('T_1');
             expect(await searchProductIds('laptop')).toContain('T_1');
         });
 
-        it('is listed in another ALL Store, which it was never assigned to', async () => {
+        // Its variants are assigned to Channels as before, so it has none in a Store it was never
+        // assigned to: it is listed there, but can't be bought, and search doesn't find it.
+        it('is listed in another ALL Store, which it was never assigned to, without variants', async () => {
             asChannel('all-store');
             const { product } = await shopClient.query(shopProductDocument, { id: 'T_1' });
             expect(product?.id).toBe('T_1');
+            expect(product?.variants).toEqual([]);
             const { product: adminProduct } = await adminClient.query(adminProductDocument, { id: 'T_1' });
             expect(adminProduct?.id).toBe('T_1');
+            expect(adminProduct?.variants).toEqual([]);
+            expect(await searchProductIds('laptop')).not.toContain('T_1');
         });
 
         it('is not in a SELECTED Store', async () => {
@@ -256,7 +274,7 @@ describe('Store globalCatalog', () => {
             await adminClient.query(removeProductFromChannelDocument, {
                 input: { channelId: allChannelId, productIds: ['T_2'] },
             });
-            await eventsSettled();
+            await eventsReceived(1);
 
             const row = await repository(ProductStore).findOneBy({
                 productId: 2,
@@ -284,13 +302,65 @@ describe('Store globalCatalog', () => {
             await adminClient.query(assignProductToChannelDocument, {
                 input: { channelId: allChannelId, productIds: ['T_2'], priceFactor: 1 },
             });
-            await eventsSettled();
+            await eventsReceived(1);
             expect(productEvents.map(e => e.listed)).toEqual([{ before: false, after: true }]);
 
             asChannel('all-store');
             const { product } = await shopClient.query(shopProductDocument, { id: 'T_2' });
             expect(product?.id).toBe('T_2');
             expect(await searchProductIds('curvy')).toContain('T_2');
+        });
+    });
+
+    describe('enabledInChannel in an ALL Store', () => {
+        it('assigning a Product with enabledInChannel false takes it off sale', async () => {
+            await adminClient.query(assignProductToChannelDocument, {
+                input: {
+                    channelId: allChannelId,
+                    productIds: ['T_3'],
+                    priceFactor: 1,
+                    enabledInChannel: false,
+                },
+            });
+            const row = await repository(ProductStore).findOneBy({
+                productId: 3,
+                storeId: numericId(allChannelId),
+            });
+            expect(row?.enabled).toBe(false);
+
+            asChannel('all-store');
+            const { product } = await adminClient.query(adminProductDocument, { id: 'T_3' });
+            expect(product?.enabledInChannel).toBe(false);
+            const { product: shopProduct } = await shopClient.query(shopProductDocument, { id: 'T_3' });
+            expect(shopProduct).toBeNull();
+        });
+
+        it('assigning its variants leaves the Product off sale', async () => {
+            const { product } = await adminClient.query(adminProductDocument, { id: 'T_3' });
+            await adminClient.query(assignProductVariantToChannelDocument, {
+                input: {
+                    channelId: allChannelId,
+                    productVariantIds: product?.variants.map(v => v.id) ?? [],
+                    priceFactor: 1,
+                },
+            });
+            const row = await repository(ProductStore).findOneBy({
+                productId: 3,
+                storeId: numericId(allChannelId),
+            });
+            expect(row?.enabled).toBe(false);
+            asChannel('all-store');
+            const { product: shopProduct } = await shopClient.query(shopProductDocument, { id: 'T_3' });
+            expect(shopProduct).toBeNull();
+        });
+
+        it('assigning the Product again without enabledInChannel puts it on sale', async () => {
+            await adminClient.query(assignProductToChannelDocument, {
+                input: { channelId: allChannelId, productIds: ['T_3'], priceFactor: 1 },
+            });
+            asChannel('all-store');
+            const { product } = await shopClient.query(shopProductDocument, { id: 'T_3' });
+            expect(product?.id).toBe('T_3');
         });
     });
 
@@ -328,7 +398,6 @@ describe('Store globalCatalog', () => {
             asChannel('selected-store');
             const { collection } = await shopClient.query(shopCollectionDocument, { id: collectionId });
             expect(collection).toBeNull();
-            expect(selectedChannelId).toBeDefined();
         });
     });
 });

@@ -21,6 +21,11 @@ import { SalesChannel } from '../sales-channel/sales-channel.entity';
  *
  * Either way, a Store sells the products and collections it owns, with or without a row.
  *
+ * Variants are not listed this way. They are assigned to Channels with their prices, as before. So
+ * an `ALL` Store lists a global product which was never assigned to it, but shows none of its
+ * variants: it can't be bought there, and search doesn't find it, until its variants are assigned
+ * to the Store with the Store's own prices.
+ *
  * @docsCategory entities
  * @since 4.0.0
  */

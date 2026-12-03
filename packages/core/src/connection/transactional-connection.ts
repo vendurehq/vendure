@@ -38,7 +38,7 @@ import {
     applyChannelCustomFields,
     persistChannelCustomFields,
 } from '../entity/channel-assignment/channel-custom-fields';
-import { storeCatalogCondition } from '../service/helpers/channel-assignment/store-catalog-membership';
+import { restrictToChannel } from '../service/helpers/channel-assignment/store-catalog-membership';
 import { getStoreScope, restrictToStore } from '../service/helpers/utils/store-scope';
 import { joinTreeRelationsDynamically } from '../service/helpers/utils/tree-relations-qb-joiner';
 
@@ -664,7 +664,7 @@ export class TransactionalConnection {
         this.setScopedQueryFindOptions(qb, entity, options);
 
         qb.andWhere('entity.id = :id', { id });
-        this.restrictToChannel(qb, entity, channelId);
+        restrictToChannel(qb, entity, 'entity', channelId);
 
         return qb.getOne().then(result => {
             return result ?? undefined;
@@ -691,7 +691,7 @@ export class TransactionalConnection {
     ): Promise<T[]> {
         const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
         this.setScopedQueryFindOptions(qb, entity, options);
-        this.restrictToChannel(qb, entity, channelId);
+        restrictToChannel(qb, entity, 'entity', channelId);
         return qb.getMany();
     }
 
@@ -720,25 +720,9 @@ export class TransactionalConnection {
         this.setScopedQueryFindOptions(qb, entity, options);
 
         qb.andWhere('entity.id IN (:...ids)', { ids });
-        this.restrictToChannel(qb, entity, channelId);
+        restrictToChannel(qb, entity, 'entity', channelId);
 
         return qb.getMany();
-    }
-
-    /**
-     * Limits the query on the alias `entity` to the entities in the Channel. A Product or Collection
-     * is in a Store when it is a member of it, which a row in the Store does not alone decide: see
-     * {@link storeCatalogCondition}.
-     */
-    private restrictToChannel(qb: SelectQueryBuilder<any>, entity: Type<any>, channelId: ID) {
-        const storeCondition = storeCatalogCondition(qb, entity, 'entity', channelId, 'member');
-        if (storeCondition) {
-            qb.andWhere(storeCondition);
-        } else {
-            qb.innerJoin('entity.channels', '__channel', '__channel.id = :__inChannelId', {
-                __inChannelId: channelId,
-            });
-        }
     }
 
     /**

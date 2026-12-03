@@ -78,7 +78,6 @@ export const variantRelations = [
     'product.facetValues.facet',
     'collections',
     'collections.translations',
-    'collections.channels',
 ];
 export const workerLoggerCtx = 'DefaultSearchPlugin Worker';
 

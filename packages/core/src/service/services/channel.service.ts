@@ -55,7 +55,6 @@ import {
 import { ChannelTaxCountryEvent } from '../../event-bus/events/channel-tax-country-event';
 import { StoreAssignmentEvent } from '../../event-bus/events/store-assignment-event';
 import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
-import { getStoresListingWithoutRow } from '../helpers/channel-assignment/store-catalog-membership';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { IdentityScopeService } from '../helpers/identity-scope/identity-scope.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
@@ -248,16 +247,6 @@ export class ChannelService {
         const newChannelIds = channelIds.filter(
             id => !assignedChannels.some(ec => idsAreEqual(ec.channelId, id)),
         );
-        // In a Store which lists the entity without a row, removing it wrote a row with
-        // `enabled: false` (see removeFromChannels). Assigning it again lists it again.
-        const relistedStoreIds = (
-            await this.getStoresListingWithoutRow(ctx, entityType, entityId, channelIds)
-        ).filter(id => !newChannelIds.some(newId => idsAreEqual(newId, id)));
-        if (relistedStoreIds.length) {
-            await this.channelAssignmentService.update(ctx, entityType, [entityId], relistedStoreIds, {
-                enabled: true,
-            });
-        }
 
         if (!newChannelIds.length) {
             if (hasAssignmentData) {
@@ -309,18 +298,19 @@ export class ChannelService {
     }
 
     // TODO(v4-channels P11-2): the Channel ids are also the ids of their Stores while Channel exists.
-    private getStoresListingWithoutRow(
+    private async getStoresListingWithoutRow(
         ctx: RequestContext,
         entityType: Type<any>,
         entityId: ID,
         channelIds: ID[],
-    ) {
-        return getStoresListingWithoutRow(
-            this.connection.getRepository(ctx, entityType).manager,
+    ): Promise<ID[]> {
+        const storeIds = await this.channelAssignmentService.getStoreIdsListingWithoutRow(
+            ctx,
             entityType,
-            entityId,
+            [entityId],
             channelIds,
         );
+        return storeIds.get(String(entityId)) ?? [];
     }
 
     private async getAssignmentSourceChannelId(ctx: RequestContext, assignedChannelIds: ID[]) {
@@ -361,7 +351,9 @@ export class ChannelService {
         const assignedChannels = await this.getAssignedEntityChannels(ctx, entityType, entityId);
         // A Product or Collection is still in a Store which lists it without a row, such as a
         // Store with `globalCatalog: ALL`, so removing it there writes a row with `enabled: false`,
-        // which takes it off sale, instead of deleting its row.
+        // which takes it off sale, instead of deleting its row. The row also says whether the entity
+        // is disabled in the Store (`enabledInChannel`), so there, removing and disabling it write
+        // the same row.
         const exceptionStoreIds = await this.getStoresListingWithoutRow(
             ctx,
             entityType,

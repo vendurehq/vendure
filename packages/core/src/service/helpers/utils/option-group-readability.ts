@@ -5,7 +5,7 @@ import { buildOwnerCondition } from '../../../connection/owner-filter';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { ProductOptionGroup } from '../../../entity/product-option-group/product-option-group.entity';
 import { Product } from '../../../entity/product/product.entity';
-import { storeCatalogCondition } from '../channel-assignment/store-catalog-membership';
+import { storeCatalogConditionOrThrow } from '../channel-assignment/store-catalog-membership';
 
 import { getReadableOwners } from './owner-scope';
 
@@ -43,8 +43,7 @@ export function applyReadableOptionGroupFilter<T extends ObjectLiteral>(
         .select(`${productGroupAlias}.id`)
         .from(Product, productAlias)
         .innerJoin(`${productAlias}.optionGroups`, productGroupAlias);
-    const inStore = storeCatalogCondition(productsQb, Product, productAlias, storeId, 'member');
-    productsQb.andWhere(inStore ?? '1 = 0');
+    productsQb.andWhere(storeCatalogConditionOrThrow(productsQb, Product, productAlias, storeId, 'member'));
     if (!options.includeSoftDeletedProducts) {
         productsQb.andWhere(`${productAlias}.deletedAt IS NULL`);
     }

@@ -30,7 +30,7 @@ import { ProductVariant } from '../../entity/product-variant/product-variant.ent
 import { Product } from '../../entity/product/product.entity';
 import { EventBus } from '../../event-bus';
 import { ProductOptionGroupEvent } from '../../event-bus/events/product-option-group-event';
-import { storeCatalogCondition } from '../helpers/channel-assignment/store-catalog-membership';
+import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
@@ -66,6 +66,7 @@ export class ProductOptionGroupService {
         private channelService: ChannelService,
         private roleService: RoleService,
         private ownerAccessChecker: OwnerAccessChecker,
+        private channelAssignmentService: ChannelAssignmentService,
     ) {}
 
     findAll(
@@ -176,8 +177,17 @@ export class ProductOptionGroupService {
                 optionGroupId,
             })
             .where('product.deletedAt IS NULL');
-        const inStore = storeCatalogCondition(qb, Product, 'product', ctx.storeId, 'member');
-        return qb.andWhere(inStore ?? '1 = 0').getCount();
+        return qb
+            .andWhere(
+                this.channelAssignmentService.storeCatalogConditionOrThrow(
+                    qb,
+                    Product,
+                    'product',
+                    ctx.storeId,
+                    'member',
+                ),
+            )
+            .getCount();
     }
 
     async create(

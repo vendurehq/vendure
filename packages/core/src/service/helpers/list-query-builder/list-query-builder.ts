@@ -34,7 +34,6 @@ import {
     ChannelAssignmentService,
     LOADED_CHANNEL_ASSIGNMENT_PROPERTY,
 } from '../channel-assignment/channel-assignment.service';
-import { storeCatalogCondition } from '../channel-assignment/store-catalog-membership';
 import { getStoreScope, restrictToStore } from '../utils/store-scope';
 import { joinTreeRelationsDynamically } from '../utils/tree-relations-qb-joiner';
 
@@ -872,7 +871,13 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         // A Product or Collection can be in a Store without a row there (see storeCatalogCondition),
         // so its row is left-joined, and the list is restricted to the Store's members.
         // TODO(v4-channels P1-2): a filter on a row column (e.g. enabledInChannel) leaves out the members without a row.
-        const storeCondition = storeCatalogCondition(qb, entity, qb.alias, channelId, 'member');
+        const storeCondition = this.channelAssignmentService.storeCatalogCondition(
+            qb,
+            entity,
+            qb.alias,
+            channelId,
+            'member',
+        );
         if (storeCondition) {
             qb.andWhere(storeCondition);
             if (loadChannelAssignment) {

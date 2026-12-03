@@ -32,7 +32,6 @@ import { ProductOption } from '../../entity/product-option/product-option.entity
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { ProductTranslation } from '../../entity/product/product-translation.entity';
 import { Product } from '../../entity/product/product.entity';
-import { Store, StoreGlobalCatalog } from '../../entity/store/store.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { ProductEvent } from '../../event-bus/events/product-event';
 import { ProductOptionGroupChangeEvent } from '../../event-bus/events/product-option-group-change-event';
@@ -132,14 +131,14 @@ export class ProductService {
             // The Shop API leaves out a Product which is off sale in the Store, by a row with
             // `enabled: false`. A Product listed without a row has no `enabledInChannel` value to
             // filter on.
-            const listed = this.channelAssignmentService.storeCatalogCondition(
+            const listed = this.channelAssignmentService.storeCatalogConditionOrThrow(
                 qb,
                 Product,
                 qb.alias,
                 ctx.storeId,
                 'listed',
             );
-            qb.andWhere(listed ?? '1 = 0');
+            qb.andWhere(listed);
         }
         return qb.getManyAndCount().then(async ([products, totalItems]) => {
             const items = products.map(product =>
@@ -187,7 +186,7 @@ export class ProductService {
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
         FindOptionsUtils.joinEagerRelations(qb, qb.alias, qb.expressionMap.mainAlias!.metadata);
         qb.andWhere('product.deletedAt IS NULL').andWhere('product.id IN (:...ids)', { ids: productIds });
-        const inStore = this.channelAssignmentService.storeCatalogCondition(
+        const inStore = this.channelAssignmentService.storeCatalogConditionOrThrow(
             qb,
             Product,
             'product',
@@ -195,7 +194,7 @@ export class ProductService {
             'member',
         );
         return qb
-            .andWhere(inStore ?? '1 = 0')
+            .andWhere(inStore)
             .getMany()
             .then(products => {
                 return products.map(product =>
@@ -208,33 +207,32 @@ export class ProductService {
      * @description
      * Returns all Channels to which the Product is assigned: those of the Stores it is a member of.
      * A global Product is a member of every Store whose `globalCatalog` is `ALL`, also without a row.
-     * If the Product is given with its `channels` loaded, they are not loaded again.
      */
-    async getProductChannels(ctx: RequestContext, productId: ID, loaded?: Product): Promise<Channel[]> {
-        const product = loaded?.channels
-            ? loaded
-            : await this.connection.getEntityOrThrow(ctx, Product, productId, {
-                  relations: ['channels'],
-                  channelId: ctx.storeId,
-              });
-        if (product.ownerStoreId != null || product.ownerSellerId != null) {
-            return product.channels;
-        }
+    async getProductChannels(ctx: RequestContext, productId: ID): Promise<Channel[]> {
+        await this.connection.getEntityOrThrow(ctx, Product, productId, { channelId: ctx.storeId });
+        return (await this.getChannelsOfProducts(ctx, [productId])).get(String(productId)) ?? [];
+    }
+
+    /**
+     * @description
+     * Like `getProductChannels()`, for several Products at once, keyed by Product id. It does not
+     * check that the Products are in the active Store.
+     *
+     * @since 4.0.0
+     */
+    async getChannelsOfProducts(ctx: RequestContext, productIds: ID[]): Promise<Map<string, Channel[]>> {
+        const storeIds = await this.channelAssignmentService.getStoreIdsOfMembers(ctx, Product, productIds);
+        const allIds = unique([...storeIds.values()].flat());
         // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
-        const allStores = await this.connection.getRepository(ctx, Store).find({
-            where: { globalCatalog: StoreGlobalCatalog.ALL },
-            select: { id: true },
-        });
-        const missingIds = allStores
-            .map(store => store.id)
-            .filter(id => !product.channels.some(channel => idsAreEqual(channel.id, id)));
-        if (!missingIds.length) {
-            return product.channels;
-        }
-        const missing = await this.connection
-            .getRepository(ctx, Channel)
-            .find({ where: { id: In(missingIds) } });
-        return [...product.channels, ...missing];
+        const channels = allIds.length
+            ? await this.connection.getRepository(ctx, Channel).find({ where: { id: In(allIds) } })
+            : [];
+        return new Map(
+            [...storeIds].map(([productId, ids]) => [
+                productId,
+                channels.filter(channel => ids.includes(String(channel.id))),
+            ]),
+        );
     }
 
     getFacetValuesForProduct(ctx: RequestContext, productId: ID): Promise<Array<Translated<FacetValue>>> {
@@ -423,6 +421,10 @@ export class ProductService {
         await Promise.all(
             productIds.map(id => this.channelService.assignToChannels(ctx, Product, id, [input.channelId])),
         );
+        // Assigning a Product which was removed from a Store that lists it without a row puts it back
+        // on sale there (see ChannelAssignmentService.relistInStore). An explicit `enabledInChannel`
+        // in the input is applied after it, and wins. Assigning variants does not touch the Product's row.
+        await this.channelAssignmentService.relistInStore(ctx, Product, productIds, store.id);
         await this.channelEnabledChecker.updateEnabledInChannel(
             ctx,
             Product,
@@ -525,14 +527,14 @@ export class ProductService {
                 .innerJoin('product.optionGroups', 'og', 'og.id = :ogId', { ogId: optionGroup.id })
                 .where('product.deletedAt IS NULL')
                 .andWhere('product.id NOT IN (:...removingIds)', { removingIds: removingProductIds });
-            const inStore = this.channelAssignmentService.storeCatalogCondition(
+            const inStore = this.channelAssignmentService.storeCatalogConditionOrThrow(
                 otherProductsQb,
                 Product,
                 'product',
                 store.id,
                 'member',
             );
-            const otherProductCount = await otherProductsQb.andWhere(inStore ?? '1 = 0').getCount();
+            const otherProductCount = await otherProductsQb.andWhere(inStore).getCount();
             if (otherProductCount === 0) {
                 await this.channelService.removeFromChannels(ctx, ProductOptionGroup, optionGroup.id, [
                     input.channelId,

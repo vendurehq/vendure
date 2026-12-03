@@ -12,7 +12,7 @@ import { DuplicateEntityError } from '../../../common/error/generated-graphql-ad
 import { ConfigService } from '../../../config/config.service';
 import { Logger } from '../../../config/logger/vendure-logger';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { storeCatalogCondition } from '../channel-assignment/store-catalog-membership';
+import { ChannelAssignmentService } from '../channel-assignment/channel-assignment.service';
 import { ConfigArgService } from '../config-arg/config-arg.service';
 import { isChannelAwareMetadata } from '../utils/is-channel-aware-metadata';
 import { getReadStoreId, getStoreScope } from '../utils/store-scope';
@@ -31,6 +31,7 @@ export class EntityDuplicatorService {
         private configService: ConfigService,
         private configArgService: ConfigArgService,
         private connection: TransactionalConnection,
+        private channelAssignmentService: ChannelAssignmentService,
     ) {}
 
     /**
@@ -122,18 +123,12 @@ export class EntityDuplicatorService {
             .getRepository(ctx, metadata.target)
             .createQueryBuilder('entity')
             .where('entity.id = :id', { id });
-        // A Product or Collection can be in a Store without a row there: see storeCatalogCondition.
-        const inStore =
-            typeof metadata.target === 'function'
-                ? storeCatalogCondition(qb, metadata.target as Type<any>, 'entity', ctx.channelId, 'member')
-                : undefined;
-        if (inStore) {
-            qb.andWhere(inStore);
-        } else {
-            qb.leftJoin('entity.channels', 'channel').andWhere('channel.id = :channelId', {
-                channelId: ctx.channelId,
-            });
-        }
+        this.channelAssignmentService.restrictToChannel(
+            qb,
+            metadata.target as Type<any>,
+            'entity',
+            ctx.channelId,
+        );
         const existsInChannel = await qb.getExists();
         if (!existsInChannel) {
             throw new EntityNotFoundError(entityName, id);

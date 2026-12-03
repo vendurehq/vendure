@@ -28,7 +28,13 @@ import {
 } from '../../../entity/channel-assignment/channel-custom-fields';
 import { Store } from '../../../entity/store/store.entity';
 
-import { StoreCatalogCondition, storeCatalogCondition } from './store-catalog-membership';
+import {
+    getStoreIdsOf,
+    restrictToChannel,
+    StoreCatalogCondition,
+    storeCatalogCondition,
+    storeCatalogConditionOrThrow,
+} from './store-catalog-membership';
 
 /**
  * Describes how a ChannelAware entity's channel assignment rows are stored.
@@ -65,6 +71,8 @@ type AnyEntity = Type<any>;
  * A row of a channel assignment entity or of a Store assignment entity.
  */
 export type AnyAssignment = ChannelAssignment | StoreAssignment;
+
+export type { StoreCatalogCondition } from './store-catalog-membership';
 
 type AssignmentKeys = 'channelId' | 'channel' | 'storeId' | 'store';
 
@@ -273,6 +281,103 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
             const after = await this.getIdsListedInStore(ctx, entityType, entityIds, storeId);
             return entityId => ({ before: before.has(String(entityId)), after: after.has(String(entityId)) });
         };
+    }
+
+    /**
+     * @description
+     * Limits the query to the entities at `alias` which are in the Channel: for a Product or
+     * Collection, the members of the Store with the Channel's id (see
+     * {@link ChannelAssignmentService.storeCatalogCondition}); for any other ChannelAware entity,
+     * those assigned to the Channel.
+     *
+     * @since 4.0.0
+     */
+    restrictToChannel(
+        qb: SelectQueryBuilder<any>,
+        entityType: AnyEntity,
+        alias: string,
+        channelId: ID,
+    ): void {
+        restrictToChannel(qb, entityType, alias, channelId);
+    }
+
+    /**
+     * @description
+     * Like {@link ChannelAssignmentService.storeCatalogCondition}, but throws for an entity other
+     * than a Product or Collection.
+     *
+     * @since 4.0.0
+     */
+    storeCatalogConditionOrThrow(
+        qb: SelectQueryBuilder<any>,
+        entityType: AnyEntity,
+        alias: string,
+        storeId: ID,
+        condition: StoreCatalogCondition,
+    ): string {
+        return storeCatalogConditionOrThrow(qb, entityType, alias, storeId, condition);
+    }
+
+    /**
+     * @description
+     * Returns the ids of the Stores of which each of the given Products or Collections is a member
+     * (see {@link ChannelAssignmentService.storeCatalogCondition}), keyed by entity id, in one query.
+     * Limited to the given Stores, if any.
+     *
+     * @since 4.0.0
+     */
+    getStoreIdsOfMembers(
+        ctx: RequestContext,
+        entityType: AnyEntity,
+        entityIds: ID[],
+        storeIds?: ID[],
+    ): Promise<Map<string, string[]>> {
+        return getStoreIdsOf(
+            this.connection.getRepository(ctx, Store).manager,
+            entityType,
+            entityIds,
+            'member',
+            storeIds,
+        );
+    }
+
+    /**
+     * @description
+     * Returns the ids of the given Stores of which each of the given Products or Collections is a
+     * member even without a row there, keyed by entity id: its owner Store, and every Store whose
+     * `globalCatalog` is `ALL` if it is global. Deleting its row there would not take it out of the
+     * Store, so it is taken off sale with a row with `enabled: false` instead.
+     *
+     * @since 4.0.0
+     */
+    getStoreIdsListingWithoutRow(
+        ctx: RequestContext,
+        entityType: AnyEntity,
+        entityIds: ID[],
+        storeIds: ID[],
+    ): Promise<Map<string, string[]>> {
+        return getStoreIdsOf(
+            this.connection.getRepository(ctx, Store).manager,
+            entityType,
+            entityIds,
+            'withoutRow',
+            storeIds,
+        );
+    }
+
+    /**
+     * @description
+     * Puts the given Products or Collections back on sale in a Store which lists them without a
+     * row, by setting `enabled: true` on their rows there. Removing one from such a Store wrote a
+     * row with `enabled: false` (see `ChannelService.removeFromChannels()`). Disabling it in the
+     * Store writes the same row, so this also undoes an earlier `enabledInChannel: false`.
+     *
+     * @since 4.0.0
+     */
+    async relistInStore(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], storeId: ID) {
+        const withoutRow = await this.getStoreIdsListingWithoutRow(ctx, entityType, entityIds, [storeId]);
+        const ids = [...withoutRow].filter(([, storeIds]) => storeIds.length).map(([id]) => id);
+        await this.update(ctx, entityType, ids, [storeId], { enabled: true });
     }
 
     /**

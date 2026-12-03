@@ -112,9 +112,11 @@ export class ChannelEnabledChecker {
 
     /**
      * @description
-     * Returns whether the entity is available in the active Channel: enabled globally, assigned to
-     * the active Channel and enabled there. Calls made in the same tick are batched into one query
-     * per entity type.
+     * Returns whether the entity is available in the active Channel: enabled globally, and enabled
+     * in the active Channel. A ProductVariant must be assigned to the Channel. A Product must be
+     * listed in the Store of the Channel, with or without a row there (see
+     * `ChannelAssignmentService.storeCatalogCondition()`). Calls made in the same tick are batched
+     * into one query per entity type.
      */
     async isEnabled(
         ctx: RequestContext,
@@ -130,22 +132,22 @@ export class ChannelEnabledChecker {
         if (assignment || !getStoreCatalogAssignment(entityType)) {
             return isEnabledInChannel(entity.enabled, assignment?.enabled);
         }
-        // A Product can be listed in a Store without a row there: see storeCatalogCondition.
-        // TODO(v4-channels P11-2): ctx.channelId is also the id of its Store while Channel exists.
+        // A Product can be listed in a Store without a row there
         const listed = await this.channelAssignmentService.getIdsListedInStore(
             ctx,
             entityType,
             [entity.id],
-            ctx.channelId,
+            ctx.storeId,
         );
         return listed.has(String(entity.id));
     }
 
     /**
      * @description
-     * Restricts the query to entities which are available in the active Channel, by joining their
-     * assignment row in that Channel. This also restricts the query to entities assigned to the
-     * active Channel, so no separate join on `channels` is needed. `alias` is the alias of the
+     * Restricts the query to entities which are available in the active Channel. A ProductVariant's
+     * assignment row in that Channel is joined, which also restricts the query to the variants
+     * assigned to it. A Product must be listed in the Store of the Channel, with or without a row
+     * there. No separate join on `channels` is needed. `alias` is the alias of the
      * Product or ProductVariant in the query, and defaults to the query's main alias.
      */
     applyToQuery<T extends ObjectLiteral>(
@@ -154,12 +156,11 @@ export class ChannelEnabledChecker {
         entityType: ChannelEnabledEntityType,
         alias: string = qb.alias,
     ): void {
-        // TODO(v4-channels P11-2): ctx.channelId is also the id of its Store while Channel exists.
         const listedInStore = this.channelAssignmentService.storeCatalogCondition(
             qb,
             entityType,
             alias,
-            ctx.channelId,
+            ctx.storeId,
             'listed',
         );
         if (listedInStore) {
