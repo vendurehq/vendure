@@ -13,6 +13,7 @@ import {
     ListingEvent,
     ListingStatus,
     mergeConfig,
+    ProductStore,
     ProductVariantPrice,
     TransactionalConnection,
 } from '@vendure/core';
@@ -32,6 +33,7 @@ import {
     createProductDocument,
     createProductVariantsDocument,
     deleteChannelDocument,
+    getProductListDocument,
     getProductWithVariantListDocument,
     removeProductVariantFromChannelDocument,
     updateChannelDocument,
@@ -262,6 +264,25 @@ describe('Listing', () => {
     });
 
     describe('in an ALL Store', () => {
+        // The enabledInChannel filter also lists a Product which the Store lists without a row
+        it('filters a Product listed without a row as enabledInChannel', async () => {
+            asChannel('listing-all');
+            const productStores = server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(ProductStore);
+            expect(
+                await productStores.findOneBy({ productId: 1, storeId: numericId(allChannelId) }),
+            ).toBeNull();
+            const productIds = async (enabledInChannel: boolean) => {
+                const { products } = await adminClient.query(getProductListDocument, {
+                    options: { filter: { enabledInChannel: { eq: enabledInChannel } }, take: 100 },
+                });
+                return products.items.map(p => p.id);
+            };
+            expect(await productIds(true)).toContain('T_1');
+            expect(await productIds(false)).not.toContain('T_1');
+        });
+
         it('lists a global variant without a Listing', async () => {
             asChannel('listing-all');
             expect(await listing('T_1', allChannelId)).toBeNull();
@@ -401,6 +422,16 @@ describe('Listing', () => {
                 .filter(e => String(e.productVariant.id) === String(numericId(variantId)))
                 .map(e => e.variantCreated),
         ).toEqual([true, true]);
+        // The ALL Store lists the new global variant without a row, and gets no ListingEvent
+        asChannel('listing-all');
+        expect((await adminVariant(variantId))?.channels.map(c => c.id)).toEqual([allChannelId]);
+        expect(
+            events.some(
+                e =>
+                    String(e.store.id) === String(numericId(allChannelId)) &&
+                    String(e.productVariant.id) === String(numericId(variantId)),
+            ),
+        ).toBe(false);
     });
 
     // The variants of a Product owned by a Store are listed in that Store without a Listing.

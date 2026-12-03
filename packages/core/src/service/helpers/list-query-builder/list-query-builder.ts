@@ -36,6 +36,7 @@ import {
     LOADED_CHANNEL_ASSIGNMENT_PROPERTY,
     StoreCatalogCondition,
 } from '../channel-assignment/channel-assignment.service';
+import { getStoreCatalogAssignment } from '../channel-assignment/store-catalog-membership';
 import { getStoreScope, restrictToStore } from '../utils/store-scope';
 import { joinTreeRelationsDynamically } from '../utils/tree-relations-qb-joiner';
 
@@ -71,8 +72,8 @@ interface ChannelAssignmentJoin {
     columns: Map<string, string>;
     /**
      * Per-channel properties used by the filter which are an SQL expression on the row rather than
-     * a column, mapped to the expression: `enabledInChannel` of a ProductVariant, from the status of
-     * its {@link Listing}. Filtering only: Boolean fields have no sort parameter.
+     * a column, mapped to the expression: `enabledInChannel` of a Product, ProductVariant or
+     * Collection, from the listed column of its row, which also lists a member without a row. Filtering only: Boolean fields have no sort parameter.
      */
     filterExpressions: Map<string, string>;
     /** The parameters of the filter expressions */
@@ -901,7 +902,7 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         // A Product, Collection or ProductVariant can be in a Store without a row there (see storeCatalogCondition),
         // so the list is restricted by the Store's condition and the row is left-joined. For any other
         // entity, the row decides, so it is inner-joined.
-        // TODO(v4-channels P1-2): a filter on a row column (e.g. enabledInChannel) leaves out the members without a row.
+        // TODO(v4-channels P1-2): a filter on another row column (a channel-scoped custom field) leaves out the members without a row.
         const storeCondition = this.channelAssignmentService.storeCatalogCondition(
             qb,
             entity,
@@ -1016,20 +1017,25 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
                 columns.set(relationName, column.propertyPath);
             }
         }
-        // `enabledInChannel` of an entity whose row says whether it is listed in another column, such
-        // as the status of a ProductVariant's Listing. A member without a row is listed.
+        // `enabledInChannel` of an entity which a Store can list without a row (a Product,
+        // ProductVariant or Collection): whether its row lists it, by the row's own listed column
+        // (`ProductStore.enabled`, a Listing's `status`). A member without a row is listed.
         const filterExpressions = new Map<string, string>();
         const filterParameters: Record<string, unknown> = {};
-        const { property: listedProperty, listed } = assignment.listedWhen;
-        if (listedProperty !== 'enabled' && !reserved.has('enabledInChannel')) {
-            if (this.isPropertyUsedInFilter('enabledInChannel', options.filter as FilterParameter<any>)) {
-                const column = `${CHANNEL_ASSIGNMENT_ALIAS}.${listedProperty}`;
-                filterExpressions.set(
-                    'enabledInChannel',
-                    `(COALESCE(${column}, :${LISTED_VALUE_PARAM}) = :${LISTED_VALUE_PARAM})`,
-                );
-                filterParameters[LISTED_VALUE_PARAM] = listed;
-            }
+        if (
+            getStoreCatalogAssignment(entity) &&
+            !reserved.has('enabledInChannel') &&
+            this.isPropertyUsedInFilter('enabledInChannel', options.filter as FilterParameter<any>)
+        ) {
+            const { property: listedProperty, listed } = assignment.listedWhen;
+            const column = `${CHANNEL_ASSIGNMENT_ALIAS}.${listedProperty}`;
+            filterExpressions.set(
+                'enabledInChannel',
+                `(COALESCE(${column}, :${LISTED_VALUE_PARAM}) = :${LISTED_VALUE_PARAM})`,
+            );
+            filterParameters[LISTED_VALUE_PARAM] = listed;
+            // The expression replaces the plain column, e.g. ProductStore.enabled as enabledInChannel
+            columns.delete('enabledInChannel');
         }
         return {
             target: assignment.target,

@@ -349,10 +349,11 @@ export class ProductVariantService {
 
     /**
      * @description
-     * Returns the Channels of the Stores which list the ProductVariant, with a {@link Listing} or
-     * without one (see {@link Listing}). The variant must be in the active Store.
+     * Returns the Channels of the Stores of which the ProductVariant is a member, with a
+     * {@link Listing} or without one (see {@link Listing}), also where it is paused. The variant must
+     * be in the active Store.
      *
-     * @since 4.0.0 - also the Channels of the Stores which list it without a Listing.
+     * @since 4.0.0 - also the Channels of the Stores of which it is a member without a Listing.
      */
     async getProductVariantChannels(ctx: RequestContext, productVariantId: ID): Promise<Channel[]> {
         await this.connection.getEntityOrThrow(ctx, ProductVariant, productVariantId, {
@@ -480,8 +481,8 @@ export class ProductVariantService {
      */
     private async getStockOnHandLowerLimit(ctx: RequestContext, variant: ProductVariant): Promise<number> {
         // Read separately rather than as a relation of the variant being updated, so that saving
-        // the variant cannot touch its Listings. The Channels of the Stores that list the variant,
-        // with or without a Listing row.
+        // the variant cannot touch its Listings. The Channels of the Stores of which the variant is a
+        // member, with or without a Listing row, also where it is paused.
         const variantChannels =
             (await this.channelAssignmentService.getChannelsOfMembers(ctx, ProductVariant, [variant.id])).get(
                 String(variant.id),

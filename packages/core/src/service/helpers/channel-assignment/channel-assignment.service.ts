@@ -51,6 +51,8 @@ import {
 export interface ChannelAssignmentMetadata {
     /** The assignment entity: a channel assignment entity, or a Store assignment entity such as `ProductStore` */
     target: Type<AnyAssignment>;
+    /** The relation to the owning entity, e.g. `product` */
+    entityProperty: string;
     /** The property holding the owning entity's id, e.g. `productId` */
     entityIdProperty: string;
     /**
@@ -572,7 +574,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         const meta = this.getMetadataOrThrow(entityType);
         const where: FindOptionsWhere<any> = {
             ...rowWhere(meta, undefined, scopeId),
-            [meta.entityIdProperty.replace(/Id$/, '')]: entityWhere,
+            [meta.entityProperty]: entityWhere,
         };
         return this.connection.getRepository(ctx, meta.target).exists({ where });
     }
@@ -1236,6 +1238,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         return {
             target: assignment.target as Type<AnyAssignment>,
             entityType,
+            entityProperty: options.entityProperty,
             entityIdProperty,
             scopeIdProperty,
             dataProperties: Array.from(dataProperties),

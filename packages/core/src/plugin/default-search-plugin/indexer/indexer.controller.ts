@@ -554,8 +554,8 @@ export class IndexerController {
 
         await this.removeSyntheticVariants(ctx, variants);
         const productMap = new Map<ID, Product>();
-        // A variant is indexed in the Channels of the Stores which list it, with or without a
-        // Listing. It is indexed as enabled there only if it is enabled globally and listed in the
+        // A variant is indexed in the Channels of the Stores of which it is a member, with or without
+        // a Listing. It is indexed as enabled there only if it is enabled globally and listed in the
         // Store (see isEnabledInChannel), and its Product is enabled and listed in the Store.
         const channelsOf = await this.channelAssignmentService.getChannelsOfMembers(
             ctx,
