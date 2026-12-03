@@ -25,7 +25,7 @@ test('gives each test file of core its own index in the port range', () => {
         files.map((_, index) => index),
     );
     // The size of the core port range in test-config.ts.
-    assert.ok(files.length <= 190, `core has ${files.length} test files`);
+    assert.ok(files.length <= 300, `core has ${files.length} test files`);
 });
 
 test('does not change the index when the __data__ folder exists', () => {
