@@ -22,9 +22,8 @@ export function priceReadState(order: object): PriceReadState {
 
 /**
  * @description
- * Runs `read`, which must not change any pricing input of the order's parts (such as an
- * `OrderTaxCalculationStrategy.calculateOrderTotals` call), so that each part checks its inputs
- * once instead of on every field it reads.
+ * Runs `read`, which must not change any pricing input of the order's parts (such as adding up
+ * the order totals), so that each part checks its inputs once instead of on every field it reads.
  */
 export function readWithFrozenPriceInputs<T>(order: object, read: () => T): T {
     const state = priceReadState(order);

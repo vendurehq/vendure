@@ -155,6 +155,16 @@ Tax amounts now come only from `TaxLineCalculationStrategy.calculateOrderTaxLine
 - **A placed order keeps the paid tax of its unchanged order lines** unless `recalculateTax` is set. Shipping lines and surcharges take the new answer on every price calculation; in v3.9 they were asked again only when their price changed. See [Placed orders keep what was paid](/core-concepts/taxes/#placed-orders-keep-what-was-paid) for the cases that take the new answer.
 - In a custom `OrderPricingStrategy`, use the new `reconcileGrossAmounts()` to spread a line's tax over its discounts and charges.
 
+### Order totals
+
+Vendure now adds up the order totals itself, from the prices of the Order's lines and shipping lines, during and after each price calculation.
+
+- **`OrderTaxCalculationStrategy.calculateOrderTotals()`** is removed, together with `OrderTotalsResult`. There is no replacement method. If the configured `taxOptions.orderTaxCalculationStrategy`, or any layer around it, still has a `calculateOrderTotals()` method, Vendure stops at startup with the error code `core.config.removed-calculate-order-totals`. To find affected code, search your project and plugins for `calculateOrderTotals(`. What to do instead:
+    - To change the tax, return the tax amounts from `TaxLineCalculationStrategy.calculateOrderTaxLines()`. See [Tax amounts from an external system](/core-concepts/taxes/#tax-amounts-from-an-external-system).
+    - To change the total in another way, add an `OrderPricingStrategy` layer that adds a surcharge of type `rounding` or `fee` for the difference.
+- **`OrderTaxCalculationStrategy.taxRounding`** is a new optional member, `'line'` (the default) or `'rate-group'`. It chooses how Vendure rounds the tax when the amounts come from the rates. `OrderLevelTaxCalculationStrategy` sets `'rate-group'`. It also works when the strategy is wrapped in a `StrategyLayer`.
+- **With `OrderLevelTaxCalculationStrategy`**, the tax of each rate group is rounded once, as before, and then spread over the lines of the group, so that each line holds its share. The tax of a single line can differ by one minor unit from its net price times the rate. In a Channel whose prices exclude tax, the stored order totals and the tax summary stay as in v3.9. During a price calculation, promotion conditions and shipping eligibility see totals whose tax comes from the rates, rounded once per rate group, because the tax amounts from `calculateOrderTaxLines()` only arrive at the end of the calculation. In a Channel whose prices include tax, a line, shipping line or surcharge keeps its gross price and its net price takes the difference, so the gross totals are the sum of the gross prices and a net total can differ by one minor unit for each rate group. For example, a shipping price of 3.45 including 20% tax has a net price of 2.87, where it was 2.88.
+
 ## Job workers and RequestContext
 
 - **Job workers now run in the currency of the request that enqueued the job.** `RequestContext.serialize()` writes the context's currency, and a worker's context keeps it. In v3 a worker ran in the Channel's default currency. A job enqueued before the upgrade still runs in the Channel's default currency.

@@ -11,6 +11,14 @@ import { InternalServerError } from '../../common/error/errors';
 import { Injector } from '../../common/injector';
 import { readWithFrozenPriceInputs } from '../../common/order-pricing/frozen-price-reads';
 import {
+    groupRoundedTax,
+    largestRemainder,
+    priceChargesFromRates,
+    PricedPart,
+    pricingRunTotals,
+    splitTax,
+} from '../../common/order-pricing/group-rounded-tax';
+import {
     ChargeTaxLines,
     PricedAdjustment,
     PricedCharge,
@@ -29,20 +37,13 @@ import {
 } from '../../common/order-pricing/reconcile-gross-amounts';
 import { storedLineValues } from '../../common/order-pricing/stored-line-values';
 import { roundMoney } from '../../common/round-money';
-import {
-    grossPriceOf,
-    netPriceOf,
-    StoredTaxLine,
-    sumTaxAmounts,
-    withoutTaxAmounts,
-} from '../../common/tax-utils';
+import { StoredTaxLine, sumTaxAmounts, withoutTaxAmounts } from '../../common/tax-utils';
 import { idsAreEqual } from '../../common/utils';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
 import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
 import { Surcharge } from '../../entity/surcharge/surcharge.entity';
 import { Logger } from '../logger/vendure-logger';
-import { OrderLevelTaxCalculationStrategy } from '../tax/order-level-tax-calculation-strategy';
 import { OrderTaxLinesResult } from '../tax/tax-line-calculation-strategy';
 
 import {
@@ -55,6 +56,8 @@ import {
     ShippingLinePriceResult,
     SurchargePriceResult,
 } from './order-pricing-strategy';
+
+export { largestRemainder, splitTax };
 
 type StepsModule = typeof import('../../service/helpers/order-pricing/order-pricing-steps');
 
@@ -287,7 +290,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
 
     /**
      * Step 5. Prices every part with its final tax: from calculateOrderTaxLines, rounded once
-     * for the Order under OrderLevelTaxCalculationStrategy, or from the rates.
+     * per rate group when the `taxRounding` is `'rate-group'`, or from the rates.
      */
     private async applyFinalTax(
         ctx: RequestContext,
@@ -298,10 +301,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         const provided = taxLineCalculationStrategy.calculateOrderTaxLines
             ? matchOrderTaxLines(order, await taxLineCalculationStrategy.calculateOrderTaxLines(ctx, order))
             : undefined;
-        // OSS-1824 replaces calculateOrderTotals; until then only OrderLevelTaxCalculationStrategy
-        // changes the stored tax, and other OrderTaxCalculationStrategy implementations affect
-        // only the totals that promotions and shipping see during the run.
-        const groupRounded = !provided && this.isOrderLevelTax() ? this.groupRoundedTax(order) : undefined;
+        const groupRounded = !provided && this.isGroupRoundedTax() ? groupRoundedTax(order) : undefined;
         const strategyTax = provided?.taxLines ?? groupRounded?.parts;
         const lines = order.lines.map(line => {
             const paid = provided ? paidTaxLines.get(line) : undefined;
@@ -427,58 +427,22 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
 
     /**
      * The order totals on the working copy, so that promotions and shipping eligibility see
-     * current values. Uses the configured `OrderTaxCalculationStrategy`. With
-     * `OrderLevelTaxCalculationStrategy` the totals follow the rule of the stored prices: a
-     * gross-priced part keeps its gross and the group-rounded tax moves its net. The line charges
-     * are left out under both, so a promotion tests and discounts the goods only, while the stored
-     * `subTotal` includes the charges.
+     * current values. They are rounded as the `taxRounding` of the configured
+     * `OrderTaxCalculationStrategy` says, as the stored prices are. The line charges are left out,
+     * so a promotion tests and discounts the goods only, while the stored `subTotal` includes the
+     * charges.
      */
     private recalculateTotals(order: Order) {
-        if (this.isOrderLevelTax()) {
-            const tax = this.groupRoundedTax(order, false).parts;
-            const totals = (
-                parts: Array<{ part: OrderLine | ShippingLine | Surcharge; net: number; gross: number }>,
-            ) =>
-                parts.reduce(
-                    (t, { part, net, gross }) => {
-                        const partTax = sumTaxAmounts(tax.get(part) ?? []);
-                        return part.listPriceIncludesTax
-                            ? { net: t.net + gross - partTax, gross: t.gross + gross }
-                            : { net: t.net + net, gross: t.gross + net + partTax };
-                    },
-                    { net: 0, gross: 0 },
-                );
-            const sub = totals([
-                ...order.lines.map(part => {
-                    const v = orderLinePriceValues(part);
-                    return { part, net: v.proratedLinePrice, gross: v.proratedLinePriceWithTax };
-                }),
-            ]);
-            const shipping = totals(
-                (order.shippingLines ?? []).map(part => {
-                    const v = shippingLinePriceValues(part);
-                    return { part, net: v.discountedPrice, gross: v.discountedPriceWithTax };
-                }),
-            );
-            order.subTotal = sub.net;
-            order.subTotalWithTax = sub.gross;
-            order.shipping = shipping.net;
-            order.shippingWithTax = shipping.gross;
-            return;
-        }
-        const strategy = this.configService.taxOptions.orderTaxCalculationStrategy;
-        const result = readWithFrozenPriceInputs(order, () => strategy.calculateOrderTotals(order));
-        order.subTotal = result.subTotal;
-        order.subTotalWithTax = result.subTotalWithTax;
-        order.shipping = result.shipping;
-        order.shippingWithTax = result.shippingWithTax;
+        const { taxRounding } = this.configService.taxOptions.orderTaxCalculationStrategy;
+        const totals = readWithFrozenPriceInputs(order, () => pricingRunTotals(order, taxRounding));
+        order.subTotal = totals.subTotal;
+        order.subTotalWithTax = totals.subTotalWithTax;
+        order.shipping = totals.shipping;
+        order.shippingWithTax = totals.shippingWithTax;
     }
 
-    private isOrderLevelTax(): boolean {
-        return (
-            this.configService.taxOptions.orderTaxCalculationStrategy instanceof
-            OrderLevelTaxCalculationStrategy
-        );
+    private isGroupRoundedTax(): boolean {
+        return this.configService.taxOptions.orderTaxCalculationStrategy.taxRounding === 'rate-group';
     }
 
     /** See {@link priceLineFromRates}. */
@@ -496,100 +460,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
     priceSurcharge(surcharge: Surcharge, providedTaxLines?: SnapshotTaxLine[]): SurchargePriceResult {
         return priceSurchargeFromRates(surcharge, providedTaxLines);
     }
-
-    /**
-     * `OrderLevelTaxCalculationStrategy` rounds the tax once per rate group. Every cent must be on
-     * a part, so the group's tax is spread over its parts by largest remainder. Lines (with the
-     * charges taxed like them), the charges with their own tax lines and the surcharges form one
-     * set of groups, and shipping lines another, as that strategy groups them. The tax of a charge
-     * with its own tax lines is returned in `charges`. Without `withCharges`, the charges are left
-     * out, as for the totals that promotions test.
-     */
-    private groupRoundedTax(order: Order, withCharges = true): GroupRoundedTax {
-        type Part = { key: object; taxLines: readonly TaxLine[]; net: number };
-        type Entry = { key: object; taxLine: TaxLine; exact: number };
-        const amounts = new Map<object, SnapshotTaxLine[]>();
-        const run = (entriesToRound: Part[]) => {
-            const groups = new Map<string, Entry[]>();
-            for (const { key, taxLines, net } of entriesToRound) {
-                amounts.set(key, []);
-                for (const taxLine of taxLines) {
-                    const group = `${taxLine.description}:${taxLine.taxRate}`;
-                    const entries = groups.get(group) ?? [];
-                    entries.push({ key, taxLine, exact: (net * taxLine.taxRate) / 100 });
-                    groups.set(group, entries);
-                }
-            }
-            for (const entries of groups.values()) {
-                const target = Math.round(entries.reduce((total, e) => total + e.exact, 0));
-                const spread = largestRemainder(
-                    entries.map(e => e.exact),
-                    target,
-                );
-                entries.forEach((e, i) =>
-                    amounts.get(e.key)?.push({
-                        description: e.taxLine.description,
-                        taxRate: e.taxLine.taxRate,
-                        amount: spread[i],
-                    }),
-                );
-            }
-        };
-        const ownTaxCharges: Array<{ line: OrderLine; key: object; adjustmentSource: string }> = [];
-        const lineParts: Part[] = [];
-        for (const line of order.lines) {
-            const lineCharges = withCharges ? priceChargesFromRates(line) : [];
-            const taxedLikeLine = lineCharges.filter(c => !c.taxLines?.length);
-            lineParts.push({
-                key: line,
-                taxLines: line.taxLines ?? [],
-                net: orderLinePriceValues(line).proratedLinePrice + summate(taxedLikeLine, 'amount'),
-            });
-            for (const charge of lineCharges.filter(c => c.taxLines?.length)) {
-                const key = {};
-                ownTaxCharges.push({ line, key, adjustmentSource: charge.adjustmentSource });
-                lineParts.push({ key, taxLines: charge.taxLines ?? [], net: charge.amount });
-            }
-        }
-        run([
-            ...lineParts,
-            ...(order.surcharges ?? []).map(part => ({
-                key: part,
-                taxLines: part.taxLines ?? [],
-                net: surchargePriceValues(part).price,
-            })),
-        ]);
-        run(
-            (order.shippingLines ?? []).map(part => ({
-                key: part,
-                taxLines: part.taxLines ?? [],
-                net: shippingLinePriceValues(part).discountedPrice,
-            })),
-        );
-        const chargeTax = new Map<OrderLine, ChargeTaxLines[]>();
-        for (const { line, key, adjustmentSource } of ownTaxCharges) {
-            chargeTax.set(line, [
-                ...(chargeTax.get(line) ?? []),
-                { adjustmentSource, taxLines: amounts.get(key) ?? [] },
-            ]);
-        }
-        const parts = new Map<PricedPart, SnapshotTaxLine[]>(
-            [...order.lines, ...(order.surcharges ?? []), ...(order.shippingLines ?? [])].map(part => [
-                part,
-                amounts.get(part) ?? [],
-            ]),
-        );
-        return { parts, charges: chargeTax };
-    }
 }
-
-/** The group-rounded tax of each part, and of each charge with its own tax lines. */
-interface GroupRoundedTax {
-    parts: Map<PricedPart, SnapshotTaxLine[]>;
-    charges: Map<OrderLine, ChargeTaxLines[]>;
-}
-
-type PricedPart = OrderLine | ShippingLine | Surcharge;
 
 /**
  * Tax amounts for an order line. `taxLines` is the tax of the line and of the charges taxed like
@@ -683,44 +554,6 @@ function matchCharges(line: OrderLine, entries: ChargeTaxLines[]): string[] {
     return problems;
 }
 
-/**
- * Splits a part's tax over its tax lines by rate, by largest remainder, so the amounts add up to
- * the tax exactly (I2).
- */
-export function splitTax(taxLines: TaxLine[] | undefined, tax: number): SnapshotTaxLine[] {
-    const lines = taxLines ?? [];
-    if (!lines.length) {
-        return [];
-    }
-    const totalRate = lines.reduce((total, t) => total + t.taxRate, 0);
-    const exact = lines.map(t => (totalRate === 0 ? tax / lines.length : (tax * t.taxRate) / totalRate));
-    const amounts = largestRemainder(exact, tax);
-    return lines.map((t, i) => ({ description: t.description, taxRate: t.taxRate, amount: amounts[i] }));
-}
-
-/**
- * Rounds each value down, then gives the remaining units to the largest remainders, so the
- * results add up to `target`. Works for negative values.
- */
-export function largestRemainder(exact: number[], target: number): number[] {
-    const floors = exact.map(value => Math.floor(value + 1e-9));
-    let remaining = target - floors.reduce((total, value) => total + value, 0);
-    const order = exact
-        .map((value, i) => ({ i, remainder: value - floors[i] }))
-        .sort(
-            (a, b) => (remaining >= 0 ? b.remainder - a.remainder : a.remainder - b.remainder) || a.i - b.i,
-        );
-    const result = [...floors];
-    let k = 0;
-    while (remaining !== 0 && order.length) {
-        const { i } = order[k % order.length];
-        result[i] += remaining > 0 ? 1 : -1;
-        remaining += remaining > 0 ? -1 : 1;
-        k++;
-    }
-    return result;
-}
-
 function steppedAdjustments(
     adjustments: Array<{ adjustmentSource: string; type: AdjustmentType; description: string; data?: any }>,
     net: number[],
@@ -742,8 +575,8 @@ function steppedAdjustments(
  * discounted and prorated values that Vendure derives from the parts equal the line's own totals
  * (cumulative rounding).
  *
- * `tax` with amounts (from `calculateOrderTaxLines` or the group rounding of
- * `OrderLevelTaxCalculationStrategy`) sets the tax of the prorated value, spread by
+ * `tax` with amounts (from `calculateOrderTaxLines` or the group rounding of a
+ * `'rate-group'` `taxRounding`) sets the tax of the prorated value, spread by
  * {@link reconcileGrossAmounts}. A gross-priced line keeps its gross values and its net values
  * move, because the tax is inside the gross price; a net-priced line keeps its net values.
  *
@@ -817,28 +650,6 @@ export function priceLineFromRates(line: OrderLine, tax?: LineTax): OrderLinePri
 
 function perUnit(total: number, quantity: number): number {
     return quantity ? roundMoney(total / quantity) : 0;
-}
-
-/**
- * The line's charges, priced from the rates. The amount on the side of the line's price basis
- * stands, and the other side follows from the rates. A charge with its own tax lines is taxed at
- * those rates and gets their amounts. Any other charge is taxed at the line's rates, and its tax is
- * part of the line's tax lines.
- */
-function priceChargesFromRates(line: OrderLine): PricedCharge[] {
-    const gross = !!line.listPriceIncludesTax;
-    return (line.charges ?? []).map(charge => {
-        const own = charge.taxLines?.length ? charge.taxLines : undefined;
-        const rate = (own ?? line.taxLines ?? []).reduce((total, t) => total + t.taxRate, 0);
-        const kept = gross ? charge.amountWithTax : charge.amount;
-        const other = roundMoney(gross ? netPriceOf(kept, rate) : grossPriceOf(kept, rate));
-        const amount = gross ? other : kept;
-        const amountWithTax = gross ? kept : other;
-        const { taxLines: _taxLines, ...rest } = charge;
-        return own
-            ? { ...rest, amount, amountWithTax, taxLines: splitTax(own, amountWithTax - amount) }
-            : { ...rest, amount, amountWithTax };
-    });
 }
 
 /**

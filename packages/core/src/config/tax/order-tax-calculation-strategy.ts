@@ -5,18 +5,14 @@ import { Order } from '../../entity/order/order.entity';
 
 /**
  * @description
- * The result of an {@link OrderTaxCalculationStrategy}'s `calculateOrderTotals` method.
+ * How Vendure rounds the tax of an Order. See the `taxRounding` member of
+ * {@link OrderTaxCalculationStrategy}.
  *
  * @docsCategory tax
  * @docsPage OrderTaxCalculationStrategy
- * @since 3.6.0
+ * @since 4.0.0
  */
-export interface OrderTotalsResult {
-    subTotal: number;
-    subTotalWithTax: number;
-    shipping: number;
-    shippingWithTax: number;
-}
+export type OrderTaxRounding = 'line' | 'rate-group';
 
 /**
  * @description
@@ -28,6 +24,9 @@ export interface OrderTotalsResult {
  * An alternative implementation ({@link OrderLevelTaxCalculationStrategy}) groups
  * net subtotals by tax rate and rounds once per group, which eliminates per-line rounding
  * accumulation errors. This approach is required by certain jurisdictions and ERP systems.
+ *
+ * Vendure calculates the order totals itself, from the prices of the Order's lines and
+ * shipping lines. The strategy chooses how the tax is rounded with `taxRounding`.
  *
  * :::info
  *
@@ -44,14 +43,23 @@ export interface OrderTotalsResult {
 export interface OrderTaxCalculationStrategy extends InjectableStrategy {
     /**
      * @description
-     * Calculates the order totals (subTotal, subTotalWithTax, shipping, shippingWithTax)
-     * for the given Order. This is called frequently during promotion application, so
-     * it should be as cheap as possible - avoid building tax summary data here.
+     * How Vendure rounds the tax of the Order when the tax amounts come from the rates, and not
+     * from `TaxLineCalculationStrategy.calculateOrderTaxLines()`:
      *
-     * The Order's `lines` and `surcharges` relations must be loaded.
-     * `shippingLines` may be empty/unloaded, in which case shipping is treated as zero.
+     * * `'line'`: the tax of each line, shipping line and surcharge is rounded on its own.
+     * * `'rate-group'`: the tax is rounded once for each tax rate, over all the lines with that
+     *   rate, and then spread over those lines by largest remainder, so that every minor unit is
+     *   on a line. Shipping lines form their own groups. A line's tax can then differ by one minor
+     *   unit from its net price times the rate. A line whose price includes tax keeps its gross
+     *   price, and its net price takes the difference.
+     *
+     * The order totals that promotions and shipping eligibility see during a price calculation
+     * use the same rounding.
+     *
+     * @default 'line'
+     * @since 4.0.0
      */
-    calculateOrderTotals(order: Order): OrderTotalsResult;
+    readonly taxRounding?: OrderTaxRounding;
 
     /**
      * @description
