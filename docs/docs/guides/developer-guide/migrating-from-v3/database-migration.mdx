@@ -246,6 +246,12 @@ The helper leaves the v3 tables in place for v3 servers, and Vendure logs a warn
 
 **Done when:** `migrateChannelsToStores` (its `catalogAssignmentsCopied` result) and `migrateCatalogAssignmentsToStores` together have copied the rows of the v3 tables, both log their results, and Vendure v4 starts.
 
+## ProductVariant Listings
+
+In v4, a `Listing` row offers a ProductVariant in a Store. The `listing` table replaces the v3 `product_variant_channels_channel` table. It has the columns `productVariantId`, `storeId`, `sellerId` (`null` for the shop's own Listing) and `status` (`PENDING`, `APPROVED` or `PAUSED`), and the values of the variant's channel-scoped custom fields.
+
+The migration helpers don't copy the v3 rows to `listing` yet. Code that reads or writes `product_variant_channels_channel` by name, such as raw SQL in a plugin or a script, must use the `listing` table and its `storeId` column, and only the rows whose `sellerId` is `null`.
+
 ## Next steps
 
 - Update your storefront: see [Storefront migration](/developer-guide/migrating-from-v3/storefront-migration).
