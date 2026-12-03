@@ -2,14 +2,16 @@
 title: "ChannelAssignmentService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/helpers/channel-assignment/channel-assignment.service.ts" sourceLine="69" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/channel-assignment/channel-assignment.service.ts" sourceLine="87" packageName="@vendure/core" since="4.0.0" />
 
 Reads and writes the channel assignment rows of [ChannelAware](/reference/typescript-api/entities/interfaces#channelaware) entities: one row per
 (entity, Channel), holding the data which belongs to the entity in that Channel. See
 [ChannelAssignment](/reference/typescript-api/entities/channel-assignment#channelassignment).
 
 This service is generic: it works for any ChannelAware entity which has a channel assignment
-entity declared with [ChannelAssignmentEntity](/reference/typescript-api/entities/channel-assignment-entity#channelassignmententity).
+entity declared with [ChannelAssignmentEntity](/reference/typescript-api/entities/channel-assignment-entity#channelassignmententity), or a Store assignment entity declared with
+[StoreAssignmentEntity](/reference/typescript-api/entities/store-assignment-entity#storeassignmententity). A Store assignment row is keyed by its Store, and each Store has the
+id of the Channel it mirrors, so the `channelId` arguments below also name the Store of those rows.
 
 Reads of single rows made in the same tick are batched into one query per entity type and
 Channel, so GraphQL field resolvers can read per-channel data without N+1 queries. Results are
@@ -24,7 +26,7 @@ class ChannelAssignmentService implements OnApplicationBootstrap, OnApplicationS
     getAssignment(ctx: RequestContext, entityType: AnyEntity, entityOrId: ID | { id: ID }, channelId: ID = ctx.channelId) => Promise<T | undefined>;
     getAssignments(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], channelId: ID = ctx.channelId) => Promise<Map<string, T>>;
     getAssignmentsByChannel(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[]) => Promise<Map<string, Map<string, T>>>;
-    update(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], channelIds: ID[], values: Partial<Omit<T, 'channelId' | 'channel'>>) => Promise<void>;
+    update(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], channelIds: ID[], values: Partial<Omit<T, AssignmentKeys>>) => Promise<void>;
     assertWritable(entityType: AnyEntity, values: object) => ChannelAssignmentMetadata;
     copyAssignment(ctx: RequestContext, entityType: AnyEntity, entityId: ID, fromChannelId: ID, toChannelIds: ID[]) => Promise<void>;
     updateCustomFields(ctx: RequestContext, entityType: AnyEntity, entityId: ID, channelId: ID, values: Record<string, unknown>) => Promise<void>;
@@ -35,7 +37,7 @@ class ChannelAssignmentService implements OnApplicationBootstrap, OnApplicationS
     getCustomFieldsToCopy(ctx: RequestContext, entityType: AnyEntity, entity: { id: ID; customFields?: object }) => Promise<Record<string, unknown>>;
     getMetadataByEntityName(entityName: string) => ChannelAssignmentMetadata | undefined;
     getMetadataOrThrow(entityType: AnyEntity) => ChannelAssignmentMetadata;
-    getLoadedAssignment(entity: object, channelId: ID) => T | undefined;
+    getLoadedAssignment(entityType: AnyEntity, entity: object, channelId: ID) => T | undefined;
 }
 ```
 * Implements: OnApplicationBootstrap, OnApplicationShutdown
@@ -84,7 +86,7 @@ Returns the assignment rows of the given entities in every Channel they are assi
 keyed by entity id and then Channel id. Used e.g. by search indexers.
 ### update
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], channelIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], values: Partial<Omit<T, 'channelId' | 'channel'>>) => Promise<void>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], channelIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], values: Partial<Omit<T, AssignmentKeys>>) => Promise<void>`}   />
 
 Updates the data columns of existing assignment rows. Never assigns an entity to a Channel.
 Throws if `values` contains anything but per-channel data properties (see
@@ -184,10 +186,11 @@ Like `ChannelAssignmentService.getMetadata`, but throws if the entity has no cha
 assignment entity.
 ### getLoadedAssignment
 
-<MemberInfo kind="method" type={`(entity: object, channelId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => T | undefined`}   />
+<MemberInfo kind="method" type={`(entityType: AnyEntity, entity: object, channelId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => T | undefined`}   />
 
 Returns the assignment row loaded onto the entity by a ListQueryBuilder list with the
-`loadChannelAssignment` option, if it is the row of the given Channel.
+`loadChannelAssignment` option, if it is the row of the given Channel, or of the Store with
+that id for an entity whose assignments are scoped to the Store.
 
 
 </div>

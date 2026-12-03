@@ -40,8 +40,14 @@ class Collection extends VendureEntity implements Translatable, HasCustomFields,
     @EntityId({ nullable: true })
     parentId: ID;
     @ManyToMany(type => Channel, channel => channel.collections)
-    // The junction table is owned by the channel assignment entity, which manages its schema.
-    @JoinTable({ synchronize: false })
+    // The junction table is owned by the Store assignment entity, which manages its schema. Its rows
+    // point at Stores, and each Store has the id of the Channel it mirrors.
+    @JoinTable({
+        name: 'collection_store',
+        joinColumn: { name: 'collectionId' },
+        inverseJoinColumn: { name: 'storeId' },
+        synchronize: false,
+    })
     channels: Channel[];
 }
 ```

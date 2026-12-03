@@ -16,7 +16,7 @@ type ChannelEnabledEntityType = Type<Product> | Type<ProductVariant>
 <GenerationInfo sourceFile="packages/core/src/service/helpers/channel-enabled-checker/channel-enabled-checker.ts" sourceLine="41" packageName="@vendure/core" since="4.0.0" />
 
 Decides whether a [Product](/reference/typescript-api/entities/product#product) or [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant) is available in a Channel, from its
-global `enabled` value and its `enabled` value in that Channel (`ProductChannel.enabled` /
+global `enabled` value and its `enabled` value in that Channel (`ProductStore.enabled` /
 `ProductVariantChannel.enabled`, exposed in the Admin API as `enabledInChannel`).
 
 The global value is a master switch: the entity is available in a Channel only if it is enabled
@@ -46,7 +46,7 @@ Parameters
 The [ListQueryBuilder](/reference/typescript-api/data-access/list-query-builder#listquerybuilder) filter which restricts a Product list to Products available in the
 Channel the list is scoped to (see [isEnabledInChannel](/reference/typescript-api/service-helpers/channel-enabled-checker#isenabledinchannel)). The list must be scoped to a
 Channel (the `channelId` option of `ListQueryBuilder.build()`, as `ProductService.findAll()`
-does): the ListQueryBuilder then resolves `enabledInChannel` against the `ProductChannel` row
+does): the ListQueryBuilder then resolves `enabledInChannel` against the `ProductStore` row
 of that Channel. It is named `enabledInChannel` rather than `enabled` because `Product.enabled`
 is the global value.
 
@@ -88,7 +88,7 @@ function enabledInChannelFilter(): EnabledInChannelFilter
 
 Checks and sets whether Products and ProductVariants are available in a Channel. A Product or
 ProductVariant is available in a Channel only if it is enabled globally (`enabled`) *and*
-enabled in that Channel (the `enabled` column of its [ProductChannel](/reference/typescript-api/entities/product-channel#productchannel) /
+enabled in that Channel (the `enabled` column of its [ProductStore](/reference/typescript-api/entities/product-store#productstore) /
 [ProductVariantChannel](/reference/typescript-api/entities/product-variant-channel#productvariantchannel) row, `enabledInChannel` in the Admin API). See
 [isEnabledInChannel](/reference/typescript-api/service-helpers/channel-enabled-checker#isenabledinchannel).
 

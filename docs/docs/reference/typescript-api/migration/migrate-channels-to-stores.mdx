@@ -2,7 +2,7 @@
 title: "MigrateChannelsToStores"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_stores_mirror.ts" sourceLine="80" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_stores_mirror.ts" sourceLine="111" packageName="@vendure/core" since="4.0.0" />
 
 v4.0 data migration for the Store, Market, SalesChannel and CustomerPool entities.
 
@@ -14,6 +14,12 @@ CustomerPool. This helper writes those rows for the Channels of an existing data
 inserts the missing ones and sets the mirrored columns of the existing ones from their Channel.
 Rows without a Channel which hold the code or token of a Channel are deleted and logged. Other
 rows without a Channel are logged and left in place.
+
+When it creates the Store of a Channel and the v3 `product_channels_channel` and
+`collection_channels_channel` tables exist, it copies that Channel's rows of those tables to
+`product_store` and `collection_store`. Vendure does the same whenever it writes a missing Store
+later, on startup or when a Channel is saved, so the assignments of a Channel which a v3 server
+creates during a rolling deployment are copied too.
 
 Call it from your v4 migration, after the generated statements, which create the tables, and
 after the other data-migration helpers, which set Channel values that it copies (such as
@@ -39,11 +45,15 @@ export class V4Migration implements MigrationInterface {
 ```
 
 ```ts title="Signature"
-function migrateChannelsToStores(queryRunner: QueryRunner): Promise<ChannelsToStoresMigrationResult>
+function migrateChannelsToStores(queryRunner: QueryRunner, options: ChannelsToStoresMigrationOptions = {}): Promise<ChannelsToStoresMigrationResult>
 ```
 Parameters
 
 ### queryRunner
 
 <MemberInfo kind="parameter" type={`QueryRunner`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/migration/channels-to-stores-migration-options#channelstostoresmigrationoptions'>ChannelsToStoresMigrationOptions</a>`} />
 

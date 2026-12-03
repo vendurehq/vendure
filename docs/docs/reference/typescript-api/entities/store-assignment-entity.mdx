@@ -1,0 +1,49 @@
+---
+title: "StoreAssignmentEntity"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/entity/channel-assignment/channel-assignment.ts" sourceLine="152" packageName="@vendure/core" since="4.0.0" />
+
+Declares a Store assignment entity (see [StoreAssignment](/reference/typescript-api/entities/store-assignment#storeassignment)) for a [ChannelAware](/reference/typescript-api/entities/interfaces#channelaware)
+entity. Like [ChannelAssignmentEntity](/reference/typescript-api/entities/channel-assignment-entity#channelassignmententity), but the rows are keyed by `storeId`, with a foreign
+key to the [Store](/reference/typescript-api/entities/store#store). The entity's `channels` relation must name the table and its columns.
+The naming strategy maps those names, and the property names of the key columns of the Store
+assignment entity, to the database columns. So it must map a custom column name as it maps the
+same property name, as the default strategy and the common snake_case strategies do. Otherwise
+Vendure refuses to start, and names the columns which differ.
+
+```ts
+@ManyToMany(type => Channel, channel => channel.products)
+@JoinTable({
+    name: 'product_store',
+    joinColumn: { name: 'productId' },
+    inverseJoinColumn: { name: 'storeId' },
+    synchronize: false,
+})
+channels: Channel[];
+```
+
+```ts
+@StoreAssignmentEntity({
+    entity: () => Product,
+    entityProperty: 'product',
+    tableName: 'product_store',
+})
+export class ProductStore extends StoreAssignment {
+    productId: ID;
+    product: Product;
+
+    @Column({ default: true })
+    enabled: boolean;
+}
+```
+
+```ts title="Signature"
+function StoreAssignmentEntity(options: Omit<ChannelAssignmentEntityOptions, 'channelOnUpdate'>): void
+```
+Parameters
+
+### options
+
+<MemberInfo kind="parameter" type={`Omit<ChannelAssignmentEntityOptions, 'channelOnUpdate'>`} />
+

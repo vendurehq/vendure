@@ -12,6 +12,7 @@ interface ChannelsToStoresMigrationResult {
     updated: number;
     deletedOrphans: DeletedStoreMirrorOrphan[];
     orphaned: StoreMirrorDrift[];
+    catalogAssignmentsCopied: { products: number; collections: number };
 }
 ```
 
@@ -35,6 +36,11 @@ interface ChannelsToStoresMigrationResult {
 ### orphaned
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/store-mirror-drift#storemirrordrift'>StoreMirrorDrift</a>[]`}   />
+
+
+### catalogAssignmentsCopied
+
+<MemberInfo kind="property" type={`{ products: number; collections: number }`}   />
 
 
 
