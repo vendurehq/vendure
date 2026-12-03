@@ -1,4 +1,5 @@
 import { ID } from '@vendure/common/lib/shared-types';
+import { randomUUID } from 'crypto';
 import { EntityMetadata, QueryRunner } from 'typeorm';
 
 import { coreEntitiesMap } from '../entity/entities';
@@ -22,6 +23,11 @@ export class BackfillTables {
     readonly isPostgres: boolean;
     readonly isSqlite: boolean;
     readonly isMysql: boolean;
+    /**
+     * Whether the primary keys are integers that the database generates in insertion order. With
+     * UUIDs, only `createdAt` orders the rows.
+     */
+    readonly idsAreOrdered: boolean;
     readonly order: EntityMetadata;
     readonly line: EntityMetadata;
     readonly shipping: EntityMetadata;
@@ -47,6 +53,7 @@ export class BackfillTables {
         this.history = connection.getMetadata(e.OrderHistoryEntry);
         this.modification = connection.getMetadata(e.OrderModification);
         this.modificationLine = connection.getMetadata(e.OrderModificationLine);
+        this.idsAreOrdered = !isUuidPrimaryKey(this.order);
     }
 
     esc(name: string): string {
@@ -235,7 +242,11 @@ export class BackfillTables {
         if (!rows.length) {
             return;
         }
+        // The database generates an integer ID; a UUID comes from the application, as TypeORM's
+        // own inserts do on MySQL and SQLite.
+        const uuid = isUuidPrimaryKey(metadata);
         const columns = [
+            ...(uuid ? [this.col(metadata, 'id')] : []),
             ...(discriminator ? [this.discriminator(metadata)] : []),
             ...properties.map(property => this.col(metadata, property)),
         ];
@@ -246,6 +257,7 @@ export class BackfillTables {
             const tuples = batch.map(
                 row =>
                     `(${[
+                        ...(uuid ? [`${p(randomUUID())}${this.cast(metadata, 'id')}`] : []),
                         ...(discriminator ? [p(discriminator)] : []),
                         ...properties.map(property => p(this.value(metadata, property, row[property]))),
                     ].join(', ')})`,
@@ -256,4 +268,10 @@ export class BackfillTables {
             );
         }
     }
+}
+
+/** Whether an entity's primary key is a UUID (`UuidIdStrategy`). */
+export function isUuidPrimaryKey(metadata: Pick<EntityMetadata, 'primaryColumns'>): boolean {
+    const [id] = metadata.primaryColumns;
+    return !!id && (id.generationStrategy === 'uuid' || ['uuid', 'varchar', String].includes(id.type as any));
 }

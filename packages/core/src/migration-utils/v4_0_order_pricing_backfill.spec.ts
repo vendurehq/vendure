@@ -3,7 +3,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { ensureConfigLoaded } from '../config/config-helpers';
 
-import { assertBackfillSchema, assertNumericIds } from './v4_0_order_pricing_backfill';
+import { assertBackfillSchema } from './v4_0_order_pricing_backfill';
+import { isUuidPrimaryKey } from './v4_0_order_pricing_backfill_tables';
 import { V4_ORDER_PRICING_SNAPSHOT_COLUMNS } from './v4_0_order_pricing_snapshot_columns';
 
 describe('order pricing backfill runner', () => {
@@ -11,13 +12,11 @@ describe('order pricing backfill runner', () => {
         await ensureConfigLoaded();
     });
 
-    describe('assertNumericIds()', () => {
-        const tables = (column: Record<string, unknown>) => ({ order: { primaryColumns: [column] } }) as any;
+    describe('isUuidPrimaryKey()', () => {
+        const metadata = (column: Record<string, unknown>) => ({ primaryColumns: [column] }) as any;
 
-        it('accepts an integer primary key', () => {
-            expect(() =>
-                assertNumericIds(tables({ generationStrategy: 'increment', type: 'int' })),
-            ).not.toThrow();
+        it('takes an integer primary key as ordered', () => {
+            expect(isUuidPrimaryKey(metadata({ generationStrategy: 'increment', type: 'int' }))).toBe(false);
         });
 
         it.each([
@@ -25,8 +24,8 @@ describe('order pricing backfill runner', () => {
             ['a uuid column', { type: 'uuid' }],
             ['a varchar column', { type: 'varchar' }],
             ['a String column', { type: String }],
-        ])('refuses %s', (_, column) => {
-            expect(() => assertNumericIds(tables(column))).toThrow(/numeric entity IDs only/);
+        ])('recognises %s', (_, column) => {
+            expect(isUuidPrimaryKey(metadata(column))).toBe(true);
         });
     });
 

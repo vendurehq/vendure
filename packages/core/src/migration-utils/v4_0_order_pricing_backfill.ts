@@ -166,6 +166,9 @@ export interface OrderPricingBackfillResult {
      * the history entries), or it has no OrderModificationLines, as when it changed only the
      * shipping or a surcharge (for the v3.9 rows). They are taken as made after it, with the value
      * of their units. Each cancellation counts once.
+     *
+     * With UUID entity IDs, only times order these records, for every Order. SQLite stores them to
+     * the second, so there a cancellation in the same second as a modification counts here too.
      */
     ambiguousCancellationTimes: number;
     /**
@@ -315,9 +318,15 @@ const groupBy = <T>(rows: T[], key: (row: T) => string): Map<string, T[]> => {
 const booleanCustomField = (t: BackfillTables, column: { type: unknown }, value: unknown) =>
     t.isMysql && column.type === 'tinyint' && value != null ? !!Number(value) : value;
 
-/** The row with the highest ID. */
-const newest = <T extends { id: ID }>(rows: T[]): T | undefined =>
-    rows.reduce<T | undefined>((a, b) => (!a || Number(b.id) > Number(a.id) ? b : a), undefined);
+/** The row with the highest key, and of those the highest ID. */
+const newest = <T extends { id: ID }>(rows: T[], key: (row: T) => number): T | undefined =>
+    rows.reduce<T | undefined>(
+        (a, b) => (!a || key(b) > key(a) || (key(b) === key(a) && compareIds(b.id, a.id) > 0) ? b : a),
+        undefined,
+    );
+
+/** IDs in a stable order: integers by value, UUIDs as strings. */
+const compareIds = (a: ID, b: ID) => String(a).localeCompare(String(b), undefined, { numeric: true });
 
 const increment = (record: Record<string, number>, key: string) => (record[key] = (record[key] ?? 0) + 1);
 
@@ -325,7 +334,8 @@ const increment = (record: Record<string, number>, key: string) => (record[key] 
  * The last OrderModification of an Order, and what places a cancellation before or after it.
  * v3's `modifyOrder()` cancels a reduced line (a v3.9 row and a history entry) and then saves an
  * OrderModificationLine for it, all before the OrderModification and its ORDER_MODIFIED history
- * entry, in one transaction. So IDs order them the same way on every database:
+ * entry, in one transaction. So where IDs are integers, they order them the same way on every
+ * database:
  *
  * - a history entry against the ORDER_MODIFIED entry;
  * - a v3.9 row against the modification's first OrderModificationLine (both in
@@ -336,14 +346,17 @@ const increment = (record: Record<string, number>, key: string) => (record[key] 
  * Times are compared only when those records are missing: for the entries without the
  * ORDER_MODIFIED entry, and for the rows of a modification with no lines (one that changed only
  * the shipping or a surcharge), even when its entries are ordered by ID.
+ *
+ * UUIDs have no order, so with them every record is ordered by its `createdAt`. The records of one
+ * transaction can have the same time, so a modification's own cancellations are those of its
+ * time or earlier, and the others are compared with it by time only.
  */
 interface LastModification {
-    id: number;
     at?: Date;
-    /** Its ORDER_MODIFIED history entry. */
-    entryId?: number;
-    /** Its first OrderModificationLine. */
-    firstLineId?: number;
+    /** The key (see `sequence`) of its ORDER_MODIFIED history entry. */
+    entryKey?: number;
+    /** The key of its first OrderModificationLine. */
+    firstLineKey?: number;
     /**
      * Its own cancellations: of the lines it reduced, made in its transaction, so after the
      * previous modification and after the Order entered `Modifying`. They come with it. A
@@ -453,11 +466,27 @@ class ChunkRunner {
         if (!modifications.length) {
             return new Map();
         }
-        modifications.sort((a, b) => Number(a.id) - Number(b.id));
+        // Where a record falls among the others: its ID, or with UUIDs its time.
+        const key =
+            (metadata: BackfillTables['order']) =>
+            (row: any): number =>
+                t.idsAreOrdered
+                    ? Number(row.id)
+                    : (t.date(metadata, 'createdAt', row.createdAt)?.getTime() ?? -Infinity);
+        // Whether a record is before one of the modification's own, which with UUIDs can have the
+        // same time.
+        const before = (k: number, bound: number) => (t.idsAreOrdered ? k < bound : k <= bound);
+        const byKey =
+            (metadata: BackfillTables['order']) =>
+            (a: any, b: any): number =>
+                key(metadata)(a) - key(metadata)(b) || compareIds(a.id, b.id);
+        const h = key(t.history);
+        const c = key(t.cancellation);
+        modifications.sort(byKey(m));
         const ml = t.modificationLine;
         const lineParams: unknown[] = [ml.discriminatorValue];
         const modificationLines: any[] = await this.qr.query(
-            `SELECT ${['id', 'orderLine', 'quantity', 'modification'].map(p => `${t.col(ml, p)} AS ${t.esc(p)}`).join(', ')}
+            `SELECT ${['id', 'orderLine', 'quantity', 'modification', 'createdAt'].map(p => `${t.col(ml, p)} AS ${t.esc(p)}`).join(', ')}
              FROM ${t.table(ml)}
              WHERE ${t.discriminator(ml)} = ${t.param(0)}
                AND ${t.col(ml, 'modification')} IN (${this.inList(
@@ -466,13 +495,13 @@ class ChunkRunner {
                )})`,
             lineParams,
         );
-        modificationLines.sort((a, b) => Number(a.id) - Number(b.id));
+        modificationLines.sort(byKey(ml));
         const linesOf = groupBy(modificationLines, l => String(l.modification));
         const entryOf = new Map<string, number>();
         for (const entry of entries.modified) {
             const modificationId = json<{ modificationId?: ID }>(entry.data)?.modificationId;
             if (modificationId != null) {
-                entryOf.set(String(modificationId), Number(entry.id));
+                entryOf.set(String(modificationId), h(entry));
             }
         }
         const last = new Map<string, LastModification>();
@@ -481,10 +510,9 @@ class ChunkRunner {
             const previous = ofOrder.length > 1 ? ofOrder[ofOrder.length - 2] : undefined;
             const lines = linesOf.get(String(r.id)) ?? [];
             const modification: LastModification = {
-                id: Number(r.id),
                 at: t.date(m, 'createdAt', r.createdAt),
-                entryId: entryOf.get(String(r.id)),
-                firstLineId: lines.length ? Number(lines[0].id) : undefined,
+                entryKey: entryOf.get(String(r.id)),
+                firstLineKey: lines.length ? key(ml)(lines[0]) : undefined,
                 ownRows: new Set(),
                 ownEntries: new Set(),
             };
@@ -493,14 +521,14 @@ class ChunkRunner {
             // Order entered `Modifying`.
             const previousLines = previous ? (linesOf.get(String(previous.id)) ?? []) : [];
             const rowsFrom = previousLines.length
-                ? Number(previousLines[previousLines.length - 1].id)
+                ? key(ml)(previousLines[previousLines.length - 1])
                 : -Infinity;
-            const entryId = modification.entryId;
+            const entryKey = modification.entryKey;
             const entriesFrom = Math.max(
                 previous ? (entryOf.get(String(previous.id)) ?? -Infinity) : -Infinity,
                 ...entries.modifying
-                    .filter(e => String(e.order) === order && entryId != null && Number(e.id) < entryId)
-                    .map(e => Number(e.id)),
+                    .filter(e => String(e.order) === order && entryKey != null && h(e) < entryKey)
+                    .map(h),
             );
             // A reduced line's own cancellation is its newest row before the line's
             // OrderModificationLine, and its newest entry before the ORDER_MODIFIED entry, of
@@ -512,7 +540,7 @@ class ChunkRunner {
                 if (quantity <= 0) {
                     continue;
                 }
-                if (entryId != null) {
+                if (entryKey != null) {
                     const entry = newest(
                         cancellationEntries.filter(e => {
                             const cancelled = json<{
@@ -520,14 +548,15 @@ class ChunkRunner {
                             }>(e.data)?.lines;
                             return (
                                 String(e.order) === order &&
-                                Number(e.id) > entriesFrom &&
-                                Number(e.id) < entryId &&
+                                h(e) > entriesFrom &&
+                                before(h(e), entryKey) &&
                                 !modification.ownEntries.has(String(e.id)) &&
                                 cancelled?.length === 1 &&
                                 String(cancelled[0].orderLineId) === String(line.orderLine) &&
                                 Number(cancelled[0].quantity) === quantity
                             );
                         }),
+                        h,
                     );
                     if (!entry) {
                         continue;
@@ -536,12 +565,13 @@ class ChunkRunner {
                 }
                 const row = newest(
                     cancellations.filter(
-                        c =>
-                            String(c.orderLine) === String(line.orderLine) &&
-                            Number(c.id) > rowsFrom &&
-                            Number(c.id) < Number(line.id) &&
-                            !modification.ownRows.has(String(c.id)),
+                        cl =>
+                            String(cl.orderLine) === String(line.orderLine) &&
+                            c(cl) > rowsFrom &&
+                            before(c(cl), key(ml)(line)) &&
+                            !modification.ownRows.has(String(cl.id)),
                     ),
+                    c,
                 );
                 if (row && Number(row.quantity) === quantity) {
                     modification.ownRows.add(String(row.id));
@@ -640,14 +670,14 @@ class ChunkRunner {
             if (at && modification.at && at.getTime() < modification.at.getTime()) {
                 return true;
             }
-            if (modification.firstLineId != null) {
-                return Number(row.id) < modification.firstLineId;
+            if (t.idsAreOrdered && modification.firstLineKey != null) {
+                return Number(row.id) < modification.firstLineKey;
             }
             // When the entries are ordered by time too, the entry counts the cancellation.
             return timeBefore(
                 modification,
                 at,
-                modification.entryId != null ? `row:${String(row.id)}` : undefined,
+                t.idsAreOrdered && modification.entryKey != null ? `row:${String(row.id)}` : undefined,
             );
         };
         const entryBefore = (entry: any, at: Date | undefined) => {
@@ -655,8 +685,8 @@ class ChunkRunner {
             if (!modification || modification.ownEntries.has(String(entry.id))) {
                 return false;
             }
-            return modification.entryId != null
-                ? Number(entry.id) < modification.entryId
+            return t.idsAreOrdered && modification.entryKey != null
+                ? Number(entry.id) < modification.entryKey
                 : timeBefore(modification, at, `entry:${String(entry.id)}`);
         };
 
@@ -741,8 +771,7 @@ class ChunkRunner {
         // Ordered as `OrderLine.getRefundPriceParts()` orders them, so the split matches.
         const byTime = (metadata: BackfillTables['order']) => (a: any, b: any) =>
             (t.date(metadata, 'createdAt', a.createdAt)?.getTime() ?? 0) -
-                (t.date(metadata, 'createdAt', b.createdAt)?.getTime() ?? 0) ||
-            String(a.id).localeCompare(String(b.id), undefined, { numeric: true });
+                (t.date(metadata, 'createdAt', b.createdAt)?.getTime() ?? 0) || compareIds(a.id, b.id);
         cancellations.sort(byTime(t.cancellation));
         const rowQuantity = new Map<string, number>();
         for (const c of cancellations) {
@@ -1109,19 +1138,6 @@ function workerCount(t: BackfillTables, options: RunOptions): number {
 }
 
 /**
- * The runner splits and pages the orders on numeric IDs, and inserted rows get their ID from the
- * database, so a UUID primary key isn't supported yet (OSS-1834).
- */
-export function assertNumericIds(t: Pick<BackfillTables, 'order'>) {
-    const [id] = t.order.primaryColumns;
-    if (id && (id.generationStrategy === 'uuid' || ['uuid', 'varchar', String].includes(id.type as any))) {
-        throw new Error(
-            'The order pricing backfill supports numeric entity IDs only, and this database uses UUIDs.',
-        );
-    }
-}
-
-/**
  * The backfill writes the v4 columns, so the v4 schema migration adds them first: the snapshot
  * columns, and on a database from before v3.9 the CancellationLine `price` and `priceWithTax`
  * that v3.9 added. An imported order gets a shipping line with no ShippingMethod, so that column
@@ -1207,24 +1223,30 @@ async function idRanges(
 ): Promise<OrderIdRange[]> {
     const params: unknown[] = [];
     const id = t.col(t.order, 'id');
+    // ORDER BY and window functions, not MAX(), which Postgres doesn't define for uuid.
     if (workers === 1) {
         const [row] = await qr.query(
-            `SELECT MAX(${id}) AS ${t.esc('max')} FROM ${t.table(t.order)}
-             WHERE ${selection(t, options, v => t.param(params.push(v) - 1))}`,
+            `SELECT ${id} AS ${t.esc('id')} FROM ${t.table(t.order)}
+             WHERE ${selection(t, options, v => t.param(params.push(v) - 1))}
+             ORDER BY ${id} DESC LIMIT 1`,
             params,
         );
-        return row?.max == null ? [] : [{ to: row.max }];
+        return row ? [{ to: row.id }] : [];
     }
     // The highest ID of each of `workers` groups of the same size, in ID order, so a stretch of
-    // orders that are done already isn't one worker's share.
+    // orders that are done already isn't one worker's share: the rows whose next row is in
+    // another group, or that have none.
+    const e = (name: string) => t.esc(name);
     const tiles: any[] = await qr.query(
-        `SELECT MAX(${t.esc('id')}) AS ${t.esc('to')} FROM (
-             SELECT ${id} AS ${t.esc('id')}, NTILE(${workers}) OVER (ORDER BY ${id}) AS ${t.esc('tile')}
-             FROM ${t.table(t.order)} WHERE ${selection(t, options, v => t.param(params.push(v) - 1))}
-         ) q GROUP BY ${t.esc('tile')} ORDER BY 1`,
+        `SELECT ${e('id')} FROM (
+             SELECT ${e('id')}, ${e('tile')}, LEAD(${e('tile')}) OVER (ORDER BY ${e('id')}) AS ${e('next')} FROM (
+                 SELECT ${id} AS ${e('id')}, NTILE(${workers}) OVER (ORDER BY ${id}) AS ${e('tile')}
+                 FROM ${t.table(t.order)} WHERE ${selection(t, options, v => t.param(params.push(v) - 1))}
+             ) a
+         ) b WHERE ${e('next')} IS NULL OR ${e('next')} <> ${e('tile')} ORDER BY ${e('id')}`,
         params,
     );
-    return tiles.map((tile, i) => ({ after: i === 0 ? undefined : tiles[i - 1].to, to: tile.to }));
+    return tiles.map((tile, i) => ({ after: i === 0 ? undefined : tiles[i - 1].id, to: tile.id }));
 }
 
 async function runWorkers(
@@ -1454,7 +1476,6 @@ export async function backfillOrderPricingSnapshot(
     options: OrderPricingBackfillOptions = {},
 ): Promise<OrderPricingBackfillResult> {
     const t = new BackfillTables(queryRunner);
-    assertNumericIds(t);
     assertNotNested(queryRunner, t, options);
     await assertBackfillSchema(queryRunner, t);
     const v38 = await v38Cutoff(queryRunner, t, options);
@@ -1498,7 +1519,6 @@ export async function previewOrderPricingBackfill(
     options: OrderPricingBackfillOptions & { sampleOrders?: number } = {},
 ): Promise<OrderPricingBackfillPreview> {
     const t = new BackfillTables(queryRunner);
-    assertNumericIds(t);
     assertNotNested(queryRunner, t, options);
     await assertBackfillSchema(queryRunner, t);
     const v38 = await v38Cutoff(queryRunner, t, options);
