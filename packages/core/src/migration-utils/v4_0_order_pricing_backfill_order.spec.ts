@@ -187,10 +187,7 @@ const fixtures: Record<string, () => FixtureParts> = {
                 listPrice: 1001,
                 quantity: 3,
                 orderPlacedQuantity: 3,
-                taxLines: [
-                    vat(10, { amount: 150, taxBase: 3003 }),
-                    vat(5, { amount: 151, taxBase: 3003 }),
-                ],
+                taxLines: [vat(10, { amount: 150, taxBase: 3003 }), vat(5, { amount: 151, taxBase: 3003 })],
             }),
         ],
         shippingLines: [shippingLine({ taxLines: [vat(20, { amount: 101, taxBase: 500 })] })],

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PaginatedList } from '@vendure/common/lib/shared-types';
 import {
+    ChannelAssignmentService,
     ChannelEnabledChecker,
     ConfigService,
     ID,
@@ -27,6 +28,7 @@ export class McpCatalogQueryService {
         private readonly listQueryBuilder: ListQueryBuilder,
         private readonly translator: TranslatorService,
         private readonly channelEnabledChecker: ChannelEnabledChecker,
+        private readonly channelAssignmentService: ChannelAssignmentService,
     ) {}
 
     async variantsByProductId(
@@ -47,11 +49,10 @@ export class McpCatalogQueryService {
             .leftJoinAndSelect('variant.taxCategory', 'taxCategory')
             .where('variant.deletedAt IS NULL')
             .andWhere('product.deletedAt IS NULL')
-            .andWhere('variant.productId IN (:...productIds)', { productIds });
+            .andWhere('variant.productId IN (:...productIds)', { productIds })
+            .orderBy('variant.id', 'ASC');
         if (options.includeDisabled) {
-            query.innerJoin('variant.channels', 'channel', 'channel.id = :channelId', {
-                channelId: ctx.channelId,
-            });
+            this.channelAssignmentService.restrictToChannel(query, ProductVariant, 'variant', ctx.channelId);
         } else {
             // Also restricts the query to the active Channel
             this.channelEnabledChecker.applyToQuery(ctx, query, ProductVariant);

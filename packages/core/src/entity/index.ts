@@ -33,6 +33,7 @@ export * from './global-settings/global-settings.entity';
 export * from './history-entry/customer-history-entry.entity';
 export * from './history-entry/history-entry.entity';
 export * from './history-entry/order-history-entry.entity';
+export * from './listing/listing.entity';
 export * from './market/market.entity';
 export * from './money.decorator';
 export { OwnerColumns } from './owner/owner-columns.decorator';

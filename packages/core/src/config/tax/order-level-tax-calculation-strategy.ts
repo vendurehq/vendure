@@ -3,7 +3,7 @@ import { OrderTaxSummary, TaxLine } from '@vendure/common/lib/generated-types';
 import { hasTaxAmounts, sumTaxAmounts, taxPayableOn } from '../../common/tax-utils';
 import { Order } from '../../entity/order/order.entity';
 
-import { OrderTaxCalculationStrategy, OrderTotalsResult } from './order-tax-calculation-strategy';
+import { OrderTaxCalculationStrategy, OrderTaxRounding } from './order-tax-calculation-strategy';
 
 interface TaxGroup {
     rate: number;
@@ -24,9 +24,12 @@ interface TaxGroup {
  * This approach is required by certain jurisdictions and ERP systems that expect
  * tax to be calculated on the subtotal per tax rate rather than per line.
  *
- * Note that when using this strategy, the `taxTotal` in the tax summary may differ
- * by ±1 minor unit from the sum of individual line-level `proratedLineTax` values.
- * This is expected and is the intended behaviour.
+ * Vendure rounds the tax of each rate group once, and then spreads it over the lines of the
+ * group by largest remainder, so that every minor unit is on a line and the lines add up to the
+ * order totals. The tax of one line can therefore differ by one minor unit from its net price
+ * times the rate. A line whose price includes tax keeps its gross price, and its net price takes
+ * the difference. This also applies to shipping lines and surcharges. The strategy has no effect
+ * when the tax amounts come from `TaxLineCalculationStrategy.calculateOrderTaxLines()`.
  *
  * @example
  * ```ts
@@ -44,30 +47,10 @@ interface TaxGroup {
  * @since 3.6.0
  */
 export class OrderLevelTaxCalculationStrategy implements OrderTaxCalculationStrategy {
-    calculateOrderTotals(order: Order): OrderTotalsResult {
-        // The subTotal is the lines only. Surcharges are in Order.surchargeTotal.
-        const { subTotal, subTotalGroups, shipping, shippingGroups } = this.groupOrder(order, false);
-
-        let subTotalTax = 0;
-        for (const [, group] of subTotalGroups) {
-            subTotalTax += this.groupTax(group);
-        }
-
-        let shippingTax = 0;
-        for (const [, group] of shippingGroups) {
-            shippingTax += this.groupTax(group);
-        }
-
-        return {
-            subTotal,
-            subTotalWithTax: subTotal + subTotalTax,
-            shipping,
-            shippingWithTax: shipping + shippingTax,
-        };
-    }
+    readonly taxRounding: OrderTaxRounding = 'rate-group';
 
     calculateTaxSummary(order: Order): OrderTaxSummary[] {
-        const { subTotalGroups, shippingGroups } = this.groupOrder(order, true);
+        const { subTotalGroups, shippingGroups } = this.groupOrder(order);
 
         const merged = new Map<string, TaxGroup & { tax: number }>();
         for (const groups of [subTotalGroups, shippingGroups]) {
@@ -94,7 +77,7 @@ export class OrderLevelTaxCalculationStrategy implements OrderTaxCalculationStra
         return taxSummary;
     }
 
-    private groupOrder(order: Order, includeSurcharges: boolean) {
+    private groupOrder(order: Order) {
         let subTotal = 0;
         let shipping = 0;
         const subTotalGroups = new Map<string, TaxGroup>();
@@ -109,7 +92,7 @@ export class OrderLevelTaxCalculationStrategy implements OrderTaxCalculationStra
                 line.proratedLineTax,
             );
         }
-        for (const surcharge of includeSurcharges ? (order.surcharges ?? []) : []) {
+        for (const surcharge of order.surcharges ?? []) {
             subTotal += surcharge.price;
             this.accumulateIntoGroups(
                 subTotalGroups,

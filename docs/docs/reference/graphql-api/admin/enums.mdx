@@ -1240,6 +1240,24 @@ enum Permission {
 }`}
 </GraphQLDoc>
 
+<a name="storeglobalcatalog"></a>
+
+## StoreGlobalCatalog
+
+<GraphQLDoc
+  type="enum"
+  typeName="StoreGlobalCatalog"
+  typeLinks={{}}
+>
+{`"""Which global Products and Collections, those without an owner, a Store sells. Since 4.0.0"""
+enum StoreGlobalCatalog {
+  """Every global Product and Collection, also those without a row in the Store. A row with enabled false takes one off sale."""
+  ALL
+  """Only those with a row in the Store, as Channels did in v3."""
+  SELECTED
+}`}
+</GraphQLDoc>
+
 <a name="storereadinessseverity"></a>
 
 ## StoreReadinessSeverity

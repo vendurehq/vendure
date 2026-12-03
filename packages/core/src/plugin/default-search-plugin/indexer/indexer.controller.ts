@@ -14,17 +14,14 @@ import {
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
 import { AsyncQueue } from '../../../common/async-queue';
 import { Translatable, Translation } from '../../../common/types/locale-types';
-import { asyncObservable, idsAreEqual } from '../../../common/utils';
+import { asyncObservable } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { Logger } from '../../../config/logger/vendure-logger';
 import { findOptionsArrayToObject } from '../../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Asset } from '../../../entity/asset/asset.entity';
-import {
-    ProductStore,
-    ProductVariantChannel,
-} from '../../../entity/channel-assignment/channel-assignment.entities';
 import { Channel } from '../../../entity/channel/channel.entity';
+import { Collection } from '../../../entity/collection/collection.entity';
 import { FacetValue } from '../../../entity/facet-value/facet-value.entity';
 import { Market } from '../../../entity/market/market.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
@@ -32,6 +29,7 @@ import { Product } from '../../../entity/product/product.entity';
 import { Job } from '../../../job-queue/job';
 import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
 import { isEnabledInChannel } from '../../../service/helpers/channel-enabled-checker/channel-enabled-checker';
+import { isPricedInChannel } from '../../../service/helpers/channel-enabled-checker/variant-price-rule';
 import { EntityHydrator } from '../../../service/helpers/entity-hydrator/entity-hydrator.service';
 import { ProductPriceApplicator } from '../../../service/helpers/product-price-applicator/product-price-applicator';
 import { RequestContextService } from '../../../service/helpers/request-context/request-context.service';
@@ -69,8 +67,6 @@ export const variantRelations = [
     'taxCategory',
     'featuredAsset',
     'productVariantPrices',
-    'channels',
-    'channels.defaultTaxZone',
     'facetValues',
     'facetValues.facet',
     'product',
@@ -80,7 +76,6 @@ export const variantRelations = [
     'product.facetValues.facet',
     'collections',
     'collections.translations',
-    'collections.channels',
 ];
 export const workerLoggerCtx = 'DefaultSearchPlugin Worker';
 
@@ -348,9 +343,16 @@ export class IndexerController {
                 product.translations = clone.translations;
                 await this.saveSyntheticVariant(ctx, product);
             } else {
+                // Only the variants which the Store of this Channel lists, with or without a Listing
+                // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
+                const storeIdsOf = await this.channelAssignmentService.getStoreIdsOfMembers(
+                    ctx,
+                    ProductVariant,
+                    updatedVariants.map(v => v.id),
+                    [ctx.channelId],
+                );
                 const variantsInCurrentChannel = updatedVariants.filter(
-                    // TODO(v4-channels P7-2): only variants assigned to this channel are indexed; this becomes the variant's Listing in the Store.
-                    v => !!v.channels.find(c => idsAreEqual(c.id, ctx.channelId)),
+                    v => !!storeIdsOf.get(String(v.id))?.length,
                 );
 
                 Logger.verbose(`Updating ${variantsInCurrentChannel.length} variants`, workerLoggerCtx);
@@ -444,20 +446,70 @@ export class IndexerController {
         if (productVariantIds && productVariantIds.length > 0) {
             where.id = In(productVariantIds);
         }
-        where.channels = { id: In(channels.map(c => c.id)) };
-        const [variants, count] = await this.connection.getRepository(ctx, ProductVariant).findAndCount({
-            loadEagerRelations: false,
-            relations: findOptionsArrayToObject<ProductVariant>(variantRelations),
-            where,
-            take,
-            skip,
-            // Ordering makes the take/skip pagination deterministic, otherwise variants
-            // can be repeated or skipped across batches when the catalog is concurrently
-            // modified during a reindex.
-            order: { id: 'ASC' },
-            relationLoadStrategy: 'query',
-        });
+        const qb = this.connection
+            .getRepository(ctx, ProductVariant)
+            .createQueryBuilder('productvariant')
+            .setFindOptions({
+                loadEagerRelations: false,
+                relations: findOptionsArrayToObject<ProductVariant>(variantRelations),
+                where,
+                take,
+                skip,
+                // Ordering makes the take/skip pagination deterministic, otherwise variants
+                // can be repeated or skipped across batches when the catalog is concurrently
+                // modified during a reindex.
+                order: { id: 'ASC' },
+                relationLoadStrategy: 'query',
+            });
+        // The variants which the Store of any of the Channels lists, with or without a Listing
+        // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
+        const members = channels.map(channel =>
+            this.channelAssignmentService.storeCatalogConditionOrThrow(
+                qb,
+                ProductVariant,
+                'productvariant',
+                channel.id,
+                'member',
+            ),
+        );
+        qb.andWhere(members.length ? `(${members.join(' OR ')})` : '1 = 0');
+        const [variants, count] = await qb.getManyAndCount();
         return { variants, count };
+    }
+
+    /**
+     * The Products and Collections of the variants which each of their Stores lists, keyed by the
+     * id of the Store's Channel.
+     */
+    private async getListedInStores(
+        ctx: RequestContext,
+        variants: ProductVariant[],
+        channelsOf: Map<string, Channel[]>,
+    ) {
+        const productIds = unique(variants.map(v => v.productId));
+        const variantIds = variants.map(v => v.id);
+        const collectionIds = unique(variants.flatMap(v => v.collections.map(c => c.id)));
+        const channelIds = unique([...channelsOf.values()].flat().map(c => String(c.id)));
+        // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
+        const listed = await Promise.all(
+            channelIds.map(channelId =>
+                Promise.all(
+                    (
+                        [
+                            [Product, productIds],
+                            [ProductVariant, variantIds],
+                            [Collection, collectionIds],
+                        ] as const
+                    ).map(([type, ids]) =>
+                        this.channelAssignmentService.getIdsListedInStore(ctx, type, ids, channelId),
+                    ),
+                ),
+            ),
+        );
+        const listedProducts = new Map(channelIds.map((id, i) => [id, listed[i][0]]));
+        const listedVariants = new Map(channelIds.map((id, i) => [id, listed[i][1]]));
+        const listedCollections = new Map(channelIds.map((id, i) => [id, listed[i][2]]));
+        return { listedProducts, listedVariants, listedCollections };
     }
 
     private async getProductInChannelQueryBuilder(
@@ -469,11 +521,30 @@ export class IndexerController {
             channels.flatMap(c => c.availableLanguageCodes).concat(this.configService.defaultLanguageCode),
         );
 
+        // A Product can be in a Store without a row there: see storeCatalogCondition.
+        // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
+        const memberQb = this.connection
+            .getRepository(ctx, Product)
+            .createQueryBuilder('product')
+            .select('product.id')
+            .where('product.id = :productId', { productId });
+        const conditions = channels.map(channel =>
+            this.channelAssignmentService.storeCatalogCondition(
+                memberQb,
+                Product,
+                'product',
+                channel.id,
+                'member',
+            ),
+        );
+        if (!conditions.length || !(await memberQb.andWhere(`(${conditions.join(' OR ')})`).getOne())) {
+            return undefined;
+        }
         const product = await this.connection.getRepository(ctx, Product).findOne({
             loadEagerRelations: false,
             relations: findOptionsArrayToObject<Product>(productRelations),
             relationLoadStrategy: 'query',
-            where: { id: Equal(productId), channels: { id: In(channels.map(x => x.id)) } },
+            where: { id: Equal(productId) },
         });
         return product ?? undefined;
     }
@@ -483,20 +554,20 @@ export class IndexerController {
 
         await this.removeSyntheticVariants(ctx, variants);
         const productMap = new Map<ID, Product>();
-        // A variant is indexed as enabled in a Channel only if it and its Product are enabled
-        // globally and in that Channel (see isEnabledInChannel).
-        const [variantAssignments, productAssignments] = await Promise.all([
-            this.channelAssignmentService.getAssignmentsByChannel<ProductVariantChannel>(
-                ctx,
-                ProductVariant,
-                variants.map(v => v.id),
-            ),
-            this.channelAssignmentService.getAssignmentsByChannel<ProductStore>(
-                ctx,
-                Product,
-                unique(variants.map(v => v.productId)),
-            ),
-        ]);
+        // A variant is indexed in the Channels of the Stores of which it is a member, with or without
+        // a Listing. It is indexed as enabled there only if it is enabled globally and listed in the
+        // Store (see isEnabledInChannel), and its Product is enabled and listed in the Store.
+        const channelsOf = await this.channelAssignmentService.getChannelsOfMembers(
+            ctx,
+            ProductVariant,
+            variants.map(v => v.id),
+            { defaultTaxZone: true },
+        );
+        const { listedProducts, listedVariants, listedCollections } = await this.getListedInStores(
+            ctx,
+            variants,
+            channelsOf,
+        );
 
         // TODO(v4-channels P7-2): the indexer loop re-scopes the ctx to each channel of a variant; it will iterate the Stores and their Markets.
         const originalChannel = ctx.channel;
@@ -519,19 +590,10 @@ export class IndexerController {
             for (const languageCode of availableLanguageCodes) {
                 const productTranslation = this.getTranslation(product, languageCode);
                 const variantTranslation = this.getTranslation(variant, languageCode);
-                let channelIds = variant.channels.map(x => x.id);
-                const clone = new ProductVariant({ id: variant.id });
-                await this.entityHydrator.hydrate(ctx, clone, {
-                    relations: ['channels', 'channels.defaultTaxZone'],
-                });
-                channelIds.push(
-                    ...clone.channels
-                        .filter(x => x.availableLanguageCodes.includes(languageCode))
-                        .map(x => x.id),
-                );
-                channelIds = unique(channelIds);
+                const variantChannels = channelsOf.get(String(variant.id)) ?? [];
+                const channelIds = variantChannels.map(x => x.id);
 
-                for (const channel of variant.channels) {
+                for (const channel of variantChannels) {
                     const availableCurrencyCodes = this.options.indexCurrencyCode
                         ? unique(channel.availableCurrencyCodes)
                         : [channel.defaultCurrencyCode];
@@ -542,7 +604,7 @@ export class IndexerController {
                         // Collection slugs are unique per channel, so only record the
                         // collections that belong to the channel of this index row.
                         const channelCollections = variant.collections.filter(c =>
-                            c.channels?.some(cc => idsAreEqual(cc.id, channel.id)),
+                            listedCollections.get(String(channel.id))?.has(String(c.id)),
                         );
                         const collectionTranslations = channelCollections.map(c =>
                             this.getTranslation(c, languageCode),
@@ -563,16 +625,13 @@ export class IndexerController {
                             priceWithTax: variant.priceWithTax,
                             sku: variant.sku,
                             enabled:
-                                isEnabledInChannel(
-                                    product.enabled,
-                                    productAssignments.get(String(product.id))?.get(String(channel.id))
-                                        ?.enabled,
-                                ) &&
+                                product.enabled &&
+                                !!listedProducts.get(String(channel.id))?.has(String(product.id)) &&
                                 isEnabledInChannel(
                                     variant.enabled,
-                                    variantAssignments.get(String(variant.id))?.get(String(channel.id))
-                                        ?.enabled,
-                                ),
+                                    !!listedVariants.get(String(channel.id))?.has(String(variant.id)),
+                                ) &&
+                                isPricedInChannel(variant.productVariantPrices, channel.id),
                             slug: productTranslation?.slug ?? '',
                             productId: product.id,
                             productName: this.constrainIndexedText(productTranslation?.name ?? ''),

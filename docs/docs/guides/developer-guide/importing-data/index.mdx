@@ -32,7 +32,7 @@ Clacky Keyboard , clacky-keyboard , "Description of keyboard" , keyboard_01.jpg 
 Here's an explanation of each column:
 
 * `name`: The name of the product. Rows with an empty "name" are interpreted as variants of the preceeding product row.
-* `slug`: The product's slug. Can be omitted, in which case will be generated from the name.
+* `slug`: The product's slug. Can be omitted, in which case will be generated from the name. The import does not check that slugs are unique.
 * `description`: The product description.
 * `assets`: One or more asset file names separated by the pipe (`|`) character. The files can be located on the local file system, in which case the path is interpreted as being relative to the [`importAssetsDir`](/reference/typescript-api/import-export/import-export-options/#importassetsdir) as defined in the VendureConfig. Files can also be urls which will be fetched from a remote http/https url. If you need more control over how assets are imported, you can implement a custom [AssetImportStrategy](/reference/typescript-api/import-export/asset-import-strategy#assetimportstrategy). The first asset will be set as the featuredAsset.
 * `facets`: One or more facets to apply to the product separated by the pipe (`|`) character. A facet has the format `<facet-name>:<facet-value>`.
@@ -46,7 +46,7 @@ Here's an explanation of each column:
   "size"              , 4GB          , ...
   ```
 * `optionValues`: For each optionGroup defined, a corresponding value must be specified for each variant. Applies only to products with more than one variant.
-* `sku`: The Stock Keeping Unit (unique product code) for this product variant.
+* `sku`: The Stock Keeping Unit (unique product code) for this product variant. The import does not check that SKUs are unique, although the Admin API requires a SKU to be unique per owner.
 * `price`: The price can be either with or without taxes, depending on your channel settings (can be set later).
 * `taxCategory`: The name of an existing tax category. Tax categories can be also be imported using the InitialData object.
 * `stockOnHand`: The number of units in stock.

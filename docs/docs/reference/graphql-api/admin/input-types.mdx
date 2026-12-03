@@ -702,15 +702,17 @@ input BooleanOperators {
   type="input"
   typeName="ChannelFilterParameter"
   typeLinks={{
+    StringOperators: '/reference/graphql-api/admin/input-types#stringoperators',
     IDOperators: '/reference/graphql-api/admin/input-types#idoperators',
     DateOperators: '/reference/graphql-api/admin/input-types#dateoperators',
-    StringOperators: '/reference/graphql-api/admin/input-types#stringoperators',
     BooleanOperators: '/reference/graphql-api/admin/input-types#booleanoperators',
     NumberOperators: '/reference/graphql-api/admin/input-types#numberoperators',
     ChannelFilterParameter: '/reference/graphql-api/admin/input-types#channelfilterparameter',
   }}
 >
 {`input ChannelFilterParameter {
+  """Which global Products and Collections the Channel's Store sells. Null if the Channel has no Store. Since 4.0.0"""
+  globalCatalog: StringOperators
   id: IDOperators
   createdAt: DateOperators
   updatedAt: DateOperators
@@ -5089,6 +5091,7 @@ input UpdateAddressInput {
     Boolean: '/reference/graphql-api/admin/object-types#boolean',
     CurrencyCode: '/reference/graphql-api/admin/enums#currencycode',
     Int: '/reference/graphql-api/admin/object-types#int',
+    StoreGlobalCatalog: '/reference/graphql-api/admin/enums#storeglobalcatalog',
     JSON: '/reference/graphql-api/admin/object-types#json',
   }}
 >
@@ -5108,6 +5111,8 @@ input UpdateAddressInput {
   """The code of the country whose tax rate the Channel's tax-inclusive prices include. Set it to null to clear it. Since 4.0.0"""
   taxCountryCode: String
   sellerId: ID
+  """Which global Products and Collections the Channel's Store sells. Since 4.0.0"""
+  globalCatalog: StoreGlobalCatalog
   customFields: JSON
 }`}
 </GraphQLDoc>

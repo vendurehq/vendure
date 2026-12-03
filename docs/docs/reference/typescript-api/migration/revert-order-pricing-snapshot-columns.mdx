@@ -1,0 +1,18 @@
+---
+title: "RevertOrderPricingSnapshotColumns"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_order_pricing_upgrade.ts" sourceLine="156" packageName="@vendure/core" since="4.0.0" />
+
+Undoes [finishOrderPricingSnapshotColumns](/reference/typescript-api/migration/finish-order-pricing-snapshot-columns#finishorderpricingsnapshotcolumns): the order pricing snapshot columns become
+nullable again, without a default. Their values stay.
+
+```ts title="Signature"
+function revertOrderPricingSnapshotColumns(queryRunner: QueryRunner): Promise<void>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+

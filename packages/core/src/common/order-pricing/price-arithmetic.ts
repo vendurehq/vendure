@@ -403,7 +403,7 @@ export interface RateBasedOrderTotals {
 }
 
 /**
- * The order totals of `DefaultOrderTaxCalculationStrategy.calculateOrderTotals()`: the prorated
+ * The order totals with the tax of each part rounded on its own: the prorated
  * line prices make up `subTotal`, and the discounted shipping prices make up `shipping`.
  * Surcharges are not part of either.
  */

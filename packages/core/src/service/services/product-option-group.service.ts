@@ -30,6 +30,7 @@ import { ProductVariant } from '../../entity/product-variant/product-variant.ent
 import { Product } from '../../entity/product/product.entity';
 import { EventBus } from '../../event-bus';
 import { ProductOptionGroupEvent } from '../../event-bus/events/product-option-group-event';
+import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
@@ -65,6 +66,7 @@ export class ProductOptionGroupService {
         private channelService: ChannelService,
         private roleService: RoleService,
         private ownerAccessChecker: OwnerAccessChecker,
+        private channelAssignmentService: ChannelAssignmentService,
     ) {}
 
     findAll(
@@ -168,17 +170,23 @@ export class ProductOptionGroupService {
      * that use the given ProductOptionGroup.
      */
     getProductCount(ctx: RequestContext, optionGroupId: ID): Promise<number> {
-        // TODO(v4-channels P1-2): the Products of the Store come from its ProductStore rows and its globalCatalog setting.
-        return this.connection
+        const qb = this.connection
             .getRepository(ctx, Product)
             .createQueryBuilder('product')
             .innerJoin('product.optionGroups', 'optionGroup', 'optionGroup.id = :optionGroupId', {
                 optionGroupId,
             })
-            .innerJoin('product.channels', 'channel', 'channel.id = :channelId', {
-                channelId: ctx.storeId,
-            })
-            .where('product.deletedAt IS NULL')
+            .where('product.deletedAt IS NULL');
+        return qb
+            .andWhere(
+                this.channelAssignmentService.storeCatalogConditionOrThrow(
+                    qb,
+                    Product,
+                    'product',
+                    ctx.storeId,
+                    'member',
+                ),
+            )
             .getCount();
     }
 
@@ -380,16 +388,19 @@ export class ProductOptionGroupService {
                 .where('product.deletedAt IS NULL')
                 .getCount();
 
-            const variantCount = await this.connection
+            const variantQb = this.connection
                 .getRepository(ctx, ProductVariant)
                 .createQueryBuilder('variant')
                 .leftJoin('variant.options', 'option')
-                .innerJoin('variant.channels', 'channel', 'channel.id = :channelId', {
-                    channelId: input.channelId,
-                })
                 .where('option.groupId = :groupId', { groupId: group.id })
-                .andWhere('variant.deletedAt IS NULL')
-                .getCount();
+                .andWhere('variant.deletedAt IS NULL');
+            this.channelAssignmentService.restrictToChannel(
+                variantQb,
+                ProductVariant,
+                'variant',
+                input.channelId,
+            );
+            const variantCount = await variantQb.getCount();
 
             const isInUse = !!(productCount || variantCount);
 

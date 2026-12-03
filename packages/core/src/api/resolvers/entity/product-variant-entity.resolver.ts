@@ -7,10 +7,10 @@ import {
 import { PaginatedList } from '@vendure/common/lib/shared-types';
 
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
+import { CacheKey } from '../../../common/constants';
 import { Translated } from '../../../common/types/locale-types';
 import { idsAreEqual } from '../../../common/utils';
 import { Asset, Channel, FacetValue, Product, ProductOption, StockLevel, TaxRate } from '../../../entity';
-import { ProductVariantChannel } from '../../../entity/channel-assignment/channel-assignment.entities';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { StockMovement } from '../../../entity/stock-movement/stock-movement.entity';
 import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
@@ -24,6 +24,8 @@ import { ApiType } from '../../common/get-api-type';
 import { RequestContext } from '../../common/request-context';
 import { Api } from '../../decorators/api.decorator';
 import { Ctx } from '../../decorators/request-context.decorator';
+
+import { resolveChannelsOfMember, resolveEnabledInStore } from './store-membership-fields';
 
 @Resolver('ProductVariant')
 export class ProductVariantEntityResolver {
@@ -159,23 +161,19 @@ export class ProductVariantAdminEntityResolver {
         private stockMovementService: StockMovementService,
         private stockLevelService: StockLevelService,
         private channelAssignmentService: ChannelAssignmentService,
+        private requestContextCache: RequestContextCacheService,
     ) {}
 
-    /**
-     * The per-channel `enabled` value in the active Channel, from the ProductVariantChannel row. `false` if
-     * it is not assigned to the active Channel.
-     */
     @ResolveField()
-    async enabledInChannel(
-        @Ctx() ctx: RequestContext,
-        @Parent() productVariant: ProductVariant,
-    ): Promise<boolean> {
-        const assignment = await this.channelAssignmentService.getAssignment<ProductVariantChannel>(
+    enabledInChannel(@Ctx() ctx: RequestContext, @Parent() productVariant: ProductVariant): Promise<boolean> {
+        return resolveEnabledInStore(
             ctx,
+            this.requestContextCache,
+            this.channelAssignmentService,
             ProductVariant,
+            CacheKey.ProductVariantEnabledInChannelLoader,
             productVariant,
         );
-        return assignment?.enabled ?? false;
     }
 
     @ResolveField()
@@ -220,10 +218,15 @@ export class ProductVariantAdminEntityResolver {
     }
 
     @ResolveField()
-    async channels(@Ctx() ctx: RequestContext, @Parent() productVariant: ProductVariant): Promise<Channel[]> {
-        const channels = await this.productVariantService.getProductVariantChannels(ctx, productVariant.id);
-        // TODO(v4-channels P1-3): filters the variant's channels to this channel; variant assignments become Listings.
-        return channels.filter(channel => (ctx.isGlobal ? true : idsAreEqual(channel.id, ctx.channelId)));
+    channels(@Ctx() ctx: RequestContext, @Parent() productVariant: ProductVariant): Promise<Channel[]> {
+        return resolveChannelsOfMember(
+            ctx,
+            this.requestContextCache,
+            this.channelAssignmentService,
+            ProductVariant,
+            CacheKey.ProductVariantChannelsLoader,
+            productVariant.id,
+        );
     }
 
     @ResolveField()

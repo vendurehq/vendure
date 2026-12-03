@@ -7,8 +7,10 @@ import {
     ProductTranslationInput,
 } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
+import { unique } from '@vendure/common/lib/unique';
 import { IsNull } from 'typeorm';
 
+import { RequestContext } from '../../../api/common/request-context';
 import { idsAreEqual } from '../../../common';
 import { Injector } from '../../../common/injector';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
@@ -32,6 +34,42 @@ let productVariantService: ProductVariantService;
 let productOptionGroupService: ProductOptionGroupService;
 let productOptionService: ProductOptionService;
 let ownerAccessChecker: OwnerAccessChecker;
+
+/** How many numbered SKUs of each variant one query checks */
+const SKU_NUMBERS_PER_QUERY = 10;
+
+/**
+ * The SKUs of the copied variants: `ABC-copy`, or `ABC-copy-2` and so on where that is taken,
+ * because a SKU is unique per owner. The candidates of all variants are checked together, in
+ * batches of numbers.
+ */
+async function getCopySkus(ctx: RequestContext, owner: Product, sourceSkus: string[]): Promise<string[]> {
+    const result: string[] = [];
+    // Lower-cased, because some databases compare SKUs without regard to case
+    const used = new Set<string>();
+    let pending = sourceSkus.map((sku, index) => ({ sku, index }));
+    for (let first = 1; pending.length; first += SKU_NUMBERS_PER_QUERY) {
+        const candidatesOf = (sku: string) =>
+            Array.from({ length: SKU_NUMBERS_PER_QUERY }, (_, i) =>
+                first + i === 1 ? `${sku}-copy` : `${sku}-copy-${first + i}`,
+            );
+        const taken = await productVariantService.findTakenSkus(
+            ctx,
+            owner,
+            unique(pending.flatMap(({ sku }) => candidatesOf(sku))),
+        );
+        taken.forEach(sku => used.add(sku.toLowerCase()));
+        pending = pending.filter(({ sku, index }) => {
+            const free = candidatesOf(sku).find(candidate => !used.has(candidate.toLowerCase()));
+            if (free) {
+                used.add(free.toLowerCase());
+                result[index] = free;
+            }
+            return !free;
+        });
+    }
+    return result;
+}
 
 /**
  * @description
@@ -110,18 +148,13 @@ export const productDuplicator = new EntityDuplicator({
             customFields: await channelAssignmentService.getCustomFieldsToCopy(ctx, Product, product),
         };
 
-        const duplicatedProduct = await productService.create(ctx, productInput);
+        const duplicatedProduct = await productService.create(ctx, productInput, { generatedSlugs: true });
 
         if (args.includeVariants) {
-            const productVariants = await connection.getRepository(ctx, ProductVariant).find({
+            const allVariants = await connection.getRepository(ctx, ProductVariant).find({
                 where: {
                     productId: id,
                     deletedAt: IsNull(),
-                    // A Product can be assigned to a channel without all of its variants
-                    // being assigned too, so the variants are scoped to the active channel
-                    // as well as the parent Product.
-                    // TODO(v4-channels P1-3): compares a Store id with Channel rows; valid only while Store id = Channel id.
-                    channels: { id: ctx.storeId },
                 },
                 relations: {
                     options: {
@@ -135,6 +168,15 @@ export const productDuplicator = new EntityDuplicator({
                     taxCategory: true,
                 },
             });
+            // A Store can list a Product without all of its variants, so only the variants which the
+            // active Store lists, with or without a Listing, are copied.
+            const inStore = await channelAssignmentService.getStoreIdsOfMembers(
+                ctx,
+                ProductVariant,
+                allVariants.map(v => v.id),
+                [ctx.storeId],
+            );
+            const productVariants = allVariants.filter(v => !!inStore.get(String(v.id))?.length);
             // Share option groups with the duplicated product instead of copying them. A product
             // uses only global groups or its owner's, so a group of another owner is copied, with
             // its options. Each duplicate makes its own copies: a second duplicate of the same
@@ -185,6 +227,11 @@ export const productDuplicator = new EntityDuplicator({
                     channelAssignmentService.getCustomFieldsToCopy(ctx, ProductVariant, variant),
                 ),
             );
+            const skus = await getCopySkus(
+                ctx,
+                duplicatedProduct,
+                productVariants.map(variant => variant.sku),
+            );
             const variantInput: CreateProductVariantInput[] = productVariants.map((variant, i) => {
                 // Shared option groups keep their option ids; copied groups have new ones
                 const optionIds = variant.options.map(o => copiedOptionIds.get(o.id.toString()) ?? o.id);
@@ -195,7 +242,7 @@ export const productDuplicator = new EntityDuplicator({
                 return {
                     productId: duplicatedProduct.id,
                     price: price ?? variant.price,
-                    sku: `${variant.sku}-copy`,
+                    sku: skus[i],
                     stockOnHand: 1,
                     featuredAssetId: variant.featuredAsset?.id,
                     taxCategoryId: variant.taxCategory?.id,

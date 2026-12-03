@@ -14,7 +14,7 @@ import {
 import type { RequestContext } from '../../api/common/request-context';
 import { Calculated } from '../../common/calculated-decorator';
 import { roundMoney } from '../../common/round-money';
-import { ChannelAware, SoftDeletable } from '../../common/types/common-types';
+import { SoftDeletable } from '../../common/types/common-types';
 import { LocaleString, Translatable, Translation } from '../../common/types/locale-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { Asset } from '../asset/asset.entity';
@@ -23,7 +23,6 @@ import {
     ChannelCustomFieldsOptions,
     readChannelCustomFields,
 } from '../channel-assignment/channel-custom-fields';
-import { Channel } from '../channel/channel.entity';
 import { Collection } from '../collection/collection.entity';
 import { CustomProductVariantFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';
@@ -87,10 +86,7 @@ function joinPricesForListQuery(qb: SelectQueryBuilder<any>, ctx?: RequestContex
  * @docsCategory entities
  */
 @Entity()
-export class ProductVariant
-    extends VendureEntity
-    implements Translatable, HasCustomFields, SoftDeletable, ChannelAware
-{
+export class ProductVariant extends VendureEntity implements Translatable, HasCustomFields, SoftDeletable {
     constructor(input?: DeepPartial<ProductVariant>) {
         super(input);
     }
@@ -103,6 +99,7 @@ export class ProductVariant
     @Column({ default: true })
     enabled: boolean;
 
+    @Index()
     @Column()
     sku: string;
 
@@ -261,11 +258,6 @@ export class ProductVariant
         onUpdate: 'NO ACTION',
     })
     collections: Collection[];
-
-    @ManyToMany(type => Channel, channel => channel.productVariants)
-    // The junction table is owned by the channel assignment entity, which manages its schema.
-    @JoinTable({ synchronize: false })
-    channels: Channel[];
 
     @OneToMany(type => OrderLine, orderLine => orderLine.productVariant)
     lines: OrderLine[];

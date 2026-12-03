@@ -1,7 +1,11 @@
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
-import { ChargeTaxLines, SnapshotTaxLine, TaxRateLine } from '../../common/order-pricing/order-price-snapshot-types';
+import {
+    ChargeTaxLines,
+    SnapshotTaxLine,
+    TaxRateLine,
+} from '../../common/order-pricing/order-price-snapshot-types';
 import { InjectableStrategy } from '../../common/types/injectable-strategy';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';

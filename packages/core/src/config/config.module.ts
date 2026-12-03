@@ -12,6 +12,7 @@ import { InjectableStrategy } from '../common/types/injectable-strategy';
 import { resetConfig } from './config-helpers';
 import { ConfigService } from './config.service';
 import { ConfigDefType, getConfigurableOperationDefinitions } from './configurable-operation-registry';
+import { assertNoCalculateOrderTotals } from './tax/assert-no-calculate-order-totals';
 
 @Module({
     providers: [ConfigService],
@@ -25,6 +26,7 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
 
     async onApplicationBootstrap() {
         this.validateRefundDestinations();
+        assertNoCalculateOrderTotals(this.configService.taxOptions.orderTaxCalculationStrategy);
         await this.initInjectableStrategies();
         await this.initConfigurableOperations();
         this.assertSecretConfigArgsAreValid();

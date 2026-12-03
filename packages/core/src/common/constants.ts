@@ -113,6 +113,11 @@ export const CacheKey = {
     CollectionVariantCounts: 'CollectionService.getProductVariantCounts',
     CollectionVariantCountLoader: 'CollectionEntityResolver.productVariantCountLoader',
     CollectionBreadcrumbs: 'CollectionService.getBreadcrumbsForMany',
+    ProductChannelsLoader: 'ProductAdminEntityResolver.channelsLoader',
+    ProductEnabledInChannelLoader: 'ProductAdminEntityResolver.enabledInChannelLoader',
+    ProductVariantChannelsLoader: 'ProductVariantAdminEntityResolver.channelsLoader',
+    ProductVariantEnabledInChannelLoader: 'ProductVariantAdminEntityResolver.enabledInChannelLoader',
+    VariantPricedInChannelLoader: (channelId: ID) => `ChannelEnabledChecker.pricedLoader:${channelId}`,
     ExhaustedPromotions: (storeId: ID, customerId: ID | undefined) =>
         `ExhaustedPromotions:${storeId}:${customerId ?? 'guest'}`,
 };

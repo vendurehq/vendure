@@ -241,15 +241,8 @@ export class CustomFieldRelationResolverService {
             // Also restricts the query to entities assigned to the active Channel.
             this.channelEnabledChecker.applyToQuery(ctx, qb, fieldDef.entity as any, qb.alias);
         } else if (scope.channelAware) {
-            qb.innerJoin(
-                `${qb.alias}.channels`,
-                'relation_channel',
-                'relation_channel.id = :relationChannelId',
-                {
-                    // TODO(v4-channels P5-1): a pool-scoped target such as Customer is limited by its channels, not yet by ctx.pool.
-                    relationChannelId: ctx.channelId,
-                },
-            );
+            // TODO(v4-channels P5-1): a pool-scoped target such as Customer is limited by its channels, not yet by ctx.pool.
+            this.channelAssignmentService.restrictToChannel(qb, fieldDef.entity, qb.alias, ctx.channelId);
         } else if (scope.storeScope) {
             const storeId = getReadStoreId(ctx);
             if (storeId != null) {

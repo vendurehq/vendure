@@ -12,6 +12,7 @@ import { DuplicateEntityError } from '../../../common/error/generated-graphql-ad
 import { ConfigService } from '../../../config/config.service';
 import { Logger } from '../../../config/logger/vendure-logger';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
+import { ChannelAssignmentService } from '../channel-assignment/channel-assignment.service';
 import { ConfigArgService } from '../config-arg/config-arg.service';
 import { isChannelAwareMetadata } from '../utils/is-channel-aware-metadata';
 import { getReadStoreId, getStoreScope } from '../utils/store-scope';
@@ -30,6 +31,7 @@ export class EntityDuplicatorService {
         private configService: ConfigService,
         private configArgService: ConfigArgService,
         private connection: TransactionalConnection,
+        private channelAssignmentService: ChannelAssignmentService,
     ) {}
 
     /**
@@ -117,13 +119,17 @@ export class EntityDuplicatorService {
         }
         // Any other ChannelAware entity, including Product and Collection, whose rows are keyed by
         // Store: each Store has the id of its Channel
-        const existsInChannel = await this.connection
+        const qb = this.connection
             .getRepository(ctx, metadata.target)
             .createQueryBuilder('entity')
-            .leftJoin('entity.channels', 'channel')
-            .where('entity.id = :id', { id })
-            .andWhere('channel.id = :channelId', { channelId: ctx.channelId })
-            .getExists();
+            .where('entity.id = :id', { id });
+        this.channelAssignmentService.restrictToChannel(
+            qb,
+            metadata.target as Type<any>,
+            'entity',
+            ctx.channelId,
+        );
+        const existsInChannel = await qb.getExists();
         if (!existsInChannel) {
             throw new EntityNotFoundError(entityName, id);
         }

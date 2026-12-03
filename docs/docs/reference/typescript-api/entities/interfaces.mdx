@@ -4,7 +4,7 @@ generated: true
 ---
 ## ChannelAware
 
-<GenerationInfo sourceFile="packages/core/src/common/types/common-types.ts" sourceLine="23" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/common/types/common-types.ts" sourceLine="24" packageName="@vendure/core" />
 
 Entities which can be assigned to Channels should implement this interface.
 
@@ -24,9 +24,21 @@ interface ChannelAware {
 
 
 </div>
+## StoreListed
+
+<GenerationInfo sourceFile="packages/core/src/common/types/common-types.ts" sourceLine="41" packageName="@vendure/core" since="4.0.0" />
+
+An entity which is in Channels: a [ChannelAware](/reference/typescript-api/entities/interfaces#channelaware) entity, or a [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant), which a
+Store lists through its [Listing](/reference/typescript-api/entities/listing#listing)s instead of a `channels` relation. It is the type that
+`ChannelService.assignToChannels()`, `ChannelService.removeFromChannels()`,
+`TransactionalConnection.findOneInChannel()` and `findInChannel()`, and `ChangeChannelEvent` take.
+
+```ts title="Signature"
+type StoreListed = (ChannelAware | ProductVariant) & VendureEntity
+```
 ## StoreAware
 
-<GenerationInfo sourceFile="packages/core/src/common/types/common-types.ts" sourceLine="54" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/common/types/common-types.ts" sourceLine="70" packageName="@vendure/core" since="4.0.0" />
 
 Entities which are assigned to any number of Stores implement this interface, with a
 many-to-many `stores` relation to [Store](/reference/typescript-api/entities/store#store):
@@ -67,7 +79,7 @@ interface StoreAware {
 </div>
 ## StoreRecord
 
-<GenerationInfo sourceFile="packages/core/src/common/types/common-types.ts" sourceLine="71" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/common/types/common-types.ts" sourceLine="87" packageName="@vendure/core" since="4.0.0" />
 
 Order-book data which belongs to exactly one Store, such as a quote or a shopping list, implements
 this interface. Its columns are declared with the [StoreRecordColumns](/reference/typescript-api/entities/store-record-columns#storerecordcolumns) decorator: a non-null
@@ -100,7 +112,7 @@ interface StoreRecord {
 </div>
 ## Owned
 
-<GenerationInfo sourceFile="packages/core/src/common/types/common-types.ts" sourceLine="89" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/common/types/common-types.ts" sourceLine="105" packageName="@vendure/core" since="4.0.0" />
 
 Entities which have an owner implement this interface. The owner decides who may edit the
 entity. The owner is a Store or a Seller. When both are null, the entity is owned globally.
@@ -145,7 +157,7 @@ interface Owned {
 </div>
 ## SoftDeletable
 
-<GenerationInfo sourceFile="packages/core/src/common/types/common-types.ts" sourceLine="103" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/common/types/common-types.ts" sourceLine="119" packageName="@vendure/core" />
 
 Entities which can be soft deleted should implement this interface.
 
@@ -167,7 +179,7 @@ interface SoftDeletable {
 </div>
 ## Orderable
 
-<GenerationInfo sourceFile="packages/core/src/common/types/common-types.ts" sourceLine="114" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/common/types/common-types.ts" sourceLine="130" packageName="@vendure/core" />
 
 Entities which can be ordered relative to their siblings in a list.
 
@@ -189,7 +201,7 @@ interface Orderable {
 </div>
 ## Taggable
 
-<GenerationInfo sourceFile="packages/core/src/common/types/common-types.ts" sourceLine="125" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/common/types/common-types.ts" sourceLine="141" packageName="@vendure/core" />
 
 Entities which can have Tags applied to them.
 

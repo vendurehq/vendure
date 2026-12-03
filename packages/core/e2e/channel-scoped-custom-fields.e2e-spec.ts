@@ -266,8 +266,9 @@ describe('Channel-scoped custom fields (#490)', () => {
                         nullable: true,
                     },
                 ],
-                // The junction table of a list relation on an assignment entity has a long name:
-                // product_variant_channels_channel_custom_fields_channel_gallery_asset (68 chars)
+                // ProductVariant's channel-scoped values are stored on its Listing, which has its own
+                // primary key, so the list relation's join table is keyed by the Listing's id
+                // (listing_custom_fields_channel_gallery_asset), not by the variant and the Store.
                 ProductVariant: [
                     { name: 'channelBarcode', type: 'string', scope: 'channel', nullable: true },
                     {

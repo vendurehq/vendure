@@ -6,6 +6,13 @@ import { Logger } from '../../config/logger/vendure-logger';
 
 import { StoreReadinessService } from './store-readiness.service';
 
+// The variant queries limit the variants to the Store with SQL subqueries, which the query builder
+// stand-in below does not build. The e2e tests cover that condition.
+vi.mock('../helpers/channel-assignment/store-catalog-membership', async importOriginal => ({
+    ...(await importOriginal<typeof import('../helpers/channel-assignment/store-catalog-membership')>()),
+    restrictToChannel: vi.fn(),
+}));
+
 const channel = {
     id: 1,
     code: 'default',

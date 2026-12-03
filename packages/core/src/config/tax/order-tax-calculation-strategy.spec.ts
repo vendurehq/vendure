@@ -1,7 +1,9 @@
-import { AdjustmentType } from '@vendure/common/lib/generated-types';
+import { AdjustmentType, TaxLine } from '@vendure/common/lib/generated-types';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { unpricedTaxLines } from '../../common/tax-utils';
+import { pricingRunTotals, rateTaxAmounts } from '../../common/order-pricing/group-rounded-tax';
+import { TaxRateLine } from '../../common/order-pricing/order-price-snapshot-types';
+import { hasTaxAmounts } from '../../common/tax-utils';
 import { Order } from '../../entity/order/order.entity';
 import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
 import { Surcharge } from '../../entity/surcharge/surcharge.entity';
@@ -11,16 +13,27 @@ import { ensureConfigLoaded } from '../config-helpers';
 
 import { DefaultOrderTaxCalculationStrategy } from './default-order-tax-calculation-strategy';
 import { OrderLevelTaxCalculationStrategy } from './order-level-tax-calculation-strategy';
-import { OrderTaxCalculationStrategy } from './order-tax-calculation-strategy';
+import { OrderTaxCalculationStrategy, OrderTaxRounding } from './order-tax-calculation-strategy';
 
 // The price fields of the parts are stored. The strategies read them from a pricing working copy,
-// whose prices are live.
-const totalsOf = (strategy: OrderTaxCalculationStrategy, order: Order) => {
+// whose prices are live. Vendure adds up the totals, rounded as the strategy's taxRounding says.
+// Sets rates on a part, as the pricing pipeline does. The amounts are set from the rates when the
+// totals or the summary are read, except on a part whose tax lines have absolute amounts.
+const rates = (taxLines: TaxRateLine[]): TaxLine[] => taxLines.map(t => ({ amount: 0, ...t }));
+const withRateAmounts = (order: Order, taxRounding: OrderTaxRounding = 'line') => {
     defineLivePrices(order);
-    return strategy.calculateOrderTotals(order);
+    for (const [part, taxLines] of rateTaxAmounts(order, taxRounding)) {
+        if (!hasTaxAmounts(part.taxLines)) {
+            part.taxLines = taxLines;
+        }
+    }
+};
+const totalsOf = (strategy: OrderTaxCalculationStrategy, order: Order) => {
+    withRateAmounts(order, strategy.taxRounding);
+    return pricingRunTotals(order, strategy.taxRounding);
 };
 const summaryOf = (strategy: OrderTaxCalculationStrategy, order: Order) => {
-    defineLivePrices(order);
+    withRateAmounts(order, strategy.taxRounding);
     return strategy.calculateTaxSummary(order);
 };
 
@@ -41,7 +54,7 @@ describe('OrderTaxCalculationStrategy', () => {
                     { listPrice: 1000, taxCategory: taxCategoryStandard, quantity: 1 },
                 ],
             });
-            order.lines.forEach(l => (l.taxLines = unpricedTaxLines([{ taxRate: 5, description: 'tax a' }])));
+            order.lines.forEach(l => (l.taxLines = rates([{ taxRate: 5, description: 'tax a' }])));
 
             const totals = totalsOf(strategy, order);
             const taxSummary = summaryOf(strategy, order);
@@ -69,7 +82,7 @@ describe('OrderTaxCalculationStrategy', () => {
                     }),
                 ],
             });
-            order.lines[0].taxLines = unpricedTaxLines([{ taxRate: 5, description: 'tax a' }]);
+            order.lines[0].taxLines = rates([{ taxRate: 5, description: 'tax a' }]);
 
             const totals = totalsOf(strategy, order);
             const taxSummary = summaryOf(strategy, order);
@@ -90,7 +103,7 @@ describe('OrderTaxCalculationStrategy', () => {
                 ctx,
                 lines: [{ listPrice: 300, taxCategory: taxCategoryStandard, quantity: 2 }],
             });
-            order.lines[0].taxLines = unpricedTaxLines([{ taxRate: 5, description: 'tax a' }]);
+            order.lines[0].taxLines = rates([{ taxRate: 5, description: 'tax a' }]);
             order.shippingLines = [
                 new ShippingLine({
                     listPrice: 500,
@@ -121,7 +134,7 @@ describe('OrderTaxCalculationStrategy', () => {
                 ctx,
                 lines: [{ listPrice: 100, taxCategory: taxCategoryStandard, quantity: 1 }],
             });
-            order.lines[0].taxLines = unpricedTaxLines([]);
+            order.lines[0].taxLines = rates([]);
 
             const totals = totalsOf(strategy, order);
             const taxSummary = summaryOf(strategy, order);
@@ -166,7 +179,7 @@ describe('OrderTaxCalculationStrategy', () => {
             });
             // taxRate 0 -> `proportionOfTotalRate` takes the `: 0` branch, avoiding
             // a division by the zero total rate.
-            order.lines[0].taxLines = unpricedTaxLines([{ taxRate: 0, description: 'zero-rate' }]);
+            order.lines[0].taxLines = rates([{ taxRate: 0, description: 'zero-rate' }]);
 
             const totals = totalsOf(strategy, order);
             const taxSummary = summaryOf(strategy, order);
@@ -183,7 +196,7 @@ describe('OrderTaxCalculationStrategy', () => {
                 ctx,
                 lines: [{ listPrice: 398975, taxCategory: taxCategoryStandard, quantity: 1 }],
             });
-            order.lines[0].taxLines = unpricedTaxLines([
+            order.lines[0].taxLines = rates([
                 { taxRate: 5, description: 'VAT', amount: 19950, taxBase: 398975 } as any,
             ]);
 
@@ -203,7 +216,7 @@ describe('OrderTaxCalculationStrategy', () => {
                 ctx,
                 lines: [{ listPrice: 1000, taxCategory: taxCategoryStandard, quantity: 1 }],
             });
-            order.lines[0].taxLines = unpricedTaxLines([
+            order.lines[0].taxLines = rates([
                 { taxRate: 10, description: 'state', amount: 101, taxBase: 1000 } as any,
                 { taxRate: 10, description: 'city', amount: 99, taxBase: 1000 } as any,
             ]);
@@ -229,8 +242,8 @@ describe('OrderTaxCalculationStrategy', () => {
                     { listPrice: 215, taxCategory: taxCategoryStandard, quantity: 1 },
                 ],
             });
-            order.lines[0].taxLines = unpricedTaxLines([{ taxRate: 21, description: 'VAT' }]);
-            order.lines[1].taxLines = unpricedTaxLines([{ taxRate: 21, description: 'VAT' }]);
+            order.lines[0].taxLines = rates([{ taxRate: 21, description: 'VAT' }]);
+            order.lines[1].taxLines = rates([{ taxRate: 21, description: 'VAT' }]);
 
             const defaultStrategy = new DefaultOrderTaxCalculationStrategy();
             const defaultTotals = totalsOf(defaultStrategy, order);
@@ -265,9 +278,9 @@ describe('OrderTaxCalculationStrategy', () => {
                     { listPrice: 500, taxCategory: taxCategoryStandard, quantity: 1 },
                 ],
             });
-            order.lines[0].taxLines = unpricedTaxLines([{ taxRate: 21, description: 'Standard VAT' }]);
-            order.lines[1].taxLines = unpricedTaxLines([{ taxRate: 21, description: 'Standard VAT' }]);
-            order.lines[2].taxLines = unpricedTaxLines([{ taxRate: 9, description: 'Reduced VAT' }]);
+            order.lines[0].taxLines = rates([{ taxRate: 21, description: 'Standard VAT' }]);
+            order.lines[1].taxLines = rates([{ taxRate: 21, description: 'Standard VAT' }]);
+            order.lines[2].taxLines = rates([{ taxRate: 9, description: 'Reduced VAT' }]);
 
             const totals = totalsOf(strategy, order);
             const taxSummary = summaryOf(strategy, order);
@@ -296,7 +309,7 @@ describe('OrderTaxCalculationStrategy', () => {
                 ctx,
                 lines: [{ listPrice: 300, taxCategory: taxCategoryStandard, quantity: 2 }],
             });
-            order.lines[0].taxLines = unpricedTaxLines([{ taxRate: 0, description: 'zero-rate' }]);
+            order.lines[0].taxLines = rates([{ taxRate: 0, description: 'zero-rate' }]);
 
             const totals = totalsOf(strategy, order);
             const taxSummary = summaryOf(strategy, order);
@@ -324,7 +337,7 @@ describe('OrderTaxCalculationStrategy', () => {
                     }),
                 ],
             });
-            order.lines[0].taxLines = unpricedTaxLines([{ taxRate: 5, description: 'tax a' }]);
+            order.lines[0].taxLines = rates([{ taxRate: 5, description: 'tax a' }]);
 
             const totals = totalsOf(strategy, order);
             const taxSummary = summaryOf(strategy, order);
@@ -349,7 +362,7 @@ describe('OrderTaxCalculationStrategy', () => {
                 ctx,
                 lines: [{ listPrice: 300, taxCategory: taxCategoryStandard, quantity: 2 }],
             });
-            order.lines[0].taxLines = unpricedTaxLines([{ taxRate: 5, description: 'tax a' }]);
+            order.lines[0].taxLines = rates([{ taxRate: 5, description: 'tax a' }]);
             order.shippingLines = [
                 new ShippingLine({
                     listPrice: 500,
@@ -380,7 +393,7 @@ describe('OrderTaxCalculationStrategy', () => {
                 ctx,
                 lines: [{ listPrice: 100, taxCategory: taxCategoryStandard, quantity: 1 }],
             });
-            order.lines[0].taxLines = unpricedTaxLines([{ taxRate: 21, description: 'VAT' }]);
+            order.lines[0].taxLines = rates([{ taxRate: 21, description: 'VAT' }]);
             order.shippingLines = [
                 new ShippingLine({
                     listPrice: 102,
@@ -420,8 +433,8 @@ describe('OrderTaxCalculationStrategy', () => {
                     { listPrice: 215, taxCategory: taxCategoryStandard, quantity: 1 },
                 ],
             });
-            order.lines[0].taxLines = unpricedTaxLines([{ taxRate: 21, description: 'VAT' }]);
-            order.lines[1].taxLines = unpricedTaxLines([{ taxRate: 21, description: 'VAT' }]);
+            order.lines[0].taxLines = rates([{ taxRate: 21, description: 'VAT' }]);
+            order.lines[1].taxLines = rates([{ taxRate: 21, description: 'VAT' }]);
             order.shippingLines = [
                 new ShippingLine({
                     listPrice: 500,
@@ -460,14 +473,16 @@ describe('OrderTaxCalculationStrategy', () => {
                     { listPrice: 260, taxCategory: taxCategoryStandard, quantity: 1 },
                 ],
             });
-            order.lines[0].taxLines = unpricedTaxLines([{ taxRate: 21, description: 'VAT' }]);
-            order.lines[1].taxLines = unpricedTaxLines([{ taxRate: 21, description: 'VAT' }]);
+            order.lines[0].taxLines = rates([{ taxRate: 21, description: 'VAT' }]);
+            order.lines[1].taxLines = rates([{ taxRate: 21, description: 'VAT' }]);
 
             const totals = totalsOf(strategy, order);
             const taxSummary = summaryOf(strategy, order);
 
-            expect(totals.subTotal).toBe(317);
-            expect(totals.subTotalWithTax).toBe(384);
+            // The lines keep their gross prices (123 + 260), and the net takes the group-rounded
+            // tax, 21% of the net 316.53 rounded once.
+            expect(totals.subTotal).toBe(316);
+            expect(totals.subTotalWithTax).toBe(383);
             expect(taxSummary).toEqual([{ description: 'VAT', taxRate: 21, taxBase: 317, taxTotal: 67 }]);
         });
 
@@ -477,7 +492,7 @@ describe('OrderTaxCalculationStrategy', () => {
                 ctx,
                 lines: [{ listPrice: 100, taxCategory: taxCategoryStandard, quantity: 1 }],
             });
-            order.lines[0].taxLines = unpricedTaxLines([]);
+            order.lines[0].taxLines = rates([]);
             order.shippingLines = [
                 new ShippingLine({
                     shippingMethodId: '1',
@@ -500,17 +515,18 @@ describe('OrderTaxCalculationStrategy', () => {
                     { listPrice: 102, taxCategory: taxCategoryStandard, quantity: 1 },
                 ],
             });
-            order.lines[0].taxLines = unpricedTaxLines([
+            order.lines[0].taxLines = rates([
                 { taxRate: 5, description: 'VAT', amount: 19950, taxBase: 398975 } as any,
             ]);
-            order.lines[1].taxLines = unpricedTaxLines([{ taxRate: 5, description: 'VAT' }]);
+            order.lines[1].taxLines = rates([{ taxRate: 5, description: 'VAT' }]);
 
             const totals = totalsOf(strategy, order);
             const taxSummary = summaryOf(strategy, order);
 
-            // 19950 from the amount, plus 5% of 102 = 5.1, rounded once for the group.
+            // The totals during a pricing run come from the rates: 5% of 399077, rounded once.
             expect(totals.subTotal).toBe(399077);
-            expect(totals.subTotalWithTax).toBe(399077 + 19955);
+            expect(totals.subTotalWithTax).toBe(399077 + 19954);
+            // The summary adds 19950 from the amount, plus 5% of 102 = 5.1, rounded once for the group.
             expect(taxSummary).toEqual([
                 { description: 'VAT', taxRate: 5, taxBase: 399077, taxTotal: 19955 },
             ]);
@@ -537,7 +553,7 @@ describe('OrderTaxCalculationStrategy', () => {
             expect(shippingLine.priceWithTax).toBe(600);
         });
 
-        it('uses the absolute tax amounts of shipping lines and surcharges', () => {
+        it('takes the shipping totals from the rates, not from tax amounts', () => {
             const ctx = createRequestContext({ pricesIncludeTax: false });
             const order = createOrder({
                 ctx,
@@ -563,15 +579,17 @@ describe('OrderTaxCalculationStrategy', () => {
 
             const totals = totalsOf(strategy, order);
 
-            // The subTotal is the lines only; the surcharge keeps its absolute tax amount
+            // The subTotal is the lines only. The surcharge keeps its absolute tax amount.
             expect(totals.subTotalWithTax).toBe(0);
             expect(order.surcharges[0].priceWithTax).toBe(1205);
-            expect(totals.shippingWithTax).toBe(599);
+            // Tax amounts come from calculateOrderTaxLines() at the end of a pricing run, so the
+            // totals during the run are taxed at the rate: 20% of 500.
+            expect(totals.shippingWithTax).toBe(600);
         });
 
         it('returns zeroed totals and an empty summary when order relations are undefined', () => {
             // Undefined `lines`, `surcharges` and `shippingLines` exercise the `?? []`
-            // fallbacks inside `groupOrder`.
+            // fallbacks inside `groupOrder` and `groupRoundedTax`.
             const order = new Order({});
 
             const totals = totalsOf(strategy, order);

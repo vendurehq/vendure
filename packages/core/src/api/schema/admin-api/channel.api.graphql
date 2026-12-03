@@ -25,6 +25,11 @@ type ChannelList implements PaginatedList {
 
 input ChannelListOptions
 
+extend type Channel {
+    "Which global Products and Collections the Channel's Store sells. Null if the Channel has no Store. Since 4.0.0"
+    globalCatalog: StoreGlobalCatalog
+}
+
 input CreateChannelInput {
     code: String!
     token: String!
@@ -58,6 +63,16 @@ input UpdateChannelInput {
     "The code of the country whose tax rate the Channel's tax-inclusive prices include. Set it to null to clear it. Since 4.0.0"
     taxCountryCode: String
     sellerId: ID
+    "Which global Products and Collections the Channel's Store sells. Since 4.0.0"
+    globalCatalog: StoreGlobalCatalog
+}
+
+"Which global Products and Collections, those without an owner, a Store sells. Since 4.0.0"
+enum StoreGlobalCatalog {
+    "Every global Product and Collection, also those without a row in the Store. A row with enabled false takes one off sale."
+    ALL
+    "Only those with a row in the Store, as Channels did in v3."
+    SELECTED
 }
 
 "Returned if attempting to set a Channel's defaultLanguageCode to a language which is not enabled in GlobalSettings"

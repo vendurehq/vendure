@@ -373,11 +373,17 @@ describe('OrderPricingRunner', () => {
             ['shipping method', o => (o.shippingLines[0].shippingMethodId = 2)],
             ['shipping option', o => (o.shippingLines[0].shippingOptionCode = 'express')],
             ['shipping price', o => (o.shippingLines[0].listPrice = 600)],
-            ['shipping tax rate', o => (o.shippingLines[0].taxLines = [{ ...o.shippingLines[0].taxLines[0], taxRate: 7 }])],
+            [
+                'shipping tax rate',
+                o => (o.shippingLines[0].taxLines = [{ ...o.shippingLines[0].taxLines[0], taxRate: 7 }]),
+            ],
             ['shipping custom fields', o => (o.shippingLines[0].customFields = { slot: 'pm' })],
             ['surcharge price', o => (o.surcharges[0].listPrice = 200)],
             ['surcharge description', o => (o.surcharges[0].description = 'other fee')],
-            ['surcharge tax rate', o => (o.surcharges[0].taxLines = [{ ...o.surcharges[0].taxLines[0], taxRate: 7 }])],
+            [
+                'surcharge tax rate',
+                o => (o.surcharges[0].taxLines = [{ ...o.surcharges[0].taxLines[0], taxRate: 7 }]),
+            ],
             ['coupon codes', o => (o.couponCodes = ['SUMMER'])],
             // Review of #6151, H1: a cancellation which loaded the Order without its Promotions
             // reused the run of one with them, and wrote no Promotions back

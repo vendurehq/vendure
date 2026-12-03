@@ -33,11 +33,13 @@ import { MockConfigService } from '../config.service.mock';
 import { Logger } from '../logger/vendure-logger';
 import { PromotionItemAction, PromotionOrderAction } from '../promotion/promotion-action';
 import { PromotionCondition } from '../promotion/promotion-condition';
-
+import { composeStrategy } from '../strategy-layer/compose-strategy';
+import { StrategyLayer } from '../strategy-layer/strategy-layer';
 import { DefaultOrderTaxCalculationStrategy } from '../tax/default-order-tax-calculation-strategy';
 import { DefaultTaxLineCalculationStrategy } from '../tax/default-tax-line-calculation-strategy';
 import { DefaultTaxZoneStrategy } from '../tax/default-tax-zone-strategy';
 import { OrderLevelTaxCalculationStrategy } from '../tax/order-level-tax-calculation-strategy';
+import { OrderTaxCalculationStrategy } from '../tax/order-tax-calculation-strategy';
 import { OrderTaxLinesResult } from '../tax/tax-line-calculation-strategy';
 
 import { DefaultOrderPricingStrategy } from './default-order-pricing-strategy';
@@ -90,7 +92,7 @@ describe('DefaultOrderPricingStrategy', () => {
     });
 
     function setTax(
-        orderTax = new DefaultOrderTaxCalculationStrategy(),
+        orderTax: OrderTaxCalculationStrategy = new DefaultOrderTaxCalculationStrategy(),
         lineTax: DefaultTaxLineCalculationStrategy = new DefaultTaxLineCalculationStrategy(),
     ) {
         config.taxOptions = {
@@ -240,6 +242,91 @@ describe('DefaultOrderPricingStrategy', () => {
     });
 
     // Review of #6139, finding 2
+    // OSS-1823: every tax line of the working copy has an amount at every step of a price calculation
+    describe('tax line amounts during a price calculation', () => {
+        /** Records the tax line amounts of every part when calculateOrderTaxLines is called. */
+        function recordingStrategy() {
+            const seen: Array<{ amounts: number[]; tax: number }> = [];
+            const strategy = strategyTax(o => {
+                for (const line of o.lines) {
+                    seen.push({
+                        amounts: line.taxLines.map(t => t.amount),
+                        tax: line.proratedLinePriceWithTax - line.proratedLinePrice,
+                    });
+                }
+                for (const shippingLine of o.shippingLines) {
+                    seen.push({
+                        amounts: shippingLine.taxLines.map(t => t.amount),
+                        tax: shippingLine.discountedPriceWithTax - shippingLine.discountedPrice,
+                    });
+                }
+                return {
+                    lines: o.lines.map(l => ({ orderLineId: l.id, taxLines: vat(1) })),
+                    shippingLines: o.shippingLines.map(sl => ({ shippingLineId: sl.id, taxLines: vat(1) })),
+                    surcharges: [],
+                };
+            });
+            return { strategy, seen };
+        }
+
+        it('gives calculateOrderTaxLines the tax of each discounted part from its rates', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            const { strategy, seen } = recordingStrategy();
+            setTax(undefined, strategy);
+            await runner.priceOrder(
+                ctx,
+                testOrder(ctx, [{ listPrice: 1000, quantity: 3 }]),
+                run([itemPromotion(10)]),
+            );
+            expect(seen).toEqual([
+                { amounts: [540], tax: 540 },
+                { amounts: [100], tax: 100 },
+            ]);
+        });
+
+        it('gives a promotion action the tax lines with amounts', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            const seen: number[][] = [];
+            const action = new PromotionItemAction({
+                code: 'record_tax',
+                description: [{ languageCode: LanguageCode.en, value: '' }],
+                args: {},
+                execute: (_ctx, line) => {
+                    seen.push(line.taxLines.map(t => t.amount));
+                    return 0;
+                },
+            });
+            const promotion = new Promotion({
+                id: 3,
+                name: 'record',
+                conditions: [{ code: always.code, args: [] }],
+                promotionConditions: [always],
+                actions: [{ code: action.code, args: [] }],
+                promotionActions: [action],
+            });
+            await runner.priceOrder(
+                ctx,
+                testOrder(ctx, [{ listPrice: 1000, quantity: 3 }]),
+                run([promotion]),
+            );
+            expect(seen.length).toBeGreaterThan(0);
+            expect(seen.every(amounts => amounts.length === 1 && amounts[0] === 600)).toBe(true);
+        });
+
+        it('rounds the amounts per rate group under OrderLevelTaxCalculationStrategy', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            const { strategy, seen } = recordingStrategy();
+            setTax(new OrderLevelTaxCalculationStrategy(), strategy);
+            await runner.priceOrder(
+                ctx,
+                testOrder(ctx, [{ listPrice: 333 }, { listPrice: 333 }, { listPrice: 333 }], false),
+                run([]),
+            );
+            // 66.6 each: rounded per line that is 201, rounded once for the group it is 200.
+            expect(seen.map(s => s.amounts[0])).toEqual([67, 67, 66]);
+        });
+    });
+
     describe('tax from calculateOrderTaxLines on a discounted line', () => {
         it('spreads the tax over the line price and the adjustment, keeping the net', async () => {
             const ctx = createRequestContext({ pricesIncludeTax: false });
@@ -1051,32 +1138,68 @@ describe('DefaultOrderPricingStrategy', () => {
             expect(snapshot.subTotalWithTax).toBe(1320);
         });
 
-        // OSS-1825 review: the deposit tax is rounded once for the order, not once per line
-        it('rounds the tax of charges with their own tax lines once per group under OrderLevelTaxCalculationStrategy', async () => {
-            const ctx = createRequestContext({ pricesIncludeTax: false });
-            setTax(new OrderLevelTaxCalculationStrategy());
-            const order = testOrder(ctx, [{ listPrice: 1000 }, { listPrice: 1000 }, { listPrice: 1000 }]);
-            for (const l of order.lines) {
-                // 7% of 0.25 is 0.0175: 0.02 per line, but 0.05 for the three together
-                l.charges = [
-                    {
-                        ...deposit,
-                        amount: 25,
-                        amountWithTax: 25,
-                        taxLines: [{ ...depositTax[0], amount: 0 }],
+        // OSS-1824: the rounding is read from the strategy's taxRounding, so it works through a layer
+        class PassThroughTaxLayer extends StrategyLayer.passThrough<OrderTaxCalculationStrategy>() {
+            static priority = 100;
+        }
+        for (const [name, orderLevelTax] of [
+            ['OrderLevelTaxCalculationStrategy', () => new OrderLevelTaxCalculationStrategy()],
+            [
+                'OrderLevelTaxCalculationStrategy in a layer',
+                () => composeStrategy(PassThroughTaxLayer, new OrderLevelTaxCalculationStrategy()),
+            ],
+        ] as const) {
+            // OSS-1825 review: the deposit tax is rounded once for the order, not once per line
+            it(`rounds the tax of charges with their own tax lines once per group under ${name}`, async () => {
+                const ctx = createRequestContext({ pricesIncludeTax: false });
+                setTax(orderLevelTax());
+                const order = testOrder(ctx, [{ listPrice: 1000 }, { listPrice: 1000 }, { listPrice: 1000 }]);
+                for (const l of order.lines) {
+                    // 7% of 0.25 is 0.0175: 0.02 per line, but 0.05 for the three together
+                    l.charges = [
+                        {
+                            ...deposit,
+                            amount: 25,
+                            amountWithTax: 25,
+                            taxLines: [{ ...depositTax[0], amount: 0 }],
+                        },
+                    ];
+                }
+                const { result, snapshot } = await runner.priceOrder(ctx, order, run([]));
+                const chargeTax = result.lines.map(l => l.charges[0].taxLines?.[0].amount);
+                expect(chargeTax.reduce((a, b) => (a ?? 0) + (b ?? 0), 0)).toBe(5);
+                expect([...chargeTax].sort()).toEqual([1, 2, 2]);
+                expect(result.lines.map(l => l.charges[0].amountWithTax - l.charges[0].amount)).toEqual(
+                    chargeTax,
+                );
+                expect(result.lines.map(l => l.taxLines.map(t => t.amount))).toEqual([[200], [200], [200]]);
+                expect(snapshot.subTotalWithTax).toBe(3600 + 75 + 5);
+            });
+
+            it(`shows promotions the totals rounded once per group under ${name}`, async () => {
+                const ctx = createRequestContext({ pricesIncludeTax: false });
+                setTax(orderLevelTax());
+                const seen: number[] = [];
+                const recording = new PromotionCondition({
+                    args: {},
+                    code: 'recording',
+                    description: [{ languageCode: LanguageCode.en, value: '' }],
+                    check: (c, o) => {
+                        seen.push(o.subTotalWithTax);
+                        return false;
                     },
-                ];
-            }
-            const { result, snapshot } = await runner.priceOrder(ctx, order, run([]));
-            const chargeTax = result.lines.map(l => l.charges[0].taxLines?.[0].amount);
-            expect(chargeTax.reduce((a, b) => (a ?? 0) + (b ?? 0), 0)).toBe(5);
-            expect([...chargeTax].sort()).toEqual([1, 2, 2]);
-            expect(result.lines.map(l => l.charges[0].amountWithTax - l.charges[0].amount)).toEqual(
-                chargeTax,
-            );
-            expect(result.lines.map(l => l.taxLines.map(t => t.amount))).toEqual([[200], [200], [200]]);
-            expect(snapshot.subTotalWithTax).toBe(3600 + 75 + 5);
-        });
+                });
+                // 20% of 10.01 is 2.002: 6.00 rounded per line, 6.01 rounded once for the three lines.
+                const lines = [{ listPrice: 1001 }, { listPrice: 1001 }, { listPrice: 1001 }];
+                await runner.priceOrder(
+                    ctx,
+                    testOrder(ctx, lines, false),
+                    run([orderPromotion(5, recording)]),
+                );
+                expect(seen.length).toBeGreaterThan(0);
+                expect(seen.every(value => value === 3003 + 601)).toBe(true);
+            });
+        }
 
         // OSS-1825 review: the totals that promotions test leave the charges out, under both strategies
         for (const [name, orderTax] of [

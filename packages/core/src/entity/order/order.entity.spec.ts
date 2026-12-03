@@ -1,8 +1,10 @@
-import { AdjustmentType } from '@vendure/common/lib/generated-types';
+import { AdjustmentType, TaxLine } from '@vendure/common/lib/generated-types';
 import { summate } from '@vendure/common/lib/shared-utils';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { unpricedTaxLines } from '../../common/tax-utils';
+import { rateTaxAmounts } from '../../common/order-pricing/group-rounded-tax';
+import { TaxRateLine } from '../../common/order-pricing/order-price-snapshot-types';
+import { hasTaxAmounts } from '../../common/tax-utils';
 import { ensureConfigLoaded } from '../../config/config-helpers';
 import { DefaultOrderTaxCalculationStrategy } from '../../config/tax/default-order-tax-calculation-strategy';
 import { defineLivePrices } from '../../service/helpers/order-pricing/order-pricing-working-copy';
@@ -14,8 +16,19 @@ import { Order } from './order.entity';
 
 // Order.taxSummary is stored by the pricing run. These tests check the grouping of the default
 // tax strategy, on parts with live prices as on the pricing working copy.
-const taxSummaryOf = (order: Order) => {
+// Sets rates on a part, as the pricing pipeline does. The amounts are set from the rates when the
+// totals or the summary are read, except on a part whose tax lines have absolute amounts.
+const rates = (taxLines: TaxRateLine[]): TaxLine[] => taxLines.map(t => ({ amount: 0, ...t }));
+const withRateAmounts = (order: Order) => {
     defineLivePrices(order);
+    for (const [part, taxLines] of rateTaxAmounts(order)) {
+        if (!hasTaxAmounts(part.taxLines)) {
+            part.taxLines = taxLines;
+        }
+    }
+};
+const taxSummaryOf = (order: Order) => {
+    withRateAmounts(order);
     return new DefaultOrderTaxCalculationStrategy().calculateTaxSummary(order);
 };
 
@@ -42,7 +55,7 @@ describe('Order entity methods', () => {
                     },
                 ],
             });
-            order.lines.forEach(i => (i.taxLines = unpricedTaxLines([{ taxRate: 5, description: 'tax a' }])));
+            order.lines.forEach(i => (i.taxLines = rates([{ taxRate: 5, description: 'tax a' }])));
 
             expect(taxSummaryOf(order)).toEqual([
                 {
@@ -72,8 +85,8 @@ describe('Order entity methods', () => {
                     },
                 ],
             });
-            order.lines[0].taxLines = unpricedTaxLines([{ taxRate: 5, description: 'tax a' }]);
-            order.lines[1].taxLines = unpricedTaxLines([{ taxRate: 7.5, description: 'tax b' }]);
+            order.lines[0].taxLines = rates([{ taxRate: 5, description: 'tax a' }]);
+            order.lines[1].taxLines = rates([{ taxRate: 7.5, description: 'tax b' }]);
 
             expect(taxSummaryOf(order)).toEqual([
                 {
@@ -109,11 +122,11 @@ describe('Order entity methods', () => {
                     },
                 ],
             });
-            order.lines[0].taxLines = unpricedTaxLines([
+            order.lines[0].taxLines = rates([
                 { taxRate: 5, description: 'tax a' },
                 { taxRate: 7.5, description: 'tax b' },
             ]);
-            order.lines[1].taxLines = unpricedTaxLines([
+            order.lines[1].taxLines = rates([
                 { taxRate: 5, description: 'tax a' },
                 { taxRate: 7.5, description: 'tax b' },
             ]);
@@ -152,7 +165,7 @@ describe('Order entity methods', () => {
                     },
                 ],
             });
-            order.lines[0].taxLines = unpricedTaxLines([
+            order.lines[0].taxLines = rates([
                 { taxRate: 5, description: 'tax a' },
                 { taxRate: 7.5, description: 'tax b' },
             ]);
@@ -164,7 +177,7 @@ describe('Order entity methods', () => {
                     type: AdjustmentType.DISTRIBUTED_ORDER_PROMOTION,
                 },
             ];
-            order.lines[1].taxLines = unpricedTaxLines([
+            order.lines[1].taxLines = rates([
                 { taxRate: 5, description: 'tax a' },
                 { taxRate: 7.5, description: 'tax b' },
             ]);
@@ -211,7 +224,7 @@ describe('Order entity methods', () => {
                     },
                 ],
             });
-            order.lines[0].taxLines = unpricedTaxLines([
+            order.lines[0].taxLines = rates([
                 { taxRate: 5, description: 'tax a' },
                 { taxRate: 7.5, description: 'tax b' },
             ]);
@@ -230,7 +243,7 @@ describe('Order entity methods', () => {
                 },
             ];
 
-            order.lines[1].taxLines = unpricedTaxLines([
+            order.lines[1].taxLines = rates([
                 { taxRate: 5, description: 'tax a' },
                 { taxRate: 7.5, description: 'tax b' },
             ]);
@@ -272,7 +285,7 @@ describe('Order entity methods', () => {
                     },
                 ],
             });
-            order.lines[0].taxLines = unpricedTaxLines([{ taxRate: 0, description: 'zero-rate' }]);
+            order.lines[0].taxLines = rates([{ taxRate: 0, description: 'zero-rate' }]);
 
             expect(taxSummaryOf(order)).toEqual([
                 {
@@ -302,8 +315,8 @@ describe('Order entity methods', () => {
                     },
                 ],
             });
-            order.lines[0].taxLines = unpricedTaxLines([{ taxRate: 5, description: 'tax a' }]);
-            order.lines[1].taxLines = unpricedTaxLines([{ taxRate: 5, description: 'tax a' }]);
+            order.lines[0].taxLines = rates([{ taxRate: 5, description: 'tax a' }]);
+            order.lines[1].taxLines = rates([{ taxRate: 5, description: 'tax a' }]);
             order.shippingLines = [
                 new ShippingLine({
                     listPrice: 500,
@@ -372,7 +385,7 @@ describe('Order entity methods', () => {
                     }),
                 ],
             });
-            order.lines.forEach(i => (i.taxLines = unpricedTaxLines([{ taxRate: 5, description: 'tax a' }])));
+            order.lines.forEach(i => (i.taxLines = rates([{ taxRate: 5, description: 'tax a' }])));
 
             expect(taxSummaryOf(order)).toEqual([
                 {

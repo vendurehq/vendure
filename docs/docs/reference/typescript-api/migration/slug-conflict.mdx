@@ -2,14 +2,16 @@
 title: "SlugConflict"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_slug_conflicts.ts" sourceLine="18" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_slug_conflicts.ts" sourceLine="19" packageName="@vendure/core" since="4.0.0" />
 
-One slug that more than one Product or Collection uses in the same channel and language.
+One slug that more than one Product or Collection uses in the same language, where v4 requires
+it to be unique: in one Channel, or among global entities.
 
 ```ts title="Signature"
 interface SlugConflict {
     entity: 'Product' | 'Collection';
-    channelCode: string;
+    isGlobal: boolean;
+    channelCodes: string[];
     languageCode: string;
     slug: string;
     entityIds: string[];
@@ -23,9 +25,14 @@ interface SlugConflict {
 <MemberInfo kind="property" type={`'<a href='/reference/typescript-api/entities/product#product'>Product</a>' | '<a href='/reference/typescript-api/entities/collection#collection'>Collection</a>'`}   />
 
 
-### channelCode
+### isGlobal
 
-<MemberInfo kind="property" type={`string`}   />
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### channelCodes
+
+<MemberInfo kind="property" type={`string[]`}   />
 
 
 ### languageCode

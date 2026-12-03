@@ -155,6 +155,16 @@ Tax amounts now come only from `TaxLineCalculationStrategy.calculateOrderTaxLine
 - **A placed order keeps the paid tax of its unchanged order lines** unless `recalculateTax` is set. Shipping lines and surcharges take the new answer on every price calculation; in v3.9 they were asked again only when their price changed. See [Placed orders keep what was paid](/core-concepts/taxes/#placed-orders-keep-what-was-paid) for the cases that take the new answer.
 - In a custom `OrderPricingStrategy`, use the new `reconcileGrossAmounts()` to spread a line's tax over its discounts and charges.
 
+### Order totals
+
+Vendure now adds up the order totals itself, from the prices of the Order's lines and shipping lines, during and after each price calculation.
+
+- **`OrderTaxCalculationStrategy.calculateOrderTotals()`** is removed, together with `OrderTotalsResult`. There is no replacement method. If the configured `taxOptions.orderTaxCalculationStrategy`, or any layer around it, still has a `calculateOrderTotals()` method, Vendure stops at startup with the error code `core.config.removed-calculate-order-totals`. To find affected code, search your project and plugins for `calculateOrderTotals(`. What to do instead:
+    - To change the tax, return the tax amounts from `TaxLineCalculationStrategy.calculateOrderTaxLines()`. See [Tax amounts from an external system](/core-concepts/taxes/#tax-amounts-from-an-external-system).
+    - To change the total in another way, add an `OrderPricingStrategy` layer that adds a surcharge of type `rounding` or `fee` for the difference.
+- **`OrderTaxCalculationStrategy.taxRounding`** is a new optional member, `'line'` (the default) or `'rate-group'`. It chooses how Vendure rounds the tax when the amounts come from the rates. `OrderLevelTaxCalculationStrategy` sets `'rate-group'`. It also works when the strategy is wrapped in a `StrategyLayer`.
+- **With `OrderLevelTaxCalculationStrategy`**, the tax of each rate group is rounded once, as before, and then spread over the lines of the group, so that each line holds its share. The tax of a single line can differ by one minor unit from its net price times the rate. In a Channel whose prices exclude tax, the stored order totals and the tax summary stay as in v3.9. During a price calculation, promotion conditions and shipping eligibility see totals whose tax comes from the rates, rounded once per rate group, because the tax amounts from `calculateOrderTaxLines()` only arrive at the end of the calculation. In a Channel whose prices include tax, a line, shipping line or surcharge keeps its gross price and its net price takes the difference, so the gross totals are the sum of the gross prices and a net total can differ by one minor unit for each rate group. For example, a shipping price of 3.45 including 20% tax has a net price of 2.87, where it was 2.88.
+
 ## Job workers and RequestContext
 
 - **Job workers now run in the currency of the request that enqueued the job.** `RequestContext.serialize()` writes the context's currency, and a worker's context keeps it. In v3 a worker ran in the Channel's default currency. A job enqueued before the upgrade still runs in the Channel's default currency.
@@ -218,11 +228,49 @@ export class ShoppingList extends VendureEntity implements StoreRecord {
 }
 ```
 
-While Channels still exist, each Store has the id of its Channel, and Product and Collection keep their `channels` relation, whose rows are keyed by Store. `findOneInStore()`, `findInStore()` and the `storeId` options read them too. Assign them with `ProductService.assignProductsToChannel()` and `CollectionService.assignCollectionsToChannel()`, which also update their variants, prices, assets and listing: `StoreAssignmentService` throws for them.
+While Channels still exist, each Store has the id of its Channel, and Product and Collection keep their `channels` relation, whose rows are keyed by Store. `findOneInStore()`, `findInStore()` and the `storeId` options read them too, including those a Store lists without a row (see [A Store's global catalog](#a-stores-global-catalog)). Assign them with `ProductService.assignProductsToChannel()` and `CollectionService.assignCollectionsToChannel()`, which also update their variants, prices, assets and listing: `StoreAssignmentService` throws for them.
 
 - **`StoreAssignmentEvent` replaces `ChangeChannelEvent`** for entities assigned to Stores. It has the entity, its type, the ids of the Stores whose assignment changed, and `assigned` or `removed`. `ChannelService` publishes both events for a Product or Collection until `ChangeChannelEvent` is removed. Assign Products and Collections through `ProductService` and `CollectionService`, which also publish the `ProductStoreEvent` or `CollectionStoreEvent` that the search index listens for.
 - **`ChannelAware`, `findOneInChannel()`, `findInChannel()`, `findByIdsInChannel()`, `ChannelService.assignToCurrentChannel()` and `ChangeChannelEvent` still work**, and are deprecated. They are removed with Channel.
 - **A relation custom field to a `StoreAware` entity or a Store record** accepts and returns only entities in the active Store. A global Admin API context sees those of every Store.
+
+## A Store's global catalog
+
+A Store's `globalCatalog` setting decides which global Products and Collections it sells. A global one has no owner.
+
+- **`SELECTED`:** the Store sells those assigned to it, which have a `ProductStore` or `CollectionStore` row there, as Channels did in v3. A Store of an upgraded database starts with `SELECTED`, and so does each new Store.
+- **`ALL`:** the Store sells every global Product and Collection, also without a row. The first Store of a new install has `ALL`.
+- **Off sale:** in either case, a row with `enabled: false` takes a Product off sale in the Store, or hides a Collection there. The Admin API still lists it, and the Shop API and search leave it out. A Product shows `enabledInChannel: false`.
+- **Setting it:** the `globalCatalog` field of `UpdateChannelInput` sets it on the Channel's Store, for example `updateChannel(input: { id: "2", globalCatalog: ALL })`, and the Admin API `Channel.globalCatalog` field shows it. Changing it publishes no `ProductStoreEvent` or `CollectionStoreEvent`, and doesn't update the search index. After changing it, run a search reindex with the `reindex` mutation.
+- **A Store's own Products and Collections** are in it, with or without a row.
+- **Variants follow their Product.** An `ALL` Store also lists the variants of a global Product, without a `Listing` row. A `SELECTED` Store lists a global variant only with a `Listing` row. Each Store lists the variants of the Products it owns. Wherever a variant is listed, it is only on sale once it has a price in the Channel. See [ProductVariant Listings](#productvariant-listings).
+
+- **"Listed" in `ProductStoreEvent` and `CollectionStoreEvent`** means "in the Store and not off sale".
+- **Code which joins `product_store` or `collection_store` itself**, such as raw SQL or a query builder in a plugin, misses the Products and Collections that an `ALL` Store has without a row. Use `ChannelAssignmentService.storeCatalogCondition()` or `getIdsListedInStore()` instead. `TransactionalConnection.findOneInChannel()`, `findInChannel()` and `findByIdsInChannel()`, and lists built by the `ListQueryBuilder` with a `channelId`, already apply it.
+- **The `enabledInChannelFilter()` filter** reads the row, so it leaves out a Product that is listed without one. The Shop API `products` query no longer uses it.
+
+## Slugs and SKUs
+
+A Product or Collection slug is unique per language in each Store, including the global products and collections the Store lists. Global products are also unique among themselves, as are global collections. A taken slug gets a suffix. One case is an error instead: creating or renaming a global product or collection with a slug which a Store already uses for its own, in a Store that lists both. The error names the Store. A lookup by slug in a global context returns the global entity before a Store's. `findSlugConflicts()` lists the duplicates which existing data holds, both within a Channel and between global entities in different Channels. Duplicates keep their slug until it is changed. Setting a Store's `globalCatalog` to `ALL` does not check slugs, so run `findSlugConflicts()` after it.
+
+Because two global entities cannot share a slug, copying a global product and giving the copy the same slug in another Channel only works if the copy is owned by that Channel's Store.
+
+A ProductVariant SKU is now unique per owner: among global products, and among the products of each Store and each Seller. Creating a variant with a taken SKU, or changing a SKU to a taken one, is an error. The comparison follows the collation of the `sku` column, so it ignores case on MySQL and MariaDB with their default collations, and not on Postgres and SQLite. Duplicates which exist already are not touched, and can be saved with their SKU unchanged. The product duplicator numbers a copied SKU which is taken (`ABC-copy-2`). The `FastImporterService`, which the built-in product import uses, does not check SKUs, just as it does not validate slugs, so an import can create duplicates. `ProductVariant.sku` has a new index, which your next migration adds.
+
+## ProductVariant Listings
+
+A ProductVariant is no longer assigned to Channels through a join table. A `Listing` row offers it in a Store, with a `status` of `PENDING`, `APPROVED` or `PAUSED`. A Listing with no Seller (`sellerId` is `null`) is the shop's own offer. The `listing` table replaces the v3 `product_variant_channels_channel` table (see [ProductVariant Listings](/developer-guide/migrating-from-v3/database-migration#productvariant-listings)).
+
+- **`ProductVariant.channels` is no longer a relation**, and `ProductVariant` no longer implements `ChannelAware`. Remove `channels` from the `relations` of a variant query, and from `EntityHydrator` calls. The Admin API `ProductVariant.channels` field still lists the Channels of the Stores of which the variant is a member, with or without a Listing, also where it is paused. To restrict a query builder to the variants of a Channel, use `ChannelAssignmentService.restrictToChannel()` instead of joining `channels`. To read the Channels of several variants, use `ChannelAssignmentService.getChannelsOfMembers()`.
+- **`ProductVariantChannel` is replaced by `Listing`**, and the variant's channel-scoped custom field values move to `Listing.customFields`.
+- **`enabledInChannel` reads the Listing.** The Admin API `ProductVariant.enabledInChannel` field is `true` when the variant is listed in the Store: its Listing there is `APPROVED`, or it is listed without a row. Setting `enabledInChannel: false` writes `PAUSED`, and `true` writes `APPROVED`. The `enabledInChannel` list filter of variants uses the same rule.
+- **Removing a variant from an `ALL` Store pauses it.** The Store lists it without a row, so `removeProductVariantsFromChannel` writes a `PAUSED` Listing there instead of deleting one, and keeps its price there. Assigning it again sets the Listing to `APPROVED`. In a `SELECTED` Store, removing it deletes the Listing, as before.
+- **A variant needs a price in the Channel to be sold.** The Shop API, the order item checks and search leave out a listed variant without a `ProductVariantPrice` row in the Channel.
+- **`ProductVariantChannelEvent` is replaced by `ListingEvent`.** It carries the `productVariant`, the `store`, the `seller` (`null` for the shop's own Listing) and `status` (a `ListingStatusChange`, `{ before, after }`), the Listing status before and after the change. It is published when a variant is assigned to a Store or removed from one, and when `enabledInChannel` changes. Creating a variant publishes it with `variantCreated: true`, only for the Stores in which the variant gets a Listing row: the active Store, the default Store, and the other Stores and the owner Store of its Product. The `ALL` Stores which list a new global variant without a row get none; the `ProductVariantEvent` of type `created` covers them. `after` is `null` when the Listing is deleted, and `before` is `null` when it is created. A variant that is listed without a row has the status `APPROVED`. As with `ProductStoreEvent`, `event.store.id` is the id that `event.channelId` was while Channels exist.
+- **`ChangeChannelEvent`, `findOneInChannel()`, `findInChannel()`, `assignToChannels()` and `removeFromChannels()`** take a `StoreListed` entity: a `ChannelAware` entity or a `ProductVariant`, which is not `ChannelAware` any more.
+- **The TypeORM subscriber data** of a variant create or update carries the `storeId` of the change, as well as the `channelId`.
+
+Search your code for `ProductVariantChannel`, `ProductVariantChannelEvent` and `variant.channels`. `npx vendure codemod channels` flags each use of `ProductVariantChannelEvent` with a comment.
 
 ## Changed defaults
 

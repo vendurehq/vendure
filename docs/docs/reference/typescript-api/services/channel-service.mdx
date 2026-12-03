@@ -36,7 +36,7 @@ specified in the RequestContext. This method will not save the entity to the dat
 assigns the `channels` property of the entity.
 ### assignToChannels
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: Type<T>, entityId: <a href='/reference/typescript-api/common/id#id'>ID</a>, channelIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], assignmentData?: Record<string, unknown>) => Promise<T>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: Type<T>, entityId: <a href='/reference/typescript-api/common/id#id'>ID</a>, channelIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], assignmentData?: Record<string, unknown>) => Promise<T>`}  since="4.0.0 - also takes a ProductVariant, which is assigned to a Store with a {@link Listing}."  />
 
 Assigns the entity to the given Channels and saves all changes to the database.
 

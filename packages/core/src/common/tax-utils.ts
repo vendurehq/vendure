@@ -130,13 +130,19 @@ export function convertTaxBasis(
 
 /**
  * @description
- * The rates of a part of an Order that is being priced, as its tax lines. Their amounts are set
- * when the price calculation ends, from the price snapshot.
+ * A tax line for a list price, with the tax of the whole price at the rate. The tax of a part's
+ * value after discounts is set when the Order is priced.
  *
  * @internal
  */
-// TODO(OSS-1823): set the rate-derived amounts after each pricing step instead, so that every
-// tax line of the working copy has an amount (planned after OSS-1824 merges).
-export function unpricedTaxLines(rates: readonly TaxRateLine[]): TaxLine[] {
-    return rates as TaxLine[];
+export function listPriceTaxLine(
+    description: string,
+    taxRate: number,
+    listPrice: number,
+    listPriceIncludesTax: boolean,
+): TaxLine {
+    const amount = listPriceIncludesTax
+        ? listPrice - roundMoney(netPriceOf(listPrice, taxRate))
+        : roundMoney(grossPriceOf(listPrice, taxRate)) - listPrice;
+    return { description, taxRate, amount };
 }

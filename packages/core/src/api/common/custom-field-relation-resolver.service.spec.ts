@@ -36,6 +36,7 @@ function createQueryBuilderStub(result: { raw?: any[]; many?: any[] }) {
 
 describe('CustomFieldRelationResolverService', () => {
     let getRepository: ReturnType<typeof vi.fn>;
+    let channelAssignmentService: { restrictToChannel: ReturnType<typeof vi.fn> };
     let connection: any;
     let service: CustomFieldRelationResolverService;
     let fieldDef: any;
@@ -80,6 +81,7 @@ describe('CustomFieldRelationResolverService', () => {
             },
         }));
 
+        channelAssignmentService = { restrictToChannel: vi.fn() };
         // A fresh object per test, because the target scope is cached per DataSource.
         connection = { getRepository, rawConnection: { getMetadata: () => targetMetadata } };
 
@@ -89,8 +91,9 @@ describe('CustomFieldRelationResolverService', () => {
             { applyChannelPriceAndTax: async (v: any) => v } as any,
             { translate: (v: any) => v } as any,
             { applyToQuery: vi.fn() } as any,
-            // Only used for channel-scoped fields, which these tests don't define
-            {} as any,
+            // Only used for channel-scoped fields, which these tests don't define, and to limit a
+            // ChannelAware target to the active Channel
+            channelAssignmentService as any,
         );
 
         fieldDef = { name: 'related', entity: {}, list: false };
@@ -205,11 +208,11 @@ describe('CustomFieldRelationResolverService', () => {
         await service.resolveRelation({ ctx, entityId: '1', entityName: 'Product', fieldDef });
 
         expect(relationQueryBuilders).toHaveLength(1);
-        expect(relationQueryBuilders[0].innerJoin).toHaveBeenCalledWith(
-            'stub.channels',
-            'relation_channel',
-            'relation_channel.id = :relationChannelId',
-            { relationChannelId: ctx.channelId },
+        expect(channelAssignmentService.restrictToChannel).toHaveBeenCalledWith(
+            relationQueryBuilders[0],
+            fieldDef.entity,
+            'stub',
+            ctx.channelId,
         );
     });
 });
