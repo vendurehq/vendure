@@ -325,6 +325,9 @@ export class ProductVariantService {
                 // active Channel, so the ListQueryBuilder does not need to join it as well
                 channelId: isShop ? undefined : ctx.storeId,
                 ctx,
+                // After any sort of the options: without one, the database may return the variants
+                // in any order, which depends on the query plan of the Store conditions
+                orderBy: options?.sort?.id ? undefined : { id: 'ASC' },
             })
             .leftJoin('productvariant.collections', 'collection')
             .leftJoin('productvariant.product', 'product')

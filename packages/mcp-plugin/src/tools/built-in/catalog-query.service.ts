@@ -49,7 +49,8 @@ export class McpCatalogQueryService {
             .leftJoinAndSelect('variant.taxCategory', 'taxCategory')
             .where('variant.deletedAt IS NULL')
             .andWhere('product.deletedAt IS NULL')
-            .andWhere('variant.productId IN (:...productIds)', { productIds });
+            .andWhere('variant.productId IN (:...productIds)', { productIds })
+            .orderBy('variant.id', 'ASC');
         if (options.includeDisabled) {
             this.channelAssignmentService.restrictToChannel(query, ProductVariant, 'variant', ctx.channelId);
         } else {
