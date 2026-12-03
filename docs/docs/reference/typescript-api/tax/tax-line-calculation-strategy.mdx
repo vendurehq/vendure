@@ -4,7 +4,7 @@ generated: true
 ---
 ## TaxLineCalculationStrategy
 
-<GenerationInfo sourceFile="packages/core/src/config/tax/tax-line-calculation-strategy.ts" sourceLine="88" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/tax/tax-line-calculation-strategy.ts" sourceLine="91" packageName="@vendure/core" />
 
 This strategy defines how the TaxLines of an Order are calculated. By default, the
 [DefaultTaxLineCalculationStrategy](/reference/typescript-api/tax/default-tax-line-calculation-strategy#defaulttaxlinecalculationstrategy) is used, which applies a single TaxLine based on the
@@ -80,7 +80,7 @@ your VendureConfig.
 
 ```ts title="Signature"
 interface TaxLineCalculationStrategy extends InjectableStrategy {
-    calculate(args: CalculateTaxLinesArgs): TaxLine[] | Promise<TaxLine[]>;
+    calculate(args: CalculateTaxLinesArgs): TaxRateLine[] | Promise<TaxRateLine[]>;
     calculateOrderTaxLines?(ctx: RequestContext, order: Order): Promise<OrderTaxLinesResult>;
 }
 ```
@@ -92,12 +92,12 @@ interface TaxLineCalculationStrategy extends InjectableStrategy {
 
 ### calculate
 
-<MemberInfo kind="method" type={`(args: <a href='/reference/typescript-api/tax/tax-line-calculation-strategy#calculatetaxlinesargs'>CalculateTaxLinesArgs</a>) => TaxLine[] | Promise<TaxLine[]>`}   />
+<MemberInfo kind="method" type={`(args: <a href='/reference/typescript-api/tax/tax-line-calculation-strategy#calculatetaxlinesargs'>CalculateTaxLinesArgs</a>) => <a href='/reference/typescript-api/tax/tax-rate-line#taxrateline'>TaxRateLine</a>[] | Promise<<a href='/reference/typescript-api/tax/tax-rate-line#taxrateline'>TaxRateLine</a>[]>`}   />
 
-Returns the TaxLines of an OrderLine with their rates. Vendure calls it whenever the Order is
+Returns the tax rates of an OrderLine, without amounts. Vendure calls it whenever the Order is
 priced (adding or removing items, applying promotions, setting the ShippingMethod etc.), so
-care should be taken that it does not adversely impact overall performance. An `amount` on
-the returned TaxLines is ignored: tax amounts come from `calculateOrderTaxLines()`.
+care should be taken that it does not adversely impact overall performance. Tax amounts come
+from `calculateOrderTaxLines()`: an `amount` on a returned line is ignored.
 ### calculateOrderTaxLines
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => Promise<OrderTaxLinesResult>`}  since="4.0.0"  />
@@ -116,7 +116,7 @@ per Order and its contents, so that it asks only when the Order changed.
 </div>
 ## ChargeTaxLines
 
-<GenerationInfo sourceFile="packages/core/src/common/order-pricing/order-price-snapshot-types.ts" sourceLine="52" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/common/order-pricing/order-price-snapshot-types.ts" sourceLine="66" packageName="@vendure/core" since="4.0.0" />
 
 The tax lines of a charge that is taxed on its own rather than like its line, matched to the
 charge by `adjustmentSource`.
@@ -145,7 +145,7 @@ interface ChargeTaxLines {
 </div>
 ## CalculateTaxLinesArgs
 
-<GenerationInfo sourceFile="packages/core/src/config/tax/tax-line-calculation-strategy.ts" sourceLine="147" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/tax/tax-line-calculation-strategy.ts" sourceLine="150" packageName="@vendure/core" />
 
 
 
