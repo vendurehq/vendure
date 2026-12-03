@@ -274,8 +274,9 @@ describe('StoreAware and StoreRecord entities', () => {
             const inSecond = await lqb
                 .build(Product, {}, { ctx: secondCtx, storeId: secondStoreId })
                 .getCount();
-            expect(byStore).toBeGreaterThan(0);
-            expect(byStore).toBe(byChannel);
+            // The fixture has one Product, in the default Channel
+            expect(byStore).toBe(1);
+            expect(byChannel).toBe(1);
             expect(inSecond).toBe(0);
         });
 
@@ -352,6 +353,14 @@ describe('StoreAware and StoreRecord entities', () => {
             );
             await flushEvents();
             expect(result).toBeUndefined();
+            expect(events).toHaveLength(0);
+        });
+
+        it('removeFromStores() throws an EntityNotFoundError for an unknown entity', async () => {
+            await expect(
+                storeAssignmentService.removeFromStores(defaultCtx, TestBrand, 9999, [defaultStoreId]),
+            ).rejects.toThrow(EntityNotFoundError);
+            await flushEvents();
             expect(events).toHaveLength(0);
         });
 
@@ -515,6 +524,12 @@ describe('StoreAware and StoreRecord entities', () => {
                 duplicateBrand(secondOnlyBrand.id),
             );
             expect(duplicateEntity.newEntityId).toBeDefined();
+            const copyId = String(duplicateEntity.newEntityId).replace('T_', '');
+            const copy = await connection.findOneInStore(secondCtx, TestBrand, copyId, secondStoreId);
+            expect(copy?.name).toBe('second only (copy)');
+            expect(
+                await connection.findOneInStore(defaultCtx, TestBrand, copyId, defaultStoreId),
+            ).toBeUndefined();
         });
 
         it('getFeaturedAsset() reads the entity in the active Store only', async () => {
@@ -542,10 +557,13 @@ describe('StoreAware and StoreRecord entities', () => {
                     }
                 `),
             );
-            expect(testBrandsInStore.map((b: { name: string }) => b.name)).toEqual(
-                expect.arrayContaining(['second only', 'shared', 'second only (copy)']),
-            );
-            expect(testBrandsInStore.map((b: { name: string }) => b.name)).not.toContain('a default only');
+            expect(testBrandsInStore.map((b: { name: string }) => b.name).sort()).toEqual([
+                // Saved in the second Store by the assignToStore() test
+                'new',
+                'second only',
+                'second only (copy)',
+                'shared',
+            ]);
         });
     });
 

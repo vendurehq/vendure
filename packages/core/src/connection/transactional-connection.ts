@@ -770,9 +770,9 @@ export class TransactionalConnection {
     }
 
     /**
-     * Sets the find options of the `*InChannel()` and `*OwnedBy()` queries. Relations of the 'collection' tree are
-     * joined separately, so that they are not joined twice, and the other relations are loaded with
-     * separate queries (`relationLoadStrategy: 'query'`) for performance.
+     * Sets the find options of the `*InStore()`, `*InChannel()` and `*OwnedBy()` queries. Relations
+     * of the 'collection' tree are joined separately, so that they are not joined twice, and the other
+     * relations are loaded with separate queries (`relationLoadStrategy: 'query'`) for performance.
      */
     private setScopedQueryFindOptions<T extends ObjectLiteral>(
         qb: SelectQueryBuilder<T>,

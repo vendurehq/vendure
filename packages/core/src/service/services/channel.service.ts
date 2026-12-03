@@ -204,7 +204,7 @@ export class ChannelService {
      * @description
      * Assigns the entity to the given Channels and saves all changes to the database.
      *
-     * For an entity which is assigned to Stores, use `StoreAssignmentService.assignToStores()`.
+     * For a StoreAware entity, use `StoreAssignmentService.assignToStores()`.
      *
      * If the entity has a channel assignment entity with per-channel data (see
      * {@link ChannelAssignment}), each new assignment starts with a copy of the entity's data from an

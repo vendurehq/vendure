@@ -95,8 +95,8 @@ export class StoreAssignmentService {
     /**
      * @description
      * Removes the entity from the given Stores and saves the change. Stores the entity is not
-     * assigned to are ignored. Returns `undefined` if the entity does not exist, or if it was in
-     * none of the Stores.
+     * assigned to are ignored. Throws an {@link EntityNotFoundError} if the entity does not exist,
+     * and returns `undefined` if it was in none of the Stores, so nothing was removed.
      */
     async removeFromStores<T extends VendureEntity>(
         ctx: RequestContext,
@@ -105,13 +105,9 @@ export class StoreAssignmentService {
         storeIds: ID[],
     ): Promise<T | undefined> {
         this.assertAssignable(entityType);
-        const entity = await this.connection.getRepository(ctx, entityType).findOne({
-            where: { id: entityId } as any,
+        const entity = await this.connection.getEntityOrThrow(ctx, entityType, entityId, {
             loadEagerRelations: false,
         });
-        if (!entity) {
-            return;
-        }
         const assignedIds = await this.getAssignedStoreIds(ctx, entityType, entityId);
         const removedIds = assignedIds.filter(assigned => storeIds.some(id => idsAreEqual(assigned, id)));
         if (!removedIds.length) {

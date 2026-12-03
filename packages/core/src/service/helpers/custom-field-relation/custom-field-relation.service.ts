@@ -151,7 +151,7 @@ export class CustomFieldRelationService {
         field: RelationCustomFieldConfig,
         idOrIds: unknown,
         // TODO(v4-channels P1-4): channel-scoped relation custom fields become Store-scoped; default to ctx.storeId.
-        channelId: ID = ctx.channelId,
+        channelId?: ID,
     ): Promise<VendureEntity | VendureEntity[] | null | undefined> {
         if (idOrIds === null) {
             return null;
@@ -194,9 +194,10 @@ export class CustomFieldRelationService {
     }
 
     /**
-     * Loads the target entities with the given ids, limited to the given Channel (by default the
-     * active one) if the target is ChannelAware, or to the Store a read in the context sees (see
-     * `getReadStoreId()`) if it is StoreAware or a Store record. It throws an
+     * Loads the target entities with the given ids. A ChannelAware target is limited to the given
+     * Channel, by default the active one. A StoreAware target or a Store record is limited to the
+     * Store of the given Channel, or without one to the Store a read in the context sees (see
+     * `getReadStoreId()`). It throws an
      * {@link EntityNotFoundError} for the first id which matches none. One query either way, so
      * checking the ids costs nothing extra where the entities are needed anyway.
      */
@@ -205,7 +206,7 @@ export class CustomFieldRelationService {
         field: RelationCustomFieldConfig,
         ids: ID[],
         idsOnly: boolean,
-        channelId: ID = ctx.channelId,
+        channelId?: ID,
     ): Promise<VendureEntity[]> {
         if (ids.length === 0) {
             return [];
@@ -221,10 +222,11 @@ export class CustomFieldRelationService {
         if (scope.channelAware) {
             // TODO(v4-channels P5-1): a pool-scoped target such as Customer is limited by its channels, not yet by ctx.pool.
             qb.innerJoin('target.channels', 'target_channel', 'target_channel.id = :channelId', {
-                channelId,
+                channelId: channelId ?? ctx.channelId,
             });
         } else if (scope.storeScope) {
-            const storeId = getReadStoreId(ctx);
+            // Each Channel has a Store with the same id, so the Channel's id is its Store's id
+            const storeId = channelId ?? getReadStoreId(ctx);
             if (storeId != null) {
                 restrictToStore(qb, scope.storeScope, 'target', storeId);
             }

@@ -77,7 +77,7 @@ export class EntityDuplicatorService {
 
         return await this.connection.withTransaction(ctx, async innerCtx => {
             try {
-                await this.assertSourceEntityIsInChannel(innerCtx, input.entityName, input.entityId);
+                await this.assertSourceEntityIsInScope(innerCtx, input.entityName, input.entityId);
                 const newEntity = await duplicator.duplicate({
                     ctx: innerCtx,
                     entityName: input.entityName,
@@ -102,7 +102,7 @@ export class EntityDuplicatorService {
      * an entity out of a Channel they have no access to. The built-in duplicators also scope their
      * own lookups, but a custom duplicator cannot be relied on to do so.
      */
-    private async assertSourceEntityIsInChannel(ctx: RequestContext, entityName: string, id: ID) {
+    private async assertSourceEntityIsInScope(ctx: RequestContext, entityName: string, id: ID) {
         const metadata = this.connection.rawConnection.entityMetadatas.find(m => m.name === entityName);
         if (!metadata) {
             return;
