@@ -7541,11 +7541,11 @@ export type TaxCategorySortParameter = {
 export type TaxLine = {
   __typename?: 'TaxLine';
   /**
-   * The tax of the whole item (OrderLine, ShippingLine or Surcharge) for this TaxLine. The amounts
-   * of an item's tax lines add up to its price with tax minus its price without tax. `taxRate` is
-   * the nominal rate, for display. Null only on a tax line that was never priced.
+   * The tax of the whole item (OrderLine, ShippingLine, Surcharge or Charge) for this TaxLine. The
+   * amounts of an item's tax lines add up to its price with tax minus its price without tax.
+   * `taxRate` is the nominal rate, for display.
    */
-  amount?: Maybe<Scalars['Money']['output']>;
+  amount: Scalars['Money']['output'];
   /** The tax code of an ERP or tax engine, if it sets one. The tax summary groups by it. */
   code?: Maybe<Scalars['String']['output']>;
   description: Scalars['String']['output'];

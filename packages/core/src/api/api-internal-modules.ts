@@ -93,7 +93,6 @@ import { ShippingLineEntityResolver } from './resolvers/entity/shipping-line-ent
 import { ShippingMethodEntityResolver } from './resolvers/entity/shipping-method-entity.resolver';
 import { StockLevelAdminEntityResolver } from './resolvers/entity/stock-level-entity.resolver';
 import { SurchargeEntityResolver } from './resolvers/entity/surcharge-entity.resolver';
-import { TaxLineEntityResolver } from './resolvers/entity/tax-line-entity.resolver';
 import { TaxRateEntityResolver } from './resolvers/entity/tax-rate-entity.resolver';
 import { UserAdminEntityResolver, UserEntityResolver } from './resolvers/entity/user-entity.resolver';
 import { ZoneEntityResolver } from './resolvers/entity/zone-entity.resolver';
@@ -175,7 +174,6 @@ export const entityResolvers = [
     RefundLineEntityResolver,
     ShippingLineEntityResolver,
     SurchargeEntityResolver,
-    TaxLineEntityResolver,
     UserEntityResolver,
     TaxRateEntityResolver,
     ShippingMethodEntityResolver,

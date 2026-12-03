@@ -1,6 +1,8 @@
-import { Adjustment, HistoryEntryType, TaxLine } from '@vendure/common/lib/generated-types';
+import { Adjustment, HistoryEntryType } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import { EntityMetadata, QueryRunner, Table } from 'typeorm';
+
+import { StoredTaxLine } from '../common/tax-utils';
 
 import {
     backfillV3Order,
@@ -756,7 +758,7 @@ class ChunkRunner {
                 quantity: Number(l.quantity),
                 orderPlacedQuantity: Number(l.orderPlacedQuantity ?? 0),
                 adjustments: json<Adjustment[]>(l.adjustments),
-                taxLines: json<TaxLine[]>(l.taxLines),
+                taxLines: json<StoredTaxLine[]>(l.taxLines),
                 quotedLinePrice: num(l.quotedLinePrice),
                 quotedQuantity: num(l.quotedQuantity),
                 cancellations: [],
@@ -773,7 +775,7 @@ class ChunkRunner {
                 listPrice: Number(sl.listPrice),
                 listPriceIncludesTax: !!sl.listPriceIncludesTax,
                 adjustments: json<Adjustment[]>(sl.adjustments),
-                taxLines: json<TaxLine[]>(sl.taxLines),
+                taxLines: json<StoredTaxLine[]>(sl.taxLines),
             });
         }
         for (const sc of surcharges.filter(row => !V3_BACKFILL_SURCHARGE_SKUS.includes(row.sku))) {
@@ -783,7 +785,7 @@ class ChunkRunner {
                 sku: sc.sku,
                 listPrice: Number(sc.listPrice),
                 listPriceIncludesTax: !!sc.listPriceIncludesTax,
-                taxLines: json<TaxLine[]>(sc.taxLines),
+                taxLines: json<StoredTaxLine[]>(sc.taxLines),
             });
         }
         // Ordered as `OrderLine.getRefundPriceParts()` orders them, so the split matches.

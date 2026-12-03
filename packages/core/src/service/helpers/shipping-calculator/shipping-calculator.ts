@@ -8,7 +8,7 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { notNullOrUndefined } from '@vendure/common/lib/shared-utils';
 
 import { RequestContext } from '../../../api/common/request-context';
-import { grossPriceOf, netPriceOf } from '../../../common/tax-utils';
+import { grossPriceOf, netPriceOf, unpricedTaxLines } from '../../../common/tax-utils';
 import { idsAreEqual } from '../../../common/utils';
 import { ShippingCalculationResult } from '../../../config/shipping-method/shipping-calculator';
 import { Order } from '../../../entity/order/order.entity';
@@ -103,7 +103,7 @@ export function setShippingLineOption(
     if (result.priceIncludesTax != null) {
         shippingLine.listPriceIncludesTax = result.priceIncludesTax;
     }
-    shippingLine.taxLines = [{ description: 'shipping tax', taxRate: result.taxRate }];
+    shippingLine.taxLines = unpricedTaxLines([{ description: 'shipping tax', taxRate: result.taxRate }]);
 }
 
 /**

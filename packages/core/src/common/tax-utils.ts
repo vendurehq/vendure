@@ -1,3 +1,5 @@
+import { TaxLine } from '@vendure/common/lib/generated-types';
+
 import { TaxRateLine } from './order-pricing/order-price-snapshot-types';
 import { roundMoney } from './round-money';
 
@@ -124,4 +126,17 @@ export function convertTaxBasis(
         return applyTaxShare(roundMoney(value), taxShare, withTax);
     }
     return withTax ? grossPriceOf(value, taxRate) : netPriceOf(value, taxRate);
+}
+
+/**
+ * @description
+ * The rates of a part of an Order that is being priced, as its tax lines. Their amounts are set
+ * when the price calculation ends, from the price snapshot.
+ *
+ * @internal
+ */
+// TODO(OSS-1823): set the rate-derived amounts after each pricing step instead, so that every
+// tax line of the working copy has an amount (planned after OSS-1824 merges).
+export function unpricedTaxLines(rates: readonly TaxRateLine[]): TaxLine[] {
+    return rates as TaxLine[];
 }

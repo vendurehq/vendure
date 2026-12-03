@@ -35,6 +35,7 @@ import {
     netPriceOf,
     StoredTaxLine,
     sumTaxAmounts,
+    unpricedTaxLines,
     withoutTaxAmounts,
 } from '../../common/tax-utils';
 import { idsAreEqual } from '../../common/utils';
@@ -215,7 +216,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
                 if (paid) {
                     paidTaxLines.set(line, paid);
                 }
-                line.taxLines = withoutTaxAmounts(line.taxLines);
+                line.taxLines = unpricedTaxLines(withoutTaxAmounts(line.taxLines));
                 continue;
             }
             const applicableTaxRate = await getTaxRate(line.taxCategoryId);
@@ -228,10 +229,10 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
             if (!taxLineCalculationStrategy.calculateOrderTaxLines) {
                 warnIfAmountsIgnored(taxLineCalculationStrategy, taxLines);
             }
-            line.taxLines = withoutTaxAmounts(taxLines);
+            line.taxLines = unpricedTaxLines(withoutTaxAmounts(taxLines));
         }
         for (const item of [...(order.shippingLines ?? []), ...(order.surcharges ?? [])]) {
-            item.taxLines = withoutTaxAmounts(item.taxLines ?? []);
+            item.taxLines = unpricedTaxLines(withoutTaxAmounts(item.taxLines ?? []));
         }
         this.recalculateTotals(order);
         return paidTaxLines;
