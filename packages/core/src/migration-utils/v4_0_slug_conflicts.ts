@@ -41,9 +41,12 @@ export interface SlugConflict {
  * @description
  * Lists the slugs that break the v4 rules that a Product or Collection slug is unique per
  * language in each Store the entity is in, including the global entities a Store with
- * `globalCatalog: ALL` lists, and that global entities are unique among themselves. An entity
- * without an owner is global, so on a database which has no owner columns yet, every one is. This helper only reads: v4 does not change
- * the schema for this rule, and no data has to change for the server to start.
+ * `globalCatalog: ALL` lists, and that global entities are unique among themselves. On a database
+ * without owner columns, every entity counts as global, so slugs shared across Channels are
+ * reported as global conflicts.
+ *
+ * This helper only reads: v4 does not change the schema for this rule, and no data has to change
+ * for the server to start.
  *
  * Before v4 the slug check only looked at the active channel, and assigning to a channel
  * did not check slugs at all, so an existing database can hold such duplicates. A lookup by

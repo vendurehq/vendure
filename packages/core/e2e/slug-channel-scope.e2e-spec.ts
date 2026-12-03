@@ -273,7 +273,7 @@ describe('Slug uniqueness is scoped per channel', () => {
         expect((await lookup(E2E_DEFAULT_CHANNEL_TOKEN, 'dflt'))?.id).toBe(global.id);
     });
 
-    it('a default-channel lookup prefers the product that lives only in the default channel', async () => {
+    it('a default-channel lookup prefers the global product', async () => {
         // The B product is older, so this checks the preference rather than the age order.
         const inB = await newProduct(B_TOKEN, 'Pref B', 'pref-b');
         const onlyDefault = await newProduct(E2E_DEFAULT_CHANNEL_TOKEN, 'Pref Default', 'pref');
@@ -288,7 +288,7 @@ describe('Slug uniqueness is scoped per channel', () => {
     });
 
     it('saving an unchanged slug never renames it', async () => {
-        // "pref" is shared with the B product from the previous test.
+        // The global "pref" shares its slug with the B product from the previous test.
         const onlyDefault = await lookup(E2E_DEFAULT_CHANNEL_TOKEN, 'pref');
         adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         const { updateProduct: updated } = await adminClient.query(updateProduct, {

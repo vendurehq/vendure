@@ -59,6 +59,11 @@ export class EntitySlugService {
      * Generates a slug from input value for an entity, ensuring uniqueness.
      * Automatically detects if the field exists on the base entity or its translation entity.
      *
+     * A new entity, without an `entityId`, is checked as one owned by the context's default owner,
+     * because the `slugForEntity` input names no parent. A Collection created in a global context
+     * under a Store's Collection belongs to that Store, and is validated as such on creation, so
+     * its saved slug can differ from this suggestion.
+     *
      * @param ctx The request context
      * @param params Parameters for slug generation
      * @returns A unique slug string
