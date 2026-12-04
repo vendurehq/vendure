@@ -173,7 +173,7 @@ describe('Product prices', () => {
         ]);
     });
 
-    describe('DefaultProductVariantPriceSelectionStrategy', () => {
+    describe('price selection by currency', () => {
         it('defaults to default Channel currency', async () => {
             const { product } = await adminClient.query(getProductWithVariantsDocument, {
                 id: multiPriceProduct.id,

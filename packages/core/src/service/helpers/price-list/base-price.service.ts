@@ -4,17 +4,15 @@ import { CustomFieldsObject, ID } from '@vendure/common/lib/shared-types';
 import { Brackets, In, IsNull } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
-import { PUBLIC_BUYER_TARGET_TYPE } from '../../../common/constants';
 import { UserInputError } from '../../../common/error/errors';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
-import { PriceListTarget } from '../../../entity/price-list/price-list-target.entity';
 import { PriceList } from '../../../entity/price-list/price-list.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { EventBus } from '../../../event-bus/event-bus';
 import { PriceListEntryEvent } from '../../../event-bus/events/price-list-entry-event';
 import { CustomFieldRelationService } from '../custom-field-relation/custom-field-relation.service';
-
+import { newGlobalDefaultPriceList } from '../store-mirror/base-price-lists';
 import { isWriteConflict } from '../store-mirror/store-mirror';
 
 import { globalDefaultPriceListCode, isGlobalDefaultPriceList } from './global-default-price-list';
@@ -274,25 +272,11 @@ export class BasePriceService {
         if (owner.storeId != null || !ctx.channel.availableCurrencyCodes.includes(currencyCode)) {
             throw new UserInputError('error.currency-not-available-in-channel', { currencyCode });
         }
-        const list = new PriceList({
-            ownerStoreId: null,
-            ownerSellerId: null,
-            name: `Default prices (${currencyCode})`,
-            code: globalDefaultPriceListCode(currencyCode),
-            currencyCode,
-            // TODO(v4-channels P3-1): pricesIncludeTax comes from the default Channel until it moves to the Market.
-            pricesIncludeTax: ctx.channel.pricesIncludeTax,
-            priority: 0,
-            validFrom: null,
-            validUntil: null,
-            enabled: true,
-            isBase: false,
-            percentageAdjustment: null,
-            markets: [],
-            targets: [new PriceListTarget({ type: PUBLIC_BUYER_TARGET_TYPE, targetId: '' })],
-        });
+        // TODO(v4-channels P3-1): pricesIncludeTax comes from the default Channel until it moves to the Market.
+        const list = newGlobalDefaultPriceList(currencyCode, ctx.channel.pricesIncludeTax);
         // Two first writes can race: the loser's insert breaks the unique code, so it reads the
-        // winner's list. The insert runs in a savepoint, so that the transaction survives it.
+        // winner's list. Inside a transaction the insert runs in a savepoint, and outside one in a
+        // transaction of its own, so a failed insert leaves the caller's transaction usable.
         try {
             return await this.connection
                 .getRepository(ctx, PriceList)

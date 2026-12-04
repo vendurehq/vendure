@@ -1,9 +1,9 @@
 import { QueryRunner } from 'typeorm';
 
 import { Logger } from '../config/logger/vendure-logger';
-import { isWriteConflict } from '../service/helpers/store-mirror/store-mirror';
 
 import { qualifiedTableName } from './v4_0_role_assignments';
+import { runStartupDataMigration } from './v4_0_startup_migration';
 import {
     CatalogEntity,
     catalogAssignmentTables,
@@ -295,26 +295,11 @@ export async function ensureCatalogAssignmentsMigrated(
                 'https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/database-migration#product-and-collection-assignments',
         );
     }
-    // The server and the worker bootstrap at the same time. The process which copies second fails
-    // on a duplicate key, or on MySQL and MariaDB is picked as a deadlock victim, possibly before
-    // the other has committed. It then checks again, and copies again if rows are still missing.
-    const maxAttempts = 3;
-    for (let attempt = 1; ; attempt++) {
-        await queryRunner.startTransaction();
-        try {
-            const result = await migrateCatalogAssignmentsToStores(queryRunner, { log: options.log });
-            await queryRunner.commitTransaction();
-            return result;
-        } catch (e: unknown) {
-            await queryRunner.rollbackTransaction();
-            if (!(await findPendingLegacyTables(queryRunner)).length) {
-                return;
-            }
-            if (!isWriteConflict(e) || attempt >= maxAttempts) {
-                throw e;
-            }
-        }
-    }
+    return runStartupDataMigration(
+        queryRunner,
+        () => migrateCatalogAssignmentsToStores(queryRunner, { log: options.log }),
+        async () => (await findPendingLegacyTables(queryRunner)).length > 0,
+    );
 }
 
 async function findPendingLegacyTables(queryRunner: QueryRunner): Promise<string[]> {

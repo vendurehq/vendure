@@ -16,6 +16,10 @@ import {
     findLegacyCatalogAssignmentTables,
 } from '../migration-utils/v4_0_stores_catalog';
 import { ensureStoreMirrorInSync } from '../migration-utils/v4_0_stores_mirror';
+import {
+    ensureProductVariantPricesMigrated,
+    hasLegacyProductVariantPriceTable,
+} from '../migration-utils/v4_0_stores_prices';
 
 import { AdministratorService } from './services/administrator.service';
 import { ChannelService } from './services/channel.service';
@@ -69,6 +73,8 @@ export class InitializerService {
         await this.ensureStoreMirrorInSync();
         // After the Store mirror, since the copied rows refer to the Stores
         await this.ensureCatalogAssignmentsMigrated();
+        // After the Store mirror, which writes the base lists that the prices go to
+        await this.ensureProductVariantPricesMigrated();
         await this.warnAboutLegacyTables();
         await this.channelService.initChannels();
         await this.roleService.initRoles();
@@ -166,6 +172,22 @@ export class InitializerService {
     }
 
     /**
+     * Refuses to start on a v3 database whose ProductVariant prices have not been copied to
+     * PriceLists, unless synchronize is enabled, in which case it copies them (see
+     * ensureProductVariantPricesMigrated).
+     */
+    private async ensureProductVariantPricesMigrated() {
+        const queryRunner = this.connection.rawConnection.createQueryRunner();
+        try {
+            await ensureProductVariantPricesMigrated(queryRunner, {
+                synchronize: !!this.connection.rawConnection.options.synchronize,
+            });
+        } finally {
+            await queryRunner.release();
+        }
+    }
+
+    /**
      * Warns while pre-v4 tables which v4 has migrated from still exist: they are kept for v3
      * servers during a rolling deployment, and should be removed once none is running.
      */
@@ -182,6 +204,10 @@ export class InitializerService {
             if (catalogTables.length) {
                 tables.push(...catalogTables);
                 helpers.push('removeLegacyCatalogAssignmentTables()');
+            }
+            if (await hasLegacyProductVariantPriceTable(queryRunner)) {
+                tables.push('product_variant_price');
+                helpers.push('removeLegacyProductVariantPriceTable()');
             }
             if (tables.length) {
                 Logger.warn(

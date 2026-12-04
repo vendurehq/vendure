@@ -53,7 +53,6 @@ export * from './events/product-option-group-change-event';
 export * from './events/product-option-group-event';
 export * from './events/product-store-event';
 export * from './events/product-variant-event';
-export * from './events/product-variant-price-event';
 export * from './events/promotion-event';
 export * from './events/province-event';
 export * from './events/refund-event';

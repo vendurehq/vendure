@@ -60,7 +60,6 @@ import { ProductOptionGroup } from './product-option-group/product-option-group.
 import { ProductOptionTranslation } from './product-option/product-option-translation.entity';
 import { ProductOption } from './product-option/product-option.entity';
 import { ProductVariantAsset } from './product-variant/product-variant-asset.entity';
-import { ProductVariantPrice } from './product-variant/product-variant-price.entity';
 import { ProductVariantTranslation } from './product-variant/product-variant-translation.entity';
 import { ProductVariant } from './product-variant/product-variant.entity';
 import { ProductAsset } from './product/product-asset.entity';
@@ -159,7 +158,6 @@ export const coreEntitiesMap = {
     ProductTranslation,
     ProductVariant,
     ProductVariantAsset,
-    ProductVariantPrice,
     AssetChannel,
     ApiKeyChannel,
     CollectionStore,

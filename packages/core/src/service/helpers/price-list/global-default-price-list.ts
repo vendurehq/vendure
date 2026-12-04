@@ -3,6 +3,14 @@ import { ID } from '@vendure/common/lib/shared-types';
 
 /**
  * @description
+ * The code prefix of the global default lists, which other lists can't use.
+ *
+ * @internal
+ */
+export const GLOBAL_DEFAULT_PRICE_LIST_CODE_PREFIX = 'default-';
+
+/**
+ * @description
  * The code of the global default list of a currency: the list that a plain `price` writes to in a
  * global context, and that a global import writes to. See {@link BasePriceService}.
  *
@@ -22,14 +30,6 @@ export function globalDefaultPriceListCode(currencyCode: CurrencyCode): string {
 export function storeBaseListCode(currencyCode: CurrencyCode): string {
     return `base-${currencyCode.toLowerCase()}`;
 }
-
-/**
- * @description
- * The code prefix of the global default lists, which other lists can't use.
- *
- * @internal
- */
-export const GLOBAL_DEFAULT_PRICE_LIST_CODE_PREFIX = 'default-';
 
 /**
  * @description

@@ -37,8 +37,8 @@ It is the `ProductVariant` that contains the SKU ("stock keeping unit", or produ
 ## Product price and stock
 
 The `ProductVariant` entity contains the price and stock information for a product. Since a given product variant can have more
-than one price, and more than one stock level (in the case of multiple warehouses), the `ProductVariant` entity contains
-relations to one or more [`ProductVariantPrice`](/reference/typescript-api/entities/product-variant-price) entities and
+than one price, and more than one stock level (in the case of multiple warehouses), its prices are the entries of
+[`PriceList`](/reference/typescript-api/entities/price-list)s, and the `ProductVariant` entity contains relations to
 one or more [`StockLevel`](/reference/typescript-api/entities/stock-level) entities.
 
 ![Price and stock](./product-relations.webp)
