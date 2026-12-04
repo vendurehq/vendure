@@ -256,6 +256,18 @@ type OrderLine implements Node {
     taxLines: [TaxLine!]!
     order: Order!
     fulfillmentLines: [FulfillmentLine!]
+    """
+    Identifies a line that the OrderPricingStrategy owns, such as a free gift. Null for a line that
+    the customer added.
+    """
+    pricingKey: String
+    "Whether the customer may remove the line. Always true for a line that the customer added."
+    customerCanRemove: Boolean!
+    """
+    Whether the customer may change the quantity of the line. Always true for a line that the
+    customer added.
+    """
+    customerCanChangeQuantity: Boolean!
 }
 
 type Payment implements Node {

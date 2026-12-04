@@ -308,8 +308,13 @@ union UpdateOrderItemsResult =
     | NegativeQuantityError
     | InsufficientStockError
     | OrderInterceptorError
+    | OrderLineChangeNotAllowedError
 
-union RemoveOrderItemsResult = Order | OrderModificationError | OrderInterceptorError
+union RemoveOrderItemsResult =
+    | Order
+    | OrderModificationError
+    | OrderInterceptorError
+    | OrderLineChangeNotAllowedError
 union SetOrderShippingMethodResult =
     | Order
     | OrderModificationError
