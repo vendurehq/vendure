@@ -32,7 +32,7 @@ class RequestContextService {
     }) => Promise<RequestContext>;
     fromRequest(req: Request, info?: GraphQLResolveInfo, requiredPermissions?: Permission[], session?: CachedSession) => Promise<RequestContext>;
     deserialize(serialized: SerializedRequestContext, contextType: { deserialize(serialized: SerializedRequestContext): T } = RequestContext as any) => Promise<T>;
-    forChannel(ctx: T, channel: Channel, options?: { keepCurrencyAndLanguage?: boolean }) => Promise<T>;
+    forChannel(ctx: T, channel: Channel, options?: { keepCurrencyAndLanguage?: boolean; withStore?: boolean }) => Promise<T>;
     forOrder(ctx: T, orderId: ID) => Promise<T>;
 }
 ```
@@ -129,7 +129,7 @@ process: async job => {
 ```
 ### forChannel
 
-<MemberInfo kind="method" type={`(ctx: T, channel: <a href='/reference/typescript-api/entities/channel#channel'>Channel</a>, options?: { keepCurrencyAndLanguage?: boolean }) => Promise<T>`}  since="4.0.0"  />
+<MemberInfo kind="method" type={`(ctx: T, channel: <a href='/reference/typescript-api/entities/channel#channel'>Channel</a>, options?: { keepCurrencyAndLanguage?: boolean; withStore?: boolean }) => Promise<T>`}  since="4.0.0"  />
 
 Returns a copy of the context, scoped to the given Channel and to its Store, Market and
 SalesChannel. This is the way to re-scope a context to another Channel, for example to act
@@ -147,6 +147,11 @@ Stores) keeps none in it.
 By default the copy switches to the Channel's default language and currency. Pass
 `{ keepCurrencyAndLanguage: true }` to keep the context's own, as a seller's Order must keep
 the buyer's currency.
+
+Pass `{ withStore: true }` for work in the Channel's Store, as the search index's
+IndexerController does for each Channel's rows. The copy then always has the Channel's
+Store, Market and SalesChannel, also when a global context without a Store is copied to the
+default Channel. It stays global there.
 
 *Example*
 
