@@ -204,6 +204,18 @@ Products and Collections are assigned to Stores (see [Product and Collection ass
 
 Search your code for `ProductChannelEvent` and update each subscriber by hand, since the payload changes.
 
+## Stock locations have an owner
+
+A StockLocation is owned by one Store and can be assigned to others. The locations which serve a request are those which its Store owns or is assigned to, narrowed by the stock locations of its Market if it lists any.
+
+- **Only the owner, or a global admin, edits a location and its stock.** An admin of a Store which has no location of its own can no longer change the stock at the default location, which the default Store owns. Create a location in that Store, or have a global admin set the stock.
+- **Duplicating a Product** copies no stock at locations which the admin may not edit.
+- **A location can't be removed from the Channel of its owner Store**, and a Channel whose Store owns a location can't be deleted.
+- **`migrateStockLocationOwners()` gives existing locations an owner.** Call it from your v4 migration, after `migrateChannelsToStores`. Until then a location has no owner and anyone who sees it can edit it. The default Channel had every location in v3, so a location in exactly one other Channel belongs to that Channel's Store. A location shared by several belongs to the default Store if the default Channel had it, and otherwise to the oldest of them. The result lists the shared ones: check them.
+- **`StockLocationStrategy` is only passed the locations which serve the request.** `DefaultStockLocationStrategy` therefore no longer counts every location. `forAllocation()` gets an optional fifth argument with the collect-at location of the Order.
+- **`ChannelStockSettingsEvent` is replaced by `StoreStockSettingsEvent`**, which carries the `store`.
+- **`resolveOutOfStockThreshold()` takes the Store, and `resolveTrackInventory()` takes `store`** in place of `channel`.
+
 ## Plugin entities scoped to Stores
 
 `ChannelAware` is deprecated. v4 gives a plugin entity one of these shapes instead, by what it is:

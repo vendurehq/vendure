@@ -7,6 +7,7 @@ import { VendureEntity } from '../base/base.entity';
 import { CustomMarketFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';
 import { Country } from '../region/country.entity';
+import { StockLocation } from '../stock-location/stock-location.entity';
 import { Store } from '../store/store.entity';
 import { Zone } from '../zone/zone.entity';
 
@@ -89,6 +90,16 @@ export class Market extends VendureEntity implements HasCustomFields {
 
     @EntityId({ nullable: true })
     defaultShippingZoneId?: ID | null;
+
+    /**
+     * @description
+     * Narrows the stock locations which serve the Market. Empty means all of the Store's.
+     *
+     * @since 4.0.0
+     */
+    @ManyToMany(type => StockLocation)
+    @JoinTable()
+    stockLocations: StockLocation[];
 
     @Column(type => CustomMarketFields)
     customFields: CustomMarketFields;

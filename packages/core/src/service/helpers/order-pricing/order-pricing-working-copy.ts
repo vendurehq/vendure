@@ -48,6 +48,7 @@ export const ORDER_RELATIONS_SKIPPED = new Set([
     'channels',
     'sellerOrders',
     'aggregateOrder',
+    'collectAtStockLocation',
     'modifications',
     'payments',
     'fulfillments',
