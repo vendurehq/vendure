@@ -1032,6 +1032,7 @@ export enum ErrorCode {
   NO_ACTIVE_ORDER_ERROR = 'NO_ACTIVE_ORDER_ERROR',
   ORDER_INTERCEPTOR_ERROR = 'ORDER_INTERCEPTOR_ERROR',
   ORDER_LIMIT_ERROR = 'ORDER_LIMIT_ERROR',
+  ORDER_LINE_CHANGE_NOT_ALLOWED_ERROR = 'ORDER_LINE_CHANGE_NOT_ALLOWED_ERROR',
   ORDER_MODIFICATION_ERROR = 'ORDER_MODIFICATION_ERROR',
   ORDER_PAYMENT_STATE_ERROR = 'ORDER_PAYMENT_STATE_ERROR',
   ORDER_STATE_TRANSITION_ERROR = 'ORDER_STATE_TRANSITION_ERROR',
@@ -1887,7 +1888,7 @@ export type Mutation = {
    * earlier. A Customer with no User, such as one left by a guest checkout, is not an account and its details are still filled in.
    */
   registerCustomerAccount: RegisterCustomerAccountResult;
-  /** Remove all OrderLine from the Order */
+  /** Remove all OrderLines from the Order, except the ones the customer may not remove (see `OrderLine.customerCanRemove`) */
   removeAllOrderLines: RemoveOrderItemsResult;
   /** Removes the given coupon code from the active Order */
   removeCouponCode?: Maybe<Order>;
@@ -2332,6 +2333,13 @@ export type OrderLine = Node & {
   charges: Array<Charge>;
   createdAt: Scalars['DateTime']['output'];
   customFields?: Maybe<Scalars['JSON']['output']>;
+  /**
+   * Whether the customer may change the quantity of the line. Always true for a line that the
+   * customer added.
+   */
+  customerCanChangeQuantity: Scalars['Boolean']['output'];
+  /** Whether the customer may remove the line. Always true for a line that the customer added. */
+  customerCanRemove: Scalars['Boolean']['output'];
   /** The price of the line including discounts, excluding tax */
   discountedLinePrice: Scalars['Money']['output'];
   /** The price of the line including discounts and tax */
@@ -2360,6 +2368,11 @@ export type OrderLine = Node & {
   order: Order;
   /** The quantity at the time the Order was placed */
   orderPlacedQuantity: Scalars['Int']['output'];
+  /**
+   * Identifies a line that the OrderPricingStrategy owns, such as a free gift. Null for a line that
+   * the customer added.
+   */
+  pricingKey?: Maybe<Scalars['String']['output']>;
   productVariant: ProductVariant;
   /**
    * The actual line price, taking into account both item discounts _and_ prorated (proportionally-distributed)
@@ -2390,6 +2403,18 @@ export type OrderLine = Node & {
   /** Non-zero if the unitPriceWithTax has changed since it was initially added to Order */
   unitPriceWithTaxChangeSinceAdded: Scalars['Money']['output'];
   updatedAt: Scalars['DateTime']['output'];
+};
+
+/**
+ * Returned when the customer tries to remove an OrderLine, or change its quantity, and the line
+ * doesn't allow it. See `OrderLine.customerCanRemove` and `OrderLine.customerCanChangeQuantity`.
+ * `removeAllOrderLines` doesn't return it: it keeps the lines that the customer may not remove.
+ */
+export type OrderLineChangeNotAllowedError = ErrorResult & {
+  __typename?: 'OrderLineChangeNotAllowedError';
+  errorCode: ErrorCode;
+  message: Scalars['String']['output'];
+  orderLineId: Scalars['ID']['output'];
 };
 
 export type OrderList = PaginatedList & {
@@ -3412,7 +3437,7 @@ export type RelationCustomFieldConfig = CustomField & {
   ui?: Maybe<Scalars['JSON']['output']>;
 };
 
-export type RemoveOrderItemsResult = Order | OrderInterceptorError | OrderModificationError;
+export type RemoveOrderItemsResult = Order | OrderInterceptorError | OrderLineChangeNotAllowedError | OrderModificationError;
 
 export type RequestPasswordResetResult = NativeAuthStrategyError | Success;
 
@@ -3888,9 +3913,9 @@ export type UpdateOrderInput = {
 };
 
 /** Union type of all possible errors that can occur when adding or removing items from an Order. */
-export type UpdateOrderItemErrorResult = InsufficientStockError | NegativeQuantityError | OrderInterceptorError | OrderLimitError | OrderModificationError;
+export type UpdateOrderItemErrorResult = InsufficientStockError | NegativeQuantityError | OrderInterceptorError | OrderLimitError | OrderLineChangeNotAllowedError | OrderModificationError;
 
-export type UpdateOrderItemsResult = InsufficientStockError | NegativeQuantityError | Order | OrderInterceptorError | OrderLimitError | OrderModificationError;
+export type UpdateOrderItemsResult = InsufficientStockError | NegativeQuantityError | Order | OrderInterceptorError | OrderLimitError | OrderLineChangeNotAllowedError | OrderModificationError;
 
 export type User = Node & {
   __typename?: 'User';

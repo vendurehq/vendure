@@ -159,6 +159,7 @@
     "NOTHING_TO_REFUND_ERROR": "Nothing to refund",
     "NOT_VERIFIED_ERROR": "Please verify this email address before logging in",
     "ORDER_INTERCEPTOR_ERROR": "An error occurred when attempting to modify the Order",
+    "ORDER_LINE_CHANGE_NOT_ALLOWED_ERROR": "This item can't be changed or removed",
     "ORDER_LIMIT_ERROR": "Cannot add items. An order may consist of a maximum of { maxItems } items",
     "ORDER_MODIFICATION_ERROR": "Order contents may only be modified when in the \"AddingItems\" state",
     "ORDER_PAYMENT_STATE_ERROR": "A Payment may only be added when Order is in \"ArrangingPayment\" state",

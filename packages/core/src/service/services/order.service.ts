@@ -87,6 +87,7 @@ import {
     NegativeQuantityError,
     OrderInterceptorError,
     OrderLimitError,
+    OrderLineChangeNotAllowedError,
     OrderModificationError,
     OrderPaymentStateError,
     OrderStateTransitionError,
@@ -949,6 +950,11 @@ export class OrderService implements OnApplicationBootstrap {
      * Adjusts the quantity and/or custom field values of an existing OrderLine.
      *
      * If you need to adjust multiple OrderLines, use `adjustOrderLines()` instead.
+     *
+     * When `ctx.apiType` is `'shop'`, a quantity change on a line with `customerCanChangeQuantity: false`,
+     * or a quantity of 0 on a line with `customerCanRemove: false`, returns an
+     * `OrderLineChangeNotAllowedError`. These lines belong to the {@link OrderPricingStrategy}, and
+     * its {@link OrderPricingLineToAdd} sets what the customer may do with them.
      */
     async adjustOrderLine(
         ctx: RequestContext,
@@ -979,6 +985,11 @@ export class OrderService implements OnApplicationBootstrap {
      * Since this method can return multiple error results, it is recommended to check the `errorResults`
      * array to determine if any errors occurred.
      *
+     * When `ctx.apiType` is `'shop'`, a quantity change on a line with `customerCanChangeQuantity: false`,
+     * or a quantity of 0 on a line with `customerCanRemove: false`, returns an
+     * `OrderLineChangeNotAllowedError`. These lines belong to the {@link OrderPricingStrategy}, and
+     * its {@link OrderPricingLineToAdd} sets what the customer may do with them.
+     *
      * @since 3.1.0
      */
     async adjustOrderLines(
@@ -997,6 +1008,7 @@ export class OrderService implements OnApplicationBootstrap {
             const validationError =
                 this.assertAddingItemsState(order) ||
                 this.assertQuantityIsPositive(quantity) ||
+                this.assertCustomerMayChangeQuantity(ctx, orderLine, quantity) ||
                 this.assertNotOverOrderItemsLimit(order, quantity - orderLine.quantity) ||
                 this.assertNotOverOrderLineItemsLimit(orderLine, quantity - orderLine.quantity);
             if (validationError) {
@@ -1106,6 +1118,11 @@ export class OrderService implements OnApplicationBootstrap {
      * Removes the specified OrderLine from the Order.
      *
      * If you need to remove multiple OrderLines, use `removeItemsFromOrder()` instead.
+     *
+     * When `ctx.apiType` is `'shop'`, removing a line with `customerCanRemove: false` returns an
+     * `OrderLineChangeNotAllowedError`, and nothing is removed. These lines belong to the
+     * {@link OrderPricingStrategy}, and its {@link OrderPricingLineToAdd} sets what the customer may
+     * do with them.
      */
     async removeItemFromOrder(
         ctx: RequestContext,
@@ -1121,6 +1138,11 @@ export class OrderService implements OnApplicationBootstrap {
      * This method is more efficient than calling `removeItemFromOrder` multiple times, as it only needs to fetch
      * the entire Order once, and only performs price adjustments once at the end.
      *
+     * When `ctx.apiType` is `'shop'`, removing a line with `customerCanRemove: false` returns an
+     * `OrderLineChangeNotAllowedError`, and nothing is removed. These lines belong to the
+     * {@link OrderPricingStrategy}, and its {@link OrderPricingLineToAdd} sets what the customer may
+     * do with them.
+     *
      * @since 3.1.0
      */
     async removeItemsFromOrder(
@@ -1133,9 +1155,15 @@ export class OrderService implements OnApplicationBootstrap {
         if (validationError) {
             return validationError;
         }
-        const orderLinesToDelete: OrderLine[] = [];
-        for (const orderLineId of orderLineIds) {
-            const orderLine = this.getOrderLineOrThrow(order, orderLineId);
+        const orderLinesToDelete = orderLineIds.map(orderLineId =>
+            this.getOrderLineOrThrow(order, orderLineId),
+        );
+        // Checked before any interceptor runs, so a refused call has no side effects.
+        const locked = orderLinesToDelete.find(orderLine => !this.customerMayRemove(ctx, orderLine));
+        if (locked) {
+            return new OrderLineChangeNotAllowedError({ orderLineId: locked.id as string });
+        }
+        for (const orderLine of orderLinesToDelete) {
             const { orderInterceptors } = this.configService.orderOptions;
             for (const interceptor of orderInterceptors) {
                 if (interceptor.willRemoveItemFromOrder) {
@@ -1145,7 +1173,6 @@ export class OrderService implements OnApplicationBootstrap {
                     }
                 }
             }
-            orderLinesToDelete.push(orderLine);
         }
 
         order.lines = order.lines.filter(line => !orderLineIds.find(olId => idsAreEqual(line.id, olId)));
@@ -1167,6 +1194,10 @@ export class OrderService implements OnApplicationBootstrap {
     /**
      * @description
      * Removes all OrderLines from the Order.
+     *
+     * When `ctx.apiType` is `'shop'`, the lines with `customerCanRemove: false` stay, and the Order
+     * is returned without an error. These lines belong to the {@link OrderPricingStrategy}, and its
+     * {@link OrderPricingLineToAdd} sets what the customer may do with them.
      */
     async removeAllItemsFromOrder(
         ctx: RequestContext,
@@ -1178,8 +1209,10 @@ export class OrderService implements OnApplicationBootstrap {
             return validationError;
         }
 
+        // The lines that the customer may not remove stay. The next pricing run decides about them.
+        const orderLinesToDelete = order.lines.filter(line => this.customerMayRemove(ctx, line));
         const { orderInterceptors } = this.configService.orderOptions;
-        for (const orderLine of order.lines) {
+        for (const orderLine of orderLinesToDelete) {
             for (const interceptor of orderInterceptors) {
                 if (interceptor.willRemoveItemFromOrder) {
                     const error = await interceptor.willRemoveItemFromOrder(ctx, order, orderLine);
@@ -1190,9 +1223,9 @@ export class OrderService implements OnApplicationBootstrap {
             }
         }
 
-        recordRefusedLines(order, order.lines);
-        await this.connection.getRepository(ctx, OrderLine).remove(order.lines);
-        order.lines = [];
+        recordRefusedLines(order, orderLinesToDelete);
+        await this.connection.getRepository(ctx, OrderLine).remove(orderLinesToDelete);
+        order.lines = order.lines.filter(line => !orderLinesToDelete.includes(line));
         const updatedOrder = await this.repriceOrder(ctx, order, { reason: 'cart' });
         return updatedOrder;
     }
@@ -2869,6 +2902,31 @@ export class OrderService implements OnApplicationBootstrap {
             throw new UserInputError('error.order-does-not-contain-line-with-id', { id: orderLineId });
         }
         return orderLine;
+    }
+
+    /**
+     * Whether the customer may remove the line. The check is on `ctx.apiType` and not on a
+     * permission: the customer is whoever calls the Shop API, and the Admin API may always correct
+     * an Order.
+     */
+    private customerMayRemove(ctx: RequestContext, orderLine: OrderLine): boolean {
+        return ctx.apiType !== 'shop' || orderLine.customerCanRemove !== false;
+    }
+
+    /**
+     * Returns error if the Shop API sets a quantity that the line doesn't allow. A quantity of 0 is
+     * a removal.
+     */
+    private assertCustomerMayChangeQuantity(ctx: RequestContext, orderLine: OrderLine, quantity: number) {
+        const allowed =
+            quantity === 0
+                ? this.customerMayRemove(ctx, orderLine)
+                : quantity === orderLine.quantity ||
+                  ctx.apiType !== 'shop' ||
+                  orderLine.customerCanChangeQuantity !== false;
+        if (!allowed) {
+            return new OrderLineChangeNotAllowedError({ orderLineId: orderLine.id as string });
+        }
     }
 
     /**
