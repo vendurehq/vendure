@@ -67,6 +67,7 @@ import {
     storeMirrorInputFields,
     writeStoreMirror,
 } from '../helpers/store-mirror/store-mirror';
+import { assertGlobalContext } from '../helpers/utils/assert-global-context';
 import { isChannelAwareMetadata } from '../helpers/utils/is-channel-aware-metadata';
 import { patchEntity } from '../helpers/utils/patch-entity';
 import { getStoreScope } from '../helpers/utils/store-scope';
@@ -637,9 +638,10 @@ export class ChannelService {
             await this.connection.getRepository(ctx, Channel).save(newChannel);
         }
         await this.customFieldRelationService.updateRelations(ctx, Channel, input, newChannel);
-        await writeStoreMirror(this.connection.getRepository(ctx, Channel).manager, [newChannel.id], {
-            newStorePool: customerPool && { channelId: newChannel.id, poolId: customerPool.id },
-        });
+        await writeStoreMirror(this.connection.getRepository(ctx, Channel).manager, [newChannel.id]);
+        if (customerPool) {
+            await this.setStorePool(ctx, newChannel.id, customerPool.id);
+        }
         // No SuperAdmin assignment rows are written for the new Channel: SuperAdmin access is
         // resolved at check time from the single default-channel row (see RoleAssignment).
         this.clearCache(ctx);
@@ -731,9 +733,7 @@ export class ChannelService {
             await writeStoreMirror(this.connection.getRepository(ctx, Channel).manager, [updatedChannel.id]);
         }
         if (customerPool) {
-            await this.connection
-                .getRepository(ctx, Store)
-                .update(updatedChannel.id, { poolId: customerPool.id });
+            await this.setStorePool(ctx, updatedChannel.id, customerPool.id);
         }
         if (input.globalCatalog) {
             // TODO(v4-channels P11-2): the Store has the Channel's id, and globalCatalog moves to the Store's own input.
@@ -958,16 +958,18 @@ export class ChannelService {
         if (customerPoolId == null) {
             return;
         }
-        // TODO(v4-channels P4-4): choosing a pool needs a global-only permission.
-        if (!ctx.isGlobal) {
-            throw new ForbiddenError();
-        }
+        assertGlobalContext(ctx);
         return this.connection.getEntityOrThrow(ctx, CustomerPool, customerPoolId);
+    }
+
+    /** The Store has the Channel's id. Its mirror row must already exist. */
+    private async setStorePool(ctx: RequestContext, storeId: ID, poolId: ID) {
+        await this.connection.getRepository(ctx, Store).update(storeId, { poolId });
     }
 
     /**
      * The Customers and Orders of a Store belong to the accounts of its CustomerPool, so a Store
-     * which has either cannot be moved to another pool.
+     * which has either, soft-deleted Customers included, cannot be moved to another pool.
      */
     private async assertCustomerPoolCanChange(ctx: RequestContext, channelId: ID, newPoolId: ID) {
         const store = await this.connection.getRepository(ctx, Store).findOne({ where: { id: channelId } });
@@ -979,7 +981,6 @@ export class ChannelService {
             .getRepository(ctx, Customer)
             .createQueryBuilder('customer')
             .innerJoin('customer.channels', 'channel', 'channel.id = :channelId', { channelId })
-            .where('customer.deletedAt IS NULL')
             .getCount();
         const orderCount = await this.connection
             .getRepository(ctx, Order)

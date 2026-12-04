@@ -8,7 +8,7 @@ import {
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
-import { ForbiddenError, UserInputError } from '../../common/error/errors';
+import { UserInputError } from '../../common/error/errors';
 import { Instrument } from '../../common/instrument-decorator';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { TransactionalConnection } from '../../connection/transactional-connection';
@@ -18,6 +18,8 @@ import { EventBus } from '../../event-bus/event-bus';
 import { CustomerPoolEvent } from '../../event-bus/events/customer-pool-event';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { DEFAULT_CUSTOMER_POOL_CODE } from '../helpers/store-mirror/store-mirror';
+import { assertGlobalContext } from '../helpers/utils/assert-global-context';
+import { isUniqueConstraintViolationError } from '../helpers/utils/db-errors';
 
 /**
  * @description
@@ -38,29 +40,39 @@ export class CustomerPoolService {
         private eventBus: EventBus,
     ) {}
 
+    /**
+     * @description
+     * Returns the CustomerPools.
+     */
     async findAll(
         ctx: RequestContext,
         options?: ListQueryOptions<CustomerPool>,
     ): Promise<PaginatedList<CustomerPool>> {
-        this.assertGlobal(ctx);
+        assertGlobalContext(ctx);
         const [items, totalItems] = await this.listQueryBuilder
             .build(CustomerPool, options, { ctx })
             .getManyAndCount();
         return { items, totalItems };
     }
 
+    /**
+     * @description
+     * Returns the CustomerPool with the given id, if there is one.
+     */
     async findOne(ctx: RequestContext, id: ID): Promise<CustomerPool | undefined> {
-        this.assertGlobal(ctx);
+        assertGlobalContext(ctx);
         const pool = await this.connection.getRepository(ctx, CustomerPool).findOne({ where: { id } });
         return pool ?? undefined;
     }
 
+    /**
+     * @description
+     * Creates a CustomerPool. The code is trimmed, and must be unique regardless of case.
+     */
     async create(ctx: RequestContext, input: CreateCustomerPoolInput): Promise<CustomerPool> {
-        this.assertGlobal(ctx);
-        await this.assertValidCode(ctx, input.code);
-        const pool = await this.connection
-            .getRepository(ctx, CustomerPool)
-            .save(new CustomerPool({ code: input.code }));
+        assertGlobalContext(ctx);
+        const code = await this.validCode(ctx, input.code);
+        const pool = await this.save(ctx, new CustomerPool({ code }));
         await this.eventBus.publish(new CustomerPoolEvent(ctx, pool, 'created', input));
         return pool;
     }
@@ -71,15 +83,14 @@ export class CustomerPoolService {
      * finds the pool of a new Store by it.
      */
     async update(ctx: RequestContext, input: UpdateCustomerPoolInput): Promise<CustomerPool> {
-        this.assertGlobal(ctx);
+        assertGlobalContext(ctx);
         const pool = await this.connection.getEntityOrThrow(ctx, CustomerPool, input.id);
-        if (input.code != null && input.code !== pool.code) {
+        if (input.code != null && input.code.trim() !== pool.code) {
             if (pool.code === DEFAULT_CUSTOMER_POOL_CODE) {
                 throw new UserInputError('error.cannot-rename-default-customer-pool');
             }
-            await this.assertValidCode(ctx, input.code);
-            pool.code = input.code;
-            await this.connection.getRepository(ctx, CustomerPool).save(pool);
+            pool.code = await this.validCode(ctx, input.code, pool.id);
+            await this.save(ctx, pool);
         }
         await this.eventBus.publish(new CustomerPoolEvent(ctx, pool, 'updated', input));
         return pool;
@@ -90,7 +101,7 @@ export class CustomerPoolService {
      * Deletes a CustomerPool. The default pool, and a pool which a Store uses, are not deleted.
      */
     async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
-        this.assertGlobal(ctx);
+        assertGlobalContext(ctx);
         const pool = await this.connection.getEntityOrThrow(ctx, CustomerPool, id);
         if (pool.code === DEFAULT_CUSTOMER_POOL_CODE) {
             return {
@@ -113,20 +124,37 @@ export class CustomerPoolService {
         return { result: DeletionResult.DELETED };
     }
 
-    private assertGlobal(ctx: RequestContext) {
-        // TODO(v4-channels P4-4): the CustomerPool permissions are tagged global-only.
-        if (!ctx.isGlobal) {
-            throw new ForbiddenError();
-        }
-    }
-
-    private async assertValidCode(ctx: RequestContext, code: string) {
-        if (!code.trim()) {
+    /**
+     * Returns the trimmed code. The comparison ignores case, as the unique index of MySQL and
+     * MariaDB does.
+     */
+    private async validCode(ctx: RequestContext, input: string, poolId?: ID): Promise<string> {
+        const code = input.trim();
+        if (!code) {
             throw new UserInputError('error.customer-pool-code-required');
         }
-        const existing = await this.connection.getRepository(ctx, CustomerPool).count({ where: { code } });
-        if (existing) {
+        const query = this.connection
+            .getRepository(ctx, CustomerPool)
+            .createQueryBuilder('pool')
+            .where('LOWER(pool.code) = LOWER(:code)', { code });
+        if (poolId != null) {
+            query.andWhere('pool.id != :poolId', { poolId });
+        }
+        if (await query.getCount()) {
             throw new UserInputError('error.customer-pool-code-not-unique', { code });
+        }
+        return code;
+    }
+
+    /** A concurrent write can take the code after validCode() has run. */
+    private async save(ctx: RequestContext, pool: CustomerPool): Promise<CustomerPool> {
+        try {
+            return await this.connection.getRepository(ctx, CustomerPool).save(pool);
+        } catch (e) {
+            if (isUniqueConstraintViolationError(e)) {
+                throw new UserInputError('error.customer-pool-code-not-unique', { code: pool.code });
+            }
+            throw e;
         }
     }
 }
