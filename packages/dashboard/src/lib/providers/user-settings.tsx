@@ -9,6 +9,7 @@ import {
     setSettingsStoreValueDocument,
 } from '../graphql/settings-store-operations.js';
 import { Theme } from './theme-provider.js';
+import { uiConfig } from 'virtual:vendure-ui-config';
 
 export interface TableSettings {
     columnVisibility?: Record<string, boolean>;
@@ -203,9 +204,18 @@ export const UserSettingsProvider: React.FC<UserSettingsProviderProps> = ({ quer
     const loadSettings = (): UserSettings => {
         try {
             const storedSettings = localStorage.getItem(LS_KEY_USER_SETTINGS);
-            if (storedSettings) {
-                return { ...defaultSettings, ...JSON.parse(storedSettings) };
-            }
+            const browserLanguages = (navigator.languages ?? [navigator.language]).map(language =>
+                language.toLowerCase().replace(/-/g, '_'),
+            );
+            const availableLanguages = uiConfig.i18n.availableLanguages;
+            const displayLanguage =
+                browserLanguages
+                    .map(language =>
+                        availableLanguages.find(code => code.toLowerCase() === language) ??
+                        availableLanguages.find(code => code.toLowerCase() === language.split('_')[0]),
+                    )
+                    .find(Boolean) ?? uiConfig.i18n.defaultLanguage;
+            return { ...defaultSettings, displayLanguage, ...JSON.parse(storedSettings ?? '{}') };
         } catch (e) {
             console.error('Failed to load user settings from localStorage', e);
         }
