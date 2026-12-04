@@ -3,6 +3,19 @@
 @import 'tw-animate-css';
 @import '@vendure-io/design-tokens/css/shadcn';
 
+[dir="rtl"] [data-slot="dialog-content"] > [data-slot="dialog-close"] {
+    inset-inline-start: auto;
+    inset-inline-end: 1rem;
+}
+
+[dir="rtl"] [data-slot="dialog-content"]:has(> [data-slot="dialog-close"]) > [data-slot="dialog-header"] {
+    padding-inline-end: 1.5rem;
+}
+
+[dir="rtl"] [data-slot="dialog-content"].p-0:has(> [data-slot="dialog-close"]) > [data-slot="dialog-header"] {
+    padding-inline-end: 3rem;
+}
+
 @custom-variant dark (&:is(.dark *));
 
 /* @source rules from extensions will be added here by the dashboardTailwindSourcePlugin */
