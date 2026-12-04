@@ -42,14 +42,14 @@ export type CachedSessionUser = {
     globalPermissions?: Permission[];
     /**
      * @description
-     * The identity scope of the User's Customer, or `null` if the User has no Customer. On a
-     * Channel in another scope the session is treated as anonymous: the same email address may be
-     * a different Customer there. See {@link IdentityScopeStrategy}. Missing only on entries cached
-     * before v4.0, whose scope is then looked up.
+     * The id of the {@link CustomerPool} of the User's Customer, or `null` if the User has no
+     * Customer. In a Store of another pool the session is treated as anonymous: the same email
+     * address may be a different Customer there. Missing only on entries cached before the field
+     * existed, whose pool is then looked up.
      *
      * @since 4.0.0
      */
-    customerIdentityScope?: string | null;
+    customerPoolId?: ID | null;
 };
 
 /**

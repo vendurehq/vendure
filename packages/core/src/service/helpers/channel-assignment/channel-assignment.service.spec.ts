@@ -185,8 +185,9 @@ describe('validateChannelAssignmentMetadata() with the core entities', () => {
     it('rejects a naming strategy which maps custom column names differently, naming the columns', async () => {
         const entityMetadatas = await coreMetadataWith(new VerbatimCustomNamesNamingStrategy());
 
+        // The first mismatching entity is reported, which depends on the order the entities load in
         expect(() => validateChannelAssignmentMetadata(entityMetadatas)).toThrow(
-            /"product_store" of Product .* primary columns productId, storeId; found "product_store" with product_id, store_id/,
+            /"(\w+)_store" of \w+ .* primary columns (\w+)Id, storeId; found "\1_store" with \2_id, store_id/,
         );
     });
 });

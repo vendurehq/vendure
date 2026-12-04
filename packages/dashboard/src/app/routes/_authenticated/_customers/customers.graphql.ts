@@ -19,7 +19,7 @@ export const customerListDocument = graphql(`
                     id
                     verified
                 }
-                identityScopeChannels {
+                pool {
                     id
                     code
                 }
@@ -64,7 +64,7 @@ export const customerDetailDocument = graphql(
                 lastName
                 phoneNumber
                 emailAddress
-                identityScopeChannels {
+                pool {
                     id
                     code
                 }

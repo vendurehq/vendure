@@ -21,6 +21,7 @@ import {
     TranslationTableToDeduplicate,
 } from './migration-utils/translation-deduplication';
 import { findV38RescaledLines } from './migration-utils/v4_0_order_pricing_backfill';
+import { withMissingPoolColumnsNullable } from './migration-utils/v4_0_customer_pools';
 import { hasV3OrderTable, withSnapshotColumnsNullable } from './migration-utils/v4_0_order_pricing_upgrade';
 import {
     findTimestamptzColumnsDeclaredAsTimestamp,
@@ -358,9 +359,17 @@ export async function writeMigrationFiles(
             : logSchemaChanges(connection);
     // The date columns which are still `timestamp` are left out of the diff, which would drop and
     // re-add them. The timestamptz migration converts them, keeping their values.
+    // Likewise the poolId columns of Customers and CustomerGroups which the database lacks:
+    // migrateCustomersToPools fills them and then sets NOT NULL.
+    let poolUpgrade = false;
     const { result: sqlInMemory, columns: timestampColumns } = options.fromEmpty
         ? { result: await logChanges(), columns: [] }
-        : await withUnconvertedTimestampColumns(connection, logChanges);
+        : await withUnconvertedTimestampColumns(connection, () =>
+              withMissingPoolColumnsNullable(connection, columnsAdded => {
+                  poolUpgrade = columnsAdded > 0;
+                  return logChanges();
+              }),
+          );
     // mysql escapes identifiers with backticks, so its migration query strings are wrapped in
     // double quotes; every other driver uses template-literal backticks.
     const isMysql = connection.driver instanceof MysqlDriver;
@@ -418,10 +427,14 @@ export async function writeMigrationFiles(
                     upSqls,
                     downSqls.reverse(),
                     translationTablesToDeduplicate,
-                    pricingFiles.length
+                    (pricingFiles.length
                         ? `// The order pricing columns are added nullable here. The migrations after this one fill\n` +
-                              `// them and then set their constraints: ${pricingFiles.map(f => f.file).join(', ')}.\n`
-                        : '',
+                          `// them and then set their constraints: ${pricingFiles.map(f => f.file).join(', ')}.\n`
+                        : '') +
+                        (poolUpgrade
+                            ? `// The poolId columns of the Customers and CustomerGroups are added nullable here. Call\n` +
+                              `// migrateCustomersToPools() after migrateChannelsToStores() to fill them and set NOT NULL.\n`
+                            : ''),
                 ),
             },
             ...pricingFiles,

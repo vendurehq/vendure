@@ -4,10 +4,11 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { RequestContext } from '../../../api/common/request-context';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
+import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Customer } from '../../../entity/customer/customer.entity';
 import { ChannelService } from '../../services/channel.service';
 import { CustomerService } from '../../services/customer.service';
-import { IdentityScopeService } from '../identity-scope/identity-scope.service';
+import { getActivePoolId } from '../utils/pool-scope';
 
 /**
  * @description
@@ -21,7 +22,7 @@ export class CustomerChannelAssignmentService {
         private configService: ConfigService,
         private customerService: CustomerService,
         private channelService: ChannelService,
-        private identityScopeService: IdentityScopeService,
+        private connection: TransactionalConnection,
     ) {}
 
     /**
@@ -43,7 +44,7 @@ export class CustomerChannelAssignmentService {
         const { disableAuth, customerChannelAssignmentStrategy } = this.configService.authOptions;
 
         // The default Channel and disableAuth dev mode always assign and never consult the strategy.
-        // TODO(v4-channels P5-1): every Customer is a member of the default Channel; this goes with its Customer rows when Customers move to pools
+        // TODO(v4-channels P5-2): every Customer is a member of the default Channel; the CustomerStore link replaces that superset with ctx.isGlobal.
         const defaultChannel = await this.channelService.getDefaultChannel(ctx);
         const isGated = !disableAuth && !idsAreEqual(ctx.channelId, defaultChannel.id);
 
@@ -59,11 +60,10 @@ export class CustomerChannelAssignmentService {
         if (!customer) {
             return;
         }
-        // A Customer never joins a Channel outside its identity scope, whatever the strategy
-        // says. On such a Channel the session is a guest, and the same email address may belong
-        // to a different Customer there. This applies to the default Channel too.
-        // TODO(v4-channels P5-1): isCustomerInChannelScope(customer, channel) becomes a CustomerPool check against ctx.pool.
-        if (!(await this.identityScopeService.isCustomerInChannelScope(customer, ctx.channel))) {
+        // A Customer never joins a Channel whose Store is in another pool, whatever the strategy
+        // says. There the session is a guest, and the same email address may belong to a
+        // different Customer. This applies to the default Channel too.
+        if (!idsAreEqual(customer.poolId, await getActivePoolId(ctx, this.connection))) {
             return;
         }
 

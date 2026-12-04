@@ -6,11 +6,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RequestContext } from '../../../api/common/request-context';
 import { ConfigService } from '../../../config/config.service';
 import { MockConfigService } from '../../../config/config.service.mock';
+import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Channel } from '../../../entity/channel/channel.entity';
 import { Customer } from '../../../entity/customer/customer.entity';
 import { ChannelService } from '../../services/channel.service';
 import { CustomerService } from '../../services/customer.service';
-import { IdentityScopeService } from '../identity-scope/identity-scope.service';
 
 import { CustomerChannelAssignmentService } from './customer-channel-assignment.service';
 
@@ -33,7 +33,8 @@ function createCtx(channelCode: string, hasUser = true): RequestContext {
     });
 }
 
-const customer = { id: 'T_5' } as Customer;
+const POOL_ID = 'T_1';
+const customer = { id: 'T_5', poolId: POOL_ID } as Customer;
 
 describe('CustomerChannelAssignmentService', () => {
     let service: CustomerChannelAssignmentService;
@@ -59,7 +60,16 @@ describe('CustomerChannelAssignmentService', () => {
                         getDefaultChannel: () => Promise.resolve({ id: DEFAULT_CHANNEL_ID }),
                     },
                 },
-                { provide: IdentityScopeService, useValue: { isCustomerInChannelScope: () => true } },
+                {
+                    // The context's Store is built from its Channel without a pool, so the pool is
+                    // read from the Store row
+                    provide: TransactionalConnection,
+                    useValue: {
+                        getRepository: () => ({
+                            findOne: () => Promise.resolve({ id: CHANNEL_ID, poolId: POOL_ID }),
+                        }),
+                    },
+                },
             ],
         }).compile();
 
@@ -70,7 +80,7 @@ describe('CustomerChannelAssignmentService', () => {
             customerChannelAssignmentStrategy: {
                 canAssignCustomerToChannel,
             },
-        } as any;
+        };
     });
 
     /** member-filtered call (filterOnChannel=true) returns the member; the unfiltered call the entity. */
@@ -115,6 +125,17 @@ describe('CustomerChannelAssignmentService', () => {
 
         it('skips an authenticated user that has no Customer record', async () => {
             mockCustomer({ isMember: false, exists: false });
+
+            await service.tryAssignToActiveChannel(createCtx(NON_DEFAULT_CODE));
+
+            expect(canAssignCustomerToChannel).not.toHaveBeenCalled();
+            expect(assignToChannels).not.toHaveBeenCalled();
+        });
+
+        it("never assigns a Customer of another pool than the Store's", async () => {
+            findOneByUserId.mockImplementation((_ctx: RequestContext, _userId: ID, filterOnChannel = true) =>
+                Promise.resolve(filterOnChannel ? undefined : { ...customer, poolId: 'T_9' }),
+            );
 
             await service.tryAssignToActiveChannel(createCtx(NON_DEFAULT_CODE));
 

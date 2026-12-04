@@ -4,6 +4,7 @@ import {
     Customer,
     CustomerService,
     ErrorResultUnion,
+    getActivePoolId,
     GuestCheckoutError,
     GuestCheckoutStrategy,
     Injector,
@@ -70,7 +71,10 @@ class TestGuestCheckoutStrategy implements GuestCheckoutStrategy {
                 },
             });
             if (existing) {
-                const newCustomer = new Customer(input);
+                const newCustomer = new Customer({
+                    ...input,
+                    poolId: await getActivePoolId(ctx, this.connection),
+                });
                 await this.channelService.assignToCurrentChannel(newCustomer, ctx);
                 return this.connection.getRepository(ctx, Customer).save(newCustomer);
             }
