@@ -39,6 +39,11 @@ export {
     OutOfStockThresholdMigrationResult,
     migrateOutOfStockThresholdToChannels,
 } from './v4_0_out_of_stock_threshold';
+export {
+    PaymentMethodCopy,
+    PaymentMethodOwnersMigrationResult,
+    migratePaymentMethodOwners,
+} from './v4_0_payment_method_owners';
 export { migrateRoleAssignmentData, removeLegacyRoleData } from './v4_0_role_assignments';
 export {
     RoleAssignmentMigrationPreview,
