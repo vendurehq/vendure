@@ -9,7 +9,7 @@ import {
 
 import {
     alignOwnerMetadata,
-    buildOwnerCheckExpression,
+    buildAtMostOneCheckExpression,
     buildScopeKeyExpression,
     createMissingOwnerChecks,
     findForbiddenScopeKeyForeignKey,
@@ -20,9 +20,9 @@ import {
 const doubleQuote = (name: string) => `"${name}"`;
 const backtick = (name: string) => `\`${name}\``;
 
-describe('buildOwnerCheckExpression()', () => {
+describe('buildAtMostOneCheckExpression()', () => {
     it('allows at most one owner column to be set', () => {
-        expect(buildOwnerCheckExpression(doubleQuote, 'ownerStoreId', 'ownerSellerId')).toBe(
+        expect(buildAtMostOneCheckExpression(doubleQuote, 'ownerStoreId', 'ownerSellerId')).toBe(
             '"ownerStoreId" IS NULL OR "ownerSellerId" IS NULL',
         );
     });
@@ -349,6 +349,6 @@ describe('createMissingOwnerChecks()', () => {
                 '))',
         );
         expect(String(error)).toContain("Check constraint 'CHK_fake' is violated.");
-        expect(String(error)).toContain('both ownerStoreId and ownerSellerId set');
+        expect(String(error)).toContain('both columns of the check set');
     });
 });

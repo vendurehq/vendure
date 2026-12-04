@@ -45,7 +45,7 @@ function RoleDetailPage() {
     const navigate = useNavigate();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const { t } = useLingui();
-    const { activeChannel } = useChannel();
+    const { activeChannel, channels } = useChannel();
 
     const { form, submitHandler, entity, isPending, resetForm } = useDetailPage({
         pageId,
@@ -77,8 +77,14 @@ function RoleDetailPage() {
     });
 
     // A new Role is owned by the active channel; an existing one keeps its owner
-    const ownerChannel = creatingNewEntity ? activeChannel : entity?.channel;
-    const isShared = ownerChannel?.code === DEFAULT_CHANNEL_CODE;
+    // (a Store has the id of its Channel)
+    const ownerChannel = creatingNewEntity
+        ? activeChannel
+        : entity?.owner.kind === 'STORE'
+          ? channels.find(channel => channel.id === entity.owner.storeId)
+          : undefined;
+    const hasGlobalOwner = !creatingNewEntity && entity?.owner.kind === 'GLOBAL';
+    const isShared = hasGlobalOwner || ownerChannel?.code === DEFAULT_CHANNEL_CODE;
 
     return (
         <Page pageId={pageId} form={form} submitHandler={submitHandler} entity={entity}>
@@ -112,7 +118,7 @@ function RoleDetailPage() {
                             render={({ field }) => <Input {...field} />}
                         />
                     </DetailFormGrid>
-                    {ownerChannel && (
+                    {(ownerChannel || hasGlobalOwner) && (
                         <p className="text-sm text-muted-foreground mt-4" data-testid="role-owner-note">
                             {isShared ? (
                                 creatingNewEntity ? (
@@ -121,21 +127,18 @@ function RoleDetailPage() {
                                         can be assigned on every channel.
                                     </Trans>
                                 ) : (
-                                    <Trans>
-                                        This is a shared role, owned by the default channel. It can be
-                                        assigned on every channel.
-                                    </Trans>
+                                    <Trans>This is a shared role. It can be assigned on every channel.</Trans>
                                 )
                             ) : creatingNewEntity ? (
                                 <Trans>
                                     This role will be owned by the channel{' '}
-                                    <ChannelCodeLabel code={ownerChannel.code} /> and can only be assigned
+                                    <ChannelCodeLabel code={ownerChannel?.code} /> and can only be assigned
                                     there. Create it on the default channel to share it across channels.
                                 </Trans>
                             ) : (
                                 <Trans>
                                     This role is owned by the channel{' '}
-                                    <ChannelCodeLabel code={ownerChannel.code} /> and can only be assigned
+                                    <ChannelCodeLabel code={ownerChannel?.code} /> and can only be assigned
                                     there.
                                 </Trans>
                             )}

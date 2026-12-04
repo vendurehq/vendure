@@ -1,8 +1,8 @@
 import { ID, idsAreEqual, RequestContext } from '@vendure/core';
 
 /**
- * Whether the active user may act on the given Channel. Global permissions (SuperAdmin) apply on
- * every Channel, so their holder is listed in `channelPermissions` only for the default Channel.
+ * Whether the active user may act on the given Channel. The permissions of a global assignment
+ * apply in every Channel, and `channelPermissions` lists only the Channels of Store assignments.
  */
 export function userCanAccessChannel(ctx: RequestContext, channelId: ID): boolean {
     const user = ctx.session?.user;

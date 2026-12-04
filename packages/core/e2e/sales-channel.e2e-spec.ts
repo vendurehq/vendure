@@ -30,6 +30,7 @@ import {
     updateChannelDocument,
 } from './graphql/shared-definitions';
 import { addItemToOrderDocument, getActiveOrderDocument } from './graphql/shop-definitions';
+import { storeScope } from './utils/role-scope';
 
 async function expectRejects(operation: () => Promise<unknown>, message: string) {
     await expect(operation()).rejects.toThrow(message);
@@ -733,7 +734,7 @@ describe('SalesChannels', () => {
                     firstName: 'No',
                     lastName: 'SalesChannels',
                     password: 'test-password',
-                    roleAssignments: [{ roleId: createRole.id, channelId: euStore.storeId }],
+                    roleAssignments: [{ roleId: createRole.id, scope: storeScope(euStore.storeId) }],
                 },
             });
             await adminClient.asUserWithCredentials('no-sales-channels@test.com', 'test-password');

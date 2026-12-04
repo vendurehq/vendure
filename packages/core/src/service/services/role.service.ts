@@ -5,7 +5,6 @@ import {
     DeletionResponse,
     DeletionResult,
     Permission,
-    RoleAssignmentInput,
     UpdateRoleInput,
 } from '@vendure/common/lib/generated-types';
 import {
@@ -30,23 +29,52 @@ import { Instrument } from '../../common/instrument-decorator';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
-import { Logger } from '../../config/logger/vendure-logger';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Channel } from '../../entity/channel/channel.entity';
-import { Role } from '../../entity/role/role.entity';
 import { RoleAssignment } from '../../entity/role-assignment/role-assignment.entity';
+import { Role } from '../../entity/role/role.entity';
+import { Seller } from '../../entity/seller/seller.entity';
+import { Store } from '../../entity/store/store.entity';
 import { EventBus } from '../../event-bus';
 import { RoleEvent } from '../../event-bus/events/role-event';
-import { hasLegacyRoleTables } from '../../migration-utils/v4_0_role_assignments';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import {
     ResolvedUserPermissions,
     RolePermissionResolver,
 } from '../helpers/role-permission-resolver/role-permission-resolver';
+import { getDefaultCreateOwner } from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
+import {
+    getRoleOwnerScope,
+    GLOBAL_SCOPE,
+    isGlobalScope,
+    ownerAllowsScope,
+    RoleAssignmentPair,
+    RoleAssignmentScope,
+    scopesAreEqual,
+} from '../helpers/utils/role-assignment-scope';
 import { withLockIfSupported } from '../helpers/utils/with-lock-if-supported';
+
+/**
+ * @description
+ * The result of {@link RoleService.getGrantableScopesByRole} for one Role.
+ *
+ * @docsCategory services
+ * @since 4.0.0
+ */
+export interface GrantableRoleScopes {
+    roleId: ID;
+    /** Whether the active user may grant the Role globally */
+    global: boolean;
+    /** The Stores in which the active user may grant the Role */
+    storeIds: ID[];
+    /** The Sellers for which the active user may grant the Role */
+    sellerIds: ID[];
+    /** Whether the active user may grant the Role at every scope it may be assigned at */
+    everywhere: boolean;
+}
 
 /**
  * @description
@@ -83,15 +111,8 @@ export class RoleService {
     }
 
     async initRoles() {
-        const defaultChannel = await this.connection.rawConnection
-            .getRepository(Channel)
-            .findOne({ where: { code: DEFAULT_CHANNEL_CODE } });
-        if (!defaultChannel) {
-            throw new InternalServerError('error.default-channel-not-found');
-        }
-        await this.ensureSuperAdminRoleExists(defaultChannel.id);
-        await this.ensureRoleEditorRoleExists(defaultChannel.id);
-        await this.ensureRolesHaveOwners(defaultChannel.id);
+        await this.ensureSuperAdminRoleExists();
+        await this.ensureRoleEditorRoleExists();
         await this.ensureRolesHaveValidPermissions();
     }
 
@@ -120,8 +141,8 @@ export class RoleService {
     /**
      * @description
      * Returns the ids of all the Roles which the active user may read: the system roles, the
-     * Roles owned by a Channel on which the active user holds `ReadRole`, and the Roles they may
-     * grant somewhere ({@link canGrant}). Cached for the duration of the request, since a single
+     * Roles whose owner scope the active user holds `ReadRole` at, and the Roles they may grant
+     * somewhere ({@link canGrant}). Cached for the duration of the request, since a single
      * request may resolve it many times, e.g. once per User in a list query.
      *
      * @since 3.7.3
@@ -133,7 +154,7 @@ export class RoleService {
             async () => {
                 // TODO: this materializes the full role list per request and builds
                 // IN clauses proportional to the role count; rework the gate into a SQL
-                // predicate on the list query (role.channelId makes that possible) for
+                // predicate on the list query (the owner columns make that possible) for
                 // instances with thousands of Roles.
                 const allRoles = await this.getAllRoles(ctx);
                 const visibleRoleIds: ID[] = [];
@@ -250,21 +271,21 @@ export class RoleService {
 
     /**
      * @description
-     * Whether the Role is a shared Role: owned by the default Channel, and so assignable on
-     * every Channel. See {@link Role}.
+     * Whether the Role is a global Role, owned neither by a Store nor by a Seller, and so
+     * assignable at every scope. See {@link Role}.
      *
      * @since 4.0.0
      */
-    async isSharedRole(ctx: RequestContext, role: Role): Promise<boolean> {
-        return role.channelId != null && idsAreEqual(role.channelId, await this.getDefaultChannelId(ctx));
+    isGlobalRole(role: Role): boolean {
+        return isGlobalScope(getRoleOwnerScope(role));
     }
 
     /**
-     * The read gate. A Role is visible to an actor who holds `ReadRole` on its owning Channel,
-     * and to an actor who may grant it ({@link canGrant}) somewhere. The second clause lets an
+     * The read gate. A Role is visible to an actor who holds `ReadRole` at its owner scope, and
+     * to an actor who may grant it ({@link canGrant}) somewhere. The second clause lets an
      * administrator who manages other administrators list the Roles they may grant without
-     * holding the Role CRUD permissions. A Role owned by another Channel can only be granted
-     * on that Channel, so it stays invisible to administrators of other Channels.
+     * holding the Role CRUD permissions. A Role owned by a Store can only be granted in that
+     * Store, so it stays invisible to administrators of other Stores.
      *
      * The system roles are visible to any actor holding `ReadRole` or `ReadAdministrator`:
      * they cannot be modified or deleted through the API, so there is nothing to protect.
@@ -273,33 +294,19 @@ export class RoleService {
         if (this.isSystemRole(role)) {
             return true;
         }
-        const gatingChannelId = await this.getGatingChannelId(ctx, role);
-        if (await this.userHasPermissionOnChannel(ctx, gatingChannelId, Permission.ReadRole)) {
+        const ownerScope = getRoleOwnerScope(role);
+        if (await this.activeUserHasAllPermissionsAt(ctx, ownerScope, [Permission.ReadRole])) {
             return true;
         }
-        if (role.channelId == null) {
-            return false;
-        }
-        if (await this.isSharedRole(ctx, role)) {
+        if (isGlobalScope(ownerScope)) {
             return this.activeUserHoldsPermissionsOnAnyChannel(ctx, role.permissions);
         }
-        return this.roleIsGrantableOnChannel(ctx, role, role.channelId);
-    }
-
-    /**
-     * The Channel on which the Role CRUD permissions gate reading, updating and deleting the
-     * Role: its owning Channel. A Role without an owner, which only a v3 server can create
-     * during a rolling upgrade, is gated on the default Channel until the migration sets its
-     * owner.
-     */
-    private async getGatingChannelId(ctx: RequestContext, role: Role): Promise<ID> {
-        return role.channelId ?? (await this.getDefaultChannelId(ctx));
+        return this.roleIsGrantableAt(ctx, role, ownerScope);
     }
 
     /**
      * @description
-     * The id of the default Channel, which owns the shared Roles and holds the SuperAdmin
-     * assignment rows. Cached for the request.
+     * The id of the default Channel. Cached for the request.
      *
      * @internal
      */
@@ -331,6 +338,32 @@ export class RoleService {
         const { channels, globalPermissions } = await this.getActiveUserResolvedPermissions(ctx);
         const channel = channels.find(c => idsAreEqual(c.id, channelId));
         return unique([...globalPermissions, ...(channel?.permissions ?? [])]);
+    }
+
+    /**
+     * The permissions the active user holds at the scope: their global permissions, and at a
+     * Store scope also those of their assignments in that Store.
+     */
+    private async getActiveUserPermissionsAt(
+        ctx: RequestContext,
+        scope: RoleAssignmentScope,
+    ): Promise<Permission[]> {
+        if (scope.storeId != null) {
+            // TODO(v4-channels P4-2): the per-Store entries are keyed by the Channel id, which the Store shares while Channel exists.
+            return this.getActiveUserPermissionsOnChannel(ctx, scope.storeId);
+        }
+        // TODO(v4-channels P4-2): a Seller scope is covered by global assignments only until permissions are resolved per Seller.
+        const { globalPermissions } = await this.getActiveUserResolvedPermissions(ctx);
+        return globalPermissions;
+    }
+
+    private async activeUserHasAllPermissionsAt(
+        ctx: RequestContext,
+        scope: RoleAssignmentScope,
+        permissions: Permission[],
+    ): Promise<boolean> {
+        const held = await this.getActiveUserPermissionsAt(ctx, scope);
+        return permissions.every(permission => held.includes(permission));
     }
 
     /**
@@ -377,17 +410,17 @@ export class RoleService {
 
     /**
      * @description
-     * The grant predicate: whether the active user may grant the Role on the Channel, or
-     * take it away again. True iff
+     * The grant predicate: whether the active user may grant the Role at the scope (global, a
+     * Store or a Seller), or take it away again. True iff
      *
-     * - the Role may be assigned on that Channel at all: it is a shared Role (owned by the
-     *   default Channel), or the Channel is the Role's owning Channel, and
-     * - the active user holds every permission of the Role on that Channel. The Role's
+     * - the Role may be assigned at that scope at all ({@link roleIsAssignableAt}), and
+     * - the active user holds every permission of the Role at that scope. The Role's
      *   permission list is the ceiling, so an actor can only hand out what they hold
      *   themselves: a holder of `UpdateAdministrator` cannot grant themselves the strongest
-     *   Role present on their Channel, and only a SuperAdmin can grant the SuperAdmin Role.
+     *   Role present in their Store, only an actor holding the permissions globally can grant
+     *   a Role globally, and only a SuperAdmin can grant the SuperAdmin Role.
      *
-     * An unknown Role, and a Role without an owner (see {@link Role}), is never grantable.
+     * An unknown Role is never grantable.
      *
      * The same predicate decides every assignment write ({@link RoleAssignmentService.assign},
      * {@link RoleAssignmentService.remove}) and filters every assignment read
@@ -396,7 +429,7 @@ export class RoleService {
      *
      * @since 4.0.0
      */
-    async canGrant(ctx: RequestContext, roleId: ID, channelId: ID): Promise<boolean> {
+    async canGrant(ctx: RequestContext, roleId: ID, scope: RoleAssignmentScope): Promise<boolean> {
         // Cached for the request: authority checks call this once per assignment of a User.
         const role = await this.requestContextCache.get(
             ctx,
@@ -406,16 +439,16 @@ export class RoleService {
         if (!role) {
             return false;
         }
-        return this.roleIsGrantableOnChannel(ctx, role, channelId);
+        return this.roleIsGrantableAt(ctx, role, scope);
     }
 
     /**
      * @description
-     * Asserts {@link canGrant} for every one of the given `(roleId, channelId)` pairs.
+     * Asserts {@link canGrant} for every one of the given `(roleId, scope)` pairs.
      *
      * The Roles are read with a shared lock held until the surrounding transaction commits.
-     * {@link update} takes an exclusive lock on the Role before checking the Channels it is
-     * assigned on, so a Role's permissions cannot widen between this check and the write of
+     * {@link update} takes an exclusive lock on the Role before checking the scopes it is
+     * assigned at, so a Role's permissions cannot widen between this check and the write of
      * the assignment, nor the assignment slip past the permission check of a concurrent
      * update. Call it inside the transaction which writes the assignments.
      *
@@ -423,7 +456,7 @@ export class RoleService {
      * @throws {UserInputError} if the active user may not grant one of the pairs
      * @since 4.0.0
      */
-    async assertActiveUserCanGrantRoles(ctx: RequestContext, pairs: RoleAssignmentInput[]): Promise<void> {
+    async assertActiveUserCanGrantRoles(ctx: RequestContext, pairs: RoleAssignmentPair[]): Promise<void> {
         if (pairs.length === 0) {
             return;
         }
@@ -440,7 +473,7 @@ export class RoleService {
             if (!role) {
                 throw new EntityNotFoundError('Role', pair.roleId);
             }
-            if (!(await this.roleIsGrantableOnChannel(ctx, role, pair.channelId))) {
+            if (!(await this.roleIsGrantableAt(ctx, role, pair.scope))) {
                 throw new UserInputError('error.active-user-does-not-have-sufficient-permissions');
             }
         }
@@ -448,41 +481,48 @@ export class RoleService {
 
     /**
      * @description
-     * Evaluates {@link canGrant} over every Role and every Channel: for each Role the active
-     * user may grant somewhere, the ids of the Channels they may grant it on. Roles the
-     * active user may grant nowhere are absent. `everywhere` is true when the Role is grantable
-     * on every Channel it may be assigned on, so that a query can match the Role without listing
-     * the Channels. This is the batch form of `canGrant` behind the filtered assignment list
-     * ({@link RoleAssignmentService.findAll}).
+     * Evaluates {@link canGrant} over every Role and every scope: for each Role the active user
+     * may grant somewhere, whether they may grant it globally, and the ids of the Stores and
+     * Sellers they may grant it in. Roles the active user may grant nowhere are absent.
+     * `everywhere` is true when the Role is grantable at every scope it may be assigned at, so
+     * that a query can match the Role without listing the Stores. This is the batch form of
+     * `canGrant` behind the filtered assignment list ({@link RoleAssignmentService.findAll}).
      *
      * @since 4.0.0
      */
-    async getGrantableChannelIdsByRole(
-        ctx: RequestContext,
-    ): Promise<Array<{ roleId: ID; channelIds: ID[]; everywhere: boolean }>> {
+    async getGrantableScopesByRole(ctx: RequestContext): Promise<GrantableRoleScopes[]> {
         const roles = await this.connection.getRepository(ctx, Role).find();
-        const channels = await this.connection.getRepository(ctx, Channel).find();
-        const defaultChannelId = await this.getDefaultChannelId(ctx);
-        const result: Array<{ roleId: ID; channelIds: ID[]; everywhere: boolean }> = [];
+        // TODO(v4-channels P4-7): loops over every Role and every Store; replace with set algebra over the actor's assignments.
+        const stores = await this.connection.getRepository(ctx, Store).find({ select: { id: true } });
+        const sellers = await this.connection.getRepository(ctx, Seller).find({ select: { id: true } });
+        const result: GrantableRoleScopes[] = [];
         for (const role of roles) {
-            if (role.channelId == null) {
-                continue;
-            }
-            // A Role owned by a Channel other than the default one can only be assigned there
-            const assignableChannelIds = idsAreEqual(role.channelId, defaultChannelId)
-                ? channels.map(channel => channel.id)
-                : [role.channelId];
-            const channelIds: ID[] = [];
-            for (const channelId of assignableChannelIds) {
-                if (await this.roleIsGrantableOnChannel(ctx, role, channelId)) {
-                    channelIds.push(channelId);
+            const ownerScope = getRoleOwnerScope(role);
+            const isGlobal = isGlobalScope(ownerScope);
+            const assignable: RoleAssignmentScope[] = isGlobal
+                ? [
+                      ownerScope,
+                      ...stores.map(store => ({ storeId: store.id, sellerId: null })),
+                      ...sellers.map(seller => ({ storeId: null, sellerId: seller.id })),
+                  ]
+                : [ownerScope];
+            const grantable: RoleAssignmentScope[] = [];
+            for (const scope of assignable) {
+                if (await this.roleIsGrantableAt(ctx, role, scope)) {
+                    grantable.push(scope);
                 }
             }
-            if (channelIds.length) {
+            if (grantable.length) {
                 result.push({
                     roleId: role.id,
-                    channelIds,
-                    everywhere: channelIds.length === assignableChannelIds.length,
+                    global: grantable.some(isGlobalScope),
+                    storeIds: grantable
+                        .filter(scope => scope.storeId != null)
+                        .map(scope => scope.storeId as ID),
+                    sellerIds: grantable
+                        .filter(scope => scope.sellerId != null)
+                        .map(scope => scope.sellerId as ID),
+                    everywhere: grantable.length === assignable.length,
                 });
             }
         }
@@ -491,80 +531,88 @@ export class RoleService {
 
     /**
      * @description
-     * Whether the Role may be assigned on the Channel at all, whoever assigns it: a shared Role
-     * on any Channel, any other Role on its owning Channel only. See {@link Role}.
+     * Whether the Role may be assigned at the scope at all, whoever assigns it: a global Role at
+     * every scope, a Role owned by a Store or Seller at that scope only. See {@link Role}. The
+     * SuperAdmin Role may only be assigned globally.
      *
      * @since 4.0.0
      */
-    async roleIsAssignableOnChannel(ctx: RequestContext, role: Role, channelId: ID): Promise<boolean> {
-        if (role.channelId == null) {
+    roleIsAssignableAt(role: Role, scope: RoleAssignmentScope): boolean {
+        if (role.permissions.includes(Permission.SuperAdmin) && !isGlobalScope(scope)) {
             return false;
         }
-        return idsAreEqual(role.channelId, channelId) || this.isSharedRole(ctx, role);
+        return ownerAllowsScope(role, scope);
     }
 
-    private async roleIsGrantableOnChannel(ctx: RequestContext, role: Role, channelId: ID): Promise<boolean> {
-        if (!(await this.roleIsAssignableOnChannel(ctx, role, channelId))) {
+    private async roleIsGrantableAt(
+        ctx: RequestContext,
+        role: Role,
+        scope: RoleAssignmentScope,
+    ): Promise<boolean> {
+        if (!this.roleIsAssignableAt(role, scope)) {
             return false;
         }
-        return this.userHasAllPermissionsOnChannel(ctx, channelId, role.permissions);
+        return this.activeUserHasAllPermissionsAt(ctx, scope, role.permissions);
     }
 
     /**
-     * The ids of the Channels on which the Role currently has assignment rows, read with a
-     * shared lock (see {@link assertActiveUserCanGrantRoles}). Soft-deleted Users hold no
-     * rows: the Administrator and API-Key soft-deletes remove them
+     * The scopes at which the Role currently has assignment rows, read with a shared lock (see
+     * {@link assertActiveUserCanGrantRoles}). Soft-deleted Users hold no rows: the Administrator
+     * and API-Key soft-deletes remove them
      * ({@link RoleAssignmentService.removeAllAssignmentsForUser}).
      */
-    private async getChannelIdsWithAssignments(ctx: RequestContext, roleId: ID): Promise<ID[]> {
+    private async getScopesWithAssignments(ctx: RequestContext, roleId: ID): Promise<RoleAssignmentScope[]> {
         // No DISTINCT: Postgres does not allow it together with a row lock.
         const rows = await withLockIfSupported(
             this.connection
                 .getRepository(ctx, RoleAssignment)
                 .createQueryBuilder('assignment')
-                .select('assignment.channelId', 'channelId')
+                .select('assignment.storeId', 'storeId')
+                .addSelect('assignment.sellerId', 'sellerId')
                 .where('assignment.roleId = :roleId', { roleId }),
             'pessimistic_read',
-            qb => qb.getRawMany<{ channelId: ID }>(),
+            qb => qb.getRawMany<RoleAssignmentScope>(),
         );
-        return unique(rows.map(row => row.channelId));
+        return rows
+            .map(row => ({ storeId: row.storeId ?? null, sellerId: row.sellerId ?? null }))
+            .filter((scope, i, all) => all.findIndex(other => scopesAreEqual(other, scope)) === i);
     }
 
     /**
      * @description
-     * Creates a Role owned by the active Channel. A Role created on the default Channel is a
-     * shared Role, which may be assigned on any Channel; a Role created on any other Channel
-     * may only be assigned on that Channel. See {@link Role}.
+     * Creates a Role owned by the context: a global Role in a global context, which may be
+     * assigned at every scope, and otherwise a Role owned by the context's Store, which may only
+     * be assigned in that Store. See {@link Role}.
      *
-     * The active user must hold `CreateRole` and every permission of the new Role on the
-     * active Channel.
+     * The active user must hold `CreateRole` and every permission of the new Role at the scope
+     * which will own it: globally for a global Role.
      */
     async create(ctx: RequestContext, input: CreateRoleInput): Promise<Role> {
         this.checkPermissionsAreValid(input.permissions);
         this.checkCodeIsNotReserved(input.code);
         const permissions = unique([Permission.Authenticated, ...input.permissions]);
+        // TODO(v4-channels P4-3): a Role created in a Seller context is owned by the Seller.
+        const ownerScope = getRoleOwnerScope(getDefaultCreateOwner(ctx));
         if (
-            // TODO(v4-channels P4-2): the CreateRole permission is checked on the request Channel; resolve it per scope (global, Store or Seller).
-            !(await this.userHasPermissionOnChannel(ctx, ctx.channelId, Permission.CreateRole)) ||
-            // TODO(v4-channels P4-2): the role's permissions are checked on the request Channel; resolve them per scope (global, Store or Seller).
-            !(await this.userHasAllPermissionsOnChannel(ctx, ctx.channelId, permissions))
+            !(await this.activeUserHasAllPermissionsAt(ctx, ownerScope, [
+                Permission.CreateRole,
+                ...permissions,
+            ]))
         ) {
             throw new UserInputError('error.active-user-does-not-have-sufficient-permissions');
         }
-        // TODO(v4-channels P4-1): a new Role is owned by the request Channel; Role owners become global, a Store or a Seller.
-        const role = await this.createRoleEntity(ctx, input, ctx.channelId);
+        const role = await this.createRoleEntity(ctx, input, ownerScope);
         await this.eventBus.publish(new RoleEvent(ctx, role, 'created', input));
         return assertFound(this.findOne(ctx, role.id));
     }
 
     /**
      * @description
-     * Updates a Role. The active user must hold `UpdateRole` on the Role's owning Channel.
+     * Updates a Role. The active user must hold `UpdateRole` at the Role's owner scope.
      * When the permissions change, the active user must also hold every permission of the
-     * new list on the owning Channel and on every Channel where the Role is assigned:
-     * otherwise an actor could add permissions they do not hold to a Role they hold
-     * themselves, or to one held on a Channel where they lack them, and so widen what its
-     * holders may do.
+     * new list at the owner scope and at every scope where the Role is assigned: otherwise an
+     * actor could add permissions they do not hold to a Role they hold themselves, or to one
+     * held at a scope where they lack them, and so widen what its holders may do.
      *
      * The Role is locked until the surrounding transaction commits, see
      * {@link assertActiveUserCanGrantRoles}.
@@ -590,18 +638,15 @@ export class RoleService {
         if (!role) {
             throw new EntityNotFoundError('Role', input.id);
         }
-        const gatingChannelId = await this.getGatingChannelId(ctx, role);
-        if (!(await this.userHasPermissionOnChannel(ctx, gatingChannelId, Permission.UpdateRole))) {
+        const ownerScope = getRoleOwnerScope(role);
+        if (!(await this.activeUserHasAllPermissionsAt(ctx, ownerScope, [Permission.UpdateRole]))) {
             throw new UserInputError('error.active-user-cannot-manage-role', { roleCode: role.code });
         }
         if (input.permissions) {
             const permissions = unique([Permission.Authenticated, ...input.permissions]);
-            const channelIds = unique([
-                gatingChannelId,
-                ...(await this.getChannelIdsWithAssignments(ctx, role.id)),
-            ]);
-            for (const channelId of channelIds) {
-                if (!(await this.userHasAllPermissionsOnChannel(ctx, channelId, permissions))) {
+            const scopes = [ownerScope, ...(await this.getScopesWithAssignments(ctx, role.id))];
+            for (const scope of scopes) {
+                if (!(await this.activeUserHasAllPermissionsAt(ctx, scope, permissions))) {
                     throw new UserInputError('error.active-user-does-not-have-sufficient-permissions');
                 }
             }
@@ -623,7 +668,7 @@ export class RoleService {
 
     /**
      * @description
-     * Deletes a Role. The active user must hold `DeleteRole` on the Role's owning Channel.
+     * Deletes a Role. The active user must hold `DeleteRole` at the Role's owner scope.
      */
     async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
         const role = await this.findOne(ctx, id);
@@ -633,8 +678,9 @@ export class RoleService {
         if (this.isSystemRole(role)) {
             throw new InternalServerError('error.cannot-delete-role', { roleCode: role.code });
         }
-        const gatingChannelId = await this.getGatingChannelId(ctx, role);
-        if (!(await this.userHasPermissionOnChannel(ctx, gatingChannelId, Permission.DeleteRole))) {
+        if (
+            !(await this.activeUserHasAllPermissionsAt(ctx, getRoleOwnerScope(role), [Permission.DeleteRole]))
+        ) {
             throw new UserInputError('error.active-user-cannot-manage-role', { roleCode: role.code });
         }
         const deletedRole = new Role(role);
@@ -648,16 +694,36 @@ export class RoleService {
 
     /**
      * @description
-     * Deletes every Role owned by the given Channel and publishes a `deleted` {@link RoleEvent}
-     * for each. Performs no authorization: this is the primitive behind the Channel delete,
-     * which calls it after removing the Channel's assignments. A Role owned by a Channel
-     * other than the default one can only be assigned there, so no Role deleted here is held
-     * on another Channel.
+     * Deletes every Role owned by the given Store and publishes a `deleted` {@link RoleEvent}
+     * for each, removing their assignments first. Performs no authorization: this is the
+     * primitive behind the Store delete, whose owner foreign key would otherwise refuse it. A
+     * Role owned by a Store can only be assigned there, so no Role deleted here is held
+     * elsewhere.
      *
      * @since 4.0.0
      */
-    async deleteRolesOwnedByChannel(ctx: RequestContext, channelId: ID): Promise<void> {
-        const roles = await this.connection.getRepository(ctx, Role).find({ where: { channelId } });
+    async deleteRolesOwnedByStore(ctx: RequestContext, storeId: ID): Promise<void> {
+        await this.deleteRoles(
+            ctx,
+            await this.connection.getRepository(ctx, Role).find({ where: { ownerStoreId: storeId } }),
+        );
+    }
+
+    /**
+     * @description
+     * Deletes every Role owned by the given Seller, as {@link deleteRolesOwnedByStore} does for a
+     * Store. This is the primitive behind the Seller delete.
+     *
+     * @since 4.0.0
+     */
+    async deleteRolesOwnedBySeller(ctx: RequestContext, sellerId: ID): Promise<void> {
+        await this.deleteRoles(
+            ctx,
+            await this.connection.getRepository(ctx, Role).find({ where: { ownerSellerId: sellerId } }),
+        );
+    }
+
+    private async deleteRoles(ctx: RequestContext, roles: Role[]): Promise<void> {
         for (const role of roles) {
             const deletedRole = new Role(role);
             await this.removeAssignmentsOfRole(ctx, role.id);
@@ -697,9 +763,8 @@ export class RoleService {
     }
 
     /**
-     * Role codes are not unique, so a system Role is looked up among the Roles owned by the
-     * default Channel, or owned by none while a rolling upgrade has not set the owners yet. A
-     * Role with the same code on another Channel is never taken for it.
+     * Role codes are not unique, so a system Role is looked up among the global Roles. A Role
+     * with the same code owned by a Store or Seller is never taken for it.
      */
     private getRoleByCode(ctx: RequestContext | undefined, code: string) {
         const repository = ctx
@@ -707,10 +772,7 @@ export class RoleService {
             : this.connection.rawConnection.getRepository(Role);
 
         return repository.findOne({
-            where: [
-                { code, channel: { code: DEFAULT_CHANNEL_CODE } },
-                { code, channelId: IsNull() },
-            ],
+            where: { code, ownerStoreId: IsNull(), ownerSellerId: IsNull() },
         });
     }
 
@@ -730,7 +792,7 @@ export class RoleService {
      * are derived at check time from the `SuperAdmin` permission, so the role's own
      * permission array is not re-synced with all assignable permissions on boot.
      */
-    private async ensureSuperAdminRoleExists(defaultChannelId: ID) {
+    private async ensureSuperAdminRoleExists() {
         try {
             await this.getSuperAdminRole();
         } catch (err: any) {
@@ -741,7 +803,7 @@ export class RoleService {
                     description: SUPER_ADMIN_ROLE_DESCRIPTION,
                     permissions: [Permission.SuperAdmin],
                 },
-                defaultChannelId,
+                GLOBAL_SCOPE,
             );
         }
     }
@@ -750,7 +812,7 @@ export class RoleService {
      * The RoleEditor Role bundles the Role CRUD permissions. It is never granted
      * automatically, but it must always exist so that it can be granted explicitly.
      */
-    private async ensureRoleEditorRoleExists(defaultChannelId: ID) {
+    private async ensureRoleEditorRoleExists() {
         try {
             await this.getRoleEditorRole();
         } catch (err: any) {
@@ -766,41 +828,7 @@ export class RoleService {
                         Permission.DeleteRole,
                     ],
                 },
-                defaultChannelId,
-            );
-        }
-    }
-
-    /**
-     * The system roles are shared Roles, owned by the default Channel. Any other Role without
-     * an owner was either created by a v3 server during a rolling upgrade, in which case
-     * removeLegacyRoleData() derives its owner from the legacy role_channels_channel table,
-     * or written to the database directly, bypassing {@link create}. Once the legacy tables
-     * are gone, the latter become shared Roles, as every pre-v4 Role not confined to a single
-     * Channel does.
-     */
-    private async ensureRolesHaveOwners(defaultChannelId: ID) {
-        const repository = this.connection.rawConnection.getRepository(Role);
-        const ownerless = await repository.find({ where: { channelId: IsNull() } });
-        if (!ownerless.length) {
-            return;
-        }
-        const queryRunner = this.connection.rawConnection.createQueryRunner();
-        let legacyTablesExist: boolean;
-        try {
-            legacyTablesExist = await hasLegacyRoleTables(queryRunner);
-        } finally {
-            await queryRunner.release();
-        }
-        const toUpdate = ownerless.filter(role => this.isSystemRole(role) || !legacyTablesExist);
-        for (const role of toUpdate) {
-            await repository.update({ id: role.id }, { channelId: defaultChannelId });
-        }
-        const others = toUpdate.filter(role => !this.isSystemRole(role));
-        if (others.length) {
-            Logger.warn(
-                `Roles without an owning Channel have been assigned to the default Channel, which ` +
-                    `makes them shared Roles: ${others.map(role => role.code).join(', ')}`,
+                GLOBAL_SCOPE,
             );
         }
     }
@@ -823,13 +851,18 @@ export class RoleService {
         }
     }
 
-    private async createRoleEntity(ctx: RequestContext, input: CreateRoleInput, channelId: ID) {
+    private async createRoleEntity(
+        ctx: RequestContext,
+        input: CreateRoleInput,
+        ownerScope: Readonly<RoleAssignmentScope>,
+    ) {
         const role = new Role({
             code: input.code,
             description: input.description,
             permissions: unique([Permission.Authenticated, ...input.permissions]),
             customFields: input.customFields,
-            channelId,
+            ownerStoreId: ownerScope.storeId,
+            ownerSellerId: ownerScope.sellerId,
         });
         const newRole = await this.connection.getRepository(ctx, Role).save(role);
         await this.customFieldRelationService.updateRelations(ctx, Role, input, newRole);

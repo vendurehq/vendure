@@ -118,7 +118,11 @@ const CurrentUserQuery = graphql(`
                 id
                 identifier
                 roleAssignments {
-                    channelId
+                    scope {
+                        kind
+                        storeId
+                        sellerId
+                    }
                     role {
                         id
                         code
