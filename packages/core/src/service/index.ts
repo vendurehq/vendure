@@ -57,6 +57,7 @@ export * from './services/channel.service';
 export * from './services/collection.service';
 export * from './services/country.service';
 export * from './services/customer-group.service';
+export * from './services/customer-pool.service';
 export * from './services/customer.service';
 export * from './services/facet-value.service';
 export * from './services/facet.service';

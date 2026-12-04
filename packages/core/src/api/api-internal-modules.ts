@@ -21,6 +21,7 @@ import { ChannelResolver } from './resolvers/admin/channel.resolver';
 import { CollectionResolver } from './resolvers/admin/collection.resolver';
 import { CountryResolver } from './resolvers/admin/country.resolver';
 import { CustomerGroupResolver } from './resolvers/admin/customer-group.resolver';
+import { CustomerPoolResolver } from './resolvers/admin/customer-pool.resolver';
 import { CustomerResolver } from './resolvers/admin/customer.resolver';
 import { DraftOrderResolver } from './resolvers/admin/draft-order.resolver';
 import { DuplicateEntityResolver } from './resolvers/admin/duplicate-entity.resolver';
@@ -147,6 +148,7 @@ const adminResolvers = [
     TaxCategoryResolver,
     TaxRateResolver,
     SellerResolver,
+    CustomerPoolResolver,
     ZoneResolver,
 ];
 
