@@ -2,7 +2,7 @@
 title: "Populator"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/data-import/providers/populator/populator.ts" sourceLine="47" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/data-import/providers/populator/populator.ts" sourceLine="49" packageName="@vendure/core" />
 
 Responsible for populating the database with [InitialData](/reference/typescript-api/import-export/initial-data#initialdata), i.e. non-product data such as countries, tax rates,
 shipping methods, payment methods & roles.
@@ -21,13 +21,16 @@ class Populator {
 <MemberInfo kind="method" type={`(data: <a href='/reference/typescript-api/import-export/initial-data#initialdata'>InitialData</a>, channel?: <a href='/reference/typescript-api/entities/channel#channel'>Channel</a>) => `}   />
 
 Should be run *before* populating the products, so that there are TaxRates by which
-product prices can be set. If the `channel` argument is set, then any [ChannelAware](/reference/typescript-api/entities/interfaces#channelaware)entities will be assigned to that Channel.
+product prices can be set. If the `channel` argument is set, then any [ChannelAware](/reference/typescript-api/entities/interfaces#channelaware)entities will be assigned to that Channel. Without it, the data is populated in a global
+context, in the default Channel.
 ### populateCollections
 
 <MemberInfo kind="method" type={`(data: <a href='/reference/typescript-api/import-export/initial-data#initialdata'>InitialData</a>, channel?: <a href='/reference/typescript-api/entities/channel#channel'>Channel</a>) => `}   />
 
 Should be run *after* the products have been populated, otherwise the expected FacetValues will not
-yet exist.
+yet exist. Without a `channel`, the Collections are created in a global context, so they are
+global, and a Store whose `globalCatalog` is `ALL` lists them without a `CollectionStore`
+row. With a `channel`, they are owned by the Channel's Store.
 
 
 </div>
