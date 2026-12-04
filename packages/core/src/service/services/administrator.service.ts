@@ -374,8 +374,8 @@ export class AdministratorService {
                 await this.connection.getRepository(ctx, NativeAuthenticationMethod).save(nativeAuthMethod);
             }
         }
-        // Deprecated `roleIds` input (since 4.0.0): replaces the user's Roles in the request's Store, as in
-        // v3 (see RoleAssignmentService.replaceRolesFromRoleIds). Role changes otherwise go through the
+        // Deprecated `roleIds` input (since 4.0.0): replaces the user's Roles in the request's Store, or
+        // the global ones in the default Channel (see RoleAssignmentService.replaceRolesFromRoleIds). Role changes otherwise go through the
         // assignRolesToUser / removeRolesFromUser mutations. Remove this branch in v5.0.0.
         if (input.roleIds) {
             await this.roleAssignmentService.replaceRolesFromRoleIds(
@@ -467,9 +467,10 @@ export class AdministratorService {
 
     /**
      * @description
-     * Assigns a Role to the Administrator's User in the request's Store, as in v3, also in the
-     * default Channel. A global assignment needs {@link RoleAssignmentService.assign} with an
-     * explicit scope. The write goes through
+     * Assigns a Role to the Administrator's User in the request's Store, as in v3, or globally in a
+     * request to the default Channel (see {@link RoleAssignmentService.getDeprecatedInputPairs}).
+     * Any other scope needs {@link RoleAssignmentService.assign} with an explicit scope. The write
+     * goes through
      * {@link RoleAssignmentService.assign}, so the active user must be permitted to grant the
      * Role at that scope and a {@link RoleAssignmentEvent} is published.
      */

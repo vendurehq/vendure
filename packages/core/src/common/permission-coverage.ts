@@ -5,6 +5,7 @@ import { UserSellerPermissions, UserStorePermissions } from '../config/session-c
 
 import { PermissionDefinition, PermissionScope } from './permission-definition';
 import { allowedPermissionsAt } from './permission-scopes';
+import { idsAreEqual } from './utils';
 
 /**
  * @description
@@ -62,29 +63,6 @@ interface CoveringEntry {
 }
 
 /**
- * The Store and Seller entries by id, built once per permissions object: a check is then one map
- * lookup per scope, however many Stores the user holds roles in.
- */
-interface ScopedPermissionsIndex {
-    stores: Map<string, Permission[]>;
-    sellers: Map<string, Permission[]>;
-}
-
-const indexCache = new WeakMap<ScopedPermissions, ScopedPermissionsIndex>();
-
-function getIndex(source: ScopedPermissions): ScopedPermissionsIndex {
-    let index = indexCache.get(source);
-    if (!index) {
-        index = {
-            stores: new Map((source.storePermissions ?? []).map(e => [String(e.storeId), e.permissions])),
-            sellers: new Map((source.sellerPermissions ?? []).map(e => [String(e.sellerId), e.permissions])),
-        };
-        indexCache.set(source, index);
-    }
-    return index;
-}
-
-/**
  * @description
  * The permission entries of the source whose scope covers the target. This is the coverage rule
  * which every permission check goes through, the session checks of `RequestContext` as well as the
@@ -108,14 +86,19 @@ export function getEntriesCoveringTarget(
     if (target === 'global') {
         return entries;
     }
-    const index = getIndex(source);
     // The lookups by id are the coverage rule for a Store and a Seller entry
-    const storePermissions = target.storeId != null ? index.stores.get(String(target.storeId)) : undefined;
+    const { storeId, sellerId } = target;
+    const storePermissions =
+        storeId != null
+            ? source.storePermissions?.find(entry => idsAreEqual(entry.storeId, storeId))?.permissions
+            : undefined;
     if (storePermissions?.length) {
         entries.push({ kind: 'store', permissions: storePermissions });
     }
     const sellerPermissions =
-        target.sellerId != null ? index.sellers.get(String(target.sellerId)) : undefined;
+        sellerId != null
+            ? source.sellerPermissions?.find(entry => idsAreEqual(entry.sellerId, sellerId))?.permissions
+            : undefined;
     if (sellerPermissions?.length) {
         entries.push({ kind: 'seller', permissions: sellerPermissions });
     }
@@ -171,9 +154,16 @@ export function holdsAllPermissions(
 /**
  * @description
  * Whether the source holds any permission at all for the target, such as an administrator who may
- * see that a Store exists.
+ * see that a Store exists. The source is usually the session user of a {@link RequestContext}:
  *
- * @internal
+ * @example
+ * ```ts
+ * const user = ctx.session?.user;
+ * const canSeeStore = !!user && holdsSomePermissionFor(user, { storeId });
+ * ```
+ *
+ * @docsCategory auth
+ * @since 4.0.0
  */
 export function holdsSomePermissionFor(source: ScopedPermissions, target: PermissionTarget): boolean {
     return getEntriesCoveringTarget(source, target).length > 0;
