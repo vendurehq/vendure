@@ -6,6 +6,7 @@ export {
     FieldGroup,
     FieldLabel,
     FieldLegend,
+    FieldReset,
     FieldSeparator,
     FieldSet,
     FieldTitle,
