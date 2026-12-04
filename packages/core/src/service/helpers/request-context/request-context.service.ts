@@ -21,6 +21,7 @@ import { TransactionalConnection } from '../../../connection/transactional-conne
 import { Channel } from '../../../entity/channel/channel.entity';
 import { Market } from '../../../entity/market/market.entity';
 import { Order } from '../../../entity/order/order.entity';
+import { Store } from '../../../entity/store/store.entity';
 import { User } from '../../../entity/user/user.entity';
 import { ChannelService } from '../../services/channel.service';
 import { RolePermissionResolver } from '../role-permission-resolver/role-permission-resolver';
@@ -91,8 +92,10 @@ export class RequestContextService {
      * Store, which is also the Store the single-Store rule and the default Channel's global scope
      * both give.
      *
-     * A global context's currency still defaults to the Channel's default currency: the config has
-     * no default currency. Pass `currencyCode` to set another.
+     * The context is in the currency of its Market: the Store's default Market. Pass `currencyCode`
+     * for a Market of the Store in that currency, as {@link RequestContextService.forCurrency} chooses
+     * it. It throws when the Store has no Market in that currency. A global context without a Store
+     * has no Market, and takes `currencyCode` as given.
      *
      * @since 1.5.0
      */
@@ -152,7 +155,7 @@ export class RequestContextService {
             };
         }
         const scope = await this.resolveScope(channel, namesStore, explicitlyGlobal, 'create', config.ctx);
-        return new RequestContext({
+        const ctx = new RequestContext({
             req,
             apiType,
             channel,
@@ -163,11 +166,12 @@ export class RequestContextService {
                 languageCode ??
                 (explicitlyGlobal && !scope.store ? this.configService.defaultLanguageCode : undefined),
             acceptedLanguageCodes: this.getAcceptedLanguageCodes(req),
-            currencyCode,
+            currencyCode: scope.market ? undefined : currencyCode,
             session,
             isAuthorized: true,
             authorizedAsOwnerOnly: false,
         });
+        return currencyCode && ctx.market ? this.forCurrency(ctx, currencyCode) : ctx;
     }
 
     /**
@@ -191,7 +195,7 @@ export class RequestContextService {
 
         const hasOwnerPermission = !!requiredPermissions && requiredPermissions.includes(Permission.Owner);
         const languageCode = this.getLanguageCode(req, channel, scope);
-        const currencyCode = this.getCurrencyCode(req, channel);
+        this.checkRequestedCurrency(req, scope.market);
         const user = session && session.user;
         const isAuthorized = this.userHasRequiredPermissionsOnChannel(requiredPermissions, channel, user);
         const authorizedAsOwnerOnly = !isAuthorized && hasOwnerPermission;
@@ -203,7 +207,6 @@ export class RequestContextService {
             ...scope,
             languageCode,
             acceptedLanguageCodes: this.getAcceptedLanguageCodes(req),
-            currencyCode,
             session,
             isAuthorized,
             authorizedAsOwnerOnly,
@@ -256,7 +259,15 @@ export class RequestContextService {
         }
         // TODO(v4-channels P11-2): ignores the serialized _salesChannel id; load it by id once a Store has several.
         const mirror = await this.getStoreMirror(ctx.channel, ctx, scopeId);
-        const scope = { ...mirror, market: await this.findSerializedMarket(ctx, mirror) };
+        const market = await this.findSerializedMarket(ctx, mirror);
+        // A context serialized before v4.0 has no Market, but the currency it was enqueued in
+        const currencyCode = ctx.market ? undefined : ctx.currencyCode;
+        const scope = {
+            ...mirror,
+            market: currencyCode
+                ? await this.marketForKeptCurrency(ctx, { ...mirror, market }, currencyCode)
+                : market,
+        };
         // The full rows, in the language and currency the job was enqueued with
         return ctx.copy(ctx.channel, scope, { keepCurrencyAndLanguage: true }) as T;
     }
@@ -304,8 +315,77 @@ export class RequestContextService {
         // unless the caller needs the Channel's Store
         const keepsNoStore =
             !options?.withStore && ctx.isGlobal && !ctx.store && idsAreEqual(channel.id, ctx.channelId);
-        const scope = keepsNoStore ? undefined : await this.getStoreMirror(channel, ctx);
+        const mirror = keepsNoStore ? undefined : await this.getStoreMirror(channel, ctx);
+        const currencyCode = ctx.currencyCode;
+        const scope =
+            mirror && options?.keepCurrencyAndLanguage && currencyCode
+                ? { ...mirror, market: await this.marketForKeptCurrency(ctx, mirror, currencyCode) }
+                : mirror;
         return ctx.copy(channel, scope, options) as T;
+    }
+
+    /**
+     * @description
+     * Returns a copy of the context in a Market of its Store whose currency is the given one, or
+     * the context itself if its Market has that currency. Since v4.0 a Market has one currency, so
+     * this is the way to work in another currency of the Store, for example to price an Order in
+     * the currency it was created in.
+     *
+     * The Market is the context's own if it has the currency, else the Store's default Market if
+     * it has the currency, else the first Market of the Store (by id) with that currency. A Store
+     * without a Market in the currency throws an error.
+     *
+     * @since 4.0.0
+     */
+    async forCurrency<T extends RequestContext>(ctx: T, currencyCode: CurrencyCode): Promise<T> {
+        if (ctx.currencyCode === currencyCode) {
+            return ctx;
+        }
+        const market = ctx.store && (await this.findMarketInCurrency(ctx, ctx.store, currencyCode));
+        if (!market) {
+            throw new UserInputError('error.currency-not-available', { currencyCode });
+        }
+        const scope = { store: ctx.store, market, salesChannel: ctx.salesChannel };
+        return ctx.copy(ctx.channel, scope, { keepCurrencyAndLanguage: true }) as T;
+    }
+
+    /**
+     * The Market of the Store with the given currency, as {@link RequestContextService.forCurrency}
+     * chooses it, preferring `preferred` (the context's Market) and then the Store's default.
+     */
+    private async findMarketInCurrency(
+        ctx: RequestContext | undefined,
+        store: Store,
+        currencyCode: CurrencyCode,
+        preferred?: Market,
+    ): Promise<Market | undefined> {
+        if (preferred?.currencyCode === currencyCode) {
+            return preferred;
+        }
+        const inCurrency = (await this.channelService.getStoreMarkets(ctx, store.id))
+            .filter(m => m.currencyCode === currencyCode)
+            .sort((a, b) => compareIdsForLockOrder(a.id, b.id));
+        return inCurrency.find(m => idsAreEqual(m.id, store.defaultMarketId)) ?? inCurrency[0];
+    }
+
+    /**
+     * The Market in which a copy keeps the currency of its context: a Market of the new Store with
+     * that currency. A Store without one keeps its default Market, with the kept currency.
+     */
+    private async marketForKeptCurrency(
+        ctx: RequestContext,
+        scope: RequestContextScope,
+        currencyCode: CurrencyCode,
+    ): Promise<Market | undefined> {
+        if (!scope.store || scope.market?.currencyCode === currencyCode) {
+            return scope.market;
+        }
+        const market = await this.findMarketInCurrency(ctx, scope.store, currencyCode);
+        if (market || !scope.market) {
+            return market ?? scope.market;
+        }
+        // TODO(v4-channels P3-2): a seller Order in a currency its Store has no Market for; record and price the order's own Market.
+        return new Market({ ...scope.market, currencyCode });
     }
 
     /**
@@ -517,6 +597,7 @@ export class RequestContextService {
         const isValidFormat = queryLanguageCode && /^[a-zA-Z0-9_-]+$/.test(queryLanguageCode);
         return (
             (isValidFormat ? (queryLanguageCode as LanguageCode) : undefined) ??
+            scope.market?.defaultLanguageCode ??
             scope.store?.defaultLanguageCode ??
             // While Channel still exists, a Channel without a mirrored Store keeps its own default
             channel.defaultLanguageCode ??
@@ -528,14 +609,21 @@ export class RequestContextService {
         return parseAcceptLanguage(req?.headers?.['accept-language']);
     }
 
-    private getCurrencyCode(req: Request, channel: Channel): CurrencyCode | undefined {
-        const queryCurrencyCode = req.query && (req.query.currencyCode as CurrencyCode);
-        if (queryCurrencyCode && !channel.availableCurrencyCodes.includes(queryCurrencyCode)) {
-            throw new UserInputError('error.currency-not-available-in-channel', {
-                currencyCode: queryCurrencyCode,
+    /**
+     * Since v4.0 the currency of a request is its Market's. The v3 `currencyCode` query parameter
+     * is accepted when it names that currency, so that a storefront which always sends it keeps
+     * working. Any other value is rejected rather than ignored: the storefront would otherwise show
+     * prices in a currency it did not ask for.
+     */
+    private checkRequestedCurrency(req: Request, market: Market | undefined) {
+        const requested = req.query?.currencyCode;
+        if (requested && requested !== market?.currencyCode) {
+            throw new UserInputError('error.currency-not-in-market', {
+                currencyCode: String(requested),
+                marketCurrencyCode: market?.currencyCode ?? '',
+                header: this.configService.apiOptions.marketCodeKey,
             });
         }
-        return queryCurrencyCode ?? channel.defaultCurrencyCode;
     }
 
     /**

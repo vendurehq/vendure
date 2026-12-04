@@ -27,6 +27,7 @@ import {
     removeItemFromOrderDocument,
     setCurrencyCodeForOrderDocument,
 } from './graphql/shop-definitions';
+import { inCurrencyMarket } from './utils/currency-market';
 
 class Interceptor1 implements OrderInterceptor {
     willAddItemToOrderSpy = vi.fn();
@@ -355,7 +356,7 @@ describe('Order interceptor', () => {
                         { productVariantId: 'T_3', quantity: 1 },
                     ],
                 },
-                { currencyCode: CurrencyCode.GBP },
+                inCurrencyMarket(CurrencyCode.GBP),
             );
 
             expect(addItemsToOrder.order.lines.map(l => [l.productVariant.id, l.quantity])).toEqual([
@@ -382,9 +383,7 @@ describe('Order interceptor', () => {
             ).toEqual([3]);
         } finally {
             subscription.unsubscribe();
-            await adminClient.query(updateChannelDocument, {
-                input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD] },
-            });
+            // GBP stays: its Market has Orders now, so the Channel can't drop it
         }
     });
 
@@ -422,9 +421,7 @@ describe('Order interceptor', () => {
             expect(activeOrder?.history.items.filter(i => i.type === 'ORDER_CURRENCY_UPDATED')).toEqual([]);
         } finally {
             subscription.unsubscribe();
-            await adminClient.query(updateChannelDocument, {
-                input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD] },
-            });
+            // GBP stays: its Market has Orders now, so the Channel can't drop it
         }
     });
 });

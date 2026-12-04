@@ -33,6 +33,7 @@ import {
     addItemToOrderDocument,
     getNextStatesDocument,
 } from './graphql/shop-definitions';
+import { inCurrencyMarket } from './utils/currency-market';
 import { sortById } from './utils/test-order-utils';
 
 /**
@@ -439,7 +440,7 @@ describe('Order merging', () => {
             await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
 
             await shopClient.asAnonymousUser();
-            const gbp = { currencyCode: CurrencyCode.GBP };
+            const gbp = inCurrencyMarket(CurrencyCode.GBP);
             await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_6', quantity: 1 }, gbp);
             await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_4', quantity: 1 }, gbp);
 

@@ -69,6 +69,7 @@ class TestController implements OnModuleInit {
                     channelId: ctx.channelId,
                     storeId: ctx.storeId,
                     marketId: ctx.market?.id,
+                    marketCode: ctx.market?.code,
                     fullMarketId: fullCtx.market?.id,
                     salesChannelId: ctx.salesChannelId,
                     storeCode: ctx.store?.code,
