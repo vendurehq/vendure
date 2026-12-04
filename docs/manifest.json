@@ -954,7 +954,7 @@
                   "title": "AssetOptions",
                   "slug": "asset-options",
                   "file": "docs/reference/typescript-api/assets/asset-options.mdx",
-                  "lastModified": "2026-12-04T13:41:55Z"
+                  "lastModified": "2026-12-04T18:14:57Z"
                 },
                 {
                   "title": "AssetPreviewStrategy",
@@ -1004,7 +1004,7 @@
                   "title": "AuthOptions",
                   "slug": "auth-options",
                   "file": "docs/reference/typescript-api/auth/auth-options.mdx",
-                  "lastModified": "2026-12-04T13:41:55Z"
+                  "lastModified": "2026-12-04T18:14:57Z"
                 },
                 {
                   "title": "BcryptPasswordHashingStrategy",
@@ -1100,7 +1100,7 @@
                   "title": "PermissionDefinition",
                   "slug": "permission-definition",
                   "file": "docs/reference/typescript-api/auth/permission-definition.mdx",
-                  "lastModified": "2026-04-20T16:08:16+02:00"
+                  "lastModified": "2026-12-04T18:14:57Z"
                 },
                 {
                   "title": "ResolvedUserPermissions",
@@ -1124,7 +1124,7 @@
                   "title": "SuperadminCredentials",
                   "slug": "superadmin-credentials",
                   "file": "docs/reference/typescript-api/auth/superadmin-credentials.mdx",
-                  "lastModified": "2026-12-04T13:41:55Z"
+                  "lastModified": "2026-12-04T18:14:57Z"
                 },
                 {
                   "title": "VerificationTokenStrategy",
@@ -1212,7 +1212,7 @@
                   "title": "Bootstrap",
                   "slug": "bootstrap",
                   "file": "docs/reference/typescript-api/common/bootstrap.mdx",
-                  "lastModified": "2026-12-02T10:02:47Z"
+                  "lastModified": "2026-12-04T18:14:57Z"
                 },
                 {
                   "title": "CurrencyCode",
@@ -1284,7 +1284,7 @@
                   "title": "Permission",
                   "slug": "permission",
                   "file": "docs/reference/typescript-api/common/permission.mdx",
-                  "lastModified": "2026-12-04T13:41:55Z"
+                  "lastModified": "2026-12-04T18:14:57Z"
                 },
                 {
                   "title": "PriceCalculationResult",
@@ -1438,7 +1438,7 @@
                   "title": "EntityOptions",
                   "slug": "entity-options",
                   "file": "docs/reference/typescript-api/configuration/entity-options.mdx",
-                  "lastModified": "2026-12-04T13:41:55Z"
+                  "lastModified": "2026-12-04T18:14:57Z"
                 },
                 {
                   "title": "MergeConfig",
@@ -1462,7 +1462,7 @@
                   "title": "RuntimeVendureConfig",
                   "slug": "runtime-vendure-config",
                   "file": "docs/reference/typescript-api/configuration/runtime-vendure-config.mdx",
-                  "lastModified": "2026-12-04T13:41:55Z"
+                  "lastModified": "2026-12-04T18:14:57Z"
                 },
                 {
                   "title": "SecretAccessStrategy",
@@ -1492,7 +1492,7 @@
                   "title": "SystemOptions",
                   "slug": "system-options",
                   "file": "docs/reference/typescript-api/configuration/system-options.mdx",
-                  "lastModified": "2026-12-04T13:41:55Z"
+                  "lastModified": "2026-12-04T18:14:57Z"
                 },
                 {
                   "title": "TrustProxyOptions",
@@ -1504,7 +1504,7 @@
                   "title": "VendureConfig",
                   "slug": "vendure-config",
                   "file": "docs/reference/typescript-api/configuration/vendure-config.mdx",
-                  "lastModified": "2026-12-04T13:41:55Z"
+                  "lastModified": "2026-12-04T18:14:57Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
@@ -2432,7 +2432,7 @@
                   "title": "ImportExportOptions",
                   "slug": "import-export-options",
                   "file": "docs/reference/typescript-api/import-export/import-export-options.mdx",
-                  "lastModified": "2026-12-04T13:41:55Z"
+                  "lastModified": "2026-12-04T18:14:57Z"
                 },
                 {
                   "title": "ImportParser",
@@ -2536,7 +2536,7 @@
                   "title": "JobQueueOptions",
                   "slug": "job-queue-options",
                   "file": "docs/reference/typescript-api/job-queue/job-queue-options.mdx",
-                  "lastModified": "2026-12-04T13:41:55Z"
+                  "lastModified": "2026-12-04T18:14:57Z"
                 },
                 {
                   "title": "JobQueueService",
@@ -3252,7 +3252,7 @@
                   "title": "OrderOptions",
                   "slug": "order-options",
                   "file": "docs/reference/typescript-api/orders/order-options.mdx",
-                  "lastModified": "2026-12-04T13:41:55Z"
+                  "lastModified": "2026-12-04T18:14:57Z"
                 },
                 {
                   "title": "OrderPlacedStrategy",
@@ -3410,7 +3410,7 @@
                   "title": "PaymentOptions",
                   "slug": "payment-options",
                   "file": "docs/reference/typescript-api/payment/payment-options.mdx",
-                  "lastModified": "2026-12-04T13:41:55Z"
+                  "lastModified": "2026-12-04T18:14:57Z"
                 },
                 {
                   "title": "PaymentProcess",
@@ -3478,7 +3478,7 @@
                   "title": "IsCompatible",
                   "slug": "is-compatible",
                   "file": "docs/reference/typescript-api/plugin/is-compatible.mdx",
-                  "lastModified": "2026-12-02T10:02:47Z"
+                  "lastModified": "2026-12-04T18:14:57Z"
                 },
                 {
                   "title": "Plugin Utilities",
@@ -3516,7 +3516,7 @@
                   "title": "CatalogOptions",
                   "slug": "catalog-options",
                   "file": "docs/reference/typescript-api/products-stock/catalog-options.mdx",
-                  "lastModified": "2026-12-04T13:41:55Z"
+                  "lastModified": "2026-12-04T18:14:57Z"
                 },
                 {
                   "title": "DefaultProductVariantPriceCalculationStrategy",
@@ -3614,7 +3614,7 @@
                   "title": "PromotionOptions",
                   "slug": "promotion-options",
                   "file": "docs/reference/typescript-api/promotions/promotion-options.mdx",
-                  "lastModified": "2026-12-04T13:41:55Z"
+                  "lastModified": "2026-12-04T18:14:57Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
@@ -3744,7 +3744,7 @@
                   "title": "SchedulerOptions",
                   "slug": "scheduler-options",
                   "file": "docs/reference/typescript-api/scheduled-tasks/scheduler-options.mdx",
-                  "lastModified": "2026-12-04T13:41:55Z"
+                  "lastModified": "2026-12-04T18:14:57Z"
                 },
                 {
                   "title": "SchedulerService",
@@ -4268,7 +4268,7 @@
                   "title": "ShippingOptions",
                   "slug": "shipping-options",
                   "file": "docs/reference/typescript-api/shipping/shipping-options.mdx",
-                  "lastModified": "2026-12-04T13:41:55Z"
+                  "lastModified": "2026-12-04T18:14:57Z"
                 },
                 {
                   "title": "ShouldRunCheckFn",
@@ -4350,7 +4350,7 @@
                   "title": "TaxOptions",
                   "slug": "tax-options",
                   "file": "docs/reference/typescript-api/tax/tax-options.mdx",
-                  "lastModified": "2026-12-04T13:41:55Z"
+                  "lastModified": "2026-12-04T18:14:57Z"
                 },
                 {
                   "title": "TaxRateLine",
@@ -4512,7 +4512,7 @@
                   "title": "BootstrapWorker",
                   "slug": "bootstrap-worker",
                   "file": "docs/reference/typescript-api/worker/bootstrap-worker.mdx",
-                  "lastModified": "2026-12-02T10:02:47Z"
+                  "lastModified": "2026-12-04T18:14:57Z"
                 },
                 {
                   "title": "VendureWorker",
@@ -5214,7 +5214,7 @@
                   "title": "Enums",
                   "slug": "enums",
                   "file": "docs/reference/graphql-api/admin/enums.mdx",
-                  "lastModified": "2026-12-04T13:41:55Z"
+                  "lastModified": "2026-12-04T18:14:57Z"
                 },
                 {
                   "title": "Input Objects",
@@ -5238,7 +5238,7 @@
                   "title": "Types",
                   "slug": "object-types",
                   "file": "docs/reference/graphql-api/admin/object-types.mdx",
-                  "lastModified": "2026-12-04T13:41:55Z"
+                  "lastModified": "2026-12-04T18:14:57Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
@@ -5252,7 +5252,7 @@
                   "title": "Enums",
                   "slug": "enums",
                   "file": "docs/reference/graphql-api/shop/enums.mdx",
-                  "lastModified": "2026-12-04T09:54:32Z"
+                  "lastModified": "2026-12-04T18:14:57Z"
                 },
                 {
                   "title": "Input Objects",
