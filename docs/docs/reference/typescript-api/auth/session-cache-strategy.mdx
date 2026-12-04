@@ -4,7 +4,7 @@ generated: true
 ---
 ## SessionCacheStrategy
 
-<GenerationInfo sourceFile="packages/core/src/config/session-cache/session-cache-strategy.ts" sourceLine="207" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/session-cache/session-cache-strategy.ts" sourceLine="275" packageName="@vendure/core" />
 
 This strategy defines how sessions get cached. Since most requests will need the Session
 object for permissions data, it can become a bottleneck to go to the database and do a multi-join
@@ -160,9 +160,11 @@ Clear the entire cache
 </div>
 ## UserChannelPermissions
 
-<GenerationInfo sourceFile="packages/core/src/config/session-cache/session-cache-strategy.ts" sourceLine="14" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/session-cache/session-cache-strategy.ts" sourceLine="16" packageName="@vendure/core" />
 
-The permissions of a user on a specific Channel.
+The permissions of a user on a specific Channel, as the deprecated `CurrentUser.channels`
+field lists them. The session cache stores [UserStorePermissions](/reference/typescript-api/auth/session-cache-strategy#userstorepermissions) and
+[UserSellerPermissions](/reference/typescript-api/auth/session-cache-strategy#usersellerpermissions) instead.
 
 ```ts title="Signature"
 interface UserChannelPermissions {
@@ -198,20 +200,94 @@ interface UserChannelPermissions {
 
 
 </div>
+## UserStorePermissions
+
+<GenerationInfo sourceFile="packages/core/src/config/session-cache/session-cache-strategy.ts" sourceLine="32" packageName="@vendure/core" since="4.0.0" />
+
+The permissions which a user's Store-scope role assignments grant in one Store. Permissions
+which apply only at the global scope are left out, because they grant nothing in a Store.
+
+```ts title="Signature"
+interface UserStorePermissions {
+    storeId: ID;
+    permissions: Permission[];
+}
+```
+
+<div className="members-wrapper">
+
+### storeId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### permissions
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]`}   />
+
+
+
+
+</div>
+## UserSellerPermissions
+
+<GenerationInfo sourceFile="packages/core/src/config/session-cache/session-cache-strategy.ts" sourceLine="46" packageName="@vendure/core" since="4.0.0" />
+
+The permissions which a user's Seller-scope role assignments grant for one Seller. Permissions
+which do not apply at the Seller scope are left out.
+
+```ts title="Signature"
+interface UserSellerPermissions {
+    sellerId: ID;
+    permissions: Permission[];
+}
+```
+
+<div className="members-wrapper">
+
+### sellerId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### permissions
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]`}   />
+
+
+
+
+</div>
+## CACHED_SESSION_USER_SHAPE_VERSION
+
+<GenerationInfo sourceFile="packages/core/src/config/session-cache/session-cache-strategy.ts" sourceLine="61" packageName="@vendure/core" since="4.0.0" />
+
+The version of the [CachedSessionUser](/reference/typescript-api/auth/session-cache-strategy#cachedsessionuser) shape. A cached session whose user has another
+`shapeVersion`, or none, was cached by an earlier version of Vendure, and is treated as stale:
+the session is read from the database again.
+
 ## CachedSessionUser
 
-<GenerationInfo sourceFile="packages/core/src/config/session-cache/session-cache-strategy.ts" sourceLine="29" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/session-cache/session-cache-strategy.ts" sourceLine="77" packageName="@vendure/core" />
 
 A simplified representation of the User associated with the
 current Session.
+
+The permissions are stored per scope, as the user's role assignments grant them: the global
+permissions apply in every Store and for every Seller, including those created after the
+session was cached, and the Store and Seller entries apply in their Store or for their Seller
+only. A permission check combines the entries which cover its target, see
+`RequestContext.userHasPermissions()`.
 
 ```ts title="Signature"
 type CachedSessionUser = {
     id: ID;
     identifier: string;
     verified: boolean;
-    channelPermissions: UserChannelPermissions[];
-    globalPermissions?: Permission[];
+    shapeVersion: number;
+    globalPermissions: Permission[];
+    storePermissions: UserStorePermissions[];
+    sellerPermissions: UserSellerPermissions[];
     customerIdentityScope?: string | null;
 }
 ```
@@ -233,18 +309,28 @@ type CachedSessionUser = {
 <MemberInfo kind="property" type={`boolean`}   />
 
 
-### channelPermissions
+### shapeVersion
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/auth/session-cache-strategy#userchannelpermissions'>UserChannelPermissions</a>[]`}   />
+<MemberInfo kind="property" type={`number`}  since="4.0.0"  />
 
-
+The version of this shape, see [CACHED_SESSION_USER_SHAPE_VERSION](/reference/typescript-api/auth/session-cache-strategy#cached_session_user_shape_version).
 ### globalPermissions
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]`}  since="4.0.0"  />
 
-Permissions the user holds on every Channel, including Channels created after this
-session was cached. Populated for SuperAdmin users, whose effective permissions are
-derived at check time rather than fanned out per Channel.
+The permissions the user holds globally, in every Store and for every Seller: the
+permissions of the user's global role assignments, and every assignable permission for a
+SuperAdmin.
+### storePermissions
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/auth/session-cache-strategy#userstorepermissions'>UserStorePermissions</a>[]`}  since="4.0.0"  />
+
+The permissions the user holds in single Stores, one entry per Store.
+### sellerPermissions
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/auth/session-cache-strategy#usersellerpermissions'>UserSellerPermissions</a>[]`}  since="4.0.0"  />
+
+The permissions the user holds for single Sellers, one entry per Seller.
 ### customerIdentityScope
 
 <MemberInfo kind="property" type={`string | null`}  since="4.0.0"  />
@@ -258,7 +344,7 @@ before v4.0, whose scope is then looked up.
 </div>
 ## CachedSession
 
-<GenerationInfo sourceFile="packages/core/src/config/session-cache/session-cache-strategy.ts" sourceLine="63" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/session-cache/session-cache-strategy.ts" sourceLine="131" packageName="@vendure/core" />
 
 A simplified representation of a Session which is easy to
 store.

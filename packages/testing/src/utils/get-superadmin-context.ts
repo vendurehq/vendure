@@ -1,5 +1,6 @@
 import { INestApplicationContext } from '@nestjs/common';
 import {
+    CACHED_SESSION_USER_SHAPE_VERSION,
     ChannelService,
     ConfigService,
     RequestContext,
@@ -37,7 +38,10 @@ export async function getSuperadminContext(app: INestApplicationContext): Promis
                 id: superAdminUser.id,
                 identifier: superAdminUser.identifier,
                 verified: true,
-                channelPermissions: [],
+                shapeVersion: CACHED_SESSION_USER_SHAPE_VERSION,
+                globalPermissions: [],
+                storePermissions: [],
+                sellerPermissions: [],
             },
         },
     });

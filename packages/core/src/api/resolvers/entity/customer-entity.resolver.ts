@@ -4,6 +4,7 @@ import { PaginatedList } from '@vendure/common/lib/shared-types';
 import { GraphQLResolveInfo } from 'graphql';
 
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
+import { holdsSomePermissionFor } from '../../../common/permission-coverage';
 import { Address } from '../../../entity/address/address.entity';
 import { Channel } from '../../../entity/channel/channel.entity';
 import { Customer } from '../../../entity/customer/customer.entity';
@@ -89,12 +90,9 @@ export class CustomerAdminEntityResolver {
             () => this.identityScopeService.getChannelsInScope(customer.identityScope),
         );
         // Channel names are not shown to administrators who hold no permissions on the Channel.
+        // A Channel's Store has the Channel's id, and a global role assignment covers every Store.
         const user = ctx.session?.user;
-        if (user?.globalPermissions?.length) {
-            return channels;
-        }
-        const permitted = new Set((user?.channelPermissions ?? []).map(c => String(c.id)));
-        return channels.filter(channel => permitted.has(String(channel.id)));
+        return channels.filter(channel => !!user && holdsSomePermissionFor(user, { storeId: channel.id }));
     }
 
     @ResolveField()

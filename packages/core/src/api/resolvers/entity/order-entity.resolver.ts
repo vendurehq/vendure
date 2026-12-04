@@ -1,8 +1,10 @@
 import { Args, Info, Parent, ResolveField, Resolver } from '@nestjs/graphql';
 import { HistoryEntryListOptions, OrderHistoryArgs, SortOrder } from '@vendure/common/lib/generated-types';
+import { ID } from '@vendure/common/lib/shared-types';
 import { GraphQLResolveInfo } from 'graphql';
 
-import { assertFound, idsAreEqual } from '../../../common/utils';
+import { holdsSomePermissionFor } from '../../../common/permission-coverage';
+import { assertFound } from '../../../common/utils';
 import { Order } from '../../../entity/order/order.entity';
 import { CustomerService, TranslatorService } from '../../../service/index';
 import { HistoryService } from '../../../service/services/history.service';
@@ -120,13 +122,7 @@ export class OrderAdminEntityResolver {
     @ResolveField()
     async channels(@Ctx() ctx: RequestContext, @Parent() order: Order) {
         const channels = order.channels ?? (await this.orderService.getOrderChannels(ctx, order));
-        // A user with a global assignment holds its permissions in every Channel, so has access to all of them.
-        if (ctx.session?.user?.globalPermissions?.length) {
-            return channels;
-        }
-        return channels.filter(channel =>
-            ctx.session?.user?.channelPermissions.find(cp => idsAreEqual(cp.id, channel.id)),
-        );
+        return channels.filter(channel => this.holdsPermissionsInChannel(ctx, channel.id));
     }
 
     @ResolveField()
@@ -146,28 +142,28 @@ export class OrderAdminEntityResolver {
     async sellerOrders(@Ctx() ctx: RequestContext, @Parent() order: Order) {
         const sellerOrders = await this.orderService.getSellerOrders(ctx, order);
         // Only return seller orders on those channels to which the active user has access.
-        // A user with a global assignment holds its permissions in every Channel, so has access to all of them.
-        if (ctx.session?.user?.globalPermissions?.length) {
-            return sellerOrders;
-        }
-        const userChannelIds = ctx.session?.user?.channelPermissions.map(cp => cp.id) ?? [];
         return sellerOrders.filter(sellerOrder =>
-            sellerOrder.channels.find(c => userChannelIds.includes(c.id)),
+            sellerOrder.channels.some(channel => this.holdsPermissionsInChannel(ctx, channel.id)),
         );
     }
 
     @ResolveField()
     async aggregateOrder(@Ctx() ctx: RequestContext, @Parent() order: Order) {
         const aggregateOrder = await this.orderService.getAggregateOrder(ctx, order);
-        // A user with a global assignment holds its permissions in every Channel, so has access to all of them.
-        if (aggregateOrder && ctx.session?.user?.globalPermissions?.length) {
-            return aggregateOrder;
-        }
-        const userChannelIds = ctx.session?.user?.channelPermissions.map(cp => cp.id) ?? [];
-        // Only return the aggregate order if the active user has permissions on that channel
+        // Only return the aggregate order if the active user has permissions on one of its channels
         return aggregateOrder &&
-            userChannelIds.find(id => aggregateOrder.channels.find(channel => idsAreEqual(channel.id, id)))
+            aggregateOrder.channels.some(channel => this.holdsPermissionsInChannel(ctx, channel.id))
             ? aggregateOrder
             : undefined;
+    }
+
+    /**
+     * Whether the active user holds any permission in the Store of the Channel, which has the
+     * Channel's id. A global role assignment covers every Store.
+     */
+    private holdsPermissionsInChannel(ctx: RequestContext, channelId: ID): boolean {
+        // TODO(v4-channels P6-3): an Order's Channels stand for its Store and its Seller; check the Order's Store and Seller instead.
+        const user = ctx.session?.user;
+        return !!user && holdsSomePermissionFor(user, { storeId: channelId });
     }
 }

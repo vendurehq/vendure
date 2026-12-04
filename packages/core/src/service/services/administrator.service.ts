@@ -374,9 +374,9 @@ export class AdministratorService {
                 await this.connection.getRepository(ctx, NativeAuthenticationMethod).save(nativeAuthMethod);
             }
         }
-        // Deprecated `roleIds` input (since 4.0.0): replaces the user's Roles in the request's
-        // Store, as in v3 (see RoleAssignmentService.replaceRolesFromRoleIds). Role changes otherwise go through the assignRolesToUser /
-        // removeRolesFromUser mutations. Remove this branch in v5.0.0.
+        // Deprecated `roleIds` input (since 4.0.0): replaces the user's Roles in the request's Store, as in
+        // v3 (see RoleAssignmentService.replaceRolesFromRoleIds). Role changes otherwise go through the
+        // assignRolesToUser / removeRolesFromUser mutations. Remove this branch in v5.0.0.
         if (input.roleIds) {
             await this.roleAssignmentService.replaceRolesFromRoleIds(
                 ctx,

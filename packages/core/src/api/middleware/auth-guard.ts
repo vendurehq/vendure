@@ -166,7 +166,7 @@ export class AuthGuard implements CanActivate {
         // In case the session does not have an activeChannelId or the activeChannelId
         // does not correspond to the current channel, the activeChannelId on the session is set
         const activeChannelShouldBeSet =
-            // TODO(v4-channels P4-2): the session's active channel is compared with the request's; the session will track the active Store and Market.
+            // TODO(v4-channels P3-4): the Shop API session's active Channel becomes its SalesChannel; Admin API headers name the scope.
             !session.activeChannelId || session.activeChannelId !== requestContext.channelId;
         if (!activeChannelShouldBeSet) {
             return;
@@ -174,7 +174,7 @@ export class AuthGuard implements CanActivate {
         if (requestContext.activeUserId) {
             await this.customerChannelAssignmentService.tryAssignToActiveChannel(requestContext);
         }
-        // TODO(v4-channels P4-2): the session stores the whole active Channel; it will store the active Store and Market ids.
+        // TODO(v4-channels P5-2): a visit assigns the Customer to the Channel and stores it on the session; the Customer-Store link replaces both.
         return this.sessionService.setActiveChannel(session, requestContext.channel);
     }
 

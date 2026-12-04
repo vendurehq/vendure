@@ -16,7 +16,10 @@ import { parseAcceptLanguage } from '../../../common/parse-accept-language';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { Logger } from '../../../config/logger/vendure-logger';
-import { CachedSession, CachedSessionUser } from '../../../config/session-cache/session-cache-strategy';
+import {
+    CACHED_SESSION_USER_SHAPE_VERSION,
+    CachedSession,
+} from '../../../config/session-cache/session-cache-strategy';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Channel } from '../../../entity/channel/channel.entity';
 import { Order } from '../../../entity/order/order.entity';
@@ -53,15 +56,13 @@ export class RequestContextService {
      *
      * Without a `user`, the resulting context is anonymous and carries no permissions, which
      * services that perform permission checks will reject. Pass the `User` the context should act
-     * as — commonly the superadmin for administrative scripts:
+     * as — commonly the superadmin for administrative scripts. Its permissions are resolved from
+     * its role assignments:
      *
      * ```ts
      * const { superadminCredentials } = this.configService.authOptions;
      * const superAdminUser = await this.connection.rawConnection.getRepository(User).findOneOrFail({
      *     where: { identifier: superadminCredentials.identifier },
-     *     // The roles (and their channels) must be loaded, or the resulting context
-     *     // has the user's id but no permissions.
-     *     relations: { roles: { channels: true } },
      * });
      *
      * const ctx = await this.requestContextService.create({
@@ -133,15 +134,17 @@ export class RequestContextService {
         RequestContext.assertGlobalInDefaultChannel(explicitlyGlobal, channel);
         let session: CachedSession | undefined;
         if (user) {
-            const { channels: channelPermissions, globalPermissions } =
+            const { globalPermissions, storePermissions, sellerPermissions } =
                 await this.rolePermissionResolver.resolvePermissions(user.id);
             session = {
                 user: {
                     id: user.id,
                     identifier: user.identifier,
                     verified: user.verified,
-                    channelPermissions,
-                    ...(globalPermissions.length ? { globalPermissions } : {}),
+                    shapeVersion: CACHED_SESSION_USER_SHAPE_VERSION,
+                    globalPermissions,
+                    storePermissions,
+                    sellerPermissions,
                 },
                 id: '__dummy_session_id__',
                 token: '__dummy_session_token__',
@@ -189,11 +192,8 @@ export class RequestContextService {
         const hasOwnerPermission = !!requiredPermissions && requiredPermissions.includes(Permission.Owner);
         const languageCode = this.getLanguageCode(req, channel, scope);
         const currencyCode = this.getCurrencyCode(req, channel);
-        const user = session && session.user;
-        const isAuthorized = this.userHasRequiredPermissionsOnChannel(requiredPermissions, channel, user);
-        const authorizedAsOwnerOnly = !isAuthorized && hasOwnerPermission;
         const translationFn = (req as any).t;
-        return new RequestContext({
+        const options: ConstructorParameters<typeof RequestContext>[0] = {
             req,
             apiType,
             channel,
@@ -202,9 +202,16 @@ export class RequestContextService {
             acceptedLanguageCodes: this.getAcceptedLanguageCodes(req),
             currencyCode,
             session,
-            isAuthorized,
-            authorizedAsOwnerOnly,
+            isAuthorized: false,
+            authorizedAsOwnerOnly: false,
             translationFn,
+        };
+        // The context's own check decides, at the context's default target
+        const isAuthorized = new RequestContext(options).userHasPermissions(requiredPermissions ?? []);
+        return new RequestContext({
+            ...options,
+            isAuthorized,
+            authorizedAsOwnerOnly: !isAuthorized && hasOwnerPermission,
         });
     }
 
@@ -468,36 +475,5 @@ export class RequestContextService {
             });
         }
         return queryCurrencyCode ?? channel.defaultCurrencyCode;
-    }
-
-    /**
-     * TODO: Deprecate and remove, since this function is now handled internally in the RequestContext.
-     * @private
-     */
-    private userHasRequiredPermissionsOnChannel(
-        permissions: Permission[] = [],
-        channel?: Channel,
-        user?: CachedSessionUser,
-    ): boolean {
-        if (!user || !channel) {
-            return false;
-        }
-        if (user.globalPermissions && this.arraysIntersect(user.globalPermissions, permissions)) {
-            return true;
-        }
-        const permissionsOnChannel = user.channelPermissions.find(c => idsAreEqual(c.id, channel.id));
-        if (permissionsOnChannel) {
-            return this.arraysIntersect(permissionsOnChannel.permissions, permissions);
-        }
-        return false;
-    }
-
-    /**
-     * Returns true if any element of arr1 appears in arr2.
-     */
-    private arraysIntersect<T>(arr1: T[], arr2: T[]): boolean {
-        return arr1.reduce((intersects, role) => {
-            return intersects || arr2.includes(role);
-        }, false as boolean);
     }
 }

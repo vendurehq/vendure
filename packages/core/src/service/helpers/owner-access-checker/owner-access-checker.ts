@@ -217,10 +217,12 @@ export class OwnerAccessChecker {
         });
     }
 
-    // TODO(v4-channels P4-2): the global scope is the default Channel while Channel exists; read the user's global role assignments instead.
-    private async isGlobalAdmin(ctx: RequestContext, permissions: Permission[]): Promise<boolean> {
-        const defaultChannelId = await this.roleService.getDefaultChannelId(ctx);
-        return this.roleService.userHasAnyPermissionsOnChannel(ctx, defaultChannelId, permissions);
+    /**
+     * A global administrator for these permissions holds one of them through a global role
+     * assignment. An assignment in a Store, the default Channel's Store included, does not count.
+     */
+    private isGlobalAdmin(ctx: RequestContext, permissions: Permission[]): Promise<boolean> {
+        return this.roleService.userHasAnyPermissionsOn(ctx, 'global', permissions);
     }
 }
 

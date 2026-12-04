@@ -1200,12 +1200,16 @@ type CreateFulfillmentError {
     ID: '/reference/graphql-api/admin/object-types#id',
     String: '/reference/graphql-api/admin/object-types#string',
     CurrentUserChannel: '/reference/graphql-api/admin/object-types#currentuserchannel',
+    CurrentUserScopes: '/reference/graphql-api/admin/object-types#currentuserscopes',
   }}
 >
 {`type CurrentUser {
   id: ID!
   identifier: String!
+  """Every Channel the user holds permissions on, with the user's global permissions added to each. A user with global permissions is listed on every Channel. Use scopes, which lists the permissions per scope without that expansion."""
   channels: [CurrentUserChannel!]!
+  """The permissions the user holds globally, per Store and per Seller."""
+  scopes: CurrentUserScopes!
 }`}
 </GraphQLDoc>
 
@@ -1226,6 +1230,66 @@ type CreateFulfillmentError {
   id: ID!
   token: String!
   code: String!
+  permissions: [Permission!]!
+}`}
+</GraphQLDoc>
+
+<a name="currentuserscopes"></a>
+
+## CurrentUserScopes
+
+<GraphQLDoc
+  type="type"
+  typeName="CurrentUserScopes"
+  typeLinks={{
+    Permission: '/reference/graphql-api/admin/enums#permission',
+    CurrentUserStorePermissions: '/reference/graphql-api/admin/object-types#currentuserstorepermissions',
+    CurrentUserSellerPermissions: '/reference/graphql-api/admin/object-types#currentusersellerpermissions',
+  }}
+>
+{`"""The permissions of a user, grouped by the scope of the role assignments which grant them."""
+type CurrentUserScopes {
+  """The permissions the user holds globally: in every Store and for every Seller, including those created later."""
+  global: [Permission!]!
+  """The permissions the user holds in single Stores, in addition to the global ones. Only the permissions which apply in a Store are listed."""
+  stores: [CurrentUserStorePermissions!]!
+  """The permissions the user holds for single Sellers, in addition to the global ones. Only the permissions which apply for a Seller are listed."""
+  sellers: [CurrentUserSellerPermissions!]!
+}`}
+</GraphQLDoc>
+
+<a name="currentusersellerpermissions"></a>
+
+## CurrentUserSellerPermissions
+
+<GraphQLDoc
+  type="type"
+  typeName="CurrentUserSellerPermissions"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    Permission: '/reference/graphql-api/admin/enums#permission',
+  }}
+>
+{`type CurrentUserSellerPermissions {
+  sellerId: ID!
+  permissions: [Permission!]!
+}`}
+</GraphQLDoc>
+
+<a name="currentuserstorepermissions"></a>
+
+## CurrentUserStorePermissions
+
+<GraphQLDoc
+  type="type"
+  typeName="CurrentUserStorePermissions"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    Permission: '/reference/graphql-api/admin/enums#permission',
+  }}
+>
+{`type CurrentUserStorePermissions {
+  storeId: ID!
   permissions: [Permission!]!
 }`}
 </GraphQLDoc>

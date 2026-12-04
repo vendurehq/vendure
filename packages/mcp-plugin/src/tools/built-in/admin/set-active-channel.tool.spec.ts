@@ -7,7 +7,7 @@ const serializer = { channel: (channel: unknown) => channel } as any;
 const configService = { apiOptions: { channelTokenKey: 'x-shop-channel' } } as any;
 
 function ctxWithChannelAccess(channelId: number) {
-    return { session: { user: { channelPermissions: [{ id: channelId }] } } } as any;
+    return { session: { user: { storePermissions: [{ storeId: channelId }] } } } as any;
 }
 
 function build(affected: number | undefined) {
@@ -61,12 +61,11 @@ describe('SetActiveChannelTool', () => {
         expect(update).not.toHaveBeenCalled();
     });
 
-    // A SuperAdmin holds its permissions globally, so channelPermissions lists only the default
-    // Channel; every other Channel is reachable too.
+    // A SuperAdmin holds its permissions globally, in every Store, so every Channel is reachable.
     it('lets a caller with global permissions switch to any channel', async () => {
         const { tool, update } = build(1);
         const ctx = {
-            session: { user: { globalPermissions: ['SuperAdmin'], channelPermissions: [{ id: 1 }] } },
+            session: { user: { globalPermissions: ['SuperAdmin'], storePermissions: [] } },
         } as any;
 
         await tool.execute(ctx, { channelToken: 'ch-2' }, { grant: { id: 9 } } as any);
