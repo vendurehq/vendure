@@ -21,6 +21,8 @@ import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testi
 import gql from 'graphql-tag';
 import * as fs from 'node:fs';
 import http from 'node:http';
+import { AddressInfo } from 'node:net';
+import os from 'node:os';
 import path from 'node:path';
 import { In, IsNull, ObjectLiteral } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -43,7 +45,7 @@ describe('Import resolver', () => {
         importExportOptions: {
             ...baseConfig.importExportOptions,
             // The "asset urls" suite below spins up a local static server on
-            // localhost:3456 and imports from it. The default strategy blocks
+            // localhost and imports from it. The default strategy blocks
             // loopback/private IPs to mitigate SSRF (see assert-public-url.ts),
             // so the test needs the documented escape hatch enabled.
             assetImportStrategy: new DefaultAssetImportStrategy({ allowPrivateNetworks: true }),
@@ -454,8 +456,9 @@ describe('Import resolver', () => {
 
     describe('asset urls', () => {
         let staticServer: http.Server;
+        let csvFile: string;
 
-        beforeAll(() => {
+        beforeAll(async () => {
             // Set up minimal static file server
             staticServer = http
                 .createServer((req, res) => {
@@ -469,11 +472,24 @@ describe('Import resolver', () => {
                         res.writeHead(200);
                         res.end(data);
                     });
-                })
-                .listen(3456);
+                });
+            // Port 0 picks a free port, so that the e2e tests of several checkouts can run at once.
+            // The CSV fixture points at port 3456, so a copy of it points at the chosen port.
+            await new Promise<void>(resolve => staticServer.listen(0, '127.0.0.1', resolve));
+            const { port } = staticServer.address() as AddressInfo;
+            const csvDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vendure-import-e2e-'));
+            csvFile = path.join(csvDir, 'e2e-product-import-asset-urls.csv');
+            const fixture = fs.readFileSync(
+                path.join(__dirname, 'fixtures', 'e2e-product-import-asset-urls.csv'),
+                'utf8',
+            );
+            fs.writeFileSync(csvFile, fixture.replace(/localhost:3456/g, `127.0.0.1:${port}`));
         });
 
         afterAll(() => {
+            if (csvFile) {
+                fs.rmSync(path.dirname(csvFile), { recursive: true, force: true });
+            }
             if (staticServer) {
                 return new Promise<void>((resolve, reject) => {
                     staticServer.close(err => {
@@ -493,7 +509,6 @@ describe('Import resolver', () => {
                 setTimeout(resolve, timeout);
             });
 
-            const csvFile = path.join(__dirname, 'fixtures', 'e2e-product-import-asset-urls.csv');
             const result = await adminClient.fileUploadMutation({
                 mutation: importProductsDocument3,
                 filePaths: [csvFile],

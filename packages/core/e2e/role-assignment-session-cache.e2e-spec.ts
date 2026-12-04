@@ -21,6 +21,7 @@ import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
+import { withE2eSlot } from '../../../e2e-common/e2e-slot';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { channelFragment } from './graphql/fragments-admin';
@@ -112,7 +113,13 @@ describe('Role assignment changes reach live sessions with each session cache', 
         {
             name: 'DefaultSessionCacheStrategy over Redis',
             config: {
-                plugins: [RedisCachePlugin.init({ redisOptions: { host: redisHost, port: redisPort } })],
+                plugins: [
+                    RedisCachePlugin.init({
+                        // The Redis server is shared by the e2e tests of all checkouts on the machine.
+                        namespace: withE2eSlot('vendure-cache'),
+                        redisOptions: { host: redisHost, port: redisPort },
+                    }),
+                ],
             },
             skip: !redisAvailable,
         },
