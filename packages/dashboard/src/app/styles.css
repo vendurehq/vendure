@@ -3,10 +3,6 @@
 @import 'tw-animate-css';
 @import '@vendure-io/design-tokens/css/shadcn';
 
-html[dir="rtl"] * {
-    direction: rtl;
-}
-
 @custom-variant dark (&:is(.dark *));
 
 /* @source rules from extensions will be added here by the dashboardTailwindSourcePlugin */
