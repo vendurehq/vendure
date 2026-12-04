@@ -295,17 +295,17 @@ function CollectionListPage() {
                             >
                                 {hasChildren && !isSearching ? (
                                     <Button
-                                        size="icon"
+                                        size="icon-xs"
                                         variant="ghost"
-                                        // eslint-disable-next-line button-repaint/no-restricted-syntax -- OSS-1678: the 40px click area of icon-xs takes the clicks of the row link
-                                        className="h-6 w-6 p-0 shrink-0 text-muted-foreground"
+                                        data-hit-area="visual"
+                                        className="text-muted-foreground"
                                         aria-label={isExpanded ? t`Collapse` : t`Expand`}
                                         onClick={row.getToggleExpandedHandler()}
                                     >
                                         {isExpanded ? (
-                                            <FolderOpen className="h-4 w-4" />
+                                            <FolderOpen className="size-4" />
                                         ) : (
-                                            <Folder className="h-4 w-4" />
+                                            <Folder className="size-4" />
                                         )}
                                     </Button>
                                 ) : (
