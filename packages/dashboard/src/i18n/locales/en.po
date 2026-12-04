@@ -1052,6 +1052,10 @@ msgstr "{refundedAmount} was refunded in {refundCount} refund(s), but \"{failedT
 msgid "Name"
 msgstr "Name"
 
+#: src/app/routes/_authenticated/_orders/components/order-pricing-status.tsx
+msgid "The prices of this order may still change."
+msgstr "The prices of this order may still change."
+
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
@@ -1822,6 +1826,10 @@ msgstr "Tax country"
 msgid "This option combination is already used by \"{0}\""
 msgstr "This option combination is already used by \"{0}\""
 
+#: src/app/routes/_authenticated/_orders/components/order-pricing-status.tsx
+msgid "The prices are an estimate"
+msgstr "The prices are an estimate"
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Delete draft order"
 msgstr "Delete draft order"
@@ -2269,6 +2277,10 @@ msgstr "Tax Categories"
 msgid "Private collections are not visible in the shop"
 msgstr "Private collections are not visible in the shop"
 
+#: src/app/routes/_authenticated/_orders/components/order-pricing-status.tsx
+msgid "Pricing problems"
+msgstr "Pricing problems"
+
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Create customer"
 msgstr "Create customer"
@@ -2678,6 +2690,11 @@ msgstr "Category"
 #: src/i18n/common-strings.ts
 msgid "fieldName.channels"
 msgstr "Channels"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
+msgid "fieldName.charges"
+msgstr "Charges"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -3724,6 +3741,10 @@ msgstr "From {0} to {1}"
 msgid "Failed to create customer"
 msgstr "Failed to create customer"
 
+#: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
+msgid "Surcharges total"
+msgstr "Surcharges total"
+
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Focal point updated"
 msgstr "Focal point updated"
@@ -4206,6 +4227,10 @@ msgstr "Needed only for a customer who has no password yet, since that account c
 msgid "Assign"
 msgstr "Assign"
 
+#: src/app/routes/_authenticated/_orders/components/order-table.tsx
+msgid "Charges"
+msgstr "Charges"
+
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "This server cannot check the store setup."
 msgstr "This server cannot check the store setup."
@@ -4610,6 +4635,10 @@ msgstr "Browse and select an asset"
 msgid "Select a tax category"
 msgstr "Select a tax category"
 
+#: src/app/routes/_authenticated/_orders/components/draft-order-status.tsx
+msgid "The order can't be completed while its prices are an estimate"
+msgstr "The order can't be completed while its prices are an estimate"
+
 #~ msgid "fulfillmentState.Created"
 #~ msgstr "Created"
 
@@ -4659,6 +4688,10 @@ msgstr "Search variants..."
 #: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #~ msgid "Successfully created product options"
 #~ msgstr "Successfully created product options"
+
+#: src/app/routes/_authenticated/_orders/components/order-charges.tsx
+msgid "Charge: {description} (<0/>)"
+msgstr "Charge: {description} (<0/>)"
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Loading locations…"
@@ -5862,6 +5895,14 @@ msgstr "Manage tags"
 msgid "Inherit from variant (Do not track)"
 msgstr "Inherit from variant (Do not track)"
 
+#: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
+msgid "Total changed from <0/> to <1/>"
+msgstr "Total changed from <0/> to <1/>"
+
+#: src/app/routes/_authenticated/_orders/components/order-pricing-status.tsx
+msgid "{target}: {message}"
+msgstr "{target}: {message}"
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Coupon code removed from order"
 msgstr "Coupon code removed from order"
@@ -6046,6 +6087,10 @@ msgstr "Select"
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Refunds ({0})"
 msgstr "Refunds ({0})"
+
+#: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
+msgid "No shipping method"
+msgstr "No shipping method"
 
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Last Executed"

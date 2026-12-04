@@ -1052,6 +1052,10 @@ msgstr ""
 msgid "Name"
 msgstr "نام"
 
+#: src/app/routes/_authenticated/_orders/components/order-pricing-status.tsx
+msgid "The prices of this order may still change."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
@@ -1822,6 +1826,10 @@ msgstr ""
 msgid "This option combination is already used by \"{0}\""
 msgstr "این ترکیب گزینه‌ها قبلاً توسط «{0}» استفاده شده است"
 
+#: src/app/routes/_authenticated/_orders/components/order-pricing-status.tsx
+msgid "The prices are an estimate"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Delete draft order"
 msgstr "حذف سفارش پیش‌نویس"
@@ -2269,6 +2277,10 @@ msgstr "دسته‌بندی‌های مالیاتی"
 msgid "Private collections are not visible in the shop"
 msgstr "مجموعه‌های خصوصی در فروشگاه قابل مشاهده نیستند"
 
+#: src/app/routes/_authenticated/_orders/components/order-pricing-status.tsx
+msgid "Pricing problems"
+msgstr ""
+
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Create customer"
 msgstr ""
@@ -2678,6 +2690,11 @@ msgstr "دسته‌بندی"
 #: src/i18n/common-strings.ts
 msgid "fieldName.channels"
 msgstr "کانال‌ها"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
+msgid "fieldName.charges"
+msgstr "هزینه‌ها"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -3724,6 +3741,10 @@ msgstr "از {0} به {1}"
 msgid "Failed to create customer"
 msgstr "ایجاد مشتری ناموفق بود"
 
+#: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
+msgid "Surcharges total"
+msgstr ""
+
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Focal point updated"
 msgstr "نقطه کانونی به‌روزرسانی شد"
@@ -4206,6 +4227,10 @@ msgstr ""
 msgid "Assign"
 msgstr "اختصاص دادن"
 
+#: src/app/routes/_authenticated/_orders/components/order-table.tsx
+msgid "Charges"
+msgstr ""
+
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "This server cannot check the store setup."
 msgstr ""
@@ -4610,6 +4635,10 @@ msgstr "مرور و انتخاب یک فایل"
 msgid "Select a tax category"
 msgstr "یک دسته‌بندی مالیاتی انتخاب کنید"
 
+#: src/app/routes/_authenticated/_orders/components/draft-order-status.tsx
+msgid "The order can't be completed while its prices are an estimate"
+msgstr ""
+
 #~ msgid "fulfillmentState.Created"
 #~ msgstr "ایجاد شده"
 
@@ -4659,6 +4688,10 @@ msgstr "جستجوی انواع..."
 #: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #~ msgid "Successfully created product options"
 #~ msgstr "گزینه‌های محصول با موفقیت ایجاد شد"
+
+#: src/app/routes/_authenticated/_orders/components/order-charges.tsx
+msgid "Charge: {description} (<0/>)"
+msgstr ""
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Loading locations…"
@@ -5862,6 +5895,14 @@ msgstr "مدیریت برچسب‌ها"
 msgid "Inherit from variant (Do not track)"
 msgstr ""
 
+#: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
+msgid "Total changed from <0/> to <1/>"
+msgstr ""
+
+#: src/app/routes/_authenticated/_orders/components/order-pricing-status.tsx
+msgid "{target}: {message}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Coupon code removed from order"
 msgstr "کد کوپن از سفارش حذف شد"
@@ -6046,6 +6087,10 @@ msgstr "انتخاب"
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Refunds ({0})"
 msgstr "بازپرداخت‌ها ({0})"
+
+#: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
+msgid "No shipping method"
+msgstr ""
 
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Last Executed"

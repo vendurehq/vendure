@@ -1052,6 +1052,10 @@ msgstr ""
 msgid "Name"
 msgstr "Név"
 
+#: src/app/routes/_authenticated/_orders/components/order-pricing-status.tsx
+msgid "The prices of this order may still change."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
@@ -1822,6 +1826,10 @@ msgstr ""
 msgid "This option combination is already used by \"{0}\""
 msgstr "Ezt az opciókombinációt már használja a(z) \"{0}\""
 
+#: src/app/routes/_authenticated/_orders/components/order-pricing-status.tsx
+msgid "The prices are an estimate"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Delete draft order"
 msgstr "Piszkozat megrendelés törlése"
@@ -2269,6 +2277,10 @@ msgstr "Adókategóriák"
 msgid "Private collections are not visible in the shop"
 msgstr "A privát gyűjtemények nem láthatók az áruházban"
 
+#: src/app/routes/_authenticated/_orders/components/order-pricing-status.tsx
+msgid "Pricing problems"
+msgstr ""
+
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Create customer"
 msgstr ""
@@ -2672,6 +2684,11 @@ msgstr "Kategória"
 #: src/i18n/common-strings.ts
 msgid "fieldName.channels"
 msgstr "Csatornák"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
+msgid "fieldName.charges"
+msgstr "Díjak"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -3714,6 +3731,10 @@ msgstr "{0}-tól {1}-ig"
 msgid "Failed to create customer"
 msgstr "Vásárló létrehozása sikertelen"
 
+#: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
+msgid "Surcharges total"
+msgstr ""
+
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Focal point updated"
 msgstr "Fókuszpont frissítve"
@@ -4196,6 +4217,10 @@ msgstr ""
 msgid "Assign"
 msgstr "Hozzárendelés"
 
+#: src/app/routes/_authenticated/_orders/components/order-table.tsx
+msgid "Charges"
+msgstr ""
+
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "This server cannot check the store setup."
 msgstr ""
@@ -4600,6 +4625,10 @@ msgstr "Eszköz böngészése és kiválasztása"
 msgid "Select a tax category"
 msgstr "Adókategória kiválasztása"
 
+#: src/app/routes/_authenticated/_orders/components/draft-order-status.tsx
+msgid "The order can't be completed while its prices are an estimate"
+msgstr ""
+
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Not Running"
 msgstr "Nem fut"
@@ -4646,6 +4675,10 @@ msgstr "Termékváltozatok keresése..."
 #: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #~ msgid "Successfully created product options"
 #~ msgstr "A termékopciók sikeresen létrehozva"
+
+#: src/app/routes/_authenticated/_orders/components/order-charges.tsx
+msgid "Charge: {description} (<0/>)"
+msgstr ""
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Loading locations…"
@@ -5849,6 +5882,14 @@ msgstr "Címkék kezelése"
 msgid "Inherit from variant (Do not track)"
 msgstr ""
 
+#: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
+msgid "Total changed from <0/> to <1/>"
+msgstr ""
+
+#: src/app/routes/_authenticated/_orders/components/order-pricing-status.tsx
+msgid "{target}: {message}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Coupon code removed from order"
 msgstr "Kuponkód eltávolítva a megrendelésből"
@@ -6033,6 +6074,10 @@ msgstr "Kiválasztás"
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Refunds ({0})"
 msgstr "Visszatérítések ({0})"
+
+#: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
+msgid "No shipping method"
+msgstr ""
 
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Last Executed"
