@@ -2,6 +2,7 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { EntityManager, EntityMetadata, In } from 'typeorm';
 
 import { InternalServerError } from '../../../common/error/errors';
+import { idsAreEqual } from '../../../common/utils';
 import { Logger } from '../../../config/logger/vendure-logger';
 import { findTablesOwnedBy, findTablesWithStoreRecords } from '../../../connection/owner-metadata';
 import { Channel } from '../../../entity/channel/channel.entity';
@@ -111,14 +112,16 @@ export interface StoreMirrorWriteOptions {
      * default it goes to the Vendure Logger.
      */
     info?: (message: string) => void;
+    /** The CustomerPool of the Channel's Store, if the Store is created by this write. */
+    newStorePool?: { channelId: ID; poolId: ID };
 }
 
 /**
  * Writes the Store, Market and SalesChannel of each given Channel (every Channel if no ids are
  * given): a missing row is inserted with the Channel's primary key, and an existing row whose
  * mirrored columns differ from the Channel has those columns set. Rows which already match are
- * not written. A new Store goes on the default CustomerPool, which is created if needed. An
- * existing Store keeps its pool.
+ * not written. A new Store goes on the pool given by `options.newStorePool`, or else on the
+ * default CustomerPool, which is created if needed. An existing Store keeps its pool.
  *
  * When it creates the Store of a Channel, and the v3 `product_channels_channel` and
  * `collection_channels_channel` tables still exist, it copies the Channel's rows of those tables
@@ -180,8 +183,13 @@ export async function writeStoreMirror(
                 }
             } else {
                 if (entityName === 'Store') {
-                    poolId ??= (await getOrCreateDefaultPool(manager)).id;
-                    values.poolId = poolId;
+                    const { newStorePool } = options;
+                    if (newStorePool && idsAreEqual(newStorePool.channelId, channel.id)) {
+                        values.poolId = newStorePool.poolId;
+                    } else {
+                        poolId ??= (await getOrCreateDefaultPool(manager)).id;
+                        values.poolId = poolId;
+                    }
                 }
                 toInsert.push({ id: channel.id, ...values });
             }

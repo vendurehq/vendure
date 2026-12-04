@@ -117,10 +117,15 @@ describe('ChannelService cache', () => {
             }),
         };
         const eventBus = {
-            ofType: (type: unknown) => {
-                subscribedEvent = type;
-                return { subscribe: (fn: () => void) => (onChannelEvent = fn) };
-            },
+            ofType: (type: unknown) => ({
+                subscribe: (fn: () => void) => {
+                    // The service also subscribes to CustomerPoolEvent
+                    if (type === ChannelEvent) {
+                        subscribedEvent = type;
+                        onChannelEvent = fn;
+                    }
+                },
+            }),
             publish: () => Promise.resolve(),
         };
         service = new ChannelService(

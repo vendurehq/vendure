@@ -82,6 +82,8 @@ export const DEFAULT_PERMISSIONS: PermissionDefinition[] = [
     new CrudPermissionDefinition('Country'),
     new CrudPermissionDefinition('Customer'),
     new CrudPermissionDefinition('CustomerGroup'),
+    // TODO(v4-channels P4-4): tag the CustomerPool permissions global-only; they must grant nothing in a Store or Seller role.
+    new CrudPermissionDefinition('CustomerPool'),
     new CrudPermissionDefinition('Facet'),
     new CrudPermissionDefinition('Order'),
     new CrudPermissionDefinition('PaymentMethod'),
