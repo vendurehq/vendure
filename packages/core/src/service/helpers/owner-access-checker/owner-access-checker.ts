@@ -3,7 +3,7 @@ import { OwnerInput, OwnerKind, Permission } from '@vendure/common/lib/generated
 import { Type } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../../api/common/request-context';
-import { ForbiddenError, UserInputError } from '../../../common/error/errors';
+import { EntityNotFoundError, ForbiddenError, UserInputError } from '../../../common/error/errors';
 import { Owned } from '../../../common/types/common-types';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
@@ -12,7 +12,12 @@ import { TransactionalConnection } from '../../../connection/transactional-conne
 import { VendureEntity } from '../../../entity/base/base.entity';
 import { Store } from '../../../entity/store/store.entity';
 import { RoleService } from '../../services/role.service';
-import { canEditOwned, getDefaultCreateOwner, OwnerColumnValues } from '../utils/owner-scope';
+import {
+    canEditOwned,
+    getDefaultCreateOwner,
+    isReadableOwned,
+    OwnerColumnValues,
+} from '../utils/owner-scope';
 
 /**
  * @description
@@ -54,6 +59,23 @@ export class OwnerAccessChecker {
         if (!(await this.canEdit(ctx, entity, permissions))) {
             throw new ForbiddenError();
         }
+    }
+
+    /**
+     * @description
+     * Returns a loaded entity if the context may read and edit it. Throws an `EntityNotFoundError`
+     * if the context can't read it, and a `ForbiddenError` if it may not edit it.
+     */
+    async getEditableOrThrow<T extends Owned & VendureEntity>(
+        ctx: RequestContext,
+        entity: T,
+        permissions: Permission[],
+    ): Promise<T> {
+        if (!isReadableOwned(ctx, entity)) {
+            throw new EntityNotFoundError(entity.constructor.name, entity.id);
+        }
+        await this.assertCanEdit(ctx, entity, permissions);
+        return entity;
     }
 
     /**
