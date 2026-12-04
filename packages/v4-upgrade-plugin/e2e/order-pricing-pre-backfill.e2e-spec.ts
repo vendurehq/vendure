@@ -1,0 +1,298 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+import { mergeConfig, TransactionalConnection } from '@vendure/core';
+import { createTestEnvironment } from '@vendure/testing';
+import path from 'node:path';
+import { DataSource } from 'typeorm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { initialData } from '../../../e2e-common/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
+import { testSuccessfulPaymentMethod } from '../../core/e2e/fixtures/test-payment-methods';
+import {
+    adminTransitionToStateDocument,
+    cancelOrderDocument,
+    getOrderDocument,
+    modifyOrderDocument,
+} from '../../core/e2e/graphql/shared-definitions';
+import { addItemToOrderDocument, setCustomerDocument } from '../../core/e2e/graphql/shop-definitions';
+import { addPaymentToOrder, proceedToArrangingPayment } from '../../core/e2e/utils/test-order-utils';
+import {
+    OrderPricingPreBackfillOptions,
+    preBackfillOrderPricingSnapshot,
+    V4_UPGRADE_LAYOUT_1,
+    V4StagedSurcharge,
+    V4UpgradePlugin,
+    V4UpgradeState,
+} from '../index';
+import { V3_BACKFILL_SURCHARGE_SKUS } from '../src/backfill/v4/v4_0_order_pricing_backfill_order';
+
+// OSS-1836: the pre-backfill fills the staging columns on a running 3.9 database, changes no value
+// that 3.9 reads, and leaves the same values as a single run after any number of runs.
+const ENTITIES = ['Order', 'OrderLine', 'ShippingLine', 'Surcharge', 'OrderLineReference'] as const;
+
+describe('preBackfillOrderPricingSnapshot()', () => {
+    const { server, adminClient, shopClient } = createTestEnvironment(
+        mergeConfig(testConfig(), {
+            paymentOptions: { paymentMethodHandlers: [testSuccessfulPaymentMethod] },
+            plugins: [V4UpgradePlugin],
+        }),
+    );
+    let dataSource: DataSource;
+    const ids = {
+        plain: '',
+        cancelled: '',
+        modified: '',
+        difference: '',
+        cart: '',
+        preV39Cancellation: '',
+        imported: '',
+    };
+
+    async function placeOrder(email: string, items: Array<[string, number]>, pay = true) {
+        await shopClient.asAnonymousUser();
+        for (const [productVariantId, quantity] of items) {
+            await shopClient.query(addItemToOrderDocument, { productVariantId, quantity });
+        }
+        await shopClient.query(setCustomerDocument, {
+            input: { emailAddress: email, firstName: 'Pre', lastName: 'Backfill' },
+        });
+        const id = (await proceedToArrangingPayment(shopClient)) as string;
+        if (pay) {
+            await addPaymentToOrder(shopClient, testSuccessfulPaymentMethod);
+        }
+        return id;
+    }
+
+    async function cancelOne(orderId: string) {
+        const { order } = await adminClient.query(getOrderDocument, { id: orderId });
+        const line = order!.lines.find(l => l.quantity > 1)!;
+        await adminClient.query(cancelOrderDocument, {
+            input: { orderId, lines: [{ orderLineId: line.id, quantity: 1 }] },
+        });
+    }
+
+    async function addSurcharge(orderId: string, price: number) {
+        const { order } = await adminClient.query(getOrderDocument, { id: orderId });
+        await adminClient.query(adminTransitionToStateDocument, { id: orderId, state: 'Modifying' });
+        await adminClient.query(modifyOrderDocument, {
+            input: {
+                dryRun: false,
+                orderId,
+                surcharges: [{ price, priceIncludesTax: true, description: 'Goodwill' }],
+                refund: { paymentId: order!.payments![0].id, reason: 'goodwill' },
+            },
+        });
+        await adminClient.query(adminTransitionToStateDocument, { id: orderId, state: 'PaymentSettled' });
+    }
+
+    beforeAll(async () => {
+        await server.init({
+            initialData: {
+                ...initialData,
+                paymentMethods: [
+                    {
+                        name: testSuccessfulPaymentMethod.code,
+                        handler: { code: testSuccessfulPaymentMethod.code, arguments: [] },
+                    },
+                ],
+            },
+            productsCsvPath: path.join(__dirname, '../../core/e2e/fixtures/e2e-products-full.csv'),
+            customerCount: 1,
+        });
+        await adminClient.asSuperAdmin();
+        dataSource = server.app.get(TransactionalConnection).rawConnection;
+
+        ids.plain = await placeOrder('plain@test.com', [
+            ['T_1', 1],
+            ['T_3', 2],
+        ]);
+        ids.cancelled = await placeOrder('cancelled@test.com', [['T_2', 3]]);
+        await cancelOne(ids.cancelled);
+        ids.modified = await placeOrder('modified@test.com', [['T_4', 1]]);
+        await addSurcharge(ids.modified, -100);
+        // Stored totals one unit above the sum of the parts: the v4 migration adds a
+        // "v3 migration rounding" surcharge, which the pre-backfill stages.
+        ids.difference = await placeOrder('difference@test.com', [['T_5', 1]]);
+        await rawOrderUpdate(ids.difference, { subTotal: () => 'subTotal + 1' });
+        ids.cart = await placeOrder('cart@test.com', [['T_6', 1]], false);
+        // Units cancelled before v3.9 have no CancellationLine row; the v4 migration creates it.
+        ids.preV39Cancellation = await placeOrder('pre-v39@test.com', [['T_7', 2]]);
+        await cancelOne(ids.preV39Cancellation);
+        await deleteCancellationRows(ids.preV39Cancellation);
+        // An imported order without a shipping line; the v4 migration creates one with no method.
+        ids.imported = await placeOrder('imported@test.com', [['T_8', 1]]);
+        await dataSource
+            .getRepository('OrderLine')
+            .update({ order: { id: ids.imported } }, { shippingLine: null as any });
+        await dataSource.getRepository('ShippingLine').delete({ order: { id: ids.imported } });
+    }, TEST_SETUP_TIMEOUT_MS);
+
+    afterAll(async () => {
+        await server.destroy();
+    });
+
+    async function rawOrderUpdate(id: string, set: Record<string, () => string>) {
+        await dataSource.createQueryBuilder().update('Order').set(set).where('id = :id', { id }).execute();
+    }
+
+    async function deleteCancellationRows(orderId: string) {
+        const lines = await dataSource.getRepository('OrderLine').findBy({ order: { id: orderId } });
+        await dataSource
+            .getRepository('CancellationLine')
+            .delete(lines.map(line => ({ orderLineId: (line as any).id })));
+    }
+
+    const options: OrderPricingPreBackfillOptions = {
+        isImportedOrder: order => String(order.id) === String(ids.imported),
+    };
+
+    async function preBackfill(extra: OrderPricingPreBackfillOptions = {}) {
+        const queryRunner = dataSource.createQueryRunner();
+        try {
+            return await preBackfillOrderPricingSnapshot(queryRunner, { ...options, ...extra });
+        } finally {
+            await queryRunner.release();
+        }
+    }
+
+    const stagingProperties = (entity: string) =>
+        new Set(V4_UPGRADE_LAYOUT_1.columns.filter(c => c.entity === entity).map(c => c.propertyName));
+
+    /** Every row of the tables that 3.x reads, split into the 3.x columns and the staging columns. */
+    async function dump() {
+        const v3: Record<string, unknown[]> = {};
+        const staging: Record<string, unknown[]> = {};
+        for (const entity of ENTITIES) {
+            const metadata = dataSource.getMetadata(entity);
+            const staged = stagingProperties(entity);
+            const rows = await dataSource.getRepository(entity).find({ order: { id: 'ASC' } });
+            v3[entity] = rows.map(row =>
+                Object.fromEntries(
+                    metadata.columns
+                        .filter(c => !staged.has(c.propertyName))
+                        .map(c => [c.propertyPath, c.getEntityValue(row)]),
+                ),
+            );
+            staging[entity] = rows.map(row => ({
+                id: (row as any).id,
+                ...Object.fromEntries(
+                    metadata.columns
+                        .filter(c => staged.has(c.propertyName))
+                        .map(c => [c.propertyName, c.getEntityValue(row)]),
+                ),
+            }));
+        }
+        const surcharges = await dataSource.getRepository(V4StagedSurcharge).find({
+            relations: { order: true },
+            order: { id: 'ASC' },
+        });
+        staging.V4StagedSurcharge = surcharges.map(({ id, createdAt, updatedAt, order, ...rest }) => ({
+            ...rest,
+            orderId: order.id,
+        }));
+        return { v3, staging };
+    }
+
+    async function apiOrders() {
+        const orders = [];
+        for (const id of Object.values(ids)) {
+            orders.push((await adminClient.query(getOrderDocument, { id })).order);
+        }
+        return orders;
+    }
+
+    async function v4Total(id: string) {
+        const order = await dataSource.getRepository('Order').findOneByOrFail({ id });
+        return (order as any).v4Total as number | null;
+    }
+
+    /** Clears every staging value, as before the first run. */
+    async function reset() {
+        for (const entity of ENTITIES) {
+            const set = Object.fromEntries([...stagingProperties(entity)].map(p => [p, null]));
+            await dataSource.createQueryBuilder().update(entity).set(set).where('1 = 1').execute();
+        }
+        await dataSource.getRepository(V4StagedSurcharge).clear();
+        await dataSource.getRepository(V4UpgradeState).clear();
+    }
+
+    let before: Awaited<ReturnType<typeof dump>>;
+    let beforeApi: unknown[];
+    let first: Awaited<ReturnType<typeof preBackfill>>;
+
+    it('changes no value that 3.x reads', async () => {
+        before = await dump();
+        beforeApi = await apiOrders();
+
+        first = await preBackfill();
+
+        const after = await dump();
+        expect(after.v3).toEqual(before.v3);
+        expect(await apiOrders()).toEqual(beforeApi);
+    });
+
+    it('fills the staging columns of every order it can', async () => {
+        for (const key of ['plain', 'cancelled', 'modified', 'difference', 'cart'] as const) {
+            expect(await v4Total(ids[key])).not.toBeNull();
+        }
+        expect(first.orders).toBe(5);
+        expect(first.cancellationLinesConverted).toBe(1);
+    });
+
+    it('leaves the orders that need a row 3.x reads for the v4 migration', async () => {
+        expect(await v4Total(ids.preV39Cancellation)).toBeNull();
+        expect(await v4Total(ids.imported)).toBeNull();
+        expect(first.ordersLeftForV4).toBe(2);
+        expect(first.ordersLeftForV4ByReason).toEqual({ newCancellationLines: 1, importedShippingLine: 1 });
+    });
+
+    it('stages the migration surcharges with the SKUs the v4 migration deletes by', async () => {
+        const staged = await dataSource.getRepository(V4StagedSurcharge).find({ relations: { order: true } });
+        expect(staged.map(s => String(s.order.id))).toEqual([String(ids.difference)]);
+        expect(V3_BACKFILL_SURCHARGE_SKUS).toContain(staged[0].sku);
+        expect(first.differenceSurcharges.rounding).toBe(1);
+    });
+
+    it('records the high-water mark the v4 migration reads', async () => {
+        const state = await dataSource.getRepository(V4UpgradeState).findOneByOrFail({
+            key: 'orderPricingBackfill',
+        });
+        const mark = new Date((state.value as { highWaterMark: string }).highWaterMark);
+        expect(mark.getTime()).toBeLessThan(Date.now() - 9 * 60 * 1000);
+    });
+
+    it('fills the orders changed since the last run again, as one run would', async () => {
+        // Changes on 3.x after the first run: a modification, and the stored totals moving again.
+        await addSurcharge(ids.modified, -50);
+        await rawOrderUpdate(ids.difference, { subTotal: () => 'subTotal + 1' });
+
+        const second = await preBackfill({ highWaterMarkMarginMs: 0 });
+        expect(second.ordersChangedSinceMark).toBeGreaterThanOrEqual(2);
+        const rerun = await dump();
+        // The difference order is filled again: one staged surcharge, not two.
+        expect(rerun.staging.V4StagedSurcharge.length).toBe(1);
+
+        await reset();
+        await preBackfill();
+        const single = await dump();
+        expect(rerun.staging).toEqual(single.staging);
+    });
+
+    it('continues after an interrupted run, with the same values', async () => {
+        const single = await dump();
+        await reset();
+        let chunks = 0;
+        await expect(
+            preBackfill({
+                chunkSize: 1,
+                log: () => {
+                    if (++chunks === 2) {
+                        throw new Error('interrupted');
+                    }
+                },
+            }),
+        ).rejects.toThrow('interrupted');
+        await preBackfill();
+        expect((await dump()).staging).toEqual(single.staging);
+    });
+});
