@@ -926,8 +926,9 @@ export class ChannelService {
             .set({ currencyCode: newCurrencyCode ?? undefined })
             .setParameters({ channelId, oldCurrencyCode, newCurrencyCode });
 
-        if (this.connection.rawConnection.options.type === 'mysql') {
-            // MySQL does not support sub-queries joining the table that is being updated,
+        const dbType = this.connection.rawConnection.options.type;
+        if (dbType === 'mysql' || dbType === 'mariadb') {
+            // MySQL and MariaDB do not support sub-queries joining the table that is being updated,
             // it will cause a "You can't specify target table 'product_variant_price' for update in FROM clause" error.
             // This is a work-around from https://stackoverflow.com/a/9843719/772859
             qb.andWhere(`variantId NOT IN (SELECT id FROM (${selectQbQuery}) as temp)`, selectQbParams);
