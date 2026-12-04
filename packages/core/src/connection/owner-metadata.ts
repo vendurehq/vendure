@@ -1,6 +1,7 @@
 import { ID, Type } from '@vendure/common/lib/shared-types';
 import { DataSource, EntityManager, EntityMetadata } from 'typeorm';
 import { Query } from 'typeorm/driver/Query';
+import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
 
 import { Logger } from '../config/logger/vendure-logger';
 import {
@@ -97,6 +98,25 @@ export function alignOwnerMetadata(dataSource: DataSource) {
                 throw new Error(error);
             }
             column.asExpression = buildScopeKeyExpression(dbType, escape, sourceColumns);
+            moveAfterSourceColumns(metadata, column);
+        }
+    }
+}
+
+/**
+ * @description
+ * Moves a generated column to the end of its entity's columns. Schema synchronization and
+ * generated migrations add the new columns of an existing table in this order, and a generated
+ * column can only be added after the columns it is built from. A scope key column is registered
+ * when its decorator runs, while the owner columns it is built from are only registered at
+ * bootstrap (see setEntityIdColumnTypes()), so it would otherwise come first.
+ */
+function moveAfterSourceColumns(metadata: EntityMetadata, column: ColumnMetadata) {
+    for (const columns of [metadata.columns, metadata.ownColumns]) {
+        const index = columns.indexOf(column);
+        if (index !== -1 && index !== columns.length - 1) {
+            columns.splice(index, 1);
+            columns.push(column);
         }
     }
 }
