@@ -403,15 +403,29 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                             order.lines.map(line => line.productVariantId),
                         );
                     }
-                    const variantsWithInsufficientSaleableStock: ProductVariant[] = [];
+                    // A variant can be on several lines, for example a paid line and a free gift
+                    // of the same variant, so the stock is checked against their total.
+                    const quantityByVariant = new Map<
+                        string,
+                        { variant: ProductVariant; quantity: number }
+                    >();
                     for (const line of order.lines) {
+                        const key = String(line.productVariantId);
+                        const entry = quantityByVariant.get(key);
+                        quantityByVariant.set(key, {
+                            variant: line.productVariant,
+                            quantity: (entry?.quantity ?? 0) + line.quantity,
+                        });
+                    }
+                    const variantsWithInsufficientSaleableStock: ProductVariant[] = [];
+                    for (const { variant, quantity } of quantityByVariant.values()) {
                         const availableStock = await productVariantService.getSaleableStockLevel(
                             stockCtx,
-                            line.productVariant,
+                            variant,
                             { lockStockLevels },
                         );
-                        if (line.quantity > availableStock) {
-                            variantsWithInsufficientSaleableStock.push(line.productVariant);
+                        if (quantity > availableStock) {
+                            variantsWithInsufficientSaleableStock.push(variant);
                         }
                     }
                     if (variantsWithInsufficientSaleableStock.length) {

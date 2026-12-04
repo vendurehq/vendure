@@ -357,6 +357,17 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
 
     /**
      * @description
+     * The `pricingKey`s of the lines that the {@link OrderPricingStrategy} owns and that the
+     * customer removed. Vendure doesn't add these lines again while the strategy asks for them in
+     * `afterPricing`, and forgets a key once the strategy stops asking for it.
+     *
+     * @since 4.0.0
+     */
+    @Column('simple-json', { nullable: true })
+    refusedPricingKeys: string[] | null;
+
+    /**
+     * @description
      * The problems that the {@link OrderPricingStrategy} reported in the last pricing run, if any.
      *
      * @since 4.0.0

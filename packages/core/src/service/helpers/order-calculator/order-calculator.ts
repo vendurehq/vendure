@@ -57,6 +57,10 @@ export class OrderCalculator {
      * the Order and its parts. The list prices of the lines are kept as they are: only the
      * `updatedOrderLines` are rated again. Mutates the order object; nothing is saved. Save the
      * Surcharges with {@link saveSurchargePrices}: the strategy's own surcharges can be new rows.
+     *
+     * It doesn't call {@link OrderPricingStrategy}.afterPricing, so the strategy's own lines aren't
+     * added or removed. {@link OrderService.repriceOrder} is the full path, which also saves the
+     * Order.
      */
     async applyPriceAdjustments(
         ctx: RequestContext,

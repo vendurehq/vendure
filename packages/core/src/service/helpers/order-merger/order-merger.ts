@@ -6,8 +6,8 @@ import { RequestContext } from '../../../api/common/request-context';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { MergedOrderLine } from '../../../config/order/order-merge-strategy';
-import { Order } from '../../../entity/order/order.entity';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
+import { Order } from '../../../entity/order/order.entity';
 
 export type OrderWithNoLines = Order & { lines: undefined };
 export type OrderWithEmptyLines = Order & { lines: ArrayLike<OrderLine> & { length: 0 } };
@@ -27,16 +27,22 @@ export class OrderMerger {
     /**
      * Applies the configured OrderMergeStrategy to the supplied guestOrder and existingOrder. Returns an object
      * containing entities which then need to be persisted to the database by the OrderService methods.
+     *
+     * The lines that the {@link OrderPricingStrategy} owns (those with a `pricingKey`) are left out of
+     * the merge: the guest's are dropped, and the existing Order's are kept as they are. The next
+     * pricing run of the merged Order adds, changes or removes them through `afterPricing`.
      */
     async merge(ctx: RequestContext, guestOrder?: Order, existingOrder?: Order): Promise<MergeResult> {
         if (guestOrder && !this.orderEmpty(guestOrder) && existingOrder && !this.orderEmpty(existingOrder)) {
             const { mergeStrategy } = this.configService.orderOptions;
-            const mergedLines = await mergeStrategy.merge(ctx, guestOrder, existingOrder);
+            const guest = withCustomerLines(guestOrder);
+            const existing = withCustomerLines(existingOrder);
+            const mergedLines = await mergeStrategy.merge(ctx, guest, existing);
             return {
                 order: existingOrder,
-                linesToInsert: this.getLinesToInsert(guestOrder, existingOrder, mergedLines),
-                linesToModify: this.getLinesToModify(guestOrder, existingOrder, mergedLines),
-                linesToDelete: this.getLinesToDelete(guestOrder, existingOrder, mergedLines),
+                linesToInsert: this.getLinesToInsert(guest, existing, mergedLines),
+                linesToModify: this.getLinesToModify(guest, existing, mergedLines),
+                linesToDelete: this.getLinesToDelete(guest, existing, mergedLines),
                 orderToDelete: guestOrder,
             };
         } else if (
@@ -115,4 +121,18 @@ export class OrderMerger {
     private orderEmpty(order: Order | EmptyOrder): order is EmptyOrder {
         return !order || !order.lines || !order.lines.length;
     }
+}
+
+/**
+ * A copy of the Order with only the customer's own lines, without the lines that the
+ * OrderPricingStrategy owns.
+ */
+function withCustomerLines(order: Order): Order {
+    // Copies the own properties as they are: assigning them would hit the Order's getters.
+    const copy = Object.create(
+        Object.getPrototypeOf(order),
+        Object.getOwnPropertyDescriptors(order),
+    ) as Order;
+    copy.lines = order.lines.filter(line => line.pricingKey == null);
+    return copy;
 }

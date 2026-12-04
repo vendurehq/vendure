@@ -1,6 +1,6 @@
 import { RequestContext } from '../../api/common/request-context';
-import { Order } from '../../entity/order/order.entity';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
+import { Order } from '../../entity/order/order.entity';
 
 import { MergedOrderLine, OrderMergeStrategy, toMergedOrderLine } from './order-merge-strategy';
 
@@ -31,8 +31,10 @@ export class MergeOrdersStrategy implements OrderMergeStrategy {
     }
 
     private findCorrespondingLine(existingOrder: Order, guestLine: OrderLine): OrderLine | undefined {
+        // A line the OrderPricingStrategy owns, such as a free gift, never takes the customer's units.
         return existingOrder.lines.find(
             line =>
+                line.pricingKey == null &&
                 line.productVariant.id === guestLine.productVariant.id &&
                 JSON.stringify(line.customFields) === JSON.stringify(guestLine.customFields),
         );
