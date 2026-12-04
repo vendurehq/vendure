@@ -27,8 +27,11 @@ import { Store } from '../../entity/store/store.entity';
 import { Zone } from '../../entity/zone/zone.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { MarketEvent } from '../../event-bus/events/market-event';
+import { MarketTaxSettingsEvent } from '../../event-bus/events/market-tax-settings-event';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
+import { removeMarketsFromPriceLists } from '../helpers/store-mirror/base-price-lists';
+import { changedMarketTaxSettings, marketTaxSettingsOf } from '../helpers/utils/market-tax-settings';
 import { patchEntity } from '../helpers/utils/patch-entity';
 
 import { ChannelService } from './channel.service';
@@ -196,7 +199,7 @@ export class MarketService {
         await this.setZonesAndCountries(ctx, market, input);
         const saved = await this.connection.getRepository(ctx, Market).save(market);
         await this.customFieldRelationService.updateRelations(ctx, Market, input, saved);
-        this.channelService.clearStoreCaches(ctx);
+        await this.channelService.syncStoreWithMarkets(ctx, storeId);
         await this.eventBus.publish(new MarketEvent(ctx, saved, 'created', input));
         return assertFound(this.findOne(ctx, saved.id));
     }
@@ -207,17 +210,22 @@ export class MarketService {
      * written with {@link ChannelService}`.update()`, which needs the `UpdateChannel` permission
      * on the Channel. The default Market's code is its Channel's code, and can't be changed here.
      * `null` for a field which can't be empty, such as the code or currency, leaves it unchanged.
+     * A Market can't move away from a currency in which the Store has Orders, unless another Market
+     * of the Store has it.
      */
     async update(ctx: RequestContext, rawInput: UpdateMarketInput): Promise<Market> {
         const input = withoutNulls(rawInput, requiredFields);
         const market = await this.getAccessibleOrThrow(ctx, input.id);
+        const originalCurrencyCode = market.currencyCode;
+        const originalTaxSettings = marketTaxSettingsOf(market);
+        const isDefault = await this.isDefault(ctx, market);
         if (input.code != null && input.code !== market.code) {
-            if (await this.isDefault(ctx, market)) {
+            if (isDefault) {
                 throw new UserInputError('error.market-default-code-follows-channel');
             }
             await this.assertCodeFree(ctx, market.storeId, input.code);
         }
-        if (await this.isDefault(ctx, market)) {
+        if (isDefault) {
             await this.updateChannelOfDefaultMarket(ctx, market, input);
             // The Channel's update has written the mirrored fields to this Market
             const updated = await this.getAccessibleOrThrow(ctx, market.id);
@@ -228,6 +236,9 @@ export class MarketService {
             await this.connection.getRepository(ctx, Market).save(updated, { reload: false });
         } else {
             const { countryIds, defaultTaxZoneId, defaultShippingZoneId, taxCountryCode, ...rest } = input;
+            if (input.currencyCode != null && input.currencyCode !== originalCurrencyCode) {
+                await this.assertCurrencyRemovable(ctx, market);
+            }
             const updated = patchEntity(market, rest);
             if (taxCountryCode !== undefined) {
                 updated.taxCountryCode =
@@ -239,19 +250,32 @@ export class MarketService {
             ]);
             await this.assertLanguagesAvailable(ctx, updated.availableLanguageCodes);
             await this.setZonesAndCountries(ctx, updated, input);
+            if (input.currencyCode != null && input.currencyCode !== originalCurrencyCode) {
+                // A list in the old currency which names the Market must not widen to every Market
+                await removeMarketsFromPriceLists(this.connection.getRepository(ctx, Market).manager, {
+                    currencyChanged: [{ marketId: market.id, currencyCode: input.currencyCode }],
+                });
+            }
             await this.connection.getRepository(ctx, Market).save(updated, { reload: false });
         }
         await this.customFieldRelationService.updateRelations(ctx, Market, input, market);
-        this.channelService.clearStoreCaches(ctx);
+        await this.channelService.syncStoreWithMarkets(ctx, market.storeId);
         const result = await assertFound(this.findOne(ctx, market.id));
         await this.eventBus.publish(new MarketEvent(ctx, result, 'updated', rawInput));
+        // The Channel's update publishes it for the default Market
+        const changed = changedMarketTaxSettings(originalTaxSettings, marketTaxSettingsOf(result));
+        if (!isDefault && changed.length) {
+            await this.eventBus.publish(
+                new MarketTaxSettingsEvent(ctx, result, changed, originalTaxSettings),
+            );
+        }
         return result;
     }
 
     /**
      * @description
-     * Deletes a Market. A Store's default Market, and the default Market of a SalesChannel, can't
-     * be deleted.
+     * Deletes a Market. A Store's default Market, the default Market of a SalesChannel, and the
+     * last Market of the Store in a currency in which it has Orders can't be deleted.
      */
     async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
         const market = await this.getAccessibleOrThrow(ctx, id);
@@ -286,11 +310,42 @@ export class MarketService {
                 }),
             };
         }
+        if (await this.takesCurrencyWithOrders(ctx, market)) {
+            return {
+                result: DeletionResult.NOT_DELETED,
+                message: ctx.translate('error.market-currency-in-use', {
+                    currencyCode: market.currencyCode,
+                    code: market.code,
+                }),
+            };
+        }
         const deletedMarket = new Market(market);
+        const manager = this.connection.getRepository(ctx, Market).manager;
+        await removeMarketsFromPriceLists(manager, { deleted: [id] });
         await this.connection.getRepository(ctx, Market).delete(id);
-        this.channelService.clearStoreCaches(ctx);
+        await this.channelService.syncStoreWithMarkets(ctx, market.storeId);
         await this.eventBus.publish(new MarketEvent(ctx, deletedMarket, 'deleted', id));
         return { result: DeletionResult.DELETED };
+    }
+
+    /**
+     * Whether the Store would lose the Market's currency without it while it has Orders in that
+     * currency, which then could not be priced again.
+     */
+    private async takesCurrencyWithOrders(ctx: RequestContext, market: Market): Promise<boolean> {
+        const markets = await this.channelService.marketsTakingCurrencyWithOrders(ctx, market.storeId, [
+            market,
+        ]);
+        return markets.length > 0;
+    }
+
+    private async assertCurrencyRemovable(ctx: RequestContext, market: Market): Promise<void> {
+        if (await this.takesCurrencyWithOrders(ctx, market)) {
+            throw new UserInputError('error.market-currency-in-use', {
+                currencyCode: market.currencyCode,
+                code: market.code,
+            });
+        }
     }
 
     /**
@@ -314,7 +369,16 @@ export class MarketService {
         if (!changes) {
             return;
         }
-        // TODO(v4-channels P3-1): the Channel keeps its other currencies; they follow the Store's Markets later.
+        if (input.currencyCode != null && input.currencyCode !== market.currencyCode) {
+            // The Store's currencies are its Markets': the old one goes unless another Market has it
+            const others = (await this.channelService.getStoreMarkets(ctx, market.storeId)).filter(
+                m => !idsAreEqual(m.id, market.id),
+            );
+            channelInput.availableCurrencyCodes = unique([
+                input.currencyCode,
+                ...others.map(m => m.currencyCode),
+            ]);
+        }
         const result = await this.channelService.update(ctx, channelInput);
         if (isGraphQlErrorResult(result)) {
             throw new UserInputError(result.message);

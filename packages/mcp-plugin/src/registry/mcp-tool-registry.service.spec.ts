@@ -136,6 +136,17 @@ function build(
         configService as any,
         connection as any,
         consentService,
+        // Stands in for core's switch to a Market of the Store in the cart's currency
+        {
+            forCurrency: (ctx: any, currencyCode: string) =>
+                Promise.resolve(
+                    ctx.currencyCode === currencyCode
+                        ? ctx
+                        : Object.assign(Object.create(Object.getPrototypeOf(ctx)), ctx, {
+                              _currencyCode: currencyCode,
+                          }),
+                ),
+        } as any,
         resolvedOptions,
     );
     return {

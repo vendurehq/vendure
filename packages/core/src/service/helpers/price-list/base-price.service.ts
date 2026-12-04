@@ -1,14 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import { CurrencyCode, PriceListEntryType } from '@vendure/common/lib/generated-types';
+import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { CustomFieldsObject, ID } from '@vendure/common/lib/shared-types';
 import { In, IsNull, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { UserInputError } from '../../../common/error/errors';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
+import { Market } from '../../../entity/market/market.entity';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
 import { PriceList } from '../../../entity/price-list/price-list.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
+import { Store } from '../../../entity/store/store.entity';
 import { EventBus } from '../../../event-bus/event-bus';
 import { PriceListEntryEvent } from '../../../event-bus/events/price-list-entry-event';
 import { CustomFieldRelationService } from '../custom-field-relation/custom-field-relation.service';
@@ -53,7 +56,7 @@ export type PriceOwner = { storeId: ID | null };
  * * In a Store, those are the Store's base lists, one per currency.
  * * In a global context, a global Product's prices are the global default lists, one per currency
  *   with the code `default-<currency>`. Each is created on its first write: public, priority 0, with
- *   no Markets, and with the `pricesIncludeTax` of the context's Channel. A Store's Product is priced
+ *   no Markets, and with the `pricesIncludeTax` of the default Store's default Market. A Store's Product is priced
  *   in its owner Store's base lists, since global lists don't apply to it.
  *
  * Each write publishes a {@link PriceListEntryEvent}.
@@ -79,7 +82,7 @@ export class BasePriceService {
         input: { price: number; currencyCode?: CurrencyCode; customFields?: CustomFieldsObject },
         storeId?: ID,
     ): Promise<PriceListEntry> {
-        const currencyCode = input.currencyCode ?? ctx.currencyCode;
+        const currencyCode = input.currencyCode ?? ctx.requireCurrencyCode();
         const owner = storeId != null ? { storeId } : await this.getPriceOwner(ctx, productVariantId);
         const list = await this.getWritableList(ctx, owner, currencyCode);
         const saved = await this.upsertBaseEntry(ctx, list, productVariantId, input);
@@ -262,12 +265,38 @@ export class BasePriceService {
     }
 
     /**
+     * The tax basis of a new global default list: the `pricesIncludeTax` of the default Market of
+     * the default Store, as for the other global default lists. `undefined` if no Market sells in
+     * the currency.
+     */
+    private async globalListPricesIncludeTax(
+        ctx: RequestContext,
+        currencyCode: CurrencyCode,
+    ): Promise<boolean | undefined> {
+        const inCurrency = await this.connection
+            .getRepository(ctx, Market)
+            .findOne({
+                where: { currencyCode },
+                order: { id: 'ASC' },
+                select: { id: true, pricesIncludeTax: true },
+            });
+        if (!inCurrency) {
+            return undefined;
+        }
+        const defaultStore = await this.connection.getRepository(ctx, Store).findOne({
+            where: { code: DEFAULT_CHANNEL_CODE },
+            relations: { defaultMarket: true },
+        });
+        return defaultStore?.defaultMarket?.pricesIncludeTax ?? inCurrency.pricesIncludeTax;
+    }
+
+    /**
      * @description
      * The list that base prices in the currency are written to: the Store's base list, or with a
      * `storeId` of `null` the global default list. A Store's base lists exist for each of its
      * currencies, so a missing one means that the Store doesn't sell in the currency, and this
-     * throws. A global default list is created on its first write, for a currency of the context's
-     * Channel.
+     * throws. A global default list is created on its first write, for a currency which a Market
+     * sells in.
      */
     async getWritableList(
         ctx: RequestContext,
@@ -278,12 +307,13 @@ export class BasePriceService {
         if (existing) {
             return existing;
         }
-        // TODO(v4-channels P3-1): a global context's currencies are its Channel's until currencies come from the Markets.
-        if (owner.storeId != null || !ctx.channel.availableCurrencyCodes.includes(currencyCode)) {
-            throw new UserInputError('error.currency-not-available-in-channel', { currencyCode });
+        // A global list is for a currency which some Market sells in
+        const pricesIncludeTax =
+            owner.storeId == null ? await this.globalListPricesIncludeTax(ctx, currencyCode) : undefined;
+        if (pricesIncludeTax === undefined) {
+            throw new UserInputError('error.currency-not-available', { currencyCode });
         }
-        // TODO(v4-channels P3-1): pricesIncludeTax comes from the default Channel until it moves to the Market.
-        const list = newGlobalDefaultPriceList(currencyCode, ctx.channel.pricesIncludeTax);
+        const list = newGlobalDefaultPriceList(currencyCode, pricesIncludeTax);
         // Two first writes can race: the loser's insert breaks the unique code, so it reads the
         // winner's list. Inside a transaction the insert runs in a savepoint, and outside one in a
         // transaction of its own, so a failed insert leaves the caller's transaction usable.

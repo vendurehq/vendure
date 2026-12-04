@@ -18,6 +18,7 @@ import { findOptionsArrayToObject } from '../../connection/find-options-array-to
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Address } from '../../entity';
 import { Channel } from '../../entity/channel/channel.entity';
+import { Market } from '../../entity/market/market.entity';
 import { Country } from '../../entity/region/country.entity';
 import { RegionTranslation } from '../../entity/region/region-translation.entity';
 import { TaxRate } from '../../entity/tax-rate/tax-rate.entity';
@@ -143,18 +144,22 @@ export class CountryService {
     }
 
     /**
-     * The Channel's `taxCountryCode` has no foreign key, so it follows a code change here. Each
-     * Channel gets a ChannelEvent, which clears the cached Channels.
+     * The `taxCountryCode` of a Market (and of a Channel, which its default Market mirrors) has no
+     * foreign key, so it follows a code change here. The Country stays the same, and so do its
+     * rates, so no MarketTaxSettingsEvent is published. Each Channel gets a ChannelEvent, which
+     * clears the cached Channels, Stores and Markets.
      */
     private async updateChannelTaxCountryCodes(ctx: RequestContext, previousCode: string, code: string) {
         const repository = this.connection.getRepository(ctx, Channel);
+        await repository.manager
+            .getRepository(Market)
+            .update({ taxCountryCode: previousCode }, { taxCountryCode: code });
         const channels = await repository.find({ where: { taxCountryCode: previousCode } });
         for (const channel of channels) {
             channel.taxCountryCode = code;
             await repository.update(channel.id, { taxCountryCode: code });
             await writeStoreMirror(repository.manager, [channel.id]);
             await this.eventBus.publish(
-                // TODO(v4-channels P3-1): publishes a ChannelEvent when a Channel's tax country changes; this becomes a MarketTaxSettingsEvent.
                 new ChannelEvent(ctx, channel, 'updated', { id: channel.id, taxCountryCode: code }),
             );
         }

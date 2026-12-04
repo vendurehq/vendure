@@ -470,7 +470,7 @@ describe('Channels', () => {
                     },
                     { currencyCode: 'JPY' },
                 );
-            }, 'The currency "JPY" is not available in the current Channel'),
+            }, 'The currency "JPY" was requested, but the Market of the request uses "AUD"'),
         );
     });
 });

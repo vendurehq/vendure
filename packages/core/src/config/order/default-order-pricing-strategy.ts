@@ -437,7 +437,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
             this.configService.orderOptions.orderItemPriceCalculationStrategy;
         const currencyChanged = ctx.currencyCode !== order.currencyCode;
         if (currencyChanged) {
-            order.currencyCode = ctx.currencyCode;
+            order.currencyCode = ctx.requireCurrencyCode();
         }
         const taxTargetChanged =
             // TODO(v4-channels P3-2): pricesIncludeTax moves to the order's Market with every other order-path read.

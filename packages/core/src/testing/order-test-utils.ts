@@ -1,18 +1,20 @@
-import { LanguageCode, TaxLine } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, LanguageCode, TaxLine } from '@vendure/common/lib/generated-types';
 import { Omit } from '@vendure/common/lib/omit';
 import { ID } from '@vendure/common/lib/shared-types';
 
-import { RequestContext } from '../api/common/request-context';
+import { RequestContext, RequestContextScope } from '../api/common/request-context';
 import { rateTaxAmounts } from '../common/order-pricing/group-rounded-tax';
 import { TaxRateLine } from '../common/order-pricing/order-price-snapshot-types';
 import { hasTaxAmounts } from '../common/tax-utils';
 import type { OrderTaxRounding } from '../config/tax/order-tax-calculation-strategy';
 import { Surcharge } from '../entity';
 import { Channel } from '../entity/channel/channel.entity';
+import { Market } from '../entity/market/market.entity';
 import { OrderLine } from '../entity/order-line/order-line.entity';
 import { Order } from '../entity/order/order.entity';
 import { ProductVariant } from '../entity/product-variant/product-variant.entity';
 import { Country } from '../entity/region/country.entity';
+import { storeMirrorFromChannel } from '../entity/store/store-mirror-columns';
 import { TaxCategory } from '../entity/tax-category/tax-category.entity';
 import { TaxRate } from '../entity/tax-rate/tax-rate.entity';
 import { Zone } from '../entity/zone/zone.entity';
@@ -37,6 +39,30 @@ export function createOrderFromLines(simpleLines: SimpleLine[]): Order {
     });
 }
 
+/**
+ * The Store, Market and SalesChannel which mirror the Channel, built from its columns: the Market
+ * has the Channel's id, currency and tax settings, with its Zones.
+ */
+export function mirrorScopeOf(channel: Channel): RequestContextScope {
+    return {
+        ...storeMirrorFromChannel(channel),
+        market: new Market({
+            id: channel.id,
+            storeId: channel.id,
+            code: channel.code,
+            currencyCode: channel.defaultCurrencyCode ?? CurrencyCode.USD,
+            defaultLanguageCode: channel.defaultLanguageCode,
+            availableLanguageCodes: channel.availableLanguageCodes,
+            pricesIncludeTax: channel.pricesIncludeTax,
+            taxCountryCode: channel.taxCountryCode ?? null,
+            defaultTaxZone: channel.defaultTaxZone,
+            defaultTaxZoneId: channel.defaultTaxZone?.id,
+            defaultShippingZone: channel.defaultShippingZone,
+            defaultShippingZoneId: channel.defaultShippingZone?.id,
+        }),
+    };
+}
+
 export function createRequestContext(options: { pricesIncludeTax: boolean }): RequestContext {
     const channel = new Channel({
         id: 1,
@@ -46,6 +72,7 @@ export function createRequestContext(options: { pricesIncludeTax: boolean }): Re
     const ctx = new RequestContext({
         apiType: 'admin',
         channel,
+        ...mirrorScopeOf(channel),
         authorizedAsOwnerOnly: false,
         languageCode: LanguageCode.en,
         isAuthorized: true,
@@ -170,14 +197,15 @@ export class MockTaxRateService {
 
     async findIncludedTaxRate(
         ctx: RequestContext,
-        channel: Channel,
+        market: Pick<Market, 'taxCountryCode' | 'defaultTaxZone'>,
         taxCategory: TaxCategory | ID,
     ): Promise<TaxRate | undefined> {
-        const countryCode = channel.taxCountryCode;
+        const countryCode = market.taxCountryCode;
         if (countryCode && taxRateCountryStandard.testRegion(countryCode, taxCategory)) {
             return taxRateCountryStandard;
         }
-        return this.activeTaxRates.find(r => r.test(channel.defaultTaxZone, taxCategory));
+        const zone = market.defaultTaxZone;
+        return zone ? this.activeTaxRates.find(r => r.test(zone, taxCategory)) : undefined;
     }
 }
 
@@ -208,6 +236,8 @@ export function createOrder(
     );
 
     return new Order({
+        // The currency of the Market of createRequestContext()
+        currencyCode: orderConfig.currencyCode ?? CurrencyCode.USD,
         couponCodes: [],
         lines,
         shippingLines: [],

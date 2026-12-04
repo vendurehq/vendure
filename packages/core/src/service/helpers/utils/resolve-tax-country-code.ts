@@ -1,7 +1,7 @@
 import { RequestContext } from '../../../api/common/request-context';
 import { defaultTaxCountryCode } from '../../../config/tax/default-tax-country-code';
 import { TaxZoneStrategy } from '../../../config/tax/tax-zone-strategy';
-import { Channel } from '../../../entity/channel/channel.entity';
+import { Market } from '../../../entity/market/market.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { Zone } from '../../../entity/zone/zone.entity';
 
@@ -18,12 +18,12 @@ import { Zone } from '../../../entity/zone/zone.entity';
 export async function resolveTaxCountryCode(
     strategy: TaxZoneStrategy,
     ctx: RequestContext,
-    channel: Channel,
+    market: Market,
     activeTaxZone: Zone,
     order?: Order,
 ): Promise<string | undefined> {
     const countryCode = strategy.determineTaxCountryCode
-        ? await strategy.determineTaxCountryCode(ctx, channel, activeTaxZone, order)
-        : defaultTaxCountryCode(channel, activeTaxZone, order);
+        ? await strategy.determineTaxCountryCode(ctx, market, activeTaxZone, order)
+        : defaultTaxCountryCode(market, activeTaxZone, order);
     return countryCode || undefined;
 }

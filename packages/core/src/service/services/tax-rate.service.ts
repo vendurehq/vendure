@@ -19,8 +19,8 @@ import { assertFound, idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { Channel } from '../../entity/channel/channel.entity';
 import { CustomerGroup } from '../../entity/customer-group/customer-group.entity';
+import { Market } from '../../entity/market/market.entity';
 import { Region } from '../../entity/region/region.entity';
 import { TaxCategory } from '../../entity/tax-category/tax-category.entity';
 import { TaxRate } from '../../entity/tax-rate/tax-rate.entity';
@@ -374,21 +374,24 @@ export class TaxRateService {
 
     /**
      * @description
-     * Returns the TaxRate that a tax-inclusive price in the Channel includes: the country rate of the
-     * Channel's `taxCountryCode` when it is set, otherwise the zone rate of its default tax Zone.
+     * Returns the TaxRate that a tax-inclusive price in the Market includes: the country rate of the
+     * Market's `taxCountryCode` when it is set, otherwise the zone rate of its default tax Zone.
      * With a tax country but no country rate for it, the default tax Zone's zone rate is used.
-     * Returns `undefined` when neither exists.
+     * Returns `undefined` when neither exists, or the Market has no default tax Zone.
      *
      * @since 4.0.0
      */
     async findIncludedTaxRate(
         ctx: RequestContext,
-        channel: Channel,
+        market: Pick<Market, 'taxCountryCode' | 'defaultTaxZone'>,
         taxCategory: TaxCategory | ID,
     ): Promise<TaxRate | undefined> {
+        if (!market.defaultTaxZone) {
+            return undefined;
+        }
         return this.findApplicableTaxRate(
             ctx,
-            { countryCode: channel.taxCountryCode ?? undefined, zone: channel.defaultTaxZone },
+            { countryCode: market.taxCountryCode ?? undefined, zone: market.defaultTaxZone },
             taxCategory,
         );
     }

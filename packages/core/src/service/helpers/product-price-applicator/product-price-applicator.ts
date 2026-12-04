@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { CurrencyCode } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import DataLoader from 'dataloader';
 
@@ -99,7 +100,8 @@ export class ProductPriceApplicator {
             variant.listPriceIncludesTax = false;
             variant.listPriceList = null;
         }
-        variant.currencyCode = ctx.currencyCode;
+        // A context without a Market (a global context without a Store) has no prices and no currency
+        variant.currencyCode = ctx.currencyCode as CurrencyCode;
         return variant;
     }
 
@@ -166,24 +168,17 @@ export class ProductPriceApplicator {
         const zones = await this.requestCache.get(ctx, `${CacheKey.AllZones}:${storeId}`, () =>
             this.zoneService.getAllWithMembers(ctx),
         );
-        // TODO(v4-channels P3-3): TaxZoneStrategy.determineTaxZone(ctx, zones, channel, order) takes a Channel; pass ctx.market once it takes a Market.
+        const market = ctx.requireMarket();
         const activeTaxZone = await this.requestCache.get(
             ctx,
             CacheKey.ActiveTaxZone_PPA(ctx, order?.id),
-            () => taxZoneStrategy.determineTaxZone(ctx, zones, ctx.channel, order),
+            () => taxZoneStrategy.determineTaxZone(ctx, zones, market, order),
         );
         if (!activeTaxZone) {
             throw new InternalServerError('error.no-active-tax-zone');
         }
         // Not cached on the request, see resolveTaxCountryCode().
-        const countryCode = await resolveTaxCountryCode(
-            taxZoneStrategy,
-            ctx,
-            // TODO(v4-channels P3-3): resolveTaxCountryCode(strategy, ctx, channel, zone, order) takes a Channel; pass ctx.market once it takes a Market.
-            ctx.channel,
-            activeTaxZone,
-            order,
-        );
+        const countryCode = await resolveTaxCountryCode(taxZoneStrategy, ctx, market, activeTaxZone, order);
         const taxRate = await this.requestCache.get(
             ctx,
             `applicableTaxRate-${storeId}-${activeTaxZone.id}-${countryCode ?? ''}-${variant.taxCategory.id}`,

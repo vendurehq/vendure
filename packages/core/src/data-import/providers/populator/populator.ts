@@ -4,6 +4,7 @@ import { normalizeString } from '@vendure/common/lib/normalize-string';
 import { notNullOrUndefined } from '@vendure/common/lib/shared-utils';
 
 import { RequestContext } from '../../../api/common/request-context';
+import { idsAreEqual } from '../../../common/utils';
 import {
     ConfigService,
     defaultShippingCalculator,
@@ -12,7 +13,8 @@ import {
 } from '../../../config';
 import { manualFulfillmentHandler } from '../../../config/fulfillment/manual-fulfillment-handler';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Channel, Collection, FacetValue, TaxCategory } from '../../../entity';
+import { Channel, Collection, FacetValue } from '../../../entity';
+import { Store, StoreGlobalCatalog } from '../../../entity/store/store.entity';
 import {
     CollectionService,
     FacetValueService,
@@ -21,10 +23,10 @@ import {
     RoleService,
     ShippingMethodService,
 } from '../../../service';
-import { Store, StoreGlobalCatalog } from '../../../entity/store/store.entity';
 import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
 import { ChannelService } from '../../../service/services/channel.service';
 import { CountryService } from '../../../service/services/country.service';
+import { MarketService } from '../../../service/services/market.service';
 import { SearchService } from '../../../service/services/search.service';
 import { TaxCategoryService } from '../../../service/services/tax-category.service';
 import { TaxRateService } from '../../../service/services/tax-rate.service';
@@ -66,6 +68,7 @@ export class Populator {
         private connection: TransactionalConnection,
         private requestContextService: RequestContextService,
         private channelAssignmentService: ChannelAssignmentService,
+        private marketService: MarketService,
     ) {}
 
     /**
@@ -104,8 +107,7 @@ export class Populator {
             Logger.error(e, 'populator', e.stack);
         }
         try {
-            // TODO(v4-channels P3-1): the populator sets the default tax and shipping zones on the Channel; they move to the Market.
-            await this.setChannelDefaults(zoneMap, data, ctx.channel);
+            await this.setMarketDefaults(zoneMap, data, ctx);
         } catch (e: any) {
             Logger.error('Could not set channel defaults');
             Logger.error(e, 'populator', e.stack);
@@ -238,7 +240,11 @@ export class Populator {
         return ctx;
     }
 
-    private async setChannelDefaults(zoneMap: ZoneMap, data: InitialData, channel: Channel) {
+    /**
+     * Sets the default tax and shipping Zone of every Market of the context's Store. The default
+     * Market's are written through its Channel, whose settings it mirrors.
+     */
+    private async setMarketDefaults(zoneMap: ZoneMap, data: InitialData, ctx: RequestContext) {
         const defaultZone = zoneMap.get(data.defaultZone);
         if (!defaultZone) {
             throw new Error(
@@ -247,10 +253,23 @@ export class Populator {
         }
         const defaultZoneId = defaultZone.entity.id;
         await this.channelService.update(RequestContext.empty(), {
-            id: channel.id,
+            id: ctx.channel.id,
             defaultTaxZoneId: defaultZoneId,
             defaultShippingZoneId: defaultZoneId,
         });
+        const { store, market: defaultMarket } = await this.channelService.getStoreMirror(
+            ctx,
+            ctx.channel.id,
+        );
+        for (const market of store ? await this.channelService.getStoreMarkets(ctx, store.id) : []) {
+            if (!idsAreEqual(market.id, defaultMarket?.id)) {
+                await this.marketService.update(ctx, {
+                    id: market.id,
+                    defaultTaxZoneId: defaultZoneId,
+                    defaultShippingZoneId: defaultZoneId,
+                });
+            }
+        }
     }
 
     private async populateCountries(ctx: RequestContext, countries: CountryDefinition[]): Promise<ZoneMap> {

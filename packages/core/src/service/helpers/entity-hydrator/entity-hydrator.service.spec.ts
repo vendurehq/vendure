@@ -405,8 +405,9 @@ describe('EntityHydrator', () => {
                 channelId: 1,
                 channel: { id: 1 },
                 store: { id: 1 },
-                market: { id: 1 },
+                market: { id: 1, currencyCode: 'USD' },
                 currencyCode: 'USD',
+                requireMarket: () => ({ id: 1, currencyCode: 'USD' }),
             } as any;
             return { hydrator, ctx, target: new TestOrder() };
         }

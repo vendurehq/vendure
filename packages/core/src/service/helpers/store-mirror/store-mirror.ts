@@ -265,8 +265,10 @@ export async function writeStoreMirror(
             result.updated += await setDefaultMarkets(manager, ids, marketIdByChannel, createdStoreIds);
         }
     }
-    // After the Stores, which own them.
-    result.basePriceLists = await writeBaseLists(manager, channels);
+    // After the Channel's own Market, whose settings the others copy
+    result.created += await insertCurrencyMarkets(manager, channels);
+    // After the Stores and Markets, which decide them.
+    result.basePriceLists = await writeBaseLists(manager, ids);
     const { products, collections } = result.catalogAssignmentsCopied;
     if (products || collections) {
         info(
@@ -527,16 +529,35 @@ export async function findStoreMirrorDrift(manager: EntityManager): Promise<Stor
             });
         }
     }
-    // Only for the Channels whose Store exists: a missing Store is drift already, and its base
-    // lists are written with it.
+    for (const channel of channels) {
+        // A Store without the Channel's own Market is reported above
+        const ownMarket = channelMarkets.byChannel.get(String(channel.id));
+        if (!ownMarket) {
+            continue;
+        }
+        for (const currencyCode of missingCurrencies(channel, channelMarkets.all, ownMarket)) {
+            drift.push({
+                entity: 'Market',
+                id: channel.id,
+                code: channel.code,
+                kind: 'missing',
+                currencyCode,
+            });
+        }
+    }
+    // Only for the Stores which exist: a missing Store is drift already, and its base lists are
+    // written with it.
     const withStore = channels.filter(
         c => !drift.some(d => d.entity === 'Store' && d.kind === 'missing' && idsAreEqual(d.id, c.id)),
     );
-    for (const d of await findBaseListDrift(manager, withStore)) {
+    for (const d of await findBaseListDrift(
+        manager,
+        withStore.map(c => c.id),
+    )) {
         drift.push({
             entity: 'PriceList',
             id: d.storeId,
-            code: d.channelCode,
+            code: d.storeCode,
             kind: d.kind,
             currencyCode: d.currencyCode,
             ...(d.kind === 'different' ? { field: 'pricesIncludeTax' } : {}),
@@ -566,7 +587,9 @@ export function formatStoreMirrorDrift(drift: StoreMirrorDrift[]): string {
             const label =
                 d.entity === 'PriceList'
                     ? `The ${d.currencyCode ?? ''} base PriceList of Store ${String(d.id)} (Channel "${d.code}")`
-                    : `${d.entity} ${String(d.id)} (Channel "${d.code}")`;
+                    : d.entity === 'Market' && d.currencyCode
+                      ? `The ${d.currencyCode} Market of Store ${String(d.id)} (Channel "${d.code}")`
+                      : `${d.entity} ${String(d.id)} (Channel "${d.code}")`;
             switch (d.kind) {
                 case 'missing':
                     return `- ${label} is missing`;
@@ -694,14 +717,69 @@ async function insertChannelMarkets(
     }
     for (const row of rows.filter(r => taken.has(String(r.id)))) {
         const { id: channelId, ...values } = row;
-        const inserted = await manager
-            .createQueryBuilder()
-            .insert()
-            .into(Market, Object.keys(values))
-            .values(values)
-            .execute();
-        marketIdByChannel.set(String(channelId), inserted.identifiers[0].id as ID);
+        const [id] = await insertMarketsWithNewIds(manager, [values]);
+        marketIdByChannel.set(String(channelId), id);
     }
+}
+
+/**
+ * Inserts Markets with ids which the database or TypeORM generates. There is no
+ * column list, so that a uuid primary key gets a value too.
+ */
+async function insertMarketsWithNewIds(
+    manager: EntityManager,
+    rows: Array<Record<string, unknown>>,
+): Promise<ID[]> {
+    const inserted = await manager.createQueryBuilder().insert().into(Market).values(rows).execute();
+    return inserted.identifiers.map(identifier => identifier.id as ID);
+}
+
+/**
+ * The currencies of the Channel which no Market of its Store has. A Market has one currency, so a
+ * Channel with several currencies has a Market for each. The Channel's own Market has its default
+ * currency, also before the mirror writes a change of it.
+ */
+function missingCurrencies(channel: Channel, markets: MirrorRow[], ownMarket?: MirrorRow): CurrencyCode[] {
+    const covered = new Set([
+        String(channel.defaultCurrencyCode),
+        ...markets
+            .filter(m => idsAreEqual(m.storeId as ID, channel.id) && !idsAreEqual(m.id, ownMarket?.id))
+            .map(m => String(m.currencyCode)),
+    ]);
+    const currencies = new Set([channel.defaultCurrencyCode, ...(channel.availableCurrencyCodes ?? [])]);
+    return [...currencies].filter(currencyCode => !covered.has(currencyCode));
+}
+
+/**
+ * Inserts a Market for each currency of a Channel which no Market of its Store has, after the
+ * Channel's own Market. Each takes the settings of the Channel's own Market, and the code
+ * `<channel code>-<currency>`, or with a number if that is taken. From then on it is a Market of
+ * the Store like any other: the mirror doesn't update it or delete it. Removing the currency
+ * with {@link ChannelService}`.update()` deletes it. Returns the number inserted.
+ */
+async function insertCurrencyMarkets(manager: EntityManager, channels: Channel[]): Promise<number> {
+    const markets = await findMirrorRows(manager, 'Market', { storeId: In(channels.map(c => c.id)) });
+    const rows: Array<Record<string, unknown>> = [];
+    for (const channel of channels) {
+        const taken = new Set(markets.filter(m => idsAreEqual(m.storeId as ID, channel.id)).map(m => m.code));
+        for (const currencyCode of missingCurrencies(channel, markets)) {
+            const code = freeMarketCode(taken, `${channel.code}-${currencyCode.toLowerCase()}`);
+            taken.add(code);
+            rows.push({ ...mirrorValues('Market', channel), code, currencyCode });
+        }
+    }
+    if (rows.length) {
+        await insertMarketsWithNewIds(manager, rows);
+    }
+    return rows.length;
+}
+
+function freeMarketCode(taken: Set<string>, code: string): string {
+    let candidate = code;
+    for (let i = 2; taken.has(candidate); i++) {
+        candidate = `${code}-${i}`;
+    }
+    return candidate;
 }
 
 /**
