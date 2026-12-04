@@ -261,22 +261,7 @@ export class ProductVariantService {
         options: ListQueryOptions<ProductVariant> = {},
         relations?: RelationPaths<ProductVariant>,
     ): Promise<PaginatedList<Translated<ProductVariant>>> {
-        const qb = this.listQueryBuilder
-            .build(ProductVariant, options, {
-                relations: [
-                    ...(relations || [
-                        'options',
-                        'facetValues',
-                        'facetValues.facet',
-                        'assets',
-                        'featuredAsset',
-                    ]),
-                    'taxCategory',
-                ],
-                orderBy: { id: 'ASC' },
-                where: { deletedAt: IsNull() },
-                ctx,
-            })
+        const qb = this.buildProductVariantsQuery(ctx, options, relations)
             // Not selected: the join is only here to constrain the query to one Product. Selecting
             // it would populate `productvariant.product` with a Product carrying none of its own
             // relations, which then takes precedence over the fully-loaded one when `product` is
@@ -284,6 +269,98 @@ export class ProductVariantService {
             .innerJoin('productvariant.product', 'product', 'product.id = :productId', {
                 productId,
             });
+
+        return qb.getManyAndCount().then(async ([variants, totalItems]) => {
+            const items = await this.applyPricesAndTranslateVariants(ctx, variants);
+            return {
+                items,
+                totalItems,
+            };
+        });
+    }
+
+    /**
+     * The same variants as `getVariantsByProductId()` without options, with calls made in the same
+     * tick batched: one variant query and one price query for all of their Products, such as for
+     * the `variants` of a page of Products.
+     *
+     * @internal
+     */
+    loadVariantsByProductId(
+        ctx: RequestContext,
+        productId: ID,
+        relations?: RelationPaths<ProductVariant>,
+    ): Promise<Array<Translated<ProductVariant>>> {
+        // The scope is part of the key, as a RequestContext can be switched to another Channel
+        const key = [
+            ctx.channelId,
+            ctx.currencyCode,
+            ctx.languageCode,
+            ...(relations ?? ['*']).slice().sort(),
+        ];
+        return this.requestCache
+            .get(
+                ctx,
+                `ProductVariantService.variantsByProductId(${key.join(',')})`,
+                () =>
+                    new DataLoader<ID, Array<Translated<ProductVariant>>>(
+                        productIds => this.getVariantsByProductIds(ctx, productIds, relations),
+                        { cache: false },
+                    ),
+            )
+            .load(productId);
+    }
+
+    private async getVariantsByProductIds(
+        ctx: RequestContext,
+        productIds: readonly ID[],
+        relations?: RelationPaths<ProductVariant>,
+    ): Promise<Array<Array<Translated<ProductVariant>>>> {
+        // The list limit is per Product, so it is applied to the groups below, not to the query
+        const variants = await this.buildProductVariantsQuery(ctx, {}, relations, true)
+            .andWhere('productvariant.productId IN (:...productIds)', { productIds })
+            .getMany();
+        const limit =
+            ctx.apiType === 'shop'
+                ? this.configService.apiOptions.shopListQueryLimit
+                : this.configService.apiOptions.adminListQueryLimit;
+        const groups = new Map<string, ProductVariant[]>(productIds.map(id => [String(id), []]));
+        for (const variant of variants) {
+            const group = groups.get(String(variant.productId));
+            if (group && group.length < limit) {
+                group.push(variant);
+            }
+        }
+        const listed = Array.from(groups.values()).flat();
+        await this.preloadChannelPrices(ctx, listed);
+        const items = await this.applyPricesAndTranslateVariants(ctx, listed);
+        // The price fields are resolved again on the translated objects
+        items.forEach((item, i) => this.productPriceApplicator.carryCatalogPrices(listed[i], item));
+        const byProductId = new Map<string, Array<Translated<ProductVariant>>>();
+        for (const item of items) {
+            const group = byProductId.get(String(item.productId)) ?? [];
+            group.push(item);
+            byProductId.set(String(item.productId), group);
+        }
+        return productIds.map(id => byProductId.get(String(id)) ?? []);
+    }
+
+    private buildProductVariantsQuery(
+        ctx: RequestContext,
+        options: ListQueryOptions<ProductVariant>,
+        relations?: RelationPaths<ProductVariant>,
+        ignoreQueryLimits = false,
+    ) {
+        const qb = this.listQueryBuilder.build(ProductVariant, options, {
+            relations: [
+                ...(relations || ['options', 'facetValues', 'facetValues.facet', 'assets', 'featuredAsset']),
+                'taxCategory',
+            ],
+            orderBy: { id: 'ASC' },
+            where: { deletedAt: IsNull() },
+            ctx,
+            ignoreQueryLimits,
+        });
 
         if (ctx.apiType === 'shop') {
             // Also restricts the query to the active Channel
@@ -296,14 +373,7 @@ export class ProductVariantService {
                 ctx.storeId,
             );
         }
-
-        return qb.getManyAndCount().then(async ([variants, totalItems]) => {
-            const items = await this.applyPricesAndTranslateVariants(ctx, variants);
-            return {
-                items,
-                totalItems,
-            };
-        });
+        return qb;
     }
 
     /**

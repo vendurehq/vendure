@@ -4,8 +4,10 @@ import {
     DefaultSearchPlugin,
     mergeConfig,
     PriceListEntry,
+    PriceListResolver,
     ProductPriceApplicator,
     ProductVariant,
+    ProductVariantService,
     RequestContextService,
     TransactionalConnection,
 } from '@vendure/core';
@@ -16,7 +18,7 @@ import {
     ErrorResultGuard,
 } from '@vendure/testing';
 import path from 'path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
@@ -45,6 +47,23 @@ const getVariantPricesShopDocument = graphqlShop(`
                 price
                 priceWithTax
                 currencyCode
+            }
+        }
+    }
+`);
+
+const getPageVariantPricesShopDocument = graphqlShop(`
+    query GetPageVariantPricesShop($options: ProductListOptions) {
+        products(options: $options) {
+            items {
+                id
+                variants {
+                    id
+                    sku
+                    price
+                    priceWithTax
+                    currencyCode
+                }
             }
         }
     }
@@ -184,6 +203,29 @@ describe('ProductVariant price loading', () => {
         await connection.getRepository(ctx, ProductVariant).save(variant);
 
         expect(await basePriceLists(id)).toEqual(['base:2', 'default-usd']);
+    });
+
+    it('loads the variants of a page of Products with one price query', async () => {
+        const single = new Map<string, unknown>();
+        for (const id of ['T_1', 'T_2', 'T_3']) {
+            const result = await shopClient.query(getVariantPricesShopDocument, { id });
+            single.set(id, result.product?.variants);
+        }
+        const resolvePrices = vi.spyOn(server.app.get(PriceListResolver), 'resolveCatalogPrices');
+        const listVariants = vi.spyOn(server.app.get(ProductVariantService), 'getVariantsByProductId');
+
+        const { products } = await shopClient.query(getPageVariantPricesShopDocument, {
+            options: { take: 3, sort: { id: SortOrder.ASC } },
+        });
+
+        expect(resolvePrices).toHaveBeenCalledTimes(1);
+        expect(listVariants).not.toHaveBeenCalled();
+        expect(products.items.map(p => p.id)).toEqual(['T_1', 'T_2', 'T_3']);
+        // Each Product has the variants and prices which it has on its own
+        for (const item of products.items) {
+            expect(item.variants).toEqual(single.get(item.id));
+        }
+        vi.restoreAllMocks();
     });
 
     it('Admin API shows each Channel its own prices, with one price row per Channel', async () => {
