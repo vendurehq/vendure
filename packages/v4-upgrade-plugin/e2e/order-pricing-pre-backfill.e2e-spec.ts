@@ -2,8 +2,10 @@
 import { LanguageCode } from '@vendure/common/lib/generated-types';
 import { mergeConfig, TransactionalConnection } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
+import fs from 'node:fs';
 import path from 'node:path';
 import { DataSource, In } from 'typeorm';
+import type { SqljsDriver } from 'typeorm/driver/sqljs/SqljsDriver';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
@@ -338,4 +340,39 @@ describe('preBackfillOrderPricingSnapshot()', () => {
         await preBackfill();
         expect((await dump()).staging).toEqual(single.staging);
     });
+
+    // The fixture for the v4 migration's test: a pre-backfilled 3.9 database with orders that
+    // changed after the run. The v4 migration must give it the values of a full v4 backfill.
+    // V4_PRE_BACKFILL_FIXTURE=/path/to/fixture.sqlite writes it (sqljs only), with a .json beside it.
+    it.runIf(!!process.env.V4_PRE_BACKFILL_FIXTURE && (process.env.DB ?? 'sqljs') === 'sqljs')(
+        'writes the fixture of a pre-backfilled database for the v4 migration',
+        async () => {
+            const file = process.env.V4_PRE_BACKFILL_FIXTURE!;
+            // reset() writes updatedAt; a second later, only the changes below are after the mark.
+            await reset();
+            await new Promise(resolve => setTimeout(resolve, 1100));
+            const run = await preBackfill({ highWaterMarkMarginMs: 0 });
+            await new Promise(resolve => setTimeout(resolve, 1100));
+            await addSurcharge(ids.modified, -25);
+            await rawOrderUpdate(ids.difference, { subTotal: () => 'subTotal + 1' });
+
+            fs.writeFileSync(file, (dataSource.driver as SqljsDriver).export());
+            fs.writeFileSync(
+                file.replace(/\.sqlite$/, '') + '.json',
+                JSON.stringify(
+                    {
+                        layout: V4_UPGRADE_LAYOUT_1.version,
+                        orders: Object.fromEntries(Object.entries(ids).map(([k, id]) => [k, db(id)])),
+                        changedSinceMark: [db(ids.modified), db(ids.difference)],
+                        leftForV4: [db(ids.preV39Cancellation), db(ids.imported)],
+                        isImportedOrder: [db(ids.imported)],
+                        preBackfill: { orders: run.orders, ordersLeftForV4: run.ordersLeftForV4 },
+                    },
+                    null,
+                    2,
+                ),
+            );
+            expect(fs.existsSync(file)).toBe(true);
+        },
+    );
 });
