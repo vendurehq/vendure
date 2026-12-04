@@ -98,7 +98,7 @@ exports[`migrateStoreCatalog() > 'regions' > migrates the catalog and reports th
       "removed": 7,
     },
     "listings": {
-      "approved": 4,
+      "approved": 3,
       "paused": 0,
     },
     "madeGlobal": {
@@ -119,7 +119,7 @@ exports[`migrateStoreCatalog() > 'regions' > migrates the catalog and reports th
     },
     "productStoreRows": {
       "hidden": 0,
-      "removed": 10,
+      "removed": 11,
     },
     "selectedStores": [
       "ch",
@@ -133,7 +133,6 @@ exports[`migrateStoreCatalog() > 'regions' > migrates the catalog and reports th
       "de plants global disabled",
     ],
     "listings": [
-      "__default_channel__ LAMP ch APPROVED",
       "ch MUG global APPROVED",
       "ch TSHIRT global APPROVED",
       "ch TSHIRT-L global APPROVED",
@@ -166,7 +165,6 @@ exports[`migrateStoreCatalog() > 'regions' > migrates the catalog and reports th
       },
     },
     "productStore": [
-      "__default_channel__ lamp ch enabled",
       "ch mug global enabled",
       "ch tshirt global enabled",
     ],
@@ -253,18 +251,18 @@ exports[`migrateStoreCatalog() > 'tenants' > migrates the catalog and reports th
     ],
     "collectionStoreRows": {
       "hidden": 0,
-      "removed": 4,
+      "removed": 6,
     },
     "listings": {
-      "approved": 5,
+      "approved": 0,
       "paused": 0,
     },
     "madeGlobal": {
-      "assets": 1,
+      "assets": 0,
       "collections": 0,
       "facetValues": 0,
       "facets": 0,
-      "productOptionGroups": 1,
+      "productOptionGroups": 0,
     },
     "migrated": true,
     "owned": {
@@ -277,7 +275,7 @@ exports[`migrateStoreCatalog() > 'tenants' > migrates the catalog and reports th
     },
     "productStoreRows": {
       "hidden": 0,
-      "removed": 4,
+      "removed": 8,
     },
     "selectedStores": [
       "acme",
@@ -286,21 +284,13 @@ exports[`migrateStoreCatalog() > 'tenants' > migrates the catalog and reports th
   },
   "rows": {
     "collectionStore": [
-      "__default_channel__ acme-picks acme enabled",
-      "__default_channel__ globex-picks globex enabled",
       "acme (root) global enabled",
       "globex (root) global enabled",
     ],
-    "listings": [
-      "__default_channel__ LAMP globex APPROVED",
-      "__default_channel__ MUG acme APPROVED",
-      "__default_channel__ POSTER globex APPROVED",
-      "__default_channel__ TSHIRT acme APPROVED",
-      "__default_channel__ TSHIRT-L acme APPROVED",
-    ],
+    "listings": [],
     "owners": {
       "assets": {
-        "derick-david-409858-unsplash.jpg": "global",
+        "derick-david-409858-unsplash.jpg": "acme",
       },
       "collections": {
         "(root)": "global",
@@ -317,7 +307,7 @@ exports[`migrateStoreCatalog() > 'tenants' > migrates the catalog and reports th
         "category": "global",
       },
       "optionGroups": {
-        "tshirt-size": "global",
+        "tshirt-size": "acme",
       },
       "products": {
         "lamp": "globex",
@@ -326,12 +316,7 @@ exports[`migrateStoreCatalog() > 'tenants' > migrates the catalog and reports th
         "tshirt": "acme",
       },
     },
-    "productStore": [
-      "__default_channel__ lamp globex enabled",
-      "__default_channel__ mug acme enabled",
-      "__default_channel__ poster globex enabled",
-      "__default_channel__ tshirt acme enabled",
-    ],
+    "productStore": [],
   },
 }
 `;
@@ -426,6 +411,214 @@ exports[`migrateStoreCatalog() > 'touchpoints' > migrates the catalog and report
       "web mug global enabled",
       "web poster global enabled",
       "web tshirt global enabled",
+    ],
+  },
+}
+`;
+
+exports[`migrateStoreCatalog() > allStores: 'defaultOnly' on 'b2b_segments' > makes only the default Store ALL, and each Store lists what its Channel had 1`] = `
+{
+  "result": {
+    "allStores": [
+      "__default_channel__",
+    ],
+    "collectionStoreRows": {
+      "hidden": 0,
+      "removed": 3,
+    },
+    "listings": {
+      "approved": 12,
+      "paused": 0,
+    },
+    "madeGlobal": {
+      "assets": 0,
+      "collections": 0,
+      "facetValues": 0,
+      "facets": 0,
+      "productOptionGroups": 0,
+    },
+    "migrated": true,
+    "owned": {
+      "assets": 0,
+      "collections": 0,
+      "facetValues": 0,
+      "facets": 0,
+      "productOptionGroups": 0,
+      "products": 0,
+    },
+    "productStoreRows": {
+      "hidden": 0,
+      "removed": 4,
+    },
+    "selectedStores": [
+      "education",
+      "trade",
+      "wholesale",
+    ],
+  },
+  "rows": {
+    "collectionStore": [
+      "education (root) global enabled",
+      "education featured global enabled",
+      "trade (root) global enabled",
+      "wholesale (root) global enabled",
+      "wholesale featured global enabled",
+    ],
+    "listings": [
+      "education LAMP global APPROVED",
+      "education MUG global APPROVED",
+      "education POSTER global APPROVED",
+      "education TSHIRT global APPROVED",
+      "education TSHIRT-L global APPROVED",
+      "trade LAMP global APPROVED",
+      "trade POSTER global APPROVED",
+      "wholesale LAMP global APPROVED",
+      "wholesale MUG global APPROVED",
+      "wholesale POSTER global APPROVED",
+      "wholesale TSHIRT global APPROVED",
+      "wholesale TSHIRT-L global APPROVED",
+    ],
+    "owners": {
+      "assets": {
+        "derick-david-409858-unsplash.jpg": "global",
+      },
+      "collections": {
+        "(root)": "global",
+        "featured": "global",
+        "plants": "global",
+      },
+      "facetValues": {
+        "category:apparel": "global",
+        "category:decor": "global",
+        "category:kitchen": "global",
+      },
+      "facets": {
+        "category": "global",
+      },
+      "optionGroups": {
+        "tshirt-size": "global",
+      },
+      "products": {
+        "lamp": "global",
+        "mug": "global",
+        "poster": "global",
+        "tshirt": "global",
+      },
+    },
+    "productStore": [
+      "education lamp global enabled",
+      "education mug global enabled",
+      "education poster global enabled",
+      "education tshirt global enabled",
+      "trade lamp global enabled",
+      "trade poster global enabled",
+      "wholesale lamp global enabled",
+      "wholesale mug global enabled",
+      "wholesale poster global enabled",
+      "wholesale tshirt global enabled",
+    ],
+  },
+}
+`;
+
+exports[`migrateStoreCatalog() > allStores: 'defaultOnly' on 'regions' > makes only the default Store ALL, and each Store lists what its Channel had 1`] = `
+{
+  "result": {
+    "allStores": [
+      "__default_channel__",
+    ],
+    "collectionStoreRows": {
+      "hidden": 0,
+      "removed": 3,
+    },
+    "listings": {
+      "approved": 11,
+      "paused": 0,
+    },
+    "madeGlobal": {
+      "assets": 0,
+      "collections": 0,
+      "facetValues": 0,
+      "facets": 0,
+      "productOptionGroups": 0,
+    },
+    "migrated": true,
+    "owned": {
+      "assets": 0,
+      "collections": 0,
+      "facetValues": 0,
+      "facets": 0,
+      "productOptionGroups": 0,
+      "products": 1,
+    },
+    "productStoreRows": {
+      "hidden": 0,
+      "removed": 5,
+    },
+    "selectedStores": [
+      "at",
+      "ch",
+      "de",
+    ],
+  },
+  "rows": {
+    "collectionStore": [
+      "at (root) global enabled",
+      "at featured global enabled",
+      "ch (root) global enabled",
+      "ch featured global enabled",
+      "de (root) global enabled",
+      "de featured global enabled",
+    ],
+    "listings": [
+      "at MUG global APPROVED",
+      "at POSTER global APPROVED",
+      "at TSHIRT global APPROVED",
+      "at TSHIRT-L global APPROVED",
+      "ch MUG global APPROVED",
+      "ch TSHIRT global APPROVED",
+      "ch TSHIRT-L global APPROVED",
+      "de MUG global APPROVED",
+      "de POSTER global APPROVED",
+      "de TSHIRT global APPROVED",
+      "de TSHIRT-L global APPROVED",
+    ],
+    "owners": {
+      "assets": {
+        "derick-david-409858-unsplash.jpg": "global",
+      },
+      "collections": {
+        "(root)": "global",
+        "featured": "global",
+        "plants": "global",
+      },
+      "facetValues": {
+        "category:apparel": "global",
+        "category:decor": "global",
+        "category:kitchen": "global",
+      },
+      "facets": {
+        "category": "global",
+      },
+      "optionGroups": {
+        "tshirt-size": "global",
+      },
+      "products": {
+        "lamp": "ch",
+        "mug": "global",
+        "poster": "global",
+        "tshirt": "global",
+      },
+    },
+    "productStore": [
+      "at mug global enabled",
+      "at poster global enabled",
+      "at tshirt global enabled",
+      "ch mug global enabled",
+      "ch tshirt global enabled",
+      "de mug global enabled",
+      "de poster global enabled",
+      "de tshirt global enabled",
     ],
   },
 }

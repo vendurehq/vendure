@@ -1,14 +1,24 @@
-import { migrateStoreCatalog, TransactionalConnection } from '@vendure/core';
-import { QueryRunner } from 'typeorm';
+import { migrateStoreCatalog, Seller, TransactionalConnection } from '@vendure/core';
+import { QueryRunner, TableIndex } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import { ensureCatalogAssignmentsMigrated } from '../src/migration-utils/v4_0_stores_catalog';
 
-import { LoadedFixture, loadFixture, regions, singleShop, v3ChannelFixtures } from './fixtures/v3-channels';
 import {
+    b2bSegments,
+    LoadedFixture,
+    loadFixture,
+    regions,
+    singleShop,
+    tenants,
+    v3ChannelFixtures,
+} from './fixtures/v3-channels';
+import {
+    expectViewsAsBefore,
     readRows,
     readStores,
+    readStoreViews,
     rewindStoreCatalogToV3,
     storeCatalogMigrationSuite,
 } from './utils/store-catalog-migration-suite';
@@ -16,6 +26,39 @@ import {
 // The multivendor fixture needs a plugin, so it runs in migrate-stores-catalog-multivendor.e2e-spec.ts
 describe('migrateStoreCatalog()', () => {
     storeCatalogMigrationSuite(v3ChannelFixtures, testConfig());
+
+    // Only the default Channel's Store becomes ALL: the others keep their rows and Listings
+    describe.each([regions, b2bSegments])("allStores: 'defaultOnly' on $name", fixture => {
+        it(
+            'makes only the default Store ALL, and each Store lists what its Channel had',
+            async () => {
+                const loaded = await loadFixture(
+                    { ...fixture, name: `${fixture.name}_default_only` },
+                    testConfig(),
+                );
+                const queryRunner = loaded.server.app
+                    .get(TransactionalConnection)
+                    .rawConnection.createQueryRunner();
+                try {
+                    const before = await readStoreViews(queryRunner);
+                    await rewindStoreCatalogToV3(queryRunner);
+
+                    const result = await migrateStoreCatalog(queryRunner, {
+                        allStores: 'defaultOnly',
+                        log: { info: () => undefined, warn: () => undefined },
+                    });
+
+                    expect(result.allStores).toEqual(['__default_channel__']);
+                    expect({ result, rows: await readRows(queryRunner) }).toMatchSnapshot();
+                    await expectViewsAsBefore(queryRunner, before);
+                } finally {
+                    await queryRunner.release();
+                    await loaded.server.destroy();
+                }
+            },
+            TEST_SETUP_TIMEOUT_MS,
+        );
+    });
 
     // Cases which the fixtures do not have, written into the v3 tables of the "regions" fixture
     describe('edge cases', () => {
@@ -95,6 +138,30 @@ describe('migrateStoreCatalog()', () => {
                 `DELETE FROM ${esc('facet_value_channels_channel')}
                  WHERE ${esc('channelId')} IN (${stores.get('de')}, ${stores.get('at')})`,
             );
+            // "decor" is used by no product any more, only by the filter of the global "plants"
+            const decor = await idOf('facet_value', 'code', 'decor');
+            for (const table of [
+                'product_facet_values_facet_value',
+                'product_variant_facet_values_facet_value',
+            ]) {
+                await queryRunner.query(`DELETE FROM ${esc(table)} WHERE ${esc('facetValueId')} = ${decor}`);
+            }
+            const filters = JSON.stringify([
+                {
+                    code: 'facet-value-filter',
+                    args: [
+                        { name: 'facetValueIds', value: JSON.stringify([decor]) },
+                        { name: 'containsAny', value: 'false' },
+                    ],
+                },
+            ]);
+            await queryRunner.query(
+                ...queryRunner.connection.driver.escapeQueryWithParameters(
+                    `UPDATE ${esc('collection')} SET ${esc('filters')} = :filters
+                     WHERE ${esc('id')} = ${await translatedIdOf('collection', 'plants')}`,
+                    { filters },
+                ),
+            );
             // The poster is in "de" and "at", but not in the default Channel, which stays ALL
             const poster = await translatedIdOf('product', 'poster');
             await queryRunner.query(
@@ -119,10 +186,10 @@ describe('migrateStoreCatalog()', () => {
                 assets: 1,
                 facetValues: 3,
             });
-            expect(result.listings).toEqual({ approved: 3, paused: 2 });
+            // The default Channel's lamp was a copy of the lamp of "ch", which owns it
+            expect(result.listings).toEqual({ approved: 2, paused: 2 });
             const rows = await readRows(queryRunner);
             expect(rows.listings).toEqual([
-                '__default_channel__ LAMP ch APPROVED',
                 'ch MUG global PAUSED',
                 'ch TSHIRT global APPROVED',
                 'ch TSHIRT-L global APPROVED',
@@ -132,6 +199,8 @@ describe('migrateStoreCatalog()', () => {
             expect(rows.owners.facets.category).toBe('global');
             expect(Object.values(rows.owners.assets)).toEqual(['global']);
             expect(new Set(Object.values(rows.owners.facetValues))).toEqual(new Set(['global']));
+            // Kept global by the filter alone
+            expect(rows.owners.facetValues['category:decor']).toBe('global');
             expect(rows.owners.products.poster).toBe('global');
             expect(rows.productStore).toContain('__default_channel__ poster global disabled');
             expect(result.productStoreRows.hidden).toBe(1);
@@ -209,4 +278,101 @@ describe('migrateStoreCatalog()', () => {
             ).toBe(false);
         });
     });
+
+    // The default Channel's rows of a tenant's products only repeat that the default Channel had
+    // everything, but in a marketplace the default Channel is the shop of every Seller's products
+    it(
+        "drops the default Channel's rows of a tenant's products, and keeps those of a Seller's",
+        async () => {
+            const loaded = await loadFixture({ ...tenants, name: 'tenants_seller' }, testConfig());
+            const queryRunner = loaded.server.app
+                .get(TransactionalConnection)
+                .rawConnection.createQueryRunner();
+            try {
+                const esc = (name: string) => queryRunner.connection.driver.escape(name);
+                const seller = await queryRunner.manager
+                    .getRepository(Seller)
+                    .save(new Seller({ name: 'Globex' }));
+                await queryRunner.query(
+                    `UPDATE ${esc('channel')} SET ${esc('sellerId')} = ${String(seller.id)} WHERE ${esc('code')} = 'globex'`,
+                );
+                await rewindStoreCatalogToV3(queryRunner);
+
+                await migrateStoreCatalog(queryRunner, {
+                    log: { info: () => undefined, warn: () => undefined },
+                });
+
+                const rows = await readRows(queryRunner);
+                const ofDefault = (list: string[]) =>
+                    list.filter(row => row.startsWith('__default_channel__ '));
+                expect(ofDefault(rows.productStore)).toEqual([
+                    '__default_channel__ lamp globex enabled',
+                    '__default_channel__ poster globex enabled',
+                ]);
+                expect(ofDefault(rows.collectionStore)).toEqual([
+                    '__default_channel__ globex-picks globex enabled',
+                ]);
+                expect(ofDefault(rows.listings)).toEqual([
+                    '__default_channel__ LAMP globex APPROVED',
+                    '__default_channel__ POSTER globex APPROVED',
+                ]);
+                expect(rows.owners.products).toMatchObject({ mug: 'acme', tshirt: 'acme', lamp: 'globex' });
+            } finally {
+                await queryRunner.release();
+                await loaded.server.destroy();
+            }
+        },
+        TEST_SETUP_TIMEOUT_MS,
+    );
+
+    // On MySQL and MariaDB a run outside a transaction, or one whose DDL committed, leaves what it
+    // wrote when it fails. The next run must give the same catalog as a clean run.
+    it(
+        'a second run after a failure in the Listings gives the same catalog as a clean run',
+        async () => {
+            const silent = { info: () => undefined, warn: () => undefined };
+            // One server at a time: the servers of a spec file share its port
+            const migrate = async (name: string, beforeRun?: (queryRunner: QueryRunner) => Promise<void>) => {
+                const loaded = await loadFixture({ ...regions, name }, testConfig());
+                const queryRunner = loaded.server.app
+                    .get(TransactionalConnection)
+                    .rawConnection.createQueryRunner();
+                try {
+                    await rewindStoreCatalogToV3(queryRunner);
+                    await beforeRun?.(queryRunner);
+                    return {
+                        result: await migrateStoreCatalog(queryRunner, { log: silent }),
+                        rows: await readRows(queryRunner),
+                    };
+                } finally {
+                    await queryRunner.release();
+                    await loaded.server.destroy();
+                }
+            };
+            const expected = await migrate('regions_clean');
+            expect(expected.result.listings.approved).toBeGreaterThan(1);
+
+            const rerun = await migrate('regions_failed', async queryRunner => {
+                // A Store can have one shop Listing only, so writing the Listings fails
+                const index = new TableIndex({
+                    name: 'IDX_test_one_listing',
+                    columnNames: ['storeId'],
+                    isUnique: true,
+                });
+                await queryRunner.createIndex('listing', index);
+                await expect(migrateStoreCatalog(queryRunner, { log: silent })).rejects.toThrow();
+                await queryRunner.dropIndex('listing', index);
+                // The failed run left owners behind, and recorded nothing
+                expect((await readRows(queryRunner)).owners.products.lamp).toBe('ch');
+                expect(
+                    await queryRunner.query(
+                        `SELECT * FROM ${queryRunner.connection.driver.escape('store_catalog_migration')}`,
+                    ),
+                ).toEqual([]);
+            });
+
+            expect(rerun).toEqual(expected);
+        },
+        TEST_SETUP_TIMEOUT_MS * 2,
+    );
 });

@@ -51,6 +51,7 @@ export {
     CatalogAssignmentsMigrationOptions,
     CatalogAssignmentsMigrationResult,
     LegacyCatalogAssignmentRemovalResult,
+    StoreCatalogMigrationOptions,
     StoreCatalogMigrationResult,
     migrateCatalogAssignmentsToStores,
     migrateStoreCatalog,

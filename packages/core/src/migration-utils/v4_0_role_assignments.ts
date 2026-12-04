@@ -13,7 +13,10 @@ import {
 } from '@vendure/common/lib/shared-constants';
 import { QueryRunner, Table } from 'typeorm';
 
-import { getExplicitIdClauses } from './migration-sql';
+import { escTable, getExplicitIdClauses, qualifiedTableName } from './migration-sql';
+
+// Imported from here by other helpers
+export { escTable, qualifiedTableName };
 
 const MIGRATION_GUIDE_URL =
     'https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/role-assignments';
@@ -689,35 +692,6 @@ function getTableNames(queryRunner: QueryRunner): TableNames {
         roleChannels: name('role_channels_channel'),
         copyRecord: name('role_assignment_migration'),
     };
-}
-
-/**
- * @description
- * The name of a table with the `entityPrefix` of the connection options applied, and on
- * Postgres the `schema` option, as `schema.table`. TypeORM's QueryRunner methods accept that
- * form; raw SQL must escape it with {@link escTable}.
- *
- * @internal
- */
-export function qualifiedTableName(queryRunner: QueryRunner, table: string): string {
-    const options = queryRunner.connection.options;
-    const prefixed = `${options.entityPrefix ?? ''}${table}`;
-    const schema =
-        (options.type === 'postgres' || options.type === 'cockroachdb') && options.schema
-            ? options.schema
-            : undefined;
-    return schema ? `${schema}.${prefixed}` : prefixed;
-}
-
-/**
- * Escapes a table name from {@link qualifiedTableName} for raw SQL, the schema and the table
- * separately.
- */
-export function escTable(queryRunner: QueryRunner, qualifiedName: string): string {
-    return qualifiedName
-        .split('.')
-        .map(part => queryRunner.connection.driver.escape(part))
-        .join('.');
 }
 
 interface SourceTables {

@@ -1,6 +1,83 @@
-import { QueryRunner } from 'typeorm';
+import { ObjectLiteral, QueryResult, QueryRunner, TableColumn } from 'typeorm';
 
 // SQL helpers shared by the migration helpers.
+
+/**
+ * @description
+ * The name of a table with the `entityPrefix` of the connection options applied, and on
+ * Postgres the `schema` option, as `schema.table`. TypeORM's QueryRunner methods accept that
+ * form; raw SQL must escape it with {@link escTable}.
+ *
+ * @internal
+ */
+export function qualifiedTableName(queryRunner: QueryRunner, table: string): string {
+    const options = queryRunner.connection.options;
+    const prefixed = `${options.entityPrefix ?? ''}${table}`;
+    const schema =
+        (options.type === 'postgres' || options.type === 'cockroachdb') && options.schema
+            ? options.schema
+            : undefined;
+    return schema ? `${schema}.${prefixed}` : prefixed;
+}
+
+/**
+ * Escapes a table name from {@link qualifiedTableName} for raw SQL, the schema and the table
+ * separately.
+ *
+ * @internal
+ */
+export function escTable(queryRunner: QueryRunner, qualifiedName: string): string {
+    return qualifiedName
+        .split('.')
+        .map(part => queryRunner.connection.driver.escape(part))
+        .join('.');
+}
+
+/**
+ * Raw SQL against the tables of the connection, with the `entityPrefix` and, on Postgres, the
+ * `schema` of its options.
+ *
+ * @internal
+ */
+export class MigrationSql {
+    constructor(readonly queryRunner: QueryRunner) {}
+
+    esc = (name: string) => this.queryRunner.connection.driver.escape(name);
+
+    tbl = (name: string) => escTable(this.queryRunner, this.qualified(name));
+
+    qualified = (name: string) => qualifiedTableName(this.queryRunner, name);
+
+    hasTable(name: string): Promise<boolean> {
+        return this.queryRunner.hasTable(this.qualified(name));
+    }
+
+    async tableColumns(name: string): Promise<TableColumn[]> {
+        return (await this.queryRunner.getTable(this.qualified(name)))?.columns ?? [];
+    }
+
+    async columns(name: string): Promise<string[]> {
+        return ((await this.queryRunner.getTable(this.qualified(name)))?.columns ?? []).map(c => c.name);
+    }
+
+    /** Runs a statement with named parameters (`:name`, `:...names`) and returns the rows it changed. */
+    async run(sql: string, parameters: ObjectLiteral = {}): Promise<number> {
+        const result: QueryResult = await this.queryRunner.query(...this.escape(sql, parameters), true);
+        return result.affected ?? 0;
+    }
+
+    rows<T>(sql: string, parameters: ObjectLiteral = {}): Promise<T[]> {
+        return this.queryRunner.query(...this.escape(sql, parameters));
+    }
+
+    private escape(sql: string, parameters: ObjectLiteral): [string, any[]] {
+        return this.queryRunner.connection.driver.escapeQueryWithParameters(sql, parameters);
+    }
+
+    async exists(sql: string, parameters: ObjectLiteral = {}): Promise<boolean> {
+        return (await this.rows(sql, parameters)).length > 0;
+    }
+}
 
 /**
  * When the table's id column is neither auto-incremented nor covered by a database-side

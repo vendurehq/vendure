@@ -1,8 +1,6 @@
 import { QueryRunner } from 'typeorm';
 
-import { getDataSource } from '../connection/get-data-source';
-
-import { escTable, qualifiedTableName } from './v4_0_role_assignments';
+import { MigrationSql, qualifiedTableName } from './migration-sql';
 import { isStoreCatalogConversionPending } from './v4_0_stores_catalog_convert';
 
 /**
@@ -64,8 +62,7 @@ export interface SkuConflict {
  * @docsCategory migration
  */
 export async function findSkuConflicts(queryRunner: QueryRunner): Promise<SkuConflict[]> {
-    const esc = (name: string) => getDataSource(queryRunner).driver.escape(name);
-    const tbl = (name: string) => escTable(queryRunner, qualifiedTableName(queryRunner, name));
+    const { esc, tbl } = new MigrationSql(queryRunner);
     if (
         !(await queryRunner.hasColumn(qualifiedTableName(queryRunner, 'product'), 'ownerStoreId')) ||
         (await isStoreCatalogConversionPending(queryRunner))

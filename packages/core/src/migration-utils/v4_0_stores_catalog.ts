@@ -3,7 +3,7 @@ import { QueryRunner } from 'typeorm';
 import { Logger } from '../config/logger/vendure-logger';
 import { isWriteConflict } from '../service/helpers/store-mirror/store-mirror';
 
-import { qualifiedTableName } from './v4_0_role_assignments';
+import { qualifiedTableName } from './migration-sql';
 import {
     convertStoreCatalog,
     isStoreCatalogConversionPending,
@@ -11,6 +11,7 @@ import {
     OwnedCatalogKey,
     prepareStoreCatalogMigrationRecord,
     recordStoreCatalogMigration,
+    resetStoreCatalogConversion,
     STORE_CATALOG_MIGRATION_TABLE,
 } from './v4_0_stores_catalog_convert';
 import {
@@ -60,6 +61,31 @@ export interface CatalogAssignmentsMigrationOptions {
      * By default they go to the Vendure Logger, as info and warnings.
      */
     log?: { info: (message: string) => void; warn: (message: string) => void };
+}
+
+/**
+ * @description
+ * The options of {@link migrateStoreCatalog}.
+ *
+ * @docsCategory migration
+ * @since 4.0.0
+ */
+export interface StoreCatalogMigrationOptions extends CatalogAssignmentsMigrationOptions {
+    /**
+     * @description
+     * Which Stores become `ALL`, listing every global Product and Collection without a row,
+     * including the global Products created later:
+     *
+     * - `'detect'`: the default Channel's Store, and each Store whose Channel had every global
+     *   Product which is in some Channel. Their rows of global Products and Collections are then
+     *   removed, unless they hold a value of their own.
+     * - `'defaultOnly'`: only the default Channel's Store. Every other Store is `SELECTED` and keeps
+     *   its rows and Listings, so a new global Product is listed there only once someone lists it,
+     *   as in v3.
+     *
+     * @default 'detect'
+     */
+    allStores?: 'detect' | 'defaultOnly';
 }
 
 const defaultLog: Required<CatalogAssignmentsMigrationOptions>['log'] = {
@@ -157,8 +183,10 @@ export interface StoreCatalogMigrationResult {
     /**
      * The number of rows which would have been owned by a Store, but became global again, because
      * they are used outside that Store: a Collection with a child of another owner; a
-     * ProductOptionGroup, Asset or FacetValue used by a Product, ProductVariant or Collection which
-     * is in another Store; a Facet with a value of another owner.
+     * ProductOptionGroup used by a Product, an Asset used by a Product, ProductVariant or
+     * Collection, or a FacetValue used by a Product or ProductVariant or in a Collection's filters,
+     * which is in another Store; a Facet with a value of another owner. The default Channel's
+     * assignments of rows owned by another Store do not count.
      */
     madeGlobal: Record<'collections' | 'facets' | 'productOptionGroups' | 'assets' | 'facetValues', number>;
     /**
@@ -206,16 +234,19 @@ const emptyStoreCatalogResult: StoreCatalogMigrationResult = {
  *   if it is used outside its Store, so that each Store still sees the assets, facet values and
  *   options of what it lists: see `madeGlobal` in the result. ProductVariants and
  *   ProductOptions follow their Product and ProductOptionGroup.
- * - **ALL or SELECTED.** The default Channel's Store becomes `ALL`, and so does each Store whose
- *   Channel had every global Product which is in some Channel. A single-channel install is this
- *   case. The others stay `SELECTED`, so that an allow-list stays an allow-list. If there is no
- *   such global Product, only the default Channel's Store becomes `ALL`. An `ALL` Store lists the
- *   global Products created later without a row, unlike a v3 Channel.
+ * - **ALL or SELECTED.** The default Channel's Store becomes `ALL`. With `allStores: 'detect'`
+ *   (the default), so does each Store whose Channel had every global Product which is in some
+ *   Channel; with `'defaultOnly'` no other Store does. The others stay `SELECTED`, so that an
+ *   allow-list stays an allow-list. An `ALL` Store lists the global Products created later
+ *   without a row, unlike a v3 Channel.
  * - **Rows.** A Product or Collection that a Store lists without a row loses its row there, unless
- *   the row holds a value of its own (`enabled: false`, or channel-scoped custom field values). An
+ *   the row holds a value of its own (`enabled: false`, or Store-scoped custom field values). An
  *   `ALL` Store gets a row with `enabled: false` for each global Product and Collection its Channel
- *   did not have. The default Channel's Store keeps its rows for products owned by other Stores, so it
- *   still lists them.
+ *   did not have. The default Channel's rows of Products and Collections owned by another Store are
+ *   deleted: in v3 the default Channel had every row, and in v4 the global admin context shows
+ *   them, so the default Channel's Store no longer lists them. The rows of a Store whose Channel
+ *   has its own Seller are kept, since in a marketplace the default Channel offers every Seller's
+ *   products.
  * - **Listings.** Each v3 row of `product_variant_channels_channel` becomes an `APPROVED` shop
  *   Listing, unless the Store lists the variant without one. A variant which the Store lists
  *   without a row, but which was not in the Channel, gets a `PAUSED` Listing. So a single-channel
@@ -227,7 +258,9 @@ const emptyStoreCatalogResult: StoreCatalogMigrationResult = {
  * that it ran in a `store_catalog_migration` table, and does nothing once that table has its row,
  * or if the database has no v3 `product_variant_channels_channel` table. It creates that table
  * before it writes any data, because on MySQL and MariaDB a CREATE TABLE commits the open
- * transaction. It leaves the v3 tables in place for v3 servers;
+ * transaction, then starts a new one. The record is written last. A run which stopped part-way,
+ * for example outside a transaction, is undone by the next run, which derives everything from the
+ * v3 tables again. It leaves the v3 tables in place for v3 servers;
  * {@link removeLegacyCatalogAssignmentTables} drops them and the record.
  *
  * Seller Channels become Stores here like any other Channel, and their products become owned by
@@ -255,7 +288,7 @@ const emptyStoreCatalogResult: StoreCatalogMigrationResult = {
  */
 export async function migrateStoreCatalog(
     queryRunner: QueryRunner,
-    options: CatalogAssignmentsMigrationOptions = {},
+    options: StoreCatalogMigrationOptions = {},
 ): Promise<StoreCatalogMigrationResult> {
     const log = options.log ?? defaultLog;
     if (!(await isStoreCatalogConversionPending(queryRunner))) {
@@ -265,12 +298,13 @@ export async function migrateStoreCatalog(
         return emptyStoreCatalogResult;
     }
     await prepareStoreCatalogMigrationRecord(queryRunner);
+    await resetStoreCatalogConversion(queryRunner);
     // The conversion reads the assignments from the v4 tables
     await copyLegacyRows(queryRunner, catalogAssignmentTables.product);
     await copyLegacyRows(queryRunner, catalogAssignmentTables.collection);
     const result: StoreCatalogMigrationResult = {
         migrated: true,
-        ...(await convertStoreCatalog(queryRunner)),
+        ...(await convertStoreCatalog(queryRunner, { allStores: options.allStores ?? 'detect' })),
     };
     await recordStoreCatalogMigration(queryRunner);
     log.info(formatStoreCatalogMigration(result));
@@ -483,7 +517,7 @@ async function findAllRowsWithoutStore(queryRunner: QueryRunner) {
  */
 export async function ensureCatalogAssignmentsMigrated(
     queryRunner: QueryRunner,
-    options: { synchronize: boolean } & CatalogAssignmentsMigrationOptions,
+    options: { synchronize: boolean } & StoreCatalogMigrationOptions,
 ): Promise<CatalogAssignmentsMigrationResult | undefined> {
     const pending = await findPendingLegacyTables(queryRunner);
     const catalogPending = await isStoreCatalogConversionPending(queryRunner);
@@ -510,7 +544,7 @@ export async function ensureCatalogAssignmentsMigrated(
 
 async function migrateOnStartup(
     queryRunner: QueryRunner,
-    options: CatalogAssignmentsMigrationOptions,
+    options: StoreCatalogMigrationOptions,
 ): Promise<CatalogAssignmentsMigrationResult | undefined> {
     // A process which copies second, with no lock or after the other process timed out, fails on a
     // duplicate key, or on MySQL and MariaDB is picked as a deadlock victim, possibly before the
@@ -521,7 +555,7 @@ async function migrateOnStartup(
         try {
             const result = await migrateCatalogAssignmentsToStores(queryRunner, { log: options.log });
             if (await isStoreCatalogConversionPending(queryRunner)) {
-                await migrateStoreCatalog(queryRunner, { log: options.log });
+                await migrateStoreCatalog(queryRunner, { log: options.log, allStores: options.allStores });
             }
             await queryRunner.commitTransaction();
             return result;
@@ -564,7 +598,15 @@ async function withCatalogMigrationLock<T>(queryRunner: QueryRunner, work: () =>
     if (!lock) {
         return work();
     }
-    await queryRunner.query(lock.acquire);
+    const [acquired] = await queryRunner.query(
+        `${lock.acquire} AS ${queryRunner.connection.driver.escape('acquired')}`,
+    );
+    // GET_LOCK returns 0 on a timeout, and NULL on an error
+    if (type !== 'postgres' && Number(acquired?.acquired) !== 1) {
+        throw new Error(
+            `Could not take the ${CATALOG_MIGRATION_LOCK} lock: another process has held it for 5 minutes.`,
+        );
+    }
     try {
         return await work();
     } finally {

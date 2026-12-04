@@ -1,6 +1,6 @@
 import { QueryResult, QueryRunner } from 'typeorm';
 
-import { escTable, qualifiedTableName } from './v4_0_role_assignments';
+import { escTable, MigrationSql, qualifiedTableName } from './migration-sql';
 import {
     hasRecordedStoreCatalogMigration,
     LEGACY_VARIANT_TABLE,
@@ -171,8 +171,7 @@ export async function findMissingRows(
 export async function findMissingVariantRows(
     queryRunner: QueryRunner,
 ): Promise<Array<{ entityId: string; channelId: string }>> {
-    const esc = (name: string) => queryRunner.connection.driver.escape(name);
-    const tbl = (name: string) => escTable(queryRunner, qualifiedTableName(queryRunner, name));
+    const { esc, tbl } = new MigrationSql(queryRunner);
     if (!(await queryRunner.hasTable(qualifiedTableName(queryRunner, LEGACY_VARIANT_TABLE)))) {
         return [];
     }

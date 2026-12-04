@@ -9,6 +9,7 @@ import type { TransactionIsolationLevel } from '../api/decorators/transaction.de
 import { Middleware } from '../common';
 import { PermissionDefinition } from '../common/permission-definition';
 import { JobBufferStorageStrategy } from '../job-queue/job-buffer/job-buffer-storage-strategy';
+import { StoreCatalogMigrationOptions } from '../migration-utils/v4_0_stores_catalog';
 import { ScheduledTask } from '../scheduler/scheduled-task';
 import { SchedulerStrategy } from '../scheduler/scheduler-strategy';
 
@@ -988,6 +989,17 @@ export interface CatalogOptions {
      * @since 2.0.0
      */
     stockLocationStrategy?: StockLocationStrategy;
+    /**
+     * @description
+     * The options of the Store catalog migration when Vendure runs it on startup, which it does
+     * only with `dbConnectionOptions.synchronize` enabled on a database upgraded from v3. A
+     * migration passes them to {@link migrateStoreCatalog} instead. See
+     * {@link StoreCatalogMigrationOptions}.
+     *
+     * @default { allStores: 'detect' }
+     * @since 4.0.0
+     */
+    storeCatalogMigration?: Pick<StoreCatalogMigrationOptions, 'allStores'>;
 }
 
 /**

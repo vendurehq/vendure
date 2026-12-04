@@ -30,7 +30,7 @@ const silent = { info: () => undefined, warn: () => undefined };
  * What a Store lists: the slugs of its Products and Collections, and the SKUs of its variants, and
  * what it sees of them: the Assets and FacetValues they use which are readable in the Store.
  */
-type StoreView = Record<
+export type StoreView = Record<
     string,
     { products: string[]; variants: string[]; collections: string[]; assets: string[]; facetValues: string[] }
 >;
@@ -91,7 +91,7 @@ export function storeCatalogMigrationSuite(fixtures: FixtureDefinition[], config
         });
 
         it('each Store lists what its Channel had', async () => {
-            expect(await readStoreViews(queryRunner)).toEqual(before);
+            await expectViewsAsBefore(queryRunner, before);
         });
 
         it('a Store whose Channel had every global product is ALL, with exception rows only', async () => {
@@ -192,7 +192,7 @@ export function storeCatalogMigrationSuite(fixtures: FixtureDefinition[], config
                 expect(await queryRunner.hasTable(table)).toBe(false);
             }
             expect(await readRows(queryRunner)).toEqual(rows);
-            expect(await readStoreViews(queryRunner)).toEqual(before);
+            await expectViewsAsBefore(queryRunner, before);
         });
     });
 }
@@ -217,7 +217,47 @@ async function listedIds(
 }
 
 /** What each Store lists and sees, by the v4 rules of the server. */
-async function readStoreViews(queryRunner: QueryRunner): Promise<StoreView> {
+/**
+ * Each Store lists what its Channel had. The default Channel's Store, which had every row in v3,
+ * no longer lists the Products, variants and Collections owned by other Stores, nor the assets and
+ * facet values which only they used, unless the owner's Channel has its own Seller.
+ */
+export async function expectViewsAsBefore(queryRunner: QueryRunner, before: StoreView): Promise<void> {
+    const esc = (name: string) => queryRunner.connection.driver.escape(name);
+    const after = await readStoreViews(queryRunner);
+    const owners = await readOwners(queryRunner);
+    const variants = await queryRunner.manager
+        .getRepository(ProductVariant)
+        .find({ relations: { product: { translations: true } } });
+    const productOfSku = new Map(variants.map(v => [v.sku, v.product.translations[0].slug]));
+    const defaultCode = '__default_channel__';
+    const channels: Array<{ code: string; sellerId: unknown }> = await queryRunner.query(
+        `SELECT ${esc('code')} AS ${esc('code')}, ${esc('sellerId')} AS ${esc('sellerId')} FROM ${esc('channel')}`,
+    );
+    const sellerOf = new Map(channels.map(c => [c.code, String(c.sellerId)]));
+    const ownedElsewhere = (owner: string | undefined) =>
+        owner !== undefined &&
+        owner !== 'global' &&
+        owner !== defaultCode &&
+        sellerOf.get(owner) === sellerOf.get(defaultCode);
+    const { [defaultCode]: defaultBefore, ...othersBefore } = before;
+    const { [defaultCode]: defaultAfter, ...othersAfter } = after;
+    expect(othersAfter).toEqual(othersBefore);
+    expect(defaultAfter.products).toEqual(
+        defaultBefore.products.filter(p => !ownedElsewhere(owners.products[p])),
+    );
+    expect(defaultAfter.variants).toEqual(
+        defaultBefore.variants.filter(sku => !ownedElsewhere(owners.products[productOfSku.get(sku) ?? ''])),
+    );
+    expect(defaultAfter.collections).toEqual(
+        defaultBefore.collections.filter(c => !ownedElsewhere(owners.collections[c])),
+    );
+    for (const key of ['assets', 'facetValues'] as const) {
+        expect(defaultBefore[key]).toEqual(expect.arrayContaining(defaultAfter[key]));
+    }
+}
+
+export async function readStoreViews(queryRunner: QueryRunner): Promise<StoreView> {
     const manager = queryRunner.manager;
     const assetRelations = {
         featuredAsset: { translations: true },

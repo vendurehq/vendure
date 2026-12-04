@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
+import { ConfigService } from '../config/config.service';
 import { Logger } from '../config/logger/vendure-logger';
 import { TransactionalConnection } from '../connection/transactional-connection';
 import { Administrator } from '../entity/administrator/administrator.entity';
@@ -48,6 +49,7 @@ export class InitializerService {
         private sellerService: SellerService,
         private eventBus: EventBus,
         private stockLocationService: StockLocationService,
+        private configService: ConfigService,
     ) {}
 
     async onModuleInit() {
@@ -159,6 +161,7 @@ export class InitializerService {
             // The helper logs what it copies and skips to the Vendure Logger
             await ensureCatalogAssignmentsMigrated(queryRunner, {
                 synchronize: !!this.connection.rawConnection.options.synchronize,
+                allStores: this.configService.catalogOptions.storeCatalogMigration.allStores,
             });
         } finally {
             await queryRunner.release();
