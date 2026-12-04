@@ -10,12 +10,12 @@ import { pick } from '@vendure/common/lib/pick';
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
     ChannelAssignmentService,
-    ChannelStockSettingsEvent,
     DefaultJobQueuePlugin,
     DefaultSearchPlugin,
     EventBus,
     facetValueCollectionFilter,
     mergeConfig,
+    StoreStockSettingsEvent,
     variantNameCollectionFilter,
 } from '@vendure/core';
 import {
@@ -845,10 +845,10 @@ describe('Default search plugin', () => {
 
         // #2908 — sending an unchanged trackInventory does not reindex the channel
         it('does not signal a trackInventory change when the value is unchanged', async () => {
-            const events: ChannelStockSettingsEvent[] = [];
+            const events: StoreStockSettingsEvent[] = [];
             const subscription = server.app
                 .get(EventBus)
-                .ofType(ChannelStockSettingsEvent)
+                .ofType(StoreStockSettingsEvent)
                 .subscribe(e => events.push(e));
             try {
                 await adminClient.query(updateChannelDocument, {
@@ -862,7 +862,7 @@ describe('Default search plugin', () => {
                 });
                 await awaitRunningJobs(adminClient);
                 expect(events.map(e => e.changed)).toEqual([['trackInventory'], ['trackInventory']]);
-                expect(events.map(e => e.channel.trackInventory)).toEqual([false, true]);
+                expect(events.map(e => e.store.trackInventory)).toEqual([false, true]);
             } finally {
                 subscription.unsubscribe();
             }
@@ -880,10 +880,10 @@ describe('Default search plugin', () => {
                     }
                 }
             `);
-            const events: ChannelStockSettingsEvent[] = [];
+            const events: StoreStockSettingsEvent[] = [];
             const subscription = server.app
                 .get(EventBus)
-                .ofType(ChannelStockSettingsEvent)
+                .ofType(StoreStockSettingsEvent)
                 .subscribe(e => events.push(e));
             const inStockIds = async () =>
                 (
@@ -925,10 +925,10 @@ describe('Default search plugin', () => {
 
         // OSS-1299 — one update which changes both settings fires one event listing both
         it('signals both settings in one event when one update changes both', async () => {
-            const events: ChannelStockSettingsEvent[] = [];
+            const events: StoreStockSettingsEvent[] = [];
             const subscription = server.app
                 .get(EventBus)
-                .ofType(ChannelStockSettingsEvent)
+                .ofType(StoreStockSettingsEvent)
                 .subscribe(e => events.push(e));
             try {
                 await adminClient.query(updateChannelDocument, {
@@ -955,9 +955,8 @@ describe('Default search plugin', () => {
             // switches the context to each of those Channels
             const channelAssignmentService = server.app.get(ChannelAssignmentService);
             const seen: Array<Record<string, unknown>> = [];
-            const getChannelsOfMembers = channelAssignmentService.getChannelsOfMembers.bind(
-                channelAssignmentService,
-            );
+            const getChannelsOfMembers =
+                channelAssignmentService.getChannelsOfMembers.bind(channelAssignmentService);
             const spy = vi
                 .spyOn(channelAssignmentService, 'getChannelsOfMembers')
                 .mockImplementation((ctx: any, ...args: any[]) => {
@@ -1371,7 +1370,7 @@ describe('Default search plugin', () => {
                     input: {
                         groupByProduct: true,
                         term: 'laptop',
-                    } as SearchInput,
+                    },
                 });
                 expect(result.search.items).toEqual([
                     {
@@ -1550,7 +1549,7 @@ describe('Default search plugin', () => {
                         groupByProduct: true,
                         term: 'monitor',
                         take: 3,
-                    } as SearchInput,
+                    },
                 });
                 expect(result1.search.items).toEqual([
                     {
@@ -1568,7 +1567,7 @@ describe('Default search plugin', () => {
                         groupByProduct: true,
                         term: 'monitor',
                         take: 3,
-                    } as SearchInput,
+                    },
                 });
                 expect(result2.search.items).toEqual([
                     {

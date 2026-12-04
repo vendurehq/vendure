@@ -47,13 +47,13 @@ import { Zone } from '../../entity/zone/zone.entity';
 import { EventBus } from '../../event-bus';
 import { ChangeChannelEvent } from '../../event-bus/events/change-channel-event';
 import { ChannelEvent } from '../../event-bus/events/channel-event';
-import {
-    ChannelStockSetting,
-    ChannelStockSettingsEvent,
-} from '../../event-bus/events/channel-stock-settings-event';
 import { ChannelTaxCountryEvent } from '../../event-bus/events/channel-tax-country-event';
 import { MarketEvent } from '../../event-bus/events/market-event';
 import { StoreAssignmentEvent } from '../../event-bus/events/store-assignment-event';
+import {
+    StoreStockSetting,
+    StoreStockSettingsEvent,
+} from '../../event-bus/events/store-stock-settings-event';
 import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { IdentityScopeService } from '../helpers/identity-scope/identity-scope.service';
@@ -766,7 +766,7 @@ export class ChannelService {
         this.clearCache(ctx);
         // TODO(v4-channels P0-1): ChannelEvent is replaced by StoreEvent, MarketEvent, SalesChannelEvent and CustomerPoolEvent.
         await this.eventBus.publish(new ChannelEvent(ctx, channel, 'updated', input));
-        const changedStockSettings: ChannelStockSetting[] = [];
+        const changedStockSettings: StoreStockSetting[] = [];
         if (updatedChannel.trackInventory !== originalTrackInventory) {
             changedStockSettings.push('trackInventory');
         }
@@ -774,10 +774,8 @@ export class ChannelService {
             changedStockSettings.push('outOfStockThreshold');
         }
         if (changedStockSettings.length) {
-            await this.eventBus.publish(
-                // TODO(v4-channels P3-6): ChannelStockSettingsEvent is renamed StoreStockSettingsEvent.
-                new ChannelStockSettingsEvent(ctx, updatedChannel, changedStockSettings),
-            );
+            const store = await this.connection.getEntityOrThrow(ctx, Store, updatedChannel.id);
+            await this.eventBus.publish(new StoreStockSettingsEvent(ctx, store, changedStockSettings));
         }
         if ((updatedChannel.taxCountryCode ?? null) !== originalTaxCountryCode) {
             await this.eventBus.publish(

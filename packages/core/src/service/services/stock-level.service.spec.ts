@@ -24,6 +24,11 @@ import { StockLevelService } from './stock-level.service';
  *
  * See GHSA-8ghm-q833-cmgp.
  */
+// Every StockLocation serves the request.
+const stockLocationServiceMock: any = {
+    getUsableStockLocationIds: () => Promise.resolve(Array.from({ length: 200 }, (_, id) => id)),
+};
+
 describe('StockLevelService locking and atomic updates', () => {
     let ctx: RequestContext;
 
@@ -83,7 +88,7 @@ describe('StockLevelService locking and atomic updates', () => {
         };
         return new StockLevelService(
             connection,
-            {} as any,
+            stockLocationServiceMock,
             configService,
             new RequestContextCacheService(),
             {} as any,
@@ -191,7 +196,15 @@ describe('StockLevelService locking and atomic updates', () => {
 
     describe('getAvailableStock', () => {
         it('does not lock by default', async () => {
-            findResult = [new StockLevel({ id: 1, productVariantId: 1, stockOnHand: 10, stockAllocated: 2 })];
+            findResult = [
+                new StockLevel({
+                    id: 1,
+                    stockLocationId: 1,
+                    productVariantId: 1,
+                    stockOnHand: 10,
+                    stockAllocated: 2,
+                }),
+            ];
 
             const result = await createService().getAvailableStock(ctx, 1);
 
@@ -200,7 +213,7 @@ describe('StockLevelService locking and atomic updates', () => {
         });
 
         it('takes a write lock in a fixed row order when asked to', async () => {
-            findResult = [new StockLevel({ id: 1, stockOnHand: 10, stockAllocated: 2 })];
+            findResult = [new StockLevel({ id: 1, stockLocationId: 1, stockOnHand: 10, stockAllocated: 2 })];
 
             const result = await createService().getAvailableStock(ctx, 1, { lockStockLevels: true });
 
@@ -210,7 +223,7 @@ describe('StockLevelService locking and atomic updates', () => {
         });
 
         it('warns and falls back to an unlocked read on drivers without row locks', async () => {
-            findResult = [new StockLevel({ id: 1, stockOnHand: 4, stockAllocated: 1 })];
+            findResult = [new StockLevel({ id: 1, stockLocationId: 1, stockOnHand: 4, stockAllocated: 1 })];
             selectQueryBuilder.getMany = vi.fn(() =>
                 Promise.reject(new LockNotSupportedOnGivenDriverError()),
             );
@@ -227,7 +240,7 @@ describe('StockLevelService locking and atomic updates', () => {
         });
 
         it('warns about missing row lock support only once', async () => {
-            findResult = [new StockLevel({ id: 1, stockOnHand: 4, stockAllocated: 1 })];
+            findResult = [new StockLevel({ id: 1, stockLocationId: 1, stockOnHand: 4, stockAllocated: 1 })];
             selectQueryBuilder.getMany = vi.fn(() =>
                 Promise.reject(new LockNotSupportedOnGivenDriverError()),
             );
@@ -244,7 +257,7 @@ describe('StockLevelService locking and atomic updates', () => {
         });
 
         it('warns and falls back to an unlocked read when no transaction is open', async () => {
-            findResult = [new StockLevel({ id: 1, stockOnHand: 6, stockAllocated: 2 })];
+            findResult = [new StockLevel({ id: 1, stockLocationId: 1, stockOnHand: 6, stockAllocated: 2 })];
             selectQueryBuilder.getMany = vi.fn(() =>
                 Promise.reject(new PessimisticLockTransactionRequiredError()),
             );
@@ -376,7 +389,7 @@ describe('StockLevelService locking and atomic updates', () => {
             };
             const service = new StockLevelService(
                 connection,
-                {} as any,
+                stockLocationServiceMock,
                 { catalogOptions: { stockLocationStrategy: new DefaultStockLocationStrategy() } } as any,
                 new RequestContextCacheService(),
                 {} as any,
@@ -398,7 +411,15 @@ describe('StockLevelService locking and atomic updates', () => {
         });
 
         it("resolves an INHERIT variant against the Channel's trackInventory", async () => {
-            findResult = [new StockLevel({ id: 1, productVariantId: 1, stockOnHand: 10, stockAllocated: 2 })];
+            findResult = [
+                new StockLevel({
+                    id: 1,
+                    stockLocationId: 1,
+                    productVariantId: 1,
+                    stockOnHand: 10,
+                    stockAllocated: 2,
+                }),
+            ];
             variants = [new ProductVariant({ id: 1, trackInventory: GlobalFlag.INHERIT })];
             ctx = contextWithChannelTracking(false);
 
@@ -570,7 +591,7 @@ describe('StockLevelService', () => {
         ctx = newCtx();
         service = new StockLevelService(
             mockConnection,
-            {} as any,
+            stockLocationServiceMock,
             mockConfigService,
             new RequestContextCacheService(),
             {} as any,
