@@ -39,6 +39,13 @@ const GLOBAL_ONLY: PermissionScope[] = ['global'];
 const GLOBAL_STORE: PermissionScope[] = ['global', 'store'];
 // What a Seller can also own or work on: its products, orders, fulfilment setup and team
 const GLOBAL_STORE_SELLER: PermissionScope[] = ['global', 'store', 'seller'];
+// Only a global role creates or deletes the entity, while `scopes` can read and update it
+const globalLifecycle = (scopes: PermissionScope[]) => ({
+    create: GLOBAL_ONLY,
+    read: scopes,
+    update: scopes,
+    delete: GLOBAL_ONLY,
+});
 export const DEFAULT_PERMISSIONS: PermissionDefinition[] = [
     new PermissionDefinition({
         name: 'Authenticated',
@@ -92,14 +99,7 @@ export const DEFAULT_PERMISSIONS: PermissionDefinition[] = [
     new CrudPermissionDefinition('Administrator', { scopes: GLOBAL_STORE_SELLER }),
     new CrudPermissionDefinition('ApiKey', { scopes: GLOBAL_STORE_SELLER }),
     new CrudPermissionDefinition('Asset', { scopes: GLOBAL_STORE_SELLER }),
-    new CrudPermissionDefinition('Channel', {
-        scopes: {
-            create: GLOBAL_ONLY,
-            read: GLOBAL_STORE,
-            update: GLOBAL_STORE,
-            delete: GLOBAL_ONLY,
-        },
-    }),
+    new CrudPermissionDefinition('Channel', { scopes: globalLifecycle(GLOBAL_STORE) }),
     new CrudPermissionDefinition('Collection', { scopes: GLOBAL_STORE }),
     new CrudPermissionDefinition('Country', { scopes: GLOBAL_ONLY }),
     new CrudPermissionDefinition('Customer', { scopes: GLOBAL_STORE }),
@@ -111,25 +111,11 @@ export const DEFAULT_PERMISSIONS: PermissionDefinition[] = [
     new CrudPermissionDefinition('Promotion', { scopes: GLOBAL_STORE_SELLER }),
     new CrudPermissionDefinition('Role', { scopes: GLOBAL_STORE_SELLER }),
     new CrudPermissionDefinition('ShippingMethod', { scopes: GLOBAL_STORE_SELLER }),
-    new CrudPermissionDefinition('Store', {
-        scopes: {
-            create: GLOBAL_ONLY,
-            read: GLOBAL_STORE,
-            update: GLOBAL_STORE,
-            delete: GLOBAL_ONLY,
-        },
-    }),
+    new CrudPermissionDefinition('Store', { scopes: globalLifecycle(GLOBAL_STORE) }),
     new CrudPermissionDefinition('Tag', { scopes: GLOBAL_STORE }),
     new CrudPermissionDefinition('TaxCategory', { scopes: GLOBAL_ONLY }),
     new CrudPermissionDefinition('TaxRate', { scopes: GLOBAL_STORE }),
-    new CrudPermissionDefinition('Seller', {
-        scopes: {
-            create: GLOBAL_ONLY,
-            read: GLOBAL_STORE_SELLER,
-            update: GLOBAL_STORE_SELLER,
-            delete: GLOBAL_ONLY,
-        },
-    }),
+    new CrudPermissionDefinition('Seller', { scopes: globalLifecycle(GLOBAL_STORE_SELLER) }),
     new CrudPermissionDefinition('StockLocation', { scopes: GLOBAL_STORE_SELLER }),
     new CrudPermissionDefinition('System', { scopes: GLOBAL_ONLY }),
     new CrudPermissionDefinition('Zone', { scopes: GLOBAL_STORE }),
