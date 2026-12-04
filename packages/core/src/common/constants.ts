@@ -107,6 +107,8 @@ export const DEFAULT_PERMISSIONS: PermissionDefinition[] = [
     new CrudPermissionDefinition('Facet', { scopes: GLOBAL_STORE }),
     new CrudPermissionDefinition('Order', { scopes: GLOBAL_STORE_SELLER }),
     new CrudPermissionDefinition('PaymentMethod', { scopes: GLOBAL_STORE }),
+    // Price lists are owned globally, by a Store or by a Seller
+    new CrudPermissionDefinition('PriceList', { scopes: GLOBAL_STORE_SELLER }),
     new CrudPermissionDefinition('Product', { scopes: GLOBAL_STORE_SELLER }),
     new CrudPermissionDefinition('Promotion', { scopes: GLOBAL_STORE_SELLER }),
     new CrudPermissionDefinition('Role', { scopes: GLOBAL_STORE_SELLER }),

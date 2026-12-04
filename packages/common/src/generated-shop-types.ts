@@ -2693,6 +2693,8 @@ export enum Permission {
   CreateOrder = 'CreateOrder',
   /** Grants permission to create PaymentMethod */
   CreatePaymentMethod = 'CreatePaymentMethod',
+  /** Grants permission to create PriceList */
+  CreatePriceList = 'CreatePriceList',
   /** Grants permission to create Product */
   CreateProduct = 'CreateProduct',
   /** Grants permission to create Promotion */
@@ -2743,6 +2745,8 @@ export enum Permission {
   DeleteOrder = 'DeleteOrder',
   /** Grants permission to delete PaymentMethod */
   DeletePaymentMethod = 'DeletePaymentMethod',
+  /** Grants permission to delete PriceList */
+  DeletePriceList = 'DeletePriceList',
   /** Grants permission to delete Product */
   DeleteProduct = 'DeleteProduct',
   /** Grants permission to delete Promotion */
@@ -2797,6 +2801,8 @@ export enum Permission {
   ReadOrder = 'ReadOrder',
   /** Grants permission to read PaymentMethod */
   ReadPaymentMethod = 'ReadPaymentMethod',
+  /** Grants permission to read PriceList */
+  ReadPriceList = 'ReadPriceList',
   /** Grants permission to read Product */
   ReadProduct = 'ReadProduct',
   /** Grants permission to read Promotion */
@@ -2855,6 +2861,8 @@ export enum Permission {
   UpdateOrder = 'UpdateOrder',
   /** Grants permission to update PaymentMethod */
   UpdatePaymentMethod = 'UpdatePaymentMethod',
+  /** Grants permission to update PriceList */
+  UpdatePriceList = 'UpdatePriceList',
   /** Grants permission to update Product */
   UpdateProduct = 'UpdateProduct',
   /** Grants permission to update Promotion */

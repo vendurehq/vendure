@@ -292,18 +292,23 @@ export async function createMissingOwnerChecks(dataSource: DataSource) {
  * @description
  * Returns the names of the tables of {@link Owned} entities with at least one row owned by the
  * given Store or Seller. A Store or Seller which still owns rows cannot be deleted, because the
- * owner foreign keys use NO ACTION.
+ * owner foreign keys use NO ACTION. The entities in `except` are left out, for a caller which
+ * deletes them with the owner.
  *
  * @internal
  */
 export async function findTablesOwnedBy(
     manager: EntityManager,
     owner: { kind: 'store'; storeId: ID } | { kind: 'seller'; sellerId: ID },
+    except: Array<Type<any>> = [],
 ): Promise<string[]> {
     const [property, id] =
         owner.kind === 'store' ? ['ownerStoreId', owner.storeId] : ['ownerSellerId', owner.sellerId];
     const tables: string[] = [];
     for (const metadata of getOwnedTableMetadatas(manager.connection)) {
+        if (except.includes(metadata.target as Type<any>)) {
+            continue;
+        }
         const owned = await manager
             .createQueryBuilder(metadata.target, 'owned')
             .where(`owned.${property} = :id`, { id })

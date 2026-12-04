@@ -37,6 +37,7 @@ import { Channel } from '../../entity/channel/channel.entity';
 import { Customer } from '../../entity/customer/customer.entity';
 import { Market } from '../../entity/market/market.entity';
 import { Order } from '../../entity/order/order.entity';
+import { PriceList } from '../../entity/price-list/price-list.entity';
 import { ProductVariantPrice } from '../../entity/product-variant/product-variant-price.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { Country } from '../../entity/region/country.entity';
@@ -715,7 +716,11 @@ export class ChannelService {
         }
         await this.connection.getRepository(ctx, Channel).save(updatedChannel, { reload: false });
         await this.customFieldRelationService.updateRelations(ctx, Channel, input, updatedChannel);
-        if (storeMirrorInputFields.some(field => input[field] !== undefined)) {
+        // The Channel's currencies also decide its Store's base PriceLists.
+        if (
+            storeMirrorInputFields.some(field => input[field] !== undefined) ||
+            input.availableCurrencyCodes !== undefined
+        ) {
             await writeStoreMirror(this.connection.getRepository(ctx, Channel).manager, [updatedChannel.id]);
         }
         if (input.globalCatalog) {
@@ -808,11 +813,13 @@ export class ChannelService {
             };
 
         // The Channel's Store has the Channel's id. The owner foreign keys use NO ACTION, so a Store
-        // which still owns entities cannot be deleted.
-        const ownedTables = await findTablesOwnedBy(this.connection.getRepository(ctx, Channel).manager, {
-            kind: 'store',
-            storeId: id,
-        });
+        // which still owns entities cannot be deleted. Its PriceLists are deleted with it, as the
+        // Channel's prices were.
+        const ownedTables = await findTablesOwnedBy(
+            this.connection.getRepository(ctx, Channel).manager,
+            { kind: 'store', storeId: id },
+            [PriceList],
+        );
         if (ownedTables.length) {
             return {
                 result: DeletionResult.NOT_DELETED,
@@ -919,8 +926,9 @@ export class ChannelService {
             .set({ currencyCode: newCurrencyCode ?? undefined })
             .setParameters({ channelId, oldCurrencyCode, newCurrencyCode });
 
-        if (this.connection.rawConnection.options.type === 'mysql') {
-            // MySQL does not support sub-queries joining the table that is being updated,
+        const dbType = this.connection.rawConnection.options.type;
+        if (dbType === 'mysql' || dbType === 'mariadb') {
+            // MySQL and MariaDB do not support sub-queries joining the table that is being updated,
             // it will cause a "You can't specify target table 'product_variant_price' for update in FROM clause" error.
             // This is a work-around from https://stackoverflow.com/a/9843719/772859
             qb.andWhere(`variantId NOT IN (SELECT id FROM (${selectQbQuery}) as temp)`, selectQbParams);

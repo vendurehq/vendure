@@ -65,6 +65,7 @@ describe('permission scopes', () => {
                     'Asset',
                     'Catalog',
                     'Order',
+                    'PriceList',
                     'Product',
                     'Promotion',
                     'Role',
