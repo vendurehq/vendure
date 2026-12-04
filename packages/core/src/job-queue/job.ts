@@ -166,7 +166,7 @@ export class Job<T extends JobData<T> = any> {
     fail(err?: any) {
         this._error = err?.message ? err.message : String(err);
         this._progress = 0;
-        if (this.retries >= this._attempts) {
+        if (this.retries >= this._attempts && this._state !== JobState.CANCELLED) {
             this._state = JobState.RETRYING;
             Logger.warn(
                 `Job ${this.id?.toString() ?? 'null'} [${this.queueName}] failed (attempt ${

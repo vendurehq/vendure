@@ -215,4 +215,23 @@ describe('Job class', () => {
             expect(job.state).toBe('FAILED');
         });
     });
+
+    describe('fail()', () => {
+        it('does not retry a job that was cancelled while running', () => {
+            const job = new Job({
+                queueName: 'test',
+                data: {},
+                retries: 1,
+            });
+
+            job.start();
+            job.cancel();
+            job.fail(new Error('boom'));
+            expect(job.state).toBe('CANCELLED');
+            expect(job.settledAt).toBeDefined();
+
+            job.start();
+            expect(job.state).toBe('CANCELLED');
+        });
+    });
 });
