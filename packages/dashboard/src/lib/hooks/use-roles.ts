@@ -11,9 +11,10 @@ export const rolesDocument = graphql(`
                 code
                 description
                 permissions
-                channel {
-                    id
-                    code
+                owner {
+                    kind
+                    storeId
+                    sellerId
                 }
             }
         }

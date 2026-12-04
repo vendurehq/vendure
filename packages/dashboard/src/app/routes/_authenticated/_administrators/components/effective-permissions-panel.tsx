@@ -10,12 +10,6 @@ import { RolePermissionsDisplay } from './role-permissions-display.js';
 export interface EffectivePermissionsAssignment {
     roleId: string;
     channelId: string;
-    /**
-     * Rows loaded from the server carry the Channel identity, which labels a Channel the
-     * active user cannot read through the channels query. Pairs from the create form do not
-     * need it: only the active user's own Channels are offered there.
-     */
-    channel?: { code: string } | null;
 }
 
 export interface EffectivePermissionsPanelProps {
@@ -80,10 +74,7 @@ export function EffectivePermissionsPanel({
 
     const items = channelIdsInUse.map(channelId => {
         // Fallback for a Channel the active user cannot read through the channels query.
-        const code =
-            channels.find(channel => channel.id === channelId)?.code ??
-            completeAssignments.find(assignment => assignment.channelId === channelId)?.channel?.code ??
-            channelId;
+        const code = channels.find(channel => channel.id === channelId)?.code ?? channelId;
         // The label is what the closed picker shows, so it names the default channel as the
         // channel pickers do
         return { value: channelId, label: code === DEFAULT_CHANNEL_CODE ? t`Default channel` : code };

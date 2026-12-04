@@ -8,6 +8,7 @@ import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { getAllPermissionsMetadata } from '../../../common/constants';
+import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { UserChannelPermissions } from '../../../config/session-cache/session-cache-strategy';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
@@ -46,8 +47,8 @@ export interface ResolvedUserPermissions {
     /**
      * @description
      * Permissions the User holds on _every_ Channel, including Channels created after the
-     * permissions were resolved. Populated for SuperAdmin users, whose effective permissions
-     * are derived at check time rather than stored per Channel.
+     * permissions were resolved: the permissions of the User's global {@link RoleAssignment}s,
+     * and every assignable permission for a SuperAdmin.
      */
     globalPermissions: Permission[];
 }
@@ -60,13 +61,12 @@ export interface ResolvedUserPermissions {
  *
  * Two cases are special-cased rather than materialized per channel:
  *
- * - **SuperAdmin**: a User holding a Role which carries the `SuperAdmin` permission (only
- *   the system SuperAdmin role can) receives all assignable permissions on every Channel,
- *   resolved at check time. Access therefore never depends on per-channel assignment rows —
- *   a new Channel is administrable the moment it exists — and the SuperAdmin role's own
- *   permission array does not need re-syncing when custom permissions are added. The Role
- *   is therefore stored as a single row on the default Channel, standing for every Channel
- *   (see {@link RoleAssignment}); Channel creation writes no assignment rows.
+ * - **Global assignments**: the permissions of a Role assigned globally apply on every
+ *   Channel, resolved at check time, so a Store created later is covered the moment it
+ *   exists. A User holding the SuperAdmin Role globally (only the system SuperAdmin role
+ *   carries the `SuperAdmin` permission) receives all assignable permissions, so the SuperAdmin
+ *   role's own permission array does not need re-syncing when custom permissions are added.
+ *   Channel creation writes no assignment rows.
  * - **Customers**: a User with a Customer record receives the fixed customer permissions
  *   (`Authenticated`) on the Customer's member Channels, derived from the channel
  *   membership itself. There is no Customer role and customers have no assignment rows —
@@ -96,7 +96,7 @@ export class RolePermissionResolver {
     async resolvePermissions(userId: ID, ctx?: RequestContext): Promise<ResolvedUserPermissions> {
         const assignments = await this.getRepository(ctx, RoleAssignment).find({
             where: { userId },
-            relations: { role: true, channel: true },
+            relations: { role: true },
         });
         const channelsMap = new Map<string, UserChannelPermissions>();
         const addPermissions = (channel: Channel, permissions: Permission[]) => {
@@ -113,11 +113,31 @@ export class RolePermissionResolver {
             entry.permissions = unique([...entry.permissions, ...permissions]);
         };
 
+        let globalPermissions: Permission[] = [];
         let isSuperAdmin = false;
-        for (const { role, channel } of assignments) {
-            addPermissions(channel, role.permissions);
-            if (role.permissions.includes(Permission.SuperAdmin)) {
-                isSuperAdmin = true;
+        const storeAssignments: RoleAssignment[] = [];
+        for (const assignment of assignments) {
+            if (assignment.storeId != null) {
+                storeAssignments.push(assignment);
+            } else if (assignment.sellerId == null) {
+                // A global assignment grants its Role's permissions in every Store
+                globalPermissions = unique([...globalPermissions, ...assignment.role.permissions]);
+                if (assignment.role.permissions.includes(Permission.SuperAdmin)) {
+                    isSuperAdmin = true;
+                }
+            }
+            // TODO(v4-channels P4-2): a Seller assignment grants nothing until permissions are resolved per Seller.
+        }
+        if (storeAssignments.length) {
+            // TODO(v4-channels P4-2): the per-Store entries are keyed by the Channel of the Store, whose id the Store shares while Channel exists.
+            const channels = await this.getRepository(ctx, Channel).find({
+                where: { id: In(unique(storeAssignments.map(a => a.storeId as ID))) },
+            });
+            for (const { storeId, role } of storeAssignments) {
+                const channel = channels.find(c => idsAreEqual(c.id, storeId as ID));
+                if (channel) {
+                    addPermissions(channel, role.permissions);
+                }
             }
         }
         const customer = await this.getRepository(ctx, Customer).findOne({
@@ -161,7 +181,7 @@ export class RolePermissionResolver {
         }
         return {
             channels: [...channelsMap.values()].sort((a, b) => (a.id < b.id ? -1 : 1)),
-            globalPermissions: isSuperAdmin ? this.getAllAssignablePermissions() : [],
+            globalPermissions: isSuperAdmin ? this.getAllAssignablePermissions() : globalPermissions,
         };
     }
 

@@ -42,6 +42,7 @@ import {
     verifyEmailDocument,
 } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { storeScope } from './utils/role-scope';
 
 type CustomerListItem = ResultOf<typeof getCustomerListDocument>['customers']['items'][number];
 
@@ -146,7 +147,7 @@ describe('Customers linked to Stores', () => {
                     ...admin,
                     firstName: code,
                     lastName: 'Admin',
-                    roleAssignments: [{ roleId: createRole.id, channelId: secondChannelId }],
+                    roleAssignments: [{ roleId: createRole.id, scope: storeScope(secondChannelId) }],
                 },
             });
         }

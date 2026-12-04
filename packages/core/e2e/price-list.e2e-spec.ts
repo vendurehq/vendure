@@ -37,6 +37,7 @@ import {
     updateChannelDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { storeScope } from './utils/role-scope';
 
 /**
  * PriceLists hold the prices of ProductVariants, one currency per list. Each Store has a base list
@@ -283,7 +284,7 @@ describe('PriceList', () => {
                 lastName: 'Admin',
                 emailAddress: 'price-admin-a@test.com',
                 password: 'test',
-                roleAssignments: [{ roleId: createRole.id, channelId: storeAId }],
+                roleAssignments: [{ roleId: createRole.id, scope: storeScope(storeAId) }],
             },
         });
         // A Product created in Store A's context is owned by Store A.

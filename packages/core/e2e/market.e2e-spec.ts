@@ -39,6 +39,7 @@ import {
 } from './graphql/shared-definitions';
 import { addItemToOrderDocument } from './graphql/shop-definitions';
 import { awaitRunningJobs } from './utils/await-running-jobs';
+import { storeScope } from './utils/role-scope';
 
 async function expectRejects(operation: () => Promise<unknown>, message: string) {
     await expect(operation()).rejects.toThrow(message);
@@ -621,7 +622,7 @@ describe('Markets', () => {
                     firstName: 'Market',
                     lastName: 'Admin',
                     password: storeAdmin.password,
-                    roleAssignments: [{ roleId: createRole.id, channelId: euStore.storeId }],
+                    roleAssignments: [{ roleId: createRole.id, scope: storeScope(euStore.storeId) }],
                 },
             });
             await adminClient.asUserWithCredentials(storeAdmin.emailAddress, storeAdmin.password);
@@ -718,7 +719,7 @@ describe('Markets', () => {
                     firstName: 'No',
                     lastName: 'Markets',
                     password: 'test-password',
-                    roleAssignments: [{ roleId: createRole.id, channelId: euStore.storeId }],
+                    roleAssignments: [{ roleId: createRole.id, scope: storeScope(euStore.storeId) }],
                 },
             });
             await adminClient.asUserWithCredentials('no-markets@test.com', 'test-password');

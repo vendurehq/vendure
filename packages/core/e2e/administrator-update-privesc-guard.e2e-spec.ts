@@ -15,6 +15,7 @@ import {
     updateAdministratorDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { storeScope } from './utils/role-scope';
 
 /**
  * `AdministratorService.update` must only allow the active user to modify an administrator over whom
@@ -61,7 +62,7 @@ describe('AdministratorService.update privilege-escalation guard', () => {
                 firstName: 'Stan',
                 lastName: 'Staff',
                 password: 'test-password',
-                roleAssignments: [{ roleId: staffRole.id, channelId: DEFAULT_CHANNEL_ID }],
+                roleAssignments: [{ roleId: staffRole.id, scope: storeScope(DEFAULT_CHANNEL_ID) }],
             },
         });
         staffId = staff.id;
@@ -85,7 +86,7 @@ describe('AdministratorService.update privilege-escalation guard', () => {
                 firstName: 'Manny',
                 lastName: 'Manager',
                 password: manager.password,
-                roleAssignments: [{ roleId: managerRole.id, channelId: DEFAULT_CHANNEL_ID }],
+                roleAssignments: [{ roleId: managerRole.id, scope: storeScope(DEFAULT_CHANNEL_ID) }],
             },
         });
     }, TEST_SETUP_TIMEOUT_MS);

@@ -4,7 +4,6 @@ exports[`v3 multi-channel fixtures > 'b2b_segments' > has the expected data in e
 {
   "default": {
     "admins": [
-      "Super",
       "sales",
     ],
     "apiKeyAssignments": [],
@@ -507,7 +506,6 @@ exports[`v3 multi-channel fixtures > 'regions' > has the expected data in each c
   },
   "default": {
     "admins": [
-      "Super",
       "head-office",
     ],
     "apiKeyAssignments": [],
@@ -595,7 +593,6 @@ exports[`v3 multi-channel fixtures > 'single_shop' > has the expected data in ea
 {
   "default": {
     "admins": [
-      "Super",
       "orders",
     ],
     "apiKeyAssignments": [
@@ -754,7 +751,6 @@ exports[`v3 multi-channel fixtures > 'tenants' > has the expected data in each c
   },
   "default": {
     "admins": [
-      "Super",
       "platform",
     ],
     "apiKeyAssignments": [],
@@ -980,7 +976,6 @@ exports[`v3 multi-channel fixtures > 'touchpoints' > has the expected data in ea
   },
   "default": {
     "admins": [
-      "Super",
       "manager",
     ],
     "apiKeyAssignments": [],

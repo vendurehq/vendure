@@ -41,6 +41,7 @@ import { Order } from '../../entity/order/order.entity';
 import { PriceList } from '../../entity/price-list/price-list.entity';
 import { Promotion } from '../../entity/promotion/promotion.entity';
 import { Country } from '../../entity/region/country.entity';
+import { Role } from '../../entity/role/role.entity';
 import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { Seller } from '../../entity/seller/seller.entity';
 import { Session } from '../../entity/session/session.entity';
@@ -948,8 +949,8 @@ export class ChannelService {
         if (customerPool) {
             await this.setStorePool(ctx, newChannel.id, customerPool.id);
         }
-        // No SuperAdmin assignment rows are written for the new Channel: SuperAdmin access is
-        // resolved at check time from the single default-channel row (see RoleAssignment).
+        // No assignment rows are written for the new Channel's Store: global assignments, such as
+        // SuperAdmin, cover it at check time (see RoleAssignment).
         this.clearCache(ctx);
         // TODO(v4-channels P0-1): ChannelEvent is replaced by StoreEvent, MarketEvent, SalesChannelEvent and CustomerPoolEvent.
         await this.eventBus.publish(new ChannelEvent(ctx, newChannel, 'created', input));
@@ -1200,10 +1201,10 @@ export class ChannelService {
      * `DeleteChannel` permission on the target Channel. A SuperAdmin is exempt. A RequestContext
      * with no session skips the check.
      *
-     * The RoleAssignments on the Channel are removed through
-     * {@link RoleAssignmentService.removeAllAssignmentsOnChannel} before the Channel row goes,
+     * The RoleAssignments in the Channel's Store are removed through
+     * {@link RoleAssignmentService.removeAllAssignmentsOnScope} before the Store row goes,
      * so that a {@link RoleAssignmentEvent} is published and the affected Users' cached
-     * sessions are evicted. The Roles the Channel owns are deleted with it, each with a
+     * sessions are evicted. The Roles the Store owns are deleted with it, each with a
      * {@link RoleEvent}.
      */
     async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
@@ -1217,11 +1218,12 @@ export class ChannelService {
 
         // The Channel's Store has the Channel's id. The owner foreign keys use NO ACTION, so a Store
         // which still owns entities cannot be deleted. Its PriceLists are deleted with it, as the
-        // Channel's prices were.
+        // Channel's prices were, and so are its Roles, below. The repository is only used for its
+        // manager, the transaction's EntityManager.
         const ownedTables = await findTablesOwnedBy(
             this.connection.getRepository(ctx, Channel).manager,
             { kind: 'store', storeId: id },
-            [PriceList, Promotion, ShippingMethod],
+            [PriceList, Promotion, ShippingMethod, Role],
         );
         // Soft-deleted Promotions and ShippingMethods do not block the deletion
         for (const entity of [Promotion, ShippingMethod]) {
@@ -1281,8 +1283,8 @@ export class ChannelService {
         const deletedChannel = new Channel(channel);
         const orders = await this.deleteUnplacedOrders(ctx, id);
         await this.connection.getRepository(ctx, Session).delete({ activeChannelId: id });
-        await this.roleAssignmentService.removeAllAssignmentsOnChannel(ctx, id);
-        await this.roleService.deleteRolesOwnedByChannel(ctx, id);
+        await this.roleAssignmentService.removeAllAssignmentsOnScope(ctx, { storeId: id });
+        await this.roleService.deleteRolesOwnedByStore(ctx, id);
         await deleteStoreMirror(this.connection.getRepository(ctx, Channel).manager, id);
         await this.connection.getRepository(ctx, Channel).delete(id);
         this.clearCache(ctx);
