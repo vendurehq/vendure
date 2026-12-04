@@ -60,6 +60,7 @@ import { ChannelService } from './services/channel.service';
 import { CollectionService } from './services/collection.service';
 import { CountryService } from './services/country.service';
 import { CustomerGroupService } from './services/customer-group.service';
+import { CustomerPoolService } from './services/customer-pool.service';
 import { CustomerService } from './services/customer.service';
 import { FacetValueService } from './services/facet-value.service';
 import { FacetService } from './services/facet.service';
@@ -124,6 +125,7 @@ const services = [
     RoleService,
     SearchService,
     SellerService,
+    CustomerPoolService,
     SessionService,
     ShippingMethodService,
     BuyerIdentityService,
