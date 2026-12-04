@@ -32,6 +32,7 @@ import { OrderStateMachine } from './helpers/order-state-machine/order-state-mac
 import { OwnerAccessChecker } from './helpers/owner-access-checker/owner-access-checker';
 import { PasswordCipher } from './helpers/password-cipher/password-cipher';
 import { PaymentStateMachine } from './helpers/payment-state-machine/payment-state-machine';
+import { PriceListValidityService } from './helpers/price-list/price-list-validity.service';
 import { ProductPriceApplicator } from './helpers/product-price-applicator/product-price-applicator';
 import { RefundStateMachine } from './helpers/refund-state-machine/refund-state-machine';
 import { RequestContextService } from './helpers/request-context/request-context.service';
@@ -170,6 +171,7 @@ const helpers = [
     EntityDuplicatorService,
     FacetValueChecker,
     SettingsStoreService,
+    PriceListValidityService,
     EncryptionKeyVerifierService,
     SeedSentinelService,
     StoredMediaService,
