@@ -193,6 +193,6 @@ describe('v4.0 owner columns migration of an existing table', () => {
 
         // And up again, so that the database matches the entities
         await runQueries((await logSchemaChanges(rawConnection)).upQueries);
-        expect((await logSchemaChanges(rawConnection)).upQueries).toEqual([]);
+        expect((await logSchemaChanges(rawConnection)).upQueries.map(q => q.query)).toEqual([]);
     });
 });

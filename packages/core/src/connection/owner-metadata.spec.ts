@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { Logger } from '../config/logger/vendure-logger';
-import { OWNER_CHECK_PLACEHOLDER, registerOwnedEntity } from '../entity/owner/owner-registry';
+import {
+    OWNER_CHECK_PLACEHOLDER,
+    registerOwnedEntity,
+    registerScopeKeyColumn,
+} from '../entity/owner/owner-registry';
 
 import {
     alignOwnerMetadata,
@@ -203,6 +207,41 @@ describe('alignOwnerMetadata()', () => {
         } as any);
         expect(metadata.checks[0].expression).toBe('"owner_store_id" IS NULL OR "owner_seller_id" IS NULL');
         expect(metadata.checks[0].name).toBe(`CHK_fake_owned_${metadata.checks[0].expression.length}`);
+    });
+
+    it('moves a scope key column after the columns it is built from, on every database', () => {
+        class FakeScoped {}
+        registerScopeKeyColumn({
+            target: FakeScoped,
+            propertyName: 'scopeKey',
+            sourceProperties: ['storeId', 'sellerId'],
+        });
+        for (const type of ['postgres', 'mysql', 'mariadb', 'sqljs'] as const) {
+            // The scope key is registered by its decorator, before the bootstrap adds the others
+            const [scopeKey, id, storeId, sellerId] = ['scopeKey', 'id', 'storeId', 'sellerId'].map(
+                property => ({ propertyName: property, databaseName: property }) as any,
+            );
+            const metadata = {
+                name: 'FakeScoped',
+                tableName: 'fake_scoped',
+                inheritanceTree: [FakeScoped],
+                checks: [],
+                relations: [],
+                columns: [scopeKey, id, storeId, sellerId],
+                ownColumns: [scopeKey, id, storeId, sellerId],
+                findColumnWithPropertyName: (property: string) =>
+                    [scopeKey, id, storeId, sellerId].find(c => c.propertyName === property),
+            };
+            alignOwnerMetadata({
+                options: { type },
+                driver: { escape: type === 'postgres' || type === 'sqljs' ? doubleQuote : backtick },
+                namingStrategy: {},
+                entityMetadatas: [metadata],
+            } as any);
+            expect(metadata.columns).toEqual([id, storeId, sellerId, scopeKey]);
+            expect(metadata.ownColumns).toEqual([id, storeId, sellerId, scopeKey]);
+            expect(scopeKey.asExpression).toContain('storeId');
+        }
     });
 });
 
