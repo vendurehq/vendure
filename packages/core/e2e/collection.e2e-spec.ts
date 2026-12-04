@@ -1,11 +1,19 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
-import { CurrencyCode, DeletionResult, LanguageCode, SortOrder } from '@vendure/common/lib/generated-types';
+import {
+    CurrencyCode,
+    DeletionResult,
+    LanguageCode,
+    SortOrder,
+    StoreGlobalCatalog,
+} from '@vendure/common/lib/generated-types';
 import { ROOT_COLLECTION_NAME } from '@vendure/common/lib/shared-constants';
 import {
     Collection,
+    CollectionModificationEvent,
     CollectionService,
     CollectionTranslation,
     DefaultJobQueuePlugin,
+    EventBus,
     facetValueCollectionFilter,
     productIdCollectionFilter,
     TransactionalConnection,
@@ -20,6 +28,7 @@ import {
 } from '@vendure/testing';
 import { fail } from 'assert';
 import path from 'node:path';
+import { Subscription } from 'rxjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
@@ -30,6 +39,7 @@ import { channelFragment, collectionFragment, facetValueFragment } from './graph
 import { FragmentOf, graphql, ResultOf } from './graphql/graphql-admin';
 import {
     assignCollectionsToChannelDocument,
+    assignProductToChannelDocument,
     createChannelDocument,
     createCollectionDocument,
     createProductDocument,
@@ -2770,6 +2780,218 @@ describe('Collection resolver', () => {
         });
     });
 
+    // A global Collection's filters run once, in a global context, however many Stores list it.
+    // Each Store's reads keep only the variants that Store sells.
+    describe('filters of a global Collection with a SELECTED and an ALL Store', () => {
+        const STORE_A_TOKEN = 'filters-selected-store';
+        const STORE_B_TOKEN = 'filters-all-store';
+        let storeAId: string;
+        let globalCollectionId: string;
+        let storeAVariantIds: string[];
+        let globalVariantIds: string[];
+        let seenJobIds: Set<string>;
+        let subscription: Subscription | undefined;
+        // The context of each CollectionModificationEvent, by Collection id
+        const eventContexts = new Map<string, { isGlobal: boolean; storeId?: string }>();
+
+        const numericId = (id: string) => id.replace('T_', '');
+        const productIdFilter = (productIds: string[]) => [
+            {
+                code: productIdCollectionFilter.code,
+                arguments: [{ name: 'productIds', value: JSON.stringify(productIds) }],
+            },
+        ];
+
+        async function createStore(token: string, globalCatalog: StoreGlobalCatalog) {
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            const { createChannel } = await adminClient.query(createChannelDocument, {
+                input: {
+                    code: token,
+                    token,
+                    defaultLanguageCode: LanguageCode.en,
+                    defaultCurrencyCode: CurrencyCode.USD,
+                    pricesIncludeTax: true,
+                    defaultShippingZoneId: 'T_1',
+                    defaultTaxZoneId: 'T_1',
+                },
+            });
+            channelGuard.assertSuccess(createChannel);
+            await adminClient.query(setGlobalCatalogDocument, {
+                id: createChannel.id,
+                globalCatalog,
+            });
+            return createChannel.id;
+        }
+
+        /** The apply-collection-filters jobs which settled since the last call. */
+        async function newFilterJobs() {
+            await awaitRunningJobs(adminClient, 10_000);
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            const { jobs } = await adminClient.query(getFilterJobsDocument);
+            // Sorted newest first, so that this test's jobs are on the first page, then put back
+            // in the order they were created
+            const fresh = jobs.items.filter(job => !seenJobIds.has(job.id)).reverse();
+            fresh.forEach(job => seenJobIds.add(job.id));
+            return fresh.map(job => ({
+                state: job.state,
+                ctx: job.data.ctx,
+                collectionIds: job.data.collectionIds.map(String),
+                processedCollections: job.result?.processedCollections,
+            }));
+        }
+
+        async function variantIdsIn(token: string, collectionId: string) {
+            adminClient.setChannelToken(token);
+            const { collection } = await adminClient.query(getCollectionProductVariantsDocument, {
+                id: collectionId,
+            });
+            return collection?.productVariants.items.map(v => v.id).sort();
+        }
+
+        beforeAll(async () => {
+            storeAId = await createStore(STORE_A_TOKEN, StoreGlobalCatalog.SELECTED);
+            await createStore(STORE_B_TOKEN, StoreGlobalCatalog.ALL);
+            // Store A sells Product T_3 and its variants. Store B sells every global Product.
+            const { assignProductsToChannel } = await adminClient.query(assignProductToChannelDocument, {
+                input: { channelId: storeAId, productIds: ['T_3'] },
+            });
+            storeAVariantIds = assignProductsToChannel[0].variants.map(v => v.id).sort();
+            const { product: laptop } = await adminClient.query(productVariantIdsDocument, { id: 'T_1' });
+            globalVariantIds = [...(laptop?.variants.map(v => v.id) ?? []), ...storeAVariantIds].sort();
+            expect(storeAVariantIds.length).toBeGreaterThan(0);
+            subscription = server.app
+                .get(EventBus)
+                .ofType(CollectionModificationEvent)
+                .subscribe(event =>
+                    eventContexts.set(String(event.collection.id), {
+                        isGlobal: event.ctx.isGlobal,
+                        storeId: event.ctx.store?.id == null ? undefined : String(event.ctx.store.id),
+                    }),
+                );
+            seenJobIds = new Set();
+            await newFilterJobs();
+        });
+
+        afterAll(() => {
+            subscription?.unsubscribe();
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        });
+
+        it('runs the filters of a new global Collection once, in a global context', async () => {
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            const { createCollection } = await adminClient.query(createCollectionDocument, {
+                input: {
+                    filters: productIdFilter(['T_1', 'T_3']),
+                    translations: [
+                        {
+                            languageCode: LanguageCode.en,
+                            name: 'Shared by ALL Stores',
+                            description: '',
+                            slug: 'shared-by-all-stores',
+                        },
+                    ],
+                },
+            });
+            globalCollectionId = createCollection.id;
+
+            expect(await newFilterJobs()).toEqual([
+                {
+                    state: 'COMPLETED',
+                    ctx: { languageCode: LanguageCode.en },
+                    collectionIds: [numericId(globalCollectionId)],
+                    processedCollections: 1,
+                },
+            ]);
+            // With several Stores, a global context has no Store
+            expect(eventContexts.get(numericId(globalCollectionId))).toEqual({
+                isGlobal: true,
+                storeId: undefined,
+            });
+        });
+
+        it('shows in each Store only the variants that Store sells', async () => {
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.query(assignCollectionsToChannelDocument, {
+                input: { channelId: storeAId, collectionIds: [globalCollectionId] },
+            });
+
+            const everyVariant = await variantIdsIn(E2E_DEFAULT_CHANNEL_TOKEN, globalCollectionId);
+            expect(everyVariant).toEqual(globalVariantIds);
+            expect(await variantIdsIn(STORE_A_TOKEN, globalCollectionId)).toEqual(storeAVariantIds);
+            // Store B is ALL, so it lists the Collection and sells every one of its variants
+            expect(await variantIdsIn(STORE_B_TOKEN, globalCollectionId)).toEqual(globalVariantIds);
+        });
+
+        it('does not run the filters again when the Collection is assigned to another Store', async () => {
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.query(assignCollectionsToChannelDocument, {
+                input: { channelId: secondChannel.id, collectionIds: [globalCollectionId] },
+            });
+
+            expect(await newFilterJobs()).toEqual([]);
+        });
+
+        it("runs a Store's own Collection in that Store's context", async () => {
+            adminClient.setChannelToken(STORE_A_TOKEN);
+            const { createCollection } = await adminClient.query(createCollectionDocument, {
+                input: {
+                    filters: productIdFilter(['T_3']),
+                    translations: [
+                        {
+                            languageCode: LanguageCode.en,
+                            name: 'Store A only',
+                            description: '',
+                            slug: 'store-a-only',
+                        },
+                    ],
+                },
+            });
+
+            expect(await newFilterJobs()).toEqual([
+                {
+                    state: 'COMPLETED',
+                    ctx: { languageCode: LanguageCode.en },
+                    collectionIds: [numericId(createCollection.id)],
+                    processedCollections: 1,
+                },
+            ]);
+            expect(eventContexts.get(numericId(createCollection.id))).toEqual({
+                isGlobal: false,
+                storeId: numericId(storeAId),
+            });
+            expect(await variantIdsIn(STORE_A_TOKEN, createCollection.id)).toEqual(storeAVariantIds);
+        });
+
+        it('a product change in a Store runs one job for every Collection', async () => {
+            adminClient.setChannelToken(STORE_A_TOKEN);
+            await adminClient.query(createProductDocument, {
+                input: {
+                    translations: [
+                        {
+                            languageCode: LanguageCode.en,
+                            name: 'Store A product',
+                            slug: 'store-a-product',
+                            description: '',
+                        },
+                    ],
+                },
+            });
+
+            const collectionCount = await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(Collection)
+                .count();
+            expect(await newFilterJobs()).toEqual([
+                {
+                    state: 'COMPLETED',
+                    ctx: { languageCode: LanguageCode.en },
+                    collectionIds: [],
+                    processedCollections: collectionCount,
+                },
+            ]);
+        });
+    });
+
     function getFacetValueId(code: string): string {
         const match = facetValues.find(fv => fv.code === code);
         if (!match) {
@@ -3056,6 +3278,45 @@ const collectionListForScalingDocument = graphql(`
                     id
                     name
                 }
+            }
+        }
+    }
+`);
+
+const setGlobalCatalogDocument = graphql(`
+    mutation CollectionFiltersSetGlobalCatalog($id: ID!, $globalCatalog: StoreGlobalCatalog!) {
+        updateChannel(input: { id: $id, globalCatalog: $globalCatalog }) {
+            ... on Channel {
+                id
+            }
+        }
+    }
+`);
+
+const getFilterJobsDocument = graphql(`
+    query CollectionFilterJobs {
+        jobs(
+            options: {
+                filter: { queueName: { eq: "apply-collection-filters" } }
+                sort: { createdAt: DESC }
+                take: 100
+            }
+        ) {
+            items {
+                id
+                state
+                data
+                result
+            }
+        }
+    }
+`);
+
+const productVariantIdsDocument = graphql(`
+    query CollectionFiltersProductVariantIds($id: ID!) {
+        product(id: $id) {
+            variants {
+                id
             }
         }
     }
