@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { BaseListPage } from '../../page-objects/list-page.base.js';
+import { openBulkActionsMenu } from '../../utils/bulk-actions.js';
 import {
     createPriceFactorFixture,
     selectAssignChannel,
@@ -16,7 +17,7 @@ async function openBulkAssignDialog(
     await lp.expectLoaded();
     await lp.search(fixture.productName);
     await lp.getRows().filter({ hasText: fixture.productName }).getByRole('checkbox').click();
-    await page.getByRole('button', { name: /Actions/i }).click();
+    await openBulkActionsMenu(page);
     await page.getByRole('menuitem', { name: 'Assign to channel' }).click();
     return selectAssignChannel(page, fixture.channelCode);
 }
@@ -324,6 +325,22 @@ test.describe('Product List', () => {
             const page2Rows = await lp.getRows().allTextContents();
             expect(page2Rows.length).toBeGreaterThan(0);
             expect(page2Rows[0]).not.toBe(page1Rows[0]);
+        });
+
+        // #6018 — mounting a list page no longer adds a history entry, but a page change by the
+        // user still does, so "back" returns to the previous page of the list
+        test('should return to page 1 when going back after navigating to page 2', async ({ page }) => {
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+            const page1Rows = await lp.getRows().allTextContents();
+
+            await lp.clickNextPage();
+            await expect(page).toHaveURL(/[?&]page=2(&|$)/);
+
+            await page.goBack();
+            await expect(page).toHaveURL(/[?&]page=1(&|$)/);
+            await expect(lp.getRows().first()).toHaveText(page1Rows[0]);
         });
 
         test('should change rows per page', async ({ page }) => {

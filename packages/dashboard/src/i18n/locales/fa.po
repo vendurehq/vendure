@@ -1257,6 +1257,10 @@ msgstr "مرتب‌سازی بر اساس {display}"
 msgid "No products found"
 msgstr "محصولی یافت نشد"
 
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "Refund processed, but the order items were not cancelled"
+msgstr ""
+
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Add row before"
 msgstr "افزودن سطر قبل از"
@@ -1279,8 +1283,8 @@ msgid "Failed to create facet"
 msgstr "ایجاد ویژگی ناموفق بود"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
-msgid "Failed to cancel order items"
-msgstr "لغو اقلام سفارش ناموفق بود"
+#~ msgid "Failed to cancel order items"
+#~ msgstr "لغو اقلام سفارش ناموفق بود"
 
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
@@ -2502,6 +2506,10 @@ msgstr "یک زبان انتخاب کنید"
 #: src/lib/components/layout/nav-user.tsx
 msgid "Log out"
 msgstr "خروج"
+
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "The payment provider did not complete the refund. The order items were not cancelled."
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -4398,6 +4406,10 @@ msgstr "سرفصل ۱"
 msgid "Select Available Languages"
 msgstr "انتخاب زبان‌های موجود"
 
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "Other payments may have been refunded. The order items were not cancelled. Check the order's payments before trying again."
+msgstr ""
+
 #. placeholder {0}: addedLines.length
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Adding {0} item(s)"
@@ -4461,6 +4473,10 @@ msgstr "ابزارک معیارها"
 #: src/lib/components/shared/currency-selector.tsx
 msgid "Search currencies..."
 msgstr "جستجوی ارزها..."
+
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "Refund pending"
+msgstr ""
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 msgid "Remove from channel"
@@ -4652,6 +4668,10 @@ msgstr "اقلام موجود در این تحویل."
 #: src/app/routes/_authenticated/index.tsx
 #~ msgid "No widgets available"
 #~ msgstr "هیچ ابزارکی در دسترس نیست"
+
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "The refund has not been confirmed yet. Check that it settles."
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
@@ -5612,6 +5632,10 @@ msgstr "سفارش تحویل شد"
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Loading selected items..."
 msgstr "در حال بارگذاری موارد انتخاب‌شده..."
+
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "{cancelError}. The refund was kept; cancel the items separately."
+msgstr ""
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -6585,6 +6609,7 @@ msgstr "مقادیر ویژگی جدید برای افزودن:"
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Failed to process refund"
 msgstr "پردازش بازپرداخت ناموفق بود"
 
@@ -7198,6 +7223,10 @@ msgstr ""
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Saving..."
 msgstr "در حال ذخیره..."
+
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "Refund failed for the first payment"
+msgstr ""
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx

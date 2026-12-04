@@ -35,7 +35,7 @@ async function readCatalog(source: string): Promise<unknown> {
 
 /**
  * Writes the snapshot from `source` to `outputFile`. Returns `false` and keeps
- * `outputFile` unchanged if `source` has no valid `dashboardPromotion` v1.
+ * `outputFile` unchanged if reading, formatting, writing or replacing the snapshot fails.
  */
 export async function generatePlatformPromotionSnapshot(
     source: string,
@@ -45,6 +45,7 @@ export async function generatePlatformPromotionSnapshot(
         console.warn(`Platform catalog snapshot not changed: ${SKIP_ENV} is set.`);
         return false;
     }
+    let temporaryDirectory: string | undefined;
     try {
         const catalog = (await readCatalog(source)) as { dashboardPromotion?: unknown } | null;
         const dashboardPromotion = catalog?.dashboardPromotion;
@@ -60,15 +61,31 @@ export async function generatePlatformPromotionSnapshot(
         ].join('\n');
         const prettier = await import('prettier');
         const prettierOptions = await prettier.resolveConfig(outputFile);
-        fs.writeFileSync(
-            outputFile,
-            await prettier.format(output, { ...prettierOptions, filepath: outputFile }),
+        const formattedOutput = await prettier.format(output, { ...prettierOptions, filepath: outputFile });
+        // Use a private, unique directory on the same filesystem so concurrent runs
+        // cannot share a temporary file and the final rename is atomic.
+        temporaryDirectory = fs.mkdtempSync(
+            path.join(path.dirname(outputFile), `.${path.basename(outputFile)}-`),
         );
+        const temporaryFile = path.join(temporaryDirectory, path.basename(outputFile));
+        fs.writeFileSync(temporaryFile, formattedOutput);
+        fs.renameSync(temporaryFile, outputFile);
         console.log(`Platform catalog snapshot updated from ${source}`);
         return true;
     } catch (e: unknown) {
         console.warn(`Platform catalog snapshot not changed: ${e instanceof Error ? e.message : String(e)}`);
         return false;
+    } finally {
+        if (temporaryDirectory) {
+            try {
+                fs.rmSync(temporaryDirectory, { recursive: true, force: true });
+            } catch (e: unknown) {
+                // Cleanup must not change a successful replacement into a failed refresh.
+                console.warn(
+                    `Could not remove temporary platform catalog snapshot: ${e instanceof Error ? e.message : String(e)}`,
+                );
+            }
+        }
     }
 }
 
