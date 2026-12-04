@@ -28,6 +28,7 @@ import {
 } from './graphql/shared-definitions';
 import { requestPasswordResetDocument } from './graphql/shop-definitions';
 import { pollUntil } from './utils/poll-until';
+import { storeScope } from './utils/role-scope';
 
 /**
  * Regression test for GHSA-32jm-mf7r-7qw5 and GHSA-x6ff-hvpj-gpvr.
@@ -201,7 +202,10 @@ describe('Serialized RequestContext in job data', () => {
                 lastName: 'Settings',
                 emailAddress: restrictedAdminIdentifier,
                 password: restrictedAdminPassword,
-                roleAssignments: ['T_1'].map(channelId => ({ roleId: createRole.id, channelId })),
+                roleAssignments: ['T_1'].map(channelId => ({
+                    roleId: createRole.id,
+                    scope: storeScope(channelId),
+                })),
             },
         });
 
@@ -463,7 +467,10 @@ describe('Serialized RequestContext in job data', () => {
                     lastName: 'Settings',
                     emailAddress: 'delete-settings@test.com',
                     password: 'test',
-                    roleAssignments: ['T_1'].map(channelId => ({ roleId: createRole.id, channelId })),
+                    roleAssignments: ['T_1'].map(channelId => ({
+                        roleId: createRole.id,
+                        scope: storeScope(channelId),
+                    })),
                 },
             });
             const { port, adminApiPath } = activeConfig.apiOptions;

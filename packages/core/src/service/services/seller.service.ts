@@ -20,6 +20,7 @@ import { findTablesOwnedBy } from '../../connection/owner-metadata';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Country } from '../../entity/region/country.entity';
 import { SellerTaxOrigin } from '../../entity/seller/seller-tax-origin.entity';
+import { Role } from '../../entity/role/role.entity';
 import { SellerTranslation } from '../../entity/seller/seller-translation.entity';
 import { Seller } from '../../entity/seller/seller.entity';
 import { EventBus, SellerEvent } from '../../event-bus/index';
@@ -30,6 +31,9 @@ import { TranslatorService } from '../helpers/translator/translator.service';
 import { canAccessStore } from '../helpers/utils/store-of-input';
 
 import { MarketService } from './market.service';
+
+import { RoleAssignmentService } from './role-assignment.service';
+import { RoleService } from './role.service';
 
 /**
  * @description
@@ -49,6 +53,8 @@ export class SellerService {
         private translator: TranslatorService,
         private requestCache: RequestContextCacheService,
         private marketService: MarketService,
+        private roleAssignmentService: RoleAssignmentService,
+        private roleService: RoleService,
     ) {}
 
     async initSellers() {
@@ -122,11 +128,13 @@ export class SellerService {
 
     async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
         const seller = await this.connection.getEntityOrThrow(ctx, Seller, id);
-        // The owner foreign keys use NO ACTION, so a Seller which still owns entities cannot be deleted
-        const ownedTables = await findTablesOwnedBy(this.connection.getRepository(ctx, Seller).manager, {
-            kind: 'seller',
-            sellerId: id,
-        });
+        // The owner foreign keys use NO ACTION, so a Seller which still owns entities cannot be
+        // deleted. Its Roles are deleted with it, below.
+        const ownedTables = await findTablesOwnedBy(
+            this.connection.getRepository(ctx, Seller).manager,
+            { kind: 'seller', sellerId: id },
+            [Role],
+        );
         if (ownedTables.length) {
             return {
                 result: DeletionResult.NOT_DELETED,
@@ -136,6 +144,9 @@ export class SellerService {
                 }),
             };
         }
+        // The assignment and Role foreign keys use NO ACTION, so they go first, each with its event
+        await this.roleAssignmentService.removeAllAssignmentsOnScope(ctx, { sellerId: id });
+        await this.roleService.deleteRolesOwnedBySeller(ctx, id);
         await this.connection.getRepository(ctx, Seller).remove(seller);
         const deletedSeller = new Seller(seller);
         await this.eventBus.publish(new SellerEvent(ctx, deletedSeller, 'deleted', id));

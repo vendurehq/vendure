@@ -179,8 +179,8 @@ describe('ChannelService cache', () => {
             {} as any,
             eventBus as any,
             {} as any,
-            { removeAllAssignmentsOnChannel: vi.fn() } as any,
-            { deleteRolesOwnedByChannel: vi.fn() } as any,
+            { removeAllAssignmentsOnScope: vi.fn() } as any,
+            { deleteRolesOwnedByStore: vi.fn() } as any,
             undefined as any,
             {} as any,
         );

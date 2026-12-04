@@ -1,4 +1,3 @@
-import { SUPER_ADMIN_ROLE_CODE } from '@/vdb/constants.js';
 import {
     buildDashboardUserContext,
     DashboardUserContext,
@@ -66,23 +65,22 @@ export function useDashboardUserContext(options?: DashboardUserContextOptions): 
         [channels, activeChannel?.id],
     );
 
-    // Roles are granted per Channel through RoleAssignments, so a Role's Channels are the
-    // Channels of the administrator's assignments of it. The SuperAdmin Role is held on every
-    // Channel, although it is stored as a single default-channel assignment.
+    // Roles are granted per Store through RoleAssignments (a Store has the id of its Channel),
+    // so a Role's Channels are the Channels of the administrator's assignments of it. A global
+    // assignment, such as the SuperAdmin Role, is held on every Channel.
     const administrator = useMemo(() => {
         if (!user) {
             return undefined;
         }
         const roles = new Map<string, DashboardUserRole>();
-        for (const { channelId, role } of user.user.roleAssignments) {
+        for (const { scope, role } of user.user.roleAssignments) {
             const entry = roles.get(role.id) ?? { ...role, channels: [] };
-            entry.channels.push({ id: channelId });
-            roles.set(role.id, entry);
-        }
-        for (const role of roles.values()) {
-            if (role.code === SUPER_ADMIN_ROLE_CODE) {
-                role.channels = (channels ?? []).map(c => ({ id: c.id }));
+            if (scope.kind === 'GLOBAL') {
+                entry.channels = (channels ?? []).map(c => ({ id: c.id }));
+            } else if (scope.kind === 'STORE' && scope.storeId) {
+                entry.channels.push({ id: scope.storeId });
             }
+            roles.set(role.id, entry);
         }
         return { ...user, user: { ...user.user, roles: [...roles.values()] } };
     }, [user, channels]);

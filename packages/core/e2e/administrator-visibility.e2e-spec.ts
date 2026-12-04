@@ -26,6 +26,7 @@ import {
     updateAdministratorDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { storeScope } from './utils/role-scope';
 
 const assignRoleToAdministratorDocument = graphql(`
     mutation AssignRoleToAdministrator($administratorId: ID!, $roleId: ID!) {
@@ -91,7 +92,7 @@ describe('Administrator visibility', () => {
     async function createTestAdministrator(
         emailAddress: string,
         firstName: string,
-        roleAssignments: Array<{ roleId: string; channelId: string }>,
+        roleAssignments: Array<{ roleId: string; scope: ReturnType<typeof storeScope> }>,
     ) {
         const { createAdministrator } = await adminClient.query(createAdministratorDocument, {
             input: { emailAddress, firstName, lastName: 'Test', password: 'test-password', roleAssignments },
@@ -150,27 +151,27 @@ describe('Administrator visibility', () => {
         staffRoleId = staffRole.id;
 
         channelAAdminId = await createTestAdministrator(channelAAdmin.emailAddress, 'Alice', [
-            { roleId: adminManagerRole.id, channelId: channelAId },
+            { roleId: adminManagerRole.id, scope: storeScope(channelAId) },
         ]);
         // The B-only counterpart of channelAAdmin.
         channelBAdminId = await createTestAdministrator(channelBAdmin.emailAddress, 'Bea', [
-            { roleId: adminManagerRole.id, channelId: channelBId },
+            { roleId: adminManagerRole.id, scope: storeScope(channelBId) },
         ]);
         bothChannelsAdminId = await createTestAdministrator(bothChannelsAdmin.emailAddress, 'Bob', [
-            { roleId: adminManagerRole.id, channelId: channelAId },
-            { roleId: adminManagerRole.id, channelId: channelBId },
+            { roleId: adminManagerRole.id, scope: storeScope(channelAId) },
+            { roleId: adminManagerRole.id, scope: storeScope(channelBId) },
         ]);
         channelAStaffId = await createTestAdministrator(channelAStaff.emailAddress, 'Carol', [
-            { roleId: staffRole.id, channelId: channelAId },
+            { roleId: staffRole.id, scope: storeScope(channelAId) },
         ]);
         channelBStaffId = await createTestAdministrator('channel-b-staff@test.com', 'Dave', [
-            { roleId: catalogRole.id, channelId: channelBId },
+            { roleId: catalogRole.id, scope: storeScope(channelBId) },
         ]);
         // Holds the same Role on both Channels, so one visible row and one hidden row for a
         // Channel A administrator.
         bothChannelsStaffId = await createTestAdministrator(bothChannelsStaff.emailAddress, 'Frank', [
-            { roleId: staffRole.id, channelId: channelAId },
-            { roleId: staffRole.id, channelId: channelBId },
+            { roleId: staffRole.id, scope: storeScope(channelAId) },
+            { roleId: staffRole.id, scope: storeScope(channelBId) },
         ]);
         // An Administrator with no RoleAssignments at all belongs to no Channel, so only an actor
         // holding ReadAdministrator on every Channel sees them. None of the actors below does.
@@ -300,7 +301,7 @@ describe('Administrator visibility', () => {
                     firstName: 'Grace',
                     lastName: 'CreatedA',
                     password: 'test-password',
-                    roleAssignments: [{ roleId: staffRoleId, channelId: channelAId }],
+                    roleAssignments: [{ roleId: staffRoleId, scope: storeScope(channelAId) }],
                 },
             });
 

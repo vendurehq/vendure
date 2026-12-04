@@ -1,8 +1,7 @@
-import { ChannelCodeLabel } from '@/vdb/components/shared/channel-code-label.js';
 import { DetailPageButton } from '@/vdb/components/shared/detail-page-button.js';
 import { RoleCodeLabel } from '@/vdb/components/shared/role-code-label.js';
 import { Button } from '@/vdb/components/ui/button.js';
-import { DEFAULT_CHANNEL_CODE, ROLE_EDITOR_ROLE_CODE, SUPER_ADMIN_ROLE_CODE } from '@/vdb/constants.js';
+import { ROLE_EDITOR_ROLE_CODE, SUPER_ADMIN_ROLE_CODE } from '@/vdb/constants.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { ListPage } from '@/vdb/framework/page/list-page.js';
 import { Trans } from '@lingui/react/macro';
@@ -10,6 +9,7 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
 import { ExpandablePermissions } from './components/expandable-permissions.js';
 import { DeleteRolesBulkAction } from './components/role-bulk-actions.js';
+import { RoleOwnerLabel } from './components/role-owner-label.js';
 import { roleListQuery } from './roles.graphql.js';
 
 export const Route = createFileRoute('/_authenticated/_roles/roles')({
@@ -29,7 +29,7 @@ function RoleListPage() {
             defaultVisibility={{
                 description: true,
                 code: true,
-                channel: true,
+                owner: true,
                 permissions: true,
             }}
             customizeColumns={{
@@ -44,20 +44,9 @@ function RoleListPage() {
                         );
                     },
                 },
-                channel: {
+                owner: {
                     header: () => <Trans>Owner</Trans>,
-                    cell: ({ row }) => {
-                        const channel = row.original.channel;
-                        if (!channel) {
-                            return null;
-                        }
-                        // A Role owned by the default channel can be assigned on every channel
-                        return channel.code === DEFAULT_CHANNEL_CODE ? (
-                            <Trans>Shared</Trans>
-                        ) : (
-                            <ChannelCodeLabel code={channel.code} />
-                        );
-                    },
+                    cell: ({ row }) => <RoleOwnerLabel owner={row.original.owner} />,
                 },
                 permissions: {
                     cell: ({ row }) => {
