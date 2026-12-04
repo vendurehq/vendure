@@ -222,8 +222,6 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
             this.configService.assetOptions;
         const {
             productVariantPriceCalculationStrategy,
-            productVariantPriceSelectionStrategy,
-            productVariantPriceUpdateStrategy,
             productVariantBuyerPriceStrategy,
             buyerTargetStrategies,
             stockDisplayStrategy,
@@ -295,7 +293,6 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
             orderByCodeAccessStrategy,
             entityIdStrategy,
             productVariantPriceCalculationStrategy,
-            productVariantPriceUpdateStrategy,
             productVariantBuyerPriceStrategy,
             ...(buyerTargetStrategies ?? []),
             orderItemPriceCalculationStrategy,
@@ -315,7 +312,6 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
             orderSellerStrategy,
             shippingLineAssignmentStrategy,
             stockLocationStrategy,
-            productVariantPriceSelectionStrategy,
             guestCheckoutStrategy,
             ...refundProcess,
             ...(refundDestinations ?? []),

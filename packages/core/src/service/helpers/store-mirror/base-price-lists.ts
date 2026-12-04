@@ -43,6 +43,32 @@ function currenciesOf(channel: BaseListChannel): CurrencyCode[] {
 }
 
 /**
+ * @description
+ * A new global default list of the currency: public, priority 0, with no Markets and no validity
+ * dates.
+ *
+ * @internal
+ */
+export function newGlobalDefaultPriceList(currencyCode: CurrencyCode, pricesIncludeTax: boolean): PriceList {
+    return new PriceList({
+        ownerStoreId: null,
+        ownerSellerId: null,
+        name: `Default prices (${currencyCode})`,
+        code: globalDefaultPriceListCode(currencyCode),
+        currencyCode,
+        pricesIncludeTax,
+        priority: 0,
+        validFrom: null,
+        validUntil: null,
+        enabled: true,
+        isBase: false,
+        percentageAdjustment: null,
+        markets: [],
+        targets: [new PriceListTarget({ type: PUBLIC_BUYER_TARGET_TYPE, targetId: '' })],
+    });
+}
+
+/**
  * Compares the base lists of the Channels' Stores with what the Channels need: one public base
  * list per currency, with the Channel's `pricesIncludeTax`.
  *

@@ -39,7 +39,6 @@ import { TaxCategory } from '../tax-category/tax-category.entity';
 import { TaxRate } from '../tax-rate/tax-rate.entity';
 
 import { ProductVariantAsset } from './product-variant-asset.entity';
-import { ProductVariantPrice } from './product-variant-price.entity';
 import { ProductVariantTranslation } from './product-variant-translation.entity';
 
 /** The alias under which the list query joins the base price, named in the `price` expressions. */
@@ -215,21 +214,6 @@ export class ProductVariant extends VendureEntity implements Translatable, HasCu
 
     @EntityId({ nullable: true })
     taxCategoryId: ID;
-
-    /**
-     * @description
-     * The prices of the ProductVariant, one per Channel and currency.
-     *
-     * Not loaded by default. Request the relation to read every price.
-     * `ProductVariantService.getProductVariantPrices()` returns the prices of the active Channel.
-     * {@link ProductPriceApplicator} adds the prices of the active Channel when it prices the
-     * variant, so a priced variant may carry only those: saving it leaves the other prices
-     * untouched.
-     *
-     * @since 4.0.0 - No longer an eager relation
-     */
-    @OneToMany(type => ProductVariantPrice, price => price.variant)
-    productVariantPrices: ProductVariantPrice[];
 
     @OneToMany(type => ProductVariantTranslation, translation => translation.base, { eager: true })
     translations: Array<Translation<ProductVariant>>;

@@ -64,13 +64,9 @@ In some marketplaces, the same product may be sold by multiple sellers. When thi
 will be assigned not only to the default channel, but to multiple other channels as well - see the 
 [Channels, Currencies & Prices section](/core-concepts/channels/#channels-currencies--prices) for a visual explanation of how this works.
 
-This means that there will be multiple ProductVariantPrice entities per variant, one for each channel. 
- 
-In order
-to keep prices synchronized across all channels, the example multi-vendor plugin sets the `syncPricesAcrossChannels` property
-of the [DefaultProductVariantPriceUpdateStrategy](/reference/typescript-api/configuration/product-variant-price-update-strategy#defaultproductvariantpriceupdatestrategy)
-to `true`. Your own multi-vendor implementation may require more sophisticated price synchronization logic, in which case
-you can implement your own custom [ProductVariantPriceUpdateStrategy](/reference/typescript-api/configuration/product-variant-price-update-strategy).
+A price set in the default channel applies in every seller channel which has no price of its own for the variant, so the
+prices stay the same across channels unless a seller sets its own. See
+[Keeping prices synchronized](/core-concepts/channels/#keeping-prices-synchronized).
 
 ## Assigning OrderLines to the correct Seller
 

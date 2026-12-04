@@ -16,16 +16,16 @@ import { parseSortParams } from './parse-sort-params';
 
 class EntityWithCalculatedProperty {
     @Calculated({
-        relations: ['productVariantPrices'],
-        expression: 'productVariantPrices.price',
+        relations: ['stockLevels'],
+        expression: 'stockLevels.stockOnHand',
     })
     get price(): number {
         return 0;
     }
 
     @Calculated({
-        relations: ['productVariantPrices'],
-        expression: 'ROUND(productVariantPrices.price * 1.2)',
+        relations: ['stockLevels'],
+        expression: 'ROUND(stockLevels.stockOnHand * 1.2)',
     })
     get priceWithTax(): number {
         return 0;
@@ -123,11 +123,15 @@ describe('parseSortParams()', () => {
         const connection = new MockConnection();
         connection.setColumns(EntityWithCalculatedProperty, [{ propertyName: 'id' }]);
 
-        const result = parseSortParams(connection as any, EntityWithCalculatedProperty as any, {
-            price: 'ASC',
-        } as any);
+        const result = parseSortParams(
+            connection as any,
+            EntityWithCalculatedProperty as any,
+            {
+                price: 'ASC',
+            } as any,
+        );
         expect(result).toEqual({
-            'productVariantPrices.price': 'ASC',
+            'stockLevels.stockOnHand': 'ASC',
         });
     });
 
@@ -135,11 +139,15 @@ describe('parseSortParams()', () => {
         const connection = new MockConnection();
         connection.setColumns(EntityWithCalculatedProperty, [{ propertyName: 'id' }]);
 
-        const result = parseSortParams(connection as any, EntityWithCalculatedProperty as any, {
-            priceWithTax: 'ASC',
-        } as any);
+        const result = parseSortParams(
+            connection as any,
+            EntityWithCalculatedProperty as any,
+            {
+                priceWithTax: 'ASC',
+            } as any,
+        );
         expect(result).toEqual({
-            'ROUND("productVariantPrices".price * 1.2)': 'ASC',
+            'ROUND("stockLevels"."stockOnHand" * 1.2)': 'ASC',
         });
     });
 

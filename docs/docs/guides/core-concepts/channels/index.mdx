@@ -63,46 +63,16 @@ Each Channel has a set of `availableCurrencyCodes`, and one of these is designat
 
 ![Default currencies](./default-currency.webp)
 
-Internally, there is a one-to-many relation from [`ProductVariant`](/reference/typescript-api/entities/product-variant/) to [`ProductVariantPrice`](/reference/typescript-api/entities/product-variant-price). So the ProductVariant does _not_ hold a price for the product - this is actually stored on the `ProductVariantPrice` entity, and there will be at least one for each Channel to which the ProductVariant has been assigned.
+A ProductVariant does _not_ hold its price. Prices are the entries of [`PriceList`](/reference/typescript-api/entities/price-list)s, each in one currency:
 
-![Product variant prices](./variant-prices.webp)
-
-In this diagram we can see that every channel has at least 1 `ProductVariantPrice`. In the case of the UK Channel, there are 2 prices assigned - one for
-GBP and one for USD. This means that you are able to define multiple prices in different currencies on a single product variant for a single channel.
-
-:::info
-**Note:** in the diagram above that the ProductVariant is **always assigned to the default Channel**, and thus will have a price in the default channel too. Likewise, the default Channel also has a defaultCurrencyCode. Depending on your requirements, you may or may not make use of the default Channel.
-:::
+- Each Channel's Store has a **base list** per currency of the Channel. Setting a variant's `price` or `prices` in a Channel writes the entries of these lists. A variant can have a price in each of the Channel's currencies, for example GBP and USD in a UK Channel.
+- A **global default list** per currency (`default-usd` and so on) holds the prices set in the default Channel. It applies in every Store which has no base price of its own for the variant.
 
 ### Keeping prices synchronized
 
-When you have products assigned to multiple channels, updates to the price of a product in one channel will not automatically
-be reflected in other channels. For instance, in the diagram above, both the Default channel and the UK channel have a price
-in USD for the same product variant. 
+A price set in the default Channel applies in every Channel that has no price of its own for the variant, so a price that should be the same everywhere only needs to be set once, in the default Channel. A price set in another Channel applies only there, and comes before the default price.
 
-If an administrator of the UK channel changes the USD price to $20, the price in the Default channel will remain at $30. This
-is the default behavior, and is controlled by the [ProductVariantPriceUpdateStrategy](/reference/typescript-api/configuration/product-variant-price-update-strategy).
-
-If you want to keep prices synchronized across all channels, you can set the `syncPricesAcrossChannels` property of the
-[DefaultProductVariantPriceUpdateStrategy](/reference/typescript-api/configuration/product-variant-price-update-strategy#defaultproductvariantpriceupdatestrategy)
-to `true`. This will ensure that when the price of a product variant is updated in one channel, the price in all other channels
-(of that particular currency) will be updated to match.
-
-```ts
-import { DefaultProductVariantPriceUpdateStrategy, VendureConfig } from '@vendure/core';
-
-export const config: VendureConfig = {
-    // ...
-    productVariantPriceUpdateStrategy: new DefaultProductVariantPriceUpdateStrategy({ // [!code highlight]
-        syncPricesAcrossChannels: true, // [!code highlight]
-    }), // [!code highlight]
-    // ...
-};
-```
-
-You may however require even more sophisticated logic. For instance, you may want a one-way synchronization, where the price
-in the Default channel is always the master price, and the prices in other channels are updated to match. In this case, you
-can create a custom `ProductVariantPriceUpdateStrategy` which implements the desired logic.
+To change prices in many Channels at once, or to keep them in step by some other rule, write the entries of their base lists with the `PriceListService`, or subscribe to the `PriceListEntryEvent` to react to a change.
 
 ## Use cases
 

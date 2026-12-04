@@ -26,6 +26,7 @@ Back up your production data before you migrate. After you go live on v4, restor
 | [`migrateChannelsToStores`](/reference/typescript-api/migration/migrate-channels-to-stores) (runs **after** the helpers above) | [Stores, Markets and SalesChannels](#stores-markets-and-saleschannels) | None | None | Runs on startup |
 | [`migrateCatalogAssignmentsToStores`](/reference/typescript-api/migration/migrate-catalog-assignments-to-stores) (runs **after** `migrateChannelsToStores`) | [Product and Collection assignments](#product-and-collection-assignments) | None | [`removeLegacyCatalogAssignmentTables`](/reference/typescript-api/migration/remove-legacy-catalog-assignment-tables) | Runs on startup |
 | [`migrateStoreCatalog`](/reference/typescript-api/migration/migrate-store-catalog) (runs **after** `migrateCatalogAssignmentsToStores`) | [The Store catalog](#the-store-catalog) | None | [`removeLegacyCatalogAssignmentTables`](/reference/typescript-api/migration/remove-legacy-catalog-assignment-tables) | Runs on startup |
+| [`migrateProductVariantPricesToPriceLists`](/reference/typescript-api/migration/migrate-product-variant-prices-to-price-lists) (runs **after** `migrateChannelsToStores`) | [ProductVariant prices](#productvariant-prices) | None | [`removeLegacyProductVariantPriceTable`](/reference/typescript-api/migration/remove-legacy-product-variant-price-table) | Runs on startup |
 | [`prepareEntityIdForeignKeys`](/reference/typescript-api/migration/prepare-entity-id-foreign-keys) (runs **before** the generated statements) | [Id columns and foreign keys](/developer-guide/migrating-from-v3/entity-id-columns#migrating-the-data) | None | None | Not run. Set `synchronize: false` for the upgrade and use a migration |
 
 Each helper's guide explains what it does, how it checks its result, and any steps after go-live.
@@ -62,11 +63,13 @@ If you stop every v3 server and worker before you migrate, call both helpers fro
        migrateCatalogAssignmentsToStores,
        migrateChannelsToStores,
        migrateOutOfStockThresholdToChannels,
+       migrateProductVariantPricesToPriceLists,
        migrateRoleAssignmentData,
        migrateStoreCatalog,
        migrateTrackInventoryToChannels,
        prepareEntityIdForeignKeys,
        removeLegacyCatalogAssignmentTables,
+       removeLegacyProductVariantPriceTable,
        removeLegacyRoleData,
    } from '@vendure/core';
 
@@ -100,6 +103,12 @@ If you stop every v3 server and worker before you migrate, call both helpers fro
            await migrateStoreCatalog(queryRunner);
            // For a rolling deployment, leave this out and call it from a later migration
            await removeLegacyCatalogAssignmentTables(queryRunner);
+           // ProductVariant prices: copies each Channel's prices to PriceList entries. Call it
+           // after migrateChannelsToStores, which creates the Stores' base price lists
+           await migrateProductVariantPricesToPriceLists(queryRunner);
+           // Once every v3 server has stopped, drops the v3 prices table. For a rolling
+           // deployment, keep this commented out and call it from a later migration
+           // await removeLegacyProductVariantPriceTable(queryRunner);
        }
 
        public async down(queryRunner: QueryRunner): Promise<any> {
@@ -128,7 +137,7 @@ Several v4 changes need a data migration that `synchronize` cannot do, so Vendur
 - The [id columns and foreign keys](/developer-guide/migrating-from-v3/entity-id-columns#with-synchronize-true) migration. Vendure refuses to start while rows refer to deleted Zones or Channels. With UUID ids on PostgreSQL or MariaDB 10.7+, it also refuses until the id columns are converted. It checks both before synchronizing.
 - On PostgreSQL, the [date columns](/developer-guide/migrating-from-v3/date-time-columns#with-synchronize-true). Here Vendure refuses before synchronizing, because the schema change would delete the dates.
 
-Only the role assignment migration (`migrateRoleAssignmentData` and `removeLegacyRoleData`, in one transaction), `migrateChannelsToStores`, `migrateCatalogAssignmentsToStores` and `migrateStoreCatalog` also run on startup with `synchronize: true`. Without `synchronize`, Vendure refuses to start when no Channel has its Store, Market and SalesChannel yet, because `migrateChannelsToStores` has not run, when the Product and Collection assignments have not been copied to their Stores, because `migrateCatalogAssignmentsToStores` has not run, and when the Store catalog has not been migrated, because `migrateStoreCatalog` has not run. Once `migrateChannelsToStores` has run, Vendure writes the Store, Market and SalesChannel rows of any Channel which are missing or differ on startup, and logs a warning. See [Stores, Markets and SalesChannels](#stores-markets-and-saleschannels).
+Only the role assignment migration (`migrateRoleAssignmentData` and `removeLegacyRoleData`, in one transaction), `migrateChannelsToStores`, `migrateCatalogAssignmentsToStores`, `migrateStoreCatalog` and `migrateProductVariantPricesToPriceLists` also run on startup with `synchronize: true`. Without `synchronize`, Vendure refuses to start when no Channel has its Store, Market and SalesChannel yet, because `migrateChannelsToStores` has not run, when the Product and Collection assignments have not been copied to their Stores, because `migrateCatalogAssignmentsToStores` has not run, when the Store catalog has not been migrated, because `migrateStoreCatalog` has not run, and when the ProductVariant prices have not been copied to PriceLists, because `migrateProductVariantPricesToPriceLists` has not run. Once `migrateChannelsToStores` has run, Vendure writes the Store, Market and SalesChannel rows of any Channel which are missing or differ on startup, and logs a warning. See [Stores, Markets and SalesChannels](#stores-markets-and-saleschannels).
 
 #### If you already started v4 with `synchronize: true`
 
@@ -185,7 +194,11 @@ Once no v3 server or worker is running, add a second migration file to your migr
 
 ```ts
 import { MigrationInterface, QueryRunner } from 'typeorm';
-import { removeLegacyCatalogAssignmentTables, removeLegacyRoleData } from '@vendure/core';
+import {
+    removeLegacyCatalogAssignmentTables,
+    removeLegacyProductVariantPriceTable,
+    removeLegacyRoleData,
+} from '@vendure/core';
 
 export class RemoveLegacyTables1234567891 implements MigrationInterface {
     public async up(queryRunner: QueryRunner): Promise<any> {
@@ -193,6 +206,9 @@ export class RemoveLegacyTables1234567891 implements MigrationInterface {
         // Copies the Product and Collection assignments that v3 servers made meanwhile, then
         // drops the v3 Product, Collection and ProductVariant tables
         await removeLegacyCatalogAssignmentTables(queryRunner);
+        // Lists the v3 prices which the PriceLists don't hold, then drops the v3 table. It refuses
+        // while prices of a Channel without a Store or a PriceList are left
+        await removeLegacyProductVariantPriceTable(queryRunner);
     }
 
     public async down(queryRunner: QueryRunner): Promise<any> {
@@ -215,7 +231,9 @@ Grants added on v4 servers are kept.
 
 It refuses to drop the tables while rows of a Channel without a Store are left, and before `migrateStoreCatalog` has run.
 
-**Done when:** both migrations succeed, both helpers log their results, you have acted on any "Not applied" grants and assignments, and v4 starts without the warning.
+`removeLegacyProductVariantPriceTable` copies nothing. It lists each v3 price whose PriceList entry is missing, or has another price or other custom field values, as **not applied**, in its result and its log. Each was changed or deleted on a v4 server, or set on a v3 server after the upgrade. Set the ones still needed again. Then it drops `product_variant_price`. It refuses to drop the table while it holds rows with no variant or no Channel, prices of a Channel without a Store, or prices whose PriceList is missing: copy them with `migrateProductVariantPricesToPriceLists` and `onlyChannelIds`, or delete them.
+
+**Done when:** both migrations succeed, the helpers log their results, you have acted on any "Not applied" grants, assignments and prices, and v4 starts without the warning.
 
 ## Stores, Markets and SalesChannels
 
@@ -251,6 +269,29 @@ On startup, Vendure refuses to start while a v3 table has rows and its v4 table 
 The helper leaves the v3 tables in place for v3 servers, and Vendure logs a warning on startup while they exist. Once the last v3 server has stopped, call [`removeLegacyCatalogAssignmentTables`](/reference/typescript-api/migration/remove-legacy-catalog-assignment-tables) from a migration: see [Removing the legacy tables](#removing-the-legacy-tables). It copies the assignments to Channels that still have no Store, lists the other rows which only the v3 tables hold as "not applied" without copying them, and then drops the v3 tables, using the `entityPrefix` and, on PostgreSQL, the `schema` of your connection options. It refuses to drop them while any row of a Channel without a Store is left. Code that reads or writes the v3 tables by name, such as raw SQL in a plugin or a script, must use the new tables and their `storeId` column.
 
 **Done when:** `migrateChannelsToStores` (its `catalogAssignmentsCopied` result) and `migrateCatalogAssignmentsToStores` together have copied the rows of the v3 tables, both log their results, and Vendure v4 starts.
+
+## ProductVariant prices
+
+In v4, the prices of ProductVariants are the entries of [`PriceList`](/reference/typescript-api/entities/price-list)s. The v3 `product_variant_price` table, with one price per Channel and currency, is no longer read or written, and the `ProductVariantPrice` entity is removed. The Admin API keeps the `price` and `prices` fields of a variant, and the `ProductVariantPrice` GraphQL type, as a view of the active Store's base prices.
+
+[`migrateProductVariantPricesToPriceLists`](/reference/typescript-api/migration/migrate-product-variant-prices-to-price-lists) copies each v3 price to a `PriceListEntry` with `minQuantity` 1:
+
+- The prices of the default Channel go to the global default list of their currency, with the code `default-<currency>`, such as `default-usd`. This is the list that a plain `price` writes to in a global context. The helper creates it if it is missing: public, with priority 0, no Markets, and the default Channel's `pricesIncludeTax`.
+- The prices of any other Channel go to the base list of the Channel's Store in that currency. `migrateChannelsToStores` creates a base list for each currency of each Channel. The helper creates one for a currency that only the prices still use, such as one the Channel no longer has.
+
+What a buyer pays stays the same: in each Store, its own base price comes before the global default price.
+
+The helper copies the values of the custom fields that both tables have. Move the `ProductVariantPrice` custom fields of your config to `PriceListEntry` **before** you generate the migration, so that the generated statements add the columns to `price_list_entry`. Vendure refuses to start with custom fields on `ProductVariantPrice`, and names the new key. If a v3 Channel has more than one price for a variant in a currency, the most recently updated row wins.
+
+Call it after `migrateChannelsToStores`, which writes the Stores and their base lists. It copies only the prices whose entry is missing, so it can be run again. A second run also restores the entries that v4 servers deleted in between, so once v4 servers are live, pass `{ onlyChannelIds }` to copy only the prices of those Channels. Prices of a Channel without a Store are skipped, counted in the result (`skipped` and `skippedChannelIds`) and logged. Once `migrateChannelsToStores` has written their Stores, copy them with `migrateProductVariantPricesToPriceLists(queryRunner, { onlyChannelIds })`.
+
+On startup, Vendure refuses to start while a Channel's v3 prices in a currency have not been copied: their PriceList is missing, or holds none of them. With `synchronize: true`, Vendure copies the prices instead. Single prices missing from a list don't count, since v4 servers delete prices.
+
+Rows with no variant or no Channel can't be copied. The helper counts them in its result (`withoutVariantOrChannel`) and logs them. Delete them before you remove the v3 table.
+
+The helper leaves the v3 table in place for v3 servers, and Vendure logs a warning on startup while it exists. Prices changed on a v3 server after the upgrade don't reach v4 servers, so avoid changing prices on v3 servers during a rolling deployment. Once the last v3 server has stopped, call [`removeLegacyProductVariantPriceTable`](/reference/typescript-api/migration/remove-legacy-product-variant-price-table): see [Removing the legacy tables](#removing-the-legacy-tables). Code that reads or writes `product_variant_price` by name must use `price_list_entry` and `price_list` instead.
+
+**Done when:** `migrateProductVariantPricesToPriceLists` has logged the number of prices it copied, with none skipped, and Vendure v4 starts.
 
 ## ProductVariant Listings
 

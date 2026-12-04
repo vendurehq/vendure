@@ -34,12 +34,12 @@ describe('resolveCalculatedColumnJoin()', () => {
             expect(
                 resolveCalculatedColumnJoin(
                     'productvariant',
-                    'productVariantPrices',
-                    'productvariant__productVariantPrices.price',
+                    'stockLevels',
+                    'productvariant__stockLevels.stockOnHand',
                 ),
             ).toEqual({
-                propertyPath: 'productvariant.productVariantPrices',
-                alias: 'productvariant__productVariantPrices',
+                propertyPath: 'productvariant.stockLevels',
+                alias: 'productvariant__stockLevels',
                 joinType: 'left',
             });
         });
@@ -48,12 +48,12 @@ describe('resolveCalculatedColumnJoin()', () => {
             expect(
                 resolveCalculatedColumnJoin(
                     'productVariant',
-                    'productVariantPrices',
-                    'productvariant__productvariantprices.price',
+                    'stockLevels',
+                    'productvariant__stocklevels.stockOnHand',
                 ),
             ).toEqual({
-                propertyPath: 'productVariant.productVariantPrices',
-                alias: 'productvariant__productvariantprices',
+                propertyPath: 'productVariant.stockLevels',
+                alias: 'productvariant__stocklevels',
                 joinType: 'left',
             });
         });
