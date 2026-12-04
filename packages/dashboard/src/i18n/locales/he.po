@@ -7507,3 +7507,6 @@ msgstr "מפתח ה-API עודכן בהצלחה"
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "These languages will be available for all channels to use"
 msgstr "שפות אלה יהיו זמינות לכל הערוצים לשימוש"
+
+msgid "{range} of {total}"
+msgstr "{range} מתוך {total}"

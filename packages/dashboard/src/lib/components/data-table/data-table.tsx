@@ -708,6 +708,10 @@ export function DataTable<TData>({
                                       page: pagination.pageIndex + 1,
                                       pageSize: pagination.pageSize,
                                       totalItems,
+                                      formatRange: ({ start, end, total }) => {
+                                          const range = total ? `\u2066${start}–${end}\u2069` : '0';
+                                          return t`${range} of ${total}`;
+                                      },
                                       onPageChange: nextPage =>
                                           setPagination(old => ({ ...old, pageIndex: nextPage - 1 })),
                                       onPageSizeChange: nextSize =>
