@@ -1,9 +1,17 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { CurrencyCode, DeletionResult, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
-import { PriceList, TransactionalConnection } from '@vendure/core';
+import {
+    DefaultSchedulerPlugin,
+    EventBus,
+    mergeConfig,
+    PriceList,
+    PriceListValidityEvent,
+    priceListValidityTask,
+    TransactionalConnection,
+} from '@vendure/core';
 import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
@@ -18,6 +26,7 @@ import {
     createProductVariantsDocument,
     createRoleDocument,
     deleteChannelDocument,
+    runTaskDocument,
     updateChannelDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
@@ -155,7 +164,12 @@ const deletePriceListEntriesDocument = graphql(`
 `);
 
 describe('PriceList', () => {
-    const { server, adminClient } = createTestEnvironment(testConfig());
+    const { server, adminClient } = createTestEnvironment(
+        mergeConfig(testConfig(), {
+            schedulerOptions: { tasks: [priceListValidityTask], runTasksInWorkerOnly: false },
+            plugins: [DefaultSchedulerPlugin.init({ manualTriggerCheckInterval: 50 })],
+        }),
+    );
     let storeAId: string;
     let storeBId: string;
     let globalVariantId: string;
@@ -865,6 +879,62 @@ describe('PriceList', () => {
             });
             // Store A's was deleted above; Store B's remains.
             expect(priceLists.items.map(l => l.owner)).toEqual([{ kind: 'STORE', storeId: storeBId }]);
+        });
+    });
+
+    describe('validity', () => {
+        it('publishes an event when the validity of a list starts and ends', async () => {
+            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            const events: PriceListValidityEvent[] = [];
+            const subscription = server.app
+                .get(EventBus)
+                .ofType(PriceListValidityEvent)
+                .subscribe(event => events.push(event));
+            // Whole seconds, because MySQL and MariaDB store the dates without milliseconds and
+            // would round them past the time at which the task runs
+            const validFrom = new Date(Math.ceil(Date.now() / 1000) * 1000 + 2000);
+            const validUntil = new Date(validFrom.getTime() + 2000);
+
+            async function createTimedList(code: string, enabled: boolean) {
+                const { createPriceList } = await adminClient.query(createPriceListDocument, {
+                    input: {
+                        name: code,
+                        code,
+                        currencyCode: CurrencyCode.USD,
+                        pricesIncludeTax: false,
+                        enabled,
+                        validFrom,
+                        validUntil,
+                    },
+                });
+                return createPriceList.id.replace('T_', '');
+            }
+
+            const listId = await createTimedList('timed', true);
+            const disabledId = await createTimedList('timed-disabled', false);
+            const reported = (change: 'started' | 'ended') =>
+                events.flatMap(event => event[change]).filter(l => [listId, disabledId].includes(`${l.id}`));
+
+            async function runTaskAfter(time: Date, change: 'started' | 'ended') {
+                await new Promise(resolve => setTimeout(resolve, time.getTime() - Date.now() + 300));
+                await adminClient.query(runTaskDocument, { id: 'price-list-validity' });
+                await vi.waitFor(() => expect(reported(change)).not.toEqual([]), { timeout: 5000 });
+            }
+
+            await runTaskAfter(validFrom, 'started');
+            expect(reported('ended')).toEqual([]);
+            await runTaskAfter(validUntil, 'ended');
+            subscription.unsubscribe();
+
+            // Each boundary once, and nothing for the disabled list
+            expect(reported('started').map(l => `${l.id}`)).toEqual([listId]);
+            expect(reported('ended').map(l => `${l.id}`)).toEqual([listId]);
+            expect(reported('started')[0]).toMatchObject({
+                currencyCode: 'USD',
+                ownerStoreId: null,
+                ownerSellerId: null,
+                markets: [],
+            });
         });
     });
 });
