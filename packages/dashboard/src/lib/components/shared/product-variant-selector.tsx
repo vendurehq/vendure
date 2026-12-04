@@ -105,8 +105,8 @@ export function ProductVariantSelector({ onProductVariantSelect }: Readonly<Prod
                                                 variant.featuredAsset ??
                                                 variant.product.featuredAsset ??
                                                 null,
-                                            price: variant.price,
-                                            priceWithTax: variant.priceWithTax,
+                                            price: variant.price ?? undefined,
+                                            priceWithTax: variant.priceWithTax ?? undefined,
                                         });
                                         setOpen(false);
                                     }}

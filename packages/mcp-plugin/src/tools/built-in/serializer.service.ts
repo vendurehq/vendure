@@ -119,8 +119,9 @@ export class McpToolSerializerService {
     }
 
     private priceRange(variants: ProductVariant[]) {
-        if (variants.length === 0) return null;
-        const prices = variants.map(variant => variant.priceWithTax);
+        // A variant with no price has no part in the range
+        const prices = variants.map(variant => variant.priceWithTax).filter(price => price != null);
+        if (prices.length === 0) return null;
         const min = Math.min(...prices);
         const max = Math.max(...prices);
         return {

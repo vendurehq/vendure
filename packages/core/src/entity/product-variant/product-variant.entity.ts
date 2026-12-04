@@ -104,9 +104,10 @@ export class ProductVariant extends VendureEntity implements Translatable, HasCu
     sku: string;
 
     /**
-     * Calculated at run-time
+     * Calculated at run-time. It is `null` when the variant has no price in the Channel and currency
+     * of the context, see {@link ProductPriceApplicator}.
      */
-    listPrice: number;
+    listPrice: number | null;
 
     /**
      * Calculated at run-time
@@ -122,9 +123,9 @@ export class ProductVariant extends VendureEntity implements Translatable, HasCu
         query: joinPricesForListQuery,
         expression: `${PRICES_LIST_QUERY_ALIAS}.price`,
     })
-    get price(): number {
+    get price(): number | null {
         if (this.listPrice == null) {
-            return 0;
+            return null;
         }
         return roundMoney(
             this.listPriceIncludesTax ? this.taxRateApplied.netPriceOf(this.listPrice) : this.listPrice,
@@ -139,9 +140,9 @@ export class ProductVariant extends VendureEntity implements Translatable, HasCu
         // and is unknown to the database.
         expression: `${PRICES_LIST_QUERY_ALIAS}.price`,
     })
-    get priceWithTax(): number {
+    get priceWithTax(): number | null {
         if (this.listPrice == null) {
-            return 0;
+            return null;
         }
         return roundMoney(
             this.listPriceIncludesTax ? this.listPrice : this.taxRateApplied.grossPriceOf(this.listPrice),

@@ -2,23 +2,14 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { In, SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
-import { idsAreEqual } from '../../../common/utils';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { ProductVariantPrice } from '../../../entity/product-variant/product-variant-price.entity';
 
 // A ProductVariant is on sale in a Channel only with a ProductVariantPrice row there: an ALL Store
-// lists a global variant without a Listing, also before it has priced it. The Shop API checks, the
-// order item checks and the search index all apply this rule through these functions.
+// lists a global variant without a Listing, also before it has priced it. The Shop API checks and the
+// order item checks apply this rule through these functions. The search index is stricter: it
+// disables a row which has no price in its currency.
 // TODO(v4-channels P2-4): the price row of the Channel; the variant needs a price-list entry for its Market instead.
-
-/**
- * Whether the variant, loaded with its `productVariantPrices`, has a price in the Channel.
- *
- * @internal
- */
-export function isPricedInChannel(prices: Array<Pick<ProductVariantPrice, 'channelId'>>, channelId: ID) {
-    return prices.some(price => idsAreEqual(price.channelId, channelId));
-}
 
 /**
  * Adds the parameters of an SQL condition to the query, and returns the condition: that the

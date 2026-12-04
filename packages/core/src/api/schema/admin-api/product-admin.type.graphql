@@ -49,3 +49,18 @@ type ProductVariant implements Node {
     stockMovements(options: StockMovementListOptions): StockMovementList!
     channels: [Channel!]!
 }
+
+"""
+Why a ProductVariant cannot be bought. The Shop API has fewer reasons: a shopper sees only that a
+variant is unavailable, has its price on request, or is out of stock. Since 4.0.0
+"""
+enum NotPurchasableReason {
+    "The ProductVariant or its Product is not enabled in the active Channel, or the ProductVariant has no price in the active Channel"
+    NOT_LISTED
+    "The ProductVariant has a price in the active Channel, but not in the active currency"
+    PRICE_MISSING
+    "The ProductVariantBuyerPriceStrategy gives no price for the buyer (price on request)"
+    NO_BUYER_PRICE
+    "The ProductVariant tracks its inventory and has no saleable stock"
+    OUT_OF_STOCK
+}

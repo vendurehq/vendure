@@ -241,7 +241,9 @@ export const productDuplicator = new EntityDuplicator({
                     variant.productVariantPrices[0]?.price;
                 return {
                     productId: duplicatedProduct.id,
-                    price: price ?? variant.price,
+                    // A variant with no price row is copied without one; the input default of
+                    // createProductVariants then applies
+                    price,
                     sku: skus[i],
                     stockOnHand: 1,
                     featuredAssetId: variant.featuredAsset?.id,

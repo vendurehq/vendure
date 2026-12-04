@@ -36,6 +36,12 @@ import { ProductVariant } from '../../entity/product-variant/product-variant.ent
  * in `listPrice`. Use it for a price that depends on the buyer, the quantity or pricing data, for
  * example a price per Customer group, quantity tiers, or a base price from an external system.
  *
+ * `listPrice` is `null` when the variant has a price in the Channel, but not in the currency of the
+ * context. The calculation strategy is not called for it. A strategy that returns a price for such a
+ * variant makes it purchasable, for example by converting the price from another currency. Otherwise
+ * its reason is `PRICE_MISSING`. A variant with no price at all in the Channel is not available
+ * there, and the strategy does not run for it.
+ *
  * ### The buyer
  *
  * The `buyer` argument tells the strategy who the price is for. In the cart it gives the Customer of
@@ -80,10 +86,11 @@ import { ProductVariant } from '../../entity/product-variant/product-variant.ent
  * ### No price and metadata
  *
  * The strategy returns `undefined` when there is no price for this buyer, for example for "price on
- * request" or "log in to see prices". The `buyerPrice` query then gives `null`. In the cart,
- * `ProductVariantService.calculateBuyerPriceForOrder()` throws a {@link NoBuyerPriceError}. Then:
+ * request" or "log in to see prices". The `buyerPrice` query then gives `null`, and the variant's
+ * `purchasable` field gives the reason `NO_BUYER_PRICE` (`PRICE_ON_REQUEST` in the Shop API). In the cart,
+ * `ProductVariantService.calculateBuyerPriceForOrder()` throws an {@link UnpurchasableVariantError}. Then:
  *
- * * A new OrderLine is not added.
+ * * A new OrderLine is not added: the mutation returns a `VariantNotPurchasableError`.
  * * An OrderLine that is already in the Order keeps its current price, for example when the Customer
  *   of the Order changes, an address is set, the quantity changes, or an administrator modifies a
  *   placed Order.
@@ -113,7 +120,8 @@ export interface ProductVariantBuyerPriceStrategy extends InjectableStrategy {
      * @description
      * Returns the price of a single unit, or `undefined` if there is no price for this buyer. The
      * `productVariant` has the Channel price and the tax rate applied: `listPrice`,
-     * `listPriceIncludesTax`, `taxRateApplied` and `currencyCode` are set.
+     * `listPriceIncludesTax`, `taxRateApplied` and `currencyCode` are set. `listPrice` is `null` when
+     * the variant has no Channel price.
      */
     calculateUnitPrice(
         ctx: RequestContext,
