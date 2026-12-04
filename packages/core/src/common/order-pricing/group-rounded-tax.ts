@@ -6,13 +6,23 @@ import { InternalServerError } from '../error/errors';
 import { roundMoney } from '../round-money';
 import { grossPriceOf, netPriceOf, sumTaxAmounts } from '../tax-utils';
 
+import { priceReadState } from './frozen-price-reads';
 import { ChargeTaxLines, PricedCharge, SnapshotTaxLine, TaxRateLine } from './order-price-snapshot-types';
+import { cachedPriceValues, memoizedRateTaxLines } from './part-price-cache';
 import {
     orderLinePriceValues,
     rateBasedOrderTotals,
     shippingLinePriceValues,
     surchargePriceValues,
 } from './price-arithmetic';
+
+/** The price values of a part, kept while its pricing inputs are unchanged. */
+const lineValues = (line: OrderLine, epoch: number | undefined) =>
+    cachedPriceValues(line, orderLinePriceValues, epoch);
+const shippingValues = (shippingLine: ShippingLine, epoch: number | undefined) =>
+    cachedPriceValues(shippingLine, shippingLinePriceValues, epoch);
+const surchargeValues = (surcharge: Surcharge, epoch: number | undefined) =>
+    cachedPriceValues(surcharge, surchargePriceValues, epoch);
 
 /** The group-rounded tax of each part, and of each charge with its own tax lines. */
 export interface GroupRoundedTax {
@@ -32,6 +42,7 @@ export type PricedPart = OrderLine | ShippingLine | Surcharge;
  * out, as for the totals that promotions test.
  */
 export function groupRoundedTax(order: Order, withCharges = true): GroupRoundedTax {
+    const { epoch } = priceReadState(order);
     type Part = { key: object; taxLines: readonly TaxRateLine[]; net: number };
     type Entry = { key: object; taxLine: TaxRateLine; exact: number };
     const amounts = new Map<object, SnapshotTaxLine[]>();
@@ -69,7 +80,7 @@ export function groupRoundedTax(order: Order, withCharges = true): GroupRoundedT
         lineParts.push({
             key: line,
             taxLines: line.taxLines ?? [],
-            net: orderLinePriceValues(line).proratedLinePrice + summate(taxedLikeLine, 'amount'),
+            net: lineValues(line, epoch).proratedLinePrice + summate(taxedLikeLine, 'amount'),
         });
         for (const charge of lineCharges.filter(c => c.taxLines?.length)) {
             const key = {};
@@ -82,14 +93,14 @@ export function groupRoundedTax(order: Order, withCharges = true): GroupRoundedT
         ...(order.surcharges ?? []).map(part => ({
             key: part,
             taxLines: part.taxLines ?? [],
-            net: surchargePriceValues(part).price,
+            net: surchargeValues(part, epoch).price,
         })),
     ]);
     run(
         (order.shippingLines ?? []).map(part => ({
             key: part,
             taxLines: part.taxLines ?? [],
-            net: shippingLinePriceValues(part).discountedPrice,
+            net: shippingValues(part, epoch).discountedPrice,
         })),
     );
     const chargeTax = new Map<OrderLine, ChargeTaxLines[]>();
@@ -125,6 +136,7 @@ export function pricingRunTotals(order: Order, taxRounding: OrderTaxRounding = '
  * charges are left out, so a promotion tests and discounts the goods only.
  */
 export function groupRoundedOrderTotals(order: Order) {
+    const { epoch } = priceReadState(order);
     const tax = groupRoundedTax(order, false).parts;
     const totals = (parts: Array<{ part: PricedPart; net: number; gross: number }>) =>
         parts.reduce(
@@ -138,13 +150,13 @@ export function groupRoundedOrderTotals(order: Order) {
         );
     const sub = totals(
         (order.lines ?? []).map(part => {
-            const v = orderLinePriceValues(part);
+            const v = lineValues(part, epoch);
             return { part, net: v.proratedLinePrice, gross: v.proratedLinePriceWithTax };
         }),
     );
     const shipping = totals(
         (order.shippingLines ?? []).map(part => {
-            const v = shippingLinePriceValues(part);
+            const v = shippingValues(part, epoch);
             return { part, net: v.discountedPrice, gross: v.discountedPriceWithTax };
         }),
     );
@@ -167,31 +179,52 @@ export function rateTaxAmounts(
     order: Order,
     taxRounding: OrderTaxRounding = 'line',
 ): Map<PricedPart, SnapshotTaxLine[]> {
+    const { epoch } = priceReadState(order);
     const rounded = taxRounding === 'rate-group' ? groupRoundedTax(order).parts : undefined;
     const result = new Map<PricedPart, SnapshotTaxLine[]>();
+    // Each part's tax from its rates depends on that part alone, so it is kept while the part's
+    // inputs are unchanged. Rounding per rate group couples the parts, so it is computed each time.
     const set = (part: PricedPart, fromRates: () => SnapshotTaxLine[]) =>
-        result.set(part, withAmounts(part.taxLines ?? [], rounded?.get(part) ?? fromRates()));
+        result.set(
+            part,
+            rounded
+                ? withAmounts(part.taxLines ?? [], rounded.get(part) ?? fromRates())
+                : memoizedRateTaxLines(part, () => withAmounts(part.taxLines ?? [], fromRates())),
+        );
     for (const line of order.lines ?? []) {
-        set(line, () => {
-            const v = orderLinePriceValues(line);
-            const taxedLikeLine = priceChargesFromRates(line).filter(c => !c.taxLines?.length);
-            const chargeTax = summate(taxedLikeLine, 'amountWithTax') - summate(taxedLikeLine, 'amount');
-            return splitTax(line.taxLines, v.proratedLinePriceWithTax - v.proratedLinePrice + chargeTax);
-        });
+        set(line, () => lineTaxFromRates(line, epoch));
     }
     for (const shippingLine of order.shippingLines ?? []) {
         set(shippingLine, () => {
-            const v = shippingLinePriceValues(shippingLine);
+            const v = shippingValues(shippingLine, epoch);
             return splitTax(shippingLine.taxLines, v.discountedPriceWithTax - v.discountedPrice);
         });
     }
     for (const surcharge of order.surcharges ?? []) {
         set(surcharge, () => {
-            const v = surchargePriceValues(surcharge);
+            const v = surchargeValues(surcharge, epoch);
             return splitTax(surcharge.taxLines, v.priceWithTax - v.price);
         });
     }
     return result;
+}
+
+/**
+ * @description
+ * The tax lines of one OrderLine of the Order at its current value, with its tax rounded on its
+ * own, as {@link rateTaxAmounts} gives them for `'line'` rounding.
+ */
+export function lineRateTaxLines(order: Order, line: OrderLine): SnapshotTaxLine[] {
+    const { epoch } = priceReadState(order);
+    return memoizedRateTaxLines(line, () => withAmounts(line.taxLines ?? [], lineTaxFromRates(line, epoch)));
+}
+
+/** The tax of the line's prorated value, with the charges taxed like it, split over its rates. */
+function lineTaxFromRates(line: OrderLine, epoch: number | undefined): SnapshotTaxLine[] {
+    const v = lineValues(line, epoch);
+    const taxedLikeLine = priceChargesFromRates(line).filter(c => !c.taxLines?.length);
+    const chargeTax = summate(taxedLikeLine, 'amountWithTax') - summate(taxedLikeLine, 'amount');
+    return splitTax(line.taxLines, v.proratedLinePriceWithTax - v.proratedLinePrice + chargeTax);
 }
 
 /**
@@ -202,6 +235,13 @@ function withAmounts(
     taxLines: readonly TaxRateLine[],
     amounts: readonly SnapshotTaxLine[],
 ): SnapshotTaxLine[] {
+    if (sameRates(taxLines, amounts)) {
+        // Each tax line has the amount at its own position, as the matching below gives it.
+        return taxLines.map(({ description, taxRate, code }, i) => {
+            const amount = amounts[i].amount;
+            return code != null ? { description, taxRate, code, amount } : { description, taxRate, amount };
+        });
+    }
     const byKey = new Map<string, number[]>();
     for (const a of amounts) {
         const key = `${a.description}:${a.taxRate}`;
@@ -217,6 +257,23 @@ function withAmounts(
         }
         return { description, taxRate, ...(code != null ? { code } : {}), amount };
     });
+}
+
+/** Whether `amounts` has the description and rate of each tax line, in the same order. */
+function sameRates(taxLines: readonly TaxRateLine[], amounts: readonly SnapshotTaxLine[]): boolean {
+    if (taxLines.length !== amounts.length) {
+        return false;
+    }
+    for (let i = 0; i < taxLines.length; i++) {
+        if (
+            taxLines[i].description !== amounts[i].description ||
+            taxLines[i].taxRate !== amounts[i].taxRate ||
+            amounts[i].amount == null
+        ) {
+            return false;
+        }
+    }
+    return true;
 }
 
 /**

@@ -19,6 +19,7 @@ import { recordLoadedLinePrice } from './loaded-line-price';
 import {
     lineQuoteOf,
     orderLineDiscounts,
+    orderLinePrice,
     orderLinePriceValues,
     orderLineTaxableTotal,
     orderLineUnitPriceChangeSinceAdded,
@@ -116,6 +117,46 @@ function lineFixtures(): LineFixture[] {
 }
 
 describe('price-arithmetic', () => {
+    it('gives each price value as orderLinePrice computes it on its own', () => {
+        let seed = 7;
+        const next = (max: number) => {
+            seed = (seed * 16807) % 2147483647;
+            return seed % max;
+        };
+        const P = AdjustmentType.PROMOTION;
+        const D = AdjustmentType.DISTRIBUTED_ORDER_PROMOTION;
+        for (let i = 0; i < 2000; i++) {
+            const quantity = next(5);
+            const quoted = next(3) === 0;
+            const line = {
+                listPrice: 1 + next(20000),
+                listPriceIncludesTax: next(2) === 0,
+                quantity,
+                adjustments: Array.from({ length: next(4) }, () => adj(next(2) ? P : D, -next(3000))),
+                taxLines: next(4)
+                    ? [{ description: 'VAT', taxRate: [0, 5, 7, 19, 20][next(5)], amount: 0 }]
+                    : [],
+                quotedLinePrice: quoted ? 1 + next(50000) : null,
+                quotedQuantity: quoted ? quantity : null,
+            };
+            const q = line.quantity;
+            expect(orderLinePriceValues(line)).toEqual({
+                unitPrice: orderLinePrice(line, false, 1),
+                unitPriceWithTax: orderLinePrice(line, true, 1),
+                discountedUnitPrice: orderLinePrice(line, false, 1, P),
+                discountedUnitPriceWithTax: orderLinePrice(line, true, 1, P),
+                proratedUnitPrice: orderLinePrice(line, false, 1, 'all'),
+                proratedUnitPriceWithTax: orderLinePrice(line, true, 1, 'all'),
+                linePrice: orderLinePrice(line, false, q),
+                linePriceWithTax: orderLinePrice(line, true, q),
+                discountedLinePrice: orderLinePrice(line, false, q, P),
+                discountedLinePriceWithTax: orderLinePrice(line, true, q, P),
+                proratedLinePrice: orderLinePrice(line, false, q, 'all'),
+                proratedLinePriceWithTax: orderLinePrice(line, true, q, 'all'),
+            });
+        }
+    });
+
     beforeAll(async () => {
         await ensureConfigLoaded();
     });
