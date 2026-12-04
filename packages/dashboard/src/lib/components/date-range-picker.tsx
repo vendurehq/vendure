@@ -115,7 +115,7 @@ export function DateRangePicker({ className, dateRange, onDateRangeChange }: Dat
 
     return (
         <UiDateRangePicker
-            className={cn('w-[280px]', className)}
+            className={cn('w-[280px] rtl:[&_button[data-slot=popover-trigger]>span]:[direction:ltr]', className)}
             value={value}
             onValueChange={handleValueChange}
             presets={presets}
