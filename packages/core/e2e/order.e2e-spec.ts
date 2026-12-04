@@ -2636,7 +2636,7 @@ describe('Orders resolver', () => {
                 });
                 expect.fail('Should have thrown');
             } catch (e: any) {
-                expect(e.message).toContain('The currency "GBP" is not available in the current Channel');
+                expect(e.message).toContain('The currency "GBP" is not available in the current Store');
             }
         });
 

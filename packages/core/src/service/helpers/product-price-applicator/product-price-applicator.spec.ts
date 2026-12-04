@@ -4,11 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
 import { DefaultTaxZoneStrategy } from '../../../config/tax/default-tax-zone-strategy';
 import { Channel } from '../../../entity/channel/channel.entity';
-import { Market } from '../../../entity/market/market.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
-import { storeMirrorFromChannel } from '../../../entity/store/store-mirror-columns';
 import { MutableRequestContext } from '../../../plugin/default-search-plugin/indexer/mutable-request-context';
 import {
+    mirrorScopeOf,
     MockTaxRateService,
     taxCategoryStandard,
     zoneDefault,
@@ -44,20 +43,6 @@ function createResolver(stored: Array<{ variantId: string; storeId: string; pric
         },
     };
     return { resolver, queries };
-}
-
-/** The Store, Market and SalesChannel of a Channel, as the mirror holds them. */
-function scopeOf(channel: Channel) {
-    return {
-        ...storeMirrorFromChannel(channel),
-        market: new Market({
-            id: channel.id,
-            storeId: channel.id,
-            code: channel.code,
-            currencyCode: channel.defaultCurrencyCode,
-            pricesIncludeTax: channel.pricesIncludeTax,
-        }),
-    };
 }
 
 describe('ProductPriceApplicator', () => {
@@ -117,6 +102,7 @@ describe('ProductPriceApplicator', () => {
         const ctx = new MutableRequestContext({
             apiType: 'admin',
             channel: channelA,
+            ...mirrorScopeOf(channelA),
             authorizedAsOwnerOnly: false,
             isAuthorized: true,
             session: {} as any,
@@ -129,13 +115,13 @@ describe('ProductPriceApplicator', () => {
             });
 
         // Apply price with channel A (zoneDefault = 20% standard tax)
-        ctx.setChannel(channelA);
+        ctx.setChannel(channelA, mirrorScopeOf(channelA));
         const variantA = createVariant();
         await applicator.applyChannelPriceAndTax(variantA, ctx);
         expect(variantA.taxRateApplied.value).toBe(20);
 
         // Switch to channel B (zoneOther = 15% standard tax)
-        ctx.setChannel(channelB);
+        ctx.setChannel(channelB, mirrorScopeOf(channelB));
         const variantB = createVariant();
         await applicator.applyChannelPriceAndTax(variantB, ctx);
 
@@ -143,7 +129,7 @@ describe('ProductPriceApplicator', () => {
         expect(variantB.taxRateApplied.value).toBe(15);
 
         // Switch back to channel A to verify its cache entry is intact
-        ctx.setChannel(channelA);
+        ctx.setChannel(channelA, mirrorScopeOf(channelA));
         const variantA2 = createVariant();
         await applicator.applyChannelPriceAndTax(variantA2, ctx);
         expect(variantA2.taxRateApplied.value).toBe(20);
@@ -173,7 +159,7 @@ describe('ProductPriceApplicator', () => {
             new MutableRequestContext({
                 apiType: 'admin',
                 channel: channelA,
-                ...scopeOf(channelA),
+                ...mirrorScopeOf(channelA),
                 authorizedAsOwnerOnly: false,
                 isAuthorized: true,
                 session: {} as any,
@@ -255,10 +241,10 @@ describe('ProductPriceApplicator', () => {
 
             await applicator.applyChannelPriceAndTax(variant, ctx);
             expect(variant.listPrice).toBe(1000);
-            ctx.setChannel(channelB, scopeOf(channelB));
+            ctx.setChannel(channelB, mirrorScopeOf(channelB));
             await applicator.applyChannelPriceAndTax(variant, ctx);
             expect(variant.listPrice).toBe(2000);
-            ctx.setChannel(channelA, scopeOf(channelA));
+            ctx.setChannel(channelA, mirrorScopeOf(channelA));
             await applicator.applyChannelPriceAndTax(variant, ctx);
             expect(variant.listPrice).toBe(1000);
 

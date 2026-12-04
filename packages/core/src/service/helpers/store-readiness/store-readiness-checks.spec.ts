@@ -68,7 +68,7 @@ function channel(overrides: Record<string, unknown> = {}) {
 
 function input(overrides: Partial<ChannelReadinessInput> = {}): ChannelReadinessInput {
     const zones = [zone('z1', [country('DE')])];
-    return {
+    const result: ChannelReadinessInput = {
         ctx,
         callerChannelId: 1,
         newContext: () => Promise.resolve(freshCtx),
@@ -77,6 +77,8 @@ function input(overrides: Partial<ChannelReadinessInput> = {}): ChannelReadiness
         shippingZones: zones,
         ...overrides,
     };
+    // The context of the check is in the Channel's default Market, which has the Channel's tax settings
+    return overrides.ctx ? result : { ...result, ctx: { ...ctx, requireMarket: () => result.channel } };
 }
 
 /** A TypeORM query builder stand-in: every chained call returns it, and the terminal calls resolve. */
@@ -440,7 +442,7 @@ describe('checkTaxInclusiveRates', () => {
         expect(findings[0].message).toContain('it has no tax country');
         // The lookup the price calculation makes
         expect(service.findIncludedTaxRate).toHaveBeenCalledWith(
-            ctx,
+            expect.anything(),
             expect.objectContaining({ id: 1 }),
             'tc2',
         );

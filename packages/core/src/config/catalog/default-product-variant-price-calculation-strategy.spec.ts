@@ -1,6 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { roundMoney } from '../../common/round-money';
+import { Market } from '../../entity/market/market.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { TaxRate } from '../../entity/tax-rate/tax-rate.entity';
 import {
@@ -274,7 +275,7 @@ describe('DefaultProductVariantPriceCalculationStrategy', () => {
     describe('with prices which include tax and a tax country', () => {
         function ctxWithTaxCountry(taxCountryCode: string) {
             const ctx = createRequestContext({ pricesIncludeTax: true });
-            ctx.channel.taxCountryCode = taxCountryCode;
+            (ctx.market as Market).taxCountryCode = taxCountryCode;
             return ctx;
         }
         const args = (ctx: ReturnType<typeof createRequestContext>, taxRate: TaxRate) => ({

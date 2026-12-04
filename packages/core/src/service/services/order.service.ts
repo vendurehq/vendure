@@ -671,7 +671,7 @@ export class OrderService implements OnApplicationBootstrap {
             billingAddress: {},
             subTotal: 0,
             subTotalWithTax: 0,
-            currencyCode: ctx.currencyCode,
+            currencyCode: ctx.requireCurrencyCode(),
         });
     }
 
@@ -758,17 +758,12 @@ export class OrderService implements OnApplicationBootstrap {
             return order;
         }
 
-        // TODO(v4-channels P3-2): re-reads the Channel by its token for its currencies; check the currency against the order's Market instead.
-        const channel = await this.channelService.getChannelFromToken(ctx.channel.token);
-        if (!channel.availableCurrencyCodes.includes(currencyCode)) {
-            throw new UserInputError('error.currency-not-available', { currencyCode });
-        }
-
         const previousCurrencyCode = order.currencyCode;
 
-        // TODO(v4-channels P3-2): sets the private _currencyCode on a copy by hand; price the order in its own Market and currency instead.
-        const newCurrencyCtx = ctx.copy();
-        (newCurrencyCtx as any)._currencyCode = currencyCode;
+        // A Market has one currency, so the order is priced in a Market of the Store with the new
+        // one. Throws if the Store has none.
+        // TODO(v4-channels P3-2): the order records no Market yet; setOrderMarket replaces this with the order's own Market.
+        const newCurrencyCtx = await this.requestContextService.forCurrency(ctx, currencyCode);
 
         // A line with no price in the new currency cannot keep its price in the old one, so the
         // change fails before anything is written

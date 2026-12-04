@@ -12,7 +12,7 @@ import {
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { ID, PaginatedList, Type } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
-import { EntityManager, FindOptionsWhere, Repository } from 'typeorm';
+import { EntityManager, FindOptionsWhere, In, Not, Repository } from 'typeorm';
 
 import { RelationPaths } from '../../api';
 import { RequestContext, RequestContextScope } from '../../api/common/request-context';
@@ -47,8 +47,8 @@ import { Zone } from '../../entity/zone/zone.entity';
 import { EventBus } from '../../event-bus';
 import { ChangeChannelEvent } from '../../event-bus/events/change-channel-event';
 import { ChannelEvent } from '../../event-bus/events/channel-event';
-import { ChannelTaxCountryEvent } from '../../event-bus/events/channel-tax-country-event';
 import { MarketEvent } from '../../event-bus/events/market-event';
+import { MarketTaxSettings, MarketTaxSettingsEvent } from '../../event-bus/events/market-tax-settings-event';
 import { StoreAssignmentEvent } from '../../event-bus/events/store-assignment-event';
 import {
     StoreStockSetting,
@@ -58,7 +58,11 @@ import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { IdentityScopeService } from '../helpers/identity-scope/identity-scope.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
-import { relabelBasePriceLists } from '../helpers/store-mirror/base-price-lists';
+import {
+    relabelBasePriceLists,
+    removeMarketsFromPriceLists,
+    writeBaseLists,
+} from '../helpers/store-mirror/base-price-lists';
 import {
     deleteStoreMirror,
     findStoreMirrorDrift,
@@ -67,6 +71,7 @@ import {
     writeStoreMirror,
 } from '../helpers/store-mirror/store-mirror';
 import { isChannelAwareMetadata } from '../helpers/utils/is-channel-aware-metadata';
+import { changedMarketTaxSettings, marketTaxSettingsOf } from '../helpers/utils/market-tax-settings';
 import { getStoreIdOfChannel, isVisibleInStore } from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
 import { getStoreScope } from '../helpers/utils/store-scope';
@@ -596,6 +601,122 @@ export class ChannelService {
         this.clearCache(ctx);
     }
 
+    /**
+     * @description
+     * Brings the Store's Channel and base PriceLists in line with its Markets, after a Market was
+     * created, changed or deleted: the Channel's `availableCurrencyCodes` become the currencies of
+     * the Store's Markets, and the Store has a base list for each, with the Markets'
+     * `pricesIncludeTax`.
+     *
+     * @internal
+     */
+    async syncStoreWithMarkets(ctx: RequestContext, storeId: ID): Promise<void> {
+        const manager = this.connection.getRepository(ctx, Channel).manager;
+        const channel = await manager.getRepository(Channel).findOne({
+            where: { id: storeId },
+            select: { id: true, defaultCurrencyCode: true, availableCurrencyCodes: true },
+        });
+        if (channel) {
+            const markets = await manager
+                .getRepository(Market)
+                .find({ where: { storeId }, select: { id: true, currencyCode: true }, order: { id: 'ASC' } });
+            const currencies = unique([channel.defaultCurrencyCode, ...markets.map(m => m.currencyCode)]);
+            if (currencies.join() !== (channel.availableCurrencyCodes ?? []).join()) {
+                await manager
+                    .getRepository(Channel)
+                    .update(channel.id, { availableCurrencyCodes: currencies });
+            }
+        }
+        await writeBaseLists(manager, [storeId]);
+        this.clearCache(ctx);
+    }
+
+    /**
+     * The Markets of the Store in currencies which the Channel no longer has are deleted, as the
+     * Store's currencies are its Markets'. A Market which a SalesChannel defaults to, or in whose
+     * currency the Channel has Orders, is refused.
+     */
+    private async deleteMarketsOfRemovedCurrencies(
+        ctx: RequestContext,
+        channel: Channel,
+        removed: CurrencyCode[],
+    ): Promise<Market[]> {
+        if (!removed.length) {
+            return [];
+        }
+        const store = await this.connection
+            .getRepository(ctx, Store)
+            .findOne({ where: { id: channel.id }, select: { id: true, defaultMarketId: true } });
+        const markets = (
+            await this.connection
+                .getRepository(ctx, Market)
+                .find({ where: { storeId: channel.id, currencyCode: In(removed) } })
+        ).filter(m => !idsAreEqual(m.id, store?.defaultMarketId));
+        if (!markets.length) {
+            return [];
+        }
+        const withOrders = await this.marketsTakingCurrencyWithOrders(ctx, channel.id, markets);
+        const usedBySalesChannel = await this.connection.getRepository(ctx, SalesChannel).find({
+            where: { defaultMarketId: In(markets.map(m => m.id)) },
+            select: { id: true, defaultMarketId: true },
+        });
+        for (const market of markets) {
+            if (
+                withOrders.includes(market) ||
+                usedBySalesChannel.some(sc => idsAreEqual(sc.defaultMarketId, market.id))
+            ) {
+                throw new UserInputError('error.market-currency-in-use', {
+                    currencyCode: market.currencyCode,
+                    code: market.code,
+                });
+            }
+        }
+        const manager = this.connection.getRepository(ctx, Market).manager;
+        await removeMarketsFromPriceLists(manager, { deleted: markets.map(m => m.id) });
+        await manager.getRepository(Market).delete({ id: In(markets.map(m => m.id)) });
+        return markets;
+    }
+
+    /**
+     * @description
+     * Of the given Markets of the Store, those which would take a currency away from the Store
+     * when they are deleted or change currency, while the Store's Channel has Orders in it: no
+     * other Market of the Store has the currency.
+     *
+     * @internal
+     */
+    async marketsTakingCurrencyWithOrders(
+        ctx: RequestContext,
+        storeId: ID,
+        markets: Market[],
+    ): Promise<Market[]> {
+        if (!markets.length) {
+            return [];
+        }
+        // TODO(v4-channels P3-2): check the Orders of each Market once Orders record their Market.
+        const keptCurrencies = (
+            await this.connection.getRepository(ctx, Market).find({
+                where: { storeId, id: Not(In(markets.map(m => m.id))) },
+                select: { id: true, currencyCode: true },
+            })
+        ).map(m => m.currencyCode);
+        const leaving = markets.filter(m => !keptCurrencies.includes(m.currencyCode));
+        if (!leaving.length) {
+            return [];
+        }
+        const withOrders = await this.connection
+            .getRepository(ctx, Order)
+            .createQueryBuilder('order')
+            .innerJoin('order.channels', 'channel', 'channel.id = :channelId', { channelId: storeId })
+            .where('order.currencyCode IN (:...currencies)', {
+                currencies: unique(leaving.map(m => m.currencyCode)),
+            })
+            .select('order.currencyCode', 'currencyCode')
+            .distinct(true)
+            .getRawMany<{ currencyCode: CurrencyCode }>();
+        return leaving.filter(m => withOrders.some(o => o.currencyCode === m.currencyCode));
+    }
+
     findAll(
         ctx: RequestContext,
         options?: ListQueryOptions<Channel>,
@@ -687,11 +808,13 @@ export class ChannelService {
             throw new EntityNotFoundError('Channel', input.id);
         }
         const originalDefaultCurrencyCode = channel.defaultCurrencyCode;
+        const originalCurrencyCodes = [...(channel.availableCurrencyCodes ?? [])];
         const originalCode = channel.code;
         const originalIdentityScope = await this.identityScopeService.getScopeForLoadedChannel(channel);
         const originalTrackInventory = channel.trackInventory;
         const originalOutOfStockThreshold = channel.outOfStockThreshold;
-        const originalTaxCountryCode = channel.taxCountryCode ?? null;
+        const originalMarket = (await this.getStoreMirror(ctx, channel.id)).market;
+        const originalTaxSettings = originalMarket && marketTaxSettingsOf(originalMarket);
         const taxCountryCode = await this.validTaxCountryCode(ctx, input.taxCountryCode);
         const defaultLanguageValidationResult = await this.validateDefaultLanguageCode(ctx, input);
         if (isGraphQlErrorResult(defaultLanguageValidationResult)) {
@@ -730,8 +853,8 @@ export class ChannelService {
                 updatedChannel.defaultCurrencyCode,
             ]);
             if (originalDefaultCurrencyCode !== newCurrencyCode) {
-                // Before the Store mirror below adds a base list for the new currency
-                // TODO(v4-channels P3-1): a Channel's currency change relabels its Store's base list; a Market's currency will.
+                // The default currency is the currency of the Store's default Market, whose prices
+                // move with it, before the Store mirror below adds a base list for the new currency
                 await relabelBasePriceLists(this.connection.getRepository(ctx, Channel).manager, {
                     storeId: channel.id,
                     oldCurrencyCode: originalDefaultCurrencyCode,
@@ -747,6 +870,11 @@ export class ChannelService {
                 defaultCurrencyCode: updatedChannel.defaultCurrencyCode,
             });
         }
+        const deletedMarkets = await this.deleteMarketsOfRemovedCurrencies(
+            ctx,
+            channel,
+            originalCurrencyCodes.filter(c => !updatedChannel.availableCurrencyCodes.includes(c)),
+        );
         await this.connection.getRepository(ctx, Channel).save(updatedChannel, { reload: false });
         await this.customFieldRelationService.updateRelations(ctx, Channel, input, updatedChannel);
         // The Channel's currencies also decide its Store's base PriceLists.
@@ -764,6 +892,9 @@ export class ChannelService {
             });
         }
         this.clearCache(ctx);
+        for (const market of deletedMarkets) {
+            await this.eventBus.publish(new MarketEvent(ctx, market, 'deleted', market.id));
+        }
         // TODO(v4-channels P0-1): ChannelEvent is replaced by StoreEvent, MarketEvent, SalesChannelEvent and CustomerPoolEvent.
         await this.eventBus.publish(new ChannelEvent(ctx, channel, 'updated', input));
         const changedStockSettings: StoreStockSetting[] = [];
@@ -777,13 +908,27 @@ export class ChannelService {
             const store = await this.connection.getEntityOrThrow(ctx, Store, updatedChannel.id);
             await this.eventBus.publish(new StoreStockSettingsEvent(ctx, store, changedStockSettings));
         }
-        if ((updatedChannel.taxCountryCode ?? null) !== originalTaxCountryCode) {
-            await this.eventBus.publish(
-                // TODO(v4-channels P3-1): ChannelTaxCountryEvent is replaced by MarketTaxSettingsEvent (tax country, pricesIncludeTax, default tax zone).
-                new ChannelTaxCountryEvent(ctx, updatedChannel, originalTaxCountryCode),
-            );
-        }
+        await this.publishDefaultMarketTaxSettings(ctx, channel.id, originalTaxSettings);
         return assertFound(this.findOne(ctx, channel.id));
+    }
+
+    /**
+     * Publishes a MarketTaxSettingsEvent for the Store's default Market, whose settings are the
+     * Channel's, if the update changed its tax settings.
+     */
+    private async publishDefaultMarketTaxSettings(
+        ctx: RequestContext,
+        storeId: ID,
+        before: MarketTaxSettings | undefined,
+    ) {
+        const market = before && (await this.getStoreMirror(ctx, storeId)).market;
+        if (!before || !market) {
+            return;
+        }
+        const changed = changedMarketTaxSettings(before, marketTaxSettingsOf(market));
+        if (changed.length) {
+            await this.eventBus.publish(new MarketTaxSettingsEvent(ctx, market, changed, before));
+        }
     }
 
     /**
