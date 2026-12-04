@@ -799,6 +799,14 @@ export class CollectionService implements OnModuleInit {
                       ownerSellerId: parent.ownerSellerId ?? null,
                   }
                 : getDefaultCreateOwner(ctx);
+        if (
+            !(await this.ownerAccessChecker.canCreateFor(ctx, owner, [
+                Permission.CreateCatalog,
+                Permission.CreateCollection,
+            ]))
+        ) {
+            throw new ForbiddenError();
+        }
         await this.slugValidator.validateSlugs(ctx, input, CollectionTranslation, owner, slugOptions);
         const collection = await this.translatableSaver.create({
             ctx,

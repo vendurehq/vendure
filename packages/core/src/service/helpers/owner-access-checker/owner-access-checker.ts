@@ -12,19 +12,17 @@ import { TransactionalConnection } from '../../../connection/transactional-conne
 import { VendureEntity } from '../../../entity/base/base.entity';
 import { Store } from '../../../entity/store/store.entity';
 import { RoleService } from '../../services/role.service';
-import {
-    canEditOwned,
-    getDefaultCreateOwner,
-    isReadableOwned,
-    OwnerColumnValues,
-} from '../utils/owner-scope';
+import { getDefaultCreateOwner, isReadableOwned, OwnerColumnValues } from '../utils/owner-scope';
 
 /**
  * @description
  * Checks who may edit the base data of an {@link Owned} entity, and which owner a new entity gets.
  *
- * The owner of an entity may edit it, and so may a global admin: a user who holds one of the given
- * permissions in the global scope. A global context may edit any entity.
+ * A user may edit an entity owned by the Store of the context, and a global admin, a user who
+ * holds one of the given permissions through a global role assignment, may edit any entity. This
+ * holds in a global context too: a global entity, or one owned by another Store, needs a global
+ * admin there as well. A role assignment in the default Channel's Store, which a request to the
+ * default Channel checks its permissions in, does not make a global admin.
  *
  * A context with no active user is trusted server code, such as a job or a plugin, and is not
  * checked: the API's permission guards check the users.
@@ -45,7 +43,7 @@ export class OwnerAccessChecker {
      * True if the base data of the entity may be edited in the context.
      */
     async canEdit(ctx: RequestContext, entity: Owned, permissions: Permission[]): Promise<boolean> {
-        if (canEditOwned(ctx, entity) || ctx.activeUserId == null) {
+        if (ctx.activeUserId == null || isOwnedByContextStore(ctx, entity)) {
             return true;
         }
         return this.isGlobalAdmin(ctx, permissions);
@@ -127,18 +125,24 @@ export class OwnerAccessChecker {
     /**
      * @description
      * The owner columns of an entity created in the context. With no input, the owner comes from
-     * the context: global in a global context, and the context's Store otherwise. An owner other
-     * than the context's own needs a global admin.
+     * the context: global in a global context, and the context's Store otherwise. Throws a
+     * `ForbiddenError` unless the entity may be created for that owner, see
+     * {@link OwnerAccessChecker.canCreateFor}: a global owner, the default in a global context,
+     * or another Store needs a global admin.
      */
     async resolveCreateOwner(
         ctx: RequestContext,
         input: OwnerInput | null | undefined,
         permissions: Permission[],
     ): Promise<OwnerColumnValues> {
-        const defaultOwner = getDefaultCreateOwner(ctx);
-        if (!input) {
-            return defaultOwner;
+        const owner = input ? await this.getOwnerOfInput(ctx, input) : getDefaultCreateOwner(ctx);
+        if (!(await this.canCreateFor(ctx, owner, permissions))) {
+            throw new ForbiddenError();
         }
+        return owner;
+    }
+
+    private async getOwnerOfInput(ctx: RequestContext, input: OwnerInput): Promise<OwnerColumnValues> {
         let owner: OwnerColumnValues;
         if (input.kind === OwnerKind.SELLER || input.sellerId != null) {
             // TODO(v4-channels P6-1): a Seller owns the Products it creates, once Seller contexts and Listings exist.
@@ -156,30 +160,21 @@ export class OwnerAccessChecker {
             await this.connection.getEntityOrThrow(ctx, Store, input.storeId);
             owner = { ownerStoreId: input.storeId, ownerSellerId: null };
         }
-        if (!(await this.canCreateFor(ctx, owner, permissions))) {
-            throw new ForbiddenError();
-        }
         return owner;
     }
 
     /**
      * @description
-     * True if an entity with the given owner may be created in the context: the context's own
-     * owner (see `resolveCreateOwner()`), or any owner for a global admin.
+     * True if an entity with the given owner may be created in the context: the Store of the
+     * context, or any owner for a global admin. So in a global context, whose own owner is global
+     * (see `resolveCreateOwner()`), a user needs to be a global admin.
      */
     async canCreateFor(
         ctx: RequestContext,
         owner: OwnerColumnValues,
         permissions: Permission[],
     ): Promise<boolean> {
-        const defaultOwner = getDefaultCreateOwner(ctx);
-        const isDefault =
-            owner.ownerSellerId == null &&
-            (owner.ownerStoreId == null
-                ? defaultOwner.ownerStoreId == null
-                : defaultOwner.ownerStoreId != null &&
-                  idsAreEqual(owner.ownerStoreId, defaultOwner.ownerStoreId));
-        if (isDefault || ctx.isGlobal || ctx.activeUserId == null) {
+        if (ctx.activeUserId == null || isOwnedByContextStore(ctx, owner)) {
             return true;
         }
         return this.isGlobalAdmin(ctx, permissions);
@@ -275,6 +270,21 @@ export class OwnerAccessChecker {
     private isGlobalAdmin(ctx: RequestContext, permissions: Permission[]): Promise<boolean> {
         return this.roleService.userHasAnyPermissionsOn(ctx, 'global', permissions);
     }
+}
+
+/**
+ * True if the owner is the Store of the context. A context checks its permissions in its Store,
+ * so a user who passed the API's permission guard may edit what that Store owns. In a global
+ * context this is the default Channel's Store, while Channel exists, and not the global owner.
+ */
+function isOwnedByContextStore(ctx: RequestContext, owner: OwnerColumnValues): boolean {
+    const storeId = ctx.store?.id;
+    return (
+        owner.ownerSellerId == null &&
+        owner.ownerStoreId != null &&
+        storeId != null &&
+        idsAreEqual(owner.ownerStoreId, storeId)
+    );
 }
 
 /**

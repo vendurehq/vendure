@@ -2,7 +2,7 @@
 title: "RequestContext"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/api/common/request-context.ts" sourceLine="327" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/api/common/request-context.ts" sourceLine="328" packageName="@vendure/core" />
 
 The RequestContext holds information relevant to the current request, which may be
 required at various points of the stack.
@@ -182,7 +182,10 @@ ctx.userHasAllPermissions([Permission.ReadProduct, Permission.UpdateProduct], { 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/auth/permission-target#permissiontarget'>PermissionTarget</a>`}  since="4.0.0"  />
 
 The target a permission check of this context is about when it names none: the context's
-Store, or the global scope for a context without one.
+Store, or the global scope for a context without one. A request to the default Channel is
+global and has the default Channel's Store, so its checks are about that Store, which a
+global role assignment covers too. The operations that apply only globally, and edits of
+entities which the Store does not own, still need a global role assignment there.
 ### serialize
 
 <MemberInfo kind="method" type={`() => SerializedRequestContext`}   />

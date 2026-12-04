@@ -45,6 +45,17 @@ export class RequestContextCacheService {
         }
     }
 
+    /**
+     * @description
+     * Remove a value from the RequestContext cache, so that the next `get()` with a `getDefault`
+     * function computes it again.
+     *
+     * @since 4.0.0
+     */
+    delete(ctx: RequestContext, key: any): void {
+        this.caches.get(ctx)?.delete(key);
+    }
+
     private getContextCache(ctx: RequestContext): Map<any, any> {
         let ctxCache = this.caches.get(ctx);
         if (!ctxCache) {

@@ -7,7 +7,9 @@ const serializer = { channel: (channel: unknown) => channel } as any;
 const configService = { apiOptions: { channelTokenKey: 'x-shop-channel' } } as any;
 
 function ctxWithChannelAccess(channelId: number) {
-    return { session: { user: { storePermissions: [{ storeId: channelId }] } } } as any;
+    return {
+        session: { user: { storePermissions: [{ storeId: channelId, permissions: ['ReadSettings'] }] } },
+    } as any;
 }
 
 function build(affected: number | undefined) {
