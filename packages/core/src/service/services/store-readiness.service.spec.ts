@@ -63,6 +63,7 @@ function build(overrides: Record<string, unknown> = {}) {
         requestContextService: { create: vi.fn(() => Promise.resolve({ channelId: 1 })) },
         roleService: { userHasPermissionOnChannel: vi.fn(() => Promise.resolve(true)) },
         passwordCipher: { check: () => Promise.resolve(false) },
+        priceListResolver: {},
         ...overrides,
     };
     const service = new StoreReadinessService(
@@ -78,6 +79,7 @@ function build(overrides: Record<string, unknown> = {}) {
         deps.requestContextService,
         deps.roleService,
         deps.passwordCipher,
+        deps.priceListResolver,
     );
     return { service, deps };
 }

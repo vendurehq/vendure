@@ -122,7 +122,7 @@ describe('store readiness codes', () => {
                 )
                 .map(value => (value as { code: string }).code),
         );
-        expect(codes.length).toBe(17);
+        expect(codes.length).toBe(18);
         expect(codes.filter(code => !code.startsWith('store.') || !isValidErrorCode(code))).toEqual([]);
         expect(new Set(codes).size).toBe(codes.length);
     });
@@ -682,35 +682,50 @@ describe('checkTaxRateOverlaps', () => {
 });
 
 describe('checkPrices', () => {
-    it('reports each channel currency in which some variants have no price', async () => {
-        const counts: Record<string, number> = { USD: 3, EUR: 1 };
-        let currency = '';
+    // The tier queries find nothing, and the other query lists variants 1 to 3
+    function connection() {
+        let distinct = false;
         const builder: any = new Proxy(
             {},
             {
                 get: (_target, prop) => {
-                    if (prop === 'getCount') return () => Promise.resolve(3);
-                    if (prop === 'getRawOne')
-                        return () => Promise.resolve({ count: String(counts[currency]) });
-                    if (prop === 'innerJoin')
-                        return (
-                            _e: unknown,
-                            _a: string,
-                            _sql: string,
-                            params?: { priceCurrencyCode?: string },
-                        ) => {
-                            currency = params?.priceCurrencyCode ?? currency;
+                    if (prop === 'getRawMany') {
+                        return () => {
+                            const rows = distinct ? [] : [{ id: 1 }, { id: 2 }, { id: 3 }];
+                            distinct = false;
+                            return Promise.resolve(rows);
+                        };
+                    }
+                    if (prop === 'getQuery') return () => '(subquery)';
+                    if (prop === 'distinct') {
+                        return () => {
+                            distinct = true;
                             return builder;
                         };
-                    if (prop === 'getQuery') return () => '(subquery)';
+                    }
                     return () => builder;
                 },
             },
         );
-        const connection = { getRepository: () => ({ createQueryBuilder: () => builder }) } as any;
+        return {
+            getRepository: () => ({
+                createQueryBuilder: () => builder,
+                find: () => Promise.resolve([{ id: 1, code: 'main' }]),
+            }),
+        } as any;
+    }
+
+    it('reports each channel currency in which some variants have no price', async () => {
+        const resolver = {
+            resolveCatalogPrices: (_ctx: unknown, _ids: unknown, scope: { currencyCode: CurrencyCode }) =>
+                Promise.resolve(
+                    new Map(Array.from({ length: scope.currencyCode === 'EUR' ? 1 : 3 }, (_, i) => [i, {}])),
+                ),
+        } as any;
         const findings = await checkPrices(
             input({ channel: channel({ availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.EUR] }) }),
-            connection,
+            connection(),
+            resolver,
         );
         expect(findings).toEqual([
             expect.objectContaining({
@@ -719,7 +734,7 @@ describe('checkPrices', () => {
                 channelId: 1,
             }),
         ]);
-        expect(findings[0].message).toMatch(/^2 product variant\(s\) .* in EUR/);
+        expect(findings[0].message).toMatch(/^2 product variant\(s\) .* in EUR in market "main"/);
     });
 });
 

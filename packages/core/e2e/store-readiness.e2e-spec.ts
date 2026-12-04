@@ -511,6 +511,135 @@ describe('storeReadiness', () => {
         }
     });
 
+    const upsertEntries = gql`
+        mutation ($priceListId: ID!, $entries: [CreatePriceListEntryInput!]!) {
+            upsertPriceListEntries(priceListId: $priceListId, entries: $entries) {
+                id
+            }
+        }
+    `;
+
+    it('reports the listed variants with no price in a market', async () => {
+        expect(codes(await check())).not.toContain('store.channel.missing-prices');
+        const { createProduct } = await adminClient.query(gql`
+            mutation {
+                createProduct(
+                    input: {
+                        translations: [
+                            { languageCode: en, name: "Unpriced", slug: "unpriced", description: "" }
+                        ]
+                    }
+                ) {
+                    id
+                }
+            }
+        `);
+        await adminClient.query(
+            gql`
+                mutation ($input: [CreateProductVariantInput!]!) {
+                    createProductVariants(input: $input) {
+                        id
+                    }
+                }
+            `,
+            {
+                input: [
+                    {
+                        productId: createProduct.id,
+                        sku: 'UNPRICED',
+                        translations: [{ languageCode: LanguageCode.en, name: 'Unpriced' }],
+                    },
+                ],
+            },
+        );
+        try {
+            const report = await check();
+            const finding = report.findings.find(f => f.code === 'store.channel.missing-prices');
+            expect(finding?.message).toMatch(/^1 product variant\(s\) .* in USD in market/);
+        } finally {
+            await adminClient.query(
+                gql`
+                    mutation ($id: ID!) {
+                        deleteProduct(id: $id) {
+                            result
+                        }
+                    }
+                `,
+                { id: createProduct.id },
+            );
+        }
+    });
+
+    it('warns about the variants whose price rises with quantity', async () => {
+        const code = 'store.channel.price-rises-with-quantity';
+        expect(codes(await check())).not.toContain(code);
+        const { activeChannel } = await adminClient.query(gql`
+            query {
+                activeChannel {
+                    id
+                }
+            }
+        `);
+
+        async function createList(name: string, entries: Array<[string, number, number]>) {
+            const { createPriceList } = await adminClient.query(
+                gql`
+                    mutation ($input: CreatePriceListInput!) {
+                        createPriceList(input: $input) {
+                            id
+                        }
+                    }
+                `,
+                {
+                    input: {
+                        owner: { kind: 'STORE', storeId: activeChannel.id },
+                        name,
+                        code: name,
+                        currencyCode: CurrencyCode.USD,
+                        priority: 1,
+                    },
+                },
+            );
+            await adminClient.query(
+                gql`
+                    mutation ($priceListId: ID!, $entries: [CreatePriceListEntryInput!]!) {
+                        upsertPriceListEntries(priceListId: $priceListId, entries: $entries) {
+                            id
+                        }
+                    }
+                `,
+                {
+                    priceListId: createPriceList.id,
+                    entries: entries.map(([productVariantId, minQuantity, price]) => ({
+                        productVariantId,
+                        type: 'FIXED_PRICE',
+                        minQuantity,
+                        price,
+                    })),
+                },
+            );
+        }
+
+        // T_2 gets cheaper at 10, which is not reported
+        await createList('cheaper-in-bulk', [
+            ['T_2', 1, 200],
+            ['T_2', 10, 100],
+        ]);
+        expect(codes(await check())).not.toContain(code);
+
+        // T_1 gets dearer at 10 within one list, and T_3 because another list takes over there
+        await createList('dearer-in-bulk', [
+            ['T_1', 1, 100],
+            ['T_1', 10, 200],
+            ['T_3', 10, 99_999_900],
+        ]);
+
+        const report = await check();
+        const finding = report.findings.find(f => f.code === code);
+        expect(finding?.severity).toBe('WARNING');
+        expect(finding?.message).toMatch(/^2 product variant\(s\)/);
+    });
+
     it('reports each zone for which no shipping method is eligible', async () => {
         const { shippingMethods } = await adminClient.query(gql`
             query {
