@@ -1,9 +1,9 @@
-import { DeepPartial } from '@vendure/common/lib/shared-types';
+import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { Column, Entity, Index, JoinColumn, JoinTable, ManyToMany, OneToMany, OneToOne } from 'typeorm';
-
 import type { RequestContext } from '../../api/common/request-context';
-import { ChannelAware, SoftDeletable } from '../../common/types/common-types';
-import { GLOBAL_IDENTITY_SCOPE } from '../../config/auth/identity-scope-strategy';
+import type { CustomerPool } from '../customer-pool/customer-pool.entity';
+
+import { ChannelAware, PoolScoped, SoftDeletable } from '../../common/types/common-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { Address } from '../address/address.entity';
 import { VendureEntity } from '../base/base.entity';
@@ -15,6 +15,7 @@ import { Channel } from '../channel/channel.entity';
 import { CustomCustomerFields } from '../custom-entity-fields';
 import { CustomerGroup } from '../customer-group/customer-group.entity';
 import { Order } from '../order/order.entity';
+import { PoolScopedColumn } from '../pool/pool-scoped-column.decorator';
 import { User } from '../user/user.entity';
 
 /**
@@ -23,11 +24,20 @@ import { User } from '../user/user.entity';
  * a guest, in which case it has no associated {@link User}. Customers with registered account will
  * have an associated User entity.
  *
+ * A Customer belongs to one {@link CustomerPool}, the pool of the Store it was created in. An
+ * email address identifies at most one Customer, and at most one customer User, within a pool.
+ * The same email address in two pools is two Customers with separate logins.
+ *
  * @docsCategory entities
  */
+// The index on poolId and emailAddress also serves the pool's foreign key
+@PoolScopedColumn({ index: false })
 @Entity()
-@Index('IDX_CUSTOMER_IDENTITY_SCOPE_EMAIL', ['identityScope', 'emailAddress'])
-export class Customer extends VendureEntity implements ChannelAware, HasCustomFields, SoftDeletable {
+@Index('IDX_CUSTOMER_POOL_EMAIL', ['poolId', 'emailAddress'])
+export class Customer
+    extends VendureEntity
+    implements ChannelAware, PoolScoped, HasCustomFields, SoftDeletable
+{
     constructor(input?: DeepPartial<Customer>) {
         super(input);
     }
@@ -50,15 +60,16 @@ export class Customer extends VendureEntity implements ChannelAware, HasCustomFi
 
     /**
      * @description
-     * The identity scope this Customer belongs to, as returned by the configured
-     * {@link IdentityScopeStrategy} for the Channel it was created on. An email address
-     * identifies at most one Customer within a scope. With the default
-     * {@link GlobalIdentityScopeStrategy} every Customer is in the `global` scope.
+     * The id of the {@link CustomerPool} this Customer belongs to.
      *
      * @since 4.0.0
      */
-    @Column({ length: 255, default: GLOBAL_IDENTITY_SCOPE })
-    identityScope: string;
+    poolId: ID;
+
+    /**
+     * @since 4.0.0
+     */
+    pool?: CustomerPool;
 
     @ManyToMany(type => CustomerGroup, group => group.customers)
     @JoinTable()

@@ -51,6 +51,7 @@ export * from './order-modification/order-modification.entity';
 export * from './order/order.entity';
 export * from './payment-method/payment-method.entity';
 export * from './payment/payment.entity';
+export { PoolScopedColumn } from './pool/pool-scoped-column.decorator';
 export * from './product-option-group/product-option-group-translation.entity';
 export * from './product-option-group/product-option-group.entity';
 export * from './product-option/product-option-translation.entity';

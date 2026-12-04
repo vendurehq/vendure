@@ -6,6 +6,7 @@ import { TransactionalConnection } from '../connection/transactional-connection'
 import { Administrator } from '../entity/administrator/administrator.entity';
 import { EventBus } from '../event-bus';
 import { InitializerEvent } from '../event-bus/events/initializer-event';
+import { assertCustomerPoolsMigrated } from '../migration-utils/v4_0_customer_pools';
 import { assertGlobalStockSettingsMigrated } from '../migration-utils/v4_0_global_stock_settings';
 import { assertOrderPricingSnapshotComplete } from '../migration-utils/v4_0_order_pricing_upgrade';
 import {
@@ -57,6 +58,7 @@ export class InitializerService {
         await this.ensureRoleAssignmentDataMigrated();
         await this.assertStockSettingsMigrated();
         await this.assertOrderPricingSnapshotComplete();
+        await this.assertCustomerPoolsMigrated();
         // IMPORTANT - why manually invoke these init methods rather than just relying on
         // Nest's "onModuleInit" lifecycle hook within each individual service class?
         // The reason is that the order of invocation matters. By explicitly invoking the
@@ -113,6 +115,19 @@ export class InitializerService {
         const queryRunner = this.connection.rawConnection.createQueryRunner();
         try {
             await assertGlobalStockSettingsMigrated(queryRunner);
+        } finally {
+            await queryRunner.release();
+        }
+    }
+
+    /**
+     * Refuses to start while a Customer or CustomerGroup has no CustomerPool, i.e. the v4
+     * migration's migrateCustomersToPools() hasn't run (see assertCustomerPoolsMigrated).
+     */
+    private async assertCustomerPoolsMigrated() {
+        const queryRunner = this.connection.rawConnection.createQueryRunner();
+        try {
+            await assertCustomerPoolsMigrated(queryRunner);
         } finally {
             await queryRunner.release();
         }

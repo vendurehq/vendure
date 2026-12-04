@@ -14,7 +14,6 @@ export * from './auth/default-entity-access-control-strategy';
 export * from './auth/default-password-validation-strategy';
 export * from './auth/default-verification-token-strategy';
 export * from './auth/entity-access-control-strategy';
-export * from './auth/identity-scope-strategy';
 export * from './auth/native-authentication-strategy';
 export * from './auth/password-hashing-strategy';
 export * from './auth/password-validation-strategy';
