@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
-import { mergeConfig, Order, TransactionalConnection } from '@vendure/core';
+import { mergeConfig } from '@vendure/core';
 import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -159,6 +159,8 @@ describe('cancelOrder with cancelShipping using a taxed shipping method', () => 
     // OSS-1836: a tool that reads the orders priced since a point in time relies on the order's
     // updatedAt moving whenever a line changes, even when the totals don't.
     describe('cancelling units of a free line', () => {
+        const updatedAtOf = async (id: string) =>
+            (await adminClient.query(getOrderDocument, { id })).order!.updatedAt;
         beforeAll(async () => {
             await adminClient.query(updateProductVariantsDocument, { input: [{ id: 'T_2', price: 0 }] });
         });
@@ -171,8 +173,7 @@ describe('cancelOrder with cancelShipping using a taxed shipping method', () => 
             const order = await addPaymentToOrder(shopClient, failsToSettlePaymentMethod);
             shopOrderGuard.assertSuccess(order);
             const freeLine = order.lines.find(l => l.productVariant.id === 'T_2')!;
-            const orders = server.app.get(TransactionalConnection).rawConnection.getRepository(Order);
-            const before = (await orders.findOneByOrFail({ id: order.id.replace(/^T_/, '') })).updatedAt;
+            const before = await updatedAtOf(order.id);
             await new Promise(resolve => setTimeout(resolve, 1100));
 
             const { cancelOrder } = await adminClient.query(cancelOrderDocument, {
@@ -181,8 +182,8 @@ describe('cancelOrder with cancelShipping using a taxed shipping method', () => 
             canceledOrderGuard.assertSuccess(cancelOrder);
             expect(cancelOrder.state).toBe('PaymentAuthorized');
 
-            const after = (await orders.findOneByOrFail({ id: order.id.replace(/^T_/, '') })).updatedAt;
-            expect(after.getTime()).toBeGreaterThan(before.getTime());
+            const after = await updatedAtOf(order.id);
+            expect(new Date(after).getTime()).toBeGreaterThan(new Date(before).getTime());
         });
     });
 });

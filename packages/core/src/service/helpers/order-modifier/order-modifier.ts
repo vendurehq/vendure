@@ -397,8 +397,8 @@ export class OrderModifier {
         }
         // Update totals after cancellation
         this.orderCalculator.calculateOrderTotals(orderWithLines);
-        // The lines changed even when the totals didn't (a free line), so stamp the order: tools
-        // that read the orders priced since a point in time rely on `updatedAt` moving.
+        // OSS-1836: the lines changed even when the totals didn't (a free line), so stamp the
+        // order: tools that read the orders priced since a point in time rely on `updatedAt` moving.
         orderWithLines.pricingUpdatedAt = new Date();
         await this.connection.getRepository(ctx, Order).save(orderWithLines, { reload: false });
 
@@ -745,7 +745,8 @@ export class OrderModifier {
         const createdModification = await this.connection
             .getRepository(ctx, OrderModification)
             .save(modification);
-        // The prices were recalculated, so stamp the order even when its totals didn't change.
+        // OSS-1836: the prices were recalculated, so stamp the order even when its totals didn't
+        // change.
         order.pricingUpdatedAt = new Date();
         await this.connection.getRepository(ctx, Order).save(order);
         await this.connection.getRepository(ctx, ShippingLine).save(order.shippingLines, { reload: false });
