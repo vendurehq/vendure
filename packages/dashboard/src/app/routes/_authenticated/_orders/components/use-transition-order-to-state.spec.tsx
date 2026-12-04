@@ -27,11 +27,20 @@ vi.stubGlobal('CSS', { escape: (value: string) => value });
 // Renders the dialog the way the order modify page does. `revision` stands for any change
 // that renders the page again, such as a refetch of the order.
 function OrderPage({ revision }: { revision: number }) {
-    const { selectNextState, nextStateDialogProps } = useTransitionOrderToState('1');
+    const { selectNextState, nextStateDialogProps, transitionToState } = useTransitionOrderToState('1');
     return (
         <>
             <button type="button" data-testid="open" onClick={() => selectNextState({})}>
                 {revision}
+            </button>
+            <button
+                type="button"
+                onClick={async () => {
+                    const initialError = await transitionToState('PaymentSettled');
+                    if (initialError) selectNextState({ initialError });
+                }}
+            >
+                Restore state
             </button>
             <ManuallySelectNextState
                 {...nextStateDialogProps}
@@ -135,6 +144,23 @@ describe('ManuallySelectNextState', () => {
         });
 
         expect(dialog()?.textContent).toContain('Not allowed');
+    });
+
+    // OSS-1815
+    it('shows a failed request in the dialog and lets the user retry', async () => {
+        await click('[data-slot="dialog-close"]');
+        mocks.transition.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+        await click('button', 'Restore state');
+
+        expect(dialog()?.textContent).toContain('Failed to fetch');
+        await pickState('PaymentSettled');
+        mocks.transition.mockRejectedValueOnce(new Error('Connection lost'));
+        await click('button', 'Transition to selected state');
+        expect(dialog()?.textContent).toContain('Connection lost');
+
+        mocks.transition.mockResolvedValueOnce({ transitionOrderToState: { __typename: 'Order' } });
+        await click('button', 'Transition to selected state');
+        expect(dialog()).toBeNull();
     });
 
     it('has no state picked when it opens again', async () => {
