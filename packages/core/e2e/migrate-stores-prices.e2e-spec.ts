@@ -3,6 +3,7 @@ import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
     Channel,
     mergeConfig,
+    migrateChannelsToStores,
     migrateProductVariantPricesToPriceLists,
     PriceList,
     PriceListEntry,
@@ -227,6 +228,7 @@ describe('migrateProductVariantPricesToPriceLists()', () => {
                 priceLists: v3.globalLists,
                 skipped: 0,
                 skippedChannelIds: [],
+                withoutVariantOrChannel: 0,
             });
             expect(v3.globalLists).toBeGreaterThan(0);
         });
@@ -258,7 +260,13 @@ describe('migrateProductVariantPricesToPriceLists()', () => {
             const result = await withQueryRunner(rawConnection, qr =>
                 migrateProductVariantPricesToPriceLists(qr, { log: silentLog }),
             );
-            expect(result).toEqual({ entries: 0, priceLists: 0, skipped: 0, skippedChannelIds: [] });
+            expect(result).toEqual({
+                entries: 0,
+                priceLists: 0,
+                skipped: 0,
+                skippedChannelIds: [],
+                withoutVariantOrChannel: 0,
+            });
         });
 
         it('lists a v3 price changed since as not applied, and drops the v3 table', async () => {
@@ -313,7 +321,28 @@ describe('migrateProductVariantPricesToPriceLists()', () => {
                 // A Channel without a Store
                 row({ channelId: missingChannelId, variantId: v1.variantId, price: 5 }),
                 row({ channelId: missingChannelId, variantId: v2.variantId, price: 6 }),
+                // A row without a Channel, which no price list can hold
+                row({ channelId: null as unknown as string, variantId: v2.variantId, price: 7 }),
             ]);
+            // An entry which exists before the copy, as a seed or a partial run would write. It must
+            // not make the startup check pass while the other prices are not copied.
+            const appV2 = v3.rows.find(
+                r => r.channelId === appId && r.variantId === v2.variantId,
+            ) as V3PriceRow;
+            const appList = await rawConnection.getRepository(PriceList).findOneOrFail({
+                where: { ownerStoreId: appId, isBase: true, currencyCode: CurrencyCode.USD },
+            });
+            await rawConnection.getRepository(PriceListEntry).save(
+                new PriceListEntry({
+                    priceListId: appList.id,
+                    productVariantId: appV2.variantId,
+                    type: 'FIXED_PRICE' as any,
+                    price: appV2.price,
+                    percentage: null,
+                    minQuantity: 1,
+                    customFields: { note: appV2.customFieldsNote },
+                }),
+            );
         }, TEST_SETUP_TIMEOUT_MS);
 
         afterAll(async () => {
@@ -339,12 +368,14 @@ describe('migrateProductVariantPricesToPriceLists()', () => {
                 expect(
                     await ensureProductVariantPricesMigrated(qr, { synchronize: true, log: silentLog }),
                 ).toEqual({
-                    // Each fixture price, and the two GBP prices: the duplicates collapse into one
-                    entries: v3.rows.length + 2,
+                    // Each fixture price but the one already there, and the two GBP prices: the
+                    // duplicates collapse into one
+                    entries: v3.rows.length + 2 - 1,
                     // The global default lists, and the web Store's GBP base list
                     priceLists: v3.globalLists + 1,
                     skipped: 2,
                     skippedChannelIds: [missingChannelId],
+                    withoutVariantOrChannel: 1,
                 });
                 expect(await ensureProductVariantPricesMigrated(qr, { synchronize: false })).toBeUndefined();
             });
@@ -382,13 +413,25 @@ describe('migrateProductVariantPricesToPriceLists()', () => {
                         onlyChannelIds: [webId],
                         log: silentLog,
                     }),
-                ).toEqual({ entries: 0, priceLists: 0, skipped: 0, skippedChannelIds: [] });
+                ).toEqual({
+                    entries: 0,
+                    priceLists: 0,
+                    skipped: 0,
+                    skippedChannelIds: [],
+                    withoutVariantOrChannel: 1,
+                });
                 expect(
                     await migrateProductVariantPricesToPriceLists(qr, {
                         onlyChannelIds: [missingChannelId],
                         log: { info: () => undefined, warn: m => warnings.push(m) },
                     }),
-                ).toEqual({ entries: 0, priceLists: 0, skipped: 2, skippedChannelIds: [missingChannelId] });
+                ).toEqual({
+                    entries: 0,
+                    priceLists: 0,
+                    skipped: 2,
+                    skippedChannelIds: [missingChannelId],
+                    withoutVariantOrChannel: 1,
+                });
             });
             // The deleted app price is not restored
             expect(
@@ -398,11 +441,18 @@ describe('migrateProductVariantPricesToPriceLists()', () => {
             ).toBe(false);
             expect(warnings).toEqual([
                 expect.stringContaining(`{ onlyChannelIds: ['${missingChannelId}'] }`),
+                expect.stringContaining('Ignored 1 row(s)'),
             ]);
         });
 
         it('refuses to drop the v3 table while it holds prices which were not copied', async () => {
             await withQueryRunner(rawConnection, async qr => {
+                await expect(removeLegacyProductVariantPriceTable(qr, { log: silentLog })).rejects.toThrow(
+                    '1 row(s) with no variant or no Channel',
+                );
+                await qr.query(
+                    `DELETE FROM product_variant_price WHERE ${rawConnection.driver.escape('channelId')} IS NULL`,
+                );
                 await expect(removeLegacyProductVariantPriceTable(qr, { log: silentLog })).rejects.toThrow(
                     `2 ProductVariant price(s) of Channel(s) ${missingChannelId} have not been copied`,
                 );
@@ -410,22 +460,72 @@ describe('migrateProductVariantPricesToPriceLists()', () => {
             });
         });
 
-        it('lists the prices not applied, without older duplicates, and drops the v3 table', async () => {
-            await rawConnection.query(
-                `DELETE FROM product_variant_price WHERE ${rawConnection.driver.escape('channelId')} = ${missingChannelId}`,
+        // A Channel which a v3 server created after the upgrade gets its Store later
+        it('copies the prices of a Channel once it has a Store, with onlyChannelIds', async () => {
+            await withQueryRunner(rawConnection, async qr => {
+                const esc = (name: string) => rawConnection.driver.escape(name);
+                const columns = ((await qr.getTable('channel'))?.columns ?? [])
+                    .map(c => c.name)
+                    .filter(c => !['id', 'code', 'token'].includes(c));
+                await qr.query(
+                    `INSERT INTO ${esc('channel')} (${['id', 'code', 'token', ...columns].map(esc).join(', ')})
+                     SELECT ${missingChannelId}, 'late', 'late-token', ${columns.map(esc).join(', ')}
+                     FROM ${esc('channel')} WHERE ${esc('id')} = ${webId}`,
+                );
+                await migrateChannelsToStores(qr, { log: silentLog });
+                expect(
+                    await migrateProductVariantPricesToPriceLists(qr, {
+                        onlyChannelIds: [missingChannelId],
+                        log: silentLog,
+                    }),
+                ).toEqual({
+                    entries: 2,
+                    // migrateChannelsToStores wrote the Store's base list
+                    priceLists: 0,
+                    skipped: 0,
+                    skippedChannelIds: [],
+                    withoutVariantOrChannel: 0,
+                });
+            });
+            const late = await entriesOf(missingChannelId, CurrencyCode.USD);
+            expect(late.map(e => [String(e.productVariantId), e.price]).sort()).toEqual(
+                [
+                    [v1.variantId, 5],
+                    [v2.variantId, 6],
+                ].sort(),
             );
+        });
+
+        it('lists the prices not applied, without older duplicates, and drops the v3 table', async () => {
+            // A custom field value changed on a v4 server
+            const webV2 = (await entriesOf(webId, CurrencyCode.USD)).find(
+                e => String(e.productVariantId) === v2.variantId,
+            ) as PriceListEntry;
+            await rawConnection
+                .getRepository(PriceListEntry)
+                .update(webV2.id, { customFields: { note: 'changed in v4' } });
             await withQueryRunner(rawConnection, async qr => {
                 const result = await removeLegacyProductVariantPriceTable(qr, { log: silentLog });
-                // Only the app price deleted on v4: not the older duplicate of v2 in the web Channel
-                expect(result.notApplied).toEqual([
-                    {
-                        productVariantId: v1.variantId,
-                        channelId: appId,
-                        currencyCode: CurrencyCode.USD,
-                        price: v3.rows.find(r => r.channelId === appId && r.variantId === v1.variantId)
-                            ?.price,
-                    },
-                ]);
+                // The app price deleted on v4 and the web price whose custom field changed, but not
+                // the older duplicate of v2 in the web Channel
+                expect(result.notApplied).toHaveLength(2);
+                expect(result.notApplied).toEqual(
+                    expect.arrayContaining([
+                        {
+                            productVariantId: v1.variantId,
+                            channelId: appId,
+                            currencyCode: CurrencyCode.USD,
+                            price: v3.rows.find(r => r.channelId === appId && r.variantId === v1.variantId)
+                                ?.price,
+                        },
+                        {
+                            productVariantId: v2.variantId,
+                            channelId: webId,
+                            currencyCode: CurrencyCode.USD,
+                            price: v2.price,
+                        },
+                    ]),
+                );
                 expect(await qr.hasTable('product_variant_price')).toBe(false);
             });
         });

@@ -46,6 +46,12 @@ export interface ProductVariantPricesMigrationResult {
     skipped: number;
     /** The ids of the Channels whose prices were skipped. */
     skippedChannelIds: string[];
+    /**
+     * The number of v3 rows with no variant or no Channel, which can't be copied. They are counted
+     * in every run, and {@link removeLegacyProductVariantPriceTable} refuses to run until they are
+     * deleted.
+     */
+    withoutVariantOrChannel: number;
 }
 
 /**
@@ -144,7 +150,7 @@ export async function migrateProductVariantPricesToPriceLists(
     const legacyTable = qualifiedTableName(queryRunner, LEGACY_TABLE);
     if (!(await queryRunner.hasTable(legacyTable))) {
         log.info(`There is no ${legacyTable} table, so there are no v3 prices to copy.`);
-        return { entries: 0, priceLists: 0, skipped: 0, skippedChannelIds: [] };
+        return { entries: 0, priceLists: 0, skipped: 0, skippedChannelIds: [], withoutVariantOrChannel: 0 };
     }
     const { groups, skipped, priceLists } = await assignPriceLists(queryRunner, {
         create: true,
@@ -171,7 +177,14 @@ export async function migrateProductVariantPricesToPriceLists(
                 'A run without onlyChannelIds also restores the entries deleted on v4 servers since.',
         );
     }
-    return { entries, priceLists, skipped: skippedCount, skippedChannelIds };
+    const withoutVariantOrChannel = await countRowsWithoutVariantOrChannel(queryRunner);
+    if (withoutVariantOrChannel) {
+        log.warn(
+            `Ignored ${withoutVariantOrChannel} row(s) of ${legacyTable} with no variant or no Channel, which ` +
+                'no price list can hold. Delete them before removeLegacyProductVariantPriceTable().',
+        );
+    }
+    return { entries, priceLists, skipped: skippedCount, skippedChannelIds, withoutVariantOrChannel };
 }
 
 /**
@@ -197,12 +210,12 @@ export interface LegacyProductVariantPriceRemovalResult {
  * later one after a rolling deployment.
  *
  * The helper cannot tell a price which a v3 server set after the upgrade from one which a v4 server
- * changed or deleted since, so it copies nothing. It lists each v3 price which differs from the
- * entry of its PriceList, or has none, as "not applied" in its result and its log. Set the ones
- * still needed again.
+ * changed or deleted since, so it copies nothing. It lists each v3 price whose PriceList entry is
+ * missing, or has another price or other values in the columns both tables have (such as custom
+ * fields), as "not applied" in its result and its log. Set the ones still needed again.
  *
- * It refuses to drop the table while it holds prices of a Channel without a Store, or prices whose
- * PriceList is missing, so that no price is lost: copy them first with
+ * It refuses to drop the table while it holds rows with no variant or no Channel, prices of a
+ * Channel without a Store, or prices whose PriceList is missing, so that no price is lost: copy them first with
  * `migrateProductVariantPricesToPriceLists({ onlyChannelIds })`, or delete them.
  *
  * @example
@@ -227,6 +240,13 @@ export async function removeLegacyProductVariantPriceTable(
     const legacyTable = qualifiedTableName(queryRunner, LEGACY_TABLE);
     if (!(await queryRunner.hasTable(legacyTable))) {
         return { notApplied: [] };
+    }
+    const withoutVariantOrChannel = await countRowsWithoutVariantOrChannel(queryRunner);
+    if (withoutVariantOrChannel) {
+        throw new Error(
+            `${legacyTable} has ${withoutVariantOrChannel} row(s) with no variant or no Channel, which were not ` +
+                'copied. It was not dropped. Check and delete those rows first.',
+        );
     }
     const { groups, skipped, unassigned } = await assignPriceLists(queryRunner, { create: false });
     const uncopied = [...skipped, ...unassigned];
@@ -302,15 +322,66 @@ export async function ensureProductVariantPricesMigrated(
     );
 }
 
+/**
+ * Whether the helper has not run for a group of v3 prices: the group's PriceList is missing, or
+ * holds an entry for none of the group's variants. Entries written otherwise, such as by a seed or
+ * for another Channel, don't hide a group that was never copied. A single missing entry doesn't
+ * count: v4 servers delete entries, and copying them again on every start would restore them.
+ * Groups of Channels without a Store are copied with `onlyChannelIds` once the Store exists.
+ */
 async function hasPendingPrices(queryRunner: QueryRunner): Promise<boolean> {
     const legacyTable = qualifiedTableName(queryRunner, LEGACY_TABLE);
     const entryTable = qualifiedTableName(queryRunner, ENTRY_TABLE);
-    return (
-        (await queryRunner.hasTable(legacyTable)) &&
-        (await queryRunner.hasTable(entryTable)) &&
-        !(await hasRows(queryRunner, entryTable)) &&
-        (await hasRows(queryRunner, legacyTable))
+    if (
+        !(await queryRunner.hasTable(legacyTable)) ||
+        !(await queryRunner.hasTable(entryTable)) ||
+        !(await hasRows(queryRunner, legacyTable))
+    ) {
+        return false;
+    }
+    const { groups, unassigned } = await assignPriceLists(queryRunner, { create: false });
+    if (unassigned.length) {
+        return true;
+    }
+    for (const group of groups) {
+        const copied: unknown[] = await queryRunner.query(
+            `SELECT 1 FROM ${escTable(queryRunner, legacyTable)} l
+             WHERE ${groupCondition(queryRunner, group)} AND ${entryExists(queryRunner, group)}
+             LIMIT 1`,
+        );
+        if (!copied.length) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/** The v3 rows that no group holds, because their variant or Channel is NULL. */
+async function countRowsWithoutVariantOrChannel(queryRunner: QueryRunner): Promise<number> {
+    const esc = (name: string) => queryRunner.connection.driver.escape(name);
+    const [row]: Array<{ count: string | number }> = await queryRunner.query(
+        `SELECT COUNT(*) AS ${esc('count')} FROM ${escTable(queryRunner, qualifiedTableName(queryRunner, LEGACY_TABLE))}
+         WHERE ${esc('variantId')} IS NULL OR ${esc('channelId')} IS NULL`,
     );
+    return Number(row?.count ?? 0);
+}
+
+/**
+ * An EXISTS condition on the group's PriceList entry for the v3 row `l`, at quantity 1. With
+ * `sameValues`, the entry must also have the row's price and the values of the columns both
+ * tables have, such as custom fields.
+ */
+function entryExists(queryRunner: QueryRunner, group: PriceGroup, sameValues: string[] = []): string {
+    const esc = (name: string) => queryRunner.connection.driver.escape(name);
+    const entries = escTable(queryRunner, qualifiedTableName(queryRunner, ENTRY_TABLE));
+    const same = sameValues
+        .map(c => `AND (e.${esc(c)} = l.${esc(c)} OR (e.${esc(c)} IS NULL AND l.${esc(c)} IS NULL))`)
+        .join(' ');
+    return `EXISTS (
+             SELECT 1 FROM ${entries} e
+             WHERE e.${esc('priceListId')} = ${sqlLiteral(String(group.priceListId))}
+             AND e.${esc('productVariantId')} = l.${esc('variantId')} AND e.${esc('minQuantity')} = 1 ${same}
+         )`;
 }
 
 /**
@@ -452,10 +523,7 @@ async function copyPrices(queryRunner: QueryRunner, group: PriceGroup): Promise<
     const esc = (name: string) => queryRunner.connection.driver.escape(name);
     const legacyTable = qualifiedTableName(queryRunner, LEGACY_TABLE);
     const entryTable = qualifiedTableName(queryRunner, ENTRY_TABLE);
-    const legacyColumns = new Set((await queryRunner.getTable(legacyTable))?.columns.map(c => c.name));
-    const shared = ((await queryRunner.getTable(entryTable))?.columns ?? [])
-        .map(c => c.name)
-        .filter(name => !COPY_SETS.has(name) && legacyColumns.has(name));
+    const shared = await findSharedColumns(queryRunner);
     const id = await getExplicitIdClauses(queryRunner, entryTable);
     const insertColumns = ['priceListId', 'productVariantId', 'type', 'price', 'percentage', 'minQuantity']
         .concat(shared)
@@ -475,25 +543,30 @@ async function copyPrices(queryRunner: QueryRunner, group: PriceGroup): Promise<
         `INSERT INTO ${escTable(queryRunner, entryTable)} (${id.columns}${insertColumns})
          SELECT ${id.select}${selectColumns} FROM ${source} l
          WHERE ${groupCondition(queryRunner, group)}
-         AND NOT EXISTS (
-             SELECT 1 FROM ${escTable(queryRunner, entryTable)} e
-             WHERE e.${esc('priceListId')} = ${sqlLiteral(String(group.priceListId))}
-             AND e.${esc('productVariantId')} = l.${esc('variantId')} AND e.${esc('minQuantity')} = 1
-         )`,
+         AND NOT ${entryExists(queryRunner, group)}`,
         undefined,
-        // A structured result, which carries the number of inserted rows
+        // A structured result, which carries the number of inserted rows on every supported driver
+        // (the e2e tests check the exact counts on SQLite, PostgreSQL, MySQL and MariaDB)
         true,
     );
     return result.affected ?? 0;
 }
 
+/**
+ * The newest v3 price of each variant in the groups which its PriceList doesn't hold: no entry at
+ * quantity 1, or one with another price or other values in the columns both tables have, such as
+ * custom fields. The timestamps are not compared.
+ */
 async function findNotAppliedPrices(
     queryRunner: QueryRunner,
     groups: PriceGroup[],
 ): Promise<LegacyProductVariantPriceRemovalResult['notApplied']> {
     const esc = (name: string) => queryRunner.connection.driver.escape(name);
     const source = escTable(queryRunner, qualifiedTableName(queryRunner, LEGACY_TABLE));
-    const entries = escTable(queryRunner, qualifiedTableName(queryRunner, ENTRY_TABLE));
+    const compared = [
+        'price',
+        ...(await findSharedColumns(queryRunner)).filter(c => c !== 'createdAt' && c !== 'updatedAt'),
+    ];
     const notApplied: LegacyProductVariantPriceRemovalResult['notApplied'] = [];
     for (const group of groups) {
         const missing: Array<{ variantId: string | number; price: string | number }> =
@@ -501,12 +574,7 @@ async function findNotAppliedPrices(
                 `SELECT l.${esc('variantId')} AS ${esc('variantId')}, l.${esc('price')} AS ${esc('price')}
              FROM ${source} l
              WHERE ${groupCondition(queryRunner, group)}
-             AND NOT EXISTS (
-                 SELECT 1 FROM ${entries} e
-                 WHERE e.${esc('priceListId')} = ${sqlLiteral(String(group.priceListId))}
-                 AND e.${esc('productVariantId')} = l.${esc('variantId')} AND e.${esc('minQuantity')} = 1
-                 AND e.${esc('price')} = l.${esc('price')}
-             )
+             AND NOT ${entryExists(queryRunner, group, compared)}
              ORDER BY l.${esc('variantId')}`,
             );
         notApplied.push(
@@ -519,6 +587,16 @@ async function findNotAppliedPrices(
         );
     }
     return notApplied;
+}
+
+/** The columns of the entry table which the copy fills from the v3 column of the same name. */
+async function findSharedColumns(queryRunner: QueryRunner): Promise<string[]> {
+    const legacy = await queryRunner.getTable(qualifiedTableName(queryRunner, LEGACY_TABLE));
+    const entry = await queryRunner.getTable(qualifiedTableName(queryRunner, ENTRY_TABLE));
+    const legacyColumns = new Set(legacy?.columns.map(c => c.name));
+    return (entry?.columns ?? [])
+        .map(c => c.name)
+        .filter(name => !COPY_SETS.has(name) && legacyColumns.has(name));
 }
 
 /**

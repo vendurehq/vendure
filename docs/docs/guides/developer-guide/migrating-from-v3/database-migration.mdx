@@ -227,7 +227,7 @@ Grants added on v4 servers are kept.
 
 It refuses to drop the tables while rows of a Channel without a Store are left.
 
-`removeLegacyProductVariantPriceTable` copies nothing. It lists each v3 price that differs from the entry of its PriceList, or has none, as **not applied**, in its result and its log. Each was changed or deleted on a v4 server, or set on a v3 server after the upgrade. Set the ones still needed again. Then it drops `product_variant_price`. It refuses to drop the table while it holds prices of a Channel without a Store, or prices whose PriceList is missing: copy them with `migrateProductVariantPricesToPriceLists` and `onlyChannelIds`, or delete them.
+`removeLegacyProductVariantPriceTable` copies nothing. It lists each v3 price whose PriceList entry is missing, or has another price or other custom field values, as **not applied**, in its result and its log. Each was changed or deleted on a v4 server, or set on a v3 server after the upgrade. Set the ones still needed again. Then it drops `product_variant_price`. It refuses to drop the table while it holds rows with no variant or no Channel, prices of a Channel without a Store, or prices whose PriceList is missing: copy them with `migrateProductVariantPricesToPriceLists` and `onlyChannelIds`, or delete them.
 
 **Done when:** both migrations succeed, the helpers log their results, you have acted on any "Not applied" grants, assignments and prices, and v4 starts without the warning.
 
@@ -281,7 +281,9 @@ The helper copies the values of the custom fields that both tables have. Move th
 
 Call it after `migrateChannelsToStores`, which writes the Stores and their base lists. It copies only the prices whose entry is missing, so it can be run again. A second run also restores the entries that v4 servers deleted in between, so once v4 servers are live, pass `{ onlyChannelIds }` to copy only the prices of those Channels. Prices of a Channel without a Store are skipped, counted in the result (`skipped` and `skippedChannelIds`) and logged. Once `migrateChannelsToStores` has written their Stores, copy them with `migrateProductVariantPricesToPriceLists(queryRunner, { onlyChannelIds })`.
 
-On startup, Vendure refuses to start while `product_variant_price` has rows and `price_list_entry` has none, because the helper has not run. With `synchronize: true`, Vendure copies the prices instead.
+On startup, Vendure refuses to start while a Channel's v3 prices in a currency have not been copied: their PriceList is missing, or holds none of them. With `synchronize: true`, Vendure copies the prices instead. Single prices missing from a list don't count, since v4 servers delete prices.
+
+Rows with no variant or no Channel can't be copied. The helper counts them in its result (`withoutVariantOrChannel`) and logs them. Delete them before you remove the v3 table.
 
 The helper leaves the v3 table in place for v3 servers, and Vendure logs a warning on startup while it exists. Prices changed on a v3 server after the upgrade don't reach v4 servers, so avoid changing prices on v3 servers during a rolling deployment. Once the last v3 server has stopped, call [`removeLegacyProductVariantPriceTable`](/reference/typescript-api/migration/remove-legacy-product-variant-price-table): see [Removing the legacy tables](#removing-the-legacy-tables). Code that reads or writes `product_variant_price` by name must use `price_list_entry` and `price_list` instead.
 
