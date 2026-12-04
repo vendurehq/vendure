@@ -13,7 +13,7 @@ import {
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
 import DataLoader from 'dataloader';
-import { In, IsNull } from 'typeorm';
+import { In, IsNull, SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
@@ -62,6 +62,7 @@ import { ChannelEnabledChecker } from '../helpers/channel-enabled-checker/channe
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
+import { priceScopeOf } from '../helpers/price-list-resolver/price-scope';
 import { BasePrice, BasePriceService } from '../helpers/price-list/base-price.service';
 import { ProductPriceApplicator } from '../helpers/product-price-applicator/product-price-applicator';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
@@ -291,10 +292,12 @@ export class ProductVariantService {
         productId: ID,
         relations?: RelationPaths<ProductVariant>,
     ): Promise<Array<Translated<ProductVariant>>> {
-        // The scope is part of the key, as a RequestContext can be switched to another Channel
+        // The price scope is part of the key, as a RequestContext can be switched to another Channel
+        const scope = priceScopeOf(ctx);
         const key = [
-            ctx.channelId,
-            ctx.currencyCode,
+            scope?.storeId,
+            scope?.marketId,
+            scope?.currencyCode,
             ctx.languageCode,
             ...(relations ?? ['*']).slice().sort(),
         ];
@@ -316,26 +319,15 @@ export class ProductVariantService {
         productIds: readonly ID[],
         relations?: RelationPaths<ProductVariant>,
     ): Promise<Array<Array<Translated<ProductVariant>>>> {
-        // The list limit is per Product, so it is applied to the groups below, not to the query
-        const variants = await this.buildProductVariantsQuery(ctx, {}, relations, true)
-            .andWhere('productvariant.productId IN (:...productIds)', { productIds })
-            .getMany();
-        const limit =
-            ctx.apiType === 'shop'
-                ? this.configService.apiOptions.shopListQueryLimit
-                : this.configService.apiOptions.adminListQueryLimit;
-        const groups = new Map<string, ProductVariant[]>(productIds.map(id => [String(id), []]));
-        for (const variant of variants) {
-            const group = groups.get(String(variant.productId));
-            if (group && group.length < limit) {
-                group.push(variant);
-            }
-        }
-        const listed = Array.from(groups.values()).flat();
-        await this.preloadChannelPrices(ctx, listed);
-        const items = await this.applyPricesAndTranslateVariants(ctx, listed);
+        const qb = this.buildProductVariantsQuery(ctx, {}, relations, true).andWhere(
+            'productvariant.productId IN (:...productIds)',
+            { productIds },
+        );
+        this.limitVariantsPerProduct(ctx, qb, productIds);
+        const variants = await qb.getMany();
+        const items = await this.applyPricesAndTranslateVariants(ctx, variants);
         // The price fields are resolved again on the translated objects
-        items.forEach((item, i) => this.productPriceApplicator.carryCatalogPrices(listed[i], item));
+        items.forEach((item, i) => this.productPriceApplicator.carryCatalogPrices(variants[i], item));
         const byProductId = new Map<string, Array<Translated<ProductVariant>>>();
         for (const item of items) {
             const group = byProductId.get(String(item.productId)) ?? [];
@@ -343,6 +335,43 @@ export class ProductVariantService {
             byProductId.set(String(item.productId), group);
         }
         return productIds.map(id => byProductId.get(String(id)) ?? []);
+    }
+
+    /**
+     * Applies the list limit to each Product of a query for the variants of several Products, in
+     * the database, so that the variants over the limit are not loaded. The variants of a Product
+     * are ranked in the order of the list, by a subquery with the same restrictions as `qb`.
+     */
+    private limitVariantsPerProduct(
+        ctx: RequestContext,
+        qb: SelectQueryBuilder<ProductVariant>,
+        productIds: readonly ID[],
+    ): void {
+        const { shopListQueryLimit, adminListQueryLimit } = this.configService.apiOptions;
+        const ranked = this.buildProductVariantsQuery(ctx, {}, [], true)
+            .andWhere('productvariant.productId IN (:...productIds)', { productIds })
+            .select('productvariant.id', 'id')
+            .addSelect(
+                'ROW_NUMBER() OVER (PARTITION BY productvariant.productId ORDER BY productvariant.id ASC)',
+                'position',
+            )
+            .orderBy()
+            .skip(undefined)
+            .take(undefined);
+        // The strategy is otherwise applied only to a query which is run, not to a subquery
+        this.configService.authOptions.entityAccessControlStrategy.applyAccessControl?.(
+            ranked,
+            ProductVariant,
+            ctx,
+        );
+        const alias = qb.escape('ranked_variants');
+        qb.andWhere(
+            `productvariant.id IN (SELECT ${alias}.${qb.escape('id')} FROM (${ranked.getQuery()}) ${alias} ` +
+                `WHERE ${alias}.${qb.escape('position')} <= :perProductLimit)`,
+        ).setParameters({
+            ...ranked.getParameters(),
+            perProductLimit: ctx.apiType === 'shop' ? shopListQueryLimit : adminListQueryLimit,
+        });
     }
 
     private buildProductVariantsQuery(

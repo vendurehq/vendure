@@ -1,5 +1,6 @@
 import { CurrencyCode, LanguageCode, SortOrder } from '@vendure/common/lib/generated-types';
 import {
+    ConfigService,
     DefaultJobQueuePlugin,
     DefaultSearchPlugin,
     mergeConfig,
@@ -18,7 +19,7 @@ import {
     ErrorResultGuard,
 } from '@vendure/testing';
 import path from 'path';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
@@ -58,6 +59,22 @@ const getPageVariantPricesShopDocument = graphqlShop(`
             items {
                 id
                 variants {
+                    id
+                    sku
+                    price
+                    priceWithTax
+                    currencyCode
+                }
+            }
+        }
+    }
+`);
+
+const getVariantListPricesShopDocument = graphqlShop(`
+    query GetVariantListPricesShop($id: ID!) {
+        product(id: $id) {
+            variantList(options: { sort: { id: ASC } }) {
+                items {
                     id
                     sku
                     price
@@ -205,11 +222,16 @@ describe('ProductVariant price loading', () => {
         expect(await basePriceLists(id)).toEqual(['base:2', 'default-usd']);
     });
 
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
     it('loads the variants of a page of Products with one price query', async () => {
+        // The reference values come from `variantList`, which is not batched
         const single = new Map<string, unknown>();
         for (const id of ['T_1', 'T_2', 'T_3']) {
-            const result = await shopClient.query(getVariantPricesShopDocument, { id });
-            single.set(id, result.product?.variants);
+            const result = await shopClient.query(getVariantListPricesShopDocument, { id });
+            single.set(id, result.product?.variantList.items);
         }
         const resolvePrices = vi.spyOn(server.app.get(PriceListResolver), 'resolveCatalogPrices');
         const listVariants = vi.spyOn(server.app.get(ProductVariantService), 'getVariantsByProductId');
@@ -225,7 +247,25 @@ describe('ProductVariant price loading', () => {
         for (const item of products.items) {
             expect(item.variants).toEqual(single.get(item.id));
         }
-        vi.restoreAllMocks();
+    });
+
+    it('applies the list limit to the variants of each Product of a page', async () => {
+        const options = { options: { take: 2, sort: { id: SortOrder.ASC } } };
+        const unlimited = await shopClient.query(getPageVariantPricesShopDocument, options);
+        const { apiOptions } = server.app.get(ConfigService);
+        const { shopListQueryLimit } = apiOptions;
+        let limited: typeof unlimited;
+        try {
+            Object.assign(apiOptions, { shopListQueryLimit: 2 });
+            limited = await shopClient.query(getPageVariantPricesShopDocument, options);
+        } finally {
+            Object.assign(apiOptions, { shopListQueryLimit });
+        }
+
+        expect(unlimited.products.items[0].variants.length).toBeGreaterThan(2);
+        expect(limited.products.items.map(p => p.variants)).toEqual(
+            unlimited.products.items.map(p => p.variants.slice(0, 2)),
+        );
     });
 
     it('Admin API shows each Channel its own prices, with one price row per Channel', async () => {
