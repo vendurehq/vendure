@@ -341,7 +341,7 @@ export class IndexerController {
             });
             if (updatedVariants.length === 0) {
                 const clone = new Product({ id: product.id });
-                await this.entityHydrator.hydrate(ctx, clone, { relations: ['translations' as never] });
+                await this.entityHydrator.hydrate(ctx, clone, { relations: ['translations'] });
                 product.translations = clone.translations;
                 await this.saveSyntheticVariant(ctx, product);
             } else {
@@ -412,7 +412,7 @@ export class IndexerController {
 
     private async getAllChannels(
         ctx: RequestContext,
-        options?: FindManyOptions<Channel> | undefined,
+        options?: FindManyOptions<Channel>,
     ): Promise<Channel[]> {
         return await this.connection
             .getRepository(ctx, Channel)
@@ -664,8 +664,8 @@ export class IndexerController {
                                 0 < (await this.productVariantService.getSaleableStockLevel(ctx, variant));
                             const productInStock = await this.requestContextCache.get(
                                 ctx,
-                                // TODO(v4-channels P3-6): the stock cache key is per channel; once stock resolves from Store, Market and SalesChannel it needs all three.
-                                `productVariantsStock-${variant.productId}-${ctx.channelId}`,
+                                // TODO(v4-channels P7-1): the index has one row per Channel, so it holds the stock of the context's Market and SalesChannel only.
+                                `productVariantsStock-${variant.productId}-${ctx.channelId}-${String(ctx.market?.id)}-${String(ctx.salesChannel?.id)}`,
                                 () =>
                                     this.connection
                                         .getRepository(ctx, ProductVariant)

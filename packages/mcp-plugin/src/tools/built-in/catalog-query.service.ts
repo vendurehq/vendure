@@ -5,23 +5,23 @@ import {
     ChannelEnabledChecker,
     ConfigService,
     ID,
-    idsAreEqual,
     ListQueryBuilder,
     ListQueryOptions,
     Product,
     ProductVariant,
     ProductVariantService,
     RequestContext,
-    StockLevel,
+    StockLevelService,
     TransactionalConnection,
     Translated,
     TranslatorService,
 } from '@vendure/core';
-import { FindOptionsWhere, In, IsNull, Raw } from 'typeorm';
+import { FindOptionsWhere, IsNull, Raw } from 'typeorm';
 
 @Injectable()
 export class McpCatalogQueryService {
     constructor(
+        private stockLevelService: StockLevelService,
         private readonly connection: TransactionalConnection,
         private readonly configService: ConfigService,
         private readonly productVariantService: ProductVariantService,
@@ -70,25 +70,15 @@ export class McpCatalogQueryService {
         return grouped;
     }
 
-    // One StockLevel query for the whole page, instead of one per variant.
+    // The StockLevelService batches the StockLevel query for the whole page, and counts only the
+    // StockLocations which serve the request.
     async withAvailableStock(
         ctx: RequestContext,
         variants: ProductVariant[],
     ): Promise<Array<{ variant: ProductVariant; stockOnHand: number }>> {
-        if (variants.length === 0) {
-            return [];
-        }
-        const stockLevels = await this.connection.getRepository(ctx, StockLevel).find({
-            where: { productVariantId: In(variants.map(variant => variant.id)) },
-        });
-        const { stockLocationStrategy } = this.configService.catalogOptions;
         return Promise.all(
             variants.map(async variant => {
-                const { stockOnHand } = await stockLocationStrategy.getAvailableStock(
-                    ctx,
-                    variant.id,
-                    stockLevels.filter(level => idsAreEqual(level.productVariantId, variant.id)),
-                );
+                const { stockOnHand } = await this.stockLevelService.getAvailableStock(ctx, variant.id);
                 return { variant, stockOnHand };
             }),
         );

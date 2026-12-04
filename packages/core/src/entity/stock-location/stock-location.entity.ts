@@ -1,7 +1,11 @@
-import { DeepPartial } from '@vendure/common/lib/shared-types';
+import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { Column, Entity, JoinTable, ManyToMany, OneToMany } from 'typeorm';
-
 import type { RequestContext } from '../../api/common/request-context';
+import { Owned } from '../../common/types/common-types';
+import { OwnerColumns } from '../owner/owner-columns.decorator';
+import { Seller } from '../seller/seller.entity';
+import { Store } from '../store/store.entity';
+
 import { ChannelAware } from '../../common/types/common-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
@@ -25,10 +29,19 @@ import { StockMovement } from '../stock-movement/stock-movement.entity';
  * @docsCategory entities
  */
 @Entity()
-export class StockLocation extends VendureEntity implements HasCustomFields, ChannelAware {
+@OwnerColumns()
+export class StockLocation extends VendureEntity implements HasCustomFields, ChannelAware, Owned {
     constructor(input: DeepPartial<StockLocation>) {
         super(input);
     }
+    ownerStoreId: ID | null;
+
+    ownerStore?: Store | null;
+
+    ownerSellerId: ID | null;
+
+    ownerSeller?: Seller | null;
+
     @Column()
     name: string;
 

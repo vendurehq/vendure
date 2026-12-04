@@ -1,11 +1,12 @@
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
-import { Column, Entity, Index, ManyToOne, Unique } from 'typeorm';
+import { Column, Entity, Index, JoinTable, ManyToMany, ManyToOne, Unique } from 'typeorm';
 
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
 import { CustomSalesChannelFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';
 import { Market } from '../market/market.entity';
+import { StockLocation } from '../stock-location/stock-location.entity';
 import { Store } from '../store/store.entity';
 
 /**
@@ -82,6 +83,16 @@ export class SalesChannel extends VendureEntity implements HasCustomFields {
      */
     @Column('varchar', { default: SalesChannelAssortment.ALL_EXCEPT })
     assortment: SalesChannelAssortment;
+
+    /**
+     * @description
+     * Narrows the stock locations which serve the SalesChannel. Empty means all of the Store's.
+     *
+     * @since 4.0.0
+     */
+    @ManyToMany(type => StockLocation)
+    @JoinTable()
+    stockLocations: StockLocation[];
 
     @Column(type => CustomSalesChannelFields)
     customFields: CustomSalesChannelFields;

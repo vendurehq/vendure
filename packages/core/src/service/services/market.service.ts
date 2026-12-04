@@ -22,6 +22,7 @@ import { Market } from '../../entity/market/market.entity';
 import { PaymentMethod } from '../../entity/payment-method/payment-method.entity';
 import { Country } from '../../entity/region/country.entity';
 import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
+import { StockLocation } from '../../entity/stock-location/stock-location.entity';
 import { Store } from '../../entity/store/store.entity';
 import { Zone } from '../../entity/zone/zone.entity';
 import { EventBus } from '../../event-bus/event-bus';
@@ -32,6 +33,7 @@ import { patchEntity } from '../helpers/utils/patch-entity';
 
 import { ChannelService } from './channel.service';
 import { GlobalSettingsService } from './global-settings.service';
+import { StockLocationService } from './stock-location.service';
 
 /**
  * The Market fields which mirror a Channel field, by the name of the Channel input field. A
@@ -92,6 +94,7 @@ export class MarketService {
         private globalSettingsService: GlobalSettingsService,
         private customFieldRelationService: CustomFieldRelationService,
         private eventBus: EventBus,
+        private stockLocationService: StockLocationService,
     ) {}
 
     /**
@@ -154,6 +157,19 @@ export class MarketService {
             .relation(Market, 'countries')
             .of(market.id)
             .loadMany<Country>();
+    }
+
+    /**
+     * @description
+     * Returns the StockLocations which the Market is narrowed to. None means all of the Store's.
+     */
+    getStockLocations(ctx: RequestContext, market: Market): Promise<StockLocation[]> {
+        return this.connection
+            .getRepository(ctx, Market)
+            .createQueryBuilder()
+            .relation(Market, 'stockLocations')
+            .of(market.id)
+            .loadMany();
     }
 
     /**
@@ -308,8 +324,23 @@ export class MarketService {
     private async setZonesAndCountries(
         ctx: RequestContext,
         market: Market,
-        input: Pick<UpdateMarketInput, 'defaultTaxZoneId' | 'defaultShippingZoneId' | 'countryIds'>,
+        input: Pick<
+            UpdateMarketInput,
+            'defaultTaxZoneId' | 'defaultShippingZoneId' | 'countryIds' | 'stockLocationIds'
+        >,
     ): Promise<void> {
+        if (input.stockLocationIds) {
+            const ids = unique(input.stockLocationIds.map(String));
+            const storeLocationIds = await this.stockLocationService.getStoreStockLocationIds(
+                ctx,
+                market.storeId,
+            );
+            const foreign = ids.find(id => !storeLocationIds.some(other => idsAreEqual(other, id)));
+            if (foreign) {
+                throw new EntityNotFoundError('StockLocation', foreign);
+            }
+            market.stockLocations = ids.map(id => ({ id }) as StockLocation);
+        }
         if (input.defaultTaxZoneId) {
             market.defaultTaxZone = await this.connection.getEntityOrThrow(ctx, Zone, input.defaultTaxZoneId);
         }

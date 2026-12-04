@@ -14,7 +14,7 @@ export interface TrackInventoryInputs {
     /** `ProductVariant.trackInventory`. */
     variant: GlobalFlag;
     /** `Channel.trackInventory` of the Channel the request (or Order) belongs to. */
-    channel: boolean;
+    store: boolean;
 }
 
 /**
@@ -44,5 +44,5 @@ export function resolveTrackInventory(inputs: TrackInventoryInputs): boolean {
     if (inputs.variant === GlobalFlag.FALSE) {
         return false;
     }
-    return inputs.channel;
+    return inputs.store;
 }

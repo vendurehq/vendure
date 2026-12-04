@@ -183,6 +183,7 @@ import { PaymentService } from './payment.service';
 import { ProductVariantService } from './product-variant.service';
 import { PromotionService } from './promotion.service';
 import { StockLevelService } from './stock-level.service';
+import { StockLocationService } from './stock-location.service';
 
 /**
  * Thrown inside `cancelOrder` to roll back its transaction when the `Cancelled` transition is
@@ -269,6 +270,7 @@ export interface RepriceOrderInput {
 @Instrument()
 export class OrderService implements OnApplicationBootstrap {
     constructor(
+        private stockLocationService: StockLocationService,
         private connection: TransactionalConnection,
         private configService: ConfigService,
         private productVariantService: ProductVariantService,
@@ -778,6 +780,32 @@ export class OrderService implements OnApplicationBootstrap {
         });
         await this.eventBus.publish(new OrderEvent(ctx, updatedOrder, 'updated'));
         return updatedOrder;
+    }
+
+    /**
+     * @description
+     * Sets where the customer collects the Order, or clears it with `null`. Stock for the Order
+     * is then allocated from that StockLocation only. It must serve the context's Store, though
+     * it need not be in the lists of the Market or SalesChannel.
+     *
+     * @since 4.0.0
+     */
+    async setCollectAtStockLocation(
+        ctx: RequestContext,
+        orderId: ID,
+        stockLocationId: ID | null,
+    ): Promise<Order> {
+        const order = await this.getOrderOrThrow(ctx, orderId);
+        if (stockLocationId != null) {
+            const storeIds = await this.stockLocationService.getStoreStockLocationIds(ctx, ctx.storeId);
+            if (!storeIds.some(id => idsAreEqual(id, stockLocationId))) {
+                throw new EntityNotFoundError('StockLocation', stockLocationId);
+            }
+        }
+        await this.connection
+            .getRepository(ctx, Order)
+            .update(order.id, { collectAtStockLocationId: stockLocationId });
+        return assertFound(this.findOne(ctx, order.id));
     }
 
     /**

@@ -162,7 +162,7 @@ export const productDuplicator = new EntityDuplicator({
                     },
                     assets: true,
                     featuredAsset: true,
-                    stockLevels: true,
+                    stockLevels: { stockLocation: true },
                     facetValues: true,
                     productVariantPrices: true,
                     taxCategory: true,
@@ -232,6 +232,26 @@ export const productDuplicator = new EntityDuplicator({
                 duplicatedProduct,
                 productVariants.map(variant => variant.sku),
             );
+            // Only the owner of a StockLocation sets its stock, so the copy gets no stock elsewhere.
+            const editableStockLevels = await Promise.all(
+                productVariants.map(async variant => {
+                    const levels = [];
+                    for (const stockLevel of variant.stockLevels) {
+                        const { stockLocation } = stockLevel;
+                        const unowned =
+                            stockLocation.ownerStoreId == null && stockLocation.ownerSellerId == null;
+                        if (
+                            unowned ||
+                            (await ownerAccessChecker.canEdit(ctx, stockLocation, [
+                                Permission.UpdateStockLocation,
+                            ]))
+                        ) {
+                            levels.push(stockLevel);
+                        }
+                    }
+                    return levels;
+                }),
+            );
             const variantInput: CreateProductVariantInput[] = productVariants.map((variant, i) => {
                 // Shared option groups keep their option ids; copied groups have new ones
                 const optionIds = variant.options.map(o => copiedOptionIds.get(o.id.toString()) ?? o.id);
@@ -258,7 +278,7 @@ export const productDuplicator = new EntityDuplicator({
                     }),
                     optionIds,
                     facetValueIds: variant.facetValues.map(value => value.id),
-                    stockLevels: variant.stockLevels.map(stockLevel => ({
+                    stockLevels: editableStockLevels[i].map(stockLevel => ({
                         stockLocationId: stockLevel.stockLocationId,
                         stockOnHand: stockLevel.stockOnHand,
                         trackInventory: stockLevel.trackInventory,

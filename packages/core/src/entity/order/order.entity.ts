@@ -7,15 +7,16 @@ import {
 } from '@vendure/common/lib/generated-types';
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { summate } from '@vendure/common/lib/shared-utils';
-import { BeforeInsert, Column, Entity, Index, JoinTable, ManyToMany, ManyToOne, OneToMany } from 'typeorm';
-
 import type { RequestContext } from '../../api/common/request-context';
+import type { OrderPricingProblem } from '../../config/order/order-pricing-strategy';
+
+import { BeforeInsert, Column, Entity, Index, JoinTable, ManyToMany, ManyToOne, OneToMany } from 'typeorm';
 import { Calculated } from '../../common/calculated-decorator';
 import { InternalServerError } from '../../common/error/errors';
 import { OrderPricingStatus, PricedCharge } from '../../common/order-pricing/order-price-snapshot-types';
 import { ChannelAware } from '../../common/types/common-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
-import type { OrderPricingProblem } from '../../config/order/order-pricing-strategy';
+
 import { OrderState } from '../../service/helpers/order-state-machine/order-state';
 import { VendureEntity } from '../base/base.entity';
 import {
@@ -33,6 +34,7 @@ import { OrderModification } from '../order-modification/order-modification.enti
 import { Payment } from '../payment/payment.entity';
 import { Promotion } from '../promotion/promotion.entity';
 import { ShippingLine } from '../shipping-line/shipping-line.entity';
+import { StockLocation } from '../stock-location/stock-location.entity';
 import { Surcharge } from '../surcharge/surcharge.entity';
 import { Zone } from '../zone/zone.entity';
 
@@ -55,6 +57,20 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
 
     @Column('varchar', { default: OrderType.Regular })
     type: OrderType;
+
+    /**
+     * @description
+     * Where the customer collects the Order. Stock for the Order is then allocated from this
+     * StockLocation only. Set with `OrderService.setCollectAtStockLocation()`.
+     *
+     * @since 4.0.0
+     */
+    @Index()
+    @ManyToOne(type => StockLocation, { nullable: true, onDelete: 'SET NULL' })
+    collectAtStockLocation?: StockLocation | null;
+
+    @EntityId({ nullable: true })
+    collectAtStockLocationId?: ID | null;
 
     @OneToMany(type => Order, sellerOrder => sellerOrder.aggregateOrder)
     sellerOrders: Order[];

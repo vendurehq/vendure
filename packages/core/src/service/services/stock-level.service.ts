@@ -15,6 +15,7 @@ import { RequestContextCacheService } from '../../cache/request-context-cache.se
 import { Instrument } from '../../common/instrument-decorator';
 import { idsAreEqual } from '../../common/utils';
 import { AvailableStock } from '../../config/catalog/stock-location-strategy';
+import { getStockSettings } from '../../config/catalog/stock-settings';
 import { resolveTrackInventory } from '../../config/catalog/track-inventory';
 import { ConfigService } from '../../config/config.service';
 import { Logger } from '../../config/logger/vendure-logger';
@@ -169,7 +170,13 @@ export class StockLevelService {
             options?.productVariant?.trackInventory != null
                 ? options.productVariant
                 : await this.getVariantTrackingLoader(ctx).load(productVariantId);
-        return stockLocationStrategy.getAvailableStock(ctx, productVariantId, stockLevels, productVariant);
+        const usableIds = await this.stockLocationService.getUsableStockLocationIds(ctx);
+        return stockLocationStrategy.getAvailableStock(
+            ctx,
+            productVariantId,
+            stockLevels.filter(level => usableIds.some(id => idsAreEqual(id, level.stockLocationId))),
+            productVariant,
+        );
     }
 
     /**
@@ -214,8 +221,7 @@ export class StockLevelService {
         return resolveTrackInventory({
             stockLevel: stockLevel?.trackInventory,
             variant: productVariant.trackInventory,
-            // TODO(v4-channels P3-6): resolveTrackInventory({ channel }) needs a boolean; pass ctx.store.trackInventory once it allows no Store.
-            channel: ctx.channel.trackInventory,
+            store: getStockSettings(ctx).trackInventory,
         });
     }
 

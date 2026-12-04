@@ -53,6 +53,11 @@ export {
 export { SkuConflict, findSkuConflicts, formatSkuConflicts } from './v4_0_sku_conflicts';
 export { SlugConflict, findSlugConflicts, formatSlugConflicts } from './v4_0_slug_conflicts';
 export {
+    SharedStockLocation,
+    StockLocationOwnersMigrationResult,
+    migrateStockLocationOwners,
+} from './v4_0_stock_location_owners';
+export {
     CatalogAssignmentsMigrationOptions,
     CatalogAssignmentsMigrationResult,
     LegacyCatalogAssignmentRemovalResult,
