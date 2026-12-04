@@ -1086,7 +1086,7 @@ input CreateAddressInput {
   lastName: String!
   emailAddress: String!
   password: String!
-  """Grants the Roles on the active Channel. Cannot be combined with roleAssignments."""
+  """Grants the Roles on the active Channel, and globally on the default Channel. Cannot be combined with roleAssignments."""
   roleIds: [ID!]
   """The RoleAssignments to create for the new Administrator's User. Cannot be combined with roleIds."""
   roleAssignments: [RoleAssignmentInput!]
@@ -1114,7 +1114,8 @@ which gets determined by the User who does the request.
 """
 input CreateApiKeyInput {
   """
-  Which roles to attach to this ApiKey, granted on the active Channel.
+  Which roles to attach to this ApiKey, granted on the active Channel, and globally on the
+  default Channel.
   You may only grant roles which you, yourself have.
   Cannot be combined with roleAssignments.
   """
@@ -5839,9 +5840,10 @@ input UpdateAddressInput {
   emailAddress: String
   password: String
   """
-  Replaces the User's Roles on the active Channel: Roles held there but absent from the list
-  are removed, Roles in the list not yet held are assigned. The active user must be permitted
-  to make each of those changes, including the removals.
+  Replaces the User's Roles on the active Channel, and its global Roles on the default Channel:
+  Roles held there but absent from the list are removed, Roles in the list not yet held are
+  assigned. The active user must be permitted to make each of those changes, including the
+  removals.
   """
   roleIds: [ID!]
   customFields: JSON
@@ -5865,8 +5867,9 @@ input UpdateAddressInput {
   """ID of the ApiKey"""
   id: ID!
   """
-  Which roles to attach to this ApiKey, replacing its Roles on the active Channel: Roles held
-  there but absent from the list are removed, Roles in the list not yet held are assigned.
+  Which roles to attach to this ApiKey, replacing its Roles on the active Channel, and its global
+  Roles on the default Channel: Roles held there but absent from the list are removed, Roles in
+  the list not yet held are assigned.
   You may only make changes for roles which you, yourself have, including the removals.
   """
   roleIds: [ID!]

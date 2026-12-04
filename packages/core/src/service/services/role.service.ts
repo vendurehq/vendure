@@ -154,24 +154,20 @@ export class RoleService {
      * @since 3.7.3
      */
     getVisibleRoleIds(ctx: RequestContext): Promise<ID[]> {
-        return this.requestContextCache.get(
-            ctx,
-            `RoleService.getVisibleRoleIds.user(${String(ctx.activeUserId)})`,
-            async () => {
-                // TODO: this materializes the full role list per request and builds
-                // IN clauses proportional to the role count; rework the gate into a SQL
-                // predicate on the list query (the owner columns make that possible) for
-                // instances with thousands of Roles.
-                const allRoles = await this.getAllRoles(ctx);
-                const visibleRoleIds: ID[] = [];
-                for (const role of allRoles) {
-                    if (await this.activeUserCanReadRole(ctx, role)) {
-                        visibleRoleIds.push(role.id);
-                    }
+        return this.requestContextCache.get(ctx, this.visibleRoleIdsCacheKey(ctx.activeUserId), async () => {
+            // TODO: this materializes the full role list per request and builds
+            // IN clauses proportional to the role count; rework the gate into a SQL
+            // predicate on the list query (the owner columns make that possible) for
+            // instances with thousands of Roles.
+            const allRoles = await this.getAllRoles(ctx);
+            const visibleRoleIds: ID[] = [];
+            for (const role of allRoles) {
+                if (await this.activeUserCanReadRole(ctx, role)) {
+                    visibleRoleIds.push(role.id);
                 }
-                return visibleRoleIds;
-            },
-        );
+            }
+            return visibleRoleIds;
+        });
     }
 
     findOne(ctx: RequestContext, roleId: ID, relations?: RelationPaths<Role>): Promise<Role | undefined> {
@@ -249,8 +245,8 @@ export class RoleService {
      * only, a Store or Seller by global assignments and by those at that scope.
      *
      * Unlike the context's check, this resolves the active user's permissions from their role
-     * assignments once per request, rather than reading the cached session. So an assignment
-     * changed earlier in the same request already counts.
+     * assignments once per request, rather than reading the cached session. An assignment which
+     * the {@link RoleAssignmentService} changes earlier in the same request already counts.
      *
      * @since 4.0.0
      */
@@ -407,11 +403,30 @@ export class RoleService {
         if (activeUserId == null) {
             return { globalPermissions: [], storePermissions: [], sellerPermissions: [] };
         }
-        return this.requestContextCache.get(
-            ctx,
-            `RoleService.getActiveUserResolvedPermissions.user(${activeUserId})`,
-            () => this.rolePermissionResolver.resolvePermissions(activeUserId),
+        return this.requestContextCache.get(ctx, this.resolvedPermissionsCacheKey(activeUserId), () =>
+            this.rolePermissionResolver.resolvePermissions(activeUserId),
         );
+    }
+
+    /**
+     * @description
+     * Drops what this request context has cached about the User's permissions, so that later
+     * checks with it read their role assignments again. The {@link RoleAssignmentService} calls
+     * it after it writes the User's assignments.
+     *
+     * @internal
+     */
+    invalidateRequestCachedPermissions(ctx: RequestContext, userId: ID): void {
+        this.requestContextCache.delete(ctx, this.resolvedPermissionsCacheKey(userId));
+        this.requestContextCache.delete(ctx, this.visibleRoleIdsCacheKey(userId));
+    }
+
+    private resolvedPermissionsCacheKey(userId: ID): string {
+        return `RoleService.getActiveUserResolvedPermissions.user(${String(userId)})`;
+    }
+
+    private visibleRoleIdsCacheKey(userId: ID | undefined): string {
+        return `RoleService.getVisibleRoleIds.user(${String(userId)})`;
     }
 
     /**

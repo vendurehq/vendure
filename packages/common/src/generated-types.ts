@@ -955,7 +955,7 @@ export type CreateAdministratorInput = {
   /** The RoleAssignments to create for the new Administrator's User. Cannot be combined with roleIds. */
   roleAssignments?: InputMaybe<Array<RoleAssignmentInput>>;
   /**
-   * Grants the Roles on the active Channel. Cannot be combined with roleAssignments.
+   * Grants the Roles on the active Channel, and globally on the default Channel. Cannot be combined with roleAssignments.
    * @deprecated Use roleAssignments instead. roleIds grants the Roles on the active Channel only.
    */
   roleIds?: InputMaybe<Array<Scalars['ID']['input']>>;
@@ -974,7 +974,8 @@ export type CreateApiKeyInput = {
    */
   roleAssignments?: InputMaybe<Array<RoleAssignmentInput>>;
   /**
-   * Which roles to attach to this ApiKey, granted on the active Channel.
+   * Which roles to attach to this ApiKey, granted on the active Channel, and globally on the
+   * default Channel.
    * You may only grant roles which you, yourself have.
    * Cannot be combined with roleAssignments.
    * @deprecated Use roleAssignments instead. roleIds grants the Roles on the active Channel only.
@@ -9051,9 +9052,10 @@ export type UpdateAdministratorInput = {
   lastName?: InputMaybe<Scalars['String']['input']>;
   password?: InputMaybe<Scalars['String']['input']>;
   /**
-   * Replaces the User's Roles on the active Channel: Roles held there but absent from the list
-   * are removed, Roles in the list not yet held are assigned. The active user must be permitted
-   * to make each of those changes, including the removals.
+   * Replaces the User's Roles on the active Channel, and its global Roles on the default Channel:
+   * Roles held there but absent from the list are removed, Roles in the list not yet held are
+   * assigned. The active user must be permitted to make each of those changes, including the
+   * removals.
    * @deprecated Use assignRolesToUser / removeRolesFromUser instead. roleIds replaces the Roles on the active Channel only.
    */
   roleIds?: InputMaybe<Array<Scalars['ID']['input']>>;
@@ -9064,8 +9066,9 @@ export type UpdateApiKeyInput = {
   /** ID of the ApiKey */
   id: Scalars['ID']['input'];
   /**
-   * Which roles to attach to this ApiKey, replacing its Roles on the active Channel: Roles held
-   * there but absent from the list are removed, Roles in the list not yet held are assigned.
+   * Which roles to attach to this ApiKey, replacing its Roles on the active Channel, and its global
+   * Roles on the default Channel: Roles held there but absent from the list are removed, Roles in
+   * the list not yet held are assigned.
    * You may only make changes for roles which you, yourself have, including the removals.
    * @deprecated Use assignRolesToUser / removeRolesFromUser instead. roleIds replaces the Roles on the active Channel only.
    */

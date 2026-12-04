@@ -40,12 +40,7 @@ import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-build
 import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
-import {
-    getDefaultCreateOwner,
-    getReadableOwners,
-    isReadableOwned,
-    isVisibleInStore,
-} from '../helpers/utils/owner-scope';
+import { getReadableOwners, isReadableOwned, isVisibleInStore } from '../helpers/utils/owner-scope';
 import { translateDeep } from '../helpers/utils/translate-entity';
 
 import { ChannelService } from './channel.service';
@@ -192,13 +187,17 @@ export class FacetService {
     }
 
     async create(ctx: RequestContext, input: CreateFacetInput): Promise<Translated<Facet>> {
+        const owner = await this.ownerAccessChecker.resolveCreateOwner(ctx, undefined, [
+            Permission.CreateCatalog,
+            Permission.CreateFacet,
+        ]);
         const facet = await this.translatableSaver.create({
             ctx,
             input,
             entityType: Facet,
             translationType: FacetTranslation,
             beforeSave: async f => {
-                Object.assign(f, getDefaultCreateOwner(ctx));
+                Object.assign(f, owner);
                 f.code = await this.ensureUniqueCode(ctx, f.code, f);
                 await this.channelService.assignToCurrentChannel(f, ctx);
             },

@@ -18,6 +18,7 @@ import {
     getProductWithPublicCustomFieldsDocument,
     updateProductDocument,
 } from './graphql/shared-definitions';
+import { globalScope } from './utils/role-scope';
 
 describe('Custom field permissions', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
@@ -307,7 +308,9 @@ async function createAdminWithPermissions(input: {
             firstName: name,
             lastName: 'LastName',
             emailAddress: `${name}@test.com`,
-            roleIds: [createRole.id],
+            // Global: the Products of the default Channel are global, and editing them needs a
+            // global assignment
+            roleAssignments: [{ roleId: createRole.id, scope: globalScope }],
             password: 'test',
         },
     });

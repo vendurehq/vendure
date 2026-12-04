@@ -336,8 +336,8 @@ describe('Entity event updated state', () => {
                     storeId: a.scope.storeId == null ? null : `T_${a.scope.storeId}`,
                     sellerId: a.scope.sellerId,
                 })),
-                // roleIds always assign in the request's Store, also in the default Channel
-            ).toEqual([{ roleId: secondRoleId, storeId: 'T_1', sellerId: null }]);
+                // roleIds assign globally in the default Channel
+            ).toEqual([{ roleId: secondRoleId, storeId: null, sellerId: null }]);
         });
     });
 
