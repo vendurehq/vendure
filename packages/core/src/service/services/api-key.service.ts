@@ -35,7 +35,6 @@ import { CustomFieldRelationService } from '../helpers/custom-field-relation/cus
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
-import { getRequestedRoleAssignments } from '../helpers/utils/requested-role-assignments';
 
 import { ChannelService } from './channel.service';
 import { RoleAssignmentService } from './role-assignment.service';
@@ -119,16 +118,16 @@ export class ApiKeyService {
          */
         userIdApiKeyUser?: ID,
     ): Promise<CreateApiKeyResult> {
-        const roleAssignments = getRequestedRoleAssignments(ctx, input);
+        const roleAssignments = await this.roleAssignmentService.getRequestedRoleAssignments(ctx, input);
         if (userIdApiKeyUser) {
             this.assertNoRoleInputsForImpersonatedUser(input);
         }
         // Checked before anything is written, so a denied grant leaves no User or ApiKey
         // behind even for callers outside a transaction. RoleAssignmentService.assign checks again.
-        this.roleAssignmentService.assertActiveUserHasPermissionOnChannels(
+        this.roleAssignmentService.assertActiveUserHasPermissionAtScopes(
             ctx,
             Permission.CreateApiKey,
-            roleAssignments.map(pair => pair.channelId),
+            roleAssignments.map(pair => pair.scope),
         );
         await this.roleService.assertActiveUserCanGrantRoles(ctx, roleAssignments);
         // The key is created on the active and the default Channel (assignToCurrentChannel)
@@ -259,17 +258,16 @@ export class ApiKeyService {
             entityType: ApiKey,
             translationType: ApiKeyTranslation,
             beforeSave: async () => {
-                // Deprecated `roleIds` input (since 4.0.0): replaces the user's Roles on the
-                // active Channel, as deltas through assign / remove. Role changes otherwise go
+                // Deprecated `roleIds` input (since 4.0.0): replaces the user's Roles in the
+                // request's Store, as deltas through assign / remove. Role changes otherwise go
                 // through the assignRolesToUser / removeRolesFromUser mutations. Remove this
                 // branch in v5.0.0.
                 if (input.roleIds) {
-                    await this.roleAssignmentService.replaceRolesOnChannel(
+                    // TODO(v4-channels P4-6): ApiKey.channels goes; the key's roleIds replace its assignments at an explicit scope.
+                    await this.roleAssignmentService.replaceRolesFromRoleIds(
                         ctx,
                         entity.user.id,
                         input.roleIds,
-                        // TODO(v4-channels P4-6): the API key's role assignment scope is the request Channel; it becomes global, a Store or a Seller.
-                        ctx.channelId,
                     );
                 }
             },

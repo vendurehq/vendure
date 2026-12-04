@@ -45,11 +45,11 @@ export interface ChannelSummary {
     stockLocations: string[];
     collections: string[];
     promotions: string[];
-    /** Administrators with a role assignment on the Channel */
+    /** Administrators with a role assignment in the Store of the Channel */
     admins: string[];
     /** The API keys which are members of the Channel */
     apiKeys: string[];
-    /** API keys with a role assignment on the Channel */
+    /** API keys with a role assignment in the Store of the Channel */
     apiKeyAssignments: string[];
     /** `key value` of the settings entries whose scope names the Channel */
     settings: string[];
@@ -89,7 +89,7 @@ export async function summarizeChannels(server: TestServer): Promise<Record<stri
     const stockLocations = await find(StockLocation, 'channels');
     const collections = await find(Collection, 'channels', 'translations');
     const promotions = await find(Promotion, 'channels', 'translations');
-    const assignments = await find(RoleAssignment, 'user', 'channel');
+    const assignments = await find(RoleAssignment, 'user');
     const administrators = await find(Administrator, 'user');
     const customers = await find(Customer, 'groups', 'pool');
     // A Customer is in a Channel through its link to the Channel's Store, which has the Channel's id
@@ -114,7 +114,10 @@ export async function summarizeChannels(server: TestServer): Promise<Record<stri
     for (const channel of channels) {
         const inChannel = (entity: { channels: Channel[] }) => entity.channels.some(c => c.id === channel.id);
         const code = channel.code === DEFAULT_CHANNEL_CODE ? DEFAULT : channel.code;
-        const assignedUserIds = assignments.filter(a => a.channel.id === channel.id).map(a => a.user.id);
+        // A grant on a v3 Channel is an assignment in the Store with the Channel's id
+        const assignedUserIds = assignments
+            .filter(a => a.storeId != null && String(a.storeId) === String(channel.id))
+            .map(a => a.user.id);
         const namesInChannel = <T extends { channels: Channel[] }>(
             entities: T[],
             name: (entity: T) => string,

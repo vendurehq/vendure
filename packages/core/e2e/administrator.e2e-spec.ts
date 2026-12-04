@@ -51,7 +51,10 @@ const activeAdministratorRoleChannelsDocument = graphql(`
             user {
                 id
                 roleAssignments {
-                    channelId
+                    scope {
+                        kind
+                        storeId
+                    }
                     role {
                         id
                         code

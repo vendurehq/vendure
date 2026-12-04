@@ -14,6 +14,7 @@ import {
     createRoleDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { storeScope } from './utils/role-scope';
 
 /**
  * Zones and TaxRates have an owner: global, or a Store. A global TaxRate applies in every Store, and
@@ -201,7 +202,7 @@ describe('Zone and TaxRate owners', () => {
                 lastName: 'A',
                 emailAddress: 'tax-a-admin@test.com',
                 password: 'test',
-                roleAssignments: [{ roleId: createRole.id, channelId: storeIds[0] }],
+                roleAssignments: [{ roleId: createRole.id, scope: storeScope(storeIds[0]) }],
             },
         });
         adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);

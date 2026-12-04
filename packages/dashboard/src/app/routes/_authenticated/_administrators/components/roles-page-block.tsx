@@ -1,5 +1,6 @@
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
 import { PageBlock } from '@/vdb/framework/layout-engine/page-layout.js';
+import { useChannel } from '@/vdb/hooks/use-channel.js';
 import { Trans } from '@lingui/react/macro';
 import { useRef, useState } from 'react';
 import { UseFormReturn } from 'react-hook-form';
@@ -42,6 +43,17 @@ export function RolesPageBlock({
     apiKeyChannelIds,
 }: Readonly<RolesPageBlockProps>) {
     const formAssignments = createForm?.watch('roleAssignments');
+    const { channels } = useChannel();
+    // A Store has the id of its Channel. A global assignment holds on every Channel, and a
+    // Seller assignment grants nothing on a Channel yet.
+    const permissionAssignments = (user?.roleAssignments ?? []).flatMap(assignment => {
+        if (assignment.scope.kind === 'GLOBAL') {
+            return channels.map(channel => ({ roleId: assignment.roleId, channelId: channel.id }));
+        }
+        return assignment.scope.kind === 'STORE' && assignment.scope.storeId
+            ? [{ roleId: assignment.roleId, channelId: assignment.scope.storeId }]
+            : [];
+    });
     const [permissionsChannelId, setPermissionsChannelId] = useState<string | undefined>();
     const permissionsRef = useRef<HTMLDivElement>(null);
     // A Channel clicked in the assignments table: show what the User can do there.
@@ -87,7 +99,7 @@ export function RolesPageBlock({
             </p>
             <div ref={permissionsRef} className="scroll-mt-4">
                 <EffectivePermissionsPanel
-                    assignments={user.roleAssignments}
+                    assignments={permissionAssignments}
                     channelId={permissionsChannelId}
                     onChannelChange={setPermissionsChannelId}
                 />

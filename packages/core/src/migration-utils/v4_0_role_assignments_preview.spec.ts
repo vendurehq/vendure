@@ -43,10 +43,13 @@ describe('previewRoleAssignmentMigration()', () => {
              "channelId" integer NOT NULL, PRIMARY KEY ("customerId", "channelId"))`,
         );
         await queryRunner.query(
-            `CREATE TABLE "user" ("id" integer PRIMARY KEY AUTOINCREMENT, "deletedAt" datetime)`,
+            `CREATE TABLE "user" ("id" integer PRIMARY KEY AUTOINCREMENT, "identifier" varchar,
+             "deletedAt" datetime)`,
         );
         await queryRunner.query(
-            `INSERT INTO "user" ("id") VALUES (1), (2), (3), (4), (5), (6), (7), (8), (9), (10)`,
+            `INSERT INTO "user" ("id", "identifier") VALUES (1, 'user-1'), (2, 'user-2'), (3, 'user-3'),
+             (4, 'user-4'), (5, 'user-5'), (6, 'user-6'), (7, 'user-7'), (8, 'user-8'), (9, 'user-9'),
+             (10, 'user-10')`,
         );
         await queryRunner.query(
             `CREATE TABLE "user_roles_role" ("userId" integer NOT NULL, "roleId" integer NOT NULL,
@@ -93,7 +96,9 @@ describe('previewRoleAssignmentMigration()', () => {
             customerChannelChanges: [],
             customerRoleDroppedPermissions: [],
             rolesWithoutChannels: [],
-            rolesBecomingShared: [],
+            rolesBecomingGlobal: [],
+            storeRolesWithGlobalOnlyPermissions: [],
+            defaultChannelGrants: { defaultChannelAssignments: 'store', assignmentCount: 0, users: [] },
         });
         expect(formatRoleAssignmentMigrationPreview(preview)).toContain(
             '   No change: every customer is a member of exactly the channels they can use today.',
@@ -222,7 +227,7 @@ describe('previewRoleAssignmentMigration()', () => {
         expect(preview.migration).toEqual({ userCount: 0, assignmentCount: 0 });
     });
 
-    it('reports roles on several channels, which become shared roles', async () => {
+    it('reports roles on several channels, which become global roles', async () => {
         await queryRunner.query(
             `INSERT INTO "role" ("id", "code", "permissions") VALUES (5, 'fulfilment', 'ReadOrder')`,
         );
@@ -233,12 +238,102 @@ describe('previewRoleAssignmentMigration()', () => {
         const preview = await previewRoleAssignmentMigration(queryRunner);
 
         // The Customer and SuperAdmin roles are not listed; 'sales' is on one channel only
-        expect(preview.rolesBecomingShared).toEqual([
+        expect(preview.rolesBecomingGlobal).toEqual([
             { roleId: '5', roleCode: 'fulfilment', channelCodes: ['programmatic', 'second'] },
         ]);
         expect(formatRoleAssignmentMigrationPreview(preview)).toMatch(
-            /Roles becoming shared[\s\S]*fulfilment +5 +programmatic, second/,
+            /Roles becoming global[\s\S]*fulfilment +5 +programmatic, second/,
         );
+    });
+
+    async function seedDefaultChannelGrants() {
+        await queryRunner.query(
+            `INSERT INTO "role" ("id", "code", "permissions") VALUES (5, 'head-office', 'ReadOrder')`,
+        );
+        await queryRunner.query(`INSERT INTO "role_channels_channel" ("roleId", "channelId") VALUES (5, 1)`);
+        // user 1: SuperAdmin, not listed; user 2: head office; user 4: sales only, not listed
+        await queryRunner.query(
+            `INSERT INTO "user_roles_role" ("userId", "roleId") VALUES (1, 1), (2, 5), (2, 3), (4, 3)`,
+        );
+        await queryRunner.query(`INSERT INTO "administrator" ("id", "userId") VALUES (1, 1), (2, 2), (4, 4)`);
+    }
+
+    it('lists the users with grants on the default Channel, which stay in its Store by default', async () => {
+        await seedDefaultChannelGrants();
+
+        const preview = await previewRoleAssignmentMigration(queryRunner);
+
+        expect(preview.defaultChannelGrants).toEqual({
+            defaultChannelAssignments: 'store',
+            assignmentCount: 1,
+            users: [{ userId: '2', identifier: 'user-2', roleCodes: ['head-office'] }],
+        });
+        // SuperAdmin: one global row; head-office: one Store row; sales: two Store rows
+        expect(preview.administrators).toEqual({ userCount: 3, superAdminCount: 1, assignmentCount: 4 });
+        const report = formatRoleAssignmentMigrationPreview(preview);
+        expect(report).toMatch(/Administrators and API keys +\[no change\]/);
+        expect(report).toMatch(/Grants on the default channel +\[review\][\s\S]*user-2 +head-office/);
+        expect(report).toContain("which stay in the default channel's Store");
+    });
+
+    it("reports the widening with defaultChannelAssignments: 'global'", async () => {
+        await seedDefaultChannelGrants();
+
+        const preview = await previewRoleAssignmentMigration(queryRunner, {
+            defaultChannelAssignments: 'global',
+        });
+
+        expect(preview.defaultChannelGrants.defaultChannelAssignments).toBe('global');
+        expect(preview.defaultChannelGrants.users).toHaveLength(1);
+        // The same number of rows: each grant on the default Channel becomes one global row
+        expect(preview.administrators.assignmentCount).toBe(4);
+        const report = formatRoleAssignmentMigrationPreview(preview);
+        expect(report).toMatch(/Administrators and API keys +\[review\]/);
+        expect(report).toContain('which become global assignments');
+    });
+
+    it('lists Store-owned roles holding permissions which apply only globally', async () => {
+        await queryRunner.query(
+            `INSERT INTO "role" ("id", "code", "permissions") VALUES
+             (4, 'channel-admin', 'Authenticated,CreateChannel,ReadOrder,UpdateGlobalSettings'),
+             (5, 'default-channel-admin', 'Authenticated,CreateChannel')`,
+        );
+        await queryRunner.query(
+            `INSERT INTO "role_channels_channel" ("roleId", "channelId") VALUES (4, 2), (5, 1)`,
+        );
+
+        const preview = await previewRoleAssignmentMigration(queryRunner);
+
+        // The role on the default channel becomes global, where every permission applies
+        expect(preview.storeRolesWithGlobalOnlyPermissions).toEqual([
+            {
+                roleId: '4',
+                roleCode: 'channel-admin',
+                channelCode: 'second',
+                permissions: ['CreateChannel', 'UpdateGlobalSettings'],
+            },
+        ]);
+        expect(formatRoleAssignmentMigrationPreview(preview)).toContain(
+            'Store roles with global-only permissions',
+        );
+    });
+
+    it('treats every Role carrying the SuperAdmin permission as a SuperAdmin role', async () => {
+        await queryRunner.query(
+            `INSERT INTO "role" ("id", "code", "permissions") VALUES
+             (5, 'custom-super', 'Authenticated,SuperAdmin'), (6, 'lookalike', 'SuperAdminLite')`,
+        );
+        await queryRunner.query(
+            `INSERT INTO "role_channels_channel" ("roleId", "channelId") VALUES (5, 2), (5, 3), (6, 2)`,
+        );
+        await queryRunner.query(`INSERT INTO "user_roles_role" ("userId", "roleId") VALUES (2, 5), (4, 6)`);
+        await queryRunner.query(`INSERT INTO "administrator" ("id", "userId") VALUES (2, 2), (4, 4)`);
+
+        const preview = await previewRoleAssignmentMigration(queryRunner);
+
+        // custom-super: one global row instead of two Store rows; lookalike: one Store row
+        expect(preview.administrators).toEqual({ userCount: 2, superAdminCount: 1, assignmentCount: 2 });
+        expect(preview.rolesBecomingGlobal).toEqual([]);
     });
 
     it('leaves out soft-deleted users', async () => {
@@ -303,7 +398,9 @@ describe('previewRoleAssignmentMigration() with an entityPrefix', () => {
         await queryRunner.query(
             `CREATE TABLE "vdr_administrator" ("id" integer PRIMARY KEY, "deletedAt" datetime, "userId" integer)`,
         );
-        await queryRunner.query(`CREATE TABLE "vdr_user" ("id" integer PRIMARY KEY, "deletedAt" datetime)`);
+        await queryRunner.query(
+            `CREATE TABLE "vdr_user" ("id" integer PRIMARY KEY, "identifier" varchar, "deletedAt" datetime)`,
+        );
         await queryRunner.query(`INSERT INTO "vdr_user" ("id") VALUES (1), (2), (3), (4), (5)`);
         await queryRunner.query(`CREATE TABLE "vdr_user_roles_role" ("userId" integer, "roleId" integer)`);
         await queryRunner.query(

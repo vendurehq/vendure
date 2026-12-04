@@ -1,7 +1,5 @@
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
     AuthenticationStrategy,
-    Channel,
     ExternalAuthenticationService,
     Injector,
     RequestContext,
@@ -261,14 +259,12 @@ export class TestSSOStrategyRoleOnly implements AuthenticationStrategy<{ email: 
         // A SuperAdmin grant with no Administrator row. It is written as a row directly, since
         // RoleAssignmentService.assign only accepts the pairs an actor may grant.
         const superAdminRole = await this.roleService.getSuperAdminRole();
-        const defaultChannel = await this.connection
-            .getRepository(ctx, Channel)
-            .findOneOrFail({ where: { code: DEFAULT_CHANNEL_CODE } });
         await this.connection.getRepository(ctx, RoleAssignment).save(
             new RoleAssignment({
                 userId: user.id,
                 roleId: superAdminRole.id,
-                channelId: defaultChannel.id,
+                storeId: null,
+                sellerId: null,
             }),
         );
         return user;

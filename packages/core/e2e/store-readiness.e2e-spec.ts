@@ -18,6 +18,7 @@ import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
+import { storeScope } from './utils/role-scope';
 
 interface Finding {
     code: string;
@@ -1024,7 +1025,7 @@ describe('storeReadiness', () => {
                     lastName: 'Admin',
                     emailAddress: 'second@example.test',
                     password: 'test',
-                    roleAssignments: [{ roleId: createRole.id, channelId: second.id }],
+                    roleAssignments: [{ roleId: createRole.id, scope: storeScope(second.id) }],
                 },
             },
         );
@@ -1207,7 +1208,7 @@ describe('storeReadiness', () => {
                     lastName: 'Admin',
                     emailAddress: 'catalog@example.test',
                     password: 'test',
-                    roleAssignments: [{ roleId: createRole.id, channelId: activeChannel.id }],
+                    roleAssignments: [{ roleId: createRole.id, scope: storeScope(activeChannel.id) }],
                 },
             },
         );
