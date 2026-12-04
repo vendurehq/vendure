@@ -223,6 +223,7 @@
   "message": {
     "asset-to-be-deleted-is-featured": "The selected {assetCount, plural, one {Asset is} other {Assets are}} featured by {products, plural, =0 {} one {1 Product} other {# Products}} {variants, plural, =0 {} one { 1 ProductVariant} other { # ProductVariants}} {collections, plural, =0 {} one { 1 Collection} other { # Collections}}",
     "cannot-delete-default-market": "The Market \"{ code }\" is the default Market of its Store, and cannot be deleted",
+    "cannot-delete-market-of-payment-methods": "The Market { code } cannot be deleted as payment methods are restricted to it: { paymentMethodCodes }",
     "cannot-delete-market-of-sales-channels": "The Market \"{ code }\" cannot be deleted as it is the default Market of the following SalesChannels: { salesChannelCodes }",
     "cannot-delete-last-stock-location": "The last remaining StockLocation cannot be deleted",
     "cannot-remove-tax-category-due-to-tax-rates": "Cannot remove TaxCategory \"{ name }\" as it is referenced by {count, plural, one {1 TaxRate} other {# TaxRates}}",

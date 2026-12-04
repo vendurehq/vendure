@@ -78,6 +78,7 @@ import {
     PaymentAdminEntityResolver,
     PaymentEntityResolver,
 } from './resolvers/entity/payment-entity.resolver';
+import { PaymentMethodAdminEntityResolver } from './resolvers/entity/payment-method-entity.resolver';
 import {
     PriceListAdminEntityResolver,
     PriceListEntryAdminEntityResolver,
@@ -215,6 +216,7 @@ export const adminEntityResolvers = [
     JobEntityResolver,
     TaxRateAdminEntityResolver,
     ZoneAdminEntityResolver,
+    PaymentMethodAdminEntityResolver,
 ];
 
 /**

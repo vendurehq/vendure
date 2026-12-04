@@ -142,7 +142,11 @@ export class PaymentService {
         const { paymentMethod, handler, checker } = await this.paymentMethodService.getMethodAndOperations(
             ctx,
             method,
+            order,
         );
+        if (!this.paymentMethodService.isAvailableInMarket(ctx, paymentMethod)) {
+            return new IneligiblePaymentMethodError({ eligibilityCheckerMessage: undefined });
+        }
         if (paymentMethod.checker && checker) {
             const eligible = await checker.check(ctx, order, paymentMethod.checker.args, paymentMethod);
             if (eligible === false || typeof eligible === 'string') {
@@ -208,6 +212,7 @@ export class PaymentService {
         const { paymentMethod, handler } = await this.paymentMethodService.getMethodAndOperations(
             ctx,
             payment.method,
+            payment.order,
         );
         this.connection.preventTransactionRetry(ctx);
         const settlePaymentResult = await handler.settlePayment(
@@ -234,6 +239,7 @@ export class PaymentService {
         const { paymentMethod, handler } = await this.paymentMethodService.getMethodAndOperations(
             ctx,
             payment.method,
+            payment.order,
         );
         this.connection.preventTransactionRetry(ctx);
         const cancelPaymentResult = await handler.cancelPayment(
@@ -648,6 +654,7 @@ export class PaymentService {
             const methodAndHandler = await this.paymentMethodService.getMethodAndOperations(
                 ctx,
                 payment.method,
+                order,
             );
             paymentMethod = methodAndHandler.paymentMethod;
             handler = methodAndHandler.handler;

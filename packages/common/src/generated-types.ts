@@ -1096,6 +1096,8 @@ export type CreatePaymentMethodInput = {
   customFields?: InputMaybe<Scalars['JSON']['input']>;
   enabled: Scalars['Boolean']['input'];
   handler: ConfigurableOperationInput;
+  /** The Markets of the active Store to restrict the method to. Empty means all of them. Since 4.0.0 */
+  marketIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   translations: Array<PaymentMethodTranslationInput>;
 };
 
@@ -3135,7 +3137,10 @@ export type Mutation = {
   assignCollectionsToChannel: Array<Collection>;
   /** Assigns Facets to the specified Channel */
   assignFacetsToChannel: Array<Facet>;
-  /** Assigns PaymentMethods to the specified Channel */
+  /**
+   * Assigns PaymentMethods to the specified Channel
+   * @deprecated A PaymentMethod is owned by one Store, and only that Store offers it
+   */
   assignPaymentMethodsToChannel: Array<PaymentMethod>;
   /** Assigns ProductOptionGroups to the specified Channel */
   assignProductOptionGroupsToChannel: Array<ProductOptionGroup>;
@@ -3371,7 +3376,10 @@ export type Mutation = {
    * as well as removing any of the group's options from the Product's ProductVariants.
    */
   removeOptionGroupFromProduct: RemoveOptionGroupFromProductResult;
-  /** Removes PaymentMethods from the specified Channel */
+  /**
+   * Removes PaymentMethods from the specified Channel
+   * @deprecated A PaymentMethod is owned by one Store, and only that Store offers it
+   */
   removePaymentMethodsFromChannel: Array<PaymentMethod>;
   /** Removes ProductOptionGroups from the specified Channel */
   removeProductOptionGroupsFromChannel: Array<RemoveProductOptionGroupFromChannelResult>;
@@ -5086,7 +5094,11 @@ export type PaymentMethod = Node & {
   enabled: Scalars['Boolean']['output'];
   handler: ConfigurableOperation;
   id: Scalars['ID']['output'];
+  /** The Markets in which the method is offered. Empty means every Market of its Store. Since 4.0.0 */
+  markets: Array<Market>;
   name: Scalars['String']['output'];
+  /** The Store which owns the PaymentMethod. Since 4.0.0 */
+  owner?: Maybe<Owner>;
   translations: Array<PaymentMethodTranslation>;
   updatedAt: Scalars['DateTime']['output'];
 };
@@ -8093,6 +8105,8 @@ export type UpdatePaymentMethodInput = {
   enabled?: InputMaybe<Scalars['Boolean']['input']>;
   handler?: InputMaybe<ConfigurableOperationInput>;
   id: Scalars['ID']['input'];
+  /** The Markets of the owning Store to restrict the method to. Empty means all of them. Since 4.0.0 */
+  marketIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   translations?: InputMaybe<Array<PaymentMethodTranslationInput>>;
 };
 

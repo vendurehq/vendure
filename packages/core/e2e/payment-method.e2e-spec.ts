@@ -495,7 +495,8 @@ describe('PaymentMethod resolver', () => {
 
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             const { paymentMethods: checkDefault } = await adminClient.query(getPaymentMethodListDocument);
-            expect(checkDefault.totalItems).toBe(4);
+            // The Channel's Store owned the method, so it is deleted, not just removed from the Channel
+            expect(checkDefault.totalItems).toBe(3);
         });
 
         it('delete from default channel', async () => {
@@ -529,7 +530,7 @@ describe('PaymentMethod resolver', () => {
             );
 
             const { paymentMethods: check1 } = await adminClient.query(getPaymentMethodListDocument);
-            expect(check1.totalItems).toBe(5);
+            expect(check1.totalItems).toBe(4);
 
             const { deletePaymentMethod: delete2 } = await adminClient.query(deletePaymentMethodDocument, {
                 id: createPaymentMethod.id,
@@ -539,7 +540,7 @@ describe('PaymentMethod resolver', () => {
             expect(delete2.result).toBe(DeletionResult.DELETED);
 
             const { paymentMethods: check2 } = await adminClient.query(getPaymentMethodListDocument);
-            expect(check2.totalItems).toBe(4);
+            expect(check2.totalItems).toBe(3);
         });
     });
 
