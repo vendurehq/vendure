@@ -1,0 +1,16 @@
+packages/core/src/job-queue in vendurehq/vendure
+
+What must hold:
+
+1. A job that fails while it still has retries left is RETRYING and not settled, and runs again after the
+   backoff for that attempt. It runs at most retries + 1 times in total and settles as FAILED only after its
+   last attempt fails.
+
+What we assume:
+
+2. The configured job queue strategy stores each job's state durably and lets only one worker hold a job at a
+   time.
+3. The strategy turns a thrown processing error into RETRYING or FAILED according to the job's retry count,
+   and a returned value into COMPLETED.
+4. Several server and several worker processes may run at once with the same prefix. Each worker listens to
+   the job event stream independently.

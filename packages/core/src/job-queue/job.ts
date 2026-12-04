@@ -197,7 +197,8 @@ export class Job<T extends JobData<T> = any> {
     defer() {
         if (this._state === JobState.RUNNING) {
             this._state = JobState.PENDING;
-            this._attempts = 0;
+            // Only undo the interrupted attempt; earlier failed attempts still count
+            this._attempts = Math.max(0, this._attempts - 1);
             Logger.debug(
                 `Job ${this.id?.toString() ?? 'null'} [${this.queueName}] deferred back to PENDING state`,
             );
