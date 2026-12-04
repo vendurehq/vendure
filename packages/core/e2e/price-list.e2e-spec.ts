@@ -11,11 +11,12 @@ import {
     mergeConfig,
     PriceList,
     PriceListValidityEvent,
-    PriceListValidityService,
     RequestContextService,
+    SettingsStoreEntry,
     TransactionalConnection,
 } from '@vendure/core';
 import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createRequire } from 'module';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -42,6 +43,12 @@ import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
  * per currency, which Vendure creates with the Store. Lists are owned globally or by a Store, and
  * only the owner, or a global admin, may edit one.
  */
+
+// Internal, so not in the public exports. Required by Node, as @vendure/core is, so that it is the
+// same class which the server registered.
+const { PriceListValidityService } = createRequire(import.meta.url)(
+    '@vendure/core/dist/service/helpers/price-list/price-list-validity.service',
+);
 
 const STORE_A_TOKEN = 'price-list-store-a';
 const STORE_B_TOKEN = 'price-list-store-b';
@@ -931,6 +938,11 @@ describe('PriceList', () => {
             expect(reported('ended')).toEqual([]);
             await validityService.publishChanges(ctx, new Date('2100-02-02T00:00:00Z'));
             subscription.unsubscribe();
+            // Forget the run in 2100, or no later run would report anything
+            await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(SettingsStoreEntry)
+                .delete({ key: 'vendure.price-list.validityProcessedAt' });
 
             // Each boundary once, and nothing for the disabled list
             expect(reported('started').map(l => `${l.id}`)).toEqual([listId]);
@@ -956,11 +968,11 @@ describe('PriceList', () => {
                         targets: [{ type: 'loyaltyTier', targetId }],
                     },
                 });
-            const { createPriceList } = await create('gold-tier', 'T_1');
-            expect(createPriceList.targets).toEqual([{ type: 'loyaltyTier', targetId: 'T_1' }]);
+            const { createPriceList } = await create('gold-tier', 'gold');
+            expect(createPriceList.targets).toEqual([{ type: 'loyaltyTier', targetId: 'gold' }]);
             await assertThrowsWithMessage(
-                () => create('no-tier', 'T_2'),
-                'The "loyaltyTier" target 2 does not exist',
+                () => create('no-tier', 'silver'),
+                'The "loyaltyTier" target silver does not exist',
             )();
         });
 
@@ -984,7 +996,7 @@ describe('PriceList', () => {
                 `customerGroup:${customerGroupId.replace('T_', '')}`,
                 `customer:${customerId}`,
                 `salesChannel:${String(ctx.salesChannelId)}`,
-                'loyaltyTier:1',
+                'loyaltyTier:gold',
             ]);
         });
     });
@@ -995,10 +1007,10 @@ class LoyaltyTierBuyerTargetStrategy implements BuyerTargetStrategy {
     readonly type = 'loyaltyTier';
 
     getTargetIds() {
-        return [1];
+        return ['gold'];
     }
 
     hasTarget(_ctx: unknown, targetId: ID) {
-        return String(targetId) === '1';
+        return targetId === 'gold';
     }
 }

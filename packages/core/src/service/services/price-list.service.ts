@@ -12,15 +12,17 @@ import {
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { In, IsNull } from 'typeorm';
 
+
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
+import { PUBLIC_BUYER_TARGET_TYPE } from '../../common/constants';
 import { EntityNotFoundError, UserInputError } from '../../common/error/errors';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Market } from '../../entity/market/market.entity';
 import { PriceListEntry } from '../../entity/price-list/price-list-entry.entity';
-import { PriceListTarget, PUBLIC_PRICE_LIST_TARGET } from '../../entity/price-list/price-list-target.entity';
+import { PriceListTarget } from '../../entity/price-list/price-list-target.entity';
 import { PriceList } from '../../entity/price-list/price-list.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { EventBus } from '../../event-bus/event-bus';
@@ -183,7 +185,7 @@ export class PriceListService {
             percentageAdjustment: input.percentageAdjustment ?? null,
             customFields: input.customFields,
         });
-        list.targets = toTargets(input.targets ?? [{ type: PUBLIC_PRICE_LIST_TARGET }]);
+        list.targets = toTargets(input.targets ?? [{ type: PUBLIC_BUYER_TARGET_TYPE }]);
         list.markets = await this.getAllowedMarkets(ctx, list, input.marketIds ?? []);
         this.assertRules(list);
         await this.assertTargetsExist(ctx, list);
@@ -403,7 +405,7 @@ export class PriceListService {
             const found = await this.buyerTargetService.hasTarget(
                 ctx,
                 { type, targetId },
-                { storeId: list.ownerStoreId },
+                { storeId: list.ownerStoreId, sellerId: list.ownerSellerId },
             );
             if (!found) {
                 throw new UserInputError('error.price-list-target-not-found', { type, targetId });

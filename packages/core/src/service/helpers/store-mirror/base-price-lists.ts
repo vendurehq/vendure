@@ -2,11 +2,9 @@ import { CurrencyCode } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import { EntityManager, In } from 'typeorm';
 
+import { PUBLIC_BUYER_TARGET_TYPE } from '../../../common/constants';
 import { Logger } from '../../../config/logger/vendure-logger';
-import {
-    PriceListTarget,
-    PUBLIC_PRICE_LIST_TARGET,
-} from '../../../entity/price-list/price-list-target.entity';
+import { PriceListTarget } from '../../../entity/price-list/price-list-target.entity';
 import { PriceList } from '../../../entity/price-list/price-list.entity';
 
 /**
@@ -126,7 +124,7 @@ export async function writeBaseLists(
                 isBase: true,
                 percentageAdjustment: null,
                 markets: [],
-                targets: [new PriceListTarget({ type: PUBLIC_PRICE_LIST_TARGET, targetId: '' })],
+                targets: [new PriceListTarget({ type: PUBLIC_BUYER_TARGET_TYPE, targetId: '' })],
             }),
         );
         created++;

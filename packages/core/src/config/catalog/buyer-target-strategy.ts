@@ -5,16 +5,7 @@ import { InjectableStrategy } from '../../common/types/injectable-strategy';
 
 import { Buyer } from './product-variant-buyer-price-strategy';
 
-/**
- * @description
- * The target type which every buyer matches, with an empty `targetId`. It is built in, and has no
- * {@link BuyerTargetStrategy}.
- *
- * @docsCategory products & stock
- * @docsPage BuyerTargetStrategy
- * @since 4.0.0
- */
-export const PUBLIC_BUYER_TARGET_TYPE = 'public';
+export { PUBLIC_BUYER_TARGET_TYPE } from '../../common/constants';
 
 /**
  * @description
@@ -49,6 +40,11 @@ export interface BuyerTargetScope {
      * The owning Store, or `null` if the owner is not a Store.
      */
     storeId: ID | null;
+    /**
+     * @description
+     * The owning Seller, or `null` if the owner is not a Seller. Both are `null` for a global owner.
+     */
+    sellerId: ID | null;
 }
 
 /**
@@ -107,6 +103,15 @@ export interface BuyerTargetStrategy extends InjectableStrategy {
      * It is stored with each target, so it must not change.
      */
     readonly type: string;
+    /**
+     * @description
+     * Set when the IDs of this type are IDs of Vendure entities. The Admin API then decodes and
+     * encodes them with the {@link EntityIdStrategy}, as it does other IDs. Otherwise they pass
+     * through as they are, such as a tier code from an ERP.
+     *
+     * @default false
+     */
+    readonly entityIds?: boolean;
     /**
      * @description
      * The IDs of this type which the buyer matches. The result is cached for each request,

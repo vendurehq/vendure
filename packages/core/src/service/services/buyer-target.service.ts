@@ -36,6 +36,14 @@ export class BuyerTargetService {
 
     /**
      * @description
+     * Whether the IDs of this type are entity IDs. See `BuyerTargetStrategy.entityIds`.
+     */
+    hasEntityIds(type: string): boolean {
+        return this.strategies.some(strategy => strategy.type === type && !!strategy.entityIds);
+    }
+
+    /**
+     * @description
      * The keys which the buyer matches, the public included. They are resolved once for each
      * request, Customer and Company.
      */

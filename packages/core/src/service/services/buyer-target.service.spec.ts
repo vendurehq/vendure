@@ -57,7 +57,7 @@ describe('BuyerTargetService', () => {
     it('asks the strategy of the type whether a target exists', async () => {
         const { service, group, plugin } = setUp();
         const ctx = RequestContext.empty();
-        const scope = { storeId: 2 };
+        const scope = { storeId: 2, sellerId: null };
         expect(await service.hasTarget(ctx, { type: 'customerGroup', targetId: '3' }, scope)).toBe(true);
         expect(group.hasTarget).toHaveBeenCalledWith(ctx, '3', scope);
         expect(await service.hasTarget(ctx, { type: 'loyaltyTier', targetId: 'x' }, scope)).toBe(false);

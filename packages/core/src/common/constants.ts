@@ -125,3 +125,14 @@ export const CacheKey = {
     ExhaustedPromotions: (storeId: ID, customerId: ID | undefined) =>
         `ExhaustedPromotions:${storeId}:${customerId ?? 'guest'}`,
 };
+
+/**
+ * @description
+ * The target type which every buyer matches, with an empty `targetId`. It is built in, and has no
+ * {@link BuyerTargetStrategy}.
+ *
+ * @docsCategory products & stock
+ * @docsPage BuyerTargetStrategy
+ * @since 4.0.0
+ */
+export const PUBLIC_BUYER_TARGET_TYPE = 'public';

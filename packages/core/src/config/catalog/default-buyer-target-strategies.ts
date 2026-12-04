@@ -4,8 +4,8 @@ import { IsNull } from 'typeorm';
 import { RequestContext } from '../../api/common/request-context';
 import { Injector } from '../../common/injector';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { CustomerGroup } from '../../entity/customer-group/customer-group.entity';
 import { Customer } from '../../entity/customer/customer.entity';
+import { CustomerGroup } from '../../entity/customer-group/customer-group.entity';
 import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 
 import { BuyerTargetScope, BuyerTargetStrategy } from './buyer-target-strategy';
@@ -21,6 +21,7 @@ import { Buyer } from './product-variant-buyer-price-strategy';
  */
 export class CustomerGroupBuyerTargetStrategy implements BuyerTargetStrategy {
     readonly type = 'customerGroup';
+    readonly entityIds = true;
     private connection: TransactionalConnection;
 
     init(injector: Injector) {
@@ -54,6 +55,7 @@ export class CustomerGroupBuyerTargetStrategy implements BuyerTargetStrategy {
  */
 export class CustomerBuyerTargetStrategy implements BuyerTargetStrategy {
     readonly type = 'customer';
+    readonly entityIds = true;
     private connection: TransactionalConnection;
 
     init(injector: Injector) {
@@ -65,7 +67,11 @@ export class CustomerBuyerTargetStrategy implements BuyerTargetStrategy {
         return customerId == null ? [] : [customerId];
     }
 
-    async hasTarget(ctx: RequestContext, targetId: ID, { storeId }: BuyerTargetScope) {
+    async hasTarget(ctx: RequestContext, targetId: ID, { storeId, sellerId }: BuyerTargetScope) {
+        // TODO(v4-channels P6-1): a Seller reaches the customers of the Stores it sells in, which nothing records yet.
+        if (sellerId != null) {
+            return false;
+        }
         const where = { deletedAt: IsNull() };
         if (storeId == null) {
             return this.connection.getRepository(ctx, Customer).exists({ where: { id: targetId, ...where } });
@@ -87,6 +93,7 @@ export class CustomerBuyerTargetStrategy implements BuyerTargetStrategy {
  */
 export class SalesChannelBuyerTargetStrategy implements BuyerTargetStrategy {
     readonly type = 'salesChannel';
+    readonly entityIds = true;
     private connection: TransactionalConnection;
 
     init(injector: Injector) {
@@ -97,7 +104,11 @@ export class SalesChannelBuyerTargetStrategy implements BuyerTargetStrategy {
         return ctx.salesChannel ? [ctx.salesChannel.id] : [];
     }
 
-    hasTarget(ctx: RequestContext, targetId: ID, { storeId }: BuyerTargetScope) {
+    hasTarget(ctx: RequestContext, targetId: ID, { storeId, sellerId }: BuyerTargetScope) {
+        // TODO(v4-channels P6-1): a Seller reaches the SalesChannels of the Stores it sells in, which nothing records yet.
+        if (sellerId != null) {
+            return false;
+        }
         return this.connection
             .getRepository(ctx, SalesChannel)
             .exists({ where: { id: targetId, ...(storeId == null ? {} : { storeId }) } });

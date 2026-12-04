@@ -1,8 +1,8 @@
 import { PriceListEntryType } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
+import { PUBLIC_BUYER_TARGET_TYPE } from '../../../common/constants';
 import { UserInputError } from '../../../common/error/errors';
-import { PUBLIC_PRICE_LIST_TARGET } from '../../../entity/price-list/price-list-target.entity';
 
 /** The largest increase a `percentageAdjustment` may make: -1000 is ten times the base price added. */
 const MIN_PERCENTAGE_ADJUSTMENT = -1000;
@@ -59,7 +59,7 @@ export interface PriceListEntryRuleInput {
  */
 export function assertPriceListRules(list: PriceListRuleInput): void {
     assertTargets(list.targets, list.targetTypes);
-    const isPublic = list.targets.every(t => t.type === PUBLIC_PRICE_LIST_TARGET);
+    const isPublic = list.targets.every(t => t.type === PUBLIC_BUYER_TARGET_TYPE);
     if (list.isBase) {
         if (!isPublic) {
             throw new UserInputError('error.price-list-base-must-be-public');
@@ -160,7 +160,7 @@ function assertTargets(targets: Array<{ type: string; targetId: string }>, targe
         if (!targetTypes.includes(target.type)) {
             throw new UserInputError('error.price-list-unknown-target-type', { type: target.type });
         }
-        const isPublic = target.type === PUBLIC_PRICE_LIST_TARGET;
+        const isPublic = target.type === PUBLIC_BUYER_TARGET_TYPE;
         if (isPublic ? target.targetId !== '' : target.targetId === '') {
             throw new UserInputError('error.price-list-target-id', { type: target.type });
         }
@@ -169,7 +169,7 @@ function assertTargets(targets: Array<{ type: string; targetId: string }>, targe
     if (keys.size !== targets.length) {
         throw new UserInputError('error.price-list-duplicate-target');
     }
-    if (targets.length > 1 && targets.some(t => t.type === PUBLIC_PRICE_LIST_TARGET)) {
+    if (targets.length > 1 && targets.some(t => t.type === PUBLIC_BUYER_TARGET_TYPE)) {
         throw new UserInputError('error.price-list-public-target-alone');
     }
 }

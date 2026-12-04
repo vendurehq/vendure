@@ -4,17 +4,15 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { DataSource, EntityMetadata } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
+import { PUBLIC_BUYER_TARGET_TYPE } from '../../../common/constants';
 import { BuyerTargetKey } from '../../../config/catalog/buyer-target-strategy';
 import { escapeTablePath } from '../../../connection/escape-table-path';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
-import {
-    PriceListTarget,
-    PUBLIC_PRICE_LIST_TARGET,
-} from '../../../entity/price-list/price-list-target.entity';
+import { PriceListTarget } from '../../../entity/price-list/price-list-target.entity';
 import { PriceList } from '../../../entity/price-list/price-list.entity';
-import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
+import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 
 import {
     buildPriceListResolutionSql,
@@ -37,15 +35,6 @@ export interface PriceListResolutionScope {
     /** The time at which validity is evaluated. Defaults to now. */
     now?: Date;
 }
-
-/**
- * @description
- * A target key that a buyer matches, from the BuyerTargetService. The public target is always
- * included.
- *
- * @internal
- */
-export type PriceListTargetKey = BuyerTargetKey;
 
 /**
  * @description
@@ -157,7 +146,7 @@ export class PriceListResolver {
     async resolveBuyerPrices(
         ctx: RequestContext,
         items: PriceListBuyerPriceItem[],
-        scope: PriceListResolutionScope & { targetKeys: PriceListTargetKey[] },
+        scope: PriceListResolutionScope & { targetKeys: BuyerTargetKey[] },
     ): Promise<Array<PriceListResolvedPrice | undefined>> {
         const results = await this.resolve(ctx, items, scope, scope.targetKeys);
         return items.map(item => results.get(resultKey(item.productVariantId, item.quantity)));
@@ -167,7 +156,7 @@ export class PriceListResolver {
         ctx: RequestContext,
         items: PriceListBuyerPriceItem[],
         scope: PriceListResolutionScope,
-        targetKeys: PriceListTargetKey[],
+        targetKeys: BuyerTargetKey[],
     ): Promise<Map<string, PriceListResolvedPrice>> {
         const pairs = Array.from(
             new Map(items.map(item => [resultKey(item.productVariantId, item.quantity), item])).values(),
@@ -186,7 +175,7 @@ export class PriceListResolver {
         ctx: RequestContext,
         items: PriceListBuyerPriceItem[],
         scope: PriceListResolutionScope,
-        targetKeys: PriceListTargetKey[],
+        targetKeys: BuyerTargetKey[],
     ): Promise<Map<string, PriceListResolvedPrice>> {
         const byQuantity = new Map<number, Set<string>>();
         for (const { productVariantId, quantity } of items) {
@@ -195,7 +184,7 @@ export class PriceListResolver {
             byQuantity.set(quantity, ids);
         }
         const quantities = Array.from(byQuantity.keys()).sort((a, b) => a - b);
-        const targets = dedupeTargets([{ type: PUBLIC_PRICE_LIST_TARGET, targetId: '' }, ...targetKeys]);
+        const targets = dedupeTargets([{ type: PUBLIC_BUYER_TARGET_TYPE, targetId: '' }, ...targetKeys]);
         const dataSource = this.connection.rawConnection;
         const sql = buildPriceListResolutionSql({
             dialect: dialectOf(dataSource),
@@ -284,7 +273,7 @@ function resultKey(variantId: ID, quantity: number): string {
     return `${String(variantId)}:${quantity}`;
 }
 
-function dedupeTargets(targets: PriceListTargetKey[]): PriceListTargetKey[] {
+function dedupeTargets(targets: BuyerTargetKey[]): BuyerTargetKey[] {
     const seen = new Set<string>();
     return targets.filter(target => {
         const key = `${target.type}\u0000${target.targetId}`;
