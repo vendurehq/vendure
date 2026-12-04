@@ -1,5 +1,6 @@
 import { setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
+import { FormatProvider } from '@vendure-io/ui/components/molecules/format-provider';
 import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -50,6 +51,15 @@ describe('LoadingState', () => {
     it('reads the default text when there is no visible label', () => {
         const output = render(<LoadingState />);
         expect(spokenText(output)).toEqual(['Loading…']);
+    });
+
+    it('uses the translated default from the Dashboard format provider', () => {
+        const output = render(
+            <FormatProvider messages={{ loadingState: { loading: 'Wird geladen…' } }}>
+                <LoadingState />
+            </FormatProvider>,
+        );
+        expect(spokenText(output)).toEqual(['Wird geladen…']);
     });
 
     it('reads only the visible label when there is one', () => {
