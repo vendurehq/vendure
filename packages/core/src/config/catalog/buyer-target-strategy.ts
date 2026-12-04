@@ -1,0 +1,122 @@
+import { ID } from '@vendure/common/lib/shared-types';
+
+import { RequestContext } from '../../api/common/request-context';
+import { InjectableStrategy } from '../../common/types/injectable-strategy';
+
+import { Buyer } from './product-variant-buyer-price-strategy';
+
+/**
+ * @description
+ * The target type which every buyer matches, with an empty `targetId`. It is built in, and has no
+ * {@link BuyerTargetStrategy}.
+ *
+ * @docsCategory products & stock
+ * @docsPage BuyerTargetStrategy
+ * @since 4.0.0
+ */
+export const PUBLIC_BUYER_TARGET_TYPE = 'public';
+
+/**
+ * @description
+ * One thing a buyer is, such as `{ type: 'customerGroup', targetId: '3' }`. Something which is only
+ * for some buyers, such as a price list, stores the keys it targets, and applies to a buyer who
+ * matches one of them. Its string form is `type:targetId`.
+ *
+ * @docsCategory products & stock
+ * @docsPage BuyerTargetStrategy
+ * @since 4.0.0
+ */
+export interface BuyerTargetKey {
+    type: string;
+    /**
+     * @description
+     * The ID as a string, or `''` for the public.
+     */
+    targetId: string;
+}
+
+/**
+ * @description
+ * The owner of the thing which targets buyers.
+ *
+ * @docsCategory products & stock
+ * @docsPage BuyerTargetStrategy
+ * @since 4.0.0
+ */
+export interface BuyerTargetScope {
+    /**
+     * @description
+     * The owning Store, or `null` if the owner is not a Store.
+     */
+    storeId: ID | null;
+}
+
+/**
+ * @description
+ * Defines one type of buyer target, such as a Customer group. The {@link BuyerTargetService} asks
+ * each strategy which targets of its type a buyer matches. Price lists use the answer, and any
+ * other feature which targets buyers can use the same registry.
+ *
+ * A plugin adds a type of its own to `catalogOptions.buyerTargetStrategies`:
+ *
+ * @example
+ * ```ts
+ * class LoyaltyTierBuyerTargetStrategy implements BuyerTargetStrategy {
+ *   readonly type = 'loyaltyTier';
+ *   private loyaltyService: LoyaltyService;
+ *
+ *   init(injector: Injector) {
+ *     this.loyaltyService = injector.get(LoyaltyService);
+ *   }
+ *
+ *   async getTargetIds(ctx: RequestContext, buyer: Buyer) {
+ *     const customerId = await buyer.getCustomerId();
+ *     return customerId ? this.loyaltyService.getTierIds(ctx, customerId) : [];
+ *   }
+ *
+ *   hasTarget(ctx: RequestContext, targetId: ID) {
+ *     return this.loyaltyService.tierExists(ctx, targetId);
+ *   }
+ * }
+ *
+ * \@VendurePlugin({
+ *   configuration: config => {
+ *     config.catalogOptions.buyerTargetStrategies?.push(new LoyaltyTierBuyerTargetStrategy());
+ *     return config;
+ *   },
+ * })
+ * export class LoyaltyPlugin {}
+ * ```
+ *
+ * :::info
+ *
+ * This is configured via the `catalogOptions.buyerTargetStrategies` property of
+ * your VendureConfig.
+ *
+ * :::
+ *
+ * @docsCategory products & stock
+ * @docsPage BuyerTargetStrategy
+ * @docsWeight 0
+ * @since 4.0.0
+ */
+export interface BuyerTargetStrategy extends InjectableStrategy {
+    /**
+     * @description
+     * The unique name of the target type: letters, digits, `-` and `_`, at most 64 characters.
+     * It is stored with each target, so it must not change.
+     */
+    readonly type: string;
+    /**
+     * @description
+     * The IDs of this type which the buyer matches. The result is cached for each request,
+     * Customer and Company, so it must depend only on those and on the RequestContext.
+     */
+    getTargetIds(ctx: RequestContext, buyer: Buyer): ID[] | Promise<ID[]>;
+    /**
+     * @description
+     * Whether the target exists and is within reach of the owner. It is checked when something is
+     * saved with the target.
+     */
+    hasTarget(ctx: RequestContext, targetId: ID, scope: BuyerTargetScope): boolean | Promise<boolean>;
+}

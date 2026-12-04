@@ -18,14 +18,11 @@ import { EntityNotFoundError, UserInputError } from '../../common/error/errors';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { CustomerGroup } from '../../entity/customer-group/customer-group.entity';
-import { Customer } from '../../entity/customer/customer.entity';
 import { Market } from '../../entity/market/market.entity';
 import { PriceListEntry } from '../../entity/price-list/price-list-entry.entity';
 import { PriceListTarget, PUBLIC_PRICE_LIST_TARGET } from '../../entity/price-list/price-list-target.entity';
 import { PriceList } from '../../entity/price-list/price-list.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
-import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { PriceListEntryEvent } from '../../event-bus/events/price-list-entry-event';
 import { PriceListEvent } from '../../event-bus/events/price-list-event';
@@ -36,6 +33,7 @@ import { assertPriceListEntryRules, assertPriceListRules } from '../helpers/pric
 import { getReadableOwners, isReadableOwned, isVisibleInStore } from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
 
+import { BuyerTargetService } from './buyer-target.service';
 import { ProductVariantService } from './product-variant.service';
 
 /**
@@ -52,6 +50,7 @@ import { ProductVariantService } from './product-variant.service';
 @Injectable()
 export class PriceListService {
     constructor(
+        private buyerTargetService: BuyerTargetService,
         private connection: TransactionalConnection,
         private listQueryBuilder: ListQueryBuilder,
         private ownerAccessChecker: OwnerAccessChecker,
@@ -391,34 +390,21 @@ export class PriceListService {
             enabled: list.enabled,
             percentageAdjustment: list.percentageAdjustment,
             targets: list.targets,
+            targetTypes: this.buyerTargetService.getTargetTypes(),
         });
     }
 
     /**
-     * Each target must exist and be within reach of the list's owner: a customer of its Store, or
-     * one of its SalesChannels. Global lists only target the public, which the rules check.
+     * Each target must exist and be within reach of the list's owner. Global lists only target the
+     * public, which the rules check.
      */
-    // TODO(v4-channels P2-3): the target type registry checks each type's targets, and scopes customer groups to the Store's pool.
     private async assertTargetsExist(ctx: RequestContext, list: PriceList) {
         for (const { type, targetId } of list.targets) {
-            let found: unknown;
-            if (type === 'customerGroup') {
-                found = await this.connection
-                    .getRepository(ctx, CustomerGroup)
-                    .findOne({ where: { id: targetId }, select: { id: true } });
-            } else if (type === 'customer' && list.ownerStoreId != null) {
-                // TODO(v4-channels P5-1): a customer is in reach of the Stores which share its pool.
-                // Until then, of its Channels, whose ids its Stores have.
-                found = await this.connection.findOneInChannel(ctx, Customer, targetId, list.ownerStoreId, {
-                    where: { deletedAt: IsNull() },
-                });
-            } else if (type === 'salesChannel' && list.ownerStoreId != null) {
-                found = await this.connection
-                    .getRepository(ctx, SalesChannel)
-                    .findOne({ where: { id: targetId, storeId: list.ownerStoreId }, select: { id: true } });
-            } else {
-                continue;
-            }
+            const found = await this.buyerTargetService.hasTarget(
+                ctx,
+                { type, targetId },
+                { storeId: list.ownerStoreId },
+            );
             if (!found) {
                 throw new UserInputError('error.price-list-target-not-found', { type, targetId });
             }

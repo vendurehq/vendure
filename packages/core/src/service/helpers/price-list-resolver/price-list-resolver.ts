@@ -4,6 +4,7 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { DataSource, EntityMetadata } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
+import { BuyerTargetKey } from '../../../config/catalog/buyer-target-strategy';
 import { escapeTablePath } from '../../../connection/escape-table-path';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
@@ -39,15 +40,12 @@ export interface PriceListResolutionScope {
 
 /**
  * @description
- * A target key that a buyer matches, such as `{ type: 'customerGroup', targetId: '3' }`. The
- * public target is always included.
+ * A target key that a buyer matches, from the BuyerTargetService. The public target is always
+ * included.
  *
  * @internal
  */
-export interface PriceListTargetKey {
-    type: string;
-    targetId: string;
-}
+export type PriceListTargetKey = BuyerTargetKey;
 
 /**
  * @description

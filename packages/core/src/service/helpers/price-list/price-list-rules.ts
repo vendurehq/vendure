@@ -4,19 +4,6 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { UserInputError } from '../../../common/error/errors';
 import { PUBLIC_PRICE_LIST_TARGET } from '../../../entity/price-list/price-list-target.entity';
 
-/**
- * The target types which core knows.
- *
- * @internal
- */
-// TODO(v4-channels P2-3): the buyer-target registry supplies the target types, including those of plugins.
-export const BUILT_IN_PRICE_LIST_TARGET_TYPES = [
-    PUBLIC_PRICE_LIST_TARGET,
-    'customerGroup',
-    'customer',
-    'salesChannel',
-] as const;
-
 /** The largest increase a `percentageAdjustment` may make: -1000 is ten times the base price added. */
 const MIN_PERCENTAGE_ADJUSTMENT = -1000;
 
@@ -26,6 +13,8 @@ const MIN_PERCENTAGE_ADJUSTMENT = -1000;
  * @internal
  */
 export interface PriceListRuleInput {
+    /** The registered buyer target types. */
+    targetTypes: string[];
     isGlobal: boolean;
     isBase: boolean;
     marketCount: number;
@@ -69,7 +58,7 @@ export interface PriceListEntryRuleInput {
  * @internal
  */
 export function assertPriceListRules(list: PriceListRuleInput): void {
-    assertTargets(list.targets);
+    assertTargets(list.targets, list.targetTypes);
     const isPublic = list.targets.every(t => t.type === PUBLIC_PRICE_LIST_TARGET);
     if (list.isBase) {
         if (!isPublic) {
@@ -162,13 +151,13 @@ export function assertPriceListEntryRules(
     }
 }
 
-function assertTargets(targets: Array<{ type: string; targetId: string }>): void {
+function assertTargets(targets: Array<{ type: string; targetId: string }>, targetTypes: string[]): void {
     if (!targets.length) {
         throw new UserInputError('error.price-list-needs-a-target');
     }
     const keys = new Set<string>();
     for (const target of targets) {
-        if (!(BUILT_IN_PRICE_LIST_TARGET_TYPES as readonly string[]).includes(target.type)) {
+        if (!targetTypes.includes(target.type)) {
             throw new UserInputError('error.price-list-unknown-target-type', { type: target.type });
         }
         const isPublic = target.type === PUBLIC_PRICE_LIST_TARGET;

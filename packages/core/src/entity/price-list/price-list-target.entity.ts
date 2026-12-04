@@ -1,6 +1,7 @@
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { Column, Entity, Index, ManyToOne } from 'typeorm';
 
+import { PUBLIC_BUYER_TARGET_TYPE } from '../../config/catalog/buyer-target-strategy';
 import { VendureEntity } from '../base/base.entity';
 import { EntityId } from '../entity-id.decorator';
 
@@ -13,7 +14,7 @@ import { PriceList } from './price-list.entity';
  * @docsCategory entities
  * @since 4.0.0
  */
-export const PUBLIC_PRICE_LIST_TARGET = 'public';
+export const PUBLIC_PRICE_LIST_TARGET = PUBLIC_BUYER_TARGET_TYPE;
 
 /**
  * @description
