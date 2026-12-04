@@ -78,6 +78,7 @@
     "price-list-base-must-be-public": "A base price list must target the public, and nothing else",
     "price-list-base-prices-include-tax": "A base price list takes pricesIncludeTax from its Channel",
     "price-list-base-priority": "A base price list has priority 0",
+    "price-list-code-reserved": "The price list code \"{ code }\" is reserved: the codes of global lists which start with \"{ prefix }\" belong to the global default price lists",
     "price-list-code-taken": "The price list code \"{ code }\" is already used by this owner",
     "price-list-duplicate-target": "A price list target is given more than once",
     "price-list-entries-not-found": "None of the given entries belong to this price list",

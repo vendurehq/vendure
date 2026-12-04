@@ -65,7 +65,6 @@ export const variantRelations = [
     'translations',
     'taxCategory',
     'featuredAsset',
-    'productVariantPrices',
     'facetValues',
     'facetValues.facet',
     'product',
@@ -275,6 +274,39 @@ export class IndexerController {
     private visibleInStore(asset: Asset | null | undefined, storeId: ID | undefined): Asset | undefined {
         // TODO(v4-channels P7-1): default-Channel rows hide other Stores' Assets from a global admin; the per-Store index takes the Store from the row.
         return asset && isVisibleInStore(asset, storeId) ? asset : undefined;
+    }
+
+    /**
+     * Resolves the catalog prices of the variants in one query per Channel and currency of their
+     * index rows, rather than one per variant and row. Each variant object then carries its prices.
+     */
+    private async preloadPrices(
+        ctx: MutableRequestContext,
+        variants: ProductVariant[],
+        channelsOf: Map<string, Channel[]>,
+        channelScopes: Map<string, RequestContextScope>,
+    ) {
+        const groups = new Map<string, { channel: Channel; variants: ProductVariant[] }>();
+        for (const variant of variants) {
+            for (const channel of channelsOf.get(String(variant.id)) ?? []) {
+                const currencyCodes = this.options.indexCurrencyCode
+                    ? unique(channel.availableCurrencyCodes)
+                    : [channel.defaultCurrencyCode];
+                for (const currencyCode of currencyCodes) {
+                    const key = `${String(channel.id)}:${currencyCode}`;
+                    const group = groups.get(key) ?? {
+                        channel: new Channel({ ...channel, defaultCurrencyCode: currencyCode }),
+                        variants: [],
+                    };
+                    group.variants.push(variant);
+                    groups.set(key, group);
+                }
+            }
+        }
+        for (const group of groups.values()) {
+            await this.setChannel(ctx, group.channel, channelScopes);
+            await this.productPriceApplicator.preloadChannelPrices(ctx, group.variants);
+        }
     }
 
     /**
@@ -575,6 +607,7 @@ export class IndexerController {
         const originalScope = { store: ctx.store, market: ctx.market, salesChannel: ctx.salesChannel };
         // The scope of each Channel, looked up once rather than per variant, language and currency
         const channelScopes = new Map<string, RequestContextScope>();
+        await this.preloadPrices(ctx, variants, channelsOf, channelScopes);
         for (const variant of variants) {
             ctx.setChannel(originalChannel, originalScope);
             const variantChannels = channelsOf.get(String(variant.id)) ?? [];

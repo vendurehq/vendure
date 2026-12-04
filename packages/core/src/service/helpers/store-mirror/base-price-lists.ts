@@ -1,11 +1,13 @@
 import { CurrencyCode } from '@vendure/common/lib/generated-types';
+import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { ID } from '@vendure/common/lib/shared-types';
-import { EntityManager, In } from 'typeorm';
+import { EntityManager, In, IsNull } from 'typeorm';
 
 import { PUBLIC_BUYER_TARGET_TYPE } from '../../../common/constants';
 import { Logger } from '../../../config/logger/vendure-logger';
 import { PriceListTarget } from '../../../entity/price-list/price-list-target.entity';
 import { PriceList } from '../../../entity/price-list/price-list.entity';
+import { globalDefaultPriceListCode, storeBaseListCode } from '../price-list/global-default-price-list';
 
 /**
  * The fields of a Channel which decide its Store's base lists.
@@ -87,6 +89,10 @@ export async function writeBaseLists(
     manager: EntityManager,
     channels: BaseListChannel[],
 ): Promise<{ created: number; updated: number }> {
+    const defaultChannel = channels.find(c => c.code === DEFAULT_CHANNEL_CODE);
+    if (defaultChannel) {
+        await syncGlobalDefaultLists(manager, defaultChannel.pricesIncludeTax);
+    }
     const existing = await loadBaseLists(manager, channels);
     const drift = compareBaseLists(existing, channels);
     if (!drift.length) {
@@ -108,7 +114,7 @@ export async function writeBaseLists(
             updated++;
             continue;
         }
-        const code = freeCode(takenCodes, d.storeId, `base-${d.currencyCode.toLowerCase()}`);
+        const code = freeCode(takenCodes, d.storeId, storeBaseListCode(d.currencyCode));
         await repository.save(
             new PriceList({
                 ownerStoreId: d.storeId,
@@ -130,6 +136,59 @@ export async function writeBaseLists(
         created++;
     }
     return { created, updated };
+}
+
+/**
+ * The global default lists take the `pricesIncludeTax` of the default Channel, as each Store's base
+ * lists take their Channel's, so that a plain price entered in a global context keeps its meaning
+ * when the setting changes.
+ */
+// TODO(v4-channels P3-1): the global default lists follow the default Channel until pricesIncludeTax moves to the Market.
+async function syncGlobalDefaultLists(manager: EntityManager, pricesIncludeTax: boolean): Promise<void> {
+    const lists = await manager.getRepository(PriceList).find({
+        where: { ownerStoreId: IsNull(), ownerSellerId: IsNull(), isBase: false },
+        select: { id: true, code: true, currencyCode: true, pricesIncludeTax: true },
+    });
+    const outdated = lists.filter(
+        list =>
+            list.code === globalDefaultPriceListCode(list.currencyCode) &&
+            Boolean(list.pricesIncludeTax) !== Boolean(pricesIncludeTax),
+    );
+    if (outdated.length) {
+        await manager
+            .getRepository(PriceList)
+            .update({ id: In(outdated.map(l => l.id)) }, { pricesIncludeTax });
+    }
+}
+
+/**
+ * Moves a Store's base prices to its Channel's new default currency: its base list in the old
+ * currency becomes the base list of the new one, unless the Store already has a base list there, and
+ * then both are kept. The list's code follows the currency if that code is free. The global default
+ * lists are left alone, as other Stores may still sell in the old currency.
+ *
+ * @internal
+ */
+export async function relabelBasePriceLists(
+    manager: EntityManager,
+    change: { storeId: ID; oldCurrencyCode: CurrencyCode; newCurrencyCode: CurrencyCode },
+): Promise<void> {
+    const { storeId, oldCurrencyCode, newCurrencyCode } = change;
+    const repository = manager.getRepository(PriceList);
+    const findBaseList = (currencyCode: CurrencyCode) =>
+        repository.findOne({ where: { ownerStoreId: storeId, isBase: true, currencyCode } });
+    const list = await findBaseList(oldCurrencyCode);
+    if (!list || (await findBaseList(newCurrencyCode))) {
+        return;
+    }
+    const codeTaken = await repository.exists({
+        where: { ownerStoreId: storeId, ownerSellerId: IsNull(), code: storeBaseListCode(newCurrencyCode) },
+    });
+    list.currencyCode = newCurrencyCode;
+    if (list.code === storeBaseListCode(oldCurrencyCode) && !codeTaken) {
+        list.code = storeBaseListCode(newCurrencyCode);
+    }
+    await repository.save(list);
 }
 
 /**

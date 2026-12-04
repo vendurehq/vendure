@@ -1,11 +1,15 @@
+import { CurrencyCode } from '@vendure/common/lib/generated-types';
+import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { ID } from '@vendure/common/lib/shared-types';
 import {
+    Channel,
     DefaultJobQueuePlugin,
     DefaultSearchPlugin,
     EntityId,
     EntityIdStrategy,
     mergeConfig,
     PluginCommonModule,
+    ProductVariantPrice,
     TransactionalConnection,
     VendureConfig,
     VendurePlugin,
@@ -227,6 +231,21 @@ export function entityIdMigrationSuite(
             }
             [validOrderId, orphanedOrderId] = orderIds;
             validTaxZoneId = await orderTaxZoneId(validOrderId);
+            // The v3 price rows, one per variant of the default Channel, which v4 no longer writes
+            const [defaultChannel] = await rawConnection
+                .getRepository(Channel)
+                .find({ where: { code: DEFAULT_CHANNEL_CODE }, select: { id: true } });
+            await rawConnection.getRepository(ProductVariantPrice).save(
+                variantIds.slice(0, 4).map(
+                    variant =>
+                        new ProductVariantPrice({
+                            variantId: variant.id,
+                            channelId: defaultChannel.id,
+                            price: 100,
+                            currencyCode: CurrencyCode.USD,
+                        }),
+                ),
+            );
             const prices: Array<{ id: string | number }> = await queryRunner.query(
                 `SELECT ${esc('id')} AS ${esc('id')} FROM ${esc(table('product_variant_price'))}`,
             );

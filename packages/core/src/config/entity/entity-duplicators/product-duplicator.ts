@@ -11,7 +11,6 @@ import { unique } from '@vendure/common/lib/unique';
 import { IsNull } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
-import { idsAreEqual } from '../../../common';
 import { Injector } from '../../../common/injector';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { ProductOptionGroup } from '../../../entity/product-option-group/product-option-group.entity';
@@ -164,7 +163,6 @@ export const productDuplicator = new EntityDuplicator({
                     featuredAsset: true,
                     stockLevels: true,
                     facetValues: true,
-                    productVariantPrices: true,
                     taxCategory: true,
                 },
             });
@@ -232,18 +230,23 @@ export const productDuplicator = new EntityDuplicator({
                 duplicatedProduct,
                 productVariants.map(variant => variant.sku),
             );
+            // The base prices of the context, in every currency
+            const basePrices = await Promise.all(
+                productVariants.map(variant =>
+                    productVariantService.getProductVariantPrices(ctx, variant.id),
+                ),
+            );
             const variantInput: CreateProductVariantInput[] = productVariants.map((variant, i) => {
                 // Shared option groups keep their option ids; copied groups have new ones
                 const optionIds = variant.options.map(o => copiedOptionIds.get(o.id.toString()) ?? o.id);
-                const price =
-                    // TODO(v4-channels P2-4): copies the variant's price in this channel; prices become base price-list entries that apply per Market.
-                    variant.productVariantPrices.find(p => idsAreEqual(p.channelId, ctx.channelId))?.price ??
-                    variant.productVariantPrices[0]?.price;
                 return {
                     productId: duplicatedProduct.id,
-                    // A variant with no price row is copied without one; the input default of
-                    // createProductVariants then applies
-                    price,
+                    // A variant with no base price is copied without one
+                    prices: basePrices[i].map(p => ({
+                        price: p.price,
+                        currencyCode: p.currencyCode,
+                        customFields: p.customFields,
+                    })),
                     sku: skus[i],
                     stockOnHand: 1,
                     featuredAssetId: variant.featuredAsset?.id,

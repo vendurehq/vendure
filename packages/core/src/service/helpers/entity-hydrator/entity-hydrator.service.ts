@@ -382,7 +382,7 @@ export class EntityHydrator {
      * is tested per element rather than sampled from element [0]. Sampling [0] was wrong in both
      * directions: a hole at [0] suppressed pricing for every real ProductVariant in the array, and
      * a ProductVariant at [0] passed the holes behind it straight into applyChannelPriceAndTax(),
-     * which dereferences `variant.productVariantPrices` and throws.
+     * which reads the variant's tax category and throws.
      */
     private getProductVariantsToPrice(entity: VendureEntity | VendureEntity[] | undefined): ProductVariant[] {
         const candidates = Array.isArray(entity) ? entity : [entity];

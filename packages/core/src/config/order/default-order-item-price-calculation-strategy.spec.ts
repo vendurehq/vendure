@@ -108,7 +108,15 @@ describe('DefaultOrderItemPriceCalculationStrategy', () => {
 
         expect(await result).toEqual({ price: 500, priceIncludesTax: false });
         expect(calls).toEqual([
-            { args: { quantity: 3, data: { unitCode: 'BOX' }, buyer: expect.any(Object) }, customerId: 42 },
+            {
+                args: {
+                    quantity: 3,
+                    data: { unitCode: 'BOX' },
+                    buyer: expect.any(Object),
+                    order: expect.any(Order),
+                },
+                customerId: 42,
+            },
         ]);
         expect(calls[0].args.data).not.toBe(customFields);
     });

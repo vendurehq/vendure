@@ -34,6 +34,7 @@ function build(overrides: Record<string, unknown> = {}) {
             get: (_target, prop) => {
                 if (prop === 'getCount') return () => Promise.resolve(0);
                 if (prop === 'getRawMany') return () => Promise.resolve([]);
+                if (prop === 'getQuery') return () => '(subquery)';
                 if (prop === 'getOne') return () => Promise.resolve({ id: 'v1', passwordHash: 'hash' });
                 return () => queryBuilder;
             },

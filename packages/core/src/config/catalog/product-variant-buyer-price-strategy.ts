@@ -4,13 +4,14 @@ import { RequestContext } from '../../api/common/request-context';
 import { PriceCalculationResult } from '../../common/types/common-types';
 import { InjectableStrategy } from '../../common/types/injectable-strategy';
 import { Customer } from '../../entity/customer/customer.entity';
+import { Order } from '../../entity/order/order.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 
 /**
  * @description
  * The ProductVariantBuyerPriceStrategy calculates the unit price of a ProductVariant for a buyer and
- * a quantity. By default the {@link DefaultProductVariantBuyerPriceStrategy} is used, which returns the
- * Channel price.
+ * a quantity. By default the {@link DefaultProductVariantBuyerPriceStrategy} is used, which resolves the
+ * price from the {@link PriceList}s that apply to the buyer and the quantity.
  *
  * :::info
  *
@@ -28,18 +29,20 @@ import { ProductVariant } from '../../entity/product-variant/product-variant.ent
  *
  * ### ProductVariantBuyerPriceStrategy vs ProductVariantPriceCalculationStrategy
  *
- * The {@link ProductVariantPriceCalculationStrategy} calculates the Channel price. It runs for each
+ * The {@link ProductVariantPriceCalculationStrategy} calculates the catalog price. It runs for each
  * ProductVariant that Vendure loads and for the search index, and it gives the `price` and
  * `priceWithTax` fields. It has no quantity and no Customer.
  *
- * The ProductVariantBuyerPriceStrategy runs after it, and receives the variant with the Channel price
- * in `listPrice`. Use it for a price that depends on the buyer, the quantity or pricing data, for
- * example a price per Customer group, quantity tiers, or a base price from an external system.
+ * The ProductVariantBuyerPriceStrategy runs after it, and receives the variant with the catalog price
+ * in `listPrice`: the price of the public lists at a quantity of 1. Use it for a price that depends on
+ * the buyer, the quantity or pricing data. The default strategy already covers price lists for a
+ * Customer, a Customer group or a SalesChannel, and quantity tiers. A custom strategy can add, for
+ * example, a base price from an external system, and call the default for the rest.
  *
- * `listPrice` is `null` when the variant has a price in the Channel, but not in the currency of the
+ * `listPrice` is `null` when the variant has a price in the Store, but not in the currency of the
  * context. The calculation strategy is not called for it. A strategy that returns a price for such a
  * variant makes it purchasable, for example by converting the price from another currency. Otherwise
- * its reason is `PRICE_MISSING`. A variant with no price at all in the Channel is not available
+ * its reason is `PRICE_MISSING`. A variant with no price at all in the Store is not available
  * there, and the strategy does not run for it.
  *
  * ### The buyer
@@ -115,14 +118,13 @@ import { ProductVariant } from '../../entity/product-variant/product-variant.ent
  * @docsPage ProductVariantBuyerPriceStrategy
  * @since 4.0.0
  */
-// TODO(v4-channels P2-4): the default layer resolves the buyer price from the Store's price lists, with the buyer's target keys, through the PriceListResolver.
 export interface ProductVariantBuyerPriceStrategy extends InjectableStrategy {
     /**
      * @description
      * Returns the price of a single unit, or `undefined` if there is no price for this buyer. The
-     * `productVariant` has the Channel price and the tax rate applied: `listPrice`,
-     * `listPriceIncludesTax`, `taxRateApplied` and `currencyCode` are set. `listPrice` is `null` when
-     * the variant has no Channel price.
+     * `productVariant` has the catalog price and the tax rate applied: `listPrice`,
+     * `listPriceIncludesTax`, `listPriceList`, `taxRateApplied` and `currencyCode` are set. `listPrice`
+     * is `null` when the variant has no catalog price in the currency.
      */
     calculateUnitPrice(
         ctx: RequestContext,
@@ -161,6 +163,12 @@ export interface ProductVariantBuyerPriceArgs {
      * The buyer that the price is for.
      */
     buyer: Buyer;
+    /**
+     * @description
+     * The Order, when the price is for one of its OrderLines. The {@link DefaultProductVariantBuyerPriceStrategy}
+     * uses its tax zone, as the catalog price of the variant does.
+     */
+    order?: Order;
 }
 
 /**
