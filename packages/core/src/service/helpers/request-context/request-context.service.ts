@@ -182,12 +182,18 @@ export class RequestContextService {
         requiredPermissions?: Permission[],
         session?: CachedSession,
     ): Promise<RequestContext> {
-        const channelToken = this.getChannelToken(req);
-        const channel = await this.channelService.getChannelFromToken(channelToken);
+        const token = this.getSalesChannelToken(req);
+        const ofToken = await this.channelService.getSalesChannelFromToken(undefined, token);
+        const channel = ofToken?.channel ?? (await this.channelService.getChannelFromToken(token));
         const apiType = getApiType(info);
-        const mirror = await this.resolveScope(channel, !!channelToken, false, 'request');
+        const mirror = await this.resolveScope(channel, !!token, false, 'request');
         // A copy: the mirror is the cached object
-        const scope = { ...mirror, market: await this.resolveMarket(req, apiType, mirror) };
+        const scope: RequestContextScope = {
+            ...mirror,
+            salesChannel:
+                ofToken?.salesChannel ?? (await this.resolveSalesChannelWithoutToken(apiType, mirror)),
+        };
+        scope.market = await this.resolveMarket(req, apiType, scope);
 
         const hasOwnerPermission = !!requiredPermissions && requiredPermissions.includes(Permission.Owner);
         const languageCode = this.getLanguageCode(req, channel, scope);
@@ -220,8 +226,8 @@ export class RequestContextService {
      * is all that the static `RequestContext.deserialize()` gives.
      *
      * The rows are those of the serialized Store's id, or for a context serialized before v4.0,
-     * of its Channel's id, which the mirror shares. The Market is the one the context was
-     * serialized in, or the Store's default Market if that one has been deleted since. They come
+     * of its Channel's id, which the mirror shares. The Market and SalesChannel are those the
+     * context was serialized in, or the Store's default ones if they have been deleted since. They come
      * from the same per-process cache as a request's, so this queries the database at most once
      * per Channel and cache period. A global context without a Store gets none. A Store without
      * its Market or SalesChannel throws an error, as in `create()`: the mirror is complete after
@@ -254,9 +260,12 @@ export class RequestContextService {
         if ((ctx.isGlobal && !ctx.store) || scopeId == null) {
             return ctx;
         }
-        // TODO(v4-channels P11-2): ignores the serialized _salesChannel id; load it by id once a Store has several.
         const mirror = await this.getStoreMirror(ctx.channel, ctx, scopeId);
-        const scope = { ...mirror, market: await this.findSerializedMarket(ctx, mirror) };
+        const scope = {
+            ...mirror,
+            market: await this.findSerialized(ctx, mirror, 'market'),
+            salesChannel: await this.findSerialized(ctx, mirror, 'salesChannel'),
+        };
         // The full rows, in the language and currency the job was enqueued with
         return ctx.copy(ctx.channel, scope, { keepCurrencyAndLanguage: true }) as T;
     }
@@ -353,8 +362,9 @@ export class RequestContextService {
 
     /**
      * The Market of a request, which the MarketResolutionStrategy picks among the Markets of the
-     * request's Store. A request without a Store, such as a global admin's with several Stores,
-     * has no Market. The strategy returns undefined for the Store's default Market.
+     * request's Store which its SalesChannel allows. A request without a Store, such as a global
+     * admin's with several Stores, has no Market. The strategy returns undefined for the Store's
+     * default Market, which must then be allowed too.
      */
     private async resolveMarket(
         req: Request,
@@ -365,49 +375,86 @@ export class RequestContextService {
         if (!store) {
             return scope.market;
         }
-        const markets = await this.channelService.getStoreMarkets(undefined, store.id);
+        const storeMarkets = await this.channelService.getStoreMarkets(undefined, store.id);
+        const allowed = salesChannel?.allowedMarkets ?? [];
+        const isAllowed = (candidate: Market) =>
+            !allowed.length || allowed.some(a => idsAreEqual(a.id, candidate.id));
         const resolved = await this.configService.apiOptions.marketResolutionStrategy.resolveMarket({
             req,
             apiType,
             marketCode: this.getMarketCode(req),
             store,
             salesChannel,
-            markets,
+            markets: storeMarkets.filter(isAllowed),
         });
-        if (!resolved) {
-            return scope.market;
-        }
-        if (!idsAreEqual(resolved.storeId, store.id)) {
+        if (resolved && !idsAreEqual(resolved.storeId, store.id)) {
             throw new InternalServerError('error.market-not-in-store', {
                 marketId: String(resolved.id),
                 storeCode: store.code,
             });
         }
-        return resolved;
+        const market = resolved ?? scope.market;
+        if (market && salesChannel && !isAllowed(market)) {
+            throw new UserInputError('error.market-not-allowed-in-sales-channel', {
+                marketCode: market.code,
+                salesChannelCode: salesChannel.code,
+            });
+        }
+        return market;
     }
 
     /**
-     * The Market a serialized context was in, loaded again with its zones. A Market which was
-     * deleted since gives the Store's default Market, with a warning.
+     * The Market or SalesChannel a serialized context was in, loaded again with its relations. One
+     * which was deleted since gives the Store's default one, with a warning.
      */
-    private async findSerializedMarket(
+    private async findSerialized<K extends 'market' | 'salesChannel'>(
         ctx: RequestContext,
         scope: RequestContextScope,
-    ): Promise<Market | undefined> {
-        const serializedId = ctx.market?.id;
-        if (serializedId == null || !scope.store || idsAreEqual(serializedId, scope.market?.id)) {
-            return scope.market;
+        field: K,
+    ): Promise<RequestContextScope[K]> {
+        const serializedId = ctx[field]?.id;
+        if (serializedId == null || !scope.store || idsAreEqual(serializedId, scope[field]?.id)) {
+            return scope[field];
         }
-        const markets = await this.channelService.getStoreMarkets(ctx, scope.store.id);
-        const market = markets.find(m => idsAreEqual(m.id, serializedId));
-        if (!market) {
+        const rows =
+            field === 'market'
+                ? await this.channelService.getStoreMarkets(ctx, scope.store.id)
+                : await this.channelService.getStoreSalesChannels(ctx, scope.store.id);
+        const row = rows.find(r => idsAreEqual(r.id, serializedId));
+        if (!row) {
+            const name = field === 'market' ? 'Market' : 'SalesChannel';
             Logger.warn(
-                `The Market ${String(serializedId)} of a serialized context no longer exists in the Store ` +
-                    `"${scope.store.code}", so the context has the Store's default Market.`,
+                `The ${name} ${String(serializedId)} of a serialized context no longer exists in the Store ` +
+                    `"${scope.store.code}", so the context has the Store's default ${name}.`,
             );
-            return scope.market;
+            return scope[field];
         }
-        return market;
+        return row as RequestContextScope[K];
+    }
+
+    /**
+     * The SalesChannel of a request which names none by its token: the Store's default
+     * SalesChannel, which a Shop API request may use only when it is the Store's only one. Several
+     * SalesChannels could each have their own Markets and assortment, so the request must say
+     * which.
+     */
+    private async resolveSalesChannelWithoutToken(
+        apiType: ApiType,
+        scope: RequestContextScope,
+    ): Promise<RequestContextScope['salesChannel']> {
+        const { store } = scope;
+        if (apiType !== 'shop' || !store) {
+            return scope.salesChannel;
+        }
+        // TODO(v4-channels P11-2): count the SalesChannels of the installation once a request without a token no longer falls back to the default Channel's Store.
+        const salesChannels = await this.channelService.getStoreSalesChannels(undefined, store.id);
+        if (1 < salesChannels.length) {
+            throw new UserInputError('error.sales-channel-token-required', {
+                storeCode: store.code,
+                header: this.configService.apiOptions.salesChannelTokenKey,
+            });
+        }
+        return scope.salesChannel;
     }
 
     /**
@@ -477,7 +524,7 @@ export class RequestContextService {
             return;
         }
         this.loggedFallbacks.add(source);
-        const header = this.configService.apiOptions.channelTokenKey;
+        const header = this.configService.apiOptions.salesChannelTokenKey;
         const how =
             source === 'create'
                 ? 'Pass a channelOrToken to RequestContextService.create(), or isGlobal: true for work on global data.'
@@ -488,16 +535,20 @@ export class RequestContextService {
         );
     }
 
-    private getChannelToken(req: Request<any, any, any, { [key: string]: any }>): string {
-        const tokenKey = this.configService.apiOptions.channelTokenKey;
-        let channelToken = '';
-
-        if (req && req.query && req.query[tokenKey]) {
-            channelToken = req.query[tokenKey];
-        } else if (req && req.headers && req.headers[tokenKey]) {
-            channelToken = req.headers[tokenKey] as string;
+    /**
+     * The token of the request's SalesChannel: in the SalesChannel token header or query
+     * parameter, or else in the deprecated Channel token one, whose tokens are those of the
+     * Channels' SalesChannels. Each is read from the query first, then from the header.
+     */
+    private getSalesChannelToken(req: Request<any, any, any, { [key: string]: any }>): string {
+        const { salesChannelTokenKey, channelTokenKey } = this.configService.apiOptions;
+        for (const key of [salesChannelTokenKey, channelTokenKey]) {
+            const value = key ? req?.query?.[key] || req?.headers?.[key] : undefined;
+            if (typeof value === 'string' && value) {
+                return value;
+            }
         }
-        return channelToken;
+        return '';
     }
 
     private getMarketCode(req: Request<any, any, any, { [key: string]: any }>): string | undefined {
