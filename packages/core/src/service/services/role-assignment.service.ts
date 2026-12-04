@@ -15,6 +15,7 @@ import {
     UserInputError,
 } from '../../common/error/errors';
 import { Instrument } from '../../common/instrument-decorator';
+import { scopeAsTarget } from '../../common/permission-coverage';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { idsAreEqual } from '../../common/utils';
 import { TransactionalConnection } from '../../connection/transactional-connection';
@@ -116,12 +117,12 @@ export class RoleAssignmentService {
         unassignedAdministratorPermission?: Permission,
     ): Promise<void> {
         // A SuperAdmin may grant every assignment. This early return only saves the query.
-        if (ctx.userHasPermissions([Permission.SuperAdmin])) {
+        if (ctx.userHasPermissions([Permission.SuperAdmin], 'global')) {
             return;
         }
         if (
             unassignedAdministratorPermission &&
-            !this.activeUserHoldsPermissionGlobally(ctx, unassignedAdministratorPermission)
+            !ctx.userHasPermissions([unassignedAdministratorPermission], 'global')
         ) {
             qb.andWhere(outerQb => {
                 const assignedQuery = outerQb
@@ -246,10 +247,7 @@ export class RoleAssignmentService {
             const isAdministrator = await this.connection
                 .getRepository(ctx, Administrator)
                 .exists({ where: { user: { id: userId } } });
-            return (
-                !isAdministrator ||
-                this.activeUserHoldsPermissionGlobally(ctx, unassignedAdministratorPermission)
-            );
+            return !isAdministrator || ctx.userHasPermissions([unassignedAdministratorPermission], 'global');
         }
         for (const assignment of assignments) {
             if (!(await this.roleService.canGrant(ctx, assignment.roleId, scopeOf(assignment)))) {
@@ -450,24 +448,10 @@ export class RoleAssignmentService {
         scopes: RoleAssignmentScope[],
     ): void {
         for (const scope of scopes) {
-            const holds =
-                scope.storeId != null
-                    ? // TODO(v4-channels P4-2): the session keys Store permissions by the Channel id, which the Store shares while Channel exists.
-                      ctx.userHasPermissions([permission], scope.storeId)
-                    : this.activeUserHoldsPermissionGlobally(ctx, permission);
-            if (!holds) {
+            if (!ctx.userHasPermissions([permission], scopeAsTarget(scope))) {
                 throw new ForbiddenError();
             }
         }
-    }
-
-    /**
-     * Whether the active user holds the permission globally, from their session.
-     */
-    private activeUserHoldsPermissionGlobally(ctx: RequestContext, permission: Permission): boolean {
-        // TODO(v4-channels P4-2): reads the session's global permissions; use the ctx coverage check of the global target.
-        const globalPermissions = ctx.session?.user?.globalPermissions ?? [];
-        return globalPermissions.includes(Permission.SuperAdmin) || globalPermissions.includes(permission);
     }
 
     /**
@@ -572,15 +556,14 @@ export class RoleAssignmentService {
     /**
      * @description
      * Implements the deprecated `roleIds` inputs of the administrator and API-key update
-     * mutations, which replace the User's Roles in the request's Store, as in v3, also in the
-     * default Channel. The SuperAdmin Role is held globally (see {@link getDeprecatedInputPairs}):
-     * a request to the default Channel, where the v3 SuperAdmin Role was, replaces its global
-     * assignment too, and a request to any other Channel can add it but not remove it.
-     * Assignments at any other scope are left alone. The replacement is applied as deltas: pairs not yet held are granted through
-     * {@link assign}, and pairs held but absent from `roleIds` are revoked through
-     * {@link remove}, so every changed pair is authorized by {@link RoleService.canGrant}. A
-     * `roleIds` list which omits a pair the active user may not revoke fails rather than being
-     * applied in part.
+     * mutations, which replace the User's Roles in the request's Store, as in v3, also in the default
+     * Channel. The SuperAdmin Role is held globally (see {@link getDeprecatedInputPairs}): a request
+     * to the default Channel, where the v3 SuperAdmin Role was, replaces its global assignment too,
+     * and a request to any other Channel can add it but not remove it. Assignments at any other scope
+     * are left alone. The replacement is applied as deltas: pairs not yet held are granted through
+     * {@link assign}, and pairs held but absent from `roleIds` are revoked through {@link remove}, so
+     * every changed pair is authorized by {@link RoleService.canGrant}. A `roleIds` list which omits
+     * a pair the active user may not revoke fails rather than being applied in part.
      *
      * The `roleIds` inputs are deprecated since 4.0.0 in favor of the `assignRolesToUser` and
      * `removeRolesFromUser` mutations. Remove this method in v5.0.0 together with them.

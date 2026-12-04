@@ -644,7 +644,7 @@ describe('McpPlugin OAuth edge & security cases', () => {
             channel: new Channel({ id: 1 }),
             session: {
                 token: 'mcp-test-session',
-                user: { id: 1, channelPermissions: [{ id: 1, permissions }] },
+                user: { id: 1, storePermissions: [{ storeId: 1, permissions }] },
             } as any,
             req: { headers: { origin, ...(authorization ? { authorization } : {}) } } as any,
             isAuthorized: true,
