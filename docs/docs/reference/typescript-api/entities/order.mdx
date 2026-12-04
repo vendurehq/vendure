@@ -98,6 +98,8 @@ class Order extends VendureEntity implements ChannelAware, HasCustomFields {
     @Column('simple-json', { nullable: true })
     pricingMeta: Record<string, any> | null;
     @Column('simple-json', { nullable: true })
+    refusedPricingKeys: string[] | null;
+    @Column('simple-json', { nullable: true })
     pricingProblems: OrderPricingProblem[] | null;
     @Column('simple-json')
     taxSummary: OrderTaxSummary[];
@@ -166,7 +168,7 @@ This is governed by the [OrderPlacedStrategy](/reference/typescript-api/orders/o
 <MemberInfo kind="property" type={`Date`}  since="3.8.0"  />
 
 The date & time that the Order's prices, promotions and taxes were last recalculated via
-`OrderService.applyPriceAdjustments`. Used by the configured [OrderRecalculationStrategy](/reference/typescript-api/orders/order-recalculation-strategy#orderrecalculationstrategy)to determine whether an active Order is stale and should be recalculated on read.
+`OrderService.repriceOrder`. Used by the configured [OrderRecalculationStrategy](/reference/typescript-api/orders/order-recalculation-strategy#orderrecalculationstrategy)to determine whether an active Order is stale and should be recalculated on read.
 Shipping method eligibility and rates are NOT included in read-time recalculation.
 ### customer
 
@@ -345,9 +347,16 @@ only estimate them, for example while an external price service is unavailable.
 <MemberInfo kind="property" type={`Record<string, any> | null`}  since="4.0.0"  />
 
 Data that the [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy) stores with the prices. Vendure does not read it.
+### refusedPricingKeys
+
+<MemberInfo kind="property" type={`string[] | null`}  since="4.0.0"  />
+
+The `pricingKey`s of the lines that the [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy) owns and that the
+customer removed. Vendure doesn't add these lines again while the strategy asks for them in
+`afterPricing`, and forgets a key once the strategy stops asking for it.
 ### pricingProblems
 
-<MemberInfo kind="property" type={`OrderPricingProblem[] | null`}  since="4.0.0"  />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/orders/order-pricing-problem#orderpricingproblem'>OrderPricingProblem</a>[] | null`}  since="4.0.0"  />
 
 The problems that the [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy) reported in the last pricing run, if any.
 ### taxSummary

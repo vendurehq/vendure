@@ -2658,9 +2658,10 @@ type MissingPasswordError {
     CouponCodeLimitError: '/reference/graphql-api/admin/object-types#couponcodelimiterror',
     IneligibleShippingMethodError: '/reference/graphql-api/admin/object-types#ineligibleshippingmethoderror',
     OrderTotalWouldBeNegativeError: '/reference/graphql-api/admin/object-types#ordertotalwouldbenegativeerror',
+    OrderPricingEstimateError: '/reference/graphql-api/admin/object-types#orderpricingestimateerror',
   }}
 >
-{`union ModifyOrderResult = Order | NoChangesSpecifiedError | OrderModificationStateError | PaymentMethodMissingError | RefundPaymentIdMissingError | OrderLimitError | NegativeQuantityError | InsufficientStockError | CouponCodeExpiredError | CouponCodeInvalidError | CouponCodeLimitError | IneligibleShippingMethodError | OrderTotalWouldBeNegativeError`}
+{`union ModifyOrderResult = Order | NoChangesSpecifiedError | OrderModificationStateError | PaymentMethodMissingError | RefundPaymentIdMissingError | OrderLimitError | NegativeQuantityError | InsufficientStockError | CouponCodeExpiredError | CouponCodeInvalidError | CouponCodeLimitError | IneligibleShippingMethodError | OrderTotalWouldBeNegativeError | OrderPricingEstimateError`}
 </GraphQLDoc>
 
 <a name="money"></a>
@@ -2838,6 +2839,7 @@ type NothingToRefundError {
     ShippingLine: '/reference/graphql-api/admin/object-types#shippingline',
     Charge: '/reference/graphql-api/admin/object-types#charge',
     OrderPricingStatus: '/reference/graphql-api/admin/enums#orderpricingstatus',
+    OrderPricingProblem: '/reference/graphql-api/admin/object-types#orderpricingproblem',
     OrderTaxSummary: '/reference/graphql-api/admin/object-types#ordertaxsummary',
     HistoryEntryList: '/reference/graphql-api/admin/object-types#historyentrylist',
     HistoryEntryListOptions: '/reference/graphql-api/admin/input-types#historyentrylistoptions',
@@ -2914,6 +2916,11 @@ type NothingToRefundError {
   unavailable, and \`FINAL\` once they are settled.
   """
   pricingStatus: OrderPricingStatus!
+  """
+  What the last pricing run couldn't price, such as an item an external price service rejected,
+  or a rounding part over the limit. Empty when there were none.
+  """
+  pricingProblems: [OrderPricingProblem!]!
   """A summary of the taxes being applied to this Order"""
   taxSummary: [OrderTaxSummary!]!
   history(options: HistoryEntryListOptions): HistoryEntryList!
@@ -3185,6 +3192,56 @@ type OrderModificationError {
 {`"""Returned when attempting to modify the contents of an Order that is not in the \`Modifying\` state."""
 type OrderModificationStateError {
   errorCode: ErrorCode!
+  message: String!
+}`}
+</GraphQLDoc>
+
+<a name="orderpricingestimateerror"></a>
+
+## OrderPricingEstimateError
+
+<GraphQLDoc
+  type="type"
+  typeName="OrderPricingEstimateError"
+  typeLinks={{
+    ErrorCode: '/reference/graphql-api/admin/enums#errorcode',
+    String: '/reference/graphql-api/admin/object-types#string',
+    OrderPricingProblem: '/reference/graphql-api/admin/object-types#orderpricingproblem',
+  }}
+>
+{`"""
+Returned when a modification of a placed Order could only be priced as an estimate, for example
+because an external price service rejected an item. Nothing is changed.
+"""
+type OrderPricingEstimateError {
+  errorCode: ErrorCode!
+  message: String!
+  """The pricing problems of the modified Order."""
+  problems: [OrderPricingProblem!]!
+}`}
+</GraphQLDoc>
+
+<a name="orderpricingproblem"></a>
+
+## OrderPricingProblem
+
+<GraphQLDoc
+  type="type"
+  typeName="OrderPricingProblem"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    String: '/reference/graphql-api/admin/object-types#string',
+  }}
+>
+{`"""A part of the Order that the last pricing run couldn't price, or a check of its result that failed."""
+type OrderPricingProblem {
+  """Set when the problem is with one OrderLine"""
+  orderLineId: ID
+  """Set when a chosen shipping option could not be priced"""
+  shippingLineId: ID
+  """A machine-readable reason, such as \`PRICING_UNAVAILABLE\`, \`ROUNDING_LIMIT_EXCEEDED\` or \`LINE_QUANTITY_LIMITED\`"""
+  code: String!
+  """A description of the problem, which may be shown to the customer"""
   message: String!
 }`}
 </GraphQLDoc>

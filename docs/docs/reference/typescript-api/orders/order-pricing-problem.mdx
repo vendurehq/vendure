@@ -1,0 +1,43 @@
+---
+title: "OrderPricingProblem"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/config/order/order-pricing-strategy.ts" sourceLine="299" packageName="@vendure/core" since="4.0.0" />
+
+A part of the Order that a pricing run couldn't price, or a check of its result that failed.
+The problems of the last run are stored on `Order.pricingProblems`.
+
+```ts title="Signature"
+interface OrderPricingProblem {
+    orderLineId?: ID;
+    shippingLineId?: ID;
+    code: string;
+    message: string;
+}
+```
+
+<div className="members-wrapper">
+
+### orderLineId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### shippingLineId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### code
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### message
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+
+
+</div>

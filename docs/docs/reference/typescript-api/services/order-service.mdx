@@ -2,7 +2,9 @@
 title: "OrderService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="219" packageName="@vendure/core" />
+## OrderService
+
+<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="268" packageName="@vendure/core" />
 
 Contains methods relating to [Order](/reference/typescript-api/entities/order#order) entities.
 
@@ -73,6 +75,7 @@ class OrderService implements OnApplicationBootstrap {
     deleteOrderNote(ctx: RequestContext, id: ID) => Promise<DeletionResponse>;
     deleteOrder(ctx: RequestContext, orderOrId: ID | Order) => ;
     mergeOrders(ctx: RequestContext, user: User, guestOrder?: Order, existingOrder?: Order) => Promise<Order | undefined>;
+    repriceOrder(ctx: RequestContext, order: Order, input: RepriceOrderInput) => Promise<Order>;
     applyPriceAdjustments(ctx: RequestContext, order: Order, updatedOrderLines?: OrderLine[], relations?: RelationPaths<Order>, options?: ApplyPriceAdjustmentsOptions) => Promise<Order>;
     applyPriceAdjustmentsIfStale(ctx: RequestContext, order: Order) => Promise<Order>;
 }
@@ -181,7 +184,7 @@ Channels as the Order, otherwise an error will be thrown.
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>, currencyCode: <a href='/reference/typescript-api/common/currency-code#currencycode'>CurrencyCode</a>, relations?: RelationPaths<<a href='/reference/typescript-api/entities/order#order'>Order</a>>) => Promise<<a href='/reference/typescript-api/errors/error-result-union#errorresultunion'>ErrorResultUnion</a><UpdateOrderItemsResult, <a href='/reference/typescript-api/entities/order#order'>Order</a>>>`}  since="3.3.0"  />
 
 Updates the currency code of an Order. This will recalculate all prices
-in the new currency using `applyPriceAdjustments`.
+in the new currency using `repriceOrder`.
 ### addItemToOrder
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>, productVariantId: <a href='/reference/typescript-api/common/id#id'>ID</a>, quantity: number, customFields?: { [key: string]: any }, relations?: RelationPaths<<a href='/reference/typescript-api/entities/order#order'>Order</a>>) => Promise<<a href='/reference/typescript-api/errors/error-result-union#errorresultunion'>ErrorResultUnion</a><UpdateOrderItemsResult, <a href='/reference/typescript-api/entities/order#order'>Order</a>>>`}   />
@@ -452,12 +455,13 @@ When a guest user with an anonymous Order signs in and has an existing Order ass
 we need to reconcile the contents of the two orders.
 
 The logic used to do the merging is specified in the [OrderOptions](/reference/typescript-api/orders/order-options#orderoptions) `mergeStrategy` config setting.
-### applyPriceAdjustments
+### repriceOrder
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, updatedOrderLines?: <a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>[], relations?: RelationPaths<<a href='/reference/typescript-api/entities/order#order'>Order</a>>, options?: <a href='/reference/typescript-api/orders/order-recalculation-strategy#applypriceadjustmentsoptions'>ApplyPriceAdjustmentsOptions</a>) => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a>>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, input: <a href='/reference/typescript-api/services/order-service#repriceorderinput'>RepriceOrderInput</a>) => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a>>`}  since="4.0.0"  />
 
-Applies promotions, taxes and shipping to the Order. If the `updatedOrderLines` argument is passed in,
-then all of those OrderLines will have their prices re-calculated using the configured [OrderItemPriceCalculationStrategy](/reference/typescript-api/orders/order-item-price-calculation-strategy#orderitempricecalculationstrategy).
+Prices the Order with the configured [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy), giving it the `reason` for the
+run, and saves the prices. The list prices of the `changedLines` are calculated again with the
+configured [OrderItemPriceCalculationStrategy](/reference/typescript-api/orders/order-item-price-calculation-strategy#orderitempricecalculationstrategy).
 
 The Order's Surcharges are reloaded from the database before the totals are calculated, so the
 totals always include every Surcharge row attached to the Order, including any added by an event
@@ -480,6 +484,12 @@ this way in a Channel which resolves to a different tax zone, or which has a dif
 The built-in `defaultShippingCalculator` takes its tax rate from a ShippingMethod arg
 rather than from the tax zone, so this only affects the `includesTax: 'auto'` setting and
 custom ShippingCalculators which derive their tax rate from the RequestContext.
+### applyPriceAdjustments
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, updatedOrderLines?: <a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>[], relations?: RelationPaths<<a href='/reference/typescript-api/entities/order#order'>Order</a>>, options?: <a href='/reference/typescript-api/orders/order-recalculation-strategy#applypriceadjustmentsoptions'>ApplyPriceAdjustmentsOptions</a>) => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a>>`}   />
+
+Prices the Order as a change to the cart, and saves it: the same as calling
+`OrderService.repriceOrder` with the reason `cart`.
 ### applyPriceAdjustmentsIfStale
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a>>`}  since="3.8.0"  />
@@ -490,6 +500,56 @@ configured [OrderRecalculationStrategy](/reference/typescript-api/orders/order-r
 never silently swapped; those are re-evaluated when the Order transitions to `ArrangingPayment`.
 Only Orders in the `AddingItems` state are eligible; no-ops (returning the Order unchanged)
 otherwise. Invoked on the active-order read path.
+
+
+</div>
+## RepriceOrderInput
+
+<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="228" packageName="@vendure/core" since="4.0.0" />
+
+What `OrderService.repriceOrder` prices, and why.
+
+```ts title="Signature"
+interface RepriceOrderInput {
+    reason: OrderPricingReason;
+    changedLines?: OrderLine[];
+    relations?: RelationPaths<Order>;
+    options?: ApplyPriceAdjustmentsOptions;
+    previous?: OrderPricingPrevious;
+}
+```
+
+<div className="members-wrapper">
+
+### reason
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/orders/order-pricing-reason#orderpricingreason'>OrderPricingReason</a>`}   />
+
+Why the Order is being priced. A seller Order is always priced with the reason `split`: it
+keeps the list prices of its lines and the prices of its shipping lines, and its shipping
+promotions are tested again.
+### changedLines
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>[]`}   />
+
+The lines whose list prices are calculated again.
+### relations
+
+<MemberInfo kind="property" type={`RelationPaths<<a href='/reference/typescript-api/entities/order#order'>Order</a>>`}   />
+
+The relations of the returned Order.
+### options
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/orders/order-recalculation-strategy#applypriceadjustmentsoptions'>ApplyPriceAdjustmentsOptions</a>`}   />
+
+How the run treats shipping and the promotions already on the Order: see
+[ApplyPriceAdjustmentsOptions](/reference/typescript-api/orders/order-recalculation-strategy#applypriceadjustmentsoptions). On a seller Order, shipping is never recalculated and
+shipping promotions are always tested again.
+### previous
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/orders/order-pricing-previous#orderpricingprevious'>OrderPricingPrevious</a>`}   />
+
+What was paid before this run: see `OrderPricingInput.previous`.
 
 
 </div>

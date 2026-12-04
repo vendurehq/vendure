@@ -2,7 +2,7 @@
 title: "OrderModifier"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/helpers/order-modifier/order-modifier.ts" sourceLine="131" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/order-modifier/order-modifier.ts" sourceLine="158" packageName="@vendure/core" />
 
 This helper is responsible for modifying the contents of an Order.
 
@@ -53,7 +53,8 @@ with another transaction for the same ProductVariant. See `StockLevelService.get
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, productVariantId: <a href='/reference/typescript-api/common/id#id'>ID</a>, customFields?: { [key: string]: any }) => Promise<<a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a> | undefined>`}   />
 
 Given a ProductVariant ID and optional custom fields, this method will return an existing OrderLine that
-matches, or `undefined` if no match is found.
+matches, or `undefined` if no match is found. A line that the [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy) owns,
+one with a `pricingKey`, never matches, so the customer's units don't go into it.
 ### getOrCreateOrderLine
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, productVariantId: <a href='/reference/typescript-api/common/id#id'>ID</a>, customFields?: { [key: string]: any }) => `}   />
@@ -89,6 +90,11 @@ The ShippingLines are not priced here: the next recalculation of the Order price
 option it names, or with the cheapest option when it names none. If the option is not offered,
 the recalculation falls back to another option or ShippingMethod. Pass the ShippingLines of the
 recalculated Order to the returned `selectionKept()` to find out whether that happened.
+
+A ShippingLine whose ShippingMethod or option changes loses its tax lines, and is saved
+without them. It is then taxed like a new ShippingLine: on a placed Order it no longer keeps
+the tax it was paid with. Code that changes `shippingMethodId` or `shippingOptionCode` without
+this method must clear the tax lines in the same way.
 
 
 </div>
