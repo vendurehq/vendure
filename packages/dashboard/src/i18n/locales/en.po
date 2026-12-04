@@ -1204,6 +1204,7 @@ msgid "Shipping address set for order"
 msgstr "Shipping address set for order"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
+#: src/lib/components/shared/asset/asset-focal-point-editor.tsx
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Focal Point"
 msgstr "Focal Point"
@@ -1432,6 +1433,10 @@ msgstr "Administrators"
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Removed from group"
 msgstr "Removed from group"
+
+#: src/lib/components/shared/asset/hotspot-editor.tsx
+msgid "Not placed"
+msgstr "Not placed"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Width"
@@ -1773,6 +1778,10 @@ msgstr "Order modification #{0}"
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Add column before"
 msgstr "Add column before"
+
+#: src/lib/components/shared/asset/hotspot-editor.tsx
+msgid "Items"
+msgstr "Items"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Channel Languages"
@@ -3607,6 +3616,10 @@ msgstr "Customer history"
 msgid "Successfully updated facet values for {entityIdsLength} {entityType}"
 msgstr "Successfully updated facet values for {entityIdsLength} {entityType}"
 
+#: src/lib/components/shared/asset/hotspot-editor.tsx
+msgid "Select an item, then click the drawing to place its hotspot."
+msgstr "Select an item, then click the drawing to place its hotspot."
+
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to remove customer from group"
 msgstr "Failed to remove customer from group"
@@ -3984,6 +3997,10 @@ msgstr "Request a new link"
 #: src/lib/components/data-table/data-table-settings-menu.tsx
 msgid "Columns"
 msgstr "Columns"
+
+#: src/lib/components/shared/asset/hotspot-canvas.tsx
+msgid "Place hotspot"
+msgstr "Place hotspot"
 
 #: src/lib/components/shared/rich-text-editor/rich-text-editor.tsx
 msgid "Failed to upload image"
@@ -7072,6 +7089,10 @@ msgstr "Role Editor"
 msgid "The variant could not be added. Ensure the parent product is enabled."
 msgstr "The variant could not be added. Ensure the parent product is enabled."
 
+#: src/lib/components/shared/asset/hotspot-editor.tsx
+msgid "Remove hotspot"
+msgstr "Remove hotspot"
+
 #: src/lib/components/shared/paginated-list-data-table.tsx
 #~ msgid "An unknown error occurred"
 #~ msgstr "An unknown error occurred"
@@ -7839,6 +7860,11 @@ msgstr "Settle refund"
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Payment method is required"
 msgstr "Payment method is required"
+
+#. placeholder {0}: item.label
+#: src/lib/components/shared/asset/hotspot-canvas.tsx
+msgid "Hotspot: {0}"
+msgstr "Hotspot: {0}"
 
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx

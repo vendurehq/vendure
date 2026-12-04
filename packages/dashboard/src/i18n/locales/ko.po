@@ -1196,6 +1196,7 @@ msgid "Shipping address set for order"
 msgstr "주문의 배송 주소가 설정됨"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
+#: src/lib/components/shared/asset/asset-focal-point-editor.tsx
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Focal Point"
 msgstr "초점"
@@ -1424,6 +1425,10 @@ msgstr "관리자"
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Removed from group"
 msgstr "그룹에서 제거되었습니다"
+
+#: src/lib/components/shared/asset/hotspot-editor.tsx
+msgid "Not placed"
+msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Width"
@@ -1765,6 +1770,10 @@ msgstr "주문 수정 #{0}"
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Add column before"
 msgstr "앞에 열 추가"
+
+#: src/lib/components/shared/asset/hotspot-editor.tsx
+msgid "Items"
+msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Channel Languages"
@@ -3589,6 +3598,10 @@ msgstr "고객 이력"
 msgid "Successfully updated facet values for {entityIdsLength} {entityType}"
 msgstr "{entityIdsLength}개 {entityType}의 속성 값이 업데이트되었습니다"
 
+#: src/lib/components/shared/asset/hotspot-editor.tsx
+msgid "Select an item, then click the drawing to place its hotspot."
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to remove customer from group"
 msgstr "그룹에서 고객 제거 실패"
@@ -3965,6 +3978,10 @@ msgstr ""
 
 #: src/lib/components/data-table/data-table-settings-menu.tsx
 msgid "Columns"
+msgstr ""
+
+#: src/lib/components/shared/asset/hotspot-canvas.tsx
+msgid "Place hotspot"
 msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/rich-text-editor.tsx
@@ -7004,6 +7021,10 @@ msgstr ""
 msgid "The variant could not be added. Ensure the parent product is enabled."
 msgstr "변형을 추가할 수 없습니다. 상위 상품이 활성화되어 있는지 확인하세요."
 
+#: src/lib/components/shared/asset/hotspot-editor.tsx
+msgid "Remove hotspot"
+msgstr ""
+
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 msgid "Metrics"
 msgstr "지표"
@@ -7759,6 +7780,11 @@ msgstr "환불 정산"
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Payment method is required"
 msgstr "결제 방법은 필수입니다"
+
+#. placeholder {0}: item.label
+#: src/lib/components/shared/asset/hotspot-canvas.tsx
+msgid "Hotspot: {0}"
+msgstr ""
 
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
