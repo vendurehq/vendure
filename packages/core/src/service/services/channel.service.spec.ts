@@ -144,7 +144,7 @@ describe('ChannelService cache', () => {
         const eventBus = {
             ofType: (type: unknown) => ({
                 subscribe: (fn: () => void) => {
-                    // The MarketEvent clears the caches too
+                    // The Market, SalesChannel and CustomerPool events clear the caches too
                     if (type === ChannelEvent) {
                         subscribedEvent = type;
                         onChannelEvent = fn;
