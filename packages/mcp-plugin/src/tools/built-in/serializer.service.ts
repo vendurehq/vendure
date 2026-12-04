@@ -398,14 +398,6 @@ export class McpToolSerializerService {
         if (errorResult.order instanceof Order) {
             errorResult.order = this.order(errorResult.order);
         }
-        if (
-            errorResult.errorCode === 'COUPON_REMOVED_DURING_CHECKOUT_ERROR' &&
-            typeof errorResult.newTotalWithTax === 'number' &&
-            typeof errorResult.previousTotalWithTax === 'number'
-        ) {
-            errorResult.newTotalWithTaxDecimal = this.decimal(errorResult.newTotalWithTax);
-            errorResult.previousTotalWithTaxDecimal = this.decimal(errorResult.previousTotalWithTax);
-        }
         return errorResult;
     }
 

@@ -1817,4 +1817,33 @@ describe('DefaultOrderPricingStrategy', () => {
         expect(snapshot.shipping).toBe(700);
         expect(snapshot.shippingWithTax).toBe(840);
     });
+    // OSS-1828: the move to ArrangingPayment is one checkout run
+    it('prices the chosen shipping option at checkout, without switching methods', async () => {
+        const ctx = createRequestContext({ pricesIncludeTax: false });
+        const order = testOrder(ctx, [{ listPrice: 1000 }]);
+        order.shippingLines[0].shippingMethod = {
+            id: 'T_2',
+            test: () => Promise.resolve(true),
+            applyQuotes: () => Promise.resolve([{ price: 700, priceIncludesTax: false, taxRate: 20 }]),
+        } as any;
+        const { snapshot, result } = await runner.priceOrder(ctx, order, {
+            ...run([]),
+            reason: 'checkout',
+        });
+        expect(snapshot.shipping).toBe(700);
+        expect(snapshot.shippingWithTax).toBe(840);
+        expect(result.problems ?? []).toEqual([]);
+    });
+
+    it('reports a chosen shipping method that is no longer eligible at checkout', async () => {
+        const ctx = createRequestContext({ pricesIncludeTax: false });
+        const order = testOrder(ctx, [{ listPrice: 1000 }]);
+        order.shippingLines[0].shippingMethod = {
+            id: 'T_2',
+            test: () => Promise.resolve(false),
+            applyQuotes: () => Promise.resolve([]),
+        } as any;
+        const { result } = await runner.priceOrder(ctx, order, { ...run([]), reason: 'checkout' });
+        expect(result.problems?.map(p => p.code)).toEqual(['SHIPPING_METHOD_INELIGIBLE']);
+    });
 });

@@ -61,6 +61,7 @@ import {
 } from '../../common/error/error-result';
 import {
     EntityNotFoundError,
+    IllegalOperationError,
     InternalServerError,
     NotPurchasableReason,
     UnpurchasableOrderLinesError,
@@ -84,7 +85,6 @@ import {
     SettlePaymentError,
 } from '../../common/error/generated-graphql-admin-errors';
 import {
-    CouponRemovedDuringCheckoutError,
     IneligibleShippingMethodError,
     InsufficientStockError,
     NegativeQuantityError,
@@ -811,6 +811,9 @@ export class OrderService implements OnApplicationBootstrap {
         }
 
         const updatedOrder = await this.addCustomerToOrder(ctx, order.id, targetCustomer);
+        if (isGraphQlErrorResult(updatedOrder)) {
+            throw new IllegalOperationError('error.order-price-is-frozen');
+        }
         await this.eventBus.publish(new OrderEvent(ctx, updatedOrder, 'updated', targetCustomer));
         await this.historyService.createHistoryEntryForOrder({
             ctx,
@@ -1837,8 +1840,12 @@ export class OrderService implements OnApplicationBootstrap {
         ctx: RequestContext,
         orderId: ID,
         surchargeInput: Partial<Omit<Surcharge, 'id' | 'createdAt' | 'updatedAt' | 'order'>>,
-    ): Promise<Order | OrderTotalWouldBeNegativeError> {
+    ): Promise<Order | OrderTotalWouldBeNegativeError | OrderModificationError> {
         const order = await this.getOrderOrThrow(ctx, orderId);
+        const frozenError = this.assertPriceNotFrozen(order);
+        if (frozenError) {
+            return frozenError;
+        }
         const orderCtx = await this.requestContextService.forOrderMarket(ctx, order);
         const surcharge = new Surcharge({
             taxLines: [],
@@ -1854,8 +1861,16 @@ export class OrderService implements OnApplicationBootstrap {
      * @description
      * Removes a {@link Surcharge} from the Order.
      */
-    async removeSurchargeFromOrder(ctx: RequestContext, orderId: ID, surchargeId: ID): Promise<Order> {
+    async removeSurchargeFromOrder(
+        ctx: RequestContext,
+        orderId: ID,
+        surchargeId: ID,
+    ): Promise<Order | OrderModificationError> {
         const order = await this.getOrderOrThrow(ctx, orderId);
+        const frozenError = this.assertPriceNotFrozen(order);
+        if (frozenError) {
+            return frozenError;
+        }
         const surcharge = await this.connection.getEntityOrThrow(ctx, Surcharge, surchargeId);
         if (order.surcharges.find(s => idsAreEqual(s.id, surcharge.id))) {
             await this.connection.getRepository(ctx, Surcharge).remove(surcharge);
@@ -1878,6 +1893,10 @@ export class OrderService implements OnApplicationBootstrap {
         couponCode: string,
     ): Promise<ErrorResultUnion<ApplyCouponCodeResult, Order>> {
         const order = await this.getOrderOrThrow(ctx, orderId);
+        const frozenError = this.assertPriceNotFrozen(order);
+        if (frozenError) {
+            return frozenError;
+        }
         if (order.couponCodes.some(cc => couponCodesMatch(cc, couponCode))) {
             return order;
         }
@@ -1907,8 +1926,16 @@ export class OrderService implements OnApplicationBootstrap {
      * @description
      * Removes a coupon code from the Order.
      */
-    async removeCouponCode(ctx: RequestContext, orderId: ID, couponCode: string) {
+    async removeCouponCode(
+        ctx: RequestContext,
+        orderId: ID,
+        couponCode: string,
+    ): Promise<Order | OrderModificationError> {
         const order = await this.getOrderOrThrow(ctx, orderId);
+        const frozenError = this.assertPriceNotFrozen(order);
+        if (frozenError) {
+            return frozenError;
+        }
         const matchedCode = order.couponCodes.find(cc => couponCodesMatch(cc, couponCode));
         if (matchedCode) {
             order.couponCodes = order.couponCodes.filter(cc => !couponCodesMatch(cc, matchedCode));
@@ -1949,8 +1976,16 @@ export class OrderService implements OnApplicationBootstrap {
      * @description
      * Sets the shipping address for the Order.
      */
-    async setShippingAddress(ctx: RequestContext, orderId: ID, input: CreateAddressInput): Promise<Order> {
+    async setShippingAddress(
+        ctx: RequestContext,
+        orderId: ID,
+        input: CreateAddressInput,
+    ): Promise<Order | OrderModificationError> {
         const order = await this.getOrderOrThrow(ctx, orderId);
+        const frozenError = this.assertPriceNotFrozen(order);
+        if (frozenError) {
+            return frozenError;
+        }
         const country = await this.countryService.findOneByCode(ctx, input.countryCode);
         await this.assertShipsToCountry(ctx, order, input.countryCode);
         const shippingAddress = { ...input, countryCode: input.countryCode, country: country.name };
@@ -2009,8 +2044,16 @@ export class OrderService implements OnApplicationBootstrap {
      * @description
      * Sets the billing address for the Order.
      */
-    async setBillingAddress(ctx: RequestContext, orderId: ID, input: CreateAddressInput): Promise<Order> {
+    async setBillingAddress(
+        ctx: RequestContext,
+        orderId: ID,
+        input: CreateAddressInput,
+    ): Promise<Order | OrderModificationError> {
         const order = await this.getOrderOrThrow(ctx, orderId);
+        const frozenError = this.assertPriceNotFrozen(order);
+        if (frozenError) {
+            return frozenError;
+        }
         const country = await this.countryService.findOneByCode(ctx, input.countryCode);
         const billingAddress = { ...input, countryCode: input.countryCode, country: country.name };
         await this.connection
@@ -2035,8 +2078,12 @@ export class OrderService implements OnApplicationBootstrap {
      *
      * @since 3.1.0
      */
-    async unsetShippingAddress(ctx: RequestContext, orderId: ID): Promise<Order> {
+    async unsetShippingAddress(ctx: RequestContext, orderId: ID): Promise<Order | OrderModificationError> {
         const order = await this.getOrderOrThrow(ctx, orderId);
+        const frozenError = this.assertPriceNotFrozen(order);
+        if (frozenError) {
+            return frozenError;
+        }
         await this.connection
             .getRepository(ctx, Order)
             .createQueryBuilder('order')
@@ -2059,8 +2106,12 @@ export class OrderService implements OnApplicationBootstrap {
      *
      * @since 3.1.0
      */
-    async unsetBillingAddress(ctx: RequestContext, orderId: ID): Promise<Order> {
+    async unsetBillingAddress(ctx: RequestContext, orderId: ID): Promise<Order | OrderModificationError> {
         const order = await this.getOrderOrThrow(ctx, orderId);
+        const frozenError = this.assertPriceNotFrozen(order);
+        if (frozenError) {
+            return frozenError;
+        }
         await this.connection
             .getRepository(ctx, Order)
             .createQueryBuilder('order')
@@ -2327,41 +2378,13 @@ export class OrderService implements OnApplicationBootstrap {
         if (!this.canAddPaymentToOrder(order)) {
             return new OrderPaymentStateError();
         }
-        const totalWithTaxBeforeRevalidation = order.totalWithTax;
-        const removedCouponCodes = await this.revalidateCouponCodesForOrder(ctx, order);
-        // Re-fetch order if coupons were removed, so totals reflect recalculated prices
-        const freshOrder = removedCouponCodes.length ? await this.getOrderOrThrow(ctx, orderId) : order;
-        if (removedCouponCodes.length && totalWithTaxBeforeRevalidation < freshOrder.totalWithTax) {
-            // A coupon was stripped during revalidation AND that strip
-            // increased what the customer would be charged. The most common
-            // trigger is a usage-limited coupon's slot being claimed by a
-            // concurrent checkout, but the same protection applies if a
-            // coupon is stripped because the order no longer meets the
-            // promotion's eligibility conditions, or because the promotion
-            // was disabled mid-checkout. Do not proceed to charge the
-            // customer at the new amount — surface a typed error so the
-            // storefront can refresh the order and re-confirm. The coupon
-            // strip itself is committed alongside this error so subsequent
-            // addPaymentToOrder attempts see the recalculated totals.
-            //
-            // Strips that do not change the total (e.g. a coupon whose
-            // promotion was already deleted and no longer affecting pricing,
-            // or a coupon stacked on top of another that already maxed out
-            // the discount) fall through silently — there is no surprise
-            // charge to surface, and rejecting in those cases would create
-            // unnecessary friction.
-            return new CouponRemovedDuringCheckoutError({
-                removedCouponCodes,
-                previousTotalWithTax: totalWithTaxBeforeRevalidation,
-                newTotalWithTax: freshOrder.totalWithTax,
-                currencyCode: freshOrder.currencyCode,
-            });
-        }
-        freshOrder.payments = await this.getOrderPayments(ctx, freshOrder.id);
-        const amountToPay = freshOrder.totalWithTax - totalCoveredByPayments(freshOrder);
+        // The price was frozen on the move to ArrangingPayment, where the coupons were checked
+        // too. The customer pays exactly that price.
+        order.payments = await this.getOrderPayments(ctx, order.id);
+        const amountToPay = order.totalWithTax - totalCoveredByPayments(order);
         const payment = await this.paymentService.createPayment(
             ctx,
-            freshOrder,
+            order,
             amountToPay,
             input.method,
             input.metadata,
@@ -2375,7 +2398,7 @@ export class OrderService implements OnApplicationBootstrap {
             .getRepository(ctx, Order)
             .createQueryBuilder()
             .relation('payments')
-            .of(freshOrder)
+            .of(order)
             .add(payment);
 
         if (payment.state === 'Error') {
@@ -2385,55 +2408,42 @@ export class OrderService implements OnApplicationBootstrap {
             return new PaymentDeclinedError({ paymentErrorMessage: payment.errorMessage || '' });
         }
 
-        return assertFound(this.findOne(ctx, freshOrder.id));
+        return assertFound(this.findOne(ctx, order.id));
     }
 
     /**
-     * Re-validates all coupon codes on the order with a pessimistic lock on
-     * the Promotion rows. This serializes concurrent payment attempts so that
-     * only one order can "claim" a usage-limited coupon at a time.
-     * If a coupon is no longer valid (e.g. usage limit reached), it is removed
-     * from the order and the order totals are recalculated.
-     * Returns the list of coupon codes that were removed (empty array if none).
+     * @description
+     * Checks the coupon codes of the Order again, with a write lock on their Promotion rows, and
+     * removes the ones that are no longer valid, such as a coupon which reached its usage limit.
+     * The lock serializes concurrent checkouts, so that only one Order claims a usage-limited
+     * coupon. Each removed code gets an `ORDER_COUPON_REMOVED` history entry and a
+     * {@link CouponCodeEvent} of type `removed`, as when the customer removes it. It does not price
+     * the Order: the caller does, and saves it. Returns the removed codes. It must be called in a
+     * transaction, which holds the lock until it commits.
      *
-     * Note on selection semantics: the lock guarantees the bug case ("everyone
-     * wins" — N orders all keeping a `usageLimit: 1` coupon) is impossible.
-     * The exact resolution under contention depends on the database's
-     * transaction-isolation default:
+     * The default {@link OrderProcess} calls this on the move to `ArrangingPayment`, before it
+     * prices the Order.
      *
-     *   - READ COMMITTED (Postgres, and MySQL/MariaDB, which Vendure runs at
-     *     READ COMMITTED by default): each non-locking SELECT sees the
-     *     latest committed data. The first lock holder observes N-1 other
-     *     orders associated with the promotion (because `countPromotionUsages`
-     *     joins through `order.promotions` and counts `ArrangingPayment`
-     *     orders) and fails validation, so its coupon is stripped. Each
-     *     subsequent lock holder sees one fewer associated order, and the
-     *     final lock holder sees zero and succeeds. Net: exactly one winner,
-     *     specifically whichever order acquires the lock last ("last-wins").
-     *
-     *   - REPEATABLE READ, if configured on MySQL/MariaDB through
-     *     `entityOptions.transactionIsolationLevel`: the consistent-read
-     *     snapshot is established by the very first non-locking SELECT in the
-     *     resolver's transaction, before this lock is acquired, so each
-     *     concurrent transaction's count query still sees the *other* orders
-     *     as holding the coupon. Every contender strips, yielding zero
-     *     winners. Over-protective rather than buggy: the over-application
-     *     invariant still holds.
-     *
-     * Do not "fix" the resolution into first-wins without re-deriving the
-     * count semantics from scratch.
-     *
-     * See https://github.com/vendurehq/vendure/pull/4660
+     * @since 4.0.0
      */
-    private async revalidateCouponCodesForOrder(ctx: RequestContext, order: Order): Promise<string[]> {
-        const removedCodes: string[] = [];
-        for (const couponCode of [...order.couponCodes]) {
-            // Resolve the promotion in the current channel before locking so
-            // that the lock query can target the promotion's primary key. PK
-            // lookups always hit an index, take a single-row lock on every
-            // supported DB, and avoid the gap-locking behaviour MySQL/MariaDB
-            // would otherwise exhibit when filtering by `couponCode` (which
-            // has no dedicated index).
+    async revalidateCouponCodes(ctx: RequestContext, order: Order): Promise<string[]> {
+        this.assertInTransaction(ctx, 'OrderService.revalidateCouponCodes');
+        // Selection under contention (#4660): `countPromotionUsages` counts the other Orders in
+        // ArrangingPayment or placed. The checkouts take the lock one after another, and at READ
+        // COMMITTED (Postgres, and MySQL/MariaDB, which Vendure runs at READ COMMITTED by
+        // default) each sees the ones committed before it. The first keeps the coupon, the others
+        // lose it: exactly one winner. At REPEATABLE READ, configured through
+        // `entityOptions.transactionIsolationLevel` on MySQL/MariaDB, the snapshot is taken before
+        // the lock, so the contenders can't see each other and several can keep the coupon.
+        // Re-derive these semantics before changing the count or the lock.
+        // Resolve the promotions in the current channel before locking, so that the lock query
+        // targets the primary key. PK lookups always hit an index, take a single-row lock on every
+        // supported DB, and avoid the gap locks MySQL/MariaDB would take when filtering by
+        // `couponCode`, which has no dedicated index. The rows are locked in ascending id order, so
+        // two checkouts holding the same coupons in a different order can't deadlock. SQLite doesn't
+        // support the lock; it serializes writes in the engine instead.
+        const promotionIds: ID[] = [];
+        for (const couponCode of order.couponCodes) {
             const promotion = await this.connection.getRepository(ctx, Promotion).findOne({
                 where: {
                     couponCode,
@@ -2443,13 +2453,21 @@ export class OrderService implements OnApplicationBootstrap {
                 },
             });
             if (promotion) {
-                // Acquire a pessimistic write lock on the promotion row to
-                // serialize concurrent payment attempts. The lock is held
-                // until the resolver's @Transaction() commits. On SQLite the
-                // lock is not supported; SQLite serializes writes at the
-                // engine level instead.
-                await this.connection.lockRow(ctx, Promotion, promotion.id);
+                promotionIds.push(promotion.id);
             }
+        }
+        // A plain comparison, not a locale one, so every server node locks in the same order
+        const byId = (a: ID, b: ID) => {
+            if (typeof a === 'number' && typeof b === 'number') {
+                return a - b;
+            }
+            return String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0;
+        };
+        for (const promotionId of [...promotionIds].sort(byId)) {
+            await this.connection.lockRow(ctx, Promotion, promotionId);
+        }
+        const removedCodes: string[] = [];
+        for (const couponCode of [...order.couponCodes]) {
             const validationResult = await this.promotionService.validateCouponCode(
                 ctx,
                 couponCode,
@@ -2459,10 +2477,15 @@ export class OrderService implements OnApplicationBootstrap {
             if (isGraphQlErrorResult(validationResult)) {
                 order.couponCodes = order.couponCodes.filter(c => c !== couponCode);
                 removedCodes.push(couponCode);
+                // Recorded like a removal by the customer, so the history and the plugins see it.
+                await this.historyService.createHistoryEntryForOrder({
+                    ctx,
+                    orderId: order.id,
+                    type: HistoryEntryType.ORDER_COUPON_REMOVED,
+                    data: { couponCode },
+                });
+                await this.eventBus.publish(new CouponCodeEvent(ctx, couponCode, order.id, 'removed'));
             }
-        }
-        if (removedCodes.length > 0) {
-            await this.repriceOrder(ctx, order, { reason: 'cart' });
         }
         return removedCodes;
     }
@@ -2470,11 +2493,10 @@ export class OrderService implements OnApplicationBootstrap {
     /**
      * Throws if the given RequestContext is not associated with an active
      * database transaction. Used to guard methods whose correctness depends
-     * on a wrapping transaction — both for atomicity (so a partial failure
-     * rolls back rather than leaving the order in a half-updated state) and
-     * to ensure the pessimistic lock acquired by `revalidateCouponCodesForOrder`
-     * is held for the duration of the payment work, not silently released
-     * by an autocommit one-statement transaction.
+     * on a wrapping transaction: for atomicity, so a partial failure rolls
+     * back rather than leaving the order half-updated, and so that a row lock,
+     * such as the one `revalidateCouponCodes` takes, is held until the work
+     * commits rather than released by an autocommit one-statement transaction.
      *
      * Resolvers reach these methods through the `@Transaction()` decorator,
      * which is the supported entry path. Callers from outside the resolver
@@ -2535,15 +2557,10 @@ export class OrderService implements OnApplicationBootstrap {
         if (order.state !== 'ArrangingAdditionalPayment' && order.state !== 'ArrangingPayment') {
             return new ManualPaymentStateError();
         }
-        const manualRemovedCouponCodes = await this.revalidateCouponCodesForOrder(ctx, order);
-        // Re-fetch order so totals reflect any recalculated prices
-        const freshManualOrder = manualRemovedCouponCodes.length
-            ? await this.getOrderOrThrow(ctx, input.orderId)
-            : order;
-        const existingPayments = await this.getOrderPayments(ctx, freshManualOrder.id);
-        freshManualOrder.payments = existingPayments;
-        const amount = freshManualOrder.totalWithTax - totalCoveredByPayments(freshManualOrder);
-        const modifications = await this.getOrderModifications(ctx, freshManualOrder.id);
+        const existingPayments = await this.getOrderPayments(ctx, order.id);
+        order.payments = existingPayments;
+        const amount = order.totalWithTax - totalCoveredByPayments(order);
+        const modifications = await this.getOrderModifications(ctx, order.id);
         const unsettledModifications = modifications.filter(m => !m.isSettled);
         if (0 < unsettledModifications.length) {
             const outstandingModificationsTotal = summate(unsettledModifications, 'priceChange');
@@ -2554,18 +2571,18 @@ export class OrderService implements OnApplicationBootstrap {
             }
         }
 
-        const payment = await this.paymentService.createManualPayment(ctx, freshManualOrder, amount, input);
+        const payment = await this.paymentService.createManualPayment(ctx, order, amount, input);
         await this.connection
             .getRepository(ctx, Order)
             .createQueryBuilder('order')
             .relation('payments')
-            .of(freshManualOrder)
+            .of(order)
             .add(payment);
         for (const modification of unsettledModifications) {
             modification.payment = payment;
             await this.connection.getRepository(ctx, OrderModification).save(modification);
         }
-        return assertFound(this.findOne(ctx, freshManualOrder.id));
+        return assertFound(this.findOne(ctx, order.id));
     }
 
     /**
@@ -3178,12 +3195,18 @@ export class OrderService implements OnApplicationBootstrap {
         ctx: RequestContext,
         orderIdOrOrder: ID | Order,
         customer: Customer,
-    ): Promise<Order> {
+    ): Promise<Order | OrderModificationError> {
         const order =
             orderIdOrOrder instanceof Order
                 ? orderIdOrOrder
                 : await this.getOrderOrThrow(ctx, orderIdOrOrder);
         const customerChanged = !idsAreEqual(order.customerId ?? order.customer?.id, customer.id);
+        if (customerChanged) {
+            const frozenError = this.assertPriceNotFrozen(order);
+            if (frozenError) {
+                return frozenError;
+            }
+        }
         order.customer = customer;
         await this.connection.getRepository(ctx, Order).save(order, { reload: false });
         let updatedOrder = customerChanged
@@ -3191,7 +3214,8 @@ export class OrderService implements OnApplicationBootstrap {
             : order;
         // Check that any applied couponCodes are still valid now that
         // we know the Customer.
-        if (order.active && order.couponCodes) {
+        // In ArrangingPayment the coupons were checked on the move there.
+        if (order.active && order.state !== 'ArrangingPayment' && order.couponCodes) {
             for (const couponCode of order.couponCodes.slice()) {
                 const validationResult = await this.promotionService.validateCouponCode(
                     ctx,
@@ -3199,7 +3223,10 @@ export class OrderService implements OnApplicationBootstrap {
                     customer.id,
                 );
                 if (isGraphQlErrorResult(validationResult)) {
-                    updatedOrder = await this.removeCouponCode(ctx, order.id, couponCode);
+                    const withoutCoupon = await this.removeCouponCode(ctx, order.id, couponCode);
+                    if (!isGraphQlErrorResult(withoutCoupon)) {
+                        updatedOrder = withoutCoupon;
+                    }
                 }
             }
         }
@@ -3502,10 +3529,11 @@ export class OrderService implements OnApplicationBootstrap {
     /**
      * The unit price of an OrderLine can depend on the Customer, for example with a custom
      * ProductVariantBuyerPriceStrategy. So when the Customer of an active or draft Order changes,
-     * the price of each line is calculated again. A placed Order keeps its prices.
+     * the price of each line is calculated again. A placed Order keeps its prices, and so does an
+     * Order in `ArrangingPayment`, such as a guest Order whose customer signs in at payment.
      */
     private async applyPriceAdjustmentsForNewCustomer(ctx: RequestContext, order: Order): Promise<Order> {
-        if (!order.active && order.state !== 'Draft') {
+        if ((!order.active && order.state !== 'Draft') || this.assertPriceNotFrozen(order)) {
             return order;
         }
         const fullOrder = await this.getOrderOrThrow(ctx, order.id);
@@ -3637,6 +3665,19 @@ export class OrderService implements OnApplicationBootstrap {
     private assertQuantityIsPositive(quantity: number) {
         if (quantity < 0) {
             return new NegativeQuantityError();
+        }
+    }
+
+    /**
+     * Returns an error if the Order is in the `ArrangingPayment` state. Its price was frozen on the
+     * move there, and the customer pays exactly that price, so nothing may change it. A seller Order
+     * is exempt: it copies the state of the aggregate Order, which the customer pays, and a plugin
+     * may add its platform fee to it during the split. The exemption covers every frozen mutation,
+     * not only the surcharges, on purpose: a seller Order is never changed by the customer.
+     */
+    private assertPriceNotFrozen(order: Order) {
+        if (order.state === 'ArrangingPayment' && order.type !== OrderType.Seller) {
+            return new OrderModificationError();
         }
     }
 
@@ -4097,6 +4138,8 @@ export class OrderService implements OnApplicationBootstrap {
                     { shippingMethodId },
                 )
                 .where('order.active = :active', { active: true })
+                // The price of an Order in ArrangingPayment is frozen: it keeps its shipping line
+                .andWhere('order.state != :frozenState', { frozenState: 'ArrangingPayment' })
                 .getMany();
 
             if (affectedOrders.length === 0) {
@@ -4111,7 +4154,11 @@ export class OrderService implements OnApplicationBootstrap {
             const orders = await this.connection.getRepository(orderCtx, Order).find({
                 // Read again after the lock, and only the Orders which are still carts: one may
                 // have been paid while this waited for it.
-                where: { id: In(affectedOrders.map(o => o.id)), active: true },
+                where: {
+                    id: In(affectedOrders.map(o => o.id)),
+                    active: true,
+                    state: Not('ArrangingPayment'),
+                },
                 relations: {
                     lines: { productVariant: true },
                     shippingLines: true,

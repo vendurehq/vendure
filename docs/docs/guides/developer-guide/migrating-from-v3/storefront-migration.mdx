@@ -44,6 +44,10 @@ The active order follows the shopper across the SalesChannels of the Store, and 
 
 For details, see [Orders belong to a Store, Market and SalesChannel](/developer-guide/migrating-from-v3/breaking-api-changes#orders-belong-to-a-store-market-and-saleschannel).
 
+## The price is frozen in ArrangingPayment
+
+The customer pays exactly the price of the Order when it moves to `ArrangingPayment`. In that state, changing the coupon codes, the addresses or the customer returns an `OrderModificationError`. Collect them before the move, or move the Order back to `AddingItems` with `transitionOrderToState` first. `addPaymentToOrder` no longer returns `CouponRemovedDuringCheckoutError`. For details, see [Checkout prices the Order once](/developer-guide/migrating-from-v3/breaking-api-changes#checkout-prices-the-order-once).
+
 ## Removed deprecated fields
 
 These Shop API fields were deprecated during v3 and are removed in v4:

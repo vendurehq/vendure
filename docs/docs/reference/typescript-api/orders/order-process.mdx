@@ -59,7 +59,7 @@ interface OrderProcess<State extends keyof OrderStates | string> extends Injecta
 </div>
 ## DefaultOrderProcessOptions
 
-<GenerationInfo sourceFile="packages/core/src/config/order/default-order-process.ts" sourceLine="52" packageName="@vendure/core" since="2.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/order/default-order-process.ts" sourceLine="53" packageName="@vendure/core" since="2.0.0" />
 
 Options which can be passed to the [configureDefaultOrderProcess](/reference/typescript-api/orders/order-process#configuredefaultorderprocess) function
 to configure an instance of the default [OrderProcess](/reference/typescript-api/orders/order-process#orderprocess). By default, all
@@ -119,7 +119,10 @@ associated with it.
 <MemberInfo kind="property" type={`boolean`} default={`true`}   />
 
 Prevents transition to the `ArrangingPayment` state if the active Order has no shipping
-method set.
+method set, or if the `checkout` pricing run reports a problem for one of its ShippingLines,
+such as a ShippingMethod that is no longer eligible: see [OrderPricingReason](/reference/typescript-api/orders/order-pricing-reason#orderpricingreason). With an
+[OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy) other than the [DefaultOrderPricingStrategy](/reference/typescript-api/orders/default-order-pricing-strategy#defaultorderpricingstrategy), the eligibility
+of the chosen ShippingMethods is also checked directly.
 ### arrangingPaymentRequiresStock
 
 <MemberInfo kind="property" type={`boolean`} default={`true`}   />
@@ -167,7 +170,7 @@ the Order are part of a Fulfillment which itself is in the `Shipped` state.
 </div>
 ## configureDefaultOrderProcess
 
-<GenerationInfo sourceFile="packages/core/src/config/order/default-order-process.ts" sourceLine="188" packageName="@vendure/core" since="2.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/order/default-order-process.ts" sourceLine="192" packageName="@vendure/core" since="2.0.0" />
 
 Used to configure a customized instance of the default [OrderProcess](/reference/typescript-api/orders/order-process#orderprocess) that ships with Vendure.
 Using this function allows you to turn off certain checks and constraints that are enabled by default.
@@ -202,7 +205,7 @@ Parameters
 
 ## defaultOrderProcess
 
-<GenerationInfo sourceFile="packages/core/src/config/order/default-order-process.ts" sourceLine="610" packageName="@vendure/core" since="2.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/order/default-order-process.ts" sourceLine="621" packageName="@vendure/core" since="2.0.0" />
 
 This is the built-in [OrderProcess](/reference/typescript-api/orders/order-process#orderprocess) that ships with Vendure. A customized version of this process
 can be created using the [configureDefaultOrderProcess](/reference/typescript-api/orders/order-process#configuredefaultorderprocess) function, which allows you to pass in an object
