@@ -365,12 +365,43 @@ describe('preBackfillOrderPricingSnapshot()', () => {
         expect((await dump()).staging).toEqual(single.staging);
     });
 
-    it('runs once at a time: of two runs started together, one fails at the start', async () => {
+    it('runs once at a time: a second run fails at the start while one is running', async () => {
         const single = await dump();
-        const results = await Promise.allSettled([preBackfill(), preBackfill()]);
-        const failed = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
-        expect(failed.length).toBe(1);
-        expect(String(failed[0].reason)).toContain('Another order pricing pre-backfill is running');
+        if ((process.env.DB ?? 'sqljs') === 'sqljs') {
+            // One connection and no row locks: two runs started together are the only overlap.
+            const results = await Promise.allSettled([preBackfill(), preBackfill()]);
+            const failed = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
+            expect(failed.length).toBe(1);
+            expect(String(failed[0].reason)).toContain('Another order pricing pre-backfill is running');
+        } else {
+            // A shopper's open transaction holds an order's row lock, so the first run waits in its
+            // chunk while it holds the lease. Without this, it can finish before the second starts.
+            const blocker = dataSource.createQueryRunner();
+            await blocker.startTransaction();
+            try {
+                await blocker.manager
+                    .getRepository('Order')
+                    .update({ id: db(ids.plain) }, { v4PricingMeta: { blocked: true } });
+                const running = preBackfill();
+                running.catch(() => undefined);
+                const state = dataSource.getRepository(V4UpgradeState);
+                for (let i = 0; i < 100; i++) {
+                    const lease = await state.findOneBy({ key: 'orderPricingPreBackfillRun' });
+                    if (lease?.value != null) {
+                        break;
+                    }
+                    await sleep(50);
+                }
+                await expect(preBackfill()).rejects.toThrow('Another order pricing pre-backfill is running');
+                await blocker.rollbackTransaction();
+                await running;
+            } finally {
+                if (blocker.isTransactionActive) {
+                    await blocker.rollbackTransaction();
+                }
+                await blocker.release();
+            }
+        }
         expect((await dump()).staging).toEqual(single.staging);
         // The run that finished released its lease.
         await expect(preBackfill()).resolves.toBeDefined();
