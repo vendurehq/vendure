@@ -1145,7 +1145,10 @@ async function startRun(
             );
         }
         const value = JSON.stringify({ highWaterMark: mark.toISOString() });
-        const updatedAt = new Date();
+        const stateColumn = qr.connection.getMetadata('V4UpgradeState').findColumnWithPropertyName('updatedAt');
+        const updatedAt = stateColumn
+            ? qr.connection.driver.preparePersistentValue(new Date(), stateColumn)
+            : new Date();
         if (state) {
             await qr.query(
                 `UPDATE ${table} SET ${t.esc('value')} = ${t.param(0)}, ${t.esc('updatedAt')} = ${t.param(1)}

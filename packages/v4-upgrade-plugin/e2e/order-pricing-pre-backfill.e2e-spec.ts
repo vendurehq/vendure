@@ -2,7 +2,7 @@
 import { mergeConfig, TransactionalConnection } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import path from 'node:path';
-import { DataSource } from 'typeorm';
+import { DataSource, In } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
@@ -123,8 +123,8 @@ describe('preBackfillOrderPricingSnapshot()', () => {
         ids.imported = await placeOrder('imported@test.com', [['T_8', 1]]);
         await dataSource
             .getRepository('OrderLine')
-            .update({ order: { id: ids.imported } }, { shippingLine: null as any });
-        await dataSource.getRepository('ShippingLine').delete({ order: { id: ids.imported } });
+            .update({ order: { id: db(ids.imported) } }, { shippingLine: null as any });
+        await dataSource.getRepository('ShippingLine').delete({ order: { id: db(ids.imported) } });
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -132,18 +132,21 @@ describe('preBackfillOrderPricingSnapshot()', () => {
     });
 
     async function rawOrderUpdate(id: string, set: Record<string, () => string>) {
-        await dataSource.createQueryBuilder().update('Order').set(set).where('id = :id', { id }).execute();
+        await dataSource.createQueryBuilder().update('Order').set(set).where('id = :id', { id: db(id) }).execute();
     }
 
     async function deleteCancellationRows(orderId: string) {
-        const lines = await dataSource.getRepository('OrderLine').findBy({ order: { id: orderId } });
+        const lines = await dataSource.getRepository('OrderLine').findBy({ order: { id: db(orderId) } });
         await dataSource
             .getRepository('CancellationLine')
-            .delete(lines.map(line => ({ orderLineId: (line as any).id })));
+            .delete({ orderLineId: In(lines.map(line => (line as { id: string }).id)) });
     }
 
+    /** The database ID of an ID the API returned (the e2e ID strategy prefixes `T_`). */
+    const db = (id: string) => id.replace(/^T_/, '');
+
     const options: OrderPricingPreBackfillOptions = {
-        isImportedOrder: order => String(order.id) === String(ids.imported),
+        isImportedOrder: order => String(order.id) === db(ids.imported),
     };
 
     async function preBackfill(extra: OrderPricingPreBackfillOptions = {}) {
@@ -202,7 +205,7 @@ describe('preBackfillOrderPricingSnapshot()', () => {
     }
 
     async function v4Total(id: string) {
-        const order = await dataSource.getRepository('Order').findOneByOrFail({ id });
+        const order = await dataSource.getRepository('Order').findOneByOrFail({ id: db(id) });
         return (order as any).v4Total as number | null;
     }
 
@@ -248,7 +251,7 @@ describe('preBackfillOrderPricingSnapshot()', () => {
 
     it('stages the migration surcharges with the SKUs the v4 migration deletes by', async () => {
         const staged = await dataSource.getRepository(V4StagedSurcharge).find({ relations: { order: true } });
-        expect(staged.map(s => String(s.order.id))).toEqual([String(ids.difference)]);
+        expect(staged.map(s => String(s.order.id))).toEqual([db(ids.difference)]);
         expect(V3_BACKFILL_SURCHARGE_SKUS).toContain(staged[0].sku);
         expect(first.differenceSurcharges.rounding).toBe(1);
     });
