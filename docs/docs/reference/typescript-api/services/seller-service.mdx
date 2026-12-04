@@ -2,13 +2,13 @@
 title: "SellerService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/seller.service.ts" sourceLine="32" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/seller.service.ts" sourceLine="36" packageName="@vendure/core" />
 
 Contains methods relating to [Seller](/reference/typescript-api/entities/seller#seller) entities.
 
 ```ts title="Signature"
 class SellerService {
-    constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, eventBus: EventBus, customFieldRelationService: CustomFieldRelationService, translatableSaver: TranslatableSaver, translator: TranslatorService)
+    constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, eventBus: EventBus, customFieldRelationService: CustomFieldRelationService, translatableSaver: TranslatableSaver, translator: TranslatorService, roleAssignmentService: RoleAssignmentService, roleService: RoleService)
     initSellers() => ;
     findAll(ctx: RequestContext, options?: ListQueryOptions<Seller>) => Promise<PaginatedList<Translated<Seller>>>;
     findOne(ctx: RequestContext, sellerId: ID) => Promise<Translated<Seller> | undefined>;

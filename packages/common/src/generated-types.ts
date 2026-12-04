@@ -3056,10 +3056,10 @@ export type Mutation = {
    */
   assignRoleToAdministrator: Administrator;
   /**
-   * Grants the User each Role on the given Channel. The active user must hold every permission
-   * of the Role on that Channel, be able to grant every assignment the User already holds, and
-   * have UpdateAdministrator (UpdateApiKey for an ApiKey's User) on each Channel involved.
-   * A SuperAdmin grant applies on every Channel.
+   * Grants the User each Role at the given scope: global, a Store or a Seller. The active user
+   * must hold every permission of the Role at that scope, be able to grant every assignment the
+   * User already holds, and have UpdateAdministrator (UpdateApiKey for an ApiKey's User) at each
+   * scope involved. The SuperAdmin Role can only be granted globally.
    */
   assignRolesToUser: User;
   /** Assigns ShippingMethods to the specified Channel */
@@ -3280,9 +3280,8 @@ export type Mutation = {
   /** Removes Promotions from the specified Channel */
   removePromotionsFromChannel: Array<Promotion>;
   /**
-   * Revokes each Role on the given Channel from the User, under the same rules as
-   * assignRolesToUser. Revoking SuperAdmin removes it on every Channel; the sole SuperAdmin
-   * cannot lose it.
+   * Revokes each Role at the given scope from the User, under the same rules as
+   * assignRolesToUser. The sole SuperAdmin cannot lose the SuperAdmin Role.
    */
   removeRolesFromUser: User;
   /** Remove all settled jobs in the given queues older than the given date. Returns the number of jobs deleted. */
@@ -4870,6 +4869,8 @@ export enum OrderType {
 export type Owner = {
   __typename?: 'Owner';
   kind: OwnerKind;
+  /** The id of the owning Seller, when `kind` is `SELLER` */
+  sellerId?: Maybe<Scalars['ID']['output']>;
   /** The id of the owning Store, when `kind` is `STORE` */
   storeId?: Maybe<Scalars['ID']['output']>;
 };
@@ -4882,6 +4883,8 @@ export type Owner = {
  */
 export type OwnerInput = {
   kind: OwnerKind;
+  /** Required when `kind` is `SELLER` */
+  sellerId?: InputMaybe<Scalars['ID']['input']>;
   /** Required when `kind` is `STORE` */
   storeId?: InputMaybe<Scalars['ID']['input']>;
 };
@@ -4894,6 +4897,8 @@ export type OwnerInput = {
 export enum OwnerKind {
   /** Owned globally: only a global admin may edit it */
   GLOBAL = 'GLOBAL',
+  /** Owned by a Seller: an admin of that Seller, or a global admin, may edit it */
+  SELLER = 'SELLER',
   /** Owned by a Store: an admin of that Store, or a global admin, may edit it */
   STORE = 'STORE'
 }
@@ -6724,33 +6729,32 @@ export type Return = Node & StockMovement & {
 
 export type Role = Node & {
   __typename?: 'Role';
-  /**
-   * The Channel which owns this Role. A Role owned by the default Channel can be assigned on any
-   * Channel, any other Role only on its owner. Null only for a Role created by a v3 server during
-   * a rolling upgrade, until the role assignment migration has completed.
-   */
-  channel?: Maybe<Channel>;
   code: Scalars['String']['output'];
   createdAt: Scalars['DateTime']['output'];
   customFields?: Maybe<Scalars['JSON']['output']>;
   description: Scalars['String']['output'];
   id: Scalars['ID']['output'];
+  /**
+   * The owner of this Role. A global Role can be assigned globally, in any Store and for any
+   * Seller; a Role owned by a Store or Seller only at that scope.
+   */
+  owner: Owner;
   permissions: Array<Permission>;
   updatedAt: Scalars['DateTime']['output'];
 };
 
 /**
- * Grants a User the permissions of a Role on a Channel. A SuperAdmin assignment is stored on the
- * default Channel and applies on every Channel.
+ * Grants a User the permissions of a Role at a scope: globally (in every Store and for every
+ * Seller, including those created later), in one Store, or for one Seller.
  */
 export type RoleAssignment = Node & {
   __typename?: 'RoleAssignment';
-  channel: Channel;
-  channelId: Scalars['ID']['output'];
   createdAt: Scalars['DateTime']['output'];
   id: Scalars['ID']['output'];
   role: Role;
   roleId: Scalars['ID']['output'];
+  /** Where the Role is held: `GLOBAL`, a Store or a Seller */
+  scope: Owner;
   updatedAt: Scalars['DateTime']['output'];
   user: User;
   userId: Scalars['ID']['output'];
@@ -6759,7 +6763,6 @@ export type RoleAssignment = Node & {
 export type RoleAssignmentFilterParameter = {
   _and?: InputMaybe<Array<RoleAssignmentFilterParameter>>;
   _or?: InputMaybe<Array<RoleAssignmentFilterParameter>>;
-  channelId?: InputMaybe<IdOperators>;
   createdAt?: InputMaybe<DateOperators>;
   id?: InputMaybe<IdOperators>;
   roleId?: InputMaybe<IdOperators>;
@@ -6767,10 +6770,10 @@ export type RoleAssignmentFilterParameter = {
   userId?: InputMaybe<IdOperators>;
 };
 
-/** The grant of a Role on a Channel */
+/** The grant of a Role at a scope: global, a Store or a Seller */
 export type RoleAssignmentInput = {
-  channelId: Scalars['ID']['input'];
   roleId: Scalars['ID']['input'];
+  scope: OwnerInput;
 };
 
 export type RoleAssignmentList = PaginatedList & {
@@ -6793,7 +6796,6 @@ export type RoleAssignmentListOptions = {
 };
 
 export type RoleAssignmentSortParameter = {
-  channelId?: InputMaybe<SortOrder>;
   createdAt?: InputMaybe<SortOrder>;
   id?: InputMaybe<SortOrder>;
   roleId?: InputMaybe<SortOrder>;

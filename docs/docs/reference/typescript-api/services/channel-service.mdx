@@ -2,7 +2,7 @@
 title: "ChannelService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/channel.service.ts" sourceLine="87" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/channel.service.ts" sourceLine="88" packageName="@vendure/core" />
 
 Contains methods relating to [Channel](/reference/typescript-api/entities/channel#channel) entities.
 
@@ -110,10 +110,10 @@ Deletes a Channel. Throws a ForbiddenError if the active user does not hold the
 `DeleteChannel` permission on the target Channel. A SuperAdmin is exempt. A RequestContext
 with no session skips the check.
 
-The RoleAssignments on the Channel are removed through
-`RoleAssignmentService.removeAllAssignmentsOnChannel` before the Channel row goes,
+The RoleAssignments in the Channel's Store are removed through
+`RoleAssignmentService.removeAllAssignmentsOnScope` before the Store row goes,
 so that a [RoleAssignmentEvent](/reference/typescript-api/events/event-types#roleassignmentevent) is published and the affected Users' cached
-sessions are evicted. The Roles the Channel owns are deleted with it, each with a
+sessions are evicted. The Roles the Store owns are deleted with it, each with a
 [RoleEvent](/reference/typescript-api/events/event-types#roleevent).
 ### isChannelAware
 

@@ -39,9 +39,15 @@ export {
     OutOfStockThresholdMigrationResult,
     migrateOutOfStockThresholdToChannels,
 } from './v4_0_out_of_stock_threshold';
-export { migrateRoleAssignmentData, removeLegacyRoleData } from './v4_0_role_assignments';
+export {
+    DefaultChannelAssignments,
+    RoleAssignmentMigrationOptions,
+    migrateRoleAssignmentData,
+    removeLegacyRoleData,
+} from './v4_0_role_assignments';
 export {
     RoleAssignmentMigrationPreview,
+    RoleAssignmentMigrationPreviewOptions,
     formatRoleAssignmentMigrationPreview,
     previewRoleAssignmentMigration,
 } from './v4_0_role_assignments_preview';

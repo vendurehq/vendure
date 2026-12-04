@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Permission } from '@vendure/common/lib/generated-types';
+import { OwnerKind, Permission } from '@vendure/common/lib/generated-types';
 import { normalizeString } from '@vendure/common/lib/normalize-string';
 import {
     AdministratorService,
@@ -164,7 +164,8 @@ export class MultivendorService {
             lastName: input.seller.lastName,
             emailAddress: input.seller.emailAddress,
             password: input.seller.password,
-            roleAssignments: [{ roleId: role.id, channelId: channel.id }],
+            // A Store has the id of its Channel
+            roleAssignments: [{ roleId: role.id, scope: { kind: OwnerKind.STORE, storeId: channel.id } }],
         });
         return channel;
     }

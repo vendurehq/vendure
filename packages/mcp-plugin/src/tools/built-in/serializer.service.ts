@@ -560,7 +560,8 @@ export class McpToolSerializerService {
             code: role.code,
             description: role.description,
             permissions: role.permissions,
-            channelId: role.channelId,
+            ownerStoreId: role.ownerStoreId,
+            ownerSellerId: role.ownerSellerId,
         };
     }
 

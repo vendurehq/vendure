@@ -120,7 +120,7 @@ export class OrderAdminEntityResolver {
     @ResolveField()
     async channels(@Ctx() ctx: RequestContext, @Parent() order: Order) {
         const channels = order.channels ?? (await this.orderService.getOrderChannels(ctx, order));
-        // A user with global permissions (SuperAdmin) has access to every Channel.
+        // A user with a global assignment holds its permissions in every Channel, so has access to all of them.
         if (ctx.session?.user?.globalPermissions?.length) {
             return channels;
         }
@@ -146,7 +146,7 @@ export class OrderAdminEntityResolver {
     async sellerOrders(@Ctx() ctx: RequestContext, @Parent() order: Order) {
         const sellerOrders = await this.orderService.getSellerOrders(ctx, order);
         // Only return seller orders on those channels to which the active user has access.
-        // A user with global permissions (SuperAdmin) has access to every Channel.
+        // A user with a global assignment holds its permissions in every Channel, so has access to all of them.
         if (ctx.session?.user?.globalPermissions?.length) {
             return sellerOrders;
         }
@@ -159,7 +159,7 @@ export class OrderAdminEntityResolver {
     @ResolveField()
     async aggregateOrder(@Ctx() ctx: RequestContext, @Parent() order: Order) {
         const aggregateOrder = await this.orderService.getAggregateOrder(ctx, order);
-        // A user with global permissions (SuperAdmin) has access to every Channel.
+        // A user with a global assignment holds its permissions in every Channel, so has access to all of them.
         if (aggregateOrder && ctx.session?.user?.globalPermissions?.length) {
             return aggregateOrder;
         }

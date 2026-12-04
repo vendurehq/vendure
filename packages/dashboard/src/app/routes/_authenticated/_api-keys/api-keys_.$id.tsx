@@ -19,6 +19,8 @@ import { dropUnchangedTranslationRows } from '@/vdb/framework/page/strip-unchang
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
 import { useChannel } from '@/vdb/hooks/use-channel.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
+import { useRoles } from '@/vdb/hooks/use-roles.js';
+import { isSuperAdminRole } from '@/vdb/utils/is-super-admin-role.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { VariablesOf } from 'gql.tada';
@@ -26,8 +28,8 @@ import { useState } from 'react';
 import { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 import {
-    completeRoleAssignmentPairs,
     RoleAssignmentPair,
+    toRoleAssignmentInputs,
 } from '../_administrators/components/role-assignments-editor.js';
 import { RolesPageBlock } from '../_administrators/components/roles-page-block.js';
 import { apiKeyDetailDocument, createApiKeyDocument, updateApiKeyDocument } from './api-keys.graphql.js';
@@ -56,6 +58,8 @@ function ApiKeyDetailPage() {
     const navigate = useNavigate();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const { t } = useLingui();
+    const { roles } = useRoles();
+    const isSuperAdminRoleId = (roleId: string) => isSuperAdminRole(roles.find(role => role.id === roleId));
     const { formatDate, formatRelativeDate } = useLocalFormat();
 
     const [secretDialogOpen, setSecretDialogOpen] = useState(false);
@@ -82,7 +86,10 @@ function ApiKeyDetailPage() {
         transformCreateInput: input => {
             const transformed = {
                 ...input,
-                roleAssignments: completeRoleAssignmentPairs(input.roleAssignments),
+                roleAssignments: toRoleAssignmentInputs(
+                    input.roleAssignments as unknown as RoleAssignmentPair[] | undefined,
+                    isSuperAdminRoleId,
+                ),
             };
             delete transformed.roleIds;
             return transformed;

@@ -30,10 +30,13 @@ describe('migrateRoleAssignmentData()', () => {
              "createdAt" datetime NOT NULL DEFAULT (datetime('now')),
              "updatedAt" datetime NOT NULL DEFAULT (datetime('now')),
              "code" varchar NOT NULL, "description" varchar NOT NULL, "permissions" text NOT NULL,
-             "channelId" integer)`,
+             "ownerStoreId" integer, "ownerSellerId" integer)`,
         );
         await queryRunner.query(
             `CREATE TABLE "channel" ("id" integer PRIMARY KEY AUTOINCREMENT, "code" varchar NOT NULL)`,
+        );
+        await queryRunner.query(
+            `CREATE TABLE "store" ("id" integer PRIMARY KEY AUTOINCREMENT, "code" varchar NOT NULL)`,
         );
         await queryRunner.query(
             `CREATE TABLE "user" ("id" integer PRIMARY KEY AUTOINCREMENT, "identifier" varchar NOT NULL,
@@ -54,6 +57,11 @@ describe('migrateRoleAssignmentData()', () => {
              CONSTRAINT "FK_role_channels_channel_role" FOREIGN KEY ("roleId") REFERENCES "role" ("id") ON DELETE CASCADE,
              CONSTRAINT "FK_role_channels_channel_channel" FOREIGN KEY ("channelId") REFERENCES "channel" ("id") ON DELETE CASCADE)`,
         );
+        // TypeORM reads the expression of a generated column from its metadata table
+        await queryRunner.query(
+            `CREATE TABLE "typeorm_metadata" ("type" varchar NOT NULL, "database" varchar,
+             "schema" varchar, "table" varchar, "name" varchar, "value" text)`,
+        );
         const idColumn =
             options.idType === 'increment'
                 ? `"id" integer PRIMARY KEY AUTOINCREMENT`
@@ -62,8 +70,11 @@ describe('migrateRoleAssignmentData()', () => {
             `CREATE TABLE "role_assignment" (${idColumn},
              "createdAt" datetime NOT NULL DEFAULT (datetime('now')),
              "updatedAt" datetime NOT NULL DEFAULT (datetime('now')),
-             "userId" integer NOT NULL, "roleId" integer NOT NULL, "channelId" integer NOT NULL,
-             CONSTRAINT "IDX_ROLE_ASSIGNMENT_USER_ROLE_CHANNEL" UNIQUE ("userId", "roleId", "channelId"))`,
+             "userId" integer NOT NULL, "roleId" integer NOT NULL, "storeId" integer, "sellerId" integer,
+             "scopeKey" varchar GENERATED ALWAYS AS
+                 (coalesce(CAST("storeId" AS text), '') || ':' || coalesce(CAST("sellerId" AS text), '')) STORED,
+             CONSTRAINT "FK_role_assignment_store" FOREIGN KEY ("storeId") REFERENCES "store" ("id"),
+             CONSTRAINT "IDX_ROLE_ASSIGNMENT_USER_ROLE_SCOPE" UNIQUE ("userId", "roleId", "scopeKey"))`,
         );
     }
 
@@ -76,9 +87,14 @@ describe('migrateRoleAssignmentData()', () => {
         );
         // The SuperAdmin role is recorded on channels 1 and 2 (the legacy createChannel
         // mutation auto-assigned it); channel 3 was created programmatically and is missing.
-        // Neither matters: the migration writes the SuperAdmin holder one default-channel row.
+        // Neither matters: the migration writes the SuperAdmin holder one global row.
         await queryRunner.query(
             `INSERT INTO "channel" ("id", "code") VALUES
+             (1, '__default_channel__'), (2, 'second'), (3, 'programmatic')`,
+        );
+        // migrateChannelsToStores() has written a Store with the id of each Channel
+        await queryRunner.query(
+            `INSERT INTO "store" ("id", "code") VALUES
              (1, '__default_channel__'), (2, 'second'), (3, 'programmatic')`,
         );
         await queryRunner.query(
@@ -104,11 +120,21 @@ describe('migrateRoleAssignmentData()', () => {
     // The id the RoleEditor role row created by the migration receives via AUTOINCREMENT
     const ROLE_EDITOR_ROLE_ID = 4;
 
-    async function getAssignments(): Promise<Array<{ userId: number; roleId: number; channelId: number }>> {
+    async function getAssignments(): Promise<
+        Array<{ userId: number; roleId: number; storeId: number | null; sellerId: number | null }>
+    > {
         return queryRunner.query(
-            `SELECT "userId", "roleId", "channelId" FROM "role_assignment"
-             ORDER BY "userId", "roleId", "channelId"`,
+            `SELECT "userId", "roleId", "storeId", "sellerId" FROM "role_assignment"
+             ORDER BY "userId", "roleId", "storeId"`,
         );
+    }
+
+    function store(userId: number, roleId: number, storeId: number) {
+        return { userId, roleId, storeId, sellerId: null };
+    }
+
+    function global(userId: number, roleId: number) {
+        return { userId, roleId, storeId: null, sellerId: null };
     }
 
     /**
@@ -117,7 +143,7 @@ describe('migrateRoleAssignmentData()', () => {
      */
     async function insertWrittenOnV4(values: string) {
         await queryRunner.query(
-            `INSERT INTO "role_assignment" ("userId", "roleId", "channelId", "createdAt")
+            `INSERT INTO "role_assignment" ("userId", "roleId", "storeId", "createdAt")
              SELECT v."column1", v."column2", v."column3", datetime('now', '+1 minute')
              FROM (VALUES ${values}) v`,
         );
@@ -127,7 +153,7 @@ describe('migrateRoleAssignmentData()', () => {
         return log.mock.calls.map(call => String(call[0])).find(line => line.startsWith(prefix));
     }
 
-    it('migrates the cross product of roles and channels, excluding the customer role', async () => {
+    it('migrates the cross product of roles and channels to Store rows, excluding the customer role', async () => {
         await createSchema();
         await seedData();
 
@@ -135,18 +161,119 @@ describe('migrateRoleAssignmentData()', () => {
 
         expect(insertedCount).toBe(3);
         expect(await getAssignments()).toEqual([
-            // the SuperAdmin holder gets a single row on the default channel
-            { userId: 1, roleId: 1, channelId: 1 },
-            { userId: 2, roleId: 3, channelId: 2 },
-            { userId: 4, roleId: 3, channelId: 2 },
+            // the SuperAdmin holder gets a single global row
+            global(1, 1),
+            store(2, 3, 2),
+            store(4, 3, 2),
         ]);
     });
 
-    async function getRoleOwners(): Promise<Array<{ code: string; channelId: number | null }>> {
-        return queryRunner.query(`SELECT "code", "channelId" FROM "role" ORDER BY "id"`);
+    async function seedDefaultChannelGrants() {
+        // The sales admin also holds a role on the default Channel and on channel 3
+        await queryRunner.query(
+            `INSERT INTO "role" ("id", "code", "description", "permissions") VALUES
+             (10, 'default-sales', 'Default sales', 'Authenticated,ReadOrder')`,
+        );
+        await queryRunner.query(
+            `INSERT INTO "role_channels_channel" ("roleId", "channelId") VALUES (10, 1), (10, 3)`,
+        );
+        await queryRunner.query(`INSERT INTO "user_roles_role" ("userId", "roleId") VALUES (2, 10)`);
     }
 
-    it('gives a Role on one Channel that Channel as its owner, and every other Role the default Channel', async () => {
+    it("puts the grants on the default Channel in the default Channel's Store by default", async () => {
+        await createSchema();
+        await seedData();
+        await seedDefaultChannelGrants();
+
+        expect(await migrateRoleAssignmentData(queryRunner)).toBe(5);
+
+        expect(await getAssignments()).toEqual([
+            global(1, 1),
+            store(2, 3, 2),
+            store(2, 10, 1),
+            store(2, 10, 3),
+            store(4, 3, 2),
+        ]);
+    });
+
+    it("makes the grants on the default Channel global with defaultChannelAssignments: 'global'", async () => {
+        await createSchema();
+        await seedData();
+        await seedDefaultChannelGrants();
+
+        expect(await migrateRoleAssignmentData(queryRunner, { defaultChannelAssignments: 'global' })).toBe(5);
+
+        expect(await getAssignments()).toEqual([
+            global(1, 1),
+            store(2, 3, 2),
+            global(2, 10),
+            store(2, 10, 3),
+            store(4, 3, 2),
+        ]);
+        expect(
+            await queryRunner.query(`SELECT "defaultChannelAssignments" FROM "role_assignment_migration"`),
+        ).toEqual([{ defaultChannelAssignments: 'global' }]);
+    });
+
+    it('rejects an unknown defaultChannelAssignments option', async () => {
+        await createSchema();
+        await seedData();
+
+        await expect(
+            migrateRoleAssignmentData(queryRunner, { defaultChannelAssignments: 'channel' as any }),
+        ).rejects.toThrow('Unknown defaultChannelAssignments option "channel"');
+    });
+
+    it('writes one global row for every Role carrying the SuperAdmin permission', async () => {
+        await createSchema();
+        await seedData();
+        // Not assignable through the API, but possible with a direct write
+        await queryRunner.query(
+            `INSERT INTO "role" ("id", "code", "description", "permissions") VALUES
+             (12, 'custom-super', 'Custom super', 'Authenticated,SuperAdmin')`,
+        );
+        await queryRunner.query(`INSERT INTO "role_channels_channel" ("roleId", "channelId") VALUES (12, 3)`);
+        await queryRunner.query(`INSERT INTO "user_roles_role" ("userId", "roleId") VALUES (2, 12)`);
+
+        await migrateRoleAssignmentData(queryRunner);
+
+        expect((await getAssignments()).filter(a => a.roleId === 12)).toEqual([global(2, 12)]);
+        // A Role held globally cannot be owned by a Store
+        expect((await getRoleOwners()).find(role => role.code === 'custom-super')).toEqual({
+            code: 'custom-super',
+            ownerStoreId: null,
+            ownerSellerId: null,
+        });
+    });
+
+    it('refuses to run before every Channel has its Store', async () => {
+        await createSchema();
+        await seedData();
+        await queryRunner.query(`DELETE FROM "store" WHERE "id" = 3`);
+
+        await expect(migrateRoleAssignmentData(queryRunner)).rejects.toThrow(
+            '1 Channel(s) have no Store: programmatic. Call migrateChannelsToStores() before migrateRoleAssignmentData()',
+        );
+        expect(await getAssignments()).toEqual([]);
+    });
+
+    it('refuses to run before the store table exists', async () => {
+        await createSchema();
+        await seedData();
+        await queryRunner.query(`DROP TABLE "store"`);
+
+        await expect(migrateRoleAssignmentData(queryRunner)).rejects.toThrow(
+            'The store table does not exist. Call migrateChannelsToStores() before migrateRoleAssignmentData()',
+        );
+    });
+
+    async function getRoleOwners(): Promise<
+        Array<{ code: string; ownerStoreId: number | null; ownerSellerId: number | null }>
+    > {
+        return queryRunner.query(`SELECT "code", "ownerStoreId", "ownerSellerId" FROM "role" ORDER BY "id"`);
+    }
+
+    it("makes a Role on one non-default Channel owned by that Channel's Store, and every other Role global", async () => {
         await createSchema();
         await seedData();
         await queryRunner.query(
@@ -158,40 +285,47 @@ describe('migrateRoleAssignmentData()', () => {
 
         await migrateRoleAssignmentData(queryRunner);
 
+        const owner = (code: string, ownerStoreId: number | null = null) => ({
+            code,
+            ownerStoreId,
+            ownerSellerId: null,
+        });
         expect(await getRoleOwners()).toEqual([
-            // on channels 1 and 2: shared
-            { code: '__super_admin_role__', channelId: 1 },
-            { code: '__customer_role__', channelId: 1 },
-            // on channel 2 only: private to it
-            { code: 'sales', channelId: 2 },
-            { code: 'default-only', channelId: 1 },
-            // on no channel: shared
-            { code: 'nowhere', channelId: 1 },
+            // on channels 1 and 2: global
+            owner('__super_admin_role__'),
+            owner('__customer_role__'),
+            // on channel 2 only: private to its Store
+            owner('sales', 2),
+            // on the default channel only: global
+            owner('default-only'),
+            // on no channel: global
+            owner('nowhere'),
             // created by the migration
-            { code: '__role_editor_role__', channelId: 1 },
+            owner('__role_editor_role__'),
         ]);
     });
 
     it('keeps an owner which is already set', async () => {
         await createSchema();
         await seedData();
-        await queryRunner.query(`UPDATE "role" SET "channelId" = 3 WHERE "code" = 'sales'`);
+        await queryRunner.query(`UPDATE "role" SET "ownerStoreId" = 3 WHERE "code" = 'sales'`);
 
         await migrateRoleAssignmentData(queryRunner);
 
         expect((await getRoleOwners()).find(role => role.code === 'sales')).toEqual({
             code: 'sales',
-            channelId: 3,
+            ownerStoreId: 3,
+            ownerSellerId: null,
         });
     });
 
-    it('refuses to run before the role.channelId column has been added', async () => {
+    it('refuses to run before the owner and scope columns have been added', async () => {
         await createSchema();
         await seedData();
-        await queryRunner.query(`ALTER TABLE "role" DROP COLUMN "channelId"`);
+        await queryRunner.query(`ALTER TABLE "role" DROP COLUMN "ownerSellerId"`);
 
         await expect(migrateRoleAssignmentData(queryRunner)).rejects.toThrow(
-            'The role table has no channelId column',
+            'The column(s) role.ownerSellerId do not exist',
         );
     });
 
@@ -203,7 +337,7 @@ describe('migrateRoleAssignmentData()', () => {
         await migrateRoleAssignmentData(queryRunner);
 
         // users 1 (SuperAdmin) and 2 (sales admin) are soft-deleted
-        expect(await getAssignments()).toEqual([{ userId: 4, roleId: 3, channelId: 2 }]);
+        expect(await getAssignments()).toEqual([store(4, 3, 2)]);
     });
 
     it('is idempotent', async () => {
@@ -323,22 +457,20 @@ describe('migrateRoleAssignmentData()', () => {
         await createSchema();
         await seedData();
         await queryRunner.query(
-            `INSERT INTO "role_assignment" ("userId", "roleId", "channelId") VALUES (2, 3, 2)`,
+            `INSERT INTO "role_assignment" ("userId", "roleId", "storeId") VALUES (2, 3, 2)`,
         );
 
         const insertedCount = await migrateRoleAssignmentData(queryRunner);
 
         expect(insertedCount).toBe(2);
-        expect((await getAssignments()).filter(a => a.userId === 2)).toEqual([
-            { userId: 2, roleId: 3, channelId: 2 },
-        ]);
+        expect((await getAssignments()).filter(a => a.userId === 2)).toEqual([store(2, 3, 2)]);
     });
 
     it('fails verification on a row the legacy tables do not grant, and records no copy', async () => {
         await createSchema();
         await seedData();
         await queryRunner.query(
-            `INSERT INTO "role_assignment" ("userId", "roleId", "channelId") VALUES (2, 3, 1)`,
+            `INSERT INTO "role_assignment" ("userId", "roleId", "storeId") VALUES (2, 3, 1)`,
         );
 
         await expect(migrateRoleAssignmentData(queryRunner)).rejects.toThrow(
@@ -490,11 +622,7 @@ describe('migrateRoleAssignmentData()', () => {
 
             await removeLegacyRoleData(queryRunner);
 
-            expect(await getAssignments()).toEqual([
-                { userId: 1, roleId: 1, channelId: 1 },
-                { userId: 4, roleId: 3, channelId: 2 },
-                { userId: 4, roleId: 3, channelId: 3 },
-            ]);
+            expect(await getAssignments()).toEqual([global(1, 1), store(4, 3, 2), store(4, 3, 3)]);
             const deletion = loggedLine(log, 'Deleted');
             expect(deletion).toContain('Deleted 1 role assignment(s)');
             expect(deletion).toContain('sales-admin: sales on second');
@@ -506,25 +634,53 @@ describe('migrateRoleAssignmentData()', () => {
             await createSchema();
             await seedData();
             await migrateRoleAssignmentData(queryRunner);
-            // On a v3 server, which does not know role.channelId: two Roles are created and
-            // assigned to channels
+            // On a v3 server, which does not know the owner columns: four Roles are created and
+            // assigned to channels. Until this step they are global on v4 servers.
             await queryRunner.query(
                 `INSERT INTO "role" ("id", "code", "description", "permissions") VALUES
                  (20, 'v3-private', 'v3 private', 'Authenticated,ReadOrder'),
-                 (21, 'v3-multi', 'v3 multi', 'Authenticated,ReadOrder')`,
+                 (21, 'v3-multi', 'v3 multi', 'Authenticated,ReadOrder'),
+                 (22, 'v3-default', 'v3 default', 'Authenticated,ReadOrder'),
+                 (23, 'v3-assigned-on-v4', 'v3 assigned on v4', 'Authenticated,ReadOrder')`,
             );
             await queryRunner.query(
-                `INSERT INTO "role_channels_channel" ("roleId", "channelId") VALUES (20, 3), (21, 2), (21, 3)`,
+                `INSERT INTO "role_channels_channel" ("roleId", "channelId") VALUES
+                 (20, 3), (21, 2), (21, 3), (22, 1), (23, 3)`,
             );
+            // On a v4 server, the global Role 23 is assigned in another Store
+            await insertWrittenOnV4('(2, 23, 2)');
             const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
 
             await removeLegacyRoleData(queryRunner);
 
             log.mockRestore();
             const owners = await getRoleOwners();
-            expect(owners.find(role => role.code === 'v3-private')?.channelId).toBe(3);
-            expect(owners.find(role => role.code === 'v3-multi')?.channelId).toBe(1);
-            expect(owners.every(role => role.channelId != null)).toBe(true);
+            const ownerStoreId = (code: string) => owners.find(role => role.code === code)?.ownerStoreId;
+            expect(ownerStoreId('v3-private')).toBe(3);
+            expect(ownerStoreId('v3-multi')).toBeNull();
+            expect(ownerStoreId('v3-default')).toBeNull();
+            // A Store owner would make the v4 assignment invalid, so it stays global
+            expect(ownerStoreId('v3-assigned-on-v4')).toBeNull();
+            expect((await getAssignments()).filter(a => a.roleId === 23)).toEqual([store(2, 23, 2)]);
+        });
+
+        it("maps the legacy grants with the option the copy ran with, 'global'", async () => {
+            await createSchema();
+            await seedData();
+            await seedDefaultChannelGrants();
+            await migrateRoleAssignmentData(queryRunner, { defaultChannelAssignments: 'global' });
+            // On a v3 server: the default-sales role is revoked from the default Channel
+            await queryRunner.query(
+                `DELETE FROM "role_channels_channel" WHERE "roleId" = 10 AND "channelId" = 1`,
+            );
+            const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+
+            await removeLegacyRoleData(queryRunner);
+
+            expect((await getAssignments()).filter(a => a.roleId === 10)).toEqual([store(2, 10, 3)]);
+            expect(loggedLine(log, 'Deleted')).toContain('sales-admin: default-sales on all Stores (global)');
+            expect(loggedLine(log, 'Not applied')).toBeUndefined();
+            log.mockRestore();
         });
 
         it('deletes the copied rows of a user soft-deleted on v3 since the copy', async () => {
@@ -555,10 +711,7 @@ describe('migrateRoleAssignmentData()', () => {
 
             await removeLegacyRoleData(queryRunner);
 
-            expect(await getAssignments()).toEqual([
-                { userId: 1, roleId: 1, channelId: 1 },
-                { userId: 4, roleId: 3, channelId: 2 },
-            ]);
+            expect(await getAssignments()).toEqual([global(1, 1), store(4, 3, 2)]);
             const report = loggedLine(log, 'Not applied');
             expect(report).toContain('Not applied: 3 grant(s)');
             expect(report).toContain('sales-admin: sales on second, programmatic');
@@ -713,10 +866,13 @@ describe('migrateRoleAssignmentData() with an entityPrefix', () => {
              "createdAt" datetime NOT NULL DEFAULT (datetime('now')),
              "updatedAt" datetime NOT NULL DEFAULT (datetime('now')),
              "code" varchar NOT NULL, "description" varchar NOT NULL, "permissions" text NOT NULL,
-             "channelId" integer)`,
+             "ownerStoreId" integer, "ownerSellerId" integer)`,
         );
         await queryRunner.query(
             `CREATE TABLE "vdr_channel" ("id" integer PRIMARY KEY AUTOINCREMENT, "code" varchar NOT NULL)`,
+        );
+        await queryRunner.query(
+            `CREATE TABLE "vdr_store" ("id" integer PRIMARY KEY AUTOINCREMENT, "code" varchar NOT NULL)`,
         );
         await queryRunner.query(
             `CREATE TABLE "vdr_user" ("id" integer PRIMARY KEY, "identifier" varchar, "deletedAt" datetime)`,
@@ -731,7 +887,7 @@ describe('migrateRoleAssignmentData() with an entityPrefix', () => {
         await queryRunner.query(
             `CREATE TABLE "vdr_role_assignment" ("id" integer PRIMARY KEY AUTOINCREMENT,
              "createdAt" datetime NOT NULL DEFAULT (datetime('now')),
-             "userId" integer NOT NULL, "roleId" integer NOT NULL, "channelId" integer NOT NULL)`,
+             "userId" integer NOT NULL, "roleId" integer NOT NULL, "storeId" integer, "sellerId" integer)`,
         );
         await queryRunner.query(
             `INSERT INTO "vdr_role" ("id", "code", "description", "permissions") VALUES
@@ -739,6 +895,9 @@ describe('migrateRoleAssignmentData() with an entityPrefix', () => {
         );
         await queryRunner.query(
             `INSERT INTO "vdr_channel" ("id", "code") VALUES (1, '__default_channel__'), (2, 'second')`,
+        );
+        await queryRunner.query(
+            `INSERT INTO "vdr_store" ("id", "code") VALUES (1, '__default_channel__'), (2, 'second')`,
         );
         await queryRunner.query(`INSERT INTO "vdr_role_channels_channel" VALUES (1, 1), (3, 2)`);
         await queryRunner.query(`INSERT INTO "vdr_user_roles_role" VALUES (1, 1), (2, 3)`);
@@ -750,11 +909,18 @@ describe('migrateRoleAssignmentData() with an entityPrefix', () => {
         expect(insertedCount).toBe(2);
         expect(
             await queryRunner.query(
-                `SELECT "userId", "roleId", "channelId" FROM "vdr_role_assignment" ORDER BY "userId"`,
+                `SELECT "userId", "roleId", "storeId" FROM "vdr_role_assignment" ORDER BY "userId"`,
             ),
         ).toEqual([
-            { userId: 1, roleId: 1, channelId: 1 },
-            { userId: 2, roleId: 3, channelId: 2 },
+            { userId: 1, roleId: 1, storeId: null },
+            { userId: 2, roleId: 3, storeId: 2 },
+        ]);
+        expect(
+            await queryRunner.query(`SELECT "code", "ownerStoreId" FROM "vdr_role" ORDER BY "id"`),
+        ).toEqual([
+            { code: '__super_admin_role__', ownerStoreId: null },
+            { code: 'sales', ownerStoreId: 2 },
+            { code: '__role_editor_role__', ownerStoreId: null },
         ]);
         expect(await queryRunner.hasTable('vdr_user_roles_role')).toBe(false);
         expect(await queryRunner.hasTable('vdr_role_channels_channel')).toBe(false);

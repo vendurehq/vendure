@@ -38,6 +38,7 @@ import {
 } from './graphql/shared-definitions';
 import { getActiveOrderDocument } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { globalScope, storeScope } from './utils/role-scope';
 
 describe('Channels', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(testConfig());
@@ -139,13 +140,13 @@ describe('Channels', () => {
     it('writes no superadmin role assignment for the new channel', async () => {
         const { roleAssignments } = await adminClient.query(getRoleAssignmentsDocument);
 
-        // The SuperAdmin role is stored as a single row on the default channel, which
-        // stands for every channel; access to the new channel is derived at check time.
-        const superAdminChannelTokens = roleAssignments.items
+        // The SuperAdmin role is held globally, in one row; access to the new channel's Store is
+        // derived at check time.
+        const superAdminScopes = roleAssignments.items
             .filter(assignment => assignment.role.code === SUPER_ADMIN_ROLE_CODE)
-            .map(assignment => assignment.channel.token);
+            .map(assignment => assignment.scope);
 
-        expect(superAdminChannelTokens).toEqual([E2E_DEFAULT_CHANNEL_TOKEN]);
+        expect(superAdminScopes).toEqual([globalScope]);
     });
 
     it('customer permissions derive from channel membership', async () => {
@@ -289,7 +290,7 @@ describe('Channels', () => {
                 lastName: 'Two',
                 emailAddress: 'admin2@test.com',
                 password: 'test',
-                roleAssignments: [{ roleId: createRole.id, channelId: 'T_2' }],
+                roleAssignments: [{ roleId: createRole.id, scope: storeScope('T_2') }],
             },
         });
 
@@ -512,9 +513,10 @@ const getRoleAssignmentsDocument = graphql(`
                     id
                     code
                 }
-                channel {
-                    id
-                    token
+                scope {
+                    kind
+                    storeId
+                    sellerId
                 }
             }
         }

@@ -4,9 +4,10 @@ import { Query } from 'typeorm/driver/Query';
 
 import { Logger } from '../config/logger/vendure-logger';
 import {
+    AtMostOneCheckConfig,
+    getAtMostOneChecks,
     getOwnedEntities,
     getScopeKeyColumns,
-    OWNER_CHECK_PLACEHOLDER,
 } from '../entity/owner/owner-registry';
 import { getStoreRecordEntities } from '../entity/store-record/store-record-registry';
 
@@ -23,12 +24,17 @@ const FORBIDDEN_SCOPE_KEY_FK_ACTIONS = ['CASCADE', 'SET NULL', 'SET DEFAULT'];
 
 /**
  * @description
- * The SQL of the owner check: at most one of the two owner columns is set.
+ * The SQL of a check that at most one of two columns is set, such as the owner check of the
+ * owner columns.
  *
  * Exported for testing.
  */
-export function buildOwnerCheckExpression(escape: Escape, storeColumn: string, sellerColumn: string): string {
-    return `${escape(storeColumn)} IS NULL OR ${escape(sellerColumn)} IS NULL`;
+export function buildAtMostOneCheckExpression(
+    escape: Escape,
+    firstColumn: string,
+    secondColumn: string,
+): string {
+    return `${escape(firstColumn)} IS NULL OR ${escape(secondColumn)} IS NULL`;
 }
 
 /**
@@ -71,12 +77,11 @@ export function alignOwnerMetadata(dataSource: DataSource) {
     const escape: Escape = name => dataSource.driver.escape(name);
     const namingStrategy = dataSource.namingStrategy;
     for (const metadata of dataSource.entityMetadatas) {
-        if (isOwnedEntity(metadata)) {
-            const storeColumn = getDatabaseName(metadata, 'ownerStoreId');
-            const sellerColumn = getDatabaseName(metadata, 'ownerSellerId');
+        for (const config of getAtMostOneChecksOf(metadata)) {
+            const expression = buildAtMostOneExpression(escape, metadata, config);
             for (const check of metadata.checks) {
-                if (check.expression === OWNER_CHECK_PLACEHOLDER) {
-                    check.expression = buildOwnerCheckExpression(escape, storeColumn, sellerColumn);
+                if (check.expression === config.placeholder) {
+                    check.expression = expression;
                     check.name = namingStrategy.checkConstraintName(metadata.tableName, check.expression);
                 }
             }
@@ -174,24 +179,23 @@ export async function getMissingOwnerCheckQueries(
     let support: ReturnType<typeof getMysqlCheckSupport> | undefined;
     // A single-table inheritance child shares its parent's table and checks
     const seen = new Set<string>();
-    for (const metadata of getOwnedTableMetadatas(dataSource)) {
-        if (metadata.checks.some(check => check.expression === OWNER_CHECK_PLACEHOLDER)) {
+    const targets = new Set(getAtMostOneChecks().map(config => config.target));
+    for (const metadata of getTableMetadatas(dataSource, targets)) {
+        const configs = getAtMostOneChecksOf(metadata);
+        if (metadata.checks.some(check => configs.some(config => check.expression === config.placeholder))) {
             throw new Error(
                 `The owner check of ${metadata.name} was not set up. Create the DataSource with ` +
                     'initializeDataSource(), which fills in the owner check for the database.',
             );
         }
-        // Only the owner check: other checks of the entity may be written for another database.
-        // It is the check whose expression equals the one alignOwnerMetadata() wrote, rebuilt
-        // here from the same column names.
-        const ownerCheckExpression = buildOwnerCheckExpression(
-            escape,
-            getDatabaseName(metadata, 'ownerStoreId'),
-            getDatabaseName(metadata, 'ownerSellerId'),
-        );
+        // Only the checks Vendure declares: other checks of the entity may be written for another
+        // database. They are the checks whose expression equals the one alignOwnerMetadata()
+        // wrote, rebuilt here from the same column names.
+        const expressions = configs.map(config => buildAtMostOneExpression(escape, metadata, config));
         const checks = metadata.checks.filter(
             check =>
-                check.expression === ownerCheckExpression && !seen.has(`${metadata.tableName}:${check.name}`),
+                expressions.includes(check.expression ?? '') &&
+                !seen.has(`${metadata.tableName}:${check.name}`),
         );
         if (checks.length === 0) {
             continue;
@@ -261,7 +265,7 @@ export async function createMissingOwnerChecks(dataSource: DataSource) {
             if (stillMissing) {
                 throw new Error(
                     `Could not add the owner check (${query.query}): ${String(e?.message ?? e)}. ` +
-                        'Rows which have both ownerStoreId and ownerSellerId set must be corrected first.',
+                        'Rows which have both columns of the check set must be corrected first.',
                 );
             }
         }
@@ -272,18 +276,23 @@ export async function createMissingOwnerChecks(dataSource: DataSource) {
  * @description
  * Returns the names of the tables of {@link Owned} entities with at least one row owned by the
  * given Store or Seller. A Store or Seller which still owns rows cannot be deleted, because the
- * owner foreign keys use NO ACTION.
+ * owner foreign keys use NO ACTION. The tables of the `except` entities are not checked: the caller
+ * deletes their owned rows itself, such as the Roles of a Store.
  *
  * @internal
  */
 export async function findTablesOwnedBy(
     manager: EntityManager,
     owner: { kind: 'store'; storeId: ID } | { kind: 'seller'; sellerId: ID },
+    except: Array<Type<any>> = [],
 ): Promise<string[]> {
     const [property, id] =
         owner.kind === 'store' ? ['ownerStoreId', owner.storeId] : ['ownerSellerId', owner.sellerId];
     const tables: string[] = [];
     for (const metadata of getOwnedTableMetadatas(manager.connection)) {
+        if (except.includes(metadata.target as Type<any>)) {
+            continue;
+        }
         const owned = await manager
             .createQueryBuilder(metadata.target, 'owned')
             .where(`owned.${property} = :id`, { id })
@@ -325,9 +334,17 @@ function getOwnedTableMetadatas(dataSource: DataSource): EntityMetadata[] {
     return getTableMetadatas(dataSource, getOwnedEntities());
 }
 
-function isOwnedEntity(metadata: EntityMetadata): boolean {
-    const owned = getOwnedEntities();
-    return metadata.inheritanceTree.some(target => owned.has(target as Type<any>));
+/**
+ * The at-most-one checks which apply to the entity: its owner check, and those declared with
+ * `AtMostOneOf`, also on a parent class.
+ */
+function getAtMostOneChecksOf(metadata: EntityMetadata): AtMostOneCheckConfig[] {
+    return getAtMostOneChecks().filter(config => metadata.inheritanceTree.includes(config.target));
+}
+
+function buildAtMostOneExpression(escape: Escape, metadata: EntityMetadata, config: AtMostOneCheckConfig) {
+    const [first, second] = config.properties.map(property => getDatabaseName(metadata, property));
+    return buildAtMostOneCheckExpression(escape, first, second);
 }
 
 /**

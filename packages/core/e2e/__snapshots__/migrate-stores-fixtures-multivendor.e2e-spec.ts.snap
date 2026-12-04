@@ -123,7 +123,6 @@ exports[`v3 multivendor fixture > 'multivendor' > has the expected data in each 
   },
   "default": {
     "admins": [
-      "Super",
       "operator",
     ],
     "apiKeyAssignments": [],

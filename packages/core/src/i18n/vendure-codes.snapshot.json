@@ -137,6 +137,7 @@
         "core.order-pricing-estimate-error",
         "core.order-state-transition-error",
         "core.order-total-would-be-negative-error",
+        "core.owner-input-seller-not-supported",
         "core.owner-input-store-id-not-allowed",
         "core.owner-input-store-id-required",
         "core.password-already-set-error",
@@ -176,9 +177,11 @@
         "core.request-context-global-without-store",
         "core.request-context-scope-mismatch",
         "core.request-context-scope-not-set",
+        "core.role-assignment-scope-invalid",
         "core.role-code-is-reserved",
         "core.role-editor-role-not-found",
         "core.role-ids-and-role-assignments-are-mutually-exclusive",
+        "core.role-not-assignable-at-scope",
         "core.role-not-assignable-on-channel",
         "core.secret-custom-field-value-required",
         "core.secret-value-required",
@@ -205,5 +208,7 @@
         "core.verification-token-expired-error",
         "core.verification-token-invalid-error"
     ],
-    "aliases": {}
+    "aliases": {
+        "core.role-not-assignable-on-channel": "core.role-not-assignable-at-scope"
+    }
 }

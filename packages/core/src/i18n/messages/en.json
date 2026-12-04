@@ -1,6 +1,6 @@
 {
   "error": {
-    "active-user-cannot-manage-role": "Active user does not have permission to manage the role \"{ roleCode }\" on the channel which owns it",
+    "active-user-cannot-manage-role": "Active user does not have permission to manage the role \"{ roleCode }\" at the scope which owns it",
     "active-user-does-not-have-sufficient-permissions": "Active user does not have sufficient permissions",
     "api-key-cannot-hold-superadmin-role": "The SuperAdmin role cannot be granted to an API key",
     "api-key-impersonated-user-cannot-receive-roles": "Roles cannot be assigned through an ApiKey whose user is an existing user",
@@ -65,6 +65,7 @@
     "no-search-plugin-configured": "No search plugin has been configured",
     "option-group-owner-does-not-match-product": "The ProductOptionGroup \"{ optionGroupCode }\" cannot be used by this Product, because it belongs to another owner",
     "owner-input-store-id-not-allowed": "A storeId cannot be given for a global owner",
+    "owner-input-seller-not-supported": "An entity cannot be created with a Seller owner",
     "owner-input-store-id-required": "A storeId is required for a Store owner",
     "order-could-not-be-determined-or-created": "No active Order could be determined nor created",
     "order-does-not-contain-line-with-id": "This order does not contain an OrderLine with the id { id }",
@@ -95,7 +96,8 @@
     "role-code-is-reserved": "The role code \"{ roleCode }\" is reserved for a system role",
     "role-editor-role-not-found": "The RoleEditor role could not be found",
     "role-ids-and-role-assignments-are-mutually-exclusive": "The roleIds and roleAssignments inputs cannot be used together",
-    "role-not-assignable-on-channel": "The role \"{ roleCode }\" can only be assigned on the channel which owns it",
+    "role-assignment-scope-invalid": "A role assignment scope of kind { kind } needs a storeId for STORE, a sellerId for SELLER, and neither for GLOBAL",
+    "role-not-assignable-at-scope": "The role \"{ roleCode }\" can only be assigned at the scope which owns it, and the SuperAdmin role only globally",
     "secret-custom-field-value-required": "A value must be provided for the secret field \"{ name }\"",
     "secret-value-required": "A value must be provided for the secret argument \"{ name }\"",
     "stockonhand-cannot-be-negative": "stockOnHand cannot be a negative value",

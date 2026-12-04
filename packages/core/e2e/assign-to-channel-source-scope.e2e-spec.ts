@@ -38,6 +38,7 @@ import {
     removeProductOptionGroupsFromChannelDocument,
     removeProductVariantFromChannelDocument,
 } from './graphql/shared-definitions';
+import { storeScope } from './utils/role-scope';
 
 const getCollectionByIdDocument = graphql(`
     query GetCollectionById($id: ID!) {
@@ -432,7 +433,7 @@ describe('assign-to-channel source Channel scoping', () => {
                 password: VICTIM_ADMIN_PASSWORD,
                 roleAssignments: [victimChannelId, partnerChannelId].map(channelId => ({
                     roleId: victimAdminRole.id,
-                    channelId,
+                    scope: storeScope(channelId),
                 })),
             },
         });
@@ -470,7 +471,10 @@ describe('assign-to-channel source Channel scoping', () => {
                 lastName: 'Acker',
                 emailAddress: ATTACKER_EMAIL,
                 password: ATTACKER_PASSWORD,
-                roleAssignments: [attackerChannelId].map(channelId => ({ roleId: createRole.id, channelId })),
+                roleAssignments: [attackerChannelId].map(channelId => ({
+                    roleId: createRole.id,
+                    scope: storeScope(channelId),
+                })),
             },
         });
     }, TEST_SETUP_TIMEOUT_MS);

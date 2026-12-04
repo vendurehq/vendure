@@ -2,16 +2,25 @@
 title: "MigrateRoleAssignmentData"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_role_assignments.ts" sourceLine="118" packageName="@vendure/core" since="4.0.0" />
+## migrateRoleAssignmentData
 
-The first step of the role assignment migration. Populates the new `role_assignment` table
-from the pre-v4 `user_roles_role` and `role_channels_channel` join tables. In the old model
-a User received each of their Roles' permissions on every Channel the Role was assigned to,
-so the effective grants are the cross product of the two join tables, which this helper
-writes out as explicit `(user, role, channel)` rows.
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_role_assignments.ts" sourceLine="161" packageName="@vendure/core" since="4.0.0" />
 
-Some grants are treated specially:
+The first step of the role assignment migration. Populates the `role_assignment` table
+from the pre-v4 `user_roles_role` and `role_channels_channel` join tables. In v3 a User
+received each of their Roles' permissions on every Channel the Role was assigned to, so the
+effective grants are the cross product of the two join tables. Each grant becomes one
+`role_assignment` row:
 
+- **A grant on a Channel** becomes a Store assignment, in the Store of that Channel. Every
+  Channel has a Store with the same id (see [migrateChannelsToStores](/reference/typescript-api/migration/migrate-channels-to-stores#migratechannelstostores)), so call this
+  helper after `migrateChannelsToStores()`. It throws if a Channel has no Store.
+- **A grant on the default Channel** becomes a Store assignment in the default Channel's
+  Store by default. With `defaultChannelAssignments: 'global'` it becomes a global
+  assignment instead (see [DefaultChannelAssignments](/reference/typescript-api/migration/migrate-role-assignment-data#defaultchannelassignments)).
+- **A Role carrying the SuperAdmin permission** (the SuperAdmin role) is held globally or
+  not at all, so each holder receives exactly one global row, whatever
+  `role_channels_channel` records for the role.
 - **Customer role**: no rows are written. v4 has no Customer role: Customer permissions
   are derived at check time from the Customer's channel memberships (`Authenticated` on
   every member Channel), so migrating the old rows (which granted every customer
@@ -23,22 +32,18 @@ Some grants are treated specially:
 - **Soft-deleted Users**: no rows. v4 removes a User's assignments when it soft-deletes the
   Administrator or API key, so a deleted User holds none. Their login already fails, so no
   access is lost.
-- **SuperAdmin role**: holders receive exactly one row, on the default Channel, whatever
-  `role_channels_channel` records for the role. In v4 the SuperAdmin Role is held on every
-  Channel or not at all: access is derived at check time from that single row, which
-  stands for all Channels (see `RoleAssignment`).
 
 After copying, the helper verifies that `role_assignment` holds exactly the grants the
 legacy tables describe under these rules, and throws if any row is missing or extra. To
 review the intended behavior changes for your data before migrating, see
 [previewRoleAssignmentMigration](/reference/typescript-api/migration/preview-role-assignment-migration#previewroleassignmentmigration).
 
-Every Role is given its owning Channel (`role.channelId`, see `Role`): a Role assigned to
-exactly one Channel in `role_channels_channel` is owned by that Channel, so it stays private
-to it. Every other Role (assigned to several Channels, to none, or to the default Channel)
-is owned by the default Channel, which makes it a shared Role, assignable on any Channel.
-Its existing grants all stay valid. [previewRoleAssignmentMigration](/reference/typescript-api/migration/preview-role-assignment-migration#previewroleassignmentmigration) lists the Roles
-which become shared although they were assigned to several Channels.
+Every Role gets its owner (see `Role`): a Role assigned to exactly one Channel other than
+the default Channel becomes owned by that Channel's Store, so it stays private to it. Every
+other Role (assigned to several Channels, to none, or to the default Channel) and every Role
+carrying the SuperAdmin permission is global: both owner columns stay null, and it may be
+assigned in any Store. Its existing grants all stay valid. [previewRoleAssignmentMigration](/reference/typescript-api/migration/preview-role-assignment-migration#previewroleassignmentmigration)
+lists the Roles which become global although they were assigned to several Channels.
 
 The RoleEditor system role (which bundles the Role CRUD permissions) is created if
 absent. It is not granted to anyone. Pre-v4 versions gated Role CRUD on the Administrator
@@ -52,17 +57,18 @@ boot; v4 derives SuperAdmin permissions at check time and no longer re-syncs, so
 without this step a migrated instance would present a stale permission list on the
 SuperAdmin role.
 
-Finally the helper records when the copy ran in the `role_assignment_migration` table,
-which [removeLegacyRoleData](/reference/typescript-api/migration/remove-legacy-role-data#removelegacyroledata) reads.
+Finally the helper records when the copy ran, and the `defaultChannelAssignments` option it
+ran with, in the `role_assignment_migration` table, which [removeLegacyRoleData](/reference/typescript-api/migration/remove-legacy-role-data#removelegacyroledata) reads.
 
 The legacy tables are left as they are, so v3 servers keep working during a rolling
 deployment, and v4 servers can change role assignments straight away. Once no
 v3 server or worker is running, call [removeLegacyRoleData](/reference/typescript-api/migration/remove-legacy-role-data#removelegacyroledata), in the same migration
 if you stop v3 before migrating, or in a later deployment otherwise.
 
-Call this from your migration's `up()` method **after** the `role_assignment` table and
-the `role.channelId` column have been created. A generated migration does not touch the
-legacy tables, so nothing else in it needs to change.
+Call this from your migration's `up()` method **after** the generated statements, which
+create the `role_assignment` table and the owner columns of the `role` table, and **after**
+`migrateChannelsToStores()`. A generated migration does not touch the legacy tables, so
+nothing else in it needs to change.
 
 The helper is idempotent: once the copy has been recorded, it is skipped. It is safe to
 re-run, e.g. after a partial failure on MySQL (where DDL is non-transactional).
@@ -72,14 +78,16 @@ Table names honor the `entityPrefix` of the connection options, and on Postgres 
 
 ```ts
 import { MigrationInterface, QueryRunner } from 'typeorm';
-import { migrateRoleAssignmentData, removeLegacyRoleData } from '@vendure/core';
+import { migrateChannelsToStores, migrateRoleAssignmentData, removeLegacyRoleData } from '@vendure/core';
 
 export class V4Upgrade1234567890 implements MigrationInterface {
     public async up(queryRunner: QueryRunner): Promise<any> {
         // --- Auto-generated DDL ---
-        // (Create role_assignment table, add role.channelId, FK constraints)
+        // (Create the role_assignment and store tables, the role owner columns, ...)
         // ...
 
+        // --- The Stores first: the role assignments refer to them ---
+        await migrateChannelsToStores(queryRunner);
         // --- Copy the role grants, keep the legacy tables for v3 servers ---
         await migrateRoleAssignmentData(queryRunner);
         // --- Only when no v3 server or worker is running any more ---
@@ -93,7 +101,7 @@ export class V4Upgrade1234567890 implements MigrationInterface {
 ```
 
 ```ts title="Signature"
-function migrateRoleAssignmentData(queryRunner: QueryRunner): Promise<number>
+function migrateRoleAssignmentData(queryRunner: QueryRunner, options: RoleAssignmentMigrationOptions = {}): Promise<number>
 ```
 Parameters
 
@@ -101,3 +109,45 @@ Parameters
 
 <MemberInfo kind="parameter" type={`QueryRunner`} />
 
+### options
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/migration/migrate-role-assignment-data#roleassignmentmigrationoptions'>RoleAssignmentMigrationOptions</a>`} />
+
+## DefaultChannelAssignments
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_role_assignments.ts" sourceLine="39" packageName="@vendure/core" since="4.0.0" />
+
+Where [migrateRoleAssignmentData](/reference/typescript-api/migration/migrate-role-assignment-data#migrateroleassignmentdata) puts the v3 grants on the default Channel:
+
+- `'store'`: in the default Channel's Store, like the grants on any other Channel. Each
+  Administrator keeps exactly the Stores they had. This is the default.
+- `'global'`: as global assignments, which hold in every Store, including Stores created
+  later. This widens those Administrators to every other Store.
+
+[previewRoleAssignmentMigration](/reference/typescript-api/migration/preview-role-assignment-migration#previewroleassignmentmigration) lists the Administrators this applies to.
+
+```ts title="Signature"
+type DefaultChannelAssignments = 'store' | 'global'
+```
+## RoleAssignmentMigrationOptions
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_role_assignments.ts" sourceLine="49" packageName="@vendure/core" since="4.0.0" />
+
+Options of [migrateRoleAssignmentData](/reference/typescript-api/migration/migrate-role-assignment-data#migrateroleassignmentdata).
+
+```ts title="Signature"
+interface RoleAssignmentMigrationOptions {
+    defaultChannelAssignments?: DefaultChannelAssignments;
+}
+```
+
+<div className="members-wrapper">
+
+### defaultChannelAssignments
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/migrate-role-assignment-data#defaultchannelassignments'>DefaultChannelAssignments</a>`} default={`'store'`}   />
+
+Where the grants on the default Channel go, see [DefaultChannelAssignments](/reference/typescript-api/migration/migrate-role-assignment-data#defaultchannelassignments).
+
+
+</div>
