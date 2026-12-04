@@ -42,6 +42,11 @@ export interface ChannelsToStoresMigrationResult {
      * were copied to `product_store` and `collection_store`, if the v3 tables still exist.
      */
     catalogAssignmentsCopied: { products: number; collections: number };
+    /**
+     * The base PriceLists created for the Stores, one per currency of each Channel, and those whose
+     * `pricesIncludeTax` was set from their Channel.
+     */
+    basePriceLists: { created: number; updated: number };
 }
 
 /**
@@ -76,6 +81,10 @@ const defaultLog: Required<ChannelsToStoresMigrationOptions>['log'] = {
  * inserts the missing ones and sets the mirrored columns of the existing ones from their Channel.
  * Rows without a Channel which hold the code or token of a Channel are deleted and logged. Other
  * rows without a Channel are logged and left in place.
+ *
+ * Each Store also gets a base {@link PriceList} for each currency of its Channel (the default
+ * currency and the available ones): public, owned by the Store, with priority 0 and the Channel's
+ * `pricesIncludeTax`. The Channel's prices are moved into these lists by a later helper.
  *
  * When it creates the Store of a Channel and the v3 `product_channels_channel` and
  * `collection_channels_channel` tables exist, it copies that Channel's rows of those tables to
@@ -113,17 +122,19 @@ export async function migrateChannelsToStores(
     options: ChannelsToStoresMigrationOptions = {},
 ): Promise<ChannelsToStoresMigrationResult> {
     const log = options.log ?? defaultLog;
-    const { created, updated, deletedOrphans, catalogAssignmentsCopied } = await writeStoreMirror(
-        queryRunner.manager,
-        undefined,
-        { warn: log.warn, info: log.info },
-    );
+    const { created, updated, deletedOrphans, catalogAssignmentsCopied, basePriceLists } =
+        await writeStoreMirror(queryRunner.manager, undefined, { warn: log.warn, info: log.info });
     const orphaned = (await findStoreMirrorDrift(queryRunner.manager)).filter(d => d.kind === 'orphaned');
     log.info(`Wrote ${created} and updated ${updated} Store, Market and SalesChannel row(s).`);
+    if (basePriceLists.created || basePriceLists.updated) {
+        log.info(
+            `Created ${basePriceLists.created} and updated ${basePriceLists.updated} base PriceList(s) of the Stores.`,
+        );
+    }
     if (orphaned.length) {
         log.warn(`These rows have no Channel and were left in place:\n${formatStoreMirrorDrift(orphaned)}`);
     }
-    return { created, updated, deletedOrphans, orphaned, catalogAssignmentsCopied };
+    return { created, updated, deletedOrphans, orphaned, catalogAssignmentsCopied, basePriceLists };
 }
 
 /**

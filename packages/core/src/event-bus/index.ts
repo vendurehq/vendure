@@ -44,6 +44,8 @@ export * from './events/password-reset-event';
 export * from './events/password-reset-verified-event';
 export * from './events/payment-method-event';
 export * from './events/payment-state-transition-event';
+export * from './events/price-list-entry-event';
+export * from './events/price-list-event';
 export * from './events/product-event';
 export * from './events/product-option-event';
 export * from './events/product-option-group-change-event';
