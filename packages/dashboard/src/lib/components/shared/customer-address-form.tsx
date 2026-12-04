@@ -108,7 +108,7 @@ export function CustomerAddressForm<T>({
                         name="streetLine1"
                         label={<Trans>Street Address</Trans>}
                         render={({ field }) => (
-                            <Input placeholder="123 Main St" {...field} value={field.value || ''} />
+                            <Input dir="auto" className="rtl:text-right" placeholder="123 Main St" {...field} value={field.value || ''} />
                         )}
                     />
 

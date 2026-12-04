@@ -150,7 +150,7 @@ export function TestAddressForm({ onAddressChange }: Readonly<TestAddressFormPro
                             control={form.control}
                             name="streetLine1"
                             label={<Trans>Street Address</Trans>}
-                            render={({ field }) => <Input {...field} placeholder="123 Main Street" />}
+                            render={({ field }) => <Input dir="auto" className="rtl:text-right" {...field} placeholder="123 Main Street" />}
                         />
 
                         <FormFieldWrapper
