@@ -1040,6 +1040,10 @@ msgstr ""
 msgid "Name"
 msgstr "이름"
 
+#: src/app/routes/_authenticated/_orders/components/order-pricing-status.tsx
+msgid "The prices of this order may still change."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
@@ -1805,6 +1809,10 @@ msgstr ""
 msgid "This option combination is already used by \"{0}\""
 msgstr ""
 
+#: src/app/routes/_authenticated/_orders/components/order-pricing-status.tsx
+msgid "The prices are an estimate"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Delete draft order"
 msgstr "임시 저장 주문 삭제"
@@ -2252,6 +2260,10 @@ msgstr "세금 카테고리"
 msgid "Private collections are not visible in the shop"
 msgstr "비공개 컬렉션은 상점에 표시되지 않습니다"
 
+#: src/app/routes/_authenticated/_orders/components/order-pricing-status.tsx
+msgid "Pricing problems"
+msgstr ""
+
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Create customer"
 msgstr ""
@@ -2655,6 +2667,11 @@ msgstr "카테고리"
 #: src/i18n/common-strings.ts
 msgid "fieldName.channels"
 msgstr "채널"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
+msgid "fieldName.charges"
+msgstr "요금"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -3693,6 +3710,10 @@ msgstr "{0}에서 {1}까지"
 msgid "Failed to create customer"
 msgstr "고객 생성 실패"
 
+#: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
+msgid "Surcharges total"
+msgstr ""
+
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Focal point updated"
 msgstr "초점이 업데이트되었습니다"
@@ -4167,6 +4188,10 @@ msgstr ""
 msgid "Assign"
 msgstr "할당"
 
+#: src/app/routes/_authenticated/_orders/components/order-table.tsx
+msgid "Charges"
+msgstr ""
+
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "This server cannot check the store setup."
 msgstr ""
@@ -4571,6 +4596,10 @@ msgstr "에셋을 찾아 선택"
 msgid "Select a tax category"
 msgstr "세금 카테고리 선택"
 
+#: src/app/routes/_authenticated/_orders/components/draft-order-status.tsx
+msgid "The order can't be completed while its prices are an estimate"
+msgstr ""
+
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Not Running"
 msgstr "실행 중 아님"
@@ -4617,6 +4646,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #~ msgid "Successfully created product options"
 #~ msgstr "상품 옵션이 생성되었습니다"
+
+#: src/app/routes/_authenticated/_orders/components/order-charges.tsx
+msgid "Charge: {description} (<0/>)"
+msgstr ""
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Loading locations…"
@@ -5800,6 +5833,14 @@ msgstr "태그 관리"
 msgid "Inherit from variant (Do not track)"
 msgstr ""
 
+#: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
+msgid "Total changed from <0/> to <1/>"
+msgstr ""
+
+#: src/app/routes/_authenticated/_orders/components/order-pricing-status.tsx
+msgid "{target}: {message}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Coupon code removed from order"
 msgstr "주문에서 쿠폰 코드가 제거되었습니다"
@@ -5984,6 +6025,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Refunds ({0})"
 msgstr "환불({0})"
+
+#: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
+msgid "No shipping method"
+msgstr ""
 
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Last Executed"
