@@ -157,10 +157,14 @@ describe('V4UpgradePlugin', () => {
 
     it('has the state table', async () => {
         const table = await tableColumns('v4_upgrade_state');
-        expect(table.columns.map(c => [c.name, c.isNullable, c.isPrimary])).toEqual([
+        // TypeORM reads MySQL's columns in no fixed order.
+        const columns = table.columns
+            .map(c => [c.name, c.isNullable, c.isPrimary])
+            .sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+        expect(columns).toEqual([
             ['key', false, true],
-            ['value', true, false],
             ['updatedAt', false, false],
+            ['value', true, false],
         ]);
     });
 
