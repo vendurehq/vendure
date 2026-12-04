@@ -4,6 +4,7 @@ import { And, LessThanOrEqual, MoreThan } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { InternalServerError } from '../../../common/error/errors';
+import { SettingsStoreScopes } from '../../../config/settings-store/settings-store-types';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { PriceList } from '../../../entity/price-list/price-list.entity';
 import { EventBus } from '../../../event-bus/event-bus';
@@ -12,19 +13,20 @@ import { SettingsStoreService } from '../settings-store/settings-store.service';
 
 import { getValidityChanges } from './price-list-validity';
 
-const NAMESPACE = 'vendure';
-const FIELD = 'priceListValidityProcessedAt';
+const NAMESPACE = 'vendure.price-list';
+const FIELD = 'validityProcessedAt';
+const PROCESSED_AT_KEY = `${NAMESPACE}.${FIELD}`;
 
 /**
  * @description
  * Publishes a {@link PriceListValidityEvent} for the PriceLists whose validity started or ended
  * since the last call. The time of the last call is kept in the settings store, so that changes
  * which happen while no worker is running are reported by the next call.
+ *
+ * @internal
  */
 @Injectable()
 export class PriceListValidityService implements OnModuleInit {
-    static readonly processedAtKey = `${NAMESPACE}.${FIELD}`;
-
     constructor(
         private readonly connection: TransactionalConnection,
         private readonly eventBus: EventBus,
@@ -34,15 +36,19 @@ export class PriceListValidityService implements OnModuleInit {
     onModuleInit() {
         this.settingsStoreService.register({
             namespace: NAMESPACE,
-            fields: [{ name: FIELD, readonly: true, requiresPermission: Permission.SuperAdmin }],
+            fields: [
+                {
+                    name: FIELD,
+                    scope: SettingsStoreScopes.global,
+                    readonly: true,
+                    requiresPermission: Permission.SuperAdmin,
+                },
+            ],
         });
     }
 
     async publishChanges(ctx: RequestContext, now = new Date()) {
-        const processedAt = await this.settingsStoreService.get<string>(
-            ctx,
-            PriceListValidityService.processedAtKey,
-        );
+        const processedAt = await this.settingsStoreService.get<string>(ctx, PROCESSED_AT_KEY);
         // With no previous run, every boundary in the past is reported, so none is lost between
         // the creation of a list and the first run.
         const since = new Date(processedAt ?? 0);
@@ -51,8 +57,7 @@ export class PriceListValidityService implements OnModuleInit {
             return { started: 0, ended: 0 };
         }
         const inWindow = And(MoreThan(since), LessThanOrEqual(now));
-        // The raw connection, because the lists of every owner are needed
-        const lists = await this.connection.rawConnection.getRepository(PriceList).find({
+        const lists = await this.connection.getRepository(ctx, PriceList).find({
             where: [
                 { enabled: true, validFrom: inWindow },
                 { enabled: true, validUntil: inWindow },
@@ -65,10 +70,11 @@ export class PriceListValidityService implements OnModuleInit {
             await this.eventBus.publish(new PriceListValidityEvent(ctx, started, ended));
         }
         // Saved after publishing, so that a failed run is repeated
-        const { result, error } = await this.settingsStoreService.set<any>(
+        const { result, error } = await this.settingsStoreService.set(
             ctx,
-            PriceListValidityService.processedAtKey,
-            now.toISOString(),
+            PROCESSED_AT_KEY,
+            // The method's type allows only objects, though any JSON value can be stored
+            now.toISOString() as any,
         );
         if (!result) {
             throw new InternalServerError(error ?? 'Could not save the time of the validity check');
