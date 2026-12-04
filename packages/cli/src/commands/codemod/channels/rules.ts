@@ -368,8 +368,8 @@ function decideChannelId(read: ReadContext, name: Node): ChannelReadDecision {
     if (entity && PRICE_ENTITIES.has(entity.name)) {
         return flag(
             'market',
-            `${entity.name}: prices are owned by a Store or Seller and apply in Markets`,
-            'ctx.marketId and the price owner',
+            `${entity.name} was removed: prices are PriceListEntry rows of PriceLists, owned by a Store or Seller`,
+            'the base PriceList of ctx.storeId in ctx.currencyCode',
         );
     }
     if (entity && entity.isCore && STORE_ENTITIES.has(entity.name) && !entity.isDirectFilter) {

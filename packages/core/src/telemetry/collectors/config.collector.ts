@@ -24,9 +24,7 @@ const CUSTOMIZABLE_STRATEGY_PATHS: Record<string, string[]> = {
     ],
     assetOptions: ['assetNamingStrategy', 'assetStorageStrategy', 'assetPreviewStrategy'],
     catalogOptions: [
-        'productVariantPriceSelectionStrategy',
         'productVariantPriceCalculationStrategy',
-        'productVariantPriceUpdateStrategy',
         'productVariantBuyerPriceStrategy',
         'stockDisplayStrategy',
         'stockLocationStrategy',

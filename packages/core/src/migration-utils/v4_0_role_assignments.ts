@@ -960,7 +960,8 @@ function formatGrantsByUser(grants: DescribedGrant[]): string[] {
  * generates uuids in the application layer), the INSERT ... SELECT must supply the id
  * itself.
  */
-async function getExplicitIdClauses(
+/** @internal */
+export async function getExplicitIdClauses(
     queryRunner: QueryRunner,
     tableName: string,
 ): Promise<{ columns: string; select: string }> {

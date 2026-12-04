@@ -51,10 +51,9 @@ Vendure supports multiple currencies out-of-the-box. The available currencies mu
 (see the [Channels, Currencies & Prices section](/core-concepts/channels/#channels-currencies--prices)), and then
 a price may be set on a `ProductVariant` in each of the available currencies.
 
-When using multiple currencies, the [ProductVariantPriceSelectionStrategy](/reference/typescript-api/configuration/product-variant-price-selection-strategy/)
-is used to determine which of the available prices to return when fetching the details of a `ProductVariant`. The default strategy
-is to return the price in the currency of the current session request context, which is determined firstly by any `?currencyCode=XXX` query parameter
-on the request, and secondly by the `defaultCurrencyCode` of the Channel.
+When using multiple currencies, a `ProductVariant` is priced from the [PriceLists](/reference/typescript-api/entities/price-list) in the currency
+of the current request context, which is determined firstly by any `?currencyCode=XXX` query parameter on the request, and secondly by the
+`defaultCurrencyCode` of the Channel.
 
 Currencies are configured at the Channel level. Each channel defines which currencies are available and which is the default. This means different channels can operate in different currencies, making it straightforward to support multi-region stores. For more details, see the [Channels guide](/core-concepts/channels/).
 
