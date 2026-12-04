@@ -4,7 +4,7 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { GraphQLResolveInfo } from 'graphql';
 
 import { holdsSomePermissionFor } from '../../../common/permission-coverage';
-import { assertFound } from '../../../common/utils';
+import { assertFound, idsAreEqual } from '../../../common/utils';
 import { Market } from '../../../entity/market/market.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { CustomerService, TranslatorService } from '../../../service/index';

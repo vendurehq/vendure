@@ -1,14 +1,24 @@
-import { getPermissionsInStore } from '@/vdb/utils/permissions-in-store.js';
-import { useCallback } from 'react';
+import {
+    hasAllowedPermissionInStore,
+    PermissionScopeKind,
+    PermissionScopesByName,
+} from '@/vdb/utils/permissions-in-store.js';
+import { useCallback, useMemo } from 'react';
 
 import { useAuth } from './use-auth.js';
 import { useChannel } from './use-channel.js';
+import { useServerConfig } from './use-server-config.js';
 
 /**
  * @description
  * Returns a `hasPermissions` function that can be used to determine whether the active user
- * has the given permissions on the active channel: through a global role assignment, or one in
- * the Store of the active channel.
+ * has one of the given permissions on the active channel: through a global role assignment, or one
+ * in the Store of the active channel.
+ *
+ * The list is read as the server reads the permissions of an operation. An aggregate permission
+ * such as `UpdateSettings`, listed together with specific permissions, counts in the Store only if
+ * all of those apply to a Store. So `['UpdateSettings', 'UpdateGlobalSettings']` needs a global
+ * role assignment, because `UpdateGlobalSettings` only applies globally.
  *
  * @example
  * ```tsx
@@ -25,6 +35,12 @@ import { useChannel } from './use-channel.js';
 export function usePermissions() {
     const { scopes } = useAuth();
     const { activeChannel } = useChannel();
+    const serverPermissions = useServerConfig()?.permissions;
+    const scopesByName: PermissionScopesByName = useMemo(
+        () =>
+            new Map((serverPermissions ?? []).map(p => [p.name, p.scopes as readonly PermissionScopeKind[]])),
+        [serverPermissions],
+    );
 
     const hasPermissions = useCallback(
         (permissions: string[]) => {
@@ -32,10 +48,9 @@ export function usePermissions() {
                 return true;
             }
             // Use the selected channel instead of settings.activeChannelId
-            const held = getPermissionsInStore(scopes, activeChannel?.id);
-            return permissions.some(permission => held.has(permission));
+            return hasAllowedPermissionInStore(scopes, activeChannel?.id, permissions, scopesByName);
         },
-        [scopes, activeChannel?.id],
+        [scopes, activeChannel?.id, scopesByName],
     );
 
     return { hasPermissions };

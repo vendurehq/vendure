@@ -43,7 +43,8 @@ which gets determined by the User who does the request.
 """
 input CreateApiKeyInput {
     """
-    Which roles to attach to this ApiKey, granted on the active Channel.
+    Which roles to attach to this ApiKey, granted on the active Channel, and globally on the
+    default Channel.
     You may only grant roles which you, yourself have.
     Cannot be combined with roleAssignments.
     """
@@ -73,8 +74,9 @@ input UpdateApiKeyInput {
     "ID of the ApiKey"
     id: ID!
     """
-    Which roles to attach to this ApiKey, replacing its Roles on the active Channel: Roles held
-    there but absent from the list are removed, Roles in the list not yet held are assigned.
+    Which roles to attach to this ApiKey, replacing its Roles on the active Channel, and its global
+    Roles on the default Channel: Roles held there but absent from the list are removed, Roles in
+    the list not yet held are assigned.
     You may only make changes for roles which you, yourself have, including the removals.
     """
     roleIds: [ID!]

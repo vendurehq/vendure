@@ -200,9 +200,10 @@ key which is still being created.
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, roleIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[]) => Promise<<a href='/reference/typescript-api/auth/role-assignment-pair#roleassignmentpair'>RoleAssignmentPair</a>[]>`}  since="4.0.0"  />
 
 The pairs a deprecated input which names no scope makes for the given Roles: each Role in
-the request's Store, as in v3, also in the default Channel, and the SuperAdmin Role
-globally. The `roleIds` inputs, `assignRoleToAdministrator` and the global Roles which an
-external authentication strategy returns all resolve their pairs here.
+the request's Store, as in v3, except in a request to the default Channel, which assigns
+them globally, and the SuperAdmin Role always globally (see `getDeprecatedInputPair()`).
+The `roleIds` inputs, `assignRoleToAdministrator` and the global Roles which an external
+authentication strategy returns all resolve their pairs here.
 ### getRequestedRoleAssignments
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: { roleIds?: <a href='/reference/typescript-api/common/id#id'>ID</a>[] | null; roleAssignments?: RoleAssignmentInput[] | null }) => Promise<<a href='/reference/typescript-api/auth/role-assignment-pair#roleassignmentpair'>RoleAssignmentPair</a>[]>`}  since="4.0.0"  />
@@ -215,11 +216,12 @@ given, or if a scope does not match its kind. Remove the `roleIds` alternative i
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, userId: <a href='/reference/typescript-api/common/id#id'>ID</a>, roleIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[]) => Promise<void>`}  since="4.0.0"  />
 
 Implements the deprecated `roleIds` inputs of the administrator and API-key update
-mutations, which replace the User's Roles in the request's Store, as in v3, also in the default
-Channel. The SuperAdmin Role is held globally (see `getDeprecatedInputPairs`): a request
-to the default Channel, where the v3 SuperAdmin Role was, replaces its global assignment too,
-and a request to any other Channel can add it but not remove it. Assignments at any other scope
-are left alone. The replacement is applied as deltas: pairs not yet held are granted through
+mutations, which replace the User's Roles at the scope `getDeprecatedInputPairs` assigns
+them at: the global assignments in a request to the default Channel, and those in the
+request's Store in a request to any other Channel, as in v3. The SuperAdmin Role is held
+globally: a request to the default Channel, where the v3 SuperAdmin Role was, replaces it
+with the other global assignments, and a request to any other Channel can add it but not
+remove it. Assignments at any other scope are left alone. The replacement is applied as deltas: pairs not yet held are granted through
 `assign`, and pairs held but absent from `roleIds` are revoked through `remove`, so
 every changed pair is authorized by `RoleService.canGrant`. A `roleIds` list which omits
 a pair the active user may not revoke fails rather than being applied in part.
