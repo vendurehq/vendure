@@ -236,7 +236,10 @@ export class OrderModifier {
                 productVariant,
                 taxCategory: productVariant.taxCategory,
                 featuredAsset: featuredAssetId ? { id: featuredAssetId } : undefined,
-                listPrice: productVariant.listPrice,
+                // A placeholder until the line is priced, which is never saved: OrderService checks
+                // that the variant can be bought before it creates a line, and the pricing step
+                // throws UnpurchasableVariantError for a variant with no price
+                listPrice: productVariant.listPrice ?? 0,
                 listPriceIncludesTax: productVariant.listPriceIncludesTax,
                 adjustments: [],
                 taxLines: [],

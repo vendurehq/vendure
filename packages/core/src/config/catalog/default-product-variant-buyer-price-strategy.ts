@@ -7,14 +7,20 @@ import { ProductVariantBuyerPriceStrategy } from './product-variant-buyer-price-
 /**
  * @description
  * The default {@link ProductVariantBuyerPriceStrategy}. It returns the Channel price of the
- * ProductVariant for every buyer and quantity.
+ * ProductVariant for every buyer and quantity, and no price when the variant has no Channel price.
  *
  * @docsCategory products & stock
  * @docsPage ProductVariantBuyerPriceStrategy
  * @since 4.0.0
  */
 export class DefaultProductVariantBuyerPriceStrategy implements ProductVariantBuyerPriceStrategy {
-    calculateUnitPrice(ctx: RequestContext, productVariant: ProductVariant): PriceCalculationResult {
+    calculateUnitPrice(
+        ctx: RequestContext,
+        productVariant: ProductVariant,
+    ): PriceCalculationResult | undefined {
+        if (productVariant.listPrice == null) {
+            return undefined;
+        }
         return {
             price: productVariant.listPrice,
             priceIncludesTax: productVariant.listPriceIncludesTax,

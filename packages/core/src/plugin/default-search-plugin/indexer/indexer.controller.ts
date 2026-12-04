@@ -29,7 +29,6 @@ import { Product } from '../../../entity/product/product.entity';
 import { Job } from '../../../job-queue/job';
 import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
 import { isEnabledInChannel } from '../../../service/helpers/channel-enabled-checker/channel-enabled-checker';
-import { isPricedInChannel } from '../../../service/helpers/channel-enabled-checker/variant-price-rule';
 import { EntityHydrator } from '../../../service/helpers/entity-hydrator/entity-hydrator.service';
 import { ProductPriceApplicator } from '../../../service/helpers/product-price-applicator/product-price-applicator';
 import { RequestContextService } from '../../../service/helpers/request-context/request-context.service';
@@ -630,8 +629,9 @@ export class IndexerController {
                             languageCode,
                             currencyCode,
                             productVariantId: variant.id,
-                            price: variant.price,
-                            priceWithTax: variant.priceWithTax,
+                            // A row with no price in its currency is disabled (see enabled), so 0 is never shown
+                            price: variant.price ?? 0,
+                            priceWithTax: variant.priceWithTax ?? 0,
                             sku: variant.sku,
                             enabled:
                                 product.enabled &&
@@ -640,7 +640,8 @@ export class IndexerController {
                                     variant.enabled,
                                     !!listedVariants.get(String(channel.id))?.has(String(variant.id)),
                                 ) &&
-                                isPricedInChannel(variant.productVariantPrices, channel.id),
+                                // A price in another currency of the Channel does not price this row
+                                variant.listPrice != null,
                             slug: productTranslation?.slug ?? '',
                             productId: product.id,
                             productName: this.constrainIndexedText(productTranslation?.name ?? ''),

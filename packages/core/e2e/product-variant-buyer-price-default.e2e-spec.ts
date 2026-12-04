@@ -261,9 +261,16 @@ describe('The buyerPrice and buyerPrices queries with the default ProductVariant
         });
 
         it('cannot be added to the Order', async () => {
-            await expect(
-                shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 }),
-            ).rejects.toThrow('No ProductVariant with the id');
+            const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: 'T_1',
+                quantity: 1,
+            });
+            expect(addItemToOrder).toEqual(
+                expect.objectContaining({
+                    errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
+                    reason: 'UNAVAILABLE',
+                }),
+            );
         });
     });
 });

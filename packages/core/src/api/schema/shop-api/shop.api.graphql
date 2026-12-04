@@ -370,3 +370,15 @@ input AddItemInput {
     productVariantId: ID!
     quantity: Int!
 }
+
+"""
+Why a ProductVariant cannot be bought. Since 4.0.0
+"""
+enum NotPurchasableReason {
+    "The ProductVariant cannot be bought in this shop, for example because it has no price"
+    UNAVAILABLE
+    "There is no price for this buyer: the price is on request"
+    PRICE_ON_REQUEST
+    "The ProductVariant is out of stock"
+    OUT_OF_STOCK
+}

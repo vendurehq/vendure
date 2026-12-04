@@ -226,9 +226,16 @@ describe('Listing', () => {
             expect(await variantListIds(false)).toEqual(['T_5']);
             expect(await variantListIds(true)).toEqual([]);
             expect(await shopVariantIds('T_2')).toEqual([]);
-            await expect(
-                shopClient.query(addItemToOrderDocument, { productVariantId: 'T_5', quantity: 1 }),
-            ).rejects.toThrow('No ProductVariant with the id');
+            const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: 'T_5',
+                quantity: 1,
+            });
+            expect(addItemToOrder).toEqual(
+                expect.objectContaining({
+                    errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
+                    reason: 'UNAVAILABLE',
+                }),
+            );
         });
 
         it('unpausing puts it back on sale', async () => {
@@ -294,9 +301,16 @@ describe('Listing', () => {
         it('does not sell it before it has a price in the Store', async () => {
             asChannel('listing-all');
             expect(await shopVariantIds('T_1')).toEqual([]);
-            await expect(
-                shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 }),
-            ).rejects.toThrow('No ProductVariant with the id');
+            const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: 'T_1',
+                quantity: 1,
+            });
+            expect(addItemToOrder).toEqual(
+                expect.objectContaining({
+                    errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
+                    reason: 'UNAVAILABLE',
+                }),
+            );
         });
 
         it('sells it once it has a price there, still without a Listing', async () => {
