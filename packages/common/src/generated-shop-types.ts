@@ -2665,6 +2665,8 @@ export type PaymentMethodTranslation = {
  * @docsCategory common
  */
 export enum Permission {
+  /** Grants permission to approve the Listings of Sellers in a Store */
+  ApproveListing = 'ApproveListing',
   /** Authenticated means simply that the user is logged in */
   Authenticated = 'Authenticated',
   /** Grants permission to create Administrator */
@@ -2705,6 +2707,8 @@ export enum Permission {
   CreateShippingMethod = 'CreateShippingMethod',
   /** Grants permission to create StockLocation */
   CreateStockLocation = 'CreateStockLocation',
+  /** Grants permission to create Store */
+  CreateStore = 'CreateStore',
   /** Grants permission to create System */
   CreateSystem = 'CreateSystem',
   /** Grants permission to create Tag */
@@ -2753,6 +2757,8 @@ export enum Permission {
   DeleteShippingMethod = 'DeleteShippingMethod',
   /** Grants permission to delete StockLocation */
   DeleteStockLocation = 'DeleteStockLocation',
+  /** Grants permission to delete Store */
+  DeleteStore = 'DeleteStore',
   /** Grants permission to delete System */
   DeleteSystem = 'DeleteSystem',
   /** Grants permission to delete Tag */
@@ -2807,6 +2813,8 @@ export enum Permission {
   ReadShippingMethod = 'ReadShippingMethod',
   /** Grants permission to read StockLocation */
   ReadStockLocation = 'ReadStockLocation',
+  /** Grants permission to read Store */
+  ReadStore = 'ReadStore',
   /** Grants permission to read System */
   ReadSystem = 'ReadSystem',
   /** Grants permission to read Tag */
@@ -2841,6 +2849,8 @@ export enum Permission {
   UpdateFacet = 'UpdateFacet',
   /** Grants permission to update GlobalSettings */
   UpdateGlobalSettings = 'UpdateGlobalSettings',
+  /** Grants permission to update Listings */
+  UpdateListing = 'UpdateListing',
   /** Grants permission to update Order */
   UpdateOrder = 'UpdateOrder',
   /** Grants permission to update PaymentMethod */
@@ -2859,6 +2869,8 @@ export enum Permission {
   UpdateShippingMethod = 'UpdateShippingMethod',
   /** Grants permission to update StockLocation */
   UpdateStockLocation = 'UpdateStockLocation',
+  /** Grants permission to update Store */
+  UpdateStore = 'UpdateStore',
   /** Grants permission to update System */
   UpdateSystem = 'UpdateSystem',
   /** Grants permission to update Tag */

@@ -3,6 +3,7 @@ import {
     EntityCustomFields,
     CustomFieldConfig as GraphQLCustomFieldConfig,
     CustomFields as GraphQLCustomFields,
+    PermissionScope as GraphQLPermissionScope,
     RelationCustomFieldConfig as GraphQLRelationCustomFieldConfig,
     StructCustomFieldConfig as GraphQLStructCustomFieldConfig,
     MutationUpdateGlobalSettingsArgs,
@@ -25,6 +26,7 @@ import {
 import { getAllPermissionsMetadata } from '../../../common/constants';
 import { ErrorResultUnion } from '../../../common/error/error-result';
 import { ChannelDefaultLanguageError } from '../../../common/error/generated-graphql-admin-errors';
+import { PermissionScope } from '../../../common/permission-definition';
 import { GlobalIdentityScopeStrategy } from '../../../config/auth/identity-scope-strategy';
 import { ConfigService } from '../../../config/config.service';
 import {
@@ -42,6 +44,12 @@ import { RequestContext } from '../../common/request-context';
 import { Allow } from '../../decorators/allow.decorator';
 import { Ctx } from '../../decorators/request-context.decorator';
 import { Transaction } from '../../decorators/transaction.decorator';
+
+const graphQLScopes = {
+    global: GraphQLPermissionScope.GLOBAL,
+    store: GraphQLPermissionScope.STORE,
+    seller: GraphQLPermissionScope.SELLER,
+} satisfies Record<PermissionScope, GraphQLPermissionScope>;
 
 @Resolver('GlobalSettings')
 export class GlobalSettingsResolver {
@@ -63,9 +71,9 @@ export class GlobalSettingsResolver {
      */
     @ResolveField()
     serverConfig(@Info() info: GraphQLResolveInfo): ServerConfig {
-        const permissions = getAllPermissionsMetadata(
-            this.configService.authOptions.customPermissions,
-        ).filter(p => !p.internal);
+        const permissions = getAllPermissionsMetadata(this.configService.authOptions.customPermissions)
+            .filter(p => !p.internal)
+            .map(p => ({ ...p, scopes: p.scopes.map(scope => graphQLScopes[scope]) }));
         return {
             customFieldConfig: this.generateCustomFieldConfig(info),
             entityCustomFields: this.generateEntityCustomFieldConfig(info),
