@@ -16,6 +16,10 @@
     padding-inline-end: 3rem;
 }
 
+[dir="rtl"] [data-slot="table-head"].text-left {
+    text-align: start;
+}
+
 @custom-variant dark (&:is(.dark *));
 
 /* @source rules from extensions will be added here by the dashboardTailwindSourcePlugin */
