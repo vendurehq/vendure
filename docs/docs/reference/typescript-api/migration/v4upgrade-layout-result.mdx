@@ -1,0 +1,39 @@
+---
+title: "V4UpgradeLayoutResult"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_upgrade_layout.ts" sourceLine="257" packageName="@vendure/core" since="4.0.0" />
+
+What [applyV4UpgradeLayout](/reference/typescript-api/migration/apply-v4upgrade-layout#applyv4upgradelayout) did.
+
+```ts title="Signature"
+interface V4UpgradeLayoutResult {
+    columns: number;
+    ordersToConvertAgain: number;
+    surcharges: number;
+}
+```
+
+<div className="members-wrapper">
+
+### columns
+
+<MemberInfo kind="property" type={`number`}   />
+
+The staging columns that got their v4 names, or were merged into the v3 column. A run that
+resumes counts only the columns that were left.
+### ordersToConvertAgain
+
+<MemberInfo kind="property" type={`number`}   />
+
+The filled orders that the backfill converts again from their v3 values: those that changed
+at or after the plugin's high-water mark (every filled order when there is no mark), those
+with a cancellation from before v3.9, and those with a row the plugin didn't fill.
+### surcharges
+
+<MemberInfo kind="property" type={`number`}   />
+
+The staged surcharges copied into `surcharge`.
+
+
+</div>
