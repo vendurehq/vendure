@@ -52,6 +52,7 @@ const commonI18nString = {
         /* i18n*/ 'fieldName.availableLanguageCodes',
         /* i18n*/ 'fieldName.breadcrumbs',
         /* i18n*/ 'fieldName.category',
+        /* i18n*/ 'fieldName.charges',
         /* i18n*/ 'fieldName.channels',
         /* i18n*/ 'fieldName.children',
         /* i18n*/ 'fieldName.code',

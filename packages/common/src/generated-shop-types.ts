@@ -19,14 +19,14 @@ export type Scalars = {
   Upload: { input: any; output: any; }
 };
 
-export type ActiveOrderResult = NoActiveOrderError | Order;
+export type ActiveOrderResult = NoActiveOrderError | Order | OrderModificationError;
 
 export type AddItemInput = {
   productVariantId: Scalars['ID']['input'];
   quantity: Scalars['Int']['input'];
 };
 
-export type AddPaymentToOrderResult = CouponRemovedDuringCheckoutError | IneligiblePaymentMethodError | NoActiveOrderError | Order | OrderPaymentStateError | OrderStateTransitionError | PaymentDeclinedError | PaymentFailedError;
+export type AddPaymentToOrderResult = IneligiblePaymentMethodError | NoActiveOrderError | Order | OrderPaymentStateError | OrderStateTransitionError | PaymentDeclinedError | PaymentFailedError;
 
 export type Address = Node & {
   __typename?: 'Address';
@@ -69,7 +69,7 @@ export type AlreadyLoggedInError = ErrorResult & {
   message: Scalars['String']['output'];
 };
 
-export type ApplyCouponCodeResult = CouponCodeExpiredError | CouponCodeInvalidError | CouponCodeLimitError | Order;
+export type ApplyCouponCodeResult = CouponCodeExpiredError | CouponCodeInvalidError | CouponCodeLimitError | Order | OrderModificationError;
 
 export type Asset = Node & {
   __typename?: 'Asset';
@@ -426,26 +426,6 @@ export type CouponCodeLimitError = ErrorResult & {
   errorCode: ErrorCode;
   limit: Scalars['Int']['output'];
   message: Scalars['String']['output'];
-};
-
-/**
- * Returned by `addPaymentToOrder` when one or more coupon codes were removed
- * from the Order during payment-time revalidation and the removal would have
- * increased the amount the customer is charged. Refusing the payment in this
- * case prevents silently charging the customer more than they agreed to. The
- * most common trigger is a usage-limited coupon's slot being claimed by a
- * concurrent checkout, but the same protection applies when a coupon is
- * stripped because the order no longer meets the promotion's eligibility
- * conditions or because the promotion was disabled mid-checkout.
- */
-export type CouponRemovedDuringCheckoutError = ErrorResult & {
-  __typename?: 'CouponRemovedDuringCheckoutError';
-  currencyCode: CurrencyCode;
-  errorCode: ErrorCode;
-  message: Scalars['String']['output'];
-  newTotalWithTax: Scalars['Money']['output'];
-  previousTotalWithTax: Scalars['Money']['output'];
-  removedCouponCodes: Array<Scalars['String']['output']>;
 };
 
 /**
@@ -1016,7 +996,6 @@ export enum ErrorCode {
   COUPON_CODE_EXPIRED_ERROR = 'COUPON_CODE_EXPIRED_ERROR',
   COUPON_CODE_INVALID_ERROR = 'COUPON_CODE_INVALID_ERROR',
   COUPON_CODE_LIMIT_ERROR = 'COUPON_CODE_LIMIT_ERROR',
-  COUPON_REMOVED_DURING_CHECKOUT_ERROR = 'COUPON_REMOVED_DURING_CHECKOUT_ERROR',
   EMAIL_ADDRESS_CONFLICT_ERROR = 'EMAIL_ADDRESS_CONFLICT_ERROR',
   GUEST_CHECKOUT_ERROR = 'GUEST_CHECKOUT_ERROR',
   IDENTIFIER_CHANGE_TOKEN_EXPIRED_ERROR = 'IDENTIFIER_CHANGE_TOKEN_EXPIRED_ERROR',
@@ -1032,6 +1011,7 @@ export enum ErrorCode {
   NO_ACTIVE_ORDER_ERROR = 'NO_ACTIVE_ORDER_ERROR',
   ORDER_INTERCEPTOR_ERROR = 'ORDER_INTERCEPTOR_ERROR',
   ORDER_LIMIT_ERROR = 'ORDER_LIMIT_ERROR',
+  ORDER_LINE_CHANGE_NOT_ALLOWED_ERROR = 'ORDER_LINE_CHANGE_NOT_ALLOWED_ERROR',
   ORDER_MODIFICATION_ERROR = 'ORDER_MODIFICATION_ERROR',
   ORDER_PAYMENT_STATE_ERROR = 'ORDER_PAYMENT_STATE_ERROR',
   ORDER_STATE_TRANSITION_ERROR = 'ORDER_STATE_TRANSITION_ERROR',
@@ -1887,10 +1867,10 @@ export type Mutation = {
    * earlier. A Customer with no User, such as one left by a guest checkout, is not an account and its details are still filled in.
    */
   registerCustomerAccount: RegisterCustomerAccountResult;
-  /** Remove all OrderLine from the Order */
+  /** Remove all OrderLines from the Order, except the ones the customer may not remove (see `OrderLine.customerCanRemove`) */
   removeAllOrderLines: RemoveOrderItemsResult;
   /** Removes the given coupon code from the active Order */
-  removeCouponCode?: Maybe<Order>;
+  removeCouponCode: RemoveCouponCodeResult;
   /** Remove an OrderLine from the Order */
   removeOrderLine: RemoveOrderItemsResult;
   /** Requests a password reset email to be sent */
@@ -2332,6 +2312,13 @@ export type OrderLine = Node & {
   charges: Array<Charge>;
   createdAt: Scalars['DateTime']['output'];
   customFields?: Maybe<Scalars['JSON']['output']>;
+  /**
+   * Whether the customer may change the quantity of the line. Always true for a line that the
+   * customer added.
+   */
+  customerCanChangeQuantity: Scalars['Boolean']['output'];
+  /** Whether the customer may remove the line. Always true for a line that the customer added. */
+  customerCanRemove: Scalars['Boolean']['output'];
   /** The price of the line including discounts, excluding tax */
   discountedLinePrice: Scalars['Money']['output'];
   /** The price of the line including discounts and tax */
@@ -2360,6 +2347,11 @@ export type OrderLine = Node & {
   order: Order;
   /** The quantity at the time the Order was placed */
   orderPlacedQuantity: Scalars['Int']['output'];
+  /**
+   * Identifies a line that the OrderPricingStrategy owns, such as a free gift. Null for a line that
+   * the customer added.
+   */
+  pricingKey?: Maybe<Scalars['String']['output']>;
   productVariant: ProductVariant;
   /**
    * The actual line price, taking into account both item discounts _and_ prorated (proportionally-distributed)
@@ -2390,6 +2382,18 @@ export type OrderLine = Node & {
   /** Non-zero if the unitPriceWithTax has changed since it was initially added to Order */
   unitPriceWithTaxChangeSinceAdded: Scalars['Money']['output'];
   updatedAt: Scalars['DateTime']['output'];
+};
+
+/**
+ * Returned when the customer tries to remove an OrderLine, or change its quantity, and the line
+ * doesn't allow it. See `OrderLine.customerCanRemove` and `OrderLine.customerCanChangeQuantity`.
+ * `removeAllOrderLines` doesn't return it: it keeps the lines that the customer may not remove.
+ */
+export type OrderLineChangeNotAllowedError = ErrorResult & {
+  __typename?: 'OrderLineChangeNotAllowedError';
+  errorCode: ErrorCode;
+  message: Scalars['String']['output'];
+  orderLineId: Scalars['ID']['output'];
 };
 
 export type OrderList = PaginatedList & {
@@ -3412,7 +3416,9 @@ export type RelationCustomFieldConfig = CustomField & {
   ui?: Maybe<Scalars['JSON']['output']>;
 };
 
-export type RemoveOrderItemsResult = Order | OrderInterceptorError | OrderModificationError;
+export type RemoveCouponCodeResult = Order | OrderModificationError;
+
+export type RemoveOrderItemsResult = Order | OrderInterceptorError | OrderLineChangeNotAllowedError | OrderModificationError;
 
 export type RequestPasswordResetResult = NativeAuthStrategyError | Success;
 
@@ -3522,7 +3528,7 @@ export type SellerTranslation = {
   updatedAt: Scalars['DateTime']['output'];
 };
 
-export type SetCustomerForOrderResult = AlreadyLoggedInError | EmailAddressConflictError | GuestCheckoutError | NoActiveOrderError | Order;
+export type SetCustomerForOrderResult = AlreadyLoggedInError | EmailAddressConflictError | GuestCheckoutError | NoActiveOrderError | Order | OrderModificationError;
 
 export type SetOrderShippingMethodResult = IneligibleShippingMethodError | NoActiveOrderError | Order | OrderModificationError;
 
@@ -3888,9 +3894,9 @@ export type UpdateOrderInput = {
 };
 
 /** Union type of all possible errors that can occur when adding or removing items from an Order. */
-export type UpdateOrderItemErrorResult = InsufficientStockError | NegativeQuantityError | OrderInterceptorError | OrderLimitError | OrderModificationError;
+export type UpdateOrderItemErrorResult = InsufficientStockError | NegativeQuantityError | OrderInterceptorError | OrderLimitError | OrderLineChangeNotAllowedError | OrderModificationError;
 
-export type UpdateOrderItemsResult = InsufficientStockError | NegativeQuantityError | Order | OrderInterceptorError | OrderLimitError | OrderModificationError;
+export type UpdateOrderItemsResult = InsufficientStockError | NegativeQuantityError | Order | OrderInterceptorError | OrderLimitError | OrderLineChangeNotAllowedError | OrderModificationError;
 
 export type User = Node & {
   __typename?: 'User';

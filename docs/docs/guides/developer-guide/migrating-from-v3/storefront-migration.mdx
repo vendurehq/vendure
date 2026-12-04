@@ -25,6 +25,10 @@ Two server defaults changed, and both can stop a storefront from reaching the Sh
 
 For details, see [Changed defaults](/developer-guide/migrating-from-v3/breaking-api-changes#cors-allows-no-cross-origin-requests).
 
+## The price is frozen in ArrangingPayment
+
+The customer pays exactly the price of the Order when it moves to `ArrangingPayment`. In that state, changing the coupon codes, the addresses or the customer returns an `OrderModificationError`. Collect them before the move, or move the Order back to `AddingItems` with `transitionOrderToState` first. `addPaymentToOrder` no longer returns `CouponRemovedDuringCheckoutError`. For details, see [Checkout prices the Order once](/developer-guide/migrating-from-v3/breaking-api-changes#checkout-prices-the-order-once).
+
 ## Removed deprecated fields
 
 These Shop API fields were deprecated during v3 and are removed in v4:

@@ -20,6 +20,7 @@ import {
     Permission,
     QueryOrderArgs,
     QueryOrderByCodeArgs,
+    RemoveCouponCodeResult,
     RemoveOrderItemsResult,
     SetCustomerForOrderResult,
     SetOrderShippingMethodResult,
@@ -33,9 +34,12 @@ import { unique } from '@vendure/common/lib/unique';
 
 import { ErrorResultUnion, isGraphQlErrorResult } from '../../../common/error/error-result';
 import { ForbiddenError, UserInputError } from '../../../common/error/errors';
-import { NoActiveOrderError } from '../../../common/error/generated-graphql-shop-errors';
+import {
+    NoActiveOrderError,
+    OrderModificationError,
+} from '../../../common/error/generated-graphql-shop-errors';
 import { Translated } from '../../../common/types/locale-types';
-import { idsAreEqual } from '../../../common/utils';
+import { idsAreEqual, normalizeEmailAddress } from '../../../common/utils';
 import { ACTIVE_ORDER_INPUT_FIELD_NAME, ConfigService, LogLevel } from '../../../config';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Country } from '../../../entity';
@@ -477,7 +481,7 @@ export class ShopOrderResolver {
     async removeCouponCode(
         @Ctx() ctx: RequestContext,
         @Args() args: MutationApplyCouponCodeArgs & ActiveOrderArgs,
-    ): Promise<Order> {
+    ): Promise<ErrorResultUnion<RemoveCouponCodeResult, Order>> {
         const order = await this.activeOrderService.getActiveOrder(
             ctx,
             args[ACTIVE_ORDER_INPUT_FIELD_NAME],
@@ -535,6 +539,19 @@ export class ShopOrderResolver {
                 args[ACTIVE_ORDER_INPUT_FIELD_NAME],
             );
             if (sessionOrder) {
+                if (sessionOrder.state === 'ArrangingPayment' && !ctx.activeUserId) {
+                    // The price is frozen in ArrangingPayment. Refused before the
+                    // GuestCheckoutStrategy runs, which would create or update a Customer.
+                    const order = await this.orderService.findOne(ctx, sessionOrder.id);
+                    if (
+                        order?.customer &&
+                        normalizeEmailAddress(order.customer.emailAddress) ===
+                            normalizeEmailAddress(args.input.emailAddress)
+                    ) {
+                        return order;
+                    }
+                    return new OrderModificationError();
+                }
                 const { guestCheckoutStrategy } = this.configService.orderOptions;
                 const result = await guestCheckoutStrategy.setCustomerForOrder(ctx, sessionOrder, args.input);
                 if (isGraphQlErrorResult(result)) {

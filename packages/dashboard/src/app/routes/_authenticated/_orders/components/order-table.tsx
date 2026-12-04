@@ -18,6 +18,7 @@ import { Fragment, useMemo } from 'react';
 import { orderDetailDocument, orderLineFragment } from '../orders.graphql.js';
 
 import { MoneyGrossNet } from './money-gross-net.js';
+import { OrderCharges } from './order-charges.js';
 import { OrderTableTotals } from './order-table-totals.js';
 
 type OrderFragment = NonNullable<ResultOf<typeof orderDetailDocument>['order']>;
@@ -107,11 +108,26 @@ function createCustomizeColumns(currencyCode: string) {
         linePriceWithTax: {
             header: () => <Trans>Total</Trans>,
             accessorKey: 'linePriceWithTax',
-            cell: ({ row }: { row: any }) => {
+            cell: ({ row, table }: { row: any; table: any }) => {
                 const value = row.original.linePriceWithTax;
                 const netValue = row.original.linePrice;
-                return <MoneyGrossNet priceWithTax={value} price={netValue} currencyCode={currencyCode} />;
+                // The charges column, when shown, lists the charges instead
+                const showCharges = !table.getColumn('charges')?.getIsVisible();
+                return (
+                    <>
+                        <MoneyGrossNet priceWithTax={value} price={netValue} currencyCode={currencyCode} />
+                        {showCharges && (
+                            <OrderCharges charges={row.original.charges} currencyCode={currencyCode} />
+                        )}
+                    </>
+                );
             },
+        },
+        charges: {
+            header: () => <Trans>Charges</Trans>,
+            cell: ({ row }: { row: any }) => (
+                <OrderCharges charges={row.original.charges} currencyCode={currencyCode} />
+            ),
         },
         discountedLinePriceWithTax: {
             cell: ({ row }: { row: any }) => (

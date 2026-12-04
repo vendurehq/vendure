@@ -49,6 +49,13 @@ export const discountFragment = graphql(`
     }
 `);
 
+export const chargeFragment = graphql(`
+    fragment Charge on Charge {
+        description
+        amountWithTax
+    }
+`);
+
 export const paymentFragment = graphql(`
     fragment Payment on Payment {
         id
@@ -160,9 +167,12 @@ export const orderLineFragment = graphql(
             linePriceWithTax
             discountedLinePrice
             discountedLinePriceWithTax
+            charges {
+                ...Charge
+            }
         }
     `,
-    [assetFragment],
+    [assetFragment, discountFragment, chargeFragment],
 );
 
 export const orderDetailFragment = graphql(
@@ -222,11 +232,20 @@ export const orderDetailFragment = graphql(
             }
             subTotal
             subTotalWithTax
+            surchargeTotal
+            surchargeTotalWithTax
             total
             totalWithTax
             currencyCode
             shipping
             shippingWithTax
+            pricingStatus
+            pricingProblems {
+                code
+                message
+                orderLineId
+                shippingLineId
+            }
             shippingLines {
                 id
                 discountedPriceWithTax
@@ -286,6 +305,7 @@ export const orderDetailFragment = graphql(
     `,
     [
         discountFragment,
+        chargeFragment,
         orderAddressFragment,
         fulfillmentFragment,
         orderLineFragment,
@@ -667,6 +687,14 @@ export const modifyOrderDocument = graphql(
             modifyOrder(input: $input) {
                 __typename
                 ...ErrorResult
+                ... on OrderPricingEstimateError {
+                    problems {
+                        code
+                        message
+                        orderLineId
+                        shippingLineId
+                    }
+                }
                 ... on Order {
                     lines {
                         productVariant {

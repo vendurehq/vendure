@@ -25,8 +25,15 @@ import { Promotion } from '../../entity/promotion/promotion.entity';
  * - `recalculation`: the read-time pass on an active Order, when the configured
  *   {@link OrderRecalculationStrategy} reports it as stale. The shipping method and rate stay as
  *   they were chosen.
- * - `checkout`: reserved for the move to the `ArrangingPayment` state. Vendure doesn't send it
- *   yet: that move is priced as `cart`.
+ * - `checkout`: the move to the `ArrangingPayment` state, priced once. The chosen shipping options
+ *   are priced again, without switching methods. The customer pays exactly this result: nothing
+ *   prices the Order while it is in `ArrangingPayment`. A strategy should report a chosen
+ *   ShippingMethod that is no longer eligible, or a chosen option that is no longer offered, as a
+ *   problem with the `shippingLineId` of its ShippingLine, such as `SHIPPING_METHOD_INELIGIBLE` or
+ *   `SHIPPING_OPTION_UNAVAILABLE`. The default {@link OrderProcess} refuses the move on such a
+ *   problem. {@link DefaultOrderPricingStrategy} reports both; for any other strategy the default
+ *   OrderProcess also checks the eligibility of the chosen methods itself. A refused move keeps
+ *   the `checkout` result, and any coupons removed on the move stay removed, until the next run.
  * - `modification`: a change to a placed Order by `OrderModifier`.
  * - `split`: a seller Order in a multi-vendor split, priced in the seller's Channel. It keeps the
  *   list prices of the aggregate Order and the prices of its shipping lines. Every later run on a
@@ -281,8 +288,9 @@ export const OrderPricingProblemCode = {
     /** The chosen shipping option of a shipping line is no longer offered. */
     SHIPPING_OPTION_UNAVAILABLE: 'SHIPPING_OPTION_UNAVAILABLE',
     /**
-     * A line that `afterPricing` added has fewer units than the strategy asked for, because of the
-     * saleable stock or the order limits. The prices stay final, and the message is shown in the
+     * A line that `afterPricing` added has fewer units than the strategy asked for, or, on a line
+     * with `customerCanChangeQuantity`, than the customer's quantity, because of the saleable stock
+     * or the order limits. The prices stay final, and the message is shown in the
      * Shop API.
      */
     LINE_QUANTITY_LIMITED: 'LINE_QUANTITY_LIMITED',
@@ -358,17 +366,42 @@ export interface OrderPricingLineToAdd {
     pricingKey: string;
     productVariantId: ID;
     /**
-     * When the order already has a line with this `pricingKey`, Vendure sets its quantity to this.
-     * A quantity of 0 removes the line. Vendure limits the quantity to the saleable stock of the
+     * When the order already has a line with this `pricingKey`, Vendure sets its quantity to this,
+     * unless the line has `customerCanChangeQuantity: true`: then this is only the quantity of a
+     * new line, and the line keeps its quantity after that. A quantity of 0 removes the line.
+     * Vendure limits the quantity to the saleable stock of the
      * ProductVariant and to the `orderLineItemsLimit` and `orderItemsLimit`. When it adds fewer
      * units than asked for, it logs a warning and stores a `LINE_QUANTITY_LIMITED` pricing problem.
      */
     quantity: number;
     /**
      * When the order already has a line with this `pricingKey`, Vendure updates its custom fields
-     * with these.
+     * with these. The customer may change the custom fields of the line in the Shop API, so return
+     * the fields that the strategy needs to keep on every run.
      */
     customFields?: { [key: string]: any };
+    /**
+     * Whether the customer may remove the line in the Shop API. A removal is recorded in
+     * `refusedPricingKeys`, so the line isn't added again. When `false`, a Shop API removal returns
+     * an `OrderLineChangeNotAllowedError`, and `removeAllOrderLines` keeps the line and returns the
+     * Order. The Admin API isn't limited by this.
+     *
+     * @default true
+     */
+    customerCanRemove?: boolean;
+    /**
+     * Whether the customer may change the quantity of the line in the Shop API. When `false`, a Shop
+     * API quantity change returns an `OrderLineChangeNotAllowedError`. The Admin API isn't limited
+     * by this.
+     *
+     * When `true`, the `quantity` is only used when Vendure adds the line. After that, the line
+     * keeps the quantity it has, limited by the stock and the order limits, and Vendure ignores the
+     * `quantity` returned for it. To set the quantity of the line again, return
+     * `customerCanChangeQuantity: false`, or remove the line.
+     *
+     * @default false
+     */
+    customerCanChangeQuantity?: boolean;
 }
 
 /**
@@ -488,7 +521,11 @@ export interface OrderPricingStrategy extends InjectableStrategy {
      * Return every line the order qualifies for, including the ones the customer removed. When the
      * customer removes one of these lines, Vendure records its key in `input.refusedPricingKeys`
      * and drops it from `addLines`, so a removed gift stays removed. The refusal lasts while the
-     * method keeps returning the key.
+     * method keeps returning the key. Each line says what the customer may do with it in the Shop
+     * API: by default the customer may remove it but not change its quantity. A line the customer
+     * may change keeps its quantity once it is added, so the returned `quantity` only sets the
+     * quantity of a new line. The customer's `addItemToOrder` never adds units to one of these
+     * lines.
      *
      * `order` has its `lines` with their `productVariant`, its `shippingLines` and its
      * `surcharges`, and its stored prices, including `pricingMeta`.
