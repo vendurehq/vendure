@@ -22,6 +22,7 @@ function storeList(overrides: Partial<PriceListRuleInput> = {}): PriceListRuleIn
         enabled: true,
         percentageAdjustment: null,
         targets: publicTarget,
+        targetTypes: ['public', 'customerGroup', 'customer', 'salesChannel'],
         ...overrides,
     };
 }
