@@ -1514,14 +1514,16 @@ export async function preBackfillOrderPricingSnapshot(
     await assertRescaleRan(queryRunner, t, options, v38);
     await assertMarkComparable(queryRunner, t);
     const leaseRunner = queryRunner.connection.createQueryRunner();
-    const lease = await PreBackfillLease.claim(
-        leaseRunner,
-        t.withQueryRunner(leaseRunner),
-        options.staleRunAfterMs ?? DEFAULT_STALE_RUN_AFTER_MS,
-    );
+    let lease: PreBackfillLease | undefined;
     let result: OrderPricingBackfillResult;
     let changed = 0;
     try {
+        lease = await PreBackfillLease.claim(
+            leaseRunner,
+            t.withQueryRunner(leaseRunner),
+            options.staleRunAfterMs ?? DEFAULT_STALE_RUN_AFTER_MS,
+        );
+        const claimed = lease;
         // The mark is taken before any order is read, and recorded once the run is complete: a
         // run that stops leaves the last mark, so the next run fills the same orders again.
         const sinceMark = await readHighWaterMark(queryRunner, t);
@@ -1542,12 +1544,12 @@ export async function preBackfillOrderPricingSnapshot(
         }
         result = await runWorkers(
             queryRunner,
-            { ...options, sinceMark, renewLease: () => lease.renew() },
+            { ...options, sinceMark, renewLease: () => claimed.renew() },
             v38,
         );
         await writeHighWaterMark(queryRunner, t, mark);
     } finally {
-        await lease.release();
+        await lease?.release();
         if (leaseRunner !== queryRunner) {
             await leaseRunner.release();
         }

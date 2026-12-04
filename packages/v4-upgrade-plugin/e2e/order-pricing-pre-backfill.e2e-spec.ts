@@ -4,9 +4,9 @@ import { mergeConfig, TransactionalConnection } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import fs from 'node:fs';
 import path from 'node:path';
-import { DataSource, In } from 'typeorm';
+import { DataSource, In, QueryRunner } from 'typeorm';
 import type { SqljsDriver } from 'typeorm/driver/sqljs/SqljsDriver';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
@@ -414,7 +414,19 @@ describe('preBackfillOrderPricingSnapshot()', () => {
             value: { run: 'stopped', renewedAt: renewedAt.toISOString() },
         });
         await state.save(lease(new Date()));
-        await expect(preBackfill()).rejects.toThrow('Another order pricing pre-backfill is running');
+        // A refused run releases every connection it took.
+        const createQueryRunner = vi.spyOn(dataSource, 'createQueryRunner');
+        try {
+            await expect(preBackfill()).rejects.toThrow('Another order pricing pre-backfill is running');
+            // SQLite shares one query runner, whose release() doesn't set isReleased.
+            if ((process.env.DB ?? 'sqljs') !== 'sqljs') {
+                const runners = createQueryRunner.mock.results.map(r => r.value as QueryRunner);
+                expect(runners.length).toBeGreaterThan(0);
+                expect(runners.map(r => r.isReleased)).not.toContain(false);
+            }
+        } finally {
+            createQueryRunner.mockRestore();
+        }
         await state.save(lease(new Date(Date.now() - 11 * 60 * 1000)));
         await expect(preBackfill()).resolves.toBeDefined();
         expect((await state.findOneByOrFail({ key: 'orderPricingPreBackfillRun' })).value).toBeNull();
