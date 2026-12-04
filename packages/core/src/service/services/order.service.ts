@@ -42,7 +42,7 @@ import { omit } from '@vendure/common/lib/omit';
 import { DEFAULT_REFUND_DESTINATION_CODE } from '@vendure/common/lib/shared-constants';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { getGraphQlInputName, summate } from '@vendure/common/lib/shared-utils';
-import { EntityManager, EntityMetadata, In, IsNull, LockNotSupportedOnGivenDriverError } from 'typeorm';
+import { EntityManager, In, IsNull, LockNotSupportedOnGivenDriverError } from 'typeorm';
 import { FindOptionsUtils } from 'typeorm/find-options/FindOptionsUtils';
 
 import { RequestContext } from '../../api/common/request-context';
@@ -87,6 +87,7 @@ import { ConfigService } from '../../config/config.service';
 import { Logger } from '../../config/logger/vendure-logger';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../connection/transactional-connection';
+import { withEagerRelationPaths } from '../../connection/with-eager-relation-paths';
 import { Channel } from '../../entity/channel/channel.entity';
 import { Customer } from '../../entity/customer/customer.entity';
 import { Fulfillment } from '../../entity/fulfillment/fulfillment.entity';
@@ -288,35 +289,17 @@ export class OrderService implements OnApplicationBootstrap {
             'shippingLines',
             'surcharges',
         ];
-        // Any caller requesting `lines.productVariant` (directly or via a sub-relation
-        // path) implies the variant will be loaded into the split lines query and
-        // translated below. TypeORM doesn't honour transitive `eager: true` relations
-        // (like `ProductVariant.translations`) when an explicit `relations` array is
-        // passed to `setFindOptions`, so we inject `taxCategory` and `translations`
-        // ourselves to keep `applyChannelPriceAndTax` + `translator.translate` correct.
-        const wantsLineVariant = effectiveRelations.some(
-            r => r === 'lines.productVariant' || r.startsWith('lines.productVariant.'),
-        );
-        if (relations && wantsLineVariant) {
-            if (!effectiveRelations.includes('lines.productVariant.taxCategory')) {
-                effectiveRelations.push('lines.productVariant.taxCategory');
-            }
-            if (!effectiveRelations.includes('lines.productVariant.translations')) {
-                effectiveRelations.push('lines.productVariant.translations');
-            }
-        }
+        const isLineVariantRelation = (r: string) =>
+            r === 'lines.productVariant' || r.startsWith('lines.productVariant.');
+        const wantsLineVariant = effectiveRelations.some(isLineVariantRelation);
 
-        // Split relations into two groups for different loading strategies:
-        // Main order relations - loaded with 'query' strategy for performance
         const orderRelations = effectiveRelations.filter(r => !r.startsWith('lines'));
-
         const lineRelations = effectiveRelations
-            .filter(r => r.startsWith('lines.'))
+            .filter(r => r.startsWith('lines.') && !isLineVariantRelation(r))
             .map(r => r.replace('lines.', ''));
-        const isVariantRelation = (r: string) => r === 'productVariant' || r.startsWith('productVariant.');
-        const variantRelations = lineRelations
-            .filter(r => r.startsWith('productVariant.'))
-            .map(r => r.replace('productVariant.', ''));
+        const variantRelations = effectiveRelations
+            .filter(r => r.startsWith('lines.productVariant.'))
+            .map(r => r.replace('lines.productVariant.', ''));
 
         qb.setFindOptions({
             relations: findOptionsArrayToObject<Order>(orderRelations),
@@ -337,11 +320,7 @@ export class OrderService implements OnApplicationBootstrap {
                 const linesQb = this.connection.getRepository(ctx, OrderLine).createQueryBuilder('line');
                 linesQb
                     .setFindOptions({
-                        relations: findOptionsArrayToObject<OrderLine>(
-                            lineRelations.filter(r => !isVariantRelation(r)),
-                        ),
-                        relationLoadStrategy: 'query',
-                        withDeleted: true,
+                        relations: findOptionsArrayToObject<OrderLine>(lineRelations),
                     })
                     .where('line.orderId = :orderId', { orderId })
                     .addOrderBy('line.createdAt', 'ASC')
@@ -349,26 +328,7 @@ export class OrderService implements OnApplicationBootstrap {
 
                 const lines = await linesQb.getMany();
                 if (wantsLineVariant && lines.length) {
-                    // TypeORM joins eager relations into the query, and a variant has several one-to-many
-                    // eager relations, so joining them returns one row per combination of their rows.
-                    // Naming them instead loads each of them by its own query.
-                    const variantRepository = this.connection.getRepository(ctx, ProductVariant);
-                    const variants = await variantRepository.find({
-                        where: { id: In([...new Set(lines.map(line => line.productVariantId))]) },
-                        relations: findOptionsArrayToObject<ProductVariant>(
-                            withEagerRelationPaths(variantRepository.metadata, variantRelations),
-                        ),
-                        relationLoadStrategy: 'query',
-                        loadEagerRelations: false,
-                        withDeleted: true,
-                    });
-                    const variantsById = new Map(variants.map(variant => [String(variant.id), variant]));
-                    for (const line of lines) {
-                        const variant = variantsById.get(String(line.productVariantId));
-                        if (variant) {
-                            line.productVariant = variant;
-                        }
-                    }
+                    await this.loadLineVariants(ctx, lines, variantRelations);
                 }
                 order.lines = lines;
             }
@@ -2556,6 +2516,35 @@ export class OrderService implements OnApplicationBootstrap {
         }
     }
 
+    private async loadLineVariants(
+        ctx: RequestContext,
+        lines: OrderLine[],
+        relations: string[],
+    ): Promise<void> {
+        const managerWithoutAccessControl = this.connection.getRepository(ctx, ProductVariant).manager;
+        // With eager loading on, TypeORM 0.3 and patchTypeOrmEagerRelationJoins on 1.x join a variant's
+        // prices and translations into one query, which returns one row per price and translation pair.
+        const variants = await managerWithoutAccessControl.find(ProductVariant, {
+            where: { id: In([...new Set(lines.map(line => line.productVariantId))]) },
+            relations: findOptionsArrayToObject<ProductVariant>(
+                withEagerRelationPaths(this.connection.rawConnection.getMetadata(ProductVariant), [
+                    'taxCategory',
+                    ...relations,
+                ]),
+            ),
+            relationLoadStrategy: 'query',
+            loadEagerRelations: false,
+        });
+        const variantsById = new Map(variants.map(variant => [variant.id, variant]));
+        for (const line of lines) {
+            const variant = variantsById.get(line.productVariantId);
+            if (!variant) {
+                throw new EntityNotFoundError('ProductVariant', line.productVariantId);
+            }
+            line.productVariant = variant;
+        }
+    }
+
     private async getOrderOrThrow(
         ctx: RequestContext,
         orderId: ID,
@@ -2973,44 +2962,4 @@ export class OrderService implements OnApplicationBootstrap {
             }
         }
     }
-}
-
-/**
- * Returns the given relation paths together with the paths of every eager relation of `metadata`
- * and of the entities those paths lead to.
- */
-function withEagerRelationPaths(metadata: EntityMetadata, relationPaths: string[]): string[] {
-    const paths = new Set<string>();
-    const addEagerRelations = (entity: EntityMetadata, prefix: string) => {
-        for (const relation of entity.eagerRelations) {
-            const path = prefix + relation.propertyPath;
-            if (!paths.has(path)) {
-                paths.add(path);
-                addEagerRelations(relation.inverseEntityMetadata, `${path}.`);
-            }
-        }
-    };
-    addEagerRelations(metadata, '');
-    for (const path of relationPaths) {
-        paths.add(path);
-        const target = findRelationTarget(metadata, path);
-        if (target) {
-            addEagerRelations(target, `${path}.`);
-        }
-    }
-    return [...paths];
-}
-
-function findRelationTarget(metadata: EntityMetadata, path: string): EntityMetadata | undefined {
-    let entity = metadata;
-    let propertyPath = '';
-    for (const segment of path.split('.')) {
-        propertyPath = propertyPath ? `${propertyPath}.${segment}` : segment;
-        const relation = entity.findRelationWithPropertyPath(propertyPath);
-        if (relation) {
-            entity = relation.inverseEntityMetadata;
-            propertyPath = '';
-        }
-    }
-    return propertyPath ? undefined : entity;
 }
