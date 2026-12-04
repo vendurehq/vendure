@@ -118,9 +118,9 @@ export class StoreReadinessService {
         let shippingZones: ChannelReadinessInput['shippingZones'] = [];
         await run('shipping-zones', async () => {
             allZones = await this.zoneService.getAllWithMembers(ctx);
-            const result = findShippingZones(allZones);
-            shippingZones = result.shippingZones;
-            return result.findings;
+            shippingZones = findShippingZones(allZones).shippingZones;
+            // Store-owned Zones are reported with their Channel, below
+            return findShippingZones(allZones.filter(zone => zone.ownerStoreId == null)).findings;
         });
         await run('tax-rate-overlaps', () => checkTaxRateOverlaps(ctx, this.taxRateService, taxZoneStrategy));
         // Whether the superadmin can be signed in to with the default password is only for a
@@ -136,14 +136,43 @@ export class StoreReadinessService {
         }
 
         for (const channel of await this.findChannelsToCheck(ctx, options.channelIds)) {
+            const channelCtx = await this.createChannelContext(ctx, channel);
+            // The Zones which apply in this Channel's Store, which may differ from the caller's
+            let channelZones = allZones;
+            let channelShippingZones = shippingZones;
+            await run(
+                'store-owned-zones',
+                async () => {
+                    channelZones = await this.zoneService.getAllWithMembers(channelCtx);
+                    channelShippingZones = findShippingZones(channelZones).shippingZones;
+                    const owned = channelZones.filter(zone => zone.ownerStoreId != null);
+                    return findShippingZones(owned).findings.map(finding => ({
+                        ...finding,
+                        channelId: channel.id,
+                    }));
+                },
+                channel,
+            );
+            const { store } = channelCtx;
+            if (store) {
+                await run(
+                    'store-tax-rate-overlaps',
+                    () =>
+                        checkTaxRateOverlaps(channelCtx, this.taxRateService, taxZoneStrategy, {
+                            channelId: channel.id,
+                            storeId: store.id,
+                        }),
+                    channel,
+                );
+            }
             const input: ChannelReadinessInput = {
-                ctx: await this.createChannelContext(ctx, channel),
+                ctx: channelCtx,
                 // TODO(v4-channels P3-8): the readiness check is run per Channel and remembers the caller's Channel; run it per Store with the caller's ctx.storeId.
                 callerChannelId: ctx.channelId,
                 newContext: () => this.createChannelContext(ctx, channel),
                 channel,
-                allZones,
-                shippingZones,
+                allZones: channelZones,
+                shippingZones: channelShippingZones,
             };
             await run('default-zones', () => Promise.resolve(checkDefaultZones(input)), channel);
             await run('prices', () => checkPrices(input, this.connection), channel);

@@ -126,7 +126,8 @@
     "payment-method-not-found": "No payment method with the code \"{ method }\" was found",
     "unknown-configurable-operation-definition": "Unknown configurable operation definition: { name }",
     "unrecognized-authentication-strategy": "No authentication strategy named \"{ name }\" is configured",
-    "user-authentication-methods-not-loaded": "The User's authentication methods are not loaded"
+    "user-authentication-methods-not-loaded": "The User's authentication methods are not loaded",
+    "zone-owner-mismatch": "The Zone \"{ zoneName }\" is owned by a Store, so only that Store can use it"
   },
   "errorResult": {
     "ALREADY_LOGGED_IN_ERROR": "Cannot set a Customer for the Order when already logged in",

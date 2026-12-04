@@ -203,7 +203,8 @@
         "core.unverified-external-email-conflict",
         "core.user-authentication-methods-not-loaded",
         "core.verification-token-expired-error",
-        "core.verification-token-invalid-error"
+        "core.verification-token-invalid-error",
+        "core.zone-owner-mismatch"
     ],
     "aliases": {}
 }

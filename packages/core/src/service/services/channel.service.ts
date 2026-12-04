@@ -66,6 +66,7 @@ import {
     writeStoreMirror,
 } from '../helpers/store-mirror/store-mirror';
 import { isChannelAwareMetadata } from '../helpers/utils/is-channel-aware-metadata';
+import { getStoreIdOfChannel, isVisibleInStore } from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
 import { getStoreScope } from '../helpers/utils/store-scope';
 
@@ -612,18 +613,10 @@ export class ChannelService {
             return defaultLanguageValidationResult;
         }
         if (input.defaultTaxZoneId) {
-            channel.defaultTaxZone = await this.connection.getEntityOrThrow(
-                ctx,
-                Zone,
-                input.defaultTaxZoneId,
-            );
+            channel.defaultTaxZone = await this.getDefaultZoneOrThrow(ctx, input.defaultTaxZoneId);
         }
         if (input.defaultShippingZoneId) {
-            channel.defaultShippingZone = await this.connection.getEntityOrThrow(
-                ctx,
-                Zone,
-                input.defaultShippingZoneId,
-            );
+            channel.defaultShippingZone = await this.getDefaultZoneOrThrow(ctx, input.defaultShippingZoneId);
         }
         const newChannel = await this.connection.getRepository(ctx, Channel).save(channel);
         if (input.sellerId) {
@@ -672,17 +665,17 @@ export class ChannelService {
             updatedChannel.taxCountryCode = taxCountryCode;
         }
         if (input.defaultTaxZoneId) {
-            updatedChannel.defaultTaxZone = await this.connection.getEntityOrThrow(
+            updatedChannel.defaultTaxZone = await this.getDefaultZoneOrThrow(
                 ctx,
-                Zone,
                 input.defaultTaxZoneId,
+                updatedChannel.id,
             );
         }
         if (input.defaultShippingZoneId) {
-            updatedChannel.defaultShippingZone = await this.connection.getEntityOrThrow(
+            updatedChannel.defaultShippingZone = await this.getDefaultZoneOrThrow(
                 ctx,
-                Zone,
                 input.defaultShippingZoneId,
+                updatedChannel.id,
             );
         }
         if (input.sellerId) {
@@ -1195,6 +1188,19 @@ export class ChannelService {
         }
         const drift = await findStoreMirrorDrift(manager);
         return !drift.some(d => d.kind !== 'orphaned' && idsAreEqual(d.id, defaultChannel.id));
+    }
+
+    /**
+     * A Zone which the Channel may use as a default: a global one, or one of the Channel's Store.
+     * A new Channel has no Store yet, so it takes global Zones only.
+     */
+    private async getDefaultZoneOrThrow(ctx: RequestContext, zoneId: ID, channelId?: ID): Promise<Zone> {
+        const zone = await this.connection.getEntityOrThrow(ctx, Zone, zoneId);
+        const storeId = channelId == null ? undefined : getStoreIdOfChannel(channelId);
+        if (!isVisibleInStore(zone, storeId)) {
+            throw new UserInputError('error.zone-owner-mismatch', { zoneName: zone.name });
+        }
+        return zone;
     }
 
     private async validateDefaultLanguageCode(

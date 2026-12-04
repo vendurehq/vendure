@@ -678,6 +678,25 @@ describe('checkTaxRateOverlaps', () => {
     it('reports nothing with the default strategy, which never picks a zone by address', async () => {
         expect(await checkTaxRateOverlaps(ctx, taxRateService, new DefaultTaxZoneStrategy())).toEqual([]);
     });
+
+    it('reports only the overlaps with a rate of the Store, for a Channel', async () => {
+        const overlap = (countryCode: string, ownerStoreId: number | null) => ({
+            countryCode,
+            taxCategoryId: 1,
+            taxRates: [
+                { name: 'a', ownerStoreId },
+                { name: 'b', ownerStoreId: null },
+            ],
+        });
+        const service = {
+            findOverlappingZoneRates: () => Promise.resolve([overlap('DE', null), overlap('AT', 2)]),
+        } as any;
+        const findings = await checkTaxRateOverlaps(ctx, service, new AddressBasedTaxZoneStrategy(), {
+            channelId: 2,
+            storeId: 2,
+        });
+        expect(findings.map(f => [f.countryCode, f.channelId])).toEqual([['AT', 2]]);
+    });
 });
 
 describe('checkPrices', () => {

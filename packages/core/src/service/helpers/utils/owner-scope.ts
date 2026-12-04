@@ -166,3 +166,14 @@ export function isOwnedBySameOwnerOrGlobal(entity: Owned, other: Owned): boolean
         sameId(entity.ownerStoreId, other.ownerStoreId) && sameId(entity.ownerSellerId, other.ownerSellerId)
     );
 }
+
+/**
+ * @description
+ * The id of the Store of a Channel, which is the Channel's own id while Channel exists.
+ *
+ * @internal
+ */
+export function getStoreIdOfChannel(channelId: ID): ID {
+    // TODO(v4-channels P11-2): relies on a Store having the id of its Channel.
+    return channelId;
+}
