@@ -4,7 +4,7 @@ generated: true
 ---
 ## OrderService
 
-<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="296" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="297" packageName="@vendure/core" />
 
 Contains methods relating to [Order](/reference/typescript-api/entities/order#order) entities.
 
@@ -270,6 +270,11 @@ is two OrderLines.
 Adjusts the quantity and/or custom field values of an existing OrderLine.
 
 If you need to adjust multiple OrderLines, use `adjustOrderLines()` instead.
+
+When `ctx.apiType` is `'shop'`, a quantity change on a line with `customerCanChangeQuantity: false`,
+or a quantity of 0 on a line with `customerCanRemove: false`, returns an
+`OrderLineChangeNotAllowedError`. These lines belong to the [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy), and
+its [OrderPricingLineToAdd](/reference/typescript-api/orders/order-pricing-line-to-add#orderpricinglinetoadd) sets what the customer may do with them.
 ### adjustOrderLines
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>, lines: Array<{ orderLineId: <a href='/reference/typescript-api/common/id#id'>ID</a>; quantity: number; customFields?: { [key: string]: any } }>, relations?: RelationPaths<<a href='/reference/typescript-api/entities/order#order'>Order</a>>) => Promise<{ order: <a href='/reference/typescript-api/entities/order#order'>Order</a>; errorResults: Array<JustErrorResults<UpdateOrderItemsResult>> }>`}  since="3.1.0"  />
@@ -279,6 +284,11 @@ This method is more efficient than calling `adjustOrderLine` multiple times, as 
 the entire Order once, and only performs price adjustments once at the end.
 Since this method can return multiple error results, it is recommended to check the `errorResults`
 array to determine if any errors occurred.
+
+When `ctx.apiType` is `'shop'`, a quantity change on a line with `customerCanChangeQuantity: false`,
+or a quantity of 0 on a line with `customerCanRemove: false`, returns an
+`OrderLineChangeNotAllowedError`. These lines belong to the [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy), and
+its [OrderPricingLineToAdd](/reference/typescript-api/orders/order-pricing-line-to-add#orderpricinglinetoadd) sets what the customer may do with them.
 ### removeItemFromOrder
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>, orderLineId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/errors/error-result-union#errorresultunion'>ErrorResultUnion</a><RemoveOrderItemsResult, <a href='/reference/typescript-api/entities/order#order'>Order</a>>>`}   />
@@ -286,6 +296,11 @@ array to determine if any errors occurred.
 Removes the specified OrderLine from the Order.
 
 If you need to remove multiple OrderLines, use `removeItemsFromOrder()` instead.
+
+When `ctx.apiType` is `'shop'`, removing a line with `customerCanRemove: false` returns an
+`OrderLineChangeNotAllowedError`, and nothing is removed. These lines belong to the
+[OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy), and its [OrderPricingLineToAdd](/reference/typescript-api/orders/order-pricing-line-to-add#orderpricinglinetoadd) sets what the customer may
+do with them.
 ### removeItemsFromOrder
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>, orderLineIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[]) => Promise<<a href='/reference/typescript-api/errors/error-result-union#errorresultunion'>ErrorResultUnion</a><RemoveOrderItemsResult, <a href='/reference/typescript-api/entities/order#order'>Order</a>>>`}  since="3.1.0"  />
@@ -293,11 +308,20 @@ If you need to remove multiple OrderLines, use `removeItemsFromOrder()` instead.
 Removes the specified OrderLines from the Order.
 This method is more efficient than calling `removeItemFromOrder` multiple times, as it only needs to fetch
 the entire Order once, and only performs price adjustments once at the end.
+
+When `ctx.apiType` is `'shop'`, removing a line with `customerCanRemove: false` returns an
+`OrderLineChangeNotAllowedError`, and nothing is removed. These lines belong to the
+[OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy), and its [OrderPricingLineToAdd](/reference/typescript-api/orders/order-pricing-line-to-add#orderpricinglinetoadd) sets what the customer may
+do with them.
 ### removeAllItemsFromOrder
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/errors/error-result-union#errorresultunion'>ErrorResultUnion</a><RemoveOrderItemsResult, <a href='/reference/typescript-api/entities/order#order'>Order</a>>>`}   />
 
 Removes all OrderLines from the Order.
+
+When `ctx.apiType` is `'shop'`, the lines with `customerCanRemove: false` stay, and the Order
+is returned without an error. These lines belong to the [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy), and its
+[OrderPricingLineToAdd](/reference/typescript-api/orders/order-pricing-line-to-add#orderpricinglinetoadd) sets what the customer may do with them.
 ### addSurchargeToOrder
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>, surchargeInput: Partial<Omit<<a href='/reference/typescript-api/entities/surcharge#surcharge'>Surcharge</a>, 'id' | 'createdAt' | 'updatedAt' | 'order'>>) => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a> | OrderTotalWouldBeNegativeError>`}  since="4.0.0 returns an {@link OrderTotalWouldBeNegativeError} for a negative total"  />
@@ -565,7 +589,7 @@ otherwise. Invoked on the active-order read path.
 </div>
 ## RepriceOrderInput
 
-<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="256" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="257" packageName="@vendure/core" since="4.0.0" />
 
 What `OrderService.repriceOrder` prices, and why.
 

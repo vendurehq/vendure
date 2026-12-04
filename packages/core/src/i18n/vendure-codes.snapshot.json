@@ -150,6 +150,7 @@
         "core.order-does-not-contain-line-with-id",
         "core.order-interceptor-error",
         "core.order-limit-error",
+        "core.order-line-change-not-allowed-error",
         "core.order-lines-not-purchasable-error",
         "core.order-modification-cannot-add-to-and-adjust-line",
         "core.order-modification-cannot-adjust-line-twice",
