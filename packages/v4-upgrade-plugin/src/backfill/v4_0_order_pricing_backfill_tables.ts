@@ -123,7 +123,6 @@ export class BackfillTables {
         return this.queryRunner.hasColumn(metadata.tablePath, this.columnName(metadata, propertyName));
     }
 
-    /** The column of a property, or of a relation's join column, e.g. `order` or `orderId`. */
     /**
      * The staging property that holds a v4 property on 3.x, if the layout has one. The `CancellationLine`
      * rows share the columns of `OrderLineReference`.
@@ -161,6 +160,7 @@ export class BackfillTables {
         return staged ? this.ownColumnOf(metadata, staged) : undefined;
     }
 
+    /** The column of a property, or of a relation's join column, e.g. `order` or `orderId`. */
     private ownColumnOf(metadata: EntityMetadata, propertyName: string) {
         return (
             metadata.findColumnWithPropertyName(propertyName) ??

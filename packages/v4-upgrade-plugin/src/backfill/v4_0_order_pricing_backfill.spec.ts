@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { V4_UPGRADE_LAYOUT_1 } from '../layouts/layout-1';
 
-import { assertBackfillSchema } from './v4_0_order_pricing_backfill';
+import { assertBackfillSchema, assertPreBackfillSupported } from './v4_0_order_pricing_backfill';
 import { BackfillTables, isUuidPrimaryKey } from './v4_0_order_pricing_backfill_tables';
 
 const TABLE_PATHS: Record<string, string> = {
@@ -134,6 +134,21 @@ describe('order pricing pre-backfill runner', () => {
             tables.delete('v4_staged_surcharge');
             await expect(check(tables, false)).rejects.toThrow(
                 'the v4_staged_surcharge table is missing, the v4_upgrade_state table is missing',
+            );
+        });
+    });
+
+    describe('assertPreBackfillSupported()', () => {
+        const queryRunner = (has: boolean) =>
+            ({ connection: { hasMetadata: (name: string) => has && name === 'CancellationLine' } }) as any;
+
+        it('runs on a 3.9 core', () => {
+            expect(() => assertPreBackfillSupported(queryRunner(true))).not.toThrow();
+        });
+
+        it('refuses a core before 3.9, where a price change may not move updatedAt', () => {
+            expect(() => assertPreBackfillSupported(queryRunner(false))).toThrow(
+                'upgrade to 3.9.x first, or skip the pre-backfill; the v4 migration fills everything',
             );
         });
     });

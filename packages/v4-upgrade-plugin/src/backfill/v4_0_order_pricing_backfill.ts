@@ -1,5 +1,6 @@
 import { Adjustment, HistoryEntryType } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
+import { VENDURE_VERSION } from '@vendure/core';
 import { EntityMetadata, QueryRunner, Table } from 'typeorm';
 
 import { StoredTaxLine } from './v4/tax-utils';
@@ -198,8 +199,9 @@ export interface OrderPricingBackfillResult {
     /**
      * The orders left for the v4 migration, because filling them would change a row that 3.x
      * reads, and why: `importedShippingLine` (an imported order without a shipping line),
-     * `newCancellationLines` (units cancelled before v3.9) or `unvaluedCancellations` (a
-     * `CancellationLine` without a price).
+     * `newCancellationLines` (units cancelled before v3.9) or `changedCancellationPrices` (a
+     * `CancellationLine` whose stored `price` or `priceWithTax` the v4 values would change, such
+     * as one without a price).
      */
     ordersLeftForV4: number;
     ordersLeftForV4ByReason: Record<string, number>;
@@ -416,19 +418,30 @@ class ChunkRunner {
         );
     }
 
-    /** Deletes the rows that an earlier backfill of these orders created. */
     /**
-     * Deletes the rows an earlier backfill created. The rows are found with a plain SELECT and
-     * deleted by ID: on MySQL a `DELETE ... WHERE orderId IN (...)` takes gap locks even where it
-     * matches nothing, and parallel workers that insert into those gaps wait on each other.
+     * Deletes the staged surcharges of an earlier run, before the orders are filled again. The
+     * rows are found with a plain SELECT and deleted by ID: on MySQL a
+     * `DELETE ... WHERE orderId IN (...)` takes gap locks even where it matches nothing, and
+     * parallel workers that insert into those gaps wait on each other.
      */
-    /** Deletes the staged surcharges of an earlier run, before the orders are filled again. */
     private async deleteCreatedRows(orderIds: ID[]) {
         const { t } = this;
-        const params: unknown[] = [];
         const staged = t.stagedSurcharge;
+        let params: unknown[] = [];
+        const rows: Array<{ id: ID }> = await this.qr.query(
+            `SELECT ${t.col(staged, 'id')} AS ${t.esc('id')} FROM ${t.table(staged)}
+             WHERE ${t.col(staged, 'order')} IN (${this.inList(orderIds, params)})`,
+            params,
+        );
+        if (!rows.length) {
+            return;
+        }
+        params = [];
         await this.qr.query(
-            `DELETE FROM ${t.table(staged)} WHERE ${t.col(staged, 'order')} IN (${this.inList(orderIds, params)})`,
+            `DELETE FROM ${t.table(staged)} WHERE ${t.col(staged, 'id')} IN (${this.inList(
+                rows.map(r => r.id),
+                params,
+            )})`,
             params,
         );
     }
@@ -986,7 +999,7 @@ function leftForV4(input: OrderInput, out: V4OrderBackfill): string | undefined 
         const row = stored.get(String(c.id));
         return !row || row.price !== c.price || row.priceWithTax !== c.priceWithTax;
     });
-    return changesPrice ? 'unvaluedCancellations' : undefined;
+    return changesPrice ? 'changedCancellationPrices' : undefined;
 }
 
 /**
@@ -1237,6 +1250,22 @@ export async function assertBackfillSchema(qr: QueryRunner, t: BackfillTables) {
         throw new Error(
             `The order pricing pre-backfill writes the staging columns of V4UpgradePlugin layout ${t.layout.version}. ` +
                 `Generate and run the migration that adds them first: ${problems.join(', ')}.`,
+        );
+    }
+}
+
+/**
+ * The high-water mark relies on every write that changes an order's prices moving its
+ * `updatedAt`, which holds from Vendure 3.9. The `CancellationLine` entity marks a 3.9 core.
+ */
+// Linear OSS-1836: this assumes the pre-backfill ships in the same minor (3.9.0) as the
+// OrderModifier fixes that stamp `pricingUpdatedAt`. If it ships later, check the version too.
+export function assertPreBackfillSupported(queryRunner: Pick<QueryRunner, 'connection'>): void {
+    if (!queryRunner.connection.hasMetadata('CancellationLine')) {
+        throw new Error(
+            `The order pricing pre-backfill needs Vendure 3.9 or later, where every change to an order's ` +
+                `prices moves its updatedAt. This is Vendure ${VENDURE_VERSION}: upgrade to 3.9.x first, or ` +
+                'skip the pre-backfill; the v4 migration fills everything.',
         );
     }
 }
@@ -1500,7 +1529,8 @@ function mergeResults(results: OrderPricingBackfillResult[]): OrderPricingBackfi
  * - the orders that changed at or after the high-water mark of the last run;
  * - the orders that need a row that 3.x would read: an imported order (see `isImportedOrder`)
  *   without a shipping line, units cancelled before v3.9, which need a new `CancellationLine`
- *   row, or a `CancellationLine` without a price. They are counted in `ordersLeftForV4`.
+ *   row, or a `CancellationLine` whose stored price would change. They are counted in
+ *   `ordersLeftForV4`.
  *
  * Each run first fills again the orders that changed since the previous run, then the orders not
  * filled yet, and records a new high-water mark in `v4_upgrade_state`. The mark is the time the run
@@ -1539,6 +1569,7 @@ export async function preBackfillOrderPricingSnapshot(
     queryRunner: QueryRunner,
     options: OrderPricingPreBackfillOptions = {},
 ): Promise<OrderPricingBackfillResult> {
+    assertPreBackfillSupported(queryRunner);
     const t = new BackfillTables(queryRunner);
     assertNotNested(queryRunner, t, options);
     await assertBackfillSchema(queryRunner, t);
