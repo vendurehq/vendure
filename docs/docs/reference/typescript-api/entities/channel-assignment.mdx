@@ -2,7 +2,7 @@
 title: "ChannelAssignment"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/channel-assignment/channel-assignment.ts" sourceLine="48" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/entity/channel-assignment/channel-assignment.ts" sourceLine="49" packageName="@vendure/core" since="4.0.0" />
 
 The base class of a channel assignment entity: one row per (entity, Channel), recording that the
 entity is assigned to the Channel, plus any data that belongs to the entity *in that Channel*.
@@ -27,9 +27,10 @@ start with the column defaults.
 
 Relations are only supported inside the `customFields` of an assignment entity.
 
-The `customFields` of an assignment entity hold the values of its entity's channel-scoped custom
-fields (`scope: 'channel'`) in that Channel, and are only present if the entity has any. Entities
-loaded with a RequestContext have the values of its Channel on their own `customFields`.
+The `customFields` of an assignment entity hold the values of its entity's Store-scoped custom
+fields (`scope: 'store'`) in that Store (or Channel's Store), and are only present if the entity
+has any. Entities loaded with a RequestContext have the values of its Store on their own
+`customFields`.
 
 ```ts title="Signature"
 class ChannelAssignment {

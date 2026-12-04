@@ -24,7 +24,7 @@ Channel only.
   memberships and Orders of that scope move to the copy, and sessions whose active Order moved
   lose it. Every copy is also joined to the default Channel, so that it is listed there in the
   Admin API. History entries stay on the original. Custom fields are copied, including list
-  relation custom fields stored in join tables. Channel-scoped custom field values move with the
+  relation custom fields stored in join tables. Store-scoped custom field values move with the
   Channel memberships, and the copy gets the original's values on the default Channel. Plugin data is not copied: use `onCustomerSplit`.
 
 Splitting needs auto-increment ids, and refuses to run when Customer, User or Address has a
