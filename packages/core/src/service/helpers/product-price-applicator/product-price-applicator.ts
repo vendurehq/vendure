@@ -141,6 +141,19 @@ export class ProductPriceApplicator {
         await Promise.all(variants.map(variant => this.getCatalogPrice(ctx, variant)));
     }
 
+    /**
+     * Gives a copy of a variant object, such as its translation, the catalog prices which the
+     * original carries, so that pricing the copy runs no second query.
+     *
+     * @internal
+     */
+    carryCatalogPrices(from: ProductVariant, to: ProductVariant): void {
+        const carried = this.carried.get(from);
+        if (carried) {
+            this.carried.set(to, carried);
+        }
+    }
+
     private async calculate(
         ctx: RequestContext,
         variant: ProductVariant,
