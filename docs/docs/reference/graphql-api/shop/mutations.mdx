@@ -271,7 +271,7 @@ type Mutation {
     RemoveOrderItemsResult: '/reference/graphql-api/shop/object-types#removeorderitemsresult',
   }}
 >
-{`"""Remove all OrderLine from the Order"""
+{`"""Remove all OrderLines from the Order, except the ones the customer may not remove (see \`OrderLine.customerCanRemove\`)"""
 type Mutation {
   removeAllOrderLines: RemoveOrderItemsResult!
 }`}

@@ -309,6 +309,7 @@ union UpdateOrderItemsResult =
     | InsufficientStockError
     | OrderInterceptorError
     | VariantNotPurchasableError
+    | OrderLineChangeNotAllowedError
 
 union SetOrderMarketResult =
     | Order
@@ -316,7 +317,11 @@ union SetOrderMarketResult =
     | OrderLinesNotPurchasableError
     | ShippingCountryNotInMarketError
     | OrderInterceptorError
-union RemoveOrderItemsResult = Order | OrderModificationError | OrderInterceptorError
+union RemoveOrderItemsResult =
+    | Order
+    | OrderModificationError
+    | OrderInterceptorError
+    | OrderLineChangeNotAllowedError
 union SetOrderShippingMethodResult =
     | Order
     | OrderModificationError

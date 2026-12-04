@@ -106,7 +106,7 @@ type Mutation {
     addItemsToOrder(inputs: [AddItemInput!]!): UpdateMultipleOrderItemsResult!
     "Remove an OrderLine from the Order"
     removeOrderLine(orderLineId: ID!): RemoveOrderItemsResult!
-    "Remove all OrderLine from the Order"
+    "Remove all OrderLines from the Order, except the ones the customer may not remove (see `OrderLine.customerCanRemove`)"
     removeAllOrderLines: RemoveOrderItemsResult!
     "Adjusts an OrderLine. If custom fields are defined on the OrderLine entity, a third argument 'customFields' of type `OrderLineCustomFieldsInput` will be available."
     adjustOrderLine(orderLineId: ID!, quantity: Int!): UpdateOrderItemsResult!

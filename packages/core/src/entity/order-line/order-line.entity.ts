@@ -231,6 +231,27 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
     @Column({ type: 'varchar', nullable: true })
     notPurchasableReason: NotPurchasableReason | null;
 
+    /**
+     * @description
+     * Whether the customer may remove the line in the Shop API. Always `true` for a line that the
+     * customer added. For a line with a `pricingKey`, the {@link OrderPricingStrategy} sets it.
+     *
+     * @since 4.0.0
+     */
+    @Column({ default: true })
+    customerCanRemove: boolean;
+
+    /**
+     * @description
+     * Whether the customer may change the quantity of the line in the Shop API. Always `true` for a
+     * line that the customer added. For a line with a `pricingKey`, the {@link OrderPricingStrategy}
+     * sets it.
+     *
+     * @since 4.0.0
+     */
+    @Column({ default: true })
+    customerCanChangeQuantity: boolean;
+
     // The stored prices. The OrderPricingStrategy sets them and nothing derives them on read.
 
     /**
