@@ -235,7 +235,8 @@
         "core.variant-not-purchasable",
         "core.variant-not-purchasable-error",
         "core.verification-token-expired-error",
-        "core.verification-token-invalid-error"
+        "core.verification-token-invalid-error",
+        "core.zone-owner-mismatch"
     ],
     "aliases": {
         "core.no-buyer-price-for-product-variant": "core.variant-not-purchasable",

@@ -3,13 +3,17 @@ import { Column, Entity, Index, ManyToOne } from 'typeorm';
 
 import { TaxRateLine } from '../../common/order-pricing/order-price-snapshot-types';
 import { grossPriceOf, netPriceOf, taxComponentOf, taxPayableOn } from '../../common/tax-utils';
+import { Owned } from '../../common/types/common-types';
 import { idsAreEqual } from '../../common/utils';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
 import { CustomTaxRateFields } from '../custom-entity-fields';
 import { CustomerGroup } from '../customer-group/customer-group.entity';
 import { EntityId } from '../entity-id.decorator';
+import { OwnerColumns } from '../owner/owner-columns.decorator';
 import { Region } from '../region/region.entity';
+import { Seller } from '../seller/seller.entity';
+import { Store } from '../store/store.entity';
 import { TaxCategory } from '../tax-category/tax-category.entity';
 import { DecimalTransformer } from '../value-transformers';
 import { Zone } from '../zone/zone.entity';
@@ -24,13 +28,24 @@ import { Zone } from '../zone/zone.entity';
  *    takes precedence over a zone rate for the country of the order's shipping address.
  * 3. the {@link CustomerGroup} of the current Customer
  *
+ * A TaxRate is owned globally, and then applies in every Store, or by a Store, and then applies
+ * only there. A Seller does not own TaxRates. Its Zone must be global or owned by the same Store.
+ * When a Store's own rate and a global rate target the same country or Zone for a TaxCategory, the
+ * Store's rate applies. A country rate still takes precedence over any zone rate.
+ *
  * @docsCategory entities
  */
+@OwnerColumns()
 @Entity()
-export class TaxRate extends VendureEntity implements HasCustomFields {
+export class TaxRate extends VendureEntity implements HasCustomFields, Owned {
     constructor(input?: DeepPartial<TaxRate>) {
         super(input);
     }
+
+    ownerStoreId: ID | null;
+    ownerStore?: Store | null;
+    ownerSellerId: ID | null;
+    ownerSeller?: Seller | null;
 
     @Column() name: string;
 

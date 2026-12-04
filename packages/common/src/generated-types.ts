@@ -1255,6 +1255,8 @@ export type CreateTaxRateInput = {
   customerGroupId?: InputMaybe<Scalars['ID']['input']>;
   enabled: Scalars['Boolean']['input'];
   name: Scalars['String']['input'];
+  /** The owner of the TaxRate. Defaults to the context: global in a global context, and the active Store otherwise. Since 4.0.0 */
+  owner?: InputMaybe<OwnerInput>;
   /** The Country the rate applies to. Exactly one of zoneId and regionId must be set. */
   regionId?: InputMaybe<Scalars['ID']['input']>;
   value: Scalars['Float']['input'];
@@ -1266,6 +1268,8 @@ export type CreateZoneInput = {
   customFields?: InputMaybe<Scalars['JSON']['input']>;
   memberIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   name: Scalars['String']['input'];
+  /** The owner of the Zone. Defaults to the context: global in a global context, and the active Store otherwise. Since 4.0.0 */
+  owner?: InputMaybe<OwnerInput>;
 };
 
 /**
@@ -7995,6 +7999,8 @@ export type TaxRate = Node & {
   enabled: Scalars['Boolean']['output'];
   id: Scalars['ID']['output'];
   name: Scalars['String']['output'];
+  /** The owner of the TaxRate: global, and applied in every Store, or a Store. Since 4.0.0 */
+  owner?: Maybe<Owner>;
   region?: Maybe<Region>;
   updatedAt: Scalars['DateTime']['output'];
   value: Scalars['Float']['output'];
@@ -8531,6 +8537,8 @@ export type Zone = Node & {
   id: Scalars['ID']['output'];
   members: Array<Region>;
   name: Scalars['String']['output'];
+  /** The owner of the Zone: global, and usable by every Store, or a Store. Since 4.0.0 */
+  owner?: Maybe<Owner>;
   updatedAt: Scalars['DateTime']['output'];
 };
 

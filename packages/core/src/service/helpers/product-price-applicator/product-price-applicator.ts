@@ -160,7 +160,10 @@ export class ProductPriceApplicator {
         order?: Order,
     ): Promise<{ activeTaxZone: Zone; taxRate: TaxRate }> {
         const { taxZoneStrategy } = this.configService.taxOptions;
-        const zones = await this.requestCache.get(ctx, CacheKey.AllZones, () =>
+        // The search indexer switches the Store of a single context, and each Store has its own Zones and
+        // TaxRates, so the Store is part of the request cache keys
+        const storeId = ctx.store?.id ?? '';
+        const zones = await this.requestCache.get(ctx, `${CacheKey.AllZones}:${storeId}`, () =>
             this.zoneService.getAllWithMembers(ctx),
         );
         // TODO(v4-channels P3-3): TaxZoneStrategy.determineTaxZone(ctx, zones, channel, order) takes a Channel; pass ctx.market once it takes a Market.
@@ -183,7 +186,7 @@ export class ProductPriceApplicator {
         );
         const taxRate = await this.requestCache.get(
             ctx,
-            `applicableTaxRate-${activeTaxZone.id}-${countryCode ?? ''}-${variant.taxCategory.id}`,
+            `applicableTaxRate-${storeId}-${activeTaxZone.id}-${countryCode ?? ''}-${variant.taxCategory.id}`,
             () =>
                 this.taxRateService.getApplicableTaxRate(
                     ctx,

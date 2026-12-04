@@ -24,6 +24,7 @@ import { ProductVariantEvent } from '../../event-bus/events/product-variant-even
 import { TaxRateEvent } from '../../event-bus/events/tax-rate-event';
 import { JobQueueService } from '../../job-queue/job-queue.service';
 import { RequestContextService } from '../../service/helpers/request-context/request-context.service';
+import { getStoreIdOfChannel } from '../../service/helpers/utils/owner-scope';
 import { PluginCommonModule } from '../plugin-common.module';
 import { VendurePlugin } from '../vendure-plugin';
 
@@ -109,7 +110,7 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
     private static indexColumnsAdded = false;
 
     /**
-     * TaxRates are global, so a rate edited in one Channel changes the indexed prices of every
+     * A global TaxRate edited in one Channel changes the indexed prices of every
      * Channel whose default tax Zone or tax country it targets, before or after the edit. The index
      * holds prices with no Order, which get the zone rate of the default tax Zone, or the country
      * rate of the tax country, and tax-inclusive prices are split at the same rates.
@@ -131,6 +132,13 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
             .getRepository(ctx, Channel)
             .find({ relations: { defaultTaxZone: true } });
         for (const channel of channels) {
+            // A Store-owned rate applies in its Store only
+            if (
+                taxRate.ownerStoreId != null &&
+                !idsAreEqual(getStoreIdOfChannel(channel.id), taxRate.ownerStoreId)
+            ) {
+                continue;
+            }
             const targetsChannel =
                 zoneIds.some(id => idsAreEqual(channel.defaultTaxZone?.id, id)) ||
                 (channel.taxCountryCode != null && countryCodes.includes(channel.taxCountryCode));
