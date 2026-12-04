@@ -45,6 +45,7 @@ import {
     setShippingMethodDocument,
     transitionToStateDocument,
 } from '../../graphql/shop-definitions';
+import { storeScope } from '../../utils/role-scope';
 import { testSuccessfulPaymentMethod } from '../test-payment-methods';
 
 import {
@@ -287,7 +288,10 @@ async function buildFixture(
                 lastName: 'Admin',
                 emailAddress: `${name}@example.com`,
                 password: 'test',
-                roleAssignments: codes.map(code => ({ roleId: createRole.id, channelId: channel(code).id })),
+                roleAssignments: codes.map(code => ({
+                    roleId: createRole.id,
+                    scope: storeScope(channel(code).id),
+                })),
             },
         });
     }
@@ -314,7 +318,7 @@ async function buildFixture(
                 input: {
                     roleAssignments: codes.map(code => ({
                         roleId: createRole.id,
-                        channelId: channel(code).id,
+                        scope: storeScope(channel(code).id),
                     })),
                     translations: [{ languageCode: LanguageCode.en, name }],
                 },

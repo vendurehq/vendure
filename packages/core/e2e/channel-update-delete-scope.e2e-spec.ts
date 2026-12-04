@@ -26,6 +26,7 @@ import {
     updateChannelDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { storeScope } from './utils/role-scope';
 
 /**
  * An Administrator whose RoleAssignments are on one Channel must not be able to update or delete
@@ -82,7 +83,7 @@ describe('Channel update and delete permissions are scoped to the target Channel
 
     async function createTestAdministrator(
         credentials: { emailAddress: string; password: string },
-        roleAssignments: Array<{ roleId: string; channelId: string }>,
+        roleAssignments: Array<{ roleId: string; scope: ReturnType<typeof storeScope> }>,
     ) {
         const { createAdministrator } = await adminClient.query(createAdministratorDocument, {
             input: {
@@ -137,17 +138,17 @@ describe('Channel update and delete permissions are scoped to the target Channel
             channelAAdmin,
             [channelAId, channelCId, channelDId].map(channelId => ({
                 roleId: channelManagerRole.id,
-                channelId,
+                scope: storeScope(channelId),
             })),
         );
         const multiChannel = await createTestAdministrator(multiChannelAdmin, [
-            { roleId: channelUpdaterRole.id, channelId: channelAId },
-            { roleId: channelUpdaterRole.id, channelId: channelBId },
+            { roleId: channelUpdaterRole.id, scope: storeScope(channelAId) },
+            { roleId: channelUpdaterRole.id, scope: storeScope(channelBId) },
         ]);
         multiChannelAdminUserId = multiChannel.user.id;
         await createTestAdministrator(partialPermissionAdmin, [
-            { roleId: channelUpdaterRole.id, channelId: channelAId },
-            { roleId: channelReaderRole.id, channelId: channelBId },
+            { roleId: channelUpdaterRole.id, scope: storeScope(channelAId) },
+            { roleId: channelReaderRole.id, scope: storeScope(channelBId) },
         ]);
     }, TEST_SETUP_TIMEOUT_MS);
 
@@ -268,7 +269,7 @@ describe('Channel update and delete permissions are scoped to the target Channel
         const toApiId = (id: ID) => `T_${id}`;
         const removedEvents: Array<{
             userId: string;
-            assignments: Array<{ roleId: string; channelId: string }>;
+            assignments: Array<{ roleId: string; storeId: string | null }>;
         }> = [];
         let subscription: Subscription;
 
@@ -282,7 +283,7 @@ describe('Channel update and delete permissions are scoped to the target Channel
                             userId: toApiId(event.user.id),
                             assignments: event.assignments.map(a => ({
                                 roleId: toApiId(a.roleId),
-                                channelId: toApiId(a.channelId),
+                                storeId: a.scope.storeId == null ? null : toApiId(a.scope.storeId),
                             })),
                         });
                     }
@@ -307,7 +308,9 @@ describe('Channel update and delete permissions are scoped to the target Channel
                 userId: multiChannelAdminUserId,
             });
 
-            expect(roleAssignments.items).toEqual([{ roleId: channelUpdaterRoleId, channelId: channelAId }]);
+            expect(roleAssignments.items).toEqual([
+                { roleId: channelUpdaterRoleId, scope: storeScope(channelAId) },
+            ]);
         });
 
         it('publishes a removed RoleAssignmentEvent listing the deleted Channel assignment', async () => {
@@ -318,7 +321,7 @@ describe('Channel update and delete permissions are scoped to the target Channel
                 .toEqual([
                     {
                         userId: multiChannelAdminUserId,
-                        assignments: [{ roleId: channelUpdaterRoleId, channelId: channelBId }],
+                        assignments: [{ roleId: channelUpdaterRoleId, storeId: channelBId }],
                     },
                 ]);
         });
@@ -330,7 +333,11 @@ const roleAssignmentsOfUserDocument = graphql(`
         roleAssignments(options: { filter: { userId: { eq: $userId } } }) {
             items {
                 roleId
-                channelId
+                scope {
+                    kind
+                    storeId
+                    sellerId
+                }
             }
         }
     }

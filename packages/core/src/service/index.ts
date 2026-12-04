@@ -47,6 +47,7 @@ export * from './helpers/translator/translator.service';
 export * from './helpers/utils/order-utils';
 export * from './helpers/utils/patch-entity';
 export { getActivePoolId, getReadPoolId, isInReadPool } from './helpers/utils/pool-scope';
+export type { RoleAssignmentPair, RoleAssignmentScope } from './helpers/utils/role-assignment-scope';
 export * from './helpers/utils/save-surcharge-prices';
 export * from './helpers/utils/translate-entity';
 export * from './helpers/verification-token-generator/verification-token-generator';

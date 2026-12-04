@@ -13,6 +13,11 @@ import { useEffect, useRef, useState } from 'react';
 export interface RoleAssignmentPair {
     roleId: string;
     channelId: string;
+    /**
+     * The scope the pair is assigned at, in the shape of the `roleAssignments` input. The form
+     * validates the value against that input, so every emitted pair carries it.
+     */
+    scope?: AssignmentScope;
 }
 
 interface EditorRow {
@@ -44,7 +49,45 @@ export function completeRoleAssignmentPairs(
 ): RoleAssignmentPair[] {
     return (pairs ?? [])
         .filter(pair => !!pair?.roleId && !!pair?.channelId)
-        .map(({ roleId, channelId }) => ({ roleId, channelId }));
+        .map(({ roleId, channelId, scope }) => ({ roleId, channelId, scope }));
+}
+
+/**
+ * The scope of an assignment as the Admin API takes and returns it. A Store has the id of its
+ * Channel, so a Channel picked in the editor is a STORE scope.
+ */
+export interface AssignmentScope {
+    kind: 'GLOBAL' | 'STORE' | 'SELLER';
+    storeId?: string | null;
+    sellerId?: string | null;
+}
+
+export const GLOBAL_SCOPE: AssignmentScope = { kind: 'GLOBAL' };
+
+export const storeScope = (channelId: string): AssignmentScope => ({ kind: 'STORE', storeId: channelId });
+
+/**
+ * Converts the form-value pairs into `RoleAssignmentInput`s. The SuperAdmin Role can only be
+ * assigned globally, so it gets the GLOBAL scope however many Channels the row names; every
+ * other Role is assigned on the Store of each Channel.
+ */
+export function toRoleAssignmentInputs(
+    pairs: RoleAssignmentPair[] | null | undefined,
+    isSuperAdminRoleId: (roleId: string) => boolean,
+): Array<{ roleId: string; scope: AssignmentScope }> {
+    const inputs = new Map<string, { roleId: string; scope: AssignmentScope }>();
+    // The form validation may have stripped the channelId of a pair, leaving its scope.
+    for (const { roleId, channelId, scope } of pairs ?? []) {
+        if (!roleId || !(scope || channelId)) {
+            continue;
+        }
+        const resolved = scope ?? (isSuperAdminRoleId(roleId) ? GLOBAL_SCOPE : storeScope(channelId));
+        inputs.set(`${roleId}|${resolved.kind}|${resolved.storeId ?? resolved.sellerId ?? ''}`, {
+            roleId,
+            scope: resolved,
+        });
+    }
+    return Array.from(inputs.values());
 }
 
 function groupPairsIntoRows(pairs: RoleAssignmentPair[]): EditorRow[] {
@@ -64,7 +107,10 @@ function groupPairsIntoRows(pairs: RoleAssignmentPair[]): EditorRow[] {
     return rows;
 }
 
-function flattenRowsIntoPairs(rows: EditorRow[]): RoleAssignmentPair[] {
+function flattenRowsIntoPairs(
+    rows: EditorRow[],
+    isSuperAdminRoleId: (roleId: string) => boolean,
+): RoleAssignmentPair[] {
     const pairs: RoleAssignmentPair[] = [];
     const seen = new Set<string>();
     for (const row of rows) {
@@ -78,7 +124,11 @@ function flattenRowsIntoPairs(rows: EditorRow[]): RoleAssignmentPair[] {
             const pairKey = `${row.roleId}|${channelId}`;
             if (!seen.has(pairKey)) {
                 seen.add(pairKey);
-                pairs.push({ roleId: row.roleId, channelId });
+                pairs.push({
+                    roleId: row.roleId,
+                    channelId,
+                    scope: isSuperAdminRoleId(row.roleId) ? GLOBAL_SCOPE : storeScope(channelId),
+                });
             }
         }
     }
@@ -104,8 +154,8 @@ function pairsAreEqual(a: RoleAssignmentPair[], b: RoleAssignmentPair[]): boolea
  * from being picked. Once the User exists, assignments are edited through
  * `RoleAssignmentsTable`, one mutation per change.
  *
- * The SuperAdmin Role has no channel scope (the server stores it as a single assignment on
- * the default Channel), so its row reads "All channels" and offers no Channel to pick.
+ * The SuperAdmin Role has no channel scope (it is assigned globally), so its row reads
+ * "All Stores" and offers no Channel to pick.
  */
 export function RoleAssignmentsEditor({
     value,
@@ -155,7 +205,9 @@ export function RoleAssignmentsEditor({
 
     const emit = (nextRows: EditorRow[]) => {
         setRows(nextRows);
-        const pairs = flattenRowsIntoPairs(nextRows);
+        const pairs = flattenRowsIntoPairs(nextRows, roleId =>
+            isSuperAdminRole(roles.find(role => role.id === roleId)),
+        );
         lastEmitted.current = pairs;
         onChange(pairs);
     };
@@ -218,7 +270,7 @@ export function RoleAssignmentsEditor({
                     <div className="flex-[2]">
                         {isSuperAdminRole(roles.find(role => role.id === row.roleId)) ? (
                             <div className="flex h-9 items-center text-sm text-muted-foreground">
-                                <Trans>All channels</Trans>
+                                <Trans>All Stores</Trans>
                             </div>
                         ) : (
                             <ChannelSelector

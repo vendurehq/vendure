@@ -409,10 +409,10 @@ type Mutation {
   }}
 >
 {`"""
-Grants the User each Role on the given Channel. The active user must hold every permission
-of the Role on that Channel, be able to grant every assignment the User already holds, and
-have UpdateAdministrator (UpdateApiKey for an ApiKey's User) on each Channel involved.
-A SuperAdmin grant applies on every Channel.
+Grants the User each Role at the given scope: global, a Store or a Seller. The active user
+must hold every permission of the Role at that scope, be able to grant every assignment the
+User already holds, and have UpdateAdministrator (UpdateApiKey for an ApiKey's User) at each
+scope involved. The SuperAdmin Role can only be granted globally.
 """
 type Mutation {
   assignRolesToUser(input: AssignRolesToUserInput!): User!
@@ -2546,9 +2546,8 @@ type Mutation {
   }}
 >
 {`"""
-Revokes each Role on the given Channel from the User, under the same rules as
-assignRolesToUser. Revoking SuperAdmin removes it on every Channel; the sole SuperAdmin
-cannot lose it.
+Revokes each Role at the given scope from the User, under the same rules as
+assignRolesToUser. The sole SuperAdmin cannot lose the SuperAdmin Role.
 """
 type Mutation {
   removeRolesFromUser(input: RemoveRolesFromUserInput!): User!

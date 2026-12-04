@@ -15,7 +15,8 @@ type CreateRoleToolInput = z.infer<typeof createRoleInput>;
     name: 'create_role',
     toolset: 'admin',
     description:
-        'Create an administrator role in the active channel with a list of permissions. The caller can only grant permissions it holds.',
+        'Create an administrator role with a list of permissions. In the default channel the role is global; ' +
+        'in any other channel it belongs to that channel. The caller can only grant permissions it holds.',
     keywords: [
         'add a staff role',
         'create a catalog editor role',

@@ -7,7 +7,7 @@ order: 5
 
 import { Callout } from '@vendure-io/docs-provider/components';
 
-In v3 a Role carried both its permissions and the Channels it applied to, and a User held Roles directly. In v4 a Role is a set of permissions owned by one Channel. A `RoleAssignment` grants a Role to a User on one Channel:
+In v3 a Role carried both its permissions and the Channels it applied to, and a User held Roles directly. In v4 a Role is a set of permissions with an owner, and a `RoleAssignment` grants a Role to a User at a scope: globally, in one Store, or for one Seller. Every v3 Channel has a Store with the Channel's id (see [Stores, Markets and SalesChannels](/developer-guide/migrating-from-v3/database-migration#stores-markets-and-saleschannels)), so a grant on a Channel becomes an assignment in its Store:
 
 ```text
 v3  role.permissions = [...]
@@ -15,26 +15,26 @@ v3  role.permissions = [...]
     user.roles       = [role]
 
 v4  role.permissions = [...]
-    role.channel     = default channel (shared) or channel B (private to B)
-    role_assignment (user, role, channel B)
+    role.ownerStoreId = null (global) or Store B (private to Store B)
+    role_assignment (user, role, Store B)
 ```
 
-The same Role can now be granted to different Users on different Channels, so a multi-vendor marketplace no longer needs a copy of each Role per seller.
+The same Role can now be granted to different Users in different Stores, so a multi-vendor marketplace no longer needs a copy of each Role per seller.
 
-Where a Role may be assigned depends on the Channel that owns it:
+Where a Role may be assigned depends on its owner:
 
-- A Role owned by the **default Channel** is a shared Role. It can be assigned on any Channel. Define the Roles every seller needs, such as "Order Fulfillment", once on the default Channel.
-- A Role owned by **any other Channel** is private to it. It can only be assigned there, and administrators of other Channels cannot see it.
+- A **global** Role (no owner) can be assigned globally, in any Store and for any Seller. Define the Roles every Store needs, such as "Order Fulfillment", once as global Roles.
+- A Role owned by a **Store** or a **Seller** is private to it. It can only be assigned there, and administrators of other Stores cannot see it.
 
-A Role is owned by the Channel it was created on, and keeps that owner. Deleting a Channel deletes the Roles it owns. On a single-channel store every Role is a shared Role, so nothing changes.
+A Role created in a global context is global; one created in a Store belongs to that Store, and keeps that owner. Deleting a Store or Seller deletes the Roles it owns. On a single-channel shop every Role is global, so nothing changes.
 
 What else changes with it:
 
 - `User.roles` and `Role.channels` are removed. A new `role_assignment` table replaces the `user_roles_role` and `role_channels_channel` join tables.
 - Customers no longer hold a Customer role. A Customer gets the `Authenticated` permission on each Channel they are a member of, and nowhere else.
-- Every Role is owned by a Channel, see above.
-- Creating, editing and deleting Roles needs the new `CreateRole`, `ReadRole`, `UpdateRole` and `DeleteRole` permissions, bundled in a new `RoleEditor` system Role, on the Channel that owns the Role.
-- SuperAdmin is held once and applies on every Channel, including Channels created later.
+- Every Role is global or owned by a Store or Seller, see above.
+- Creating, editing and deleting Roles needs the new `CreateRole`, `ReadRole`, `UpdateRole` and `DeleteRole` permissions, bundled in a new `RoleEditor` system Role, at the Role's owner: globally for a global Role, in the Store for a Store's Role.
+- SuperAdmin is held once, globally, and applies in every Store, including Stores created later.
 
 ## Previewing the migration
 
@@ -44,7 +44,8 @@ Run [`previewRoleAssignmentMigration`](/reference/typescript-api/migration/previ
 import { formatRoleAssignmentMigrationPreview, previewRoleAssignmentMigration } from '@vendure/core';
 
 const queryRunner = dataSource.createQueryRunner();
-const preview = await previewRoleAssignmentMigration(queryRunner);
+// Pass the defaultChannelAssignments option you will migrate with, see below
+const preview = await previewRoleAssignmentMigration(queryRunner, { defaultChannelAssignments: 'store' });
 console.log(formatRoleAssignmentMigrationPreview(preview));
 await queryRunner.release();
 ```
@@ -56,42 +57,61 @@ With `synchronize: true`, starting Vendure v4 migrates the data straight away. R
 The report has these sections:
 
 - **Migration:** how many Users get rows and how many rows the migration writes, with an estimated run time. The estimate comes from measurements on PostgreSQL. Time the migration on a copy of your production database before you plan the [migration](/developer-guide/migrating-from-v3/database-migration#running-the-migration).
-- **Administrators and API keys:** no change in access.
+- **Administrators and API keys:** no change in access, unless you migrate with `defaultChannelAssignments: 'global'`.
+- **Grants on the default channel:** the Users who hold Roles on the default Channel, and where those grants go. In v3 the default Channel saw the data of every Channel. By default the grants stay in the default Channel's Store, so these Users keep exactly the Stores they had. With `defaultChannelAssignments: 'global'` they become global assignments, which widens these Users to every Store, including Stores created later. See [Grants on the default Channel](#grants-on-the-default-channel).
 - **Customers holding other roles:** Customers who are not Administrators but hold a Role besides the Customer role, for example to unlock B2B features. The migration copies those grants like any other. See [Customers holding Roles](#customers-holding-roles).
 - **Shop customers:** per Channel, how many Customers lose access because they are not a member of it, and how many gain access because they are a member of a Channel the Customer role did not cover. See [Storefront changes](#storefront-changes) for what this means for shoppers.
 - **Customer role permissions:** permissions that were added to the Customer role by hand. v4 has no Customer role and no replacement for this, so these are lost.
 - **Roles assigned to no channel:** Roles that will have no assignments. Assign them per Channel after migrating if they are still needed.
-- **Roles becoming shared:** Roles assigned to more than one Channel. They become shared Roles, owned by the default Channel. Every grant stays valid, but from v4 an administrator holding their permissions on any Channel can grant them there, and only administrators with `UpdateRole` on the default Channel can edit them. To keep a Role private to each Channel, create one Role per Channel after migrating.
+- **Roles becoming global:** Roles assigned to more than one Channel. They become global Roles. Every grant stays valid, but from v4 an administrator holding their permissions in any Store can grant them there, and only administrators with `UpdateRole` globally can edit them. To keep a Role private to each Store, create one Role per Store after migrating.
 
 **Done when:** you have acted on the sections marked "action needed", and noted the "Users with role assignments" and "Role assignments to be written" counts to compare after migrating.
 
 ## Migrating the data
 
-In v3 a User received each of their Roles' permissions on every Channel the Role was assigned to. [`migrateRoleAssignmentData`](/reference/typescript-api/migration/migrate-role-assignment-data) writes out that cross product as explicit `(user, role, channel)` rows, with these exceptions:
+In v3 a User received each of their Roles' permissions on every Channel the Role was assigned to. [`migrateRoleAssignmentData`](/reference/typescript-api/migration/migrate-role-assignment-data) writes out that cross product as explicit rows, one assignment in the Channel's Store per `(user, role, channel)`, with these exceptions:
 
+- **The default Channel:** its grants become assignments in the default Channel's Store, like those on any other Channel. With `defaultChannelAssignments: 'global'` they become global assignments instead. See [Grants on the default Channel](#grants-on-the-default-channel).
 - **Customer role:** no rows. Customers get `Authenticated` on the Channels they are a member of (the `customer_channels_channel` table), derived at check time.
-- **SuperAdmin role:** one row per holder, on the default Channel. That row grants every permission on every Channel.
+- **SuperAdmin role** (and any Role carrying the `SuperAdmin` permission): one global row per holder, whatever Channels the Role was assigned to. That row grants every permission in every Store.
 - **Roles assigned to no Channel:** no rows. These Roles granted nothing in v3, so nobody loses access. The Roles themselves stay.
 - **Soft-deleted Users:** no rows. Their login already fails, so no access is lost. In v4 a deleted Administrator or API key holds no assignments.
 
-It gives every Role its owning Channel. A Role assigned to exactly one Channel is owned by that Channel. Every other Role, assigned to several Channels, to none or only to the default Channel, is owned by the default Channel. All existing grants stay valid under these owners.
+It gives every Role its owner. A Role assigned to exactly one Channel other than the default Channel is owned by that Channel's Store. Every other Role, assigned to several Channels, to none or only to the default Channel, is global. All existing grants stay valid under these owners.
+
+Seller channels are migrated like any other Channel for now: their grants become assignments in their Store. Seller detection, which turns them into Sellers, moves those assignments to the Seller later.
+
+### Grants on the default Channel
+
+In v3 the default Channel saw the data of every Channel, so an Administrator with a Role on it could work across the whole installation. The option `defaultChannelAssignments` of `migrateRoleAssignmentData` decides where those grants go:
+
+- `'store'` (the default): assignments in the default Channel's Store. Each Administrator keeps exactly the Stores they had.
+- `'global'`: global assignments. These Administrators hold their Roles in every Store, including Stores created later, so this widens them to the Stores their Roles were not granted in.
+
+```ts
+await migrateRoleAssignmentData(queryRunner, { defaultChannelAssignments: 'global' });
+```
+
+The preview lists the Users this applies to. To widen only some of them, migrate with the default and grant their Roles globally afterwards with `assignRolesToUser`. `removeLegacyRoleData` reads the option the copy ran with from the `role_assignment_migration` table, so pass it only to `migrateRoleAssignmentData`. With `synchronize: true` the default is used.
 
 It also creates the `RoleEditor` Role, without granting it to anyone, and adds the new Role permissions to the SuperAdmin Role. It leaves the v3 tables `user_roles_role` and `role_channels_channel` in place, so v3 servers keep working until the last one is replaced. [`removeLegacyRoleData`](/reference/typescript-api/migration/remove-legacy-role-data) then drops them and deletes the Customer role. The backup taken before the migration is the way back to v3, and holds the v3 grants should you need them later.
 
 ### Calling the helpers
 
-Call both helpers in your v4 migration after the generated statements that create the `role_assignment` table. For a rolling deployment, call `removeLegacyRoleData` from a later migration instead. See [Database migration](/developer-guide/migrating-from-v3/database-migration#running-the-migration) for the whole migration.
+Call both helpers in your v4 migration after the generated statements that create the `role_assignment` table, and after `migrateChannelsToStores`, which writes the Stores the assignments refer to. `migrateRoleAssignmentData` throws an error naming the Channels that have no Store yet. For a rolling deployment, call `removeLegacyRoleData` from a later migration instead. See [Database migration](/developer-guide/migrating-from-v3/database-migration#running-the-migration) for the whole migration.
 
 ```ts
 import { MigrationInterface, QueryRunner } from 'typeorm';
-import { migrateRoleAssignmentData, removeLegacyRoleData } from '@vendure/core';
+import { migrateChannelsToStores, migrateRoleAssignmentData, removeLegacyRoleData } from '@vendure/core';
 
 export class V4Upgrade1234567890 implements MigrationInterface {
     public async up(queryRunner: QueryRunner): Promise<any> {
         // --- Auto-generated DDL ---
-        // (Create role_assignment table and FK constraints)
+        // (Create the role_assignment table, the role owner columns and FK constraints)
         // ...
 
+        // --- The Stores, which the role assignments refer to ---
+        await migrateChannelsToStores(queryRunner);
         // --- Populate the new table with existing data and verify it ---
         await migrateRoleAssignmentData(queryRunner);
         // --- Drop the v3 tables once no v3 server or worker is running ---
@@ -107,12 +127,12 @@ export class V4Upgrade1234567890 implements MigrationInterface {
 When it succeeds, `migrateRoleAssignmentData` logs a line like this:
 
 ```text
-Successfully migrated 1240 role assignments to the role_assignment table in 0.8 s. It now holds 1240 role assignments for 310 users. Compare with the counts of previewRoleAssignmentMigration(). The legacy tables user_roles_role and role_channels_channel are kept for v3 servers. Once none is running, call removeLegacyRoleData().
+Successfully migrated 1240 role assignments to the role_assignment table in 0.8 s, with the grants on the default Channel in the default Channel's Store. It now holds 1240 role assignments for 310 users, of which 2 are global. Compare with the counts of previewRoleAssignmentMigration(). The legacy tables user_roles_role and role_channels_channel are kept for v3 servers. Once none is running, call removeLegacyRoleData().
 ```
 
 **Done when:** the role assignment and user counts in that line match the preview's "Role assignments to be written" and "Users with role assignments".
 
-With `dbConnectionOptions.synchronize` enabled, there is no migration to call them from. Vendure runs both on the first v4 startup instead, in one transaction. Run the preview first all the same.
+With `dbConnectionOptions.synchronize` enabled, there is no migration to call them from. Vendure runs both on the first v4 startup instead, in one transaction, after it has written the Stores, with `defaultChannelAssignments: 'store'`. Run the preview first all the same.
 
 Table names use the `entityPrefix` of your connection options.
 
@@ -122,19 +142,20 @@ Vendure v4 refuses to start while the `user_roles_role` table holds rows and `mi
 
 ### Verification
 
-After copying, `migrateRoleAssignmentData` checks that `role_assignment` holds exactly the grants the v3 tables describe under the rules above. If any row is missing or extra, it throws an error that names the affected Users, Roles and Channels, and does not record the copy, so v4 still refuses to start. It records the copy in a `role_assignment_migration` table, which `removeLegacyRoleData` reads and then drops.
+After copying, `migrateRoleAssignmentData` checks that `role_assignment` holds exactly the grants the v3 tables describe under the rules above. If any row is missing or extra, it throws an error that names the affected Users, Roles and Stores, and does not record the copy, so v4 still refuses to start. It records the copy in a `role_assignment_migration` table, which `removeLegacyRoleData` reads and then drops.
 
 ### During a rolling deployment
 
 Between `migrateRoleAssignmentData` and `removeLegacyRoleData`, v3 and v4 servers can serve the same shop. v4 works fully, but the two do not see each other's role changes:
 
 - A change made on a v4 server does not reach the v3 servers.
-- A grant revoked on a v3 server is removed from `role_assignment` when `removeLegacyRoleData` runs. Other changes made on a v3 server are not carried over. `removeLegacyRoleData` lists them as "Not applied".
+- A grant revoked on a v3 server is removed from `role_assignment` when `removeLegacyRoleData` runs.
+- A Role created on a v3 server has no owner, so v4 servers treat it as a global Role, which can be assigned in any Store. When `removeLegacyRoleData` runs, such a Role assigned to exactly one Channel other than the default Channel becomes owned by that Channel's Store, unless v4 has already assigned it elsewhere. Any other stays global. Other changes made on a v3 server are not carried over. `removeLegacyRoleData` lists them as "Not applied".
 - The Customer role cannot be assigned on v4. It exists only until `removeLegacyRoleData` deletes it.
 
 Do not change Roles, Administrators, API keys or Channels while both run. v4 logs a warning on startup until `removeLegacyRoleData` has run.
 
-Retiring the v3 servers is also a security step. Every v3 server still applies the v3 rules, for instance Role changes under `UpdateAdministrator`, against the `role` table which v4 reads too. A permission added to a shared Role on a v3 server reaches its v4 holders on every Channel where v4 assigned it, which the v3 check never sees. Keep the rolling window short, and do not give Administrators access to a v3 server once v4 serves traffic.
+Retiring the v3 servers is also a security step. Every v3 server still applies the v3 rules, for instance Role changes under `UpdateAdministrator`, against the `role` table which v4 reads too. A permission added to a global Role on a v3 server reaches its v4 holders in every Store where v4 assigned it, which the v3 check never sees. Keep the rolling window short, and do not give Administrators access to a v3 server once v4 serves traffic.
 
 <Callout type="info">
 A Customer who registers on a v4 server while v3 servers still run gets no v3 Customer role, so v3 servers refuse their customer-scoped requests, such as `activeCustomer`, with a `ForbiddenError`. Requests which reach a v4 server work. Once the last v3 server is replaced, everything works again without the Customer logging in anew. Existing Customers and guest checkouts are not affected. To avoid it, replace the v3 servers at a quiet time, or route each session to one server (sticky sessions).
@@ -148,7 +169,7 @@ If v3 and v4 servers share a session cache, for example `DefaultSessionCacheStra
 
 ### Check the result
 
-1. Log in to the Dashboard as an Administrator who is not a SuperAdmin. They see the Channels they had access to in v3.
+1. Log in to the Dashboard as an Administrator who is not a SuperAdmin. They see the Channels they had access to in v3 (with `defaultChannelAssignments: 'global'`, an Administrator of the default Channel sees every Channel).
 2. Run the `roleAssignments` query in the Admin API as a SuperAdmin. It returns the migrated rows.
 
 **Done when:** both checks pass.
@@ -174,7 +195,7 @@ The names above use the default `namespace` of the `RedisCachePlugin`, the defau
 
 In v3 the Administrator permissions covered Role CRUD. In v4 Role CRUD needs `CreateRole`, `UpdateRole` and `DeleteRole`, bundled in the `RoleEditor` Role, which the migration grants to nobody. Until a SuperAdmin grants it, only SuperAdmins can create, edit or delete Roles.
 
-An Administrator can edit or delete a Role only when they hold `UpdateRole` or `DeleteRole` on the Channel that owns it. To add permissions to a Role, they must also hold those permissions on the owning Channel and on every Channel where the Role is assigned. Grant `RoleEditor` on the default Channel to the administrators who maintain the shared Roles, and on a seller's Channel to the administrators who maintain that seller's own Roles.
+An Administrator can edit or delete a Role only when they hold `UpdateRole` or `DeleteRole` at its owner: globally for a global Role, in the Store for a Store's Role. To add permissions to a Role, they must also hold those permissions at the owner and at every scope where the Role is assigned. Grant `RoleEditor` globally to the administrators who maintain the global Roles, and in a Store to the administrators who maintain that Store's own Roles.
 
 ### Customers holding Roles
 
@@ -196,11 +217,12 @@ Without a path it runs in the current directory. It edits:
 
 - GraphQL documents (`.graphql` files and `gql` / `graphql` templates): removes `channels` from Role selections, and `channelIds` from inline `createRole` / `updateRole` inputs.
 - TypeORM and Vendure `relations` options: removes `User.roles` and `Role.channels` paths.
+- Code written against a v4 pre-release: `RoleAssignmentPair` objects `{ roleId, channelId }` become `{ roleId, scope: { storeId: channelId, sellerId: null } }`, an assignment in the Store of that Channel. It flags `Role.channel` / `Role.channelId` (now `ownerStoreId` / `ownerSellerId`, both null for a global Role), `RoleAssignment.channelId` (now `storeId` / `sellerId`) and `channelId` in a `RoleAssignmentInput` (now `scope`).
 
 Code whose replacement depends on what it is meant to do, such as reading `user.roles`, is left for you. The codemod marks it with a comment naming the replacement and logs each one:
 
 ```ts
-// TODO(vendure-v4): User.roles was removed in v4. Read the Roles of a User with RoleAssignmentService.resolveUserRoles(ctx, userId); grant or revoke them per Channel with RoleAssignmentService.assign() / remove().
+// TODO(vendure-v4): User.roles was removed in v4. Read the Roles of a User with RoleAssignmentService.resolveUserRoles(ctx, userId); grant or revoke them per scope with RoleAssignmentService.assign() / remove() and { roleId, scope: { storeId, sellerId } } pairs.
 const roles = user.roles;
 ```
 
@@ -221,17 +243,18 @@ You do not need to change:
   - To find where a Role is granted, query the `RoleAssignment` entity, for example `{ where: { roleId } }`.
   - Queries that join `user_roles_role` or `role_channels_channel` must join `role_assignment` instead.
 - `Role` is no longer `ChannelAware`. `ChannelService.assignToChannels()` and `removeFromChannels()` no longer accept a Role.
-- `Role` has a new `channel` / `channelId`: the owning Channel. `RoleService.create()` sets it to the active Channel. A Role saved directly through a repository without an owner cannot be granted until the next server start, which makes it a shared Role.
-- The new `RoleAssignment` entity has `userId`, `roleId` and `channelId`.
+- `Role` has new owner columns, `ownerStoreId` and `ownerSellerId`. Both are null for a global Role. `RoleService.create()` sets them from the context: global in a global context, the Store otherwise. A Role saved directly through a repository without an owner is global.
+- The new `RoleAssignment` entity has `userId`, `roleId` and the scope columns `storeId` and `sellerId`, both null for a global assignment. The Store of a v3 Channel has the Channel's id.
 
 ### Services
 
-To grant or revoke a Role on a Channel, use [`RoleAssignmentService.assign()`](/reference/typescript-api/services/role-assignment-service#assign) and [`remove()`](/reference/typescript-api/services/role-assignment-service#remove). Both check that the active user may grant each Role on its Channel.
+To grant or revoke a Role, use [`RoleAssignmentService.assign()`](/reference/typescript-api/services/role-assignment-service#assign) and [`remove()`](/reference/typescript-api/services/role-assignment-service#remove) with `{ roleId, scope }` pairs. Both check that the active user may grant each Role at its scope.
 
 ```diff
 - await this.roleService.assignRoleToChannel(ctx, roleId, channelId);
 - user.roles.push(role);
-+ await this.roleAssignmentService.assign(ctx, userId, [{ roleId, channelId }]);
++ // The Store of a v3 Channel has the Channel's id
++ await this.roleAssignmentService.assign(ctx, userId, [{ roleId, scope: { storeId: channelId, sellerId: null } }]);
 ```
 
 | v3 | v4 |
@@ -239,9 +262,9 @@ To grant or revoke a Role on a Channel, use [`RoleAssignmentService.assign()`](/
 | `RoleService.getChannelsForRole()` | Query the `RoleAssignment` entity by `roleId`. |
 | `RoleService.assignRoleToChannel()` | `RoleAssignmentService.assign()` |
 | `RoleService.getCustomerRole()` | Removed. There is no Customer role. |
-| `RoleService.assertActiveUserCanGrantRoles(ctx, roleIds)` | Takes `(roleId, channelId)` pairs. |
+| `RoleService.assertActiveUserCanGrantRoles(ctx, roleIds)` | Takes `{ roleId, scope }` pairs. |
 | `UserService.createApiKeyUser(ctx, identifier, roles)` | `createApiKeyUser(ctx, identifier)`, then `RoleAssignmentService.assign()`. |
-| `ExternalAuthenticationService.createAdministratorAndUser()` | Pass `roleAssignments: [{ role, channelId }]` to name the Channel of each grant. The deprecated `roles` grants a Role owned by a non-default Channel on that Channel, and a shared Role on the active Channel, which the client chooses with the `vendure-token` header. A Role is never granted on a Channel where it may not be assigned. In v3 the Roles applied on their own Channels. |
+| `ExternalAuthenticationService.createAdministratorAndUser()` | Pass `roleAssignments: [{ role, channelId }]` to name the Channel of each grant. The deprecated `roles` grants a Role owned by a Store in that Store, the SuperAdmin Role globally, and any other global Role in the Store of the active Channel, which the client chooses with the `vendure-token` header, as `roleIds` does. A Role is never granted at a scope where it may not be assigned. In v3 the Roles applied on their own Channels. |
 
 ### Events
 
@@ -258,7 +281,7 @@ To grant or revoke a Role on a Channel, use [`RoleAssignmentService.assign()`](/
   });
 ```
 
-`RoleAssignmentEvent` has `user`, `assignments` (the `{ roleId, channelId }` pairs the write changed) and `type` (`'assigned'` or `'removed'`). It fires in more cases than `RoleChangeEvent` did:
+`RoleAssignmentEvent` has `user`, `assignments` (the `{ roleId, scope }` pairs the write changed) and `type` (`'assigned'` or `'removed'`). It fires in more cases than `RoleChangeEvent` did:
 
 - It is keyed on the User, so it also covers API key Users. To get the Administrator, look it up by `event.user.id`.
 - It fires for every write that changes a grant: `assignRolesToUser`, `removeRolesFromUser`, Administrator and API key creation and updates, and SSO Administrator creation. `RoleChangeEvent` fired only on `updateAdministrator` with `roleIds`.
@@ -287,7 +310,7 @@ Removed:
 - `Role.channels`
 - `channelIds` on `CreateRoleInput` and `UpdateRoleInput`
 
-`createRole` creates the Role on the active Channel, the one in the `vendure-token` header. Send it with the default Channel's token to create a shared Role.
+`createRole` creates a global Role in a global context, such as a request with the default Channel's token, and a Role owned by the Store of the active Channel otherwise. The active user must hold `CreateRole` and every permission of the new Role at that scope: globally for a global Role.
 
 Added:
 
@@ -297,7 +320,9 @@ removeRolesFromUser(input: { userId: ID!, assignments: [RoleAssignmentInput!]! }
 roleAssignments(options: RoleAssignmentListOptions): RoleAssignmentList!
 extend type User { roleAssignments: [RoleAssignment!]! }
 
-input RoleAssignmentInput { roleId: ID!  channelId: ID! }
+input RoleAssignmentInput { roleId: ID!  scope: OwnerInput! }
+input OwnerInput { kind: OwnerKind!  storeId: ID  sellerId: ID }
+enum OwnerKind { GLOBAL STORE SELLER }
 ```
 
 - `assignRolesToUser` adds pairs, and `removeRolesFromUser` removes them. Both skip pairs that need no change.
@@ -306,23 +331,26 @@ input RoleAssignmentInput { roleId: ID!  channelId: ID! }
 - The active user must hold `UpdateAdministrator` (or `UpdateApiKey` for an API key's User) on the Channel of every pair, not only on the active Channel. The `roleAssignments` input of `createAdministrator` and `createApiKey` needs `CreateAdministrator` or `CreateApiKey` on the Channel of every pair.
 - `roleAssignments` and `User.roleAssignments` return the assignments of the Users the active user has authority over, all of them, and nothing for other Users. So the list shows exactly the assignments the active user may change.
 - `createAdministrator` and `createApiKey` accept a `roleAssignments` input.
-- `Role.channel` returns the owning Channel.
+- `Role.owner` returns the owner of the Role, and `RoleAssignment.scope` the scope of an assignment, both as an `Owner { kind, storeId, sellerId }`.
 - An API key cannot be granted the SuperAdmin Role, and can only be granted Roles on the Channels it belongs to: the Channel it was created on and the default Channel. Keys which hold SuperAdmin after migrating keep it until you remove it; replace them with keys holding the permissions they need.
 - An Administrator cannot remove their own last role assignment or delete themselves. Both would lock them out with no way back through the API.
 - An Administrator who holds no role assignments, for example one suspended by removing all their Roles, belongs to no Channel. Only an actor holding `ReadAdministrator` on every Channel can see them, and `UpdateAdministrator` (or `DeleteAdministrator`) on every Channel to change them, assign them Roles or delete them. Otherwise an Administrator of one Channel could take over a suspended Administrator of another.
 - `createRole` and `updateRole` refuse the codes of the system Roles (`__super_admin_role__`, `__role_editor_role__`) and of the v3 Customer role.
 
-#### `roleIds` now applies to the active Channel only
+#### `roleIds` now applies to the active Store only
 
 The `roleIds` input on `createAdministrator`, `updateAdministrator`, `createApiKey` and `updateApiKey`, and the `assignRoleToAdministrator` mutation, still work but are deprecated.
 
-**They now apply to the active Channel only**, the one in the `vendure-token` header. In v3 `roleIds` replaced an Administrator's Roles everywhere, and the Channels came from each Role. Single-channel stores see no difference. Multi-channel clients should move to `assignRolesToUser` and `removeRolesFromUser`, which take the id of the Administrator's User (`administrator.user.id`):
+**They now apply to the active Store only**: the Store of the active Channel, the one in the `vendure-token` header. This holds in a request to the default Channel too. The one exception is the SuperAdmin Role, which can only be assigned globally and so is assigned globally, as it applied everywhere in v3. An update replaces the global SuperAdmin assignment only in a request to the default Channel, where the v3 SuperAdmin Role was: elsewhere `roleIds` can add it but not remove it. To grant any other Role globally, use `roleAssignments` or `assignRolesToUser` with `scope: { kind: GLOBAL }`. In v3 `roleIds` replaced an Administrator's Roles everywhere, and the Channels came from each Role. Single-channel stores see no difference. Multi-channel clients should move to `assignRolesToUser` and `removeRolesFromUser`, which take the id of the Administrator's User (`administrator.user.id`):
 
 ```diff
 - updateAdministrator(input: { id: "1", roleIds: ["2", "3"] }) { id }
 + assignRolesToUser(input: {
 +     userId: "7"
-+     assignments: [{ roleId: "2", channelId: "1" }, { roleId: "3", channelId: "1" }]
++     assignments: [
++         { roleId: "2", scope: { kind: STORE, storeId: "1" } }
++         { roleId: "3", scope: { kind: STORE, storeId: "1" } }
++     ]
 + }) { id }
 ```
 
@@ -344,6 +372,16 @@ If you are upgrading from 3.7.3 or later, these already apply:
 
 - Delete the cached e2e data in `e2e/__data__` after upgrading. The cached database still has the v3 tables, and v4 refuses to start on it instead of migrating.
 - `SimpleGraphQLClient.asUserWithCredentials()` switches the client to a Channel token when the login returns exactly one Channel. Customers now get only the Channels they are a member of, so this happens more often. Set the token you want again after logging in.
+
+### From a v4 pre-release
+
+Code written against a v4 pre-release, where Roles and assignments belonged to Channels, needs these changes as well:
+
+- GraphQL: `Role.channel` is replaced by `Role.owner`, `RoleAssignment.channel` and `RoleAssignment.channelId` by `RoleAssignment.scope`, and `RoleAssignmentInput.channelId` by `scope`.
+- Entities: `Role.channel` and `Role.channelId` are replaced by `ownerStoreId` and `ownerSellerId`, and `RoleAssignment.channel` and `channelId` by `storeId` and `sellerId`.
+- `RoleService`: `isSharedRole()` becomes `isGlobalRole()`, `getGrantableChannelIdsByRole()` becomes `getGrantableScopesByRole()`, `roleIsAssignableOnChannel()` becomes `roleIsAssignableAt()`, `deleteRolesOwnedByChannel()` becomes `deleteRolesOwnedByStore()`, and `canGrant()` takes a scope instead of a Channel id.
+- `RoleAssignmentService`: `replaceRolesOnChannel()` becomes `replaceRolesFromRoleIds()`, `removeAllAssignmentsOnChannel()` becomes `removeAllAssignmentsOnScope()`, and `assertActiveUserHasPermissionOnChannels()` becomes `assertActiveUserHasPermissionAtScopes()`. Every method takes `{ roleId, scope }` pairs, as `RoleAssignmentEvent.assignments` reports them.
+- The error code `core.role-not-assignable-on-channel` is now `core.role-not-assignable-at-scope`.
 
 ## Storefront changes
 

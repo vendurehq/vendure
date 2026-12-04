@@ -171,7 +171,9 @@ test.describe('Setup checklist', () => {
                     lastName: 'Settings',
                     emailAddress,
                     password,
-                    roleAssignments: [{ roleId: createRole.id, channelId: activeChannel.id }],
+                    roleAssignments: [
+                        { roleId: createRole.id, scope: { kind: 'STORE', storeId: activeChannel.id } },
+                    ],
                 },
             },
         );

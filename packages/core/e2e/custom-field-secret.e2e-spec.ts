@@ -25,6 +25,7 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-conf
 
 import { createAdministratorDocument, createRoleDocument } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { storeScope } from './utils/role-scope';
 
 const GET_PRODUCT = gql`
     query GetProductSecret($id: ID!) {
@@ -159,7 +160,10 @@ describe('secret custom fields', () => {
                 firstName: 'CF',
                 lastName: 'Manager',
                 password: manager.password,
-                roleAssignments: ['T_1'].map(channelId => ({ roleId: createRole.id, channelId })),
+                roleAssignments: ['T_1'].map(channelId => ({
+                    roleId: createRole.id,
+                    scope: storeScope(channelId),
+                })),
             },
         });
         managerAdminId = createAdministrator.id;

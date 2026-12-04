@@ -29,7 +29,10 @@ const administrator = {
         id: 'user-1',
         identifier: 'ada',
         roleAssignments: [
-            { channelId: 'ch-2', role: { id: 'role-1', code: 'floor-staff', description: 'Floor staff' } },
+            {
+                scope: { kind: 'STORE', storeId: 'ch-2', sellerId: null },
+                role: { id: 'role-1', code: 'floor-staff', description: 'Floor staff' },
+            },
         ],
     },
 };
@@ -109,8 +112,8 @@ describe('useDashboardUserContext', () => {
                 user: {
                     ...administrator.user,
                     roleAssignments: [
-                        { channelId: 'ch-1', role },
-                        { channelId: 'ch-2', role },
+                        { scope: { kind: 'STORE', storeId: 'ch-1', sellerId: null }, role },
+                        { scope: { kind: 'STORE', storeId: 'ch-2', sellerId: null }, role },
                     ],
                 },
             },
@@ -121,14 +124,16 @@ describe('useDashboardUserContext', () => {
         expect(result?.ctx.roles).toEqual([{ ...role, channels: [{ id: 'ch-1' }, { id: 'ch-2' }] }]);
     });
 
-    it('treats the SuperAdmin role as held on every accessible channel', async () => {
+    it('treats a global assignment as held on every accessible channel', async () => {
         const superAdminRole = { id: 'role-sa', code: '__super_admin_role__', description: 'SuperAdmin' };
         useAuthMock.mockReturnValue({
             user: {
                 ...administrator,
                 user: {
                     ...administrator.user,
-                    roleAssignments: [{ channelId: 'ch-1', role: superAdminRole }],
+                    roleAssignments: [
+                        { scope: { kind: 'GLOBAL', storeId: null, sellerId: null }, role: superAdminRole },
+                    ],
                 },
             },
             channels,

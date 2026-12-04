@@ -140,6 +140,10 @@ export class OwnerAccessChecker {
             return defaultOwner;
         }
         let owner: OwnerColumnValues;
+        if (input.kind === OwnerKind.SELLER || input.sellerId != null) {
+            // TODO(v4-channels P6-1): a Seller owns the Products it creates, once Seller contexts and Listings exist.
+            throw new UserInputError('error.owner-input-seller-not-supported');
+        }
         if (input.kind === OwnerKind.GLOBAL) {
             if (input.storeId != null) {
                 throw new UserInputError('error.owner-input-store-id-not-allowed');

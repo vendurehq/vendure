@@ -19,6 +19,7 @@ import {
     duplicateEntityDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { storeScope } from './utils/role-scope';
 
 const ownedProductFragment = graphql(`
     fragment OwnedProduct on Product {
@@ -522,7 +523,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                 lastName: 'Admin',
                 emailAddress: 'store-admin@test.com',
                 password: 'test',
-                roleAssignments: [{ roleId: createRole.id, channelId: SECOND_STORE_ID }],
+                roleAssignments: [{ roleId: createRole.id, scope: storeScope(SECOND_STORE_ID) }],
             },
         });
         await adminClient.query(createAdministratorDocument, {
@@ -531,7 +532,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                 lastName: 'Admin',
                 emailAddress: 'third-store-admin@test.com',
                 password: 'test',
-                roleAssignments: [{ roleId: createRole.id, channelId: THIRD_STORE_ID }],
+                roleAssignments: [{ roleId: createRole.id, scope: storeScope(THIRD_STORE_ID) }],
             },
         });
         // Global admins which are not SuperAdmins: the role is in the default Channel, which is the
@@ -543,7 +544,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                 lastName: 'Catalog',
                 emailAddress: 'global-catalog@test.com',
                 password: 'test',
-                roleAssignments: [{ roleId: createRole.id, channelId: DEFAULT_STORE_ID }],
+                roleAssignments: [{ roleId: createRole.id, scope: storeScope(DEFAULT_STORE_ID) }],
             },
         });
         await adminClient.query(createAdministratorDocument, {
@@ -553,8 +554,8 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                 emailAddress: 'global-third@test.com',
                 password: 'test',
                 roleAssignments: [
-                    { roleId: createRole.id, channelId: DEFAULT_STORE_ID },
-                    { roleId: createRole.id, channelId: THIRD_STORE_ID },
+                    { roleId: createRole.id, scope: storeScope(DEFAULT_STORE_ID) },
+                    { roleId: createRole.id, scope: storeScope(THIRD_STORE_ID) },
                 ],
             },
         });
