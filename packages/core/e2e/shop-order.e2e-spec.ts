@@ -79,6 +79,7 @@ import {
     unsetShippingAddressDocument,
 } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { inCurrencyMarket } from './utils/currency-market';
 
 type CreateAddressInput = VariablesOf<typeof setShippingAddressDocument>['input'];
 type CreateShippingMethodInput = VariablesOf<typeof createShippingMethodDocument>['input'];
@@ -2078,7 +2079,7 @@ describe('Shop orders', () => {
                 const { addItemToOrder } = await shopClient.query(
                     addItemToOrderDocument,
                     { productVariantId: 'T_1', quantity: 1 },
-                    { currencyCode: CurrencyCode.GBP },
+                    inCurrencyMarket(CurrencyCode.GBP),
                 );
                 expect(addItemToOrder).toEqual({
                     errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
@@ -2090,7 +2091,7 @@ describe('Shop orders', () => {
                 const { product } = await shopClient.query(
                     getVariantPurchasableDocument,
                     { id: 'T_1' },
-                    { currencyCode: CurrencyCode.GBP },
+                    inCurrencyMarket(CurrencyCode.GBP),
                 );
                 expect(product?.variants.find(v => v.id === 'T_1')).toEqual({
                     id: 'T_1',
@@ -2099,9 +2100,7 @@ describe('Shop orders', () => {
                     purchasable: { isPurchasable: false, reason: 'UNAVAILABLE' },
                 });
             } finally {
-                await adminClient.query(updateChannelDocument, {
-                    input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD] },
-                });
+                // GBP stays: its Market has Orders now, so the Channel can't drop it
                 await shopClient.asAnonymousUser();
             }
         });

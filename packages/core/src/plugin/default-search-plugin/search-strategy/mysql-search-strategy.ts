@@ -128,7 +128,7 @@ export class MysqlSearchStrategy implements SearchStrategy {
                 res.map(r =>
                     mapToSearchResult(
                         r,
-                        // TODO(v4-channels P3-1): the result currency falls back to the Channel's default currency, which moves to the Market.
+                        // TODO(v4-channels P11-2): without per-currency rows the index holds the default Market's prices, in the Channel's default currency.
                         this.options.indexCurrencyCode ? r.si_currencyCode : ctx.channel.defaultCurrencyCode,
                     ),
                 ),

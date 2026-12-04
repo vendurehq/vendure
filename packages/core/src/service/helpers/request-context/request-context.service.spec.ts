@@ -141,6 +141,28 @@ describe('RequestContextService', () => {
             expect(channelService.getStoreMirror).not.toHaveBeenCalled();
         });
 
+        it('gives a context with a currency a Market of the Store in that currency', async () => {
+            const usd = new Market({ id: '3', storeId: '1', code: 'us', currencyCode: CurrencyCode.USD });
+            const { service } = createService(fullMirror(), 1, undefined, undefined, [usd]);
+            const ctx = await service.create({ apiType: 'admin', currencyCode: CurrencyCode.USD });
+            expect(ctx.marketId).toBe('3');
+            expect(ctx.currencyCode).toBe(CurrencyCode.USD);
+            await expect(
+                service.create({ apiType: 'admin', currencyCode: CurrencyCode.JPY }),
+            ).rejects.toThrow('error.currency-not-available');
+        });
+
+        it('keeps the given currency of a global context without a Store', async () => {
+            const { service } = createService(fullMirror(), 2);
+            const ctx = await service.create({
+                apiType: 'admin',
+                isGlobal: true,
+                currencyCode: CurrencyCode.JPY,
+            });
+            expect(ctx.market).toBeUndefined();
+            expect(ctx.currencyCode).toBe(CurrencyCode.JPY);
+        });
+
         // A Channel with an id but no mirror is a data error, which a fallback would hide
         it('throws when the Channel has no mirror', async () => {
             const { service } = createService({});
@@ -267,14 +289,29 @@ describe('RequestContextService', () => {
             warn.mockRestore();
         });
 
-        it('keeps the language and currency the job was enqueued in', async () => {
-            const { service } = createService(fullMirror());
-            const ctx = await service.deserialize(
-                serialized({ languageCode: LanguageCode.fr, currencyCode: CurrencyCode.USD }),
-            );
+        it('keeps the language, Market and currency the job was enqueued in', async () => {
+            const usd = new Market({ id: '3', storeId: '1', code: 'us', currencyCode: CurrencyCode.USD });
+            const { service } = createService(fullMirror(), 1, undefined, undefined, [usd]);
+            const ctx = await service.deserialize(serialized({ languageCode: LanguageCode.fr, market: usd }));
             expect(ctx.storeId).toBe('1');
             expect(ctx.store?.customFields).toEqual({ brand: 'acme' });
             expect(ctx.languageCode).toBe(LanguageCode.fr);
+            expect(ctx.marketId).toBe('3');
+            expect(ctx.currencyCode).toBe(CurrencyCode.USD);
+        });
+
+        // Before v4.0 a context had a currency and no Market
+        it('gives a context serialized before v4.0 a Market in its currency', async () => {
+            const usd = new Market({ id: '3', storeId: '1', code: 'us', currencyCode: CurrencyCode.USD });
+            const { service } = createService(fullMirror(), 1, undefined, undefined, [usd]);
+            const old = serialized();
+            delete old._store;
+            delete old._market;
+            delete old._salesChannel;
+            delete old._isGlobal;
+            old._currencyCode = CurrencyCode.USD;
+            const ctx = await service.deserialize(old);
+            expect(ctx.marketId).toBe('3');
             expect(ctx.currencyCode).toBe(CurrencyCode.USD);
         });
 
@@ -370,12 +407,37 @@ describe('RequestContextService', () => {
                 channel,
                 ...fullMirror(),
                 languageCode: LanguageCode.fr,
-                currencyCode: CurrencyCode.USD,
                 isAuthorized: true,
                 authorizedAsOwnerOnly: false,
                 ...options,
             });
         }
+
+        describe('forCurrency()', () => {
+            const usd = new Market({ id: '3', storeId: '1', code: 'us', currencyCode: CurrencyCode.USD });
+
+            it('returns the context itself in its own currency', async () => {
+                const { service } = createService(fullMirror(), 1, undefined, undefined, [usd]);
+                const ctx = buyerCtx();
+                expect(await service.forCurrency(ctx, CurrencyCode.EUR)).toBe(ctx);
+            });
+
+            it('moves to a Market of the Store in the currency, keeping the language', async () => {
+                const { service } = createService(fullMirror(), 1, undefined, undefined, [usd]);
+                const result = await service.forCurrency(buyerCtx(), CurrencyCode.USD);
+                expect(result.marketId).toBe('3');
+                expect(result.storeId).toBe('1');
+                expect(result.currencyCode).toBe(CurrencyCode.USD);
+                expect(result.languageCode).toBe(LanguageCode.fr);
+            });
+
+            it('throws when no Market of the Store has the currency', async () => {
+                const { service } = createService(fullMirror());
+                await expect(service.forCurrency(buyerCtx(), CurrencyCode.JPY)).rejects.toThrow(
+                    'error.currency-not-available',
+                );
+            });
+        });
 
         it('re-scopes to the Channel with its full rows, through the caller context', async () => {
             const { service, channelService } = createService(fullMirror(), 1, sellerMirror());
@@ -391,14 +453,30 @@ describe('RequestContextService', () => {
             expect(ctx.storeId).toBe('1');
         });
 
-        it('keeps the currency and language when asked', async () => {
-            const { service } = createService(fullMirror(), 1, sellerMirror());
+        it('keeps the currency and language when asked, in a Market of the Store with the currency', async () => {
+            const eur = new Market({
+                id: '4',
+                storeId: '2',
+                code: 'seller-eu',
+                currencyCode: CurrencyCode.EUR,
+            });
+            const { service } = createService(fullMirror(), 1, sellerMirror(), undefined, [eur]);
             const result = await service.forChannel(buyerCtx(), sellerChannel, {
                 keepCurrencyAndLanguage: true,
             });
             expect(result.storeId).toBe('2');
-            expect(result.currencyCode).toBe(CurrencyCode.USD);
+            expect(result.marketId).toBe('4');
+            expect(result.currencyCode).toBe(CurrencyCode.EUR);
             expect(result.languageCode).toBe(LanguageCode.fr);
+        });
+
+        it("keeps the currency in the Store's default Market when no Market of the Store has it", async () => {
+            const { service } = createService(fullMirror(), 1, sellerMirror());
+            const result = await service.forChannel(buyerCtx(), sellerChannel, {
+                keepCurrencyAndLanguage: true,
+            });
+            expect(result.marketId).toBe('2');
+            expect(result.currencyCode).toBe(CurrencyCode.EUR);
         });
 
         it('throws when the Channel has no mirror', async () => {

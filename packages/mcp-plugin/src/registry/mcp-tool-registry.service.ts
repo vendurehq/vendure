@@ -12,6 +12,7 @@ import {
     Order,
     Permission,
     RequestContext,
+    RequestContextService,
     SettingsStoreService,
     TransactionalConnection,
 } from '@vendure/core';
@@ -113,6 +114,7 @@ export class McpToolRegistryService implements OnApplicationBootstrap {
         private readonly configService: ConfigService,
         private readonly connection: TransactionalConnection,
         private readonly consent: McpConsentService,
+        private readonly requestContextService: RequestContextService,
         @Inject(MCP_PLUGIN_OPTIONS) private readonly options: ResolvedMcpPluginOptions,
     ) {}
 
@@ -527,10 +529,9 @@ export class McpToolRegistryService implements OnApplicationBootstrap {
         if (!cart || cart.currencyCode === ctx.currencyCode) {
             return callContext;
         }
-        // Set the same private field core sets when it changes a cart's currency. findOrCreateActiveOrder
-        // in @vendure/mcp-sdk does the same; keep the two in step.
-        const cartCtx = ctx.copy();
-        (cartCtx as any)._currencyCode = cart.currencyCode;
+        // A Market of the Store in the cart's currency. findOrCreateActiveOrder in @vendure/mcp-sdk does
+        // the same; keep the two in step.
+        const cartCtx = await this.requestContextService.forCurrency(ctx, cart.currencyCode);
         return { ...callContext, ctx: cartCtx };
     }
 

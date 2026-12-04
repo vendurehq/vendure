@@ -10,6 +10,7 @@ import { graphql as adminGraphql } from './graphql/graphql-admin';
 import { graphql as shopGraphql } from './graphql/graphql-shop';
 import { updateChannelDocument, updateProductVariantsDocument } from './graphql/shared-definitions';
 import { addItemToOrderDocument, getActiveOrderDocument } from './graphql/shop-definitions';
+import { inCurrencyMarket } from './utils/currency-market';
 
 const adminPurchasableDocument = adminGraphql(`
     query GetAdminPurchasable($id: ID!) {
@@ -85,7 +86,7 @@ describe('ProductVariant.purchasable', () => {
         const { productVariant } = await adminClient.query(
             adminPurchasableDocument,
             { id },
-            currencyCode ? { currencyCode } : undefined,
+            currencyCode ? inCurrencyMarket(currencyCode) : undefined,
         );
         return productVariant;
     }

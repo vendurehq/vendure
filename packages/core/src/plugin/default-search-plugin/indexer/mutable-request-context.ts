@@ -50,8 +50,8 @@ export class MutableRequestContext extends RequestContext {
         return this.mutatedChannel?.id ?? super.channelId;
     }
 
-    get currencyCode(): CurrencyCode {
-        return this.mutatedChannel?.defaultCurrencyCode ?? super.currencyCode;
+    get currencyCode(): CurrencyCode | undefined {
+        return this.mutatedScope ? this.mutatedScope.market?.currencyCode : super.currencyCode;
     }
 
     get store(): Store | undefined {

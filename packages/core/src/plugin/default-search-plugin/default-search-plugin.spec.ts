@@ -9,8 +9,26 @@ vi.mock('../plugin-common.module', () => ({ PluginCommonModule: class {} }));
 
 describe('DefaultSearchPlugin reindex on a TaxRate change', () => {
     async function reindexedChannels(ownerStoreId: number | null) {
-        const channels = [1, 2, 3].map(id => ({ id, code: `c${id}`, defaultTaxZone: { id: 5 } }));
-        const connection: any = { getRepository: () => ({ find: () => Promise.resolve(channels) }) };
+        const channels = [1, 2, 3].map(id => ({ id, code: `c${id}` }));
+        // Each Store's Market has the rate's Zone as its default tax Zone
+        const markets = channels.map(c => ({
+            id: c.id,
+            storeId: c.id,
+            defaultTaxZoneId: 5,
+            taxCountryCode: null,
+        }));
+        const connection: any = {
+            getRepository: (_ctx: unknown, entityType: { name: string }) => ({
+                find: (options?: { where?: { storeId?: number } }) =>
+                    Promise.resolve(
+                        entityType.name === 'Market'
+                            ? markets.filter(
+                                  m => options?.where?.storeId == null || m.storeId === options.where.storeId,
+                              )
+                            : channels,
+                    ),
+            }),
+        };
         const reindex = vi.fn();
         const requestContextService: any = { forChannel: (_ctx: unknown, c: unknown) => Promise.resolve(c) };
         const plugin = new DefaultSearchPlugin(

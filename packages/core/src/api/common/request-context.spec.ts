@@ -123,7 +123,12 @@ describe('RequestContext', () => {
         // future is not persisted into job data without a deliberate decision.
         it('serializes only the allowlisted fields', () => {
             // A context built from a Channel alone has no Market, so one is given here
-            const market = new Market({ id: '5', storeId: original.channelId, code: 'eu' });
+            const market = new Market({
+                id: '5',
+                storeId: original.channelId,
+                code: 'eu',
+                currencyCode: CurrencyCode.EUR,
+            });
             const withMarket = original.copy(original.channel, {
                 store: original.store,
                 market,

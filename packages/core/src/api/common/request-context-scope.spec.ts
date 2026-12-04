@@ -111,6 +111,19 @@ describe('RequestContext scope', () => {
         });
     });
 
+    describe('default language', () => {
+        it("is the Market's default language, then the Store's", () => {
+            const scope = mirror('1', LanguageCode.en);
+            scope.market.defaultLanguageCode = LanguageCode.de;
+            expect(createCtx({ ...scope }).languageCode).toBe(LanguageCode.de);
+            expect(createCtx(mirror('1', LanguageCode.fr)).languageCode).toBe(LanguageCode.fr);
+            const other = mirror('2', LanguageCode.en);
+            other.market.defaultLanguageCode = LanguageCode.de;
+            const copy = createCtx(mirror('1')).copy(channel('2'), other);
+            expect(copy.languageCode).toBe(LanguageCode.de);
+        });
+    });
+
     describe('scope built from the Channel', () => {
         it('is built when the constructor gets a Channel and no scope', () => {
             const ctx = createCtx({ channel: channel('7', LanguageCode.de) });
@@ -467,15 +480,17 @@ describe('RequestContext scope', () => {
 
         describe('keepCurrencyAndLanguage', () => {
             function buyerCtx() {
+                const scope = mirror('1', LanguageCode.en);
                 return createCtx({
                     channel: channel('1', LanguageCode.en),
-                    ...mirror('1', LanguageCode.en),
+                    ...scope,
+                    market: new Market({ ...scope.market, currencyCode: CurrencyCode.JPY }),
                     languageCode: LanguageCode.ja,
-                    currencyCode: CurrencyCode.JPY,
                 });
             }
 
-            it('re-scopes to the Channel and its scope but keeps the currency and language', () => {
+            // RequestContextService.forChannel() gives the copy a Market in the kept currency
+            it('re-scopes to the Channel and its scope, keeps the language, and has the currency of its Market', () => {
                 const sellerChannel = channel('2', LanguageCode.de);
                 const copy = buyerCtx().copy(sellerChannel, mirror('2', LanguageCode.de), {
                     keepCurrencyAndLanguage: true,
@@ -484,7 +499,7 @@ describe('RequestContext scope', () => {
                 expect(copy.storeId).toBe('2');
                 expect(copy.marketId).toBe('2');
                 expect(copy.salesChannelId).toBe('2');
-                expect(copy.currencyCode).toBe(CurrencyCode.JPY);
+                expect(copy.currencyCode).toBe(CurrencyCode.EUR);
                 expect(copy.languageCode).toBe(LanguageCode.ja);
             });
 
