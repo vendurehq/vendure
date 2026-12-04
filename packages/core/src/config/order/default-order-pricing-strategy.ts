@@ -1,8 +1,8 @@
 import { AdjustmentType } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import { summate } from '@vendure/common/lib/shared-utils';
-import type { OrderCalculator } from '../../service/helpers/order-calculator/order-calculator';
 import type { OrderPricingStepDeps } from '../../service/helpers/order-pricing/order-pricing-steps';
+import type { OrderTaxTargetResolver } from '../../service/helpers/order-pricing/order-tax-target-resolver';
 import type { ProductVariantService } from '../../service/services/product-variant.service';
 import type { SellerService } from '../../service/services/seller.service';
 import type { ConfigService } from '../config.service';
@@ -120,7 +120,7 @@ export interface DefaultOrderPricingStrategyOptions {
  */
 export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
     private configService: ConfigService;
-    private orderCalculator: OrderCalculator;
+    private orderTaxTargetResolver: OrderTaxTargetResolver;
     private productVariantService: ProductVariantService;
     private sellerService: SellerService;
     private stepDeps: OrderPricingStepDeps;
@@ -134,8 +134,8 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         await orderItemPriceCalculationStrategy?.init?.(injector);
         await taxLineCalculationStrategy?.init?.(injector);
         const { ConfigService: ConfigServiceType } = await import('../config.service.js');
-        const { OrderCalculator: OrderCalculatorType } =
-            await import('../../service/helpers/order-calculator/order-calculator.js');
+        const { OrderTaxTargetResolver: OrderTaxTargetResolverType } =
+            await import('../../service/helpers/order-pricing/order-tax-target-resolver.js');
         const { ProductVariantService: ProductVariantServiceType } =
             await import('../../service/services/product-variant.service.js');
         const { SellerService: SellerServiceType } = await import('../../service/services/seller.service.js');
@@ -144,7 +144,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
             await import('../../service/helpers/shipping-calculator/shipping-calculator.js');
         this.steps = await import('../../service/helpers/order-pricing/order-pricing-steps.js');
         this.configService = injector.get(ConfigServiceType);
-        this.orderCalculator = injector.get(OrderCalculatorType);
+        this.orderTaxTargetResolver = injector.get(OrderTaxTargetResolverType);
         this.productVariantService = injector.get(ProductVariantServiceType);
         this.sellerService = injector.get(SellerServiceType);
         this.stepDeps = {
@@ -271,10 +271,10 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
             keepsOwnRates(line) && (line.sellerId == null || !reratedSellers.has(String(line.sellerId)));
     }
 
-    /** The tax target, resolved as OrderCalculator resolves it, and stored on the Order when it changed. */
+    /** The tax target, resolved by OrderTaxTargetResolver, and stored on the Order when it changed. */
     private async resolveTaxTarget(ctx: RequestContext, order: Order): Promise<TaxTarget> {
-        const { zone, countryCode } = await this.orderCalculator.determineTaxTarget(ctx, order);
-        const changed = this.orderCalculator.taxTargetChanged(order, zone, countryCode);
+        const { zone, countryCode } = await this.orderTaxTargetResolver.determineTaxTarget(ctx, order);
+        const changed = this.orderTaxTargetResolver.taxTargetChanged(order, zone, countryCode);
         if (changed || order.taxCountryCode == null) {
             order.taxZoneId = zone.id;
             order.taxCountryCode = countryCode ?? '';
@@ -342,7 +342,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         order: Order,
         taxTarget: TaxTarget,
     ): (line: OrderLine) => Promise<TaxRate> {
-        const shopGetter = this.orderCalculator.createTaxRateGetter(
+        const shopGetter = this.orderTaxTargetResolver.createTaxRateGetter(
             ctx,
             taxTarget.zone,
             taxTarget.countryCode,
@@ -350,12 +350,12 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         const sellerGetters = new Map<string, Promise<(taxCategoryId: ID) => Promise<TaxRate>>>();
         const sellerGetter = async (sellerId: ID) => {
             const countryCode = await this.sellerService.getTaxOriginCountryCode(ctx, sellerId);
-            const { zone, countryCode: taxCountryCode } = await this.orderCalculator.determineTaxTarget(
+            const { zone, countryCode: taxCountryCode } = await this.orderTaxTargetResolver.determineTaxTarget(
                 ctx,
                 order,
                 { sellerId, countryCode },
             );
-            return this.orderCalculator.createTaxRateGetter(ctx, zone, taxCountryCode);
+            return this.orderTaxTargetResolver.createTaxRateGetter(ctx, zone, taxCountryCode);
         };
         return async line => {
             if (line.sellerId == null) {
@@ -514,7 +514,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         // TODO(v4-channels P6-5): a Seller's tax target is not stored, so a change of its origin doesn't price its tax-inclusive cart lines again.
         const taxTargetChanged =
             ctx.requireMarket().pricesIncludeTax &&
-            (await this.orderCalculator.taxTargetChangedSinceLastCalculation(ctx, order));
+            (await this.orderTaxTargetResolver.taxTargetChangedSinceLastCalculation(ctx, order));
         let lines = order.lines.filter(line => changedLineIds.some(id => idsAreEqual(id, line.id)));
         const quotesEveryLine =
             (lines.length > 0 || !order.orderPlacedAt) &&
@@ -548,7 +548,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
             currencyChanged,
             beforePriceComparison:
                 taxTargetChanged && !currencyChanged
-                    ? (line, price) => this.orderCalculator.convertInitialListPrice(ctx, line, price)
+                    ? (line, price) => this.orderTaxTargetResolver.convertInitialListPrice(ctx, line, price)
                     : undefined,
         });
     }
@@ -611,8 +611,8 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
 
     /**
      * The order totals on the working copy, so that promotions and shipping eligibility see
-     * current values. They are rounded as the `taxRounding` of the configured
-     * `OrderTaxCalculationStrategy` says, as the stored prices are. The line charges are left out,
+     * current values. They are rounded as `taxOptions.taxRounding` says, as the stored prices
+     * are. The line charges are left out,
      * so a promotion tests and discounts the goods only, while the stored `subTotal` includes the
      * charges.
      *
@@ -621,7 +621,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
      * first. The final amounts are set when the price calculation ends.
      */
     private recalculateTotals(order: Order, rates?: Map<PricedPart, TaxRateLine[]>) {
-        const { taxRounding } = this.configService.taxOptions.orderTaxCalculationStrategy;
+        const { taxRounding } = this.configService.taxOptions;
         if (rates) {
             // Replaced by the amounts below, before any code outside this method runs.
             for (const [part, taxLines] of rates) {
@@ -642,7 +642,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
     }
 
     private isGroupRoundedTax(): boolean {
-        return this.configService.taxOptions.orderTaxCalculationStrategy.taxRounding === 'rate-group';
+        return this.configService.taxOptions.taxRounding === 'rate-group';
     }
 
     /** See {@link priceLineFromRates}. */
@@ -961,7 +961,7 @@ function paidAmounts(taxLines: StoredTaxLine[]): SnapshotTaxLine[] {
 }
 
 /** The tax target of the Order, and whether it changed since the Order was last priced. */
-type TaxTarget = Awaited<ReturnType<OrderCalculator['determineTaxTarget']>> & { changed: boolean };
+type TaxTarget = Awaited<ReturnType<OrderTaxTargetResolver['determineTaxTarget']>> & { changed: boolean };
 
 /** The tax that a line of a placed order was paid with, and the priced state it was paid for. */
 interface PaidTax {
@@ -976,9 +976,8 @@ interface PaidTax {
  * before the run, such as a quantity change that the caller didn't list, and `pricedStateKey()`
  * rejects a line whose value the run changed, such as a new promotion share. A cancellation stores
  * the remaining units' share of the paid tax, and 0 for a line with no units left, so a partially
- * or fully cancelled line keeps it. The exception is a quoted line cancelled in more than one step:
- * the cancellation scales its last stored value, the arithmetic scales the quote, and the two can
- * round a cent apart.
+ * or fully cancelled line keeps it. A quoted line keeps it too: the next run prices it from the
+ * line price that the cancellation stored.
  */
 function paidTax(line: OrderLine, storedCharges: PricedCharge[]): PaidTax | undefined {
     if (!line.taxLines.every(t => t.amount != null) || !hasStoredValue(line, storedCharges)) {

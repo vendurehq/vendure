@@ -76,7 +76,7 @@ class OrderService implements OnApplicationBootstrap {
     deleteOrder(ctx: RequestContext, orderOrId: ID | Order) => ;
     mergeOrders(ctx: RequestContext, user: User, guestOrder?: Order, existingOrder?: Order) => Promise<Order | undefined>;
     repriceOrder(ctx: RequestContext, order: Order, input: RepriceOrderInput) => Promise<Order>;
-    applyPriceAdjustments(ctx: RequestContext, order: Order, updatedOrderLines?: OrderLine[], relations?: RelationPaths<Order>, options?: ApplyPriceAdjustmentsOptions) => Promise<Order>;
+    applyPriceAdjustments(ctx: RequestContext, order: Order, updatedOrderLines?: OrderLine[], relations?: RelationPaths<Order>, options?: OrderPricingOptions) => Promise<Order>;
     applyPriceAdjustmentsIfStale(ctx: RequestContext, order: Order) => Promise<Order>;
 }
 ```
@@ -585,7 +585,7 @@ rather than from the tax zone, so this only affects the `includesTax: 'auto'` se
 custom ShippingCalculators which derive their tax rate from the RequestContext.
 ### applyPriceAdjustments
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, updatedOrderLines?: <a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>[], relations?: RelationPaths<<a href='/reference/typescript-api/entities/order#order'>Order</a>>, options?: <a href='/reference/typescript-api/orders/order-recalculation-strategy#applypriceadjustmentsoptions'>ApplyPriceAdjustmentsOptions</a>) => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a>>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, updatedOrderLines?: <a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>[], relations?: RelationPaths<<a href='/reference/typescript-api/entities/order#order'>Order</a>>, options?: <a href='/reference/typescript-api/orders/order-pricing-options#orderpricingoptions'>OrderPricingOptions</a>) => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a>>`}   />
 
 Prices the Order as a change to the cart, and saves it: the same as calling
 `OrderService.repriceOrder` with the reason `cart`.
@@ -613,7 +613,7 @@ interface RepriceOrderInput {
     reason: OrderPricingReason;
     changedLines?: OrderLine[];
     relations?: RelationPaths<Order>;
-    options?: ApplyPriceAdjustmentsOptions;
+    options?: OrderPricingOptions;
     previous?: OrderPricingPrevious;
 }
 ```
@@ -639,10 +639,10 @@ The lines whose list prices are calculated again.
 The relations of the returned Order.
 ### options
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/orders/order-recalculation-strategy#applypriceadjustmentsoptions'>ApplyPriceAdjustmentsOptions</a>`}   />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/orders/order-pricing-options#orderpricingoptions'>OrderPricingOptions</a>`}   />
 
 How the run treats shipping and the promotions already on the Order: see
-[ApplyPriceAdjustmentsOptions](/reference/typescript-api/orders/order-recalculation-strategy#applypriceadjustmentsoptions). On a seller Order, shipping is never recalculated and
+[OrderPricingOptions](/reference/typescript-api/orders/order-pricing-options#orderpricingoptions). On a seller Order, shipping is never recalculated and
 the promotions are frozen: it keeps the discounts copied from its aggregate Order.
 ### previous
 

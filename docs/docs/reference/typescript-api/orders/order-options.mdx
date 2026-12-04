@@ -67,8 +67,9 @@ item to an Order.
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy'>OrderPricingStrategy</a>`} default={`<a href='/reference/typescript-api/orders/default-order-pricing-strategy#defaultorderpricingstrategy'>DefaultOrderPricingStrategy</a>`}  since="4.0.0"  />
 
 Prices an order: returns the parts of its price (the lines, shipping lines and surcharges,
-with their discounts and tax) that Vendure adds up and stores. The default runs the pricing
-steps of `OrderCalculator` over a working copy of the Order.
+with their discounts and tax) that Vendure adds up and stores. The default is
+[DefaultOrderPricingStrategy](/reference/typescript-api/orders/default-order-pricing-strategy#defaultorderpricingstrategy).
+It runs its pricing steps over a working copy of the Order.
 ### roundingPartLimit
 
 <MemberInfo kind="property" type={`| number         | ((ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, defaultLimit: number) => number | Promise<number>)`} default={`(ctx, order, defaultLimit) => defaultLimit`}  since="4.0.0"  />

@@ -6,6 +6,7 @@ import { createHash } from 'crypto';
 import { RequestContext } from '../../../api/common/request-context';
 import { InternalServerError } from '../../../common/error/errors';
 import { OrderTotalWouldBeNegativeError } from '../../../common/error/generated-graphql-admin-errors';
+import { lineQuoteOf } from '../../../common/order-pricing/price-arithmetic';
 import { applyRoundingPartLimit } from '../../../common/order-pricing/rounding-part-limit';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
@@ -536,8 +537,8 @@ export function orderPricingFingerprint(
             l.listPrice,
             l.listPriceIncludesTax,
             l.initialListPrice,
-            l.quotedLinePrice,
-            l.quotedQuantity,
+            lineQuoteOf(l).quotedLinePrice,
+            lineQuoteOf(l).quotedQuantity,
             l.appliedPriceList ? [String(l.appliedPriceList.id), l.appliedPriceList.code] : null,
             adjustments(l.adjustments),
             taxLines(l.taxLines),
