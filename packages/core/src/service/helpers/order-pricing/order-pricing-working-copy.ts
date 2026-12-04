@@ -4,12 +4,14 @@ import { EntitySubscriberInterface, EventSubscriber, InsertEvent, RemoveEvent, U
 import { InternalServerError } from '../../../common/error/errors';
 import { priceReadState } from '../../../common/order-pricing/frozen-price-reads';
 import {
+    lineQuoteOf,
     orderLineDiscounts,
     orderLinePriceValues,
     shippingLineDiscounts,
     shippingLinePriceValues,
     surchargePriceValues,
 } from '../../../common/order-pricing/price-arithmetic';
+import { recordLoadedLinePrice } from '../../../common/order-pricing/loaded-line-price';
 import { recordStoredLineValues } from '../../../common/order-pricing/stored-line-values';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
@@ -206,6 +208,7 @@ export function createPricingWorkingCopy(order: Order): Order {
         if (line.shippingLine) {
             lineCopy.shippingLine = shippingLineCopies.get(line.shippingLine) ?? line.shippingLine;
         }
+        Object.assign(lineCopy, lineQuoteOf(line));
         recordStoredLineValues(lineCopy, line);
         return mark(lineCopy);
     });
@@ -329,8 +332,7 @@ function pricingInputsKey(part: any): string {
         key += `|a${String(a.type)}:${String(a.amount)}`;
     }
     for (const t of part.taxLines ?? []) {
-        // An amount is a price input only together with its taxBase (see getTaxShare).
-        key += `|t${String(t.taxRate)}:${t.taxBase != null ? `${String(t.amount)}:${String(t.taxBase)}` : ''}`;
+        key += `|t${String(t.taxRate)}`;
     }
     return key;
 }
@@ -352,9 +354,19 @@ function reject(entity: unknown, operation: string) {
  *
  * TypeORM calls `beforeUpdate` only for an entity with changed columns, so saving a working copy
  * that is unchanged from the persisted rows writes nothing and doesn't throw.
+ *
+ * It also records the price and quantity of each OrderLine as it is loaded, which is the quote
+ * that the working copy prices the line from, see `lineQuoteOf()`. Not as it is saved: a save can
+ * write a new quantity before the line is priced for it.
  */
 @EventSubscriber()
 export class PricingWorkingCopySubscriber implements EntitySubscriberInterface {
+    afterLoad(entity: unknown) {
+        if (entity instanceof OrderLine && !isPricingWorkingCopy(entity)) {
+            recordLoadedLinePrice(entity);
+        }
+    }
+
     beforeInsert(event: InsertEvent<any>) {
         reject(event.entity, 'insert');
     }

@@ -309,6 +309,7 @@ Vendure behaves as follows with a line price:
 - It asks for new line prices whenever it reprices lines: after a line is added or its quantity changes, and for every line when the order moves to `ArrangingPayment`. That last step reprices the order twice, so cache the external system's answers for the duration of a request, for example with the `RequestContextCacheService`.
 - Promotions apply to the line price. Promotion actions should use `orderLine.getUnitPriceForPromotion()` as the unit price they discount, so that a percentage discount matches the line price exactly. The built-in actions do this.
 - A partial cancellation scales the line price to the remaining units without asking for a new one. Vendure records the value of the cancelled units, and refunds of those units use it.
+- A line price holds for the quantity it was given for. If the quantity of a line changes and Vendure doesn't ask for a new line price, for example when a line of a placed order is repriced without `calculateLinePrices()`, the line is priced at its unit price times the new quantity.
 - Placed orders keep their line prices if you later remove `calculateLinePrices()`.
 
 If the external system also calculates the tax, return its tax amounts from your [TaxLineCalculationStrategy](/core-concepts/taxes/#tax-amounts-from-an-external-system).

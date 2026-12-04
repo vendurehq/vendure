@@ -3,25 +3,21 @@ import { summate } from '@vendure/common/lib/shared-utils';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { ensureConfigLoaded } from '../../config/config-helpers';
-import { DefaultOrderTaxCalculationStrategy } from '../../config/tax/default-order-tax-calculation-strategy';
 import {
     createOrder,
     createRequestContext,
     rates,
+    rateTaxSummary,
     taxCategoryStandard,
-    withRateAmounts,
 } from '../../testing/order-test-utils';
 import { ShippingLine } from '../shipping-line/shipping-line.entity';
 import { Surcharge } from '../surcharge/surcharge.entity';
 
 import { Order } from './order.entity';
 
-// Order.taxSummary is stored by the pricing run. These tests check the grouping of the default
-// tax strategy, on parts with live prices as on the pricing working copy.
-const taxSummaryOf = (order: Order) => {
-    withRateAmounts(order);
-    return new DefaultOrderTaxCalculationStrategy().calculateTaxSummary(order);
-};
+// Order.taxSummary is stored by the pricing run. These tests check its grouping, on parts with
+// live prices as on the pricing working copy.
+const taxSummaryOf = (order: Order) => rateTaxSummary(order);
 
 describe('Order entity methods', () => {
     beforeAll(async () => {

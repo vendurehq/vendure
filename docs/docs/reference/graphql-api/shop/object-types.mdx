@@ -1991,7 +1991,7 @@ type Offer {
   total: Money!
   """The final payable amount. Equal to subTotalWithTax plus surchargeTotalWithTax plus shippingWithTax"""
   totalWithTax: Money!
-  """The charges on the OrderLines and ShippingLines, such as deposits or eco fees"""
+  """The charges on the OrderLines, such as deposits or eco fees"""
   charges: [Charge!]!
   """
   \`ESTIMATE\` while the prices may still change, for example while an external price service is
@@ -3684,7 +3684,6 @@ type ShippingCountryNotInMarketError {
     ShippingMethod: '/reference/graphql-api/shop/object-types#shippingmethod',
     Money: '/reference/graphql-api/shop/object-types#money',
     Discount: '/reference/graphql-api/shop/object-types#discount',
-    Charge: '/reference/graphql-api/shop/object-types#charge',
     String: '/reference/graphql-api/shop/object-types#string',
     TaxLine: '/reference/graphql-api/shop/object-types#taxline',
     JSON: '/reference/graphql-api/shop/object-types#json',
@@ -3702,7 +3701,6 @@ type ShippingCountryNotInMarketError {
   discountedPrice: Money!
   discountedPriceWithTax: Money!
   discounts: [Discount!]!
-  charges: [Charge!]!
   """The code of the chosen ShippingOption, as returned by the ShippingCalculator. Null when the calculator returns a single result without a code."""
   shippingOptionCode: String
   """The name of the chosen ShippingOption, as returned by the ShippingCalculator the last time the ShippingLine was priced"""

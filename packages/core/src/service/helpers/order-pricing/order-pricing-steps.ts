@@ -20,7 +20,7 @@ import { Order } from '../../../entity/order/order.entity';
 import { Promotion, PromotionState } from '../../../entity/promotion/promotion.entity';
 import { ShippingLine } from '../../../entity/shipping-line/shipping-line.entity';
 import { ShippingMethodService } from '../../services/shipping-method.service';
-import { prorate } from '../order-calculator/prorate';
+import { prorate } from './prorate';
 import {
     findShippingOption,
     setShippingLineOption,

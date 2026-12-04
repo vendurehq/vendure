@@ -39,7 +39,7 @@ export function orderViewOfLines(order: Order, lines: OrderLine[]): Order {
         shippingLines: { value: shippingLines, writable: true, enumerable: true },
         surcharges: { value: [], writable: true, enumerable: true },
     });
-    const { taxRounding } = getConfig().taxOptions.orderTaxCalculationStrategy;
+    const { taxRounding } = getConfig().taxOptions;
     const totals = readWithFrozenPriceInputs(order, () => pricingRunTotals(view, taxRounding));
     Object.defineProperties(view, {
         subTotal: { value: totals.subTotal, writable: true, enumerable: true },

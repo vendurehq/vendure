@@ -13,7 +13,7 @@ import { PUBLIC_BUYER_TARGET_TYPE } from './catalog/buyer-target-strategy';
 import { resetConfig } from './config-helpers';
 import { ConfigService } from './config.service';
 import { ConfigDefType, getConfigurableOperationDefinitions } from './configurable-operation-registry';
-import { assertNoCalculateOrderTotals } from './tax/assert-no-calculate-order-totals';
+import { assertNoOrderTaxCalculationStrategy } from './tax/assert-no-order-tax-calculation-strategy';
 
 @Module({
     providers: [ConfigService],
@@ -28,7 +28,7 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
     async onApplicationBootstrap() {
         this.validateRefundDestinations();
         this.validateBuyerTargetStrategies();
-        assertNoCalculateOrderTotals(this.configService.taxOptions.orderTaxCalculationStrategy);
+        assertNoOrderTaxCalculationStrategy(this.configService.taxOptions);
         await this.initInjectableStrategies();
         await this.initConfigurableOperations();
         this.assertSecretConfigArgsAreValid();
@@ -240,7 +240,7 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
             entityAccessControlStrategy,
             customerStoreLinkStrategy,
         } = this.configService.authOptions;
-        const { taxZoneStrategy, taxLineCalculationStrategy, orderTaxCalculationStrategy } =
+        const { taxZoneStrategy, taxLineCalculationStrategy } =
             this.configService.taxOptions;
         const { jobQueueStrategy, jobBufferStorageStrategy } = this.configService.jobQueueOptions;
         const { schedulerStrategy } = this.configService.schedulerOptions;
@@ -285,7 +285,6 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
             assetStorageStrategy,
             taxZoneStrategy,
             taxLineCalculationStrategy,
-            orderTaxCalculationStrategy,
             jobQueueStrategy,
             jobBufferStorageStrategy,
             mergeStrategy,

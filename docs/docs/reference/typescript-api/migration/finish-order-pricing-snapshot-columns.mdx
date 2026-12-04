@@ -2,15 +2,17 @@
 title: "FinishOrderPricingSnapshotColumns"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_order_pricing_upgrade.ts" sourceLine="137" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_order_pricing_upgrade.ts" sourceLine="145" packageName="@vendure/core" since="4.0.0" />
 
 Sets the NOT NULL constraints and the defaults of the order pricing snapshot columns, as the
 v4 entities declare them. The v4 migration from 3.x adds these columns nullable, so that
 [backfillOrderPricingSnapshot](/reference/typescript-api/migration/backfill-order-pricing-snapshot#backfillorderpricingsnapshot) can find the orders it hasn't converted yet; this runs in
 the migration after it. It refuses while an order has no `total`, which means the backfill
-hasn't finished.
+hasn't finished. It then drops the `quotedLinePrice` and `quotedQuantity` columns of 3.9, which
+only the backfill reads.
 
-Run it in a migration with a transaction (the default). On SQLite each table is rebuilt once.
+Run it in a migration with a transaction (the default). On SQLite each table is rebuilt once,
+and `order_line` a second time when it still has the 3.9 quote columns.
 
 *Example*
 

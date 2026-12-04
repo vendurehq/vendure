@@ -8,6 +8,7 @@ import {
     VendureConfig,
 } from '@vendure/core';
 import { writeMigrationFiles } from '@vendure/core/dist/migrate';
+import { restoreV39QuoteColumns } from '@vendure/core/dist/migration-utils/v4_0_order_pricing_v39_columns';
 import { createTestEnvironment } from '@vendure/testing';
 import fs from 'fs-extra';
 import path from 'path';
@@ -22,12 +23,13 @@ import { addItemToOrderDocument } from '../graphql/shop-definitions';
 
 import { addPaymentToOrder, proceedToArrangingPayment } from './test-order-utils';
 
-/** The columns that v3.9 added, which a 3.8 database doesn't have. */
+/**
+ * The columns that v3.9 added and v4 keeps, which a 3.8 database doesn't have. The quote columns
+ * of 3.9, which v4 drops, are added for a 3.9 database.
+ */
 const V39_COLUMNS = [
     { entity: 'CancellationLine', name: 'price' },
     { entity: 'CancellationLine', name: 'priceWithTax' },
-    { entity: 'OrderLine', name: 'quotedLinePrice' },
-    { entity: 'OrderLine', name: 'quotedQuantity' },
 ];
 
 /**
@@ -173,6 +175,9 @@ export function setUpOrderPricingUpgradeTests(suiteName: string, config: Require
                 }
                 await qr.dropColumns(table, columns);
             }
+            if (v39) {
+                await restoreV39QuoteColumns(qr);
+            }
             // On v3 every shipping line has a ShippingMethod.
             const shipping = (await qr.getTable(metadataOf('ShippingLine').tablePath))!;
             const method = shipping.findColumnByName('shippingMethodId')!;
@@ -212,19 +217,15 @@ export function setUpOrderPricingUpgradeTests(suiteName: string, config: Require
 
     /** The stored prices of the orders, without IDs or times, in the orders' order. */
     async function pricesOf(orderIds: string[], source = ds()) {
-        const orders = await source
-            .getRepository(Order)
-            .find({
-                where: orderIds.map(id => ({ id })),
-                relations: { lines: true, shippingLines: true, surcharges: true },
-                order: { id: 'ASC' },
-            });
-        const cancellations = await source
-            .getRepository('CancellationLine')
-            .find({
-                where: orders.flatMap(o => o.lines.map(l => ({ orderLineId: l.id }))),
-                order: { createdAt: 'ASC', id: 'ASC' },
-            });
+        const orders = await source.getRepository(Order).find({
+            where: orderIds.map(id => ({ id })),
+            relations: { lines: true, shippingLines: true, surcharges: true },
+            order: { id: 'ASC' },
+        });
+        const cancellations = await source.getRepository('CancellationLine').find({
+            where: orders.flatMap(o => o.lines.map(l => ({ orderLineId: l.id }))),
+            order: { createdAt: 'ASC', id: 'ASC' },
+        });
         const byId = <T extends { id: any }>(rows: T[]) =>
             [...rows].sort((a, b) => Number(a.id) - Number(b.id));
         return orders.map(o => ({
@@ -266,6 +267,7 @@ export function setUpOrderPricingUpgradeTests(suiteName: string, config: Require
 
     return {
         server,
+        adminClient,
         ds,
         migrationsDir,
         withQueryRunner,

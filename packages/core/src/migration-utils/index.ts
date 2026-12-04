@@ -44,6 +44,7 @@ export {
     V4_ORDER_PRICING_SNAPSHOT_INDICES,
 } from './v4_0_order_pricing_snapshot_columns';
 export {
+    RevertOrderPricingSnapshotColumnsOptions,
     finishOrderPricingSnapshotColumns,
     revertOrderPricingSnapshotColumns,
 } from './v4_0_order_pricing_upgrade';
