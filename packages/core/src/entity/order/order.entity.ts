@@ -101,7 +101,7 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
     /**
      * @description
      * The date & time that the Order's prices, promotions and taxes were last recalculated via
-     * {@link OrderService.applyPriceAdjustments}. Used by the configured {@link OrderRecalculationStrategy}
+     * {@link OrderService.repriceOrder}. Used by the configured {@link OrderRecalculationStrategy}
      * to determine whether an active Order is stale and should be recalculated on read.
      * Shipping method eligibility and rates are NOT included in read-time recalculation.
      *

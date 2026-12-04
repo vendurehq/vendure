@@ -16,6 +16,7 @@ import {
     OrderLinePriceResult,
     OrderPriceResult,
     OrderPricingOptions,
+    OrderPricingPrevious,
     OrderPricingReason,
     OrderPricingStrategy,
 } from '../../../config/order/order-pricing-strategy';
@@ -63,6 +64,8 @@ export interface OrderPricingRun {
     promotions: Promotion[];
     /** See `OrderPricingInput.keptLines`. */
     keptLines?: OrderLinePriceResult[];
+    /** See `OrderPricingInput.previous`. */
+    previous?: OrderPricingPrevious;
 }
 
 /** A pricing run before its invariants are checked: see `OrderPricingRunner.checked()`. */
@@ -167,6 +170,7 @@ export class OrderPricingRunner {
             options: run.options,
             promotions: run.promotions,
             ...(run.keptLines?.length ? { keptLines: structuredClone(run.keptLines) } : {}),
+            ...(run.previous ? { previous: structuredClone(run.previous) } : {}),
             fingerprint,
         });
         const sourceViolations = assignSurchargeSources(workingCopy, result.surcharges);
@@ -457,7 +461,7 @@ function requestPricingCache(ctx: RequestContext): Map<string, OrderPricingRunRe
  * prices, quotes, adjustments, charges, tax lines and custom fields; the shipping lines and surcharges with
  * theirs; coupon codes, addresses, customer, tax target and the Order's custom fields; the
  * channel, currency and price basis of the request; and the run's reason, options, changed lines,
- * shipping selection and candidate promotions.
+ * shipping selection, candidate promotions and previous values.
  */
 export function orderPricingFingerprint(
     ctx: RequestContext,
@@ -471,6 +475,7 @@ export function orderPricingFingerprint(
         | 'priceLines'
         | 'promotions'
         | 'keptLines'
+        | 'previous'
     >,
 ): string {
     const adjustments = (items: Array<{ adjustmentSource: string; type: string; amount: number }> = []) =>
@@ -536,6 +541,7 @@ export function orderPricingFingerprint(
         options: run.options,
         changedLineIds: (run.changedLineIds ?? []).map(String),
         keptLineIds: (run.keptLines ?? []).map(l => String(l.orderLineId)),
+        previousLines: run.previous ? run.previous.lines : null,
         shippingSelectionChanged: run.shippingSelectionChanged ?? false,
         priceLines: run.priceLines !== false,
         promotions: (run.promotions ?? []).map(p => [id(p.id), p.updatedAt?.valueOf() ?? null]),

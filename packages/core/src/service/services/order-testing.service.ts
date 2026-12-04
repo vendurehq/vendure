@@ -140,7 +140,8 @@ export class OrderTestingService {
         await this.orderPricingRunner.priceAndStore(ctx, mockOrder, {
             changedLineIds: [],
             priceLines: false,
-            reason: 'recalculation',
+            // A preview of the cart's shipping prices
+            reason: 'cart',
             options: {},
             promotions: [],
         });
