@@ -1,3 +1,4 @@
+import { Money } from '@/vdb/components/data-display/money.js';
 import { HistoryEntry, HistoryEntryProps } from '@/vdb/framework/history-entry/history-entry.js';
 import { useDynamicTranslations } from '@/vdb/hooks/use-dynamic-translations.js';
 import { Trans } from '@lingui/react/macro';
@@ -68,13 +69,28 @@ export function OrderFulfillmentComponent(props: Readonly<HistoryEntryProps>) {
     );
 }
 
-export function OrderModifiedComponent(props: Readonly<HistoryEntryProps>) {
+export function OrderModifiedComponent({
+    currencyCode,
+    ...props
+}: Readonly<HistoryEntryProps & { currencyCode?: string }>) {
     const { entry } = props;
+    // Entries created before v4.0 don't store the totals
+    const previousTotal = entry.data.previousTotalWithTax;
+    const total = entry.data.totalWithTax;
+    const hasTotals = currencyCode && typeof previousTotal === 'number' && typeof total === 'number';
     return (
         <HistoryEntry {...props}>
             <p className="text-xs text-muted-foreground">
                 <Trans>Order modification #{entry.data.modificationId}</Trans>
             </p>
+            {hasTotals && (
+                <p className="text-xs text-muted-foreground" data-testid="order-modified-totals">
+                    <Trans>
+                        Total changed from <Money value={previousTotal} currency={currencyCode} /> to{' '}
+                        <Money value={total} currency={currencyCode} />
+                    </Trans>
+                </p>
+            )}
             {entry.data.promotionsFrozen === true && (
                 <p className="text-xs text-muted-foreground">
                     <Trans>The discounts the order was paid with were kept</Trans>

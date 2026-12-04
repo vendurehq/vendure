@@ -28,6 +28,7 @@ import { CustomerAddressSelector } from './components/customer-address-selector.
 import { DraftOrderStatus } from './components/draft-order-status.js';
 import { EditOrderTable } from './components/edit-order-table.js';
 import { OrderAddress } from './components/order-address.js';
+import { hasPricingStatus, OrderPricingStatus } from './components/order-pricing-status.js';
 import {
     addItemToDraftOrderDocument,
     adjustDraftOrderLineDocument,
@@ -48,7 +49,12 @@ import {
     unsetShippingAddressForDraftOrderDocument,
 } from './orders.graphql.js';
 import { loadDraftOrder } from './utils/order-detail-loaders.js';
-import { toAddressCustomFieldsInput, toCustomFieldsInput } from './utils/order-utils.js';
+import {
+    DraftCompletionState,
+    getDraftCompletionBlocker,
+    toAddressCustomFieldsInput,
+    toCustomFieldsInput,
+} from './utils/order-utils.js';
 
 export const Route = createFileRoute('/_authenticated/_orders/orders_/draft/$id')({
     component: DraftOrderPage,
@@ -387,12 +393,14 @@ function DraftOrderPage() {
         });
     };
 
-    const hasCustomer = !!entity.customer;
-    const hasLines = entity.lines.length > 0;
-    const hasShippingMethod = entity.shippingLines.length > 0;
-    const isDraftState = entity.state === 'Draft';
-
-    const isCompleteDraftDisabled = !hasCustomer || !hasLines || !hasShippingMethod || !isDraftState;
+    const completionState: DraftCompletionState = {
+        hasCustomer: !!entity.customer,
+        hasLines: entity.lines.length > 0,
+        hasShippingMethod: entity.shippingLines.length > 0,
+        isDraftState: entity.state === 'Draft',
+        isEstimate: entity.pricingStatus === 'ESTIMATE',
+    };
+    const isCompleteDraftDisabled = getDraftCompletionBlocker(completionState) !== undefined;
 
     return (
         <Page pageId="draft-order-detail" form={form} entity={entity}>
@@ -431,13 +439,13 @@ function DraftOrderPage() {
                     blockId="draft-order-status"
                     title={<Trans>Draft order status</Trans>}
                 >
-                    <DraftOrderStatus
-                        hasCustomer={hasCustomer}
-                        hasLines={hasLines}
-                        hasShippingMethod={hasShippingMethod}
-                        isDraftState={isDraftState}
-                    />
+                    <DraftOrderStatus {...completionState} />
                 </PageBlock>
+                {hasPricingStatus(entity) && (
+                    <PageBlock column="main" blockId="order-pricing-status" layout="bare">
+                        <OrderPricingStatus order={entity} />
+                    </PageBlock>
+                )}
                 <PageBlock column="main" blockId="order-table">
                     <EditOrderTable
                         order={entity}

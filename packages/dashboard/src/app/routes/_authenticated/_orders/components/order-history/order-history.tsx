@@ -72,7 +72,7 @@ export function OrderHistory({
         } else if (entry.type === 'ORDER_FULFILLMENT') {
             return <OrderFulfillmentComponent {...props} />;
         } else if (entry.type === 'ORDER_MODIFIED') {
-            return <OrderModifiedComponent {...props} />;
+            return <OrderModifiedComponent {...props} currencyCode={order?.currencyCode} />;
         } else if (entry.type === 'ORDER_CUSTOMER_UPDATED') {
             return <OrderCustomerUpdatedComponent {...props} />;
         } else if (entry.type === 'ORDER_CANCELLATION') {

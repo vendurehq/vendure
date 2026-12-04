@@ -37,7 +37,6 @@ import {
     shouldShowAddManualPaymentButton,
 } from '../utils/order-utils.js';
 
-
 import { AddManualPaymentDialog } from './add-manual-payment-dialog.js';
 import { CancelOrderDialog } from './cancel-order-dialog.js';
 import { FulfillOrderDialog } from './fulfill-order-dialog.js';
@@ -45,6 +44,7 @@ import { FulfillmentDetails } from './fulfillment-details.js';
 import { OrderAddress } from './order-address.js';
 import { OrderHistoryContainer } from './order-history/order-history-container.js';
 import { orderHistoryQueryKey } from './order-history/use-order-history.js';
+import { hasPricingStatus, OrderPricingStatus } from './order-pricing-status.js';
 import { OrderProcessDialog } from './order-process-dialog.js';
 import { OrderTable } from './order-table.js';
 import { OrderTaxSummary } from './order-tax-summary.js';
@@ -279,6 +279,11 @@ export function OrderDetailShared({
                 )}
                 {/* Main Column Blocks */}
                 {beforeOrderTable?.(entity)}
+                {hasPricingStatus(entity) && (
+                    <PageBlock column="main" blockId="order-pricing-status" layout="bare">
+                        <OrderPricingStatus order={entity} />
+                    </PageBlock>
+                )}
                 <PageBlock column="main" blockId="order-table" layout="bare">
                     <OrderTable order={entity} pageId={pageId} />
                 </PageBlock>
