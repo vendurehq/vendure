@@ -485,23 +485,31 @@ export function orderPricingFingerprint(
         items.map(t => [t.description, t.taxRate, t.amount ?? null]);
     const id = (value: ID | null | undefined) => (value != null ? String(value) : null);
     const intent = {
-        lines: (order.lines ?? []).map(l => [
-            id(l.id),
-            id(l.productVariantId),
-            id(l.taxCategoryId),
-            id(l.shippingLineId),
-            l.quantity,
-            l.orderPlacedQuantity,
-            l.listPrice,
-            l.listPriceIncludesTax,
-            l.initialListPrice,
-            lineQuoteOf(l).quotedLinePrice,
-            lineQuoteOf(l).quotedQuantity,
-            adjustments(l.adjustments),
-            taxLines(l.taxLines),
-            (l.charges ?? []).map(c => [c.adjustmentSource, c.amount, c.amountWithTax, taxLines(c.taxLines)]),
-            l.customFields,
-        ]),
+        lines: (order.lines ?? []).map(l => {
+            const quote = lineQuoteOf(l);
+            return [
+                id(l.id),
+                id(l.productVariantId),
+                id(l.taxCategoryId),
+                id(l.shippingLineId),
+                l.quantity,
+                l.orderPlacedQuantity,
+                l.listPrice,
+                l.listPriceIncludesTax,
+                l.initialListPrice,
+                quote.quotedLinePrice,
+                quote.quotedQuantity,
+                adjustments(l.adjustments),
+                taxLines(l.taxLines),
+                (l.charges ?? []).map(c => [
+                    c.adjustmentSource,
+                    c.amount,
+                    c.amountWithTax,
+                    taxLines(c.taxLines),
+                ]),
+                l.customFields,
+            ];
+        }),
         couponCodes: order.couponCodes ?? [],
         // The run writes the applied Promotions to the Order, so an Order loaded without them
         // must not share a cached run with one that has them

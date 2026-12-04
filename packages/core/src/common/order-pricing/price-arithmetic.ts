@@ -4,8 +4,10 @@ import { summate } from '@vendure/common/lib/shared-utils';
 import { roundMoney } from '../round-money';
 import { convertTaxBasis, grossPriceOf, netPriceOf, StoredTaxLine } from '../tax-utils';
 
+import { priceReadState } from './frozen-price-reads';
 import { loadedLinePrice } from './loaded-line-price';
 import { TaxRateLine } from './order-price-snapshot-types';
+import { cachedPriceValues } from './part-price-cache';
 
 /**
  * The pricing inputs of an order line. `OrderLine` has this shape, so an entity or a plain
@@ -215,31 +217,62 @@ export function orderLinePrice(
     adjustments?: LineAdjustmentFilter,
 ): number {
     const quote = getQuote(line);
+    const total = orderLineTotal(line, quote, quantity, adjustments);
+    return roundMoney(lineWithTaxBasis(line, total, withTax), quote ? 1 : quantity);
+}
+
+/**
+ * The unrounded total of `quantity` units of the line in the basis of its list price, as
+ * {@link orderLinePrice} rounds it.
+ */
+function orderLineTotal(
+    line: OrderLinePricingInput,
+    quote: { price: number; quantity: number } | undefined,
+    quantity: number,
+    adjustments?: LineAdjustmentFilter,
+): number {
     const quoted = quote != null;
     const amount = quote ? scaleAmount(quote.price, quantity, quote.quantity) : line.listPrice;
     const adjustmentTotal = orderLineAdjustmentTotal(line, quantity, quoted, adjustments);
     // Rescaled promotions are rounded to whole units, so they can exceed the scaled quote.
-    const total = quoted ? Math.max(0, amount + adjustmentTotal) : amount + adjustmentTotal;
-    const roundingQuantity = quoted ? 1 : quantity;
-    return roundMoney(lineWithTaxBasis(line, total, withTax), roundingQuantity);
+    return quoted ? Math.max(0, amount + adjustmentTotal) : amount + adjustmentTotal;
 }
 
+/**
+ * Every price of the line: each value is {@link orderLinePrice} for its quantity, tax basis and
+ * adjustments. The totals that the values share are computed once.
+ */
 export function orderLinePriceValues(line: OrderLinePricingInput): OrderLinePriceValues {
     const q = line.quantity;
     const P = AdjustmentType.PROMOTION;
+    const quote = getQuote(line);
+    const lineQuantity = quote ? 1 : q;
+    const taxRate = taxRateOf(line.taxLines);
+    const gross = !!line.listPriceIncludesTax;
+    const net = (total: number, quantity: number) =>
+        roundMoney(gross ? netPriceOf(total, taxRate) : total, quantity);
+    const withTax = (total: number, quantity: number) =>
+        roundMoney(gross ? total : grossPriceOf(total, taxRate), quantity);
+    const unit = orderLineTotal(line, quote, 1);
+    const discountedUnit = orderLineTotal(line, quote, 1, P);
+    const proratedUnit = orderLineTotal(line, quote, 1, 'all');
+    // Without a quote, the total doesn't depend on the quantity: it is rounded for it.
+    const full = quote ? orderLineTotal(line, quote, q) : unit;
+    const discounted = quote ? orderLineTotal(line, quote, q, P) : discountedUnit;
+    const prorated = quote ? orderLineTotal(line, quote, q, 'all') : proratedUnit;
     return {
-        unitPrice: orderLinePrice(line, false, 1),
-        unitPriceWithTax: orderLinePrice(line, true, 1),
-        discountedUnitPrice: orderLinePrice(line, false, 1, P),
-        discountedUnitPriceWithTax: orderLinePrice(line, true, 1, P),
-        proratedUnitPrice: orderLinePrice(line, false, 1, 'all'),
-        proratedUnitPriceWithTax: orderLinePrice(line, true, 1, 'all'),
-        linePrice: orderLinePrice(line, false, q),
-        linePriceWithTax: orderLinePrice(line, true, q),
-        discountedLinePrice: orderLinePrice(line, false, q, P),
-        discountedLinePriceWithTax: orderLinePrice(line, true, q, P),
-        proratedLinePrice: orderLinePrice(line, false, q, 'all'),
-        proratedLinePriceWithTax: orderLinePrice(line, true, q, 'all'),
+        unitPrice: net(unit, 1),
+        unitPriceWithTax: withTax(unit, 1),
+        discountedUnitPrice: net(discountedUnit, 1),
+        discountedUnitPriceWithTax: withTax(discountedUnit, 1),
+        proratedUnitPrice: net(proratedUnit, 1),
+        proratedUnitPriceWithTax: withTax(proratedUnit, 1),
+        linePrice: net(full, lineQuantity),
+        linePriceWithTax: withTax(full, lineQuantity),
+        discountedLinePrice: net(discounted, lineQuantity),
+        discountedLinePriceWithTax: withTax(discounted, lineQuantity),
+        proratedLinePrice: net(prorated, lineQuantity),
+        proratedLinePriceWithTax: withTax(prorated, lineQuantity),
     };
 }
 
@@ -403,16 +436,18 @@ export interface RateBasedOrderTotals {
  * Surcharges are not part of either.
  */
 export function rateBasedOrderTotals(order: OrderTotalsInput): RateBasedOrderTotals {
+    const { epoch } = priceReadState(order);
     let subTotal = 0;
     let subTotalWithTax = 0;
     for (const line of order.lines ?? []) {
-        subTotal += orderLinePrice(line, false, line.quantity, 'all');
-        subTotalWithTax += orderLinePrice(line, true, line.quantity, 'all');
+        const values = cachedPriceValues(line, orderLinePriceValues, epoch);
+        subTotal += values.proratedLinePrice;
+        subTotalWithTax += values.proratedLinePriceWithTax;
     }
     let shipping = 0;
     let shippingWithTax = 0;
     for (const shippingLine of order.shippingLines ?? []) {
-        const values = shippingLinePriceValues(shippingLine);
+        const values = cachedPriceValues(shippingLine, shippingLinePriceValues, epoch);
         shipping += values.discountedPrice;
         shippingWithTax += values.discountedPriceWithTax;
     }

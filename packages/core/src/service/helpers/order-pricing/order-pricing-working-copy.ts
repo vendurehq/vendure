@@ -3,6 +3,8 @@ import { EntitySubscriberInterface, EventSubscriber, InsertEvent, RemoveEvent, U
 
 import { InternalServerError } from '../../../common/error/errors';
 import { priceReadState } from '../../../common/order-pricing/frozen-price-reads';
+import { recordLoadedLinePrice } from '../../../common/order-pricing/loaded-line-price';
+import { cachedPriceValues } from '../../../common/order-pricing/part-price-cache';
 import {
     lineQuoteOf,
     orderLineDiscounts,
@@ -11,7 +13,6 @@ import {
     shippingLinePriceValues,
     surchargePriceValues,
 } from '../../../common/order-pricing/price-arithmetic';
-import { recordLoadedLinePrice } from '../../../common/order-pricing/loaded-line-price';
 import { recordStoredLineValues } from '../../../common/order-pricing/stored-line-values';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
@@ -93,8 +94,8 @@ function cloneValue<T>(value: T): T {
         return value;
     }
     const result: any = {};
-    for (const [k, v] of Object.entries(value)) {
-        result[k] = cloneValue(v);
+    for (const k of Object.keys(value)) {
+        result[k] = cloneValue((value as any)[k]);
     }
     return result as T;
 }
@@ -109,8 +110,8 @@ function cloneCustomFields<T>(value: T): T {
         return cloneValue(value);
     }
     const result = Object.create(Object.getPrototypeOf(value));
-    for (const [k, v] of Object.entries(value)) {
-        result[k] = cloneValue(v);
+    for (const k of Object.keys(value)) {
+        result[k] = cloneValue((value as any)[k]);
     }
     return result as T;
 }
@@ -239,11 +240,11 @@ export function toListPriceBasis(
  * copy's `surchargeTotal`, `total` and `totalWithTax` follow from them. `subTotal` and `shipping`
  * are set by the steps.
  *
- * The values of a part are computed once per state of its inputs. The key holds every input the
- * price functions read, so a changed price, quantity, adjustment amount or tax line (also one
- * changed in place) computes them again. Without the cache every read of one field would compute
- * all of them, and the steps read every line after each change. While
- * `readWithFrozenPriceInputs()` runs, each part checks its key once. `discounts` copies whole
+ * The values of a part are computed once per state of its inputs, by `cachedPriceValues()`, which
+ * the order totals and the tax from the rates read as well. A changed price, quantity, adjustment
+ * amount or tax rate (also one changed in place) computes them again. Without the cache every read
+ * of one field would compute all of them, and the steps read every line after each change. While
+ * `readWithFrozenPriceInputs()` runs, each part checks its inputs once. `discounts` copies whole
  * adjustments, so it is computed on each read.
  */
 export function defineLivePrices(copy: Order) {
@@ -253,23 +254,8 @@ export function defineLivePrices(copy: Order) {
         compute: (part: T) => object,
         discounts?: (part: T) => unknown,
     ) => {
-        let cachedKey: string | undefined;
-        let cached: any;
-        let checkedInEpoch: number | undefined;
-        const prices = () => {
-            const epoch = readState.epoch;
-            if (epoch !== undefined && epoch === checkedInEpoch) {
-                return cached;
-            }
-            const key = pricingInputsKey(part);
-            if (key !== cachedKey) {
-                cached = compute(part);
-                cachedKey = key;
-            }
-            checkedInEpoch = epoch;
-            return cached;
-        };
-        for (const key of Object.keys(compute(part))) {
+        const prices = () => cachedPriceValues(part, compute, readState.epoch) as any;
+        for (const key of Object.keys(prices())) {
             Object.defineProperty(part, key, {
                 get: () => prices()[key],
                 enumerable: false,
@@ -307,23 +293,6 @@ export function defineLivePrices(copy: Order) {
             configurable: true,
         });
     }
-}
-
-/**
- * Every input that `orderLinePriceValues`, `shippingLinePriceValues` and `surchargePriceValues`
- * read, as one string.
- */
-function pricingInputsKey(part: any): string {
-    let key =
-        `${String(part.listPrice)}|${String(part.listPriceIncludesTax)}|${String(part.quantity)}|` +
-        `${String(part.orderPlacedQuantity)}|${String(part.quotedLinePrice)}|${String(part.quotedQuantity)}`;
-    for (const a of part.adjustments ?? []) {
-        key += `|a${String(a.type)}:${String(a.amount)}`;
-    }
-    for (const t of part.taxLines ?? []) {
-        key += `|t${String(t.taxRate)}`;
-    }
-    return key;
 }
 
 function reject(entity: unknown, operation: string) {

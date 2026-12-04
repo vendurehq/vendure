@@ -10,14 +10,11 @@ import type { TaxLineCalculationStrategy } from '../tax/tax-line-calculation-str
 import { RequestContext } from '../../api/common/request-context';
 import { InternalServerError } from '../../common/error/errors';
 import { Injector } from '../../common/injector';
-import { readWithFrozenPriceInputs } from '../../common/order-pricing/frozen-price-reads';
 import {
     groupRoundedTax,
     largestRemainder,
     priceChargesFromRates,
     PricedPart,
-    pricingRunTotals,
-    rateTaxAmounts,
     splitTax,
 } from '../../common/order-pricing/group-rounded-tax';
 import {
@@ -27,6 +24,7 @@ import {
     SnapshotTaxLine,
     TaxRateLine,
 } from '../../common/order-pricing/order-price-snapshot-types';
+import { cachedPriceValues } from '../../common/order-pricing/part-price-cache';
 import {
     orderLinePrice,
     orderLinePriceValues,
@@ -34,6 +32,10 @@ import {
     shippingLinePriceValues,
     surchargePriceValues,
 } from '../../common/order-pricing/price-arithmetic';
+import {
+    recalculatePricingRunLine,
+    recalculatePricingRunTotals,
+} from '../../common/order-pricing/pricing-run-totals';
 import {
     reconcileGrossAmounts,
     spreadTaxOverLevels,
@@ -137,7 +139,10 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
             configService: this.configService,
             shippingMethodService: injector.get(ShippingMethodService),
             shippingCalculator: injector.get(ShippingCalculator),
-            recalculateTotals: order => this.recalculateTotals(order),
+            recalculateTotals: (order, changedLine) =>
+                changedLine
+                    ? recalculatePricingRunLine(order, changedLine, this.configService.taxOptions.taxRounding)
+                    : this.recalculateTotals(order),
             convertEveryPromotionAmount: true,
         };
     }
@@ -318,8 +323,8 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         const { order } = input;
         order.promotions = [];
         if (order.lines.length) {
+            // applyPromotions recalculates the totals after its last change.
             await this.steps.applyPromotions(deps, ctx, order, input.promotions);
-            this.recalculateTotals(order);
         }
     }
 
@@ -536,24 +541,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
      * first. The final amounts are set when the price calculation ends.
      */
     private recalculateTotals(order: Order, rates?: Map<PricedPart, TaxRateLine[]>) {
-        const { taxRounding } = this.configService.taxOptions;
-        if (rates) {
-            // Replaced by the amounts below, before any code outside this method runs.
-            for (const [part, taxLines] of rates) {
-                part.taxLines = taxLines.map(taxLine => ({ ...taxLine, amount: 0 }));
-            }
-        }
-        const { totals, amounts } = readWithFrozenPriceInputs(order, () => ({
-            totals: pricingRunTotals(order, taxRounding),
-            amounts: rateTaxAmounts(order, taxRounding),
-        }));
-        for (const [part, taxLines] of amounts) {
-            part.taxLines = taxLines;
-        }
-        order.subTotal = totals.subTotal;
-        order.subTotalWithTax = totals.subTotalWithTax;
-        order.shipping = totals.shipping;
-        order.shippingWithTax = totals.shippingWithTax;
+        recalculatePricingRunTotals(order, this.configService.taxOptions.taxRounding, rates);
     }
 
     private isGroupRoundedTax(): boolean {
@@ -701,7 +689,7 @@ function steppedAdjustments(
  * It reads only the line, so it can price a stored line without a pricing run.
  */
 export function priceLineFromRates(line: OrderLine, tax?: LineTax): OrderLinePriceResult {
-    const v = orderLinePriceValues(line);
+    const v = cachedPriceValues(line, orderLinePriceValues);
     const input = pricingInputOf(line, []);
     const ordered = [
         ...(line.adjustments ?? []).filter(a => a.type === AdjustmentType.PROMOTION),
