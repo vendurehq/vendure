@@ -2518,7 +2518,7 @@
                   "title": "JobBuffer",
                   "slug": "job-buffer",
                   "file": "docs/reference/typescript-api/job-queue/job-buffer.mdx",
-                  "lastModified": "2026-01-28T14:49:21+01:00"
+                  "lastModified": "2026-12-04T09:19:28Z"
                 },
                 {
                   "title": "JobBufferStorageStrategy",
@@ -3580,7 +3580,7 @@
                   "title": "RequestContextService",
                   "slug": "request-context-service",
                   "file": "docs/reference/typescript-api/request/request-context-service.mdx",
-                  "lastModified": "2026-12-03T06:32:43Z"
+                  "lastModified": "2026-12-04T09:19:28Z"
                 },
                 {
                   "title": "SerializedMarket",
@@ -3757,6 +3757,12 @@
                   "lastModified": "2026-11-06T10:17:03Z"
                 },
                 {
+                  "title": "ApplyCollectionFiltersJobData",
+                  "slug": "apply-collection-filters-job-data",
+                  "file": "docs/reference/typescript-api/services/apply-collection-filters-job-data.mdx",
+                  "lastModified": "2026-12-04T09:19:28Z"
+                },
+                {
                   "title": "AssetService",
                   "slug": "asset-service",
                   "file": "docs/reference/typescript-api/services/asset-service.mdx",
@@ -3808,7 +3814,7 @@
                   "title": "CollectionService",
                   "slug": "collection-service",
                   "file": "docs/reference/typescript-api/services/collection-service.mdx",
-                  "lastModified": "2026-12-03T15:23:16Z"
+                  "lastModified": "2026-12-04T09:19:28Z"
                 },
                 {
                   "title": "CountryService",
