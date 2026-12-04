@@ -60,6 +60,7 @@ import {
 import { CollectionEntityResolver } from './resolvers/entity/collection-entity.resolver';
 import { ConfigurableOperationEntityResolver } from './resolvers/entity/configurable-operation-entity.resolver';
 import { CountryEntityResolver } from './resolvers/entity/country-entity.resolver';
+import { CurrentUserEntityResolver } from './resolvers/entity/current-user-entity.resolver';
 import {
     CustomerAdminEntityResolver,
     CustomerEntityResolver,
@@ -182,6 +183,7 @@ export const entityResolvers = [
     CollectionEntityResolver,
     ConfigurableOperationEntityResolver,
     CountryEntityResolver,
+    CurrentUserEntityResolver,
     CustomerEntityResolver,
     CustomerGroupEntityResolver,
     FacetEntityResolver,

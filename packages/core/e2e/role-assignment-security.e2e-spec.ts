@@ -43,10 +43,12 @@ import {
     deleteAdministratorDocument,
     getAdministratorsDocument,
     getCustomerListDocument,
+    getGlobalSettingsDocument,
     getProductListDocument,
     MeDocument,
     removeRolesFromUserDocument,
     updateAdministratorDocument,
+    updateGlobalSettingsDocument,
     updateProductDocument,
     updateRoleDocument,
 } from './graphql/shared-definitions';
@@ -1342,6 +1344,85 @@ describe('RoleAssignment security matrix', () => {
                 );
             });
             record(S, 'self-read', 'observe', r, r.ok ? JSON.stringify(r.value) : undefined);
+        });
+    });
+
+    // ------------------------------------------------------------------------------------
+    // A permission's scope tags limit what a Store or Seller assignment grants. A global
+    // assignment grants every permission of its Role.
+    describe('6b. permission scope tags', () => {
+        const S = '6b-scope-tags';
+        const meScopesDocument = graphql(`
+            query SecurityMeScopes {
+                me {
+                    scopes {
+                        global
+                        stores {
+                            storeId
+                            permissions
+                        }
+                        sellers {
+                            sellerId
+                            permissions
+                        }
+                    }
+                }
+            }
+        `);
+        let availableLanguages: LanguageCode[];
+        // Writes the current value back, so the update changes nothing
+        const updateGlobalSettings = () =>
+            adminClient.query(updateGlobalSettingsDocument, { input: { availableLanguages } });
+        const expectForbidden = (r: Attempt) => {
+            expect(r.ok ? 'allowed' : r.message).toContain('not currently authorized');
+        };
+
+        beforeAll(async () => {
+            await asSuper();
+            const { globalSettings } = await adminClient.query(getGlobalSettingsDocument);
+            availableLanguages = globalSettings.availableLanguages;
+            await createRole('RGLOBALONLY', [Permission.ReadCatalog, Permission.UpdateGlobalSettings]);
+            await createRole('RSETTINGS', [Permission.ReadSettings, Permission.UpdateSettings]);
+            await createAdmin('globalOnlyA', [{ roleId: roles.RGLOBALONLY.id, scope: storeScope(A) }]);
+            await createAdmin('settingsA', [{ roleId: roles.RSETTINGS.id, scope: storeScope(A) }]);
+            await createAdmin('settingsG', [{ roleId: roles.RSETTINGS.id, scope: globalScope }]);
+        });
+
+        it('a Store role with a global-only permission grants nothing with it in that Store', async () => {
+            await as('globalOnlyA');
+            const r = await attempt(updateGlobalSettings);
+            record(S, 'UpdateGlobalSettings held in a Store', 'deny', r);
+            expectForbidden(r);
+            const { me } = await adminClient.query(meScopesDocument);
+            expect(me?.scopes.global).toEqual([]);
+            expect(me?.scopes.stores).toEqual([
+                { storeId: A, permissions: [Permission.Authenticated, Permission.ReadCatalog] },
+            ]);
+            // The rest of the Role still applies in the Store
+            const read = await attempt(() =>
+                adminClient.query(getProductListDocument, { options: { take: 1 } }),
+            );
+            expect(read.ok).toBe(true);
+        });
+
+        it("a Store admin's global settings update is refused", async () => {
+            await as('settingsA');
+            const r = await attempt(updateGlobalSettings);
+            record(S, 'UpdateSettings in a Store updates global settings', 'deny', r);
+            expectForbidden(r);
+        });
+
+        it('the same Role assigned globally may update the global settings', async () => {
+            await as('settingsG');
+            const r = await attempt(updateGlobalSettings);
+            record(S, 'UpdateSettings globally updates global settings', 'allow', r);
+            const { me } = await adminClient.query(meScopesDocument);
+            expect(me?.scopes.stores).toEqual([]);
+            expect(me?.scopes.sellers).toEqual([]);
+            expect(me?.scopes.global).toEqual(
+                expect.arrayContaining([Permission.ReadSettings, Permission.UpdateSettings]),
+            );
+            await asSuper();
         });
     });
 

@@ -162,7 +162,7 @@ A Customer who registers on a v4 server while v3 servers still run gets no v3 Cu
 </Callout>
 
 <Callout type="info">
-If v3 and v4 servers share a session cache, for example `DefaultSessionCacheStrategy` over Redis or the database, v3 servers also refuse most requests of a SuperAdmin with a `ForbiddenError`, for up to `sessionCacheTTL` each time a v4 server caches their session. v4 caches SuperAdmin access in `globalPermissions`, which v3 does not read. Requests which reach a v4 server work, and other Administrators are not affected. To avoid it, replace the v3 servers at a quiet time, or use sticky sessions.
+Do not let v3 and v4 servers share a session cache, for example `DefaultSessionCacheStrategy` over Redis or the database. v4 caches a session's permissions in a shape v3 cannot read, so a v3 server fails the requests of every User whose session a v4 server cached, for up to `sessionCacheTTL`. v4 reloads the sessions v3 cached, so v4 servers are not affected. During the rolling window, give the v4 servers their own cache entries with `new DefaultSessionCacheStrategy({ cachePrefix: 'vendure-session-cache-v4' })`, or route each session to one server (sticky sessions).
 </Callout>
 
 ## After migrating
@@ -174,22 +174,9 @@ If v3 and v4 servers share a session cache, for example `DefaultSessionCacheStra
 
 **Done when:** both checks pass.
 
-### Clear the session cache
+### Sessions cached by v3
 
-A cached session keeps the permissions it was cached with until it expires after [`sessionCacheTTL`](/reference/typescript-api/auth/auth-options#sessioncachettl) seconds (300 by default). A session cached by v3 grants Customers `Authenticated` on every Channel, and v4 uses it as it is. Without further action, v4 uses sessions cached by v3 for up to `sessionCacheTTL` after the last v3 server stops.
-
-To end that window at once, clear the session cache after the last v3 server has stopped, and before the first v4 server takes traffic if your deployment allows it. Clearing it earlier does not help, because v3 servers keep caching sessions with v3 permissions. If the window is acceptable, wait `sessionCacheTTL` instead.
-
-Sessions themselves stay in the database, so nobody is logged out. Each session is loaded from the database again on its next request.
-
-- **Default `CacheStrategy` (in memory):** nothing to do. Each server has its own cache, and a v4 server starts with an empty one.
-- **`RedisCachePlugin`:** delete the keys matching `vendure-cache:vendure-session-cache:*`, for example with `redis-cli --scan --pattern 'vendure-cache:vendure-session-cache:*' | xargs redis-cli del`.
-- **`DefaultCachePlugin`:** delete the rows of the `cache_item` table whose `key` starts with `vendure-session-cache:`. Their `cache_tag` rows are deleted with them.
-- **Custom [`SessionCacheStrategy`](/reference/typescript-api/auth/session-cache-strategy):** delete the sessions from its store.
-
-The names above use the default `namespace` of the `RedisCachePlugin`, the default `cachePrefix` of the `DefaultSessionCacheStrategy`, and no `entityPrefix`. Adjust them if you changed any of these.
-
-**Done when:** the session cache holds no `vendure-session-cache:` entries, or `sessionCacheTTL` has passed since the last v3 server stopped.
+There is nothing to clear. A cached session keeps the permissions it was cached with, but v4 stores them in another shape, versioned by `CachedSessionUser.shapeVersion`. v4 treats a session cached by v3 as stale, and loads it from the database again on its next request, with the v4 permissions. Sessions themselves stay in the database, so nobody is logged out.
 
 ### Grant the RoleEditor Role
 
@@ -234,7 +221,7 @@ You do not need to change:
 
 - `@Allow()` decorators and the permissions they name.
 - Custom permissions defined with `PermissionDefinition`. SuperAdmins hold them automatically, as before.
-- Calls to `RequestContext.userHasPermissions()` and `userHasAllPermissions()` without a `channelId`. They check the active Channel, as before.
+- Calls to `RequestContext.userHasPermissions()` and `userHasAllPermissions()` with no target. They check the Store of the active Channel, as they checked the active Channel before.
 
 ### Entities
 
@@ -298,8 +285,14 @@ To grant or revoke a Role, use [`RoleAssignmentService.assign()`](/reference/typ
 
 ### Sessions and permission checks
 
-- `CachedSessionUser` has a new `globalPermissions` property. It holds the permissions that apply on every Channel, which is how SuperAdmin access is stored. A custom `SessionCacheStrategy` that stores selected fields must include it.
-- `RequestContext.userHasPermissions()` and `userHasAllPermissions()` take an optional `channelId`. The default is the active Channel.
+Permissions are resolved per scope. A global assignment grants every permission of its Role, in every Store and for every Seller, including Stores created later. A Store or Seller assignment grants only the permissions of its Role which apply at that scope: a permission tagged for the global scope only, such as `UpdateGlobalSettings`, `CreateChannel` or `DeleteChannel`, grants nothing in a Store, even when the Role holds it. See the `scopes` of a [`PermissionDefinition`](/reference/typescript-api/auth/permission-definition).
+
+- `CachedSessionUser` stores the permissions per scope: `globalPermissions`, `storePermissions` (one entry per Store) and `sellerPermissions` (one entry per Seller), with a `shapeVersion`. `channelPermissions` is removed. A cached session without the current `shapeVersion` is loaded from the database again. A custom `SessionCacheStrategy` which stores selected fields must store all of them.
+- `RequestContext.userHasPermissions(permissions, target?)` and `userHasAllPermissions()` take a `PermissionTarget`: `'global'`, `{ storeId }` or `{ sellerId }`. The `'global'` target is covered by global assignments only; a Store or Seller by global assignments and by those at that scope. The default is the context's `permissionTarget`: its Store, or `'global'` for a global context without a Store. A plain id is still accepted, and is taken as a Store id, which is the id of the Channel the Store mirrors.
+- An `@Allow()` list is checked the same way. A Store or Seller assignment counts only with the permissions of the list which apply at its scope, and an aggregate permission such as `UpdateSettings` listed together with specific permissions counts only where all of them apply. So `@Allow(Permission.UpdateSettings, Permission.UpdateGlobalSettings)` on `updateGlobalSettings` needs a global assignment, and the job queue queries, gated by `ReadSettings` together with the global-only `ReadSystem`, need `ReadSettings` held globally.
+- `RoleService.userHasPermissionOn()`, `userHasAnyPermissionsOn()` and `userHasAllPermissionsOn()` check a target the same way, from the role assignments rather than the cached session. `userHasPermissionOnChannel()`, `userHasAnyPermissionsOnChannel()` and `userHasAllPermissionsOnChannel()` are deprecated: they take a Store id, the id of the Channel the Store mirrors.
+- Editing the base data of a global entity from a Store context needs the permission through a global assignment. An assignment in the default Channel's Store does not count.
+- A job queued before the upgrade keeps the per-Channel permissions in its serialized `RequestContext`. `RequestContext.deserialize()` reads them as the permissions of the Stores which mirror those Channels, so the job runs with the permissions it was queued with.
 - Vendure no longer re-syncs the SuperAdmin Role's stored permissions on startup. Check for `Permission.SuperAdmin` instead of reading the Role's permission list.
 - Role assignment changes evict the affected User's cached sessions, so they take effect on the User's next request.
 
@@ -332,6 +325,7 @@ enum OwnerKind { GLOBAL STORE SELLER }
 - `roleAssignments` and `User.roleAssignments` return the assignments of the Users the active user has authority over, all of them, and nothing for other Users. So the list shows exactly the assignments the active user may change.
 - `createAdministrator` and `createApiKey` accept a `roleAssignments` input.
 - `Role.owner` returns the owner of the Role, and `RoleAssignment.scope` the scope of an assignment, both as an `Owner { kind, storeId, sellerId }`.
+- `CurrentUser.scopes`, on `me` and the login mutations, returns the permissions of the User per scope: `global`, `stores { storeId permissions }` and `sellers { sellerId permissions }`. A global assignment is one `global` entry, however many Stores there are. `CurrentUser.channels` is deprecated: it lists every Channel the User holds permissions on, with the global permissions added to each, so for a User with global permissions it reads every Channel. It is resolved only when a query selects it.
 - An API key cannot be granted the SuperAdmin Role, and can only be granted Roles on the Channels it belongs to: the Channel it was created on and the default Channel. Keys which hold SuperAdmin after migrating keep it until you remove it; replace them with keys holding the permissions they need.
 - An Administrator cannot remove their own last role assignment or delete themselves. Both would lock them out with no way back through the API.
 - An Administrator who holds no role assignments, for example one suspended by removing all their Roles, belongs to no Channel. Only an actor holding `ReadAdministrator` on every Channel can see them, and `UpdateAdministrator` (or `DeleteAdministrator`) on every Channel to change them, assign them Roles or delete them. Otherwise an Administrator of one Channel could take over a suspended Administrator of another.

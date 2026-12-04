@@ -88,4 +88,4 @@ See [Storefront migration](/developer-guide/migrating-from-v3/storefront-migrati
 
 ### 8. Finish the steps after go-live
 
-- Role assignments: [clear the session cache](/developer-guide/migrating-from-v3/role-assignments#clear-the-session-cache) once the last v3 server has stopped, and [grant the RoleEditor Role](/developer-guide/migrating-from-v3/role-assignments#grant-the-roleeditor-role) to the Administrators who manage Roles.
+- Role assignments: [keep v4 sessions out of the v3 session cache](/developer-guide/migrating-from-v3/role-assignments#sessions-cached-by-v3) during a rolling upgrade, and [grant the RoleEditor Role](/developer-guide/migrating-from-v3/role-assignments#grant-the-roleeditor-role) to the Administrators who manage Roles.

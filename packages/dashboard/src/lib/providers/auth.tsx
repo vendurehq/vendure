@@ -54,9 +54,18 @@ export interface AuthContext {
         | undefined;
     /**
      * @description
-     * The channels object.
+     * The Channels the user holds permissions on, with the user's global permissions added to
+     * each. Used by the Channel switcher. For permission checks use `scopes`.
      */
     channels: NonNullable<ResultOf<typeof CurrentUserQuery>['me']>['channels'] | undefined;
+    /**
+     * @description
+     * The permissions the user holds globally, per Store and per Seller, as the server checks
+     * them. A Store has the id of the Channel it mirrors.
+     *
+     * @since 4.0.0
+     */
+    scopes: NonNullable<ResultOf<typeof CurrentUserQuery>['me']>['scopes'] | undefined;
     /**
      * @description
      * The function to refresh the current user.
@@ -107,6 +116,17 @@ const CurrentUserQuery = graphql(`
                 token
                 code
                 permissions
+            }
+            scopes {
+                global
+                stores {
+                    storeId
+                    permissions
+                }
+                sellers {
+                    sellerId
+                    permissions
+                }
             }
         }
         activeAdministrator {
@@ -412,6 +432,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
                       }
                     : undefined,
                 channels: currentUserData?.me?.channels,
+                scopes: currentUserData?.me?.scopes,
                 login,
                 logout,
                 refreshCurrentUser,

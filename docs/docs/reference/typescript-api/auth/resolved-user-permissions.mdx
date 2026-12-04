@@ -2,32 +2,45 @@
 title: "ResolvedUserPermissions"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/helpers/role-permission-resolver/role-permission-resolver.ts" sourceLine="37" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/role-permission-resolver/role-permission-resolver.ts" sourceLine="44" packageName="@vendure/core" since="4.0.0" />
 
-The effective permissions of a User, as resolved by the [RolePermissionResolver](/reference/typescript-api/auth/role-permission-resolver#rolepermissionresolver).
+The effective permissions of a User, as resolved by the [RolePermissionResolver](/reference/typescript-api/auth/role-permission-resolver#rolepermissionresolver): the
+permissions of the User's role assignments, grouped by scope. This is the shape the session
+cache stores, see [CachedSessionUser](/reference/typescript-api/auth/session-cache-strategy#cachedsessionuser).
 
 ```ts title="Signature"
-interface ResolvedUserPermissions {
-    channels: UserChannelPermissions[];
+interface ResolvedUserPermissions extends ScopedPermissions {
     globalPermissions: Permission[];
+    storePermissions: UserStorePermissions[];
+    sellerPermissions: UserSellerPermissions[];
 }
 ```
+* Extends: [`ScopedPermissions`](/reference/typescript-api/auth/scoped-permissions#scopedpermissions)
+
+
 
 <div className="members-wrapper">
 
-### channels
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/auth/session-cache-strategy#userchannelpermissions'>UserChannelPermissions</a>[]`}   />
-
-The per-channel permissions derived from the User's explicit [RoleAssignment](/reference/typescript-api/entities/role-assignment#roleassignment)s
-and, for customer Users, from the Customer's channel memberships.
 ### globalPermissions
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]`}   />
 
-Permissions the User holds on _every_ Channel, including Channels created after the
-permissions were resolved: the permissions of the User's global [RoleAssignment](/reference/typescript-api/entities/role-assignment#roleassignment)s,
-and every assignable permission for a SuperAdmin.
+The permissions the User holds in every Store and for every Seller, including those created
+after the permissions were resolved: the permissions of the User's global
+[RoleAssignment](/reference/typescript-api/entities/role-assignment#roleassignment)s, and every assignable permission for a SuperAdmin.
+### storePermissions
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/auth/session-cache-strategy#userstorepermissions'>UserStorePermissions</a>[]`}   />
+
+The permissions of the User's Store [RoleAssignment](/reference/typescript-api/entities/role-assignment#roleassignment)s, one entry per Store, and for
+customer Users the fixed customer permissions in the Stores of the Customer's Channels.
+Permissions which apply only at the global scope are left out.
+### sellerPermissions
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/auth/session-cache-strategy#usersellerpermissions'>UserSellerPermissions</a>[]`}   />
+
+The permissions of the User's Seller [RoleAssignment](/reference/typescript-api/entities/role-assignment#roleassignment)s, one entry per Seller.
+Permissions which do not apply at the Seller scope are left out.
 
 
 </div>
