@@ -54,8 +54,8 @@ If you stop every v3 server and worker before you migrate, call both helpers fro
    npx vendure migrate generate v4-upgrade
    ```
    Running `npx vendure migrate` without flags opens an interactive menu with the same options.
-2. On PostgreSQL, delete the generated statements which drop and re-add the date columns. They would delete every stored date. See [Date and time columns](/developer-guide/migrating-from-v3/date-time-columns#with-migrations). With UUID ids on PostgreSQL or MariaDB 10.7+, also delete those which drop and re-add id columns. See [Id columns and foreign keys](/developer-guide/migrating-from-v3/entity-id-columns#with-migrations).
-3. In the generated file, call `prepareEntityIdForeignKeys` before the generated statements, and each other data-migration helper after them:
+2. On PostgreSQL, the command writes the date column conversion as a separate first migration, `<timestamp>-v4-upgrade-timestamptz.ts`, which runs before the schema migration. See [Date and time columns](/developer-guide/migrating-from-v3/date-time-columns#with-migrations). With UUID ids on PostgreSQL or MariaDB 10.7+, delete the generated statements which drop and re-add id columns. See [Id columns and foreign keys](/developer-guide/migrating-from-v3/entity-id-columns#with-migrations).
+3. In the generated schema migration, `<timestamp>-v4-upgrade.ts`, call `prepareEntityIdForeignKeys` before the generated statements, and each other data-migration helper after them:
    ```ts
    import { MigrationInterface, QueryRunner } from 'typeorm';
    import {
@@ -64,7 +64,6 @@ If you stop every v3 server and worker before you migrate, call both helpers fro
        migrateOutOfStockThresholdToChannels,
        migrateRoleAssignmentData,
        migrateStoreCatalog,
-       migrateTimestampColumnsToTimestamptz,
        migrateTrackInventoryToChannels,
        prepareEntityIdForeignKeys,
        removeLegacyCatalogAssignmentTables,
@@ -81,8 +80,6 @@ If you stop every v3 server and worker before you migrate, call both helpers fro
            // ...
 
            // --- Data-migration helpers ---
-           // PostgreSQL only: converts the date columns to timestamptz
-           await migrateTimestampColumnsToTimestamptz(queryRunner);
            await migrateRoleAssignmentData(queryRunner);
            // For a rolling deployment, leave this out and call it from a later migration
            await removeLegacyRoleData(queryRunner);
