@@ -88,6 +88,8 @@ export const DEFAULT_PERMISSIONS: PermissionDefinition[] = [
     new CrudPermissionDefinition('Market'),
     new CrudPermissionDefinition('Order'),
     new CrudPermissionDefinition('PaymentMethod'),
+    // TODO(v4-channels P4-4): tag the PriceList permissions with the global and Store scopes.
+    new CrudPermissionDefinition('PriceList'),
     new CrudPermissionDefinition('Product'),
     new CrudPermissionDefinition('Promotion'),
     new CrudPermissionDefinition('Role'),
@@ -123,9 +125,20 @@ export const CacheKey = {
     ProductEnabledInChannelLoader: 'ProductAdminEntityResolver.enabledInChannelLoader',
     ProductVariantChannelsLoader: 'ProductVariantAdminEntityResolver.channelsLoader',
     ProductVariantEnabledInChannelLoader: 'ProductVariantAdminEntityResolver.enabledInChannelLoader',
-    VariantPricedInChannelLoader: (channelId: ID) => `ChannelEnabledChecker.pricedLoader:${channelId}`,
+    VariantPricedInStoreLoader: (storeId: ID) => `ChannelEnabledChecker.pricedLoader:${storeId}`,
     ListedWithoutRowLoader: (entityName: string, storeId: ID) =>
         `ChannelEnabledChecker.listedWithoutRowLoader:${entityName}:${storeId}`,
     ExhaustedPromotions: (storeId: ID, customerId: ID | undefined) =>
         `ExhaustedPromotions:${storeId}:${customerId ?? 'guest'}`,
 };
+
+/**
+ * @description
+ * The target type which every buyer matches, with an empty `targetId`. It is built in, and has no
+ * {@link BuyerTargetStrategy}.
+ *
+ * @docsCategory products & stock
+ * @docsPage BuyerTargetStrategy
+ * @since 4.0.0
+ */
+export const PUBLIC_BUYER_TARGET_TYPE = 'public';

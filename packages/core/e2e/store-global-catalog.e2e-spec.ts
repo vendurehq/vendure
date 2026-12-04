@@ -344,18 +344,17 @@ describe('Store globalCatalog', () => {
             expect(await searchProductIds('laptop')).toContain('T_1');
         });
 
-        // Its variants are listed there too, without Listings, but they have no price in the Store's
-        // Channel: the Admin API shows them, to be priced, and the shop can't buy them nor find
-        // them in search.
-        it('is listed in another ALL Store, which it was never assigned to, with variants which have no price there', async () => {
+        // Its variants are listed there too, without Listings, and sold at their global prices
+        // until the Store sets its own. So the shop can buy them and find them in search.
+        it('is listed in another ALL Store, which it was never assigned to, with variants at their global prices', async () => {
             asChannel('all-store');
             const { product } = await shopClient.query(shopProductDocument, { id: 'T_1' });
             expect(product?.id).toBe('T_1');
-            expect(product?.variants).toEqual([]);
+            expect(product?.variants.map(v => v.id)).toEqual(['T_1', 'T_2', 'T_3', 'T_4']);
             const { product: adminProduct } = await adminClient.query(adminProductDocument, { id: 'T_1' });
             expect(adminProduct?.id).toBe('T_1');
             expect(adminProduct?.variants.map(v => v.id)).toEqual(['T_1', 'T_2', 'T_3', 'T_4']);
-            expect(await searchProductIds('laptop')).not.toContain('T_1');
+            expect(await searchProductIds('laptop')).toContain('T_1');
         });
 
         it('is not in a SELECTED Store', async () => {

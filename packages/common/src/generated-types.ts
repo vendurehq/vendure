@@ -1099,6 +1099,41 @@ export type CreatePaymentMethodInput = {
   translations: Array<PaymentMethodTranslationInput>;
 };
 
+/**
+ * An entry of a PriceList, for upsertPriceListEntries. Its custom fields are set on create and on update.
+ *
+ * @since 4.0.0
+ */
+export type CreatePriceListEntryInput = {
+  customFields?: InputMaybe<Scalars['JSON']['input']>;
+  /** Defaults to 1 */
+  minQuantity?: InputMaybe<Scalars['Int']['input']>;
+  /** Required for a PERCENTAGE_DISCOUNT entry */
+  percentage?: InputMaybe<Scalars['Float']['input']>;
+  /** Required for a FIXED_PRICE entry */
+  price?: InputMaybe<Scalars['Money']['input']>;
+  productVariantId: Scalars['ID']['input'];
+  type: PriceListEntryType;
+};
+
+export type CreatePriceListInput = {
+  code: Scalars['String']['input'];
+  currencyCode: CurrencyCode;
+  customFields?: InputMaybe<Scalars['JSON']['input']>;
+  enabled?: InputMaybe<Scalars['Boolean']['input']>;
+  marketIds?: InputMaybe<Array<Scalars['ID']['input']>>;
+  name: Scalars['String']['input'];
+  /** The owner of the list. Defaults to the context: global in a global context, and the active Store otherwise. */
+  owner?: InputMaybe<OwnerInput>;
+  percentageAdjustment?: InputMaybe<Scalars['Float']['input']>;
+  pricesIncludeTax?: InputMaybe<Scalars['Boolean']['input']>;
+  priority?: InputMaybe<Scalars['Int']['input']>;
+  /** Defaults to the public target */
+  targets?: InputMaybe<Array<PriceListTargetInput>>;
+  validFrom?: InputMaybe<Scalars['DateTime']['input']>;
+  validUntil?: InputMaybe<Scalars['DateTime']['input']>;
+};
+
 export type CreateProductInput = {
   assetIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   customFields?: InputMaybe<Scalars['JSON']['input']>;
@@ -1632,11 +1667,12 @@ export type CustomFields = {
   OrderLine: Array<CustomFieldConfig>;
   Payment: Array<CustomFieldConfig>;
   PaymentMethod: Array<CustomFieldConfig>;
+  PriceList: Array<CustomFieldConfig>;
+  PriceListEntry: Array<CustomFieldConfig>;
   Product: Array<CustomFieldConfig>;
   ProductOption: Array<CustomFieldConfig>;
   ProductOptionGroup: Array<CustomFieldConfig>;
   ProductVariant: Array<CustomFieldConfig>;
-  ProductVariantPrice: Array<CustomFieldConfig>;
   Promotion: Array<CustomFieldConfig>;
   Refund: Array<CustomFieldConfig>;
   Region: Array<CustomFieldConfig>;
@@ -1992,7 +2028,8 @@ export enum ErrorCode {
   REFUND_PAYMENT_ID_MISSING_ERROR = 'REFUND_PAYMENT_ID_MISSING_ERROR',
   REFUND_STATE_TRANSITION_ERROR = 'REFUND_STATE_TRANSITION_ERROR',
   SETTLE_PAYMENT_ERROR = 'SETTLE_PAYMENT_ERROR',
-  UNKNOWN_ERROR = 'UNKNOWN_ERROR'
+  UNKNOWN_ERROR = 'UNKNOWN_ERROR',
+  VARIANT_NOT_PURCHASABLE_ERROR = 'VARIANT_NOT_PURCHASABLE_ERROR'
 }
 
 export type ErrorResult = {
@@ -3087,7 +3124,7 @@ export type ModifyOrderOptions = {
   recalculateTax?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
-export type ModifyOrderResult = CouponCodeExpiredError | CouponCodeInvalidError | CouponCodeLimitError | IneligibleShippingMethodError | InsufficientStockError | NegativeQuantityError | NoChangesSpecifiedError | Order | OrderLimitError | OrderModificationStateError | OrderPricingEstimateError | OrderTotalWouldBeNegativeError | PaymentMethodMissingError | RefundPaymentIdMissingError;
+export type ModifyOrderResult = CouponCodeExpiredError | CouponCodeInvalidError | CouponCodeLimitError | IneligibleShippingMethodError | InsufficientStockError | NegativeQuantityError | NoChangesSpecifiedError | Order | OrderLimitError | OrderModificationStateError | OrderPricingEstimateError | OrderTotalWouldBeNegativeError | PaymentMethodMissingError | RefundPaymentIdMissingError | VariantNotPurchasableError;
 
 export type MoveCollectionInput = {
   collectionId: Scalars['ID']['input'];
@@ -3203,6 +3240,8 @@ export type Mutation = {
   createMarket: Market;
   /** Create existing PaymentMethod */
   createPaymentMethod: PaymentMethod;
+  /** Create a PriceList. Since 4.0.0 */
+  createPriceList: PriceList;
   /** Create a new Product */
   createProduct: Product;
   /** Create a new ProductOption within a ProductOptionGroup */
@@ -3282,6 +3321,12 @@ export type Mutation = {
   deletePaymentMethod: DeletionResponse;
   /** Delete multiple PaymentMethods */
   deletePaymentMethods: Array<DeletionResponse>;
+  /** Delete a PriceList and its entries. A base list can't be deleted. Since 4.0.0 */
+  deletePriceList: DeletionResponse;
+  /** Delete entries of a PriceList. Since 4.0.0 */
+  deletePriceListEntries: DeletionResponse;
+  /** Delete PriceLists and their entries. A base list can't be deleted. Since 4.0.0 */
+  deletePriceLists: Array<DeletionResponse>;
   /** Delete a Product */
   deleteProduct: DeletionResponse;
   /** Delete a ProductOption */
@@ -3489,6 +3534,8 @@ export type Mutation = {
   updateOrderNote: HistoryEntry;
   /** Update an existing PaymentMethod */
   updatePaymentMethod: PaymentMethod;
+  /** Update a PriceList. Since 4.0.0 */
+  updatePriceList: PriceList;
   /** Update an existing Product */
   updateProduct: Product;
   /** Create a new ProductOption within a ProductOptionGroup */
@@ -3520,6 +3567,11 @@ export type Mutation = {
   updateTaxRate: TaxRate;
   /** Update an existing Zone */
   updateZone: Zone;
+  /**
+   * Create or update entries of a PriceList. An entry is identified by its variant and `minQuantity`:
+   * an existing one is updated, and any other is created. Since 4.0.0
+   */
+  upsertPriceListEntries: Array<PriceListEntry>;
   /**
    * Manually mark a Customer's email address as verified, without the Customer having to use a
    * verification email.
@@ -3747,6 +3799,11 @@ export type MutationCreatePaymentMethodArgs = {
 };
 
 
+export type MutationCreatePriceListArgs = {
+  input: CreatePriceListInput;
+};
+
+
 export type MutationCreateProductArgs = {
   input: CreateProductInput;
 };
@@ -3943,6 +4000,22 @@ export type MutationDeletePaymentMethodArgs = {
 
 export type MutationDeletePaymentMethodsArgs = {
   force?: InputMaybe<Scalars['Boolean']['input']>;
+  ids: Array<Scalars['ID']['input']>;
+};
+
+
+export type MutationDeletePriceListArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+export type MutationDeletePriceListEntriesArgs = {
+  ids: Array<Scalars['ID']['input']>;
+  priceListId: Scalars['ID']['input'];
+};
+
+
+export type MutationDeletePriceListsArgs = {
   ids: Array<Scalars['ID']['input']>;
 };
 
@@ -4409,6 +4482,11 @@ export type MutationUpdatePaymentMethodArgs = {
 };
 
 
+export type MutationUpdatePriceListArgs = {
+  input: UpdatePriceListInput;
+};
+
+
 export type MutationUpdateProductArgs = {
   input: UpdateProductInput;
 };
@@ -4494,6 +4572,12 @@ export type MutationUpdateZoneArgs = {
 };
 
 
+export type MutationUpsertPriceListEntriesArgs = {
+  entries: Array<CreatePriceListEntryInput>;
+  priceListId: Scalars['ID']['input'];
+};
+
+
 export type MutationVerifyCustomerAccountArgs = {
   id: Scalars['ID']['input'];
   password?: InputMaybe<Scalars['String']['input']>;
@@ -4540,6 +4624,21 @@ export type NoChangesSpecifiedError = ErrorResult & {
 export type Node = {
   id: Scalars['ID']['output'];
 };
+
+/**
+ * Why a ProductVariant cannot be bought. The Shop API has fewer reasons: a shopper sees only that a
+ * variant is unavailable, has its price on request, or is out of stock. Since 4.0.0
+ */
+export enum NotPurchasableReason {
+  /** The ProductVariant or its Product is not enabled in the active Channel, or the ProductVariant has no price in the active Channel */
+  NOT_LISTED = 'NOT_LISTED',
+  /** The ProductVariantBuyerPriceStrategy gives no price for the buyer (price on request) */
+  NO_BUYER_PRICE = 'NO_BUYER_PRICE',
+  /** The ProductVariant tracks its inventory and has no saleable stock */
+  OUT_OF_STOCK = 'OUT_OF_STOCK',
+  /** The ProductVariant has a price in the active Channel, but not in the active currency */
+  PRICE_MISSING = 'PRICE_MISSING'
+}
 
 /** Returned if an attempting to refund an Order but neither items nor shipping refund was specified */
 export type NothingToRefundError = ErrorResult & {
@@ -5248,6 +5347,8 @@ export enum Permission {
   CreateOrder = 'CreateOrder',
   /** Grants permission to create PaymentMethod */
   CreatePaymentMethod = 'CreatePaymentMethod',
+  /** Grants permission to create PriceList */
+  CreatePriceList = 'CreatePriceList',
   /** Grants permission to create Product */
   CreateProduct = 'CreateProduct',
   /** Grants permission to create Promotion */
@@ -5298,6 +5399,8 @@ export enum Permission {
   DeleteOrder = 'DeleteOrder',
   /** Grants permission to delete PaymentMethod */
   DeletePaymentMethod = 'DeletePaymentMethod',
+  /** Grants permission to delete PriceList */
+  DeletePriceList = 'DeletePriceList',
   /** Grants permission to delete Product */
   DeleteProduct = 'DeleteProduct',
   /** Grants permission to delete Promotion */
@@ -5352,6 +5455,8 @@ export enum Permission {
   ReadOrder = 'ReadOrder',
   /** Grants permission to read PaymentMethod */
   ReadPaymentMethod = 'ReadPaymentMethod',
+  /** Grants permission to read PriceList */
+  ReadPriceList = 'ReadPriceList',
   /** Grants permission to read Product */
   ReadProduct = 'ReadProduct',
   /** Grants permission to read Promotion */
@@ -5408,6 +5513,8 @@ export enum Permission {
   UpdateOrder = 'UpdateOrder',
   /** Grants permission to update PaymentMethod */
   UpdatePaymentMethod = 'UpdatePaymentMethod',
+  /** Grants permission to update PriceList */
+  UpdatePriceList = 'UpdatePriceList',
   /** Grants permission to update Product */
   UpdateProduct = 'UpdateProduct',
   /** Grants permission to update Promotion */
@@ -5453,6 +5560,191 @@ export type PriceAdjustment = {
   amount: Scalars['Money']['output'];
   amountWithTax: Scalars['Money']['output'];
   description: Scalars['String']['output'];
+};
+
+/**
+ * A list of prices for ProductVariants in one currency. See the PriceList entity.
+ *
+ * @since 4.0.0
+ */
+export type PriceList = Node & {
+  __typename?: 'PriceList';
+  code: Scalars['String']['output'];
+  createdAt: Scalars['DateTime']['output'];
+  currencyCode: CurrencyCode;
+  customFields?: Maybe<Scalars['JSON']['output']>;
+  enabled: Scalars['Boolean']['output'];
+  id: Scalars['ID']['output'];
+  /** True for the base list of its owner and currency */
+  isBase: Scalars['Boolean']['output'];
+  /** The Markets the list applies in. Empty means every Market of its currency within its owner's reach. */
+  marketIds: Array<Scalars['ID']['output']>;
+  name: Scalars['String']['output'];
+  /** The owner of the list. Null for a list owned by a Seller. */
+  owner?: Maybe<Owner>;
+  /** A percentage applied to the base price of every variant without an entry. A positive number is a discount. */
+  percentageAdjustment?: Maybe<Scalars['Float']['output']>;
+  /** Whether the amounts include tax. Null means the Market's setting applies. */
+  pricesIncludeTax?: Maybe<Scalars['Boolean']['output']>;
+  priority: Scalars['Int']['output'];
+  targets: Array<PriceListTarget>;
+  updatedAt: Scalars['DateTime']['output'];
+  validFrom?: Maybe<Scalars['DateTime']['output']>;
+  validUntil?: Maybe<Scalars['DateTime']['output']>;
+};
+
+/** @since 4.0.0 */
+export type PriceListEntry = Node & {
+  __typename?: 'PriceListEntry';
+  createdAt: Scalars['DateTime']['output'];
+  customFields?: Maybe<Scalars['JSON']['output']>;
+  id: Scalars['ID']['output'];
+  minQuantity: Scalars['Int']['output'];
+  /** The discount of a PERCENTAGE_DISCOUNT entry: 20 is 20% off the base price */
+  percentage?: Maybe<Scalars['Float']['output']>;
+  /** The price of a FIXED_PRICE entry */
+  price?: Maybe<Scalars['Money']['output']>;
+  priceListId: Scalars['ID']['output'];
+  productVariant?: Maybe<ProductVariant>;
+  productVariantId: Scalars['ID']['output'];
+  type: PriceListEntryType;
+  updatedAt: Scalars['DateTime']['output'];
+};
+
+export type PriceListEntryFilterParameter = {
+  _and?: InputMaybe<Array<PriceListEntryFilterParameter>>;
+  _or?: InputMaybe<Array<PriceListEntryFilterParameter>>;
+  createdAt?: InputMaybe<DateOperators>;
+  id?: InputMaybe<IdOperators>;
+  minQuantity?: InputMaybe<NumberOperators>;
+  /** The discount of a PERCENTAGE_DISCOUNT entry: 20 is 20% off the base price */
+  percentage?: InputMaybe<NumberOperators>;
+  /** The price of a FIXED_PRICE entry */
+  price?: InputMaybe<NumberOperators>;
+  priceListId?: InputMaybe<IdOperators>;
+  productVariantId?: InputMaybe<IdOperators>;
+  type?: InputMaybe<StringOperators>;
+  updatedAt?: InputMaybe<DateOperators>;
+};
+
+export type PriceListEntryList = PaginatedList & {
+  __typename?: 'PriceListEntryList';
+  items: Array<PriceListEntry>;
+  totalItems: Scalars['Int']['output'];
+};
+
+export type PriceListEntryListOptions = {
+  /** Allows the results to be filtered */
+  filter?: InputMaybe<PriceListEntryFilterParameter>;
+  /** Specifies whether multiple top-level "filter" fields should be combined with a logical AND or OR operation. Defaults to AND. */
+  filterOperator?: InputMaybe<LogicalOperator>;
+  /** Skips the first n results, for use in pagination */
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  /** Specifies which properties to sort the results by */
+  sort?: InputMaybe<PriceListEntrySortParameter>;
+  /** Takes n results, for use in pagination */
+  take?: InputMaybe<Scalars['Int']['input']>;
+};
+
+export type PriceListEntrySortParameter = {
+  createdAt?: InputMaybe<SortOrder>;
+  id?: InputMaybe<SortOrder>;
+  minQuantity?: InputMaybe<SortOrder>;
+  /** The discount of a PERCENTAGE_DISCOUNT entry: 20 is 20% off the base price */
+  percentage?: InputMaybe<SortOrder>;
+  /** The price of a FIXED_PRICE entry */
+  price?: InputMaybe<SortOrder>;
+  priceListId?: InputMaybe<SortOrder>;
+  productVariantId?: InputMaybe<SortOrder>;
+  updatedAt?: InputMaybe<SortOrder>;
+};
+
+/**
+ * The type of a PriceListEntry.
+ *
+ * @since 4.0.0
+ */
+export enum PriceListEntryType {
+  /** The entry's `price` is the variant's price */
+  FIXED_PRICE = 'FIXED_PRICE',
+  /** The entry's `percentage` is taken off the variant's base price */
+  PERCENTAGE_DISCOUNT = 'PERCENTAGE_DISCOUNT'
+}
+
+export type PriceListFilterParameter = {
+  _and?: InputMaybe<Array<PriceListFilterParameter>>;
+  _or?: InputMaybe<Array<PriceListFilterParameter>>;
+  code?: InputMaybe<StringOperators>;
+  createdAt?: InputMaybe<DateOperators>;
+  currencyCode?: InputMaybe<StringOperators>;
+  enabled?: InputMaybe<BooleanOperators>;
+  id?: InputMaybe<IdOperators>;
+  /** True for the base list of its owner and currency */
+  isBase?: InputMaybe<BooleanOperators>;
+  name?: InputMaybe<StringOperators>;
+  /** A percentage applied to the base price of every variant without an entry. A positive number is a discount. */
+  percentageAdjustment?: InputMaybe<NumberOperators>;
+  /** Whether the amounts include tax. Null means the Market's setting applies. */
+  pricesIncludeTax?: InputMaybe<BooleanOperators>;
+  priority?: InputMaybe<NumberOperators>;
+  updatedAt?: InputMaybe<DateOperators>;
+  validFrom?: InputMaybe<DateOperators>;
+  validUntil?: InputMaybe<DateOperators>;
+};
+
+export type PriceListList = PaginatedList & {
+  __typename?: 'PriceListList';
+  items: Array<PriceList>;
+  totalItems: Scalars['Int']['output'];
+};
+
+export type PriceListListOptions = {
+  /** Allows the results to be filtered */
+  filter?: InputMaybe<PriceListFilterParameter>;
+  /** Specifies whether multiple top-level "filter" fields should be combined with a logical AND or OR operation. Defaults to AND. */
+  filterOperator?: InputMaybe<LogicalOperator>;
+  /** Skips the first n results, for use in pagination */
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  /** Specifies which properties to sort the results by */
+  sort?: InputMaybe<PriceListSortParameter>;
+  /** Takes n results, for use in pagination */
+  take?: InputMaybe<Scalars['Int']['input']>;
+};
+
+export type PriceListSortParameter = {
+  code?: InputMaybe<SortOrder>;
+  createdAt?: InputMaybe<SortOrder>;
+  id?: InputMaybe<SortOrder>;
+  name?: InputMaybe<SortOrder>;
+  /** A percentage applied to the base price of every variant without an entry. A positive number is a discount. */
+  percentageAdjustment?: InputMaybe<SortOrder>;
+  priority?: InputMaybe<SortOrder>;
+  updatedAt?: InputMaybe<SortOrder>;
+  validFrom?: InputMaybe<SortOrder>;
+  validUntil?: InputMaybe<SortOrder>;
+};
+
+/**
+ * Who a PriceList is for. `type` is `public`, `customerGroup`, `customer`, `salesChannel` or a type
+ * which a plugin registers. `targetId` is the id of the targeted entity, a plugin type's own value, or
+ * null for `public`.
+ *
+ * @since 4.0.0
+ */
+export type PriceListTarget = {
+  __typename?: 'PriceListTarget';
+  targetId?: Maybe<Scalars['String']['output']>;
+  type: Scalars['String']['output'];
+};
+
+/**
+ * A target of a PriceList. `targetId` is required for every type but `public`.
+ *
+ * @since 4.0.0
+ */
+export type PriceListTargetInput = {
+  targetId?: InputMaybe<Scalars['String']['input']>;
+  type: Scalars['String']['input'];
 };
 
 /** The price range where the result has more than one price */
@@ -5756,11 +6048,21 @@ export type ProductVariant = Node & {
   name: Scalars['String']['output'];
   options: Array<ProductOption>;
   outOfStockThreshold: Scalars['Int']['output'];
-  price: Scalars['Money']['output'];
-  priceWithTax: Scalars['Money']['output'];
+  /**
+   * The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
+   * price, and never 0 for a missing price: see `purchasable` for the reason. Since 4.0.0 it is nullable.
+   */
+  price?: Maybe<Scalars['Money']['output']>;
+  /**
+   * The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
+   * price. Since 4.0.0 it is nullable.
+   */
+  priceWithTax?: Maybe<Scalars['Money']['output']>;
   prices: Array<ProductVariantPrice>;
   product: Product;
   productId: Scalars['ID']['output'];
+  /** Whether the ProductVariant can be bought in the active Channel and, if not, why. Since 4.0.0 */
+  purchasable: PurchasableStatus;
   sku: Scalars['String']['output'];
   /** The total allocated stock, counted in the same way as `stockOnHand`. */
   stockAllocated: Scalars['Int']['output'];
@@ -5809,7 +6111,15 @@ export type ProductVariantFilterParameter = {
   languageCode?: InputMaybe<StringOperators>;
   name?: InputMaybe<StringOperators>;
   outOfStockThreshold?: InputMaybe<NumberOperators>;
+  /**
+   * The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
+   * price, and never 0 for a missing price: see `purchasable` for the reason. Since 4.0.0 it is nullable.
+   */
   price?: InputMaybe<NumberOperators>;
+  /**
+   * The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
+   * price. Since 4.0.0 it is nullable.
+   */
   priceWithTax?: InputMaybe<NumberOperators>;
   productId?: InputMaybe<IdOperators>;
   sku?: InputMaybe<StringOperators>;
@@ -5865,7 +6175,15 @@ export type ProductVariantSortParameter = {
   id?: InputMaybe<SortOrder>;
   name?: InputMaybe<SortOrder>;
   outOfStockThreshold?: InputMaybe<SortOrder>;
+  /**
+   * The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
+   * price, and never 0 for a missing price: see `purchasable` for the reason. Since 4.0.0 it is nullable.
+   */
   price?: InputMaybe<SortOrder>;
+  /**
+   * The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
+   * price. Since 4.0.0 it is nullable.
+   */
   priceWithTax?: InputMaybe<SortOrder>;
   productId?: InputMaybe<SortOrder>;
   sku?: InputMaybe<SortOrder>;
@@ -6048,6 +6366,14 @@ export type ProvinceTranslationInput = {
   name?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** Whether a ProductVariant can be bought, and the reason when it cannot. Since 4.0.0 */
+export type PurchasableStatus = {
+  __typename?: 'PurchasableStatus';
+  isPurchasable: Scalars['Boolean']['output'];
+  /** The reason the ProductVariant cannot be bought, or null when it can */
+  reason?: Maybe<NotPurchasableReason>;
+};
+
 /** Returned if the specified quantity of an OrderLine is greater than the number of items in that line */
 export type QuantityTooGreatError = ErrorResult & {
   __typename?: 'QuantityTooGreatError';
@@ -6122,6 +6448,12 @@ export type Query = {
    * requested than the line can still refund.
    */
   previewRefundLineTotal: Scalars['Money']['output'];
+  /** Since 4.0.0 */
+  priceList?: Maybe<PriceList>;
+  /** Lists the entries of a PriceList. Since 4.0.0 */
+  priceListEntries: PriceListEntryList;
+  /** Lists the PriceLists which can be read in the context. Since 4.0.0 */
+  priceLists: PriceListList;
   /** Get a Product either by id or slug. If neither id nor slug is specified, an error will result. */
   product?: Maybe<Product>;
   productOption?: Maybe<ProductOption>;
@@ -6361,6 +6693,22 @@ export type QueryPreviewCollectionVariantsArgs = {
 export type QueryPreviewRefundLineTotalArgs = {
   lines: Array<OrderLineInput>;
   orderId: Scalars['ID']['input'];
+};
+
+
+export type QueryPriceListArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+export type QueryPriceListEntriesArgs = {
+  options?: InputMaybe<PriceListEntryListOptions>;
+  priceListId: Scalars['ID']['input'];
+};
+
+
+export type QueryPriceListsArgs = {
+  options?: InputMaybe<PriceListListOptions>;
 };
 
 
@@ -8076,9 +8424,9 @@ export type UpdateOrderInput = {
 };
 
 /** Union type of all possible errors that can occur when adding or removing items from an Order. */
-export type UpdateOrderItemErrorResult = InsufficientStockError | NegativeQuantityError | OrderInterceptorError | OrderLimitError | OrderModificationError;
+export type UpdateOrderItemErrorResult = InsufficientStockError | NegativeQuantityError | OrderInterceptorError | OrderLimitError | OrderModificationError | VariantNotPurchasableError;
 
-export type UpdateOrderItemsResult = InsufficientStockError | NegativeQuantityError | Order | OrderInterceptorError | OrderLimitError | OrderModificationError;
+export type UpdateOrderItemsResult = InsufficientStockError | NegativeQuantityError | Order | OrderInterceptorError | OrderLimitError | OrderModificationError | VariantNotPurchasableError;
 
 export type UpdateOrderNoteInput = {
   isPublic?: InputMaybe<Scalars['Boolean']['input']>;
@@ -8094,6 +8442,21 @@ export type UpdatePaymentMethodInput = {
   handler?: InputMaybe<ConfigurableOperationInput>;
   id: Scalars['ID']['input'];
   translations?: InputMaybe<Array<PaymentMethodTranslationInput>>;
+};
+
+export type UpdatePriceListInput = {
+  code?: InputMaybe<Scalars['String']['input']>;
+  customFields?: InputMaybe<Scalars['JSON']['input']>;
+  enabled?: InputMaybe<Scalars['Boolean']['input']>;
+  id: Scalars['ID']['input'];
+  marketIds?: InputMaybe<Array<Scalars['ID']['input']>>;
+  name?: InputMaybe<Scalars['String']['input']>;
+  percentageAdjustment?: InputMaybe<Scalars['Float']['input']>;
+  pricesIncludeTax?: InputMaybe<Scalars['Boolean']['input']>;
+  priority?: InputMaybe<Scalars['Int']['input']>;
+  targets?: InputMaybe<Array<PriceListTargetInput>>;
+  validFrom?: InputMaybe<Scalars['DateTime']['input']>;
+  validUntil?: InputMaybe<Scalars['DateTime']['input']>;
 };
 
 export type UpdateProductInput = {
@@ -8266,6 +8629,19 @@ export type User = Node & {
   roles: Array<Role>;
   updatedAt: Scalars['DateTime']['output'];
   verified: Scalars['Boolean']['output'];
+};
+
+/**
+ * Returned when a ProductVariant cannot be bought, for example because it has no price. The `reason`
+ * says why. A line already in the Order keeps its price; the error is returned for a new line, or when
+ * the Order's currency changes. Since 4.0.0
+ */
+export type VariantNotPurchasableError = ErrorResult & {
+  __typename?: 'VariantNotPurchasableError';
+  errorCode: ErrorCode;
+  message: Scalars['String']['output'];
+  productVariantId: Scalars['ID']['output'];
+  reason: NotPurchasableReason;
 };
 
 export type VerifyCustomerAccountResult = Customer | MissingPasswordError | PasswordAlreadySetError | PasswordValidationError;

@@ -253,6 +253,10 @@ export const addItemToOrderDocument = graphql(
                     errorCode
                     message
                 }
+                ... on VariantNotPurchasableError {
+                    productVariantId
+                    reason
+                }
                 ... on InsufficientStockError {
                     quantityAvailable
                     order {

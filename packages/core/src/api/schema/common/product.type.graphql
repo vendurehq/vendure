@@ -50,9 +50,21 @@ type ProductVariant implements Node {
     name: String!
     featuredAsset: Asset
     assets: [Asset!]!
-    price: Money!
+    """
+    The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
+    price, and never 0 for a missing price: see `purchasable` for the reason. Since 4.0.0 it is nullable.
+    """
+    price: Money
     currencyCode: CurrencyCode!
-    priceWithTax: Money!
+    """
+    The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
+    price. Since 4.0.0 it is nullable.
+    """
+    priceWithTax: Money
+    """
+    Whether the ProductVariant can be bought in the active Channel and, if not, why. Since 4.0.0
+    """
+    purchasable: PurchasableStatus!
     stockLevel: String!
     taxRateApplied: TaxRate!
     taxCategory: TaxCategory!
@@ -67,4 +79,13 @@ type ProductVariantTranslation {
     updatedAt: DateTime!
     languageCode: LanguageCode!
     name: String!
+}
+
+"""
+Whether a ProductVariant can be bought, and the reason when it cannot. Since 4.0.0
+"""
+type PurchasableStatus {
+    isPurchasable: Boolean!
+    "The reason the ProductVariant cannot be bought, or null when it can"
+    reason: NotPurchasableReason
 }

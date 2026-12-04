@@ -7,6 +7,7 @@ import { DataSourceOptions } from 'typeorm';
 
 import type { RequestContext } from '../api/common/request-context';
 import type { TransactionIsolationLevel } from '../api/decorators/transaction.decorator';
+
 import { Middleware } from '../common';
 import { PermissionDefinition } from '../common/permission-definition';
 import type { Order } from '../entity/order/order.entity';
@@ -27,6 +28,7 @@ import { IdentityScopeStrategy } from './auth/identity-scope-strategy';
 import { PasswordHashingStrategy } from './auth/password-hashing-strategy';
 import { PasswordValidationStrategy } from './auth/password-validation-strategy';
 import { VerificationTokenStrategy } from './auth/verification-token-strategy';
+import { BuyerTargetStrategy } from './catalog/buyer-target-strategy';
 import { CollectionFilter } from './catalog/collection-filter';
 import { ProductVariantBuyerPriceStrategy } from './catalog/product-variant-buyer-price-strategy';
 import { ProductVariantPriceCalculationStrategy } from './catalog/product-variant-price-calculation-strategy';
@@ -971,6 +973,15 @@ export interface CatalogOptions {
      * @default defaultCollectionFilters
      */
     collectionFilters?: Array<CollectionFilter<any>>;
+    /**
+     * @description
+     * The types of buyer target, in addition to the public: what price lists, and other features
+     * which are only for some buyers, can target. A plugin pushes its own onto this array.
+     *
+     * @since 4.0.0
+     * @default defaultBuyerTargetStrategies
+     */
+    buyerTargetStrategies?: BuyerTargetStrategy[];
     /**
      * @description
      * Defines the strategy used to select the price of a ProductVariant, based on factors

@@ -614,6 +614,7 @@ union ModifyOrderResult =
     | OrderLimitError
     | NegativeQuantityError
     | InsufficientStockError
+    | VariantNotPurchasableError
     | CouponCodeExpiredError
     | CouponCodeInvalidError
     | CouponCodeLimitError

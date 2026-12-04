@@ -3,7 +3,6 @@ import { CurrencyCode } from '@vendure/common/lib/generated-types';
 
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Channel } from '../../../entity/channel/channel.entity';
-import { ProductVariantPrice } from '../../../entity/product-variant/product-variant-price.entity';
 
 import {
     ChannelReadinessInput,
@@ -11,7 +10,7 @@ import {
     StoreReadinessSeverity,
     toFinding,
 } from './store-readiness-types';
-import { countChannelVariants, variantsInChannel } from './variant-queries';
+import { countChannelVariants, joinPriceInCurrency, variantsInChannel } from './variant-queries';
 
 export const missingPrices = defineError<{ channel: Channel; currencyCode: CurrencyCode; missing: number }>({
     code: 'store.channel.missing-prices',
@@ -34,12 +33,14 @@ export async function checkPrices(
     const findings: StoreReadinessFinding[] = [];
     for (const currencyCode of currencies) {
         // One query per currency, counting the priced variants together rather than variant by variant.
-        const priced = await variantsInChannel(ctx, connection, channel.id)
-            .innerJoin(ProductVariantPrice, 'price', 'price.variantId = variant.id')
-            .andWhere('price.channelId = :channelId', { channelId: channel.id })
-            .andWhere('price.currencyCode = :currencyCode', { currencyCode })
+        // TODO(v4-channels P11-2): the Channel's Store has the Channel's id while Channel exists.
+        const priced = await joinPriceInCurrency(
+            variantsInChannel(ctx, connection, channel.id),
+            channel.id,
+            currencyCode,
+        )
             .andWhere('variant.deletedAt IS NULL')
-            .select('COUNT(DISTINCT price.variantId)', 'count')
+            .select('COUNT(DISTINCT price.productVariantId)', 'count')
             .getRawOne<{ count: string | number }>();
         const missing = total - Number(priced?.count ?? 0);
         if (missing > 0) {

@@ -105,6 +105,7 @@ describe('assertNoCalculateOrderTotals()', () => {
     it('stops the application bootstrap', async () => {
         const configService = {
             paymentOptions: { refundDestinations: [] },
+            catalogOptions: {},
             taxOptions: {
                 orderTaxCalculationStrategy: composeStrategy(PassThroughTaxLayer, new V3TaxStrategy()),
             },

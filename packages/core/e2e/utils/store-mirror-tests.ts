@@ -9,6 +9,7 @@ import {
     Logger,
     Market,
     migrateChannelsToStores,
+    PriceList,
     RequestContextService,
     RoleService,
     SalesChannel,
@@ -379,6 +380,7 @@ export function storeMirrorTests(env: { server: TestServer; adminClient: SimpleG
                 deletedOrphans: [],
                 orphaned: [],
                 catalogAssignmentsCopied: { products: 0, collections: 0 },
+                basePriceLists: { created: 0, updated: 0 },
             });
         } finally {
             await queryRunner.release();
@@ -451,6 +453,7 @@ export function storeMirrorTests(env: { server: TestServer; adminClient: SimpleG
                 deletedOrphans: [],
                 orphaned: [],
                 catalogAssignmentsCopied: { products: 0, collections: 0 },
+                basePriceLists: { created: 0, updated: 0 },
             });
         } finally {
             await queryRunner.release();
@@ -476,7 +479,8 @@ export function storeMirrorTests(env: { server: TestServer; adminClient: SimpleG
     });
 
     async function deleteAllMirrorRows() {
-        for (const entity of [SalesChannel, Market, Store]) {
+        // A Store's PriceLists go with it, and are written again with it.
+        for (const entity of [PriceList, SalesChannel, Market, Store]) {
             await dataSource().getRepository(entity).createQueryBuilder().delete().execute();
         }
     }
@@ -524,6 +528,7 @@ export function storeMirrorTests(env: { server: TestServer; adminClient: SimpleG
                 deletedOrphans: [],
                 orphaned: [],
                 catalogAssignmentsCopied: { products: 0, collections: 0 },
+                basePriceLists: { created: 0, updated: 0 },
             });
         } finally {
             await queryRunner.release();
@@ -591,9 +596,14 @@ export function storeMirrorTests(env: { server: TestServer; adminClient: SimpleG
         await dataSource().getRepository(Market).update(channel.id, { currencyCode: CurrencyCode.JPY });
         const id = await apiChannelId('no-transaction');
 
+        // The currencies also decide the Store's base PriceLists, so the update writes the mirror.
         await env.adminClient.query(updateChannelDocument, {
             input: { id, availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.EUR] },
         });
+        await expectNoDrift();
+        await dataSource().getRepository(Market).update(channel.id, { currencyCode: CurrencyCode.JPY });
+
+        await env.adminClient.query(updateChannelDocument, { input: { id, customFields: {} } });
         expect((await findStoreMirrorDrift(dataSource().manager)).map(d => [d.entity, d.field])).toEqual([
             ['Market', 'currencyCode'],
         ]);

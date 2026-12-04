@@ -728,17 +728,19 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                 ],
             });
 
+            // A Store's product is priced in its owner Store only: the global price lists don't
+            // apply to it, so the default Channel has no price for it.
             const { product: inDefault } = await adminClient.query(getOwnedProductDocument, {
                 id: giftLampId,
             });
             const defaultVariant = inDefault?.variants.find(v => v.sku === 'GIFT-LAMP');
-            expect(defaultVariant?.price).toBe(900);
+            expect(defaultVariant?.price).toBeNull();
 
             await asStoreAdmin();
             const { product } = await adminClient.query(getOwnedProductDocument, { id: giftLampId });
             const variant = product?.variants.find(v => v.sku === 'GIFT-LAMP');
-            // The owner Store's prices include tax, so its price row holds the gross price.
-            expect(variant?.priceWithTax).toBe(defaultVariant?.priceWithTax);
+            // The price is written to the owner Store's base list, whose prices include tax
+            expect(variant?.priceWithTax).toBe(900);
         });
 
         it("a Store admin can't reorder a list custom field of a global product", async () => {
@@ -1111,8 +1113,9 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
             });
         });
 
-        it("the Shop API of the default Channel resolves a Store product's option groups", async () => {
-            shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        // The variant is on sale in the Stores which price it: its owner and the Store it is assigned to
+        it("the Shop API of another Store resolves a Store product's option groups", async () => {
+            shopClient.setChannelToken(THIRD_CHANNEL_TOKEN);
             const { product } = await shopClient.query(shopProductOptionsDocument, { id: storeShirtId });
             expect(product?.optionGroups.map(g => g.code).sort()).toEqual([
                 'global-colour',

@@ -1,4 +1,5 @@
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
+import { PriceList, PriceListTarget, TransactionalConnection } from '@vendure/core';
 import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
@@ -18,6 +19,7 @@ import {
     updateProductVariantsDocument,
 } from './graphql/shared-definitions';
 import { addItemToOrderDocument } from './graphql/shop-definitions';
+import { insertPriceListEntries, savePriceList } from './utils/price-list-test-data';
 
 const buyerPriceDocument = graphql(`
     query GetBuyerPriceDefault($productVariantId: ID!, $quantity: Int) {
@@ -73,6 +75,7 @@ describe('The buyerPrice and buyerPrices queries with the default ProductVariant
         log: () => undefined,
     };
     let customerEmailAddress: string;
+    let customerId: string;
     const config = testConfig();
     const { server, adminClient, shopClient } = createTestEnvironment({
         ...config,
@@ -92,6 +95,7 @@ describe('The buyerPrice and buyerPrices queries with the default ProductVariant
         await adminClient.asSuperAdmin();
         const { customers } = await adminClient.query(getCustomerListDocument, { options: { take: 1 } });
         customerEmailAddress = customers.items[0].emailAddress;
+        customerId = customers.items[0].id;
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -148,7 +152,8 @@ describe('The buyerPrice and buyerPrices queries with the default ProductVariant
     // The variant is loaded with its relations, and the check that the variant and its Product are
     // available in the Channel loads the assignments of all variants at once. The seed is a shared
     // import, so the variants have no Listing, and one more query finds that the Store lists them
-    // without one
+    // without one. The catalog prices of all variants are resolved from the price lists in one more
+    // query, which reads the variants' Products
     it('runs the same SQL queries for one input and for the variants of several products, for a guest and for a logged-in customer', async () => {
         // The Product T_1 has the variants T_1 to T_4, and the Product T_2 has the variants T_5 and T_6
         const oneInput = [{ productVariantId: 'T_1' }];
@@ -167,7 +172,7 @@ describe('The buyerPrice and buyerPrices queries with the default ProductVariant
                 shopClient.query(buyerPricesDocument, { input: sixInputs }),
             );
 
-            expect(withOneInput.variant).toBe(2);
+            expect(withOneInput.variant).toBe(3);
             expect(withSixInputs).toEqual(withOneInput);
             expect(single).toEqual(withOneInput);
         }
@@ -180,6 +185,35 @@ describe('The buyerPrice and buyerPrices queries with the default ProductVariant
         await expect(shopClient.query(buyerPricesDocument, { input })).rejects.toThrow(
             'Cannot take more than 100 results from a list query',
         );
+    });
+
+    // One targeted list proves that the buyer's keys come from the buyer-target registry
+    it('gives a logged-in Customer the price of a list that targets them, and a guest the catalog price', async () => {
+        const dataSource = server.app.get(TransactionalConnection).rawConnection;
+        const list = await savePriceList(dataSource, {
+            code: 'buyer-price-customer',
+            ownerStoreId: null,
+            currencyCode: CurrencyCode.USD,
+            pricesIncludeTax: false,
+            priority: 10,
+            targets: [
+                new PriceListTarget({ type: 'customer', targetId: String(customerId).replace('T_', '') }),
+            ],
+        });
+        await insertPriceListEntries(dataSource, [{ priceListId: list.id, variantId: 3, price: 777 }]);
+        const { buyerPrice: catalogPrice } = await shopClient.query(buyerPriceDocument, {
+            productVariantId: 'T_3',
+        });
+        expect(catalogPrice?.price).not.toBe(777);
+
+        await shopClient.asUserWithCredentials(customerEmailAddress, 'test');
+        try {
+            const { buyerPrice } = await shopClient.query(buyerPriceDocument, { productVariantId: 'T_3' });
+            expect(buyerPrice?.price).toBe(777);
+        } finally {
+            await shopClient.asAnonymousUser();
+        }
+        await dataSource.getRepository(PriceList).delete({ id: list.id });
     });
 
     describe('a variant that has no buyer price', () => {
@@ -261,9 +295,16 @@ describe('The buyerPrice and buyerPrices queries with the default ProductVariant
         });
 
         it('cannot be added to the Order', async () => {
-            await expect(
-                shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 }),
-            ).rejects.toThrow('No ProductVariant with the id');
+            const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: 'T_1',
+                quantity: 1,
+            });
+            expect(addItemToOrder).toEqual(
+                expect.objectContaining({
+                    errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
+                    reason: 'UNAVAILABLE',
+                }),
+            );
         });
     });
 });

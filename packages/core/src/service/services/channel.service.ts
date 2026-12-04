@@ -37,8 +37,7 @@ import { Channel } from '../../entity/channel/channel.entity';
 import { Customer } from '../../entity/customer/customer.entity';
 import { Market } from '../../entity/market/market.entity';
 import { Order } from '../../entity/order/order.entity';
-import { ProductVariantPrice } from '../../entity/product-variant/product-variant-price.entity';
-import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
+import { PriceList } from '../../entity/price-list/price-list.entity';
 import { Country } from '../../entity/region/country.entity';
 import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { Seller } from '../../entity/seller/seller.entity';
@@ -59,6 +58,7 @@ import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { IdentityScopeService } from '../helpers/identity-scope/identity-scope.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
+import { relabelBasePriceLists } from '../helpers/store-mirror/base-price-lists';
 import {
     deleteStoreMirror,
     findStoreMirrorDrift,
@@ -730,12 +730,13 @@ export class ChannelService {
                 updatedChannel.defaultCurrencyCode,
             ]);
             if (originalDefaultCurrencyCode !== newCurrencyCode) {
-                await this.updateVariantPriceCurrencyCodes(
-                    ctx,
-                    channel.id,
-                    originalDefaultCurrencyCode,
+                // Before the Store mirror below adds a base list for the new currency
+                // TODO(v4-channels P3-1): a Channel's currency change relabels its Store's base list; a Market's currency will.
+                await relabelBasePriceLists(this.connection.getRepository(ctx, Channel).manager, {
+                    storeId: channel.id,
+                    oldCurrencyCode: originalDefaultCurrencyCode,
                     newCurrencyCode,
-                );
+                });
             }
         }
         if (
@@ -748,7 +749,11 @@ export class ChannelService {
         }
         await this.connection.getRepository(ctx, Channel).save(updatedChannel, { reload: false });
         await this.customFieldRelationService.updateRelations(ctx, Channel, input, updatedChannel);
-        if (storeMirrorInputFields.some(field => input[field] !== undefined)) {
+        // The Channel's currencies also decide its Store's base PriceLists.
+        if (
+            storeMirrorInputFields.some(field => input[field] !== undefined) ||
+            input.availableCurrencyCodes !== undefined
+        ) {
             await writeStoreMirror(this.connection.getRepository(ctx, Channel).manager, [updatedChannel.id]);
         }
         if (input.globalCatalog) {
@@ -860,11 +865,13 @@ export class ChannelService {
             };
 
         // The Channel's Store has the Channel's id. The owner foreign keys use NO ACTION, so a Store
-        // which still owns entities cannot be deleted.
-        const ownedTables = await findTablesOwnedBy(this.connection.getRepository(ctx, Channel).manager, {
-            kind: 'store',
-            storeId: id,
-        });
+        // which still owns entities cannot be deleted. Its PriceLists are deleted with it, as the
+        // Channel's prices were.
+        const ownedTables = await findTablesOwnedBy(
+            this.connection.getRepository(ctx, Channel).manager,
+            { kind: 'store', storeId: id },
+            [PriceList],
+        );
         if (ownedTables.length) {
             return {
                 result: DeletionResult.NOT_DELETED,
@@ -895,9 +902,6 @@ export class ChannelService {
         await this.roleService.deleteRolesOwnedByChannel(ctx, id);
         await deleteStoreMirror(this.connection.getRepository(ctx, Channel).manager, id);
         await this.connection.getRepository(ctx, Channel).delete(id);
-        await this.connection.getRepository(ctx, ProductVariantPrice).delete({
-            channelId: id,
-        });
         this.clearCache(ctx);
         // TODO(v4-channels P0-1): ChannelEvent is replaced by StoreEvent, MarketEvent, SalesChannelEvent and CustomerPoolEvent.
         await this.eventBus.publish(new ChannelEvent(ctx, deletedChannel, 'deleted', id));
@@ -940,46 +944,6 @@ export class ChannelService {
     public isChannelAware(entity: VendureEntity): entity is VendureEntity & ChannelAware {
         const entityType = Object.getPrototypeOf(entity).constructor;
         return isChannelAwareMetadata(this.connection.rawConnection.getMetadata(entityType));
-    }
-
-    /**
-     * When updating the default currency code for a Channel, we also need to update the
-     * ProductVariantPrices in that channel which use the old currency code.
-     */
-    private async updateVariantPriceCurrencyCodes(
-        ctx: RequestContext,
-        channelId: ID,
-        oldCurrencyCode: CurrencyCode,
-        newCurrencyCode: CurrencyCode | null | undefined,
-    ): Promise<void> {
-        const [selectQbQuery, selectQbParams] = this.connection
-            .getRepository(ctx, ProductVariant)
-            .createQueryBuilder('variant')
-            .select('variant.id', 'id')
-            .innerJoin(ProductVariantPrice, 'pvp', 'pvp.variantId = variant.id')
-            .andWhere('pvp.channelId = :channelId')
-            .andWhere('pvp.currencyCode = :newCurrencyCode')
-            .groupBy('variant.id')
-            .getQueryAndParameters();
-
-        const qb = this.connection
-            .getRepository(ctx, ProductVariantPrice)
-            .createQueryBuilder('pvp')
-            .update()
-            .where('channelId = :channelId')
-            .andWhere('currencyCode = :oldCurrencyCode')
-            .set({ currencyCode: newCurrencyCode ?? undefined })
-            .setParameters({ channelId, oldCurrencyCode, newCurrencyCode });
-
-        if (this.connection.rawConnection.options.type === 'mysql') {
-            // MySQL does not support sub-queries joining the table that is being updated,
-            // it will cause a "You can't specify target table 'product_variant_price' for update in FROM clause" error.
-            // This is a work-around from https://stackoverflow.com/a/9843719/772859
-            qb.andWhere(`variantId NOT IN (SELECT id FROM (${selectQbQuery}) as temp)`, selectQbParams);
-        } else {
-            qb.andWhere(`variantId NOT IN (${selectQbQuery})`, selectQbParams);
-        }
-        await qb.execute();
     }
 
     /**

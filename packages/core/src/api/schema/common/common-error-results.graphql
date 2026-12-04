@@ -107,6 +107,18 @@ type OrderInterceptorError implements ErrorResult {
 }
 
 """
+Returned when a ProductVariant cannot be bought, for example because it has no price. The `reason`
+says why. A line already in the Order keeps its price; the error is returned for a new line, or when
+the Order's currency changes. Since 4.0.0
+"""
+type VariantNotPurchasableError implements ErrorResult {
+    errorCode: ErrorCode!
+    message: String!
+    productVariantId: ID!
+    reason: NotPurchasableReason!
+}
+
+"""
 Union type of all possible errors that can occur when adding or removing items from an Order.
 """
 union UpdateOrderItemErrorResult =
@@ -115,3 +127,4 @@ union UpdateOrderItemErrorResult =
     | NegativeQuantityError
     | InsufficientStockError
     | OrderInterceptorError
+    | VariantNotPurchasableError
