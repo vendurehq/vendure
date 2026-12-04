@@ -61,9 +61,16 @@ export class RedisJobBufferStorageStrategy implements JobBufferStorageStrategy {
         const result: { [bufferId: string]: Job[] } = {};
         for (const id of bufferIds || []) {
             const key = this.keyName(id);
-            const items = await this.redis.lrange(key, 0, -1);
-            await this.redis.del(key);
-            result[id] = items.map(item => this.toJob(item));
+            // Read and delete atomically so that jobs added in between are not lost
+            const execResult = await this.redis.multi().lrange(key, 0, -1).del(key).exec();
+            if (!execResult) {
+                throw new Error(`Could not flush job buffer ${id}`);
+            }
+            const [lrangeError, items] = execResult[0];
+            if (lrangeError) {
+                throw lrangeError;
+            }
+            result[id] = (items as string[]).map(item => this.toJob(item));
         }
         return result;
     }
