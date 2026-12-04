@@ -4,7 +4,7 @@ generated: true
 ---
 ## preBackfillOrderPricingSnapshot
 
-<GenerationInfo sourceFile="packages/v4-upgrade-plugin/src/backfill/v4_0_order_pricing_backfill.ts" sourceLine="1568" packageName="@vendure/v4-upgrade-plugin" since="3.9.0" />
+<GenerationInfo sourceFile="packages/v4-upgrade-plugin/src/backfill/v4_0_order_pricing_backfill.ts" sourceLine="1505" packageName="@vendure/v4-upgrade-plugin" since="3.9.0" />
 
 Fills the v4 order pricing snapshot on a running Vendure 3.9 database, so that the v4 migration
 only has to fill the orders that changed since. It writes the staging columns and the
@@ -22,15 +22,23 @@ fills the orders that this function didn't:
   row, or a `CancellationLine` whose stored price would change. They are counted in
   `ordersLeftForV4`.
 
+It finds the changed orders by `Order.updatedAt`, so it relies on every write to an order's
+lines, shipping lines, surcharges or cancellations also moving the order's `updatedAt`, as
+Vendure's own writes do. A plugin that writes those rows without saving the Order must move it
+too, or the v4 migration keeps the order's earlier values.
+
 Each run first fills again the orders that changed since the previous run, then the orders not
-filled yet, and records a new high-water mark in `v4_upgrade_state`. The mark is the time the run
-started, rounded down to the second, minus `highWaterMarkMarginMs` (10 minutes by default). Make
-the margin longer than the longest transaction that writes an order. Run it as often as you
-like; the last run before the upgrade leaves the least work for the v4 migration.
+filled yet. When it has finished, it records a new high-water mark in `v4_upgrade_state`: the
+time the run started by the database's clock, rounded down to the second, minus
+`highWaterMarkMarginMs` (10 minutes by default). Make the margin longer than the longest
+transaction that writes an order. Run it as often as you like; the last run before the upgrade
+leaves the least work for the v4 migration.
 
 It runs in chunks of `chunkSize` orders, one transaction each, on `workers` parallel
-connections, and can be stopped and run again. It needs Vendure 3.9 and the migration that adds
-the plugin's columns and tables.
+connections, and can be stopped and run again: a stopped run records no mark, so the next run
+starts from the previous one. A chunk that deadlocks with the shop is retried once. Only one run
+works on a database at a time; a second one fails at the start (see `staleRunAfterMs`). It needs
+Vendure 3.9 and the migration that adds the plugin's columns and tables.
 
 *Example*
 
@@ -66,7 +74,7 @@ Parameters
 
 ## OrderPricingPreBackfillOptions
 
-<GenerationInfo sourceFile="packages/v4-upgrade-plugin/src/backfill/v4_0_order_pricing_backfill.ts" sourceLine="49" packageName="@vendure/v4-upgrade-plugin" since="3.9.0" />
+<GenerationInfo sourceFile="packages/v4-upgrade-plugin/src/backfill/v4_0_order_pricing_backfill.ts" sourceLine="51" packageName="@vendure/v4-upgrade-plugin" since="3.9.0" />
 
 The options of [preBackfillOrderPricingSnapshot](/reference/core-plugins/v4-upgrade-plugin/pre-backfill-order-pricing-snapshot#prebackfillorderpricingsnapshot).
 
@@ -79,6 +87,7 @@ interface OrderPricingPreBackfillOptions {
     v38UpgradedAt?: Date;
     isImportedOrder?: (order: { id: ID; customFields: Record<string, unknown> }) => boolean;
     highWaterMarkMarginMs?: number;
+    staleRunAfterMs?: number;
     log?: (message: string) => void;
 }
 ```
@@ -140,7 +149,16 @@ imported.
 
 <MemberInfo kind="property" type={`number`} default={`600000 (10 minutes)`}   />
 
+How far before the start of a run its high-water mark lies, so that an order written by a
+transaction that was still open when the run started is filled again by the next run or by
+the v4 migration. Make it longer than the longest transaction that writes an order.
+### staleRunAfterMs
 
+<MemberInfo kind="property" type={`number`} default={`600000 (10 minutes)`}   />
+
+Only one run works on a database at a time: a run holds a lease in `v4_upgrade_state`, and
+renews it every 30 seconds. A lease that hasn't been renewed for this long belongs to a run
+that stopped without releasing it, and a new run takes it over.
 ### log
 
 <MemberInfo kind="property" type={`(message: string) => void`}   />
@@ -151,7 +169,7 @@ Called with a progress message after each chunk.
 </div>
 ## OrderPricingBackfillResult
 
-<GenerationInfo sourceFile="packages/v4-upgrade-plugin/src/backfill/v4_0_order_pricing_backfill.ts" sourceLine="128" packageName="@vendure/v4-upgrade-plugin" since="3.9.0" />
+<GenerationInfo sourceFile="packages/v4-upgrade-plugin/src/backfill/v4_0_order_pricing_backfill.ts" sourceLine="140" packageName="@vendure/v4-upgrade-plugin" since="3.9.0" />
 
 What [preBackfillOrderPricingSnapshot](/reference/core-plugins/v4-upgrade-plugin/pre-backfill-order-pricing-snapshot#prebackfillorderpricingsnapshot) did.
 
@@ -194,22 +212,22 @@ interface OrderPricingBackfillResult {
 
 <MemberInfo kind="property" type={`number`}   />
 
-
+The orders that got their v4 values in this run.
 ### lines
 
 <MemberInfo kind="property" type={`number`}   />
 
-
+The OrderLines that got their v4 values.
 ### shippingLines
 
 <MemberInfo kind="property" type={`number`}   />
 
-
+The ShippingLines that got their v4 values.
 ### surcharges
 
 <MemberInfo kind="property" type={`number`}   />
 
-
+The Surcharges that got their v4 values.
 ### ordersChangedSinceMark
 
 <MemberInfo kind="property" type={`number`}   />
@@ -220,12 +238,12 @@ high-water mark, so they were backfilled again.
 
 <MemberInfo kind="property" type={`number`}   />
 
-
+The v3.9 `CancellationLine` rows that got their v4 values.
 ### cancellationLinesCreated
 
 <MemberInfo kind="property" type={`number`}   />
 
-
+The `CancellationLine` rows created for units cancelled before v3.9.
 ### cancellationMismatches
 
 <MemberInfo kind="property" type={`number`}   />
@@ -291,22 +309,22 @@ shop never ran 3.8, or no order was priced on it.
 
 <MemberInfo kind="property" type={`Record<string, number>`}   />
 
-
+The orders left for the v4 migration, by reason.
 ### importedOrders
 
 <MemberInfo kind="property" type={`number`}   />
 
-
+The orders that `isImportedOrder` reported as imported.
 ### importedShippingLines
 
 <MemberInfo kind="property" type={`number`}   />
 
-
+The shipping lines with no ShippingMethod created for imported orders.
 ### differenceSurcharges
 
 <MemberInfo kind="property" type={`Record<V3BackfillDifferenceKind, number>`}   />
 
-
+The orders that got a difference surcharge, by kind.
 ### repricedCarts
 
 <MemberInfo kind="property" type={`number`}   />
@@ -324,12 +342,12 @@ The same orders by kind and size in minor units, for example `rounding 1` or
 
 <MemberInfo kind="property" type={`Record<string, number>`}   />
 
-
+The same orders by kind, cause and size, for example `imported shipping 11-100`.
 ### differenceOrders
 
 <MemberInfo kind="property" type={`Array<{ orderId: <a href='/reference/typescript-api/common/id#id'>ID</a> } &#38; V3BackfillDifference>`}   />
 
-
+Each order that got a difference surcharge.
 ### violationOrders
 
 <MemberInfo kind="property" type={`Array<{ orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>; violations: string[] }>`}   />
@@ -340,12 +358,12 @@ as v3 stored them.
 
 <MemberInfo kind="property" type={`Record<string, number>`}   />
 
-
+The violations by invariant and part, for example `I7 OrderLine`.
 ### seconds
 
 <MemberInfo kind="property" type={`number`}   />
 
-
+The duration of the run, in seconds.
 ### msBreakdown
 
 <MemberInfo kind="property" type={`{ setup: number; select: number; read: number; compute: number; write: number }`}   />
