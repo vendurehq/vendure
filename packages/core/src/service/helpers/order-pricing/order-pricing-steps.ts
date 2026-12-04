@@ -20,23 +20,27 @@ import { Order } from '../../../entity/order/order.entity';
 import { Promotion, PromotionState } from '../../../entity/promotion/promotion.entity';
 import { ShippingLine } from '../../../entity/shipping-line/shipping-line.entity';
 import { ShippingMethodService } from '../../services/shipping-method.service';
-import { prorate } from './prorate';
 import {
     findShippingOption,
     setShippingLineOption,
     ShippingCalculator,
 } from '../shipping-calculator/shipping-calculator';
+import { prorate } from './prorate';
 
 /**
  * The services that the promotion and shipping steps of order pricing use. `recalculateTotals`
  * recalculates the order totals; the steps call it between adjustments, so each promotion sees
- * the totals that the earlier adjustments left.
+ * the totals that the earlier adjustments left. With `changedLine`, nothing but that line changed
+ * since the last call, and only that line's tax lines and share of the totals are updated. The item
+ * promotion loop passes it, so the promotion conditions and actions it runs between two calls must
+ * not change the Order: a change to another part is seen only at the next full recalculation, at
+ * the start of the order promotions.
  */
 export interface OrderPricingStepDeps {
     configService: ConfigService;
     shippingMethodService: ShippingMethodService;
     shippingCalculator: ShippingCalculator;
-    recalculateTotals: (order: Order) => void;
+    recalculateTotals: (order: Order, changedLine?: OrderLine) => void;
     /**
      * Called with each order-level discount once it is shared over the lines: the sum of the
      * shares placed, each in the price basis of its line. It is less than the amount the promotion
@@ -77,6 +81,10 @@ function adjustmentAmount(
         : line.getAdjustmentAmount(amount, includesTax);
 }
 
+/**
+ * Applies the item and order promotions. It leaves the order totals current: the order promotions
+ * recalculate them after their last change.
+ */
 export async function applyPromotions(
     deps: OrderPricingStepDeps,
     ctx: RequestContext,
@@ -130,12 +138,11 @@ export async function applyOrderItemPromotions(
                             ctx.requireMarket().pricesIncludeTax,
                         ),
                     });
-                    deps.recalculateTotals(order);
+                    deps.recalculateTotals(order, line);
                 }
                 addPromotion(order, promotion);
             }
         }
-        deps.recalculateTotals(order);
     }
     return;
 }
@@ -174,7 +181,6 @@ export async function applyOrderPromotions(
             addPromotion(order, promotion);
         }
     }
-    deps.recalculateTotals(order);
 }
 
 /**
@@ -458,9 +464,17 @@ export async function applyShippingPromotions(
         const applicableOrState = await promotion.test(ctx, order);
         if (applicableOrState) {
             const state = typeof applicableOrState === 'object' ? applicableOrState : undefined;
-            await applyPromotionToShippingLines(ctx, order, promotion, pricedShippingLines, state);
+            const discounted = await applyPromotionToShippingLines(
+                ctx,
+                order,
+                promotion,
+                pricedShippingLines,
+                state,
+            );
             addPromotion(order, promotion);
-            deps.recalculateTotals(order);
+            if (discounted) {
+                deps.recalculateTotals(order);
+            }
         }
     }
 }
@@ -471,13 +485,16 @@ async function applyPromotionToShippingLines(
     promotion: Promotion,
     shippingLines: ShippingLine[],
     state: PromotionState | undefined,
-): Promise<void> {
+): Promise<boolean> {
+    let discounted = false;
     for (const shippingLine of shippingLines) {
         const adjustment = await promotion.apply(ctx, { shippingLine, order }, state);
         if (adjustment && adjustment.amount !== 0) {
             shippingLine.addAdjustment(adjustment);
+            discounted = true;
         }
     }
+    return discounted;
 }
 
 export async function applyShipping(deps: OrderPricingStepDeps, ctx: RequestContext, order: Order) {
