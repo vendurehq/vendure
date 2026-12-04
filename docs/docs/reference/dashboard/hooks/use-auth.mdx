@@ -32,6 +32,7 @@ interface AuthContext {
           })
         | undefined;
     channels: NonNullable<ResultOf<typeof CurrentUserQuery>['me']>['channels'] | undefined;
+    scopes: NonNullable<ResultOf<typeof CurrentUserQuery>['me']>['scopes'] | undefined;
     refreshCurrentUser: () => void;
 }
 ```
@@ -74,7 +75,14 @@ The user object.
 
 <MemberInfo kind="property" type={`NonNullable<ResultOf<typeof CurrentUserQuery>['me']>['channels'] | undefined`}   />
 
-The channels object.
+The Channels the user holds permissions on, with the user's global permissions added to
+each. Used by the Channel switcher. For permission checks use `scopes`.
+### scopes
+
+<MemberInfo kind="property" type={`NonNullable<ResultOf<typeof CurrentUserQuery>['me']>['scopes'] | undefined`}  since="4.0.0"  />
+
+The permissions the user holds globally, per Store and per Seller, as the server checks
+them. A Store has the id of the Channel it mirrors.
 ### refreshCurrentUser
 
 <MemberInfo kind="property" type={`() => void`}   />

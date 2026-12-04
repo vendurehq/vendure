@@ -1,3 +1,4 @@
+import { getPermissionsInStore } from '@/vdb/utils/permissions-in-store.js';
 import { useCallback } from 'react';
 
 import { useAuth } from './use-auth.js';
@@ -6,7 +7,8 @@ import { useChannel } from './use-channel.js';
 /**
  * @description
  * Returns a `hasPermissions` function that can be used to determine whether the active user
- * has the given permissions on the active channel.
+ * has the given permissions on the active channel: through a global role assignment, or one in
+ * the Store of the active channel.
  *
  * @example
  * ```tsx
@@ -21,7 +23,7 @@ import { useChannel } from './use-channel.js';
  * @since 3.3.0
  */
 export function usePermissions() {
-    const { channels } = useAuth();
+    const { scopes } = useAuth();
     const { activeChannel } = useChannel();
 
     const hasPermissions = useCallback(
@@ -30,17 +32,10 @@ export function usePermissions() {
                 return true;
             }
             // Use the selected channel instead of settings.activeChannelId
-            const selectedChannel = (channels ?? []).find(channel => channel.id === activeChannel?.id);
-            if (!selectedChannel) {
-                return false;
-            }
-            return permissions.some(permission =>
-                selectedChannel.permissions.includes(
-                    permission as (typeof selectedChannel.permissions)[number],
-                ),
-            );
+            const held = getPermissionsInStore(scopes, activeChannel?.id);
+            return permissions.some(permission => held.has(permission));
         },
-        [channels, activeChannel?.id],
+        [scopes, activeChannel?.id],
     );
 
     return { hasPermissions };
