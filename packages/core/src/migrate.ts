@@ -22,6 +22,7 @@ import {
 } from './migration-utils/translation-deduplication';
 import { findV38RescaledLines } from './migration-utils/v4_0_order_pricing_backfill';
 import { hasV3OrderTable, withSnapshotColumnsNullable } from './migration-utils/v4_0_order_pricing_upgrade';
+import { hasV39QuoteColumns } from './migration-utils/v4_0_order_pricing_v39_columns';
 import {
     findTimestamptzColumnsDeclaredAsTimestamp,
     withUnconvertedTimestampColumns,
@@ -420,11 +421,10 @@ export async function writeMigrationFiles(
                 },
                 {
                     file: `${next + 1}-${constraintsName}.ts`,
-                    content: getOrderPricingConstraintsTemplate(
-                        constraintsName,
-                        next + 1,
-                        !!pricingUpgrade.layout,
-                    ),
+                    content: getOrderPricingConstraintsTemplate(constraintsName, next + 1, {
+                        dropUpgradeTables: !!pricingUpgrade.layout,
+                        restoreQuoteColumns: pricingUpgrade.quoteColumns,
+                    }),
                 },
             );
         }
@@ -486,6 +486,8 @@ interface OrderPricingUpgrade {
     rescaledLines: number;
     /** The layout of `@vendure/v4-upgrade-plugin` that prepared the database, if any. */
     layout?: 1;
+    /** The database has the quote columns of 3.9, which the constraints migration drops. */
+    quoteColumns: boolean;
 }
 
 async function getOrderPricingUpgrade(connection: DataSource): Promise<OrderPricingUpgrade | undefined> {
@@ -496,7 +498,12 @@ async function getOrderPricingUpgrade(connection: DataSource): Promise<OrderPric
         }
         const layout = await detectV4UpgradeLayout(queryRunner);
         const { ran, lines } = await findV38RescaledLines(queryRunner);
-        return { v37: !ran, rescaledLines: lines, layout };
+        return {
+            v37: !ran,
+            rescaledLines: lines,
+            layout,
+            quoteColumns: await hasV39QuoteColumns(queryRunner),
+        };
     } finally {
         await queryRunner.release();
     }
@@ -990,14 +997,18 @@ export class ${camelCase(name, true)}${timestamp} implements MigrationInterface 
 
 /**
  * The migration that sets the constraints of the order pricing snapshot columns after the backfill.
- * With `dropUpgradeTables`, it then drops the tables of `@vendure/v4-upgrade-plugin`.
+ * With `dropUpgradeTables`, it then drops the tables of `@vendure/v4-upgrade-plugin`. With
+ * `restoreQuoteColumns`, its `down()` adds back the 3.9 quote columns that the constraints drop.
  *
  * @internal
  */
 export function getOrderPricingConstraintsTemplate(
     name: string,
     timestamp: number,
-    dropUpgradeTables = false,
+    {
+        dropUpgradeTables = false,
+        restoreQuoteColumns = false,
+    }: { dropUpgradeTables?: boolean; restoreQuoteColumns?: boolean } = {},
 ): string {
     const imports = [
         ...(dropUpgradeTables ? ['dropV4UpgradeTables'] : []),
@@ -1019,7 +1030,7 @@ export class ${camelCase(name, true)}${timestamp} implements MigrationInterface 
    }
 
    public async down(queryRunner: QueryRunner): Promise<any> {
-        await revertOrderPricingSnapshotColumns(queryRunner);
+        await revertOrderPricingSnapshotColumns(queryRunner${restoreQuoteColumns ? ', { restoreQuoteColumns: true }' : ''});
    }
 
 }

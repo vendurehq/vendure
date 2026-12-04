@@ -2939,6 +2939,12 @@
                   "lastModified": "2026-12-03T13:33:08Z"
                 },
                 {
+                  "title": "RevertOrderPricingSnapshotColumnsOptions",
+                  "slug": "revert-order-pricing-snapshot-columns-options",
+                  "file": "docs/reference/typescript-api/migration/revert-order-pricing-snapshot-columns-options.mdx",
+                  "lastModified": "2026-12-04T20:00:00Z"
+                },
+                {
                   "title": "RevertTimestamptzMigration",
                   "slug": "revert-timestamptz-migration",
                   "file": "docs/reference/typescript-api/migration/revert-timestamptz-migration.mdx",
@@ -3779,12 +3785,6 @@
                   "lastModified": "2026-12-03T14:54:52Z"
                 },
                 {
-                  "title": "OrderCalculator",
-                  "slug": "order-calculator",
-                  "file": "docs/reference/typescript-api/service-helpers/order-calculator.mdx",
-                  "lastModified": "2026-12-04T13:41:55Z"
-                },
-                {
                   "title": "OrderModifier",
                   "slug": "order-modifier",
                   "file": "docs/reference/typescript-api/service-helpers/order-modifier.mdx",
@@ -4335,10 +4335,10 @@
                   "lastModified": "2026-01-28T14:49:21+01:00"
                 },
                 {
-                  "title": "OrderTaxCalculationStrategy",
-                  "slug": "order-tax-calculation-strategy",
-                  "file": "docs/reference/typescript-api/tax/order-tax-calculation-strategy.mdx",
-                  "lastModified": "2026-12-03T15:52:02Z"
+                  "title": "OrderTaxRounding",
+                  "slug": "order-tax-rounding",
+                  "file": "docs/reference/typescript-api/tax/order-tax-rounding.mdx",
+                  "lastModified": "2026-12-04T20:00:00Z"
                 },
                 {
                   "title": "TaxLineCalculationStrategy",

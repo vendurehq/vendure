@@ -2,7 +2,7 @@
 title: "ShippingLine"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/shipping-line/shipping-line.entity.ts" sourceLine="26" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/shipping-line/shipping-line.entity.ts" sourceLine="25" packageName="@vendure/core" />
 
 A ShippingLine is created when a [ShippingMethod](/reference/typescript-api/entities/shipping-method#shippingmethod) is applied to an [Order](/reference/typescript-api/entities/order#order).
 It contains information about the price of the shipping method, any discounts that were
@@ -43,11 +43,8 @@ class ShippingLine extends VendureEntity implements HasCustomFields {
     discountedPrice: number;
     @Money({ default: 0 })
     discountedPriceWithTax: number;
-    @Column('simple-json')
-    charges: PricedCharge[];
     taxRate: number
     discounts: Discount[]
-    setEmptyCharges() => ;
     addAdjustment(adjustment: Adjustment) => ;
     clearAdjustments() => ;
 }
@@ -139,11 +136,6 @@ The price of the shipping including its discounts, excluding tax.
 <MemberInfo kind="property" type={`number`}   />
 
 The price of the shipping including its discounts and tax.
-### charges
-
-<MemberInfo kind="property" type={`PricedCharge[]`}  since="4.0.0"  />
-
-Positive amounts on the shipping that are not part of its price.
 ### taxRate
 
 <MemberInfo kind="property" type={`number`}   />
@@ -152,11 +144,6 @@ Positive amounts on the shipping that are not part of its price.
 ### discounts
 
 <MemberInfo kind="property" type={`Discount[]`}   />
-
-
-### setEmptyCharges
-
-<MemberInfo kind="method" type={`() => `}   />
 
 
 ### addAdjustment

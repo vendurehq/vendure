@@ -68,7 +68,6 @@ import { DefaultEncryptionStrategy } from './system/default-encryption-strategy'
 import { InMemoryCacheStrategy } from './system/in-memory-cache-strategy';
 import { NoopInstrumentationStrategy } from './system/noop-instrumentation-strategy';
 import { PermissionSecretAccessStrategy } from './system/permission-secret-access-strategy';
-import { DefaultOrderTaxCalculationStrategy } from './tax/default-order-tax-calculation-strategy';
 import { DefaultTaxLineCalculationStrategy } from './tax/default-tax-line-calculation-strategy';
 import { DefaultTaxZoneStrategy } from './tax/default-tax-zone-strategy';
 import { RuntimeVendureConfig } from './vendure-config';
@@ -214,7 +213,7 @@ export const defaultConfig: RuntimeVendureConfig = {
     taxOptions: {
         taxZoneStrategy: new DefaultTaxZoneStrategy(),
         taxLineCalculationStrategy: new DefaultTaxLineCalculationStrategy(),
-        orderTaxCalculationStrategy: new DefaultOrderTaxCalculationStrategy(),
+        taxRounding: 'line',
     },
     importExportOptions: {
         importAssetsDir: __dirname,

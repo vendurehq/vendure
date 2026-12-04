@@ -16,6 +16,7 @@ import { describe, expect, it } from 'vitest';
 
 import { testConfig } from '../../../e2e-common/test-config';
 
+import { adminTransitionToStateDocument, modifyOrderDocument } from './graphql/shared-definitions';
 import { OrderPrices, setUpOrderPricingUpgradeTests } from './utils/order-pricing-upgrade-utils';
 
 const isSqlite = !process.env.DB || ['sqljs', 'sqlite'].includes(process.env.DB);
@@ -36,6 +37,7 @@ describe('Order pricing upgrade from v3', () => {
         generate,
         pricesOf,
         withQueryRunner,
+        adminClient,
     } = setUpOrderPricingUpgradeTests('order-pricing-upgrade', testConfig());
 
     let direct: OrderPrices;
@@ -102,6 +104,85 @@ describe('Order pricing upgrade from v3', () => {
 
         expect(ran.length).toBe(3);
         expect(await pricesOf(orderIds)).toEqual(direct);
+    });
+
+    // OSS-1839: v4 stores no quote. The backfill reads the quotes of 3.9, the constraints migration
+    // drops their columns, and a quoted line is then priced from its stored line price, for the
+    // quantity it was stored at only.
+    it('prices a 3.9 quoted line from its stored line price once the quote columns are gone', async () => {
+        const [orderId] = await placeOrders();
+        await toV3Shape({ v39: true });
+        const line = metadataOf('OrderLine');
+        const esc = (name: string) => ds().driver.escape(name);
+        const col = (name: string) => esc(ds().namingStrategy.columnName(name, undefined, []));
+        const table = line.tablePath
+            .split('.')
+            .map(part => esc(part))
+            .join('.');
+        const orderColumn = esc(line.findRelationWithPropertyPath('order')!.joinColumns[0].databaseName);
+        const [row] = await ds().query(
+            `SELECT ${col('id')} AS ${esc('id')}, ${col('listPrice')} AS ${esc('listPrice')},
+                    ${col('quantity')} AS ${esc('quantity')}, ${col('listPriceIncludesTax')} AS ${esc('gross')}
+             FROM ${table} WHERE ${orderColumn} = ${orderId} ORDER BY ${col('id')} ASC`,
+        );
+        // A quote a cent under the list price times the quantity, whose rounded unit price, which
+        // 3.9 stores as the list price, is the list price.
+        const quantity = Number(row.quantity);
+        const unitPrice = Number(row.listPrice);
+        const quote = unitPrice * quantity - 1;
+        expect([quantity, Math.round(quote / quantity)]).toEqual([2, unitPrice]);
+        await ds().query(
+            `UPDATE ${table} SET ${col('quotedLinePrice')} = ${quote}, ${col('quotedQuantity')} = ${quantity}
+             WHERE ${col('id')} = ${String(row.id)}`,
+        );
+        const quoteColumn = ds().namingStrategy.columnName('quotedLinePrice', undefined, []);
+        const hasQuoteColumn = () => withQueryRunner(qr => qr.hasColumn(line.tablePath, quoteColumn));
+
+        const files = await generate('v4-upgrade-39-quotes');
+        expect(await fs.readFile(files[2], 'utf-8')).toContain(
+            'await revertOrderPricingSnapshotColumns(queryRunner, { restoreQuoteColumns: true });',
+        );
+        await runMigrations(files.slice(0, 2));
+        expect(await hasQuoteColumn()).toBe(true);
+        await runMigrations(files);
+        expect(await hasQuoteColumn()).toBe(false);
+
+        const lineId = `T_${String(row.id)}`;
+        const priceKey = row.gross ? 'linePriceWithTax' : 'linePrice';
+        const stored = await ds().getRepository('OrderLine').findOneByOrFail({ id: row.id });
+        expect(stored[priceKey]).toBe(quote);
+
+        const { transitionOrderToState } = await adminClient.query(adminTransitionToStateDocument, {
+            id: `T_${orderId}`,
+            state: 'Modifying',
+        });
+        expect((transitionOrderToState as any).state).toBe('Modifying');
+        const modify = async (adjustOrderLines: Array<{ orderLineId: string; quantity: number }>) => {
+            const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                input: { dryRun: true, orderId: `T_${orderId}`, adjustOrderLines },
+            });
+            return (modifyOrder as any).lines.find((l: any) => l.id === lineId);
+        };
+        // Another line changes: the quoted line keeps its quote.
+        const other = (
+            await ds()
+                .getRepository('OrderLine')
+                .find({ where: { order: { id: orderId } } })
+        ).find(l => String(l.id) !== String(row.id))!;
+        expect((await modify([{ orderLineId: `T_${String(other.id)}`, quantity: 2 }]))[priceKey]).toBe(quote);
+        // Its quantity changes: the unit price times the new quantity, not the old total or the
+        // old total scaled.
+        const changed = await modify([{ orderLineId: lineId, quantity: quantity + 1 }]);
+        expect(changed.quantity).toBe(quantity + 1);
+        expect(changed[priceKey]).toBe(unitPrice * (quantity + 1));
+
+        // Reverting the constraints adds the quote columns back, empty.
+        await withQueryRunner(async qr => {
+            await revertOrderPricingSnapshotColumns(qr, { restoreQuoteColumns: true });
+            expect(await qr.hasColumn(line.tablePath, quoteColumn)).toBe(true);
+            await finishOrderPricingSnapshotColumns(qr);
+        });
+        expect(await hasQuoteColumn()).toBe(false);
     });
 
     /** The dates of the orders and their payments, which the upgrade must not change. */

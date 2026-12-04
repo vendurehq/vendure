@@ -5,6 +5,7 @@ import { InternalServerError } from '../../../common/error/errors';
 import {
     OrderPricingStatus,
     PricedAdjustment,
+    PricedCharge,
     SnapshotTaxLine,
     SnapshotTaxSummaryEntry,
 } from '../../../common/order-pricing/order-price-snapshot-types';
@@ -152,13 +153,22 @@ export function assembleOrderPriceSnapshot(
     return snapshot;
 }
 
+/** The values of an Order's parts that its tax summary is grouped from. */
+export interface TaxSummaryParts {
+    lines: ReadonlyArray<{
+        taxLines: SnapshotTaxLine[];
+        proratedLinePrice: number;
+        charges: ReadonlyArray<Pick<PricedCharge, 'amount' | 'taxLines'>>;
+    }>;
+    shippingLines: ReadonlyArray<{ taxLines: SnapshotTaxLine[]; discountedPrice: number }>;
+    surcharges: ReadonlyArray<{ taxLines: SnapshotTaxLine[]; price: number }>;
+}
+
 /**
  * Groups the tax lines of every part by description, rate and code. The base of a row is the net
  * value of the parts that carry that tax line.
  */
-export function groupTaxSummary(
-    snapshot: Pick<OrderPriceSnapshot, 'lines' | 'shippingLines' | 'surcharges'>,
-) {
+export function groupTaxSummary(snapshot: TaxSummaryParts) {
     const rows = new Map<string, SnapshotTaxSummaryEntry>();
     const add = (taxLines: SnapshotTaxLine[], base: number) => {
         for (const taxLine of taxLines) {
@@ -679,7 +689,6 @@ export function storeOrderPriceSnapshot(
         shippingLine.discountedPrice = ss.discountedPrice;
         shippingLine.discountedPriceWithTax = ss.discountedPriceWithTax;
         shippingLine.adjustments = ss.discounts;
-        shippingLine.charges = [];
         shippingLine.taxLines = ss.taxLines;
     });
     // The surcharges of the result are updated in place. The strategy's parts take its rows from

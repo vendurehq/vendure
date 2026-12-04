@@ -4456,7 +4456,7 @@ export type Order = Node & {
   aggregateOrderId?: Maybe<Scalars['ID']['output']>;
   billingAddress?: Maybe<OrderAddress>;
   channels: Array<Channel>;
-  /** The charges on the OrderLines and ShippingLines, such as deposits or eco fees */
+  /** The charges on the OrderLines, such as deposits or eco fees */
   charges: Array<Charge>;
   /** A unique code for the Order */
   code: Scalars['String']['output'];
@@ -7096,7 +7096,6 @@ export type SettleRefundResult = Refund | RefundStateTransitionError;
 
 export type ShippingLine = {
   __typename?: 'ShippingLine';
-  charges: Array<Charge>;
   customFields?: Maybe<Scalars['JSON']['output']>;
   discountedPrice: Scalars['Money']['output'];
   discountedPriceWithTax: Scalars['Money']['output'];
