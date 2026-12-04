@@ -114,7 +114,7 @@ export interface EntityDuplicatorConfig<T extends ConfigArgs> extends Configurab
  *         });
  *         const newCollection = await collectionService.create(ctx, {
  *             isPrivate: original.isPrivate,
- *             // Includes the original's channel-scoped custom fields in the active Channel
+ *             // Includes the original's Store-scoped custom fields in the active Channel
  *             customFields: await channelAssignmentService.getCustomFieldsToCopy(ctx, Collection, original),
  *             assetIds: original.assets.map(a => a.id),
  *             featuredAssetId: original.featuredAsset?.id,

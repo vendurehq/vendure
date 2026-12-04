@@ -434,10 +434,8 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
         mergeConfig(testConfig(), {
             customFields: {
                 Product: [{ name: 'tags', type: 'string', list: true, nullable: true }],
-                ProductOptionGroup: [
-                    { name: 'storeLabel', type: 'string', scope: 'channel', nullable: true },
-                ],
-                ProductOption: [{ name: 'storeLabel', type: 'string', scope: 'channel', nullable: true }],
+                ProductOptionGroup: [{ name: 'storeLabel', type: 'string', scope: 'store', nullable: true }],
+                ProductOption: [{ name: 'storeLabel', type: 'string', scope: 'store', nullable: true }],
             },
         }),
     );
@@ -1189,7 +1187,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
             expect(productOptionGroups.items.map(g => g.id)).not.toContain(createProductOptionGroup.id);
         });
 
-        it('a Store admin may set the channel-scoped custom fields of a global option group and option', async () => {
+        it('a Store admin may set the Store-scoped custom fields of a global option group and option', async () => {
             await asStoreAdmin();
             const { updateProductOptionGroup } = await adminClient.query(
                 updateOptionGroupCustomFieldsDocument,

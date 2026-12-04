@@ -24,12 +24,14 @@ import {
 } from '../../../common';
 import { Instrument } from '../../../common/instrument-decorator';
 import { ConfigService, CustomFields, Logger } from '../../../config';
+import { getStoreScopedCustomFields } from '../../../config/custom-field/custom-field-types';
 import { TransactionalConnection } from '../../../connection';
 import { findOptionsArrayToObject } from '../../../connection/find-options-array-to-object';
 import { getDataSource } from '../../../connection/get-data-source';
 import { applyOwnerFilter } from '../../../connection/owner-filter';
 import { EntityOwner } from '../../../connection/types';
 import { VendureEntity } from '../../../entity';
+import { getAssignmentScopeId } from '../../../entity/channel-assignment/assignment-scope-id';
 import { rowFilterSql } from '../../../entity/channel-assignment/channel-assignment-registry';
 import {
     ChannelAssignmentService,
@@ -71,20 +73,27 @@ interface ChannelAssignmentJoin {
     /** The per-channel properties used by the filter or sort, mapped to their property paths */
     columns: Map<string, string>;
     /**
-     * Per-channel properties used by the filter which are an SQL expression on the row rather than
-     * a column, mapped to the expression: `enabledInChannel` of a Product, ProductVariant or
-     * Collection, from the listed column of its row, which also lists a member without a row. Filtering only: Boolean fields have no sort parameter.
+     * Per-channel properties used by the filter or sort which are an SQL expression on the row
+     * rather than a column, mapped to the expression, for a Product, ProductVariant or Collection,
+     * whose members without a row read defaults: `enabledInChannel`, from the listed column of
+     * its row (filtering only: Boolean fields have no sort parameter), and the Store-scoped custom
+     * fields with a `defaultValue`.
      */
-    filterExpressions: Map<string, string>;
-    /** The parameters of the filter expressions */
-    filterParameters: Record<string, unknown>;
+    expressions: Map<string, string>;
+    /** The parameters of the expressions */
+    expressionParameters: Record<string, unknown>;
+    /**
+     * The expressions above which a sort can use, mapped to the alias they are selected under:
+     * TypeORM orders a paginated query only by columns or selected aliases, not by expressions.
+     */
+    sortSelects: Map<string, { expression: string; alias: string }>;
     /** The SQL conditions of the row filter, e.g. that a Listing is the shop's own */
     rowFilter: string;
 }
 
 /** Whether a filter or sort of the list reads the assignment row, as a column or an expression */
 function usesAssignmentRow(join: ChannelAssignmentJoin | undefined): join is ChannelAssignmentJoin {
-    return !!join && (join.columns.size > 0 || join.filterExpressions.size > 0);
+    return !!join && (join.columns.size > 0 || join.expressions.size > 0);
 }
 
 /**
@@ -396,13 +405,24 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
 
         const { customPropertyMap: providedCustomPropertyMap } = extendedOptions;
         // A list scoped to a Channel joins the assignment rows of that Channel. A list which is not,
-        // but filters or sorts by a per-channel column (e.g. a channel-scoped custom field), joins
-        // the rows of the active Channel without restricting the list to it.
-        // TODO(v4-channels P5-1): Customer is listed by ctx.pool, not by its channels. Store-keyed rows use this id too.
-        const assignmentChannelId = extendedOptions.channelId ?? extendedOptions.ctx?.channelId;
+        // but filters or sorts by a per-channel column (e.g. a Store-scoped custom field), joins
+        // the rows of the active Store (or Channel) without restricting the list to it. A global
+        // context without a Store joins no row, as its reads of Store-scoped fields give null.
+        // TODO(v4-channels P5-1): Customer is listed by ctx.pool, not by its channels.
+        const contextScopeId =
+            extendedOptions.channelId == null
+                ? this.getContextScopeId(entity, extendedOptions.ctx)
+                : undefined;
+        const withoutStore = contextScopeId === null;
+        const assignmentChannelId =
+            extendedOptions.channelId ?? (withoutStore ? extendedOptions.ctx?.channelId : contextScopeId);
         const channelAssignmentJoin =
             assignmentChannelId != null
-                ? this.getChannelAssignmentJoin(qb, entity, options, providedCustomPropertyMap)
+                ? this.getChannelAssignmentJoin(qb, entity, options, providedCustomPropertyMap, {
+                      // Only a list restricted to the Store's members knows that a missing row is a
+                      // member's, which reads the defaults
+                      readsDefaults: extendedOptions.channelId != null,
+                  })
                 : undefined;
         const customPropertyMap =
             usesAssignmentRow(channelAssignmentJoin) && !providedCustomPropertyMap
@@ -421,10 +441,10 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
             for (const [property, columnPath] of channelAssignmentJoin.columns) {
                 customPropertyMap[property] = `${CHANNEL_ASSIGNMENT_ALIAS}.${columnPath}`;
             }
-            for (const [property, expression] of channelAssignmentJoin.filterExpressions) {
+            for (const [property, expression] of channelAssignmentJoin.expressions) {
                 customPropertyMap[property] = expression;
             }
-            qb.setParameters(channelAssignmentJoin.filterParameters);
+            qb.setParameters(channelAssignmentJoin.expressionParameters);
         }
 
         const customFieldsForType = this.configService.customFields[entity.name as keyof CustomFields];
@@ -435,7 +455,7 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
             dataSource,
             entity,
             sortParams,
-            customPropertyMap,
+            this.selectSortExpressions(qb, customPropertyMap, channelAssignmentJoin, sortParams),
             qb.alias,
             customFieldsForType,
         );
@@ -475,7 +495,13 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
                 storeCatalogCondition: extendedOptions.storeCatalogCondition ?? 'member',
             });
         } else if (usesAssignmentRow(channelAssignmentJoin) && assignmentChannelId != null) {
-            this.leftJoinChannelAssignment(qb, assignmentChannelId, channelAssignmentJoin, sortParams);
+            this.leftJoinChannelAssignment(
+                qb,
+                assignmentChannelId,
+                channelAssignmentJoin,
+                sortParams,
+                withoutStore,
+            );
         }
 
         qb.orderBy(sort);
@@ -902,7 +928,8 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         // A Product, Collection or ProductVariant can be in a Store without a row there (see storeCatalogCondition),
         // so the list is restricted by the Store's condition and the row is left-joined. For any other
         // entity, the row decides, so it is inner-joined.
-        // TODO(v4-channels P1-2): a filter on another row column (a channel-scoped custom field) leaves out the members without a row.
+        // A filter or sort on a Store-scoped custom field reads a member without a row as its
+        // default (see addStoreScopedDefaultExpressions).
         const storeCondition = this.channelAssignmentService.storeCatalogCondition(
             qb,
             entity,
@@ -943,11 +970,13 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         channelId: ID,
         channelAssignmentJoin: ChannelAssignmentJoin,
         sortParams: Record<string, unknown>,
+        matchesNoRow: boolean,
     ) {
         const { target, ownerColumn, scopeColumn, columns, rowFilter } = channelAssignmentJoin;
         const condition =
             `${CHANNEL_ASSIGNMENT_ALIAS}.${ownerColumn} = ${qb.alias}.id ` +
-            `AND ${CHANNEL_ASSIGNMENT_ALIAS}.${scopeColumn} = :assignmentChannelId${rowFilter}`;
+            `AND ${CHANNEL_ASSIGNMENT_ALIAS}.${scopeColumn} = :assignmentChannelId${rowFilter}` +
+            (matchesNoRow ? ' AND 1 = 0' : '');
         // Selected only when sorting on one of its columns, as in joinChannel()
         const sortsOnAssignment = Array.from(columns.keys()).some(property => sortParams[property]);
         if (sortsOnAssignment) {
@@ -974,7 +1003,8 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         qb: SelectQueryBuilder<any>,
         entity: Type<T>,
         options: ListQueryOptions<T>,
-        providedCustomPropertyMap?: { [name: string]: string },
+        providedCustomPropertyMap: { [name: string]: string } | undefined,
+        { readsDefaults }: { readsDefaults: boolean },
     ): ChannelAssignmentJoin | undefined {
         const assignment = this.channelAssignmentService.getMetadata(entity);
         if (!assignment) {
@@ -993,7 +1023,7 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         // Maps the filter/sort property to the column's property path on the assignment entity
         const columns = new Map<string, string>();
         for (const column of qb.connection.getMetadata(assignment.target).columns) {
-            // The foreign key of a channel-scoped single relation custom field (`<name>Id`) is a
+            // The foreign key of a Store-scoped single relation custom field (`<name>Id`) is a
             // relation column too, but can be filtered and sorted by
             const isCustomFieldRelation =
                 !!column.relationMetadata && column.embeddedMetadata?.propertyName === 'customFields';
@@ -1020,8 +1050,8 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         // `enabledInChannel` of an entity which a Store can list without a row (a Product,
         // ProductVariant or Collection): whether its row lists it, by the row's own listed column
         // (`ProductStore.enabled`, a Listing's `status`). A member without a row is listed.
-        const filterExpressions = new Map<string, string>();
-        const filterParameters: Record<string, unknown> = {};
+        const expressions = new Map<string, string>();
+        const expressionParameters: Record<string, unknown> = {};
         if (
             getStoreCatalogAssignment(entity) &&
             !reserved.has('enabledInChannel') &&
@@ -1029,23 +1059,105 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         ) {
             const { property: listedProperty, listed } = assignment.listedWhen;
             const column = `${CHANNEL_ASSIGNMENT_ALIAS}.${listedProperty}`;
-            filterExpressions.set(
+            expressions.set(
                 'enabledInChannel',
                 `(COALESCE(${column}, :${LISTED_VALUE_PARAM}) = :${LISTED_VALUE_PARAM})`,
             );
-            filterParameters[LISTED_VALUE_PARAM] = listed;
+            expressionParameters[LISTED_VALUE_PARAM] = listed;
             // The expression replaces the plain column, e.g. ProductStore.enabled as enabledInChannel
             columns.delete('enabledInChannel');
+        }
+        const sortSelects = new Map<string, { expression: string; alias: string }>();
+        if (readsDefaults && getStoreCatalogAssignment(entity)) {
+            this.addStoreScopedDefaultExpressions(
+                entity,
+                assignment.entityIdProperty,
+                columns,
+                expressions,
+                expressionParameters,
+            );
+            for (const [property, expression] of expressions) {
+                if (property !== 'enabledInChannel') {
+                    sortSelects.set(property, { expression, alias: `lqb__sort_${property}` });
+                }
+            }
         }
         return {
             target: assignment.target,
             ownerColumn: assignment.entityIdProperty,
             scopeColumn: assignment.scopeIdProperty,
             columns,
-            filterExpressions,
-            filterParameters,
+            expressions,
+            expressionParameters,
+            sortSelects,
             rowFilter: rowFilterSql(assignment, CHANNEL_ASSIGNMENT_ALIAS),
         };
+    }
+
+    /**
+     * The id of the Store (or Channel) whose assignment rows a list in the context reads:
+     * `undefined` without a context Channel, and `null` in a global context without a Store.
+     */
+    private getContextScopeId(entity: Type<any>, ctx: RequestContext | undefined): ID | null | undefined {
+        if (ctx?.channelId == null) {
+            return undefined;
+        }
+        const meta = this.channelAssignmentService.getMetadata(entity);
+        return getAssignmentScopeId(ctx, meta?.scopeIdProperty ?? 'channelId') ?? null;
+    }
+
+    /**
+     * The customPropertyMap of the sort: a property which is sorted by an expression of the
+     * assignment row (see `sortSelects`) is selected under an alias, and sorted by that alias.
+     */
+    private selectSortExpressions(
+        qb: SelectQueryBuilder<any>,
+        customPropertyMap: { [name: string]: string } | undefined,
+        channelAssignmentJoin: ChannelAssignmentJoin | undefined,
+        sortParams: Record<string, unknown>,
+    ): { [name: string]: string } | undefined {
+        if (!customPropertyMap || !channelAssignmentJoin?.sortSelects.size) {
+            return customPropertyMap;
+        }
+        const sortMap = { ...customPropertyMap };
+        for (const [property, { expression, alias }] of channelAssignmentJoin.sortSelects) {
+            if (sortParams[property]) {
+                qb.addSelect(expression, alias);
+                sortMap[property] = alias;
+            }
+        }
+        return sortMap;
+    }
+
+    /**
+     * A member of a Store without a row there (see storeCatalogCondition) reads the `defaultValue`
+     * of a Store-scoped custom field, so a filter or sort on a field which has one reads the
+     * default where the left-joined row is missing, and the column (even a null) where it exists.
+     * The column stays in `columns`, so that a sort selects the joined row. Only for lists which
+     * are restricted to the Store's members (see joinChannel), where a missing row is a member's.
+     */
+    private addStoreScopedDefaultExpressions(
+        entity: Type<any>,
+        ownerColumn: string,
+        columns: Map<string, string>,
+        expressions: Map<string, string>,
+        parameters: Record<string, unknown>,
+    ) {
+        const fields = getStoreScopedCustomFields(this.configService.customFields, entity.name);
+        for (const [property, columnPath] of columns) {
+            const [embedded, name] = columnPath.split('.');
+            const field = fields.find(f => f.name === name);
+            if (embedded !== 'customFields' || !field || field.list || field.defaultValue === undefined) {
+                continue;
+            }
+            const parameter = `lqb__default_${property}`;
+            expressions.set(
+                property,
+                `(CASE WHEN ${CHANNEL_ASSIGNMENT_ALIAS}.${ownerColumn} IS NULL THEN :${parameter} ` +
+                    `ELSE ${CHANNEL_ASSIGNMENT_ALIAS}.${columnPath} END)`,
+            );
+            parameters[parameter] = field.defaultValue;
+        }
     }
 
     /**

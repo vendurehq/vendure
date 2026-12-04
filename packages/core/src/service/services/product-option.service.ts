@@ -155,7 +155,7 @@ export class ProductOptionService {
 
     async update(ctx: RequestContext, input: UpdateProductOptionInput): Promise<Translated<ProductOption>> {
         // Only the group's owner, or a global admin, may edit the option's base data. Any Store
-        // which reads the option may set its channel-scoped custom fields.
+        // which reads the option may set its Store-scoped custom fields.
         const existing = await this.getReadableOptionOrThrow(ctx, input.id);
         await this.ownerAccessChecker.assertCanUpdate(ctx, {
             owner: existing.group,

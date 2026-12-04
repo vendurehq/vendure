@@ -7,7 +7,7 @@ import { ForbiddenError, UserInputError } from '../../../common/error/errors';
 import { Owned } from '../../../common/types/common-types';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
-import { CustomFields, getChannelScopedCustomFields } from '../../../config/custom-field/custom-field-types';
+import { CustomFields, getStoreScopedCustomFields } from '../../../config/custom-field/custom-field-types';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { VendureEntity } from '../../../entity/base/base.entity';
 import { Store } from '../../../entity/store/store.entity';
@@ -60,7 +60,7 @@ export class OwnerAccessChecker {
      * @description
      * Throws a `ForbiddenError` if an update input changes base data which may not be edited in
      * the context. Any other context may still set the per-Store values: the fields named in
-     * `storeFields`, and the entity's channel-scoped custom fields.
+     * `storeFields`, and the entity's Store-scoped custom fields.
      *
      * A field is a change only if its value differs from the entity's current value, so a client
      * which sends back every field of the entity, changed or not, is not refused. Fields which are
@@ -173,9 +173,8 @@ export class OwnerAccessChecker {
     private async customFieldsChange(ctx: RequestContext, options: OwnedUpdateCheck): Promise<boolean> {
         const { entity, entityType, input } = options;
         const fieldConfigs = this.configService.customFields[entityType.name as keyof CustomFields] ?? [];
-        // TODO(v4-channels P1-4): the per-Store custom fields are the ones with scope 'store'.
         const storeScoped = new Set(
-            getChannelScopedCustomFields(this.configService.customFields, entityType.name).map(f => f.name),
+            getStoreScopedCustomFields(this.configService.customFields, entityType.name).map(f => f.name),
         );
         const relationNames: string[] = [];
         for (const [key, value] of Object.entries(input.customFields as Record<string, unknown>)) {

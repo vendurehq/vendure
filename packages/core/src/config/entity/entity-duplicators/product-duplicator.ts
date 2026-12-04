@@ -221,7 +221,7 @@ export const productDuplicator = new EntityDuplicator({
                 }
                 await productService.addOptionGroupToProduct(ctx, duplicatedProduct.id, groupCopy.id);
             }
-            // Read in the same tick, so that the channel-scoped values of all variants take one query
+            // Read in the same tick, so that the Store-scoped values of all variants take one query
             const variantCustomFields = await Promise.all(
                 productVariants.map(variant =>
                     channelAssignmentService.getCustomFieldsToCopy(ctx, ProductVariant, variant),

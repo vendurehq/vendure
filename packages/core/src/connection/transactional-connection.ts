@@ -27,8 +27,9 @@ import { EntityNotFoundError, InternalServerError } from '../common/error/errors
 import { ChannelAware, Owned, SoftDeletable, StoreListed } from '../common/types/common-types';
 import { EntityAccessControlStrategy } from '../config/auth/entity-access-control-strategy';
 import { ConfigService } from '../config/config.service';
-import { isChannelScopedCustomField } from '../config/custom-field/custom-field-types';
+import { isStoreScopedCustomField } from '../config/custom-field/custom-field-types';
 import { VendureEntity } from '../entity/base/base.entity';
+import { getAssignmentScopeId } from '../entity/channel-assignment/assignment-scope-id';
 import {
     getAssignmentScopeIdProperty,
     getChannelAssignmentEntities,
@@ -37,6 +38,7 @@ import {
 } from '../entity/channel-assignment/channel-assignment-registry';
 import {
     applyChannelCustomFields,
+    assertChannelCustomFieldsWritable,
     persistChannelCustomFields,
 } from '../entity/channel-assignment/channel-custom-fields';
 import { restrictToChannel } from '../service/helpers/channel-assignment/store-catalog-membership';
@@ -115,7 +117,7 @@ const QB_TERMINAL_METHODS = new Set([
 ]);
 
 /**
- * Repository read methods after which the channel-scoped custom fields of the loaded entities are
+ * Repository read methods after which the Store-scoped custom fields of the loaded entities are
  * set on their `customFields` (see {@link applyChannelCustomFields}).
  */
 const CHANNEL_CUSTOM_FIELDS_REPOSITORY_METHODS = new Set([
@@ -130,7 +132,7 @@ const CHANNEL_CUSTOM_FIELDS_REPOSITORY_METHODS = new Set([
 ]);
 
 /**
- * SelectQueryBuilder methods which return entities, after which their channel-scoped custom fields
+ * SelectQueryBuilder methods which return entities, after which their Store-scoped custom fields
  * are set.
  */
 const CHANNEL_CUSTOM_FIELDS_QB_METHODS = new Set([
@@ -155,8 +157,8 @@ const CHANNEL_CUSTOM_FIELDS_QB_METHODS = new Set([
  */
 @Injectable()
 export class TransactionalConnection {
-    private hasChannelScopedCustomFields: boolean | undefined;
-    private channelScopedEntities: Set<unknown> | undefined;
+    private hasStoreScopedCustomFields: boolean | undefined;
+    private storeScopedEntities: Set<unknown> | undefined;
 
     constructor(
         @InjectDataSource() private dataSource: DataSource,
@@ -211,7 +213,7 @@ export class TransactionalConnection {
                 repo = this.wrapWithAccessControl(repo, target, ctx, strategy);
             }
             if (this.readsChannelCustomFields(target)) {
-                repo = wrapWithChannelCustomFields(repo, ctx, this.getChannelScopedEntities());
+                repo = wrapWithChannelCustomFields(repo, ctx, this.getStoreScopedEntities());
             }
             return repo;
         }
@@ -843,37 +845,37 @@ export class TransactionalConnection {
     }
 
     /**
-     * Whether reads of the given entity type should set the channel-scoped custom fields of the
-     * loaded entities: only when some entity has channel-scoped custom fields, and not for the
+     * Whether reads of the given entity type should set the Store-scoped custom fields of the
+     * loaded entities: only when some entity has Store-scoped custom fields, and not for the
      * channel assignment entities themselves, which hold those values.
      */
     private readsChannelCustomFields(target: unknown): boolean {
-        if (this.hasChannelScopedCustomFields === undefined) {
-            this.hasChannelScopedCustomFields = Object.values(this.configService.customFields ?? {}).some(
-                fields => fields?.some(isChannelScopedCustomField),
+        if (this.hasStoreScopedCustomFields === undefined) {
+            this.hasStoreScopedCustomFields = Object.values(this.configService.customFields ?? {}).some(
+                fields => fields?.some(isStoreScopedCustomField),
             );
         }
         return (
-            this.hasChannelScopedCustomFields &&
+            this.hasStoreScopedCustomFields &&
             !(typeof target === 'function' && getChannelAssignmentEntities().has(target as Type<any>))
         );
     }
 
     /**
-     * The entity types which have channel-scoped custom fields.
+     * The entity types which have Store-scoped custom fields.
      */
-    private getChannelScopedEntities(): Set<unknown> {
-        if (!this.channelScopedEntities) {
+    private getStoreScopedEntities(): Set<unknown> {
+        if (!this.storeScopedEntities) {
             const names = new Set(
                 Object.entries(this.configService.customFields ?? {})
-                    .filter(([, fields]) => fields?.some(isChannelScopedCustomField))
+                    .filter(([, fields]) => fields?.some(isStoreScopedCustomField))
                     .map(([name]) => name),
             );
-            this.channelScopedEntities = new Set(
+            this.storeScopedEntities = new Set(
                 this.dataSource.entityMetadatas.filter(m => names.has(m.name)).map(m => m.target),
             );
         }
-        return this.channelScopedEntities;
+        return this.storeScopedEntities;
     }
 
     private getTransactionManager(ctx: RequestContext): EntityManager | undefined {
@@ -914,21 +916,25 @@ function wrapQueryBuilder<Entity extends ObjectLiteral>(
 
 /**
  * Wraps a repository so that the entities loaded by its reads, and by the reads of its
- * QueryBuilders, get the values of their channel-scoped custom fields in the Channel of `ctx` on
+ * QueryBuilders, get the values of their Store-scoped custom fields in the Store of `ctx` on
  * their `customFields` object. See `ChannelAssignmentService.applyChannelCustomFields()`.
  *
- * If the repository's entity has channel-scoped custom fields, its reads join the entity's
- * assignment row in that Channel, so that only entities loaded as relations take a query, and
- * `save()` writes the channel-scoped values changed on the saved entities to that Channel (see
- * `ChannelAssignmentService.persistChannelCustomFields()`).
+ * If the repository's entity has Store-scoped custom fields, its reads join the entity's
+ * assignment row in that Store (for entities with Channel assignment rows, the Channel), so that
+ * only entities loaded as relations take a query, and `save()` writes the Store-scoped values
+ * changed on the saved entities to that Store (see
+ * `ChannelAssignmentService.persistChannelCustomFields()`). A context without a Store reads `null`,
+ * and `save()` throws if a Store-scoped value changed.
  */
 function wrapWithChannelCustomFields<Entity extends ObjectLiteral>(
     repo: Repository<Entity>,
     ctx: RequestContext,
-    channelScopedEntities: Set<unknown>,
+    storeScopedEntities: Set<unknown>,
 ): Repository<Entity> {
-    // TODO(v4-channels P1-4): channel-scoped custom field values are keyed by channel; scope 'store' keys them by Store. Likely ctx.storeId.
-    const joinsAssignment = channelScopedEntities.has(repo.metadata.target) && ctx.channelId != null;
+    const hasStoreScopedFields = storeScopedEntities.has(repo.metadata.target);
+    // Without a Store (or Channel) in the context, reads get null and a changed value throws on save()
+    const joinsAssignment =
+        hasStoreScopedFields && getStoreScopedValuesRow(ctx, repo.metadata.target) !== undefined;
     return new Proxy(repo, {
         get(obj, prop, receiver) {
             if (prop === 'createQueryBuilder') {
@@ -936,12 +942,14 @@ function wrapWithChannelCustomFields<Entity extends ObjectLiteral>(
                     wrapQueryBuilderWithChannelCustomFields(
                         (obj as any).createQueryBuilder(...args),
                         ctx,
-                        channelScopedEntities,
+                        storeScopedEntities,
                     );
             }
-            if (prop === 'save' && joinsAssignment) {
-                // Writes the channel-scoped values changed on the saved entities to the ctx Channel
+            if (prop === 'save' && hasStoreScopedFields) {
+                // Writes the Store-scoped values changed on the saved entities to the ctx Store
                 return async (...args: any[]) => {
+                    // Before the save, so that a save without a Store writes nothing
+                    assertChannelCustomFieldsWritable(ctx, args[0], obj.metadata.target);
                     const result = await (obj as any).save(...args);
                     await persistChannelCustomFields(ctx, result, obj.metadata.target);
                     return result;
@@ -967,7 +975,7 @@ function wrapWithChannelCustomFields<Entity extends ObjectLiteral>(
                         const qb = wrapQueryBuilderWithChannelCustomFields(
                             (obj as any).createQueryBuilder(obj.metadata.name),
                             ctx,
-                            channelScopedEntities,
+                            storeScopedEntities,
                         );
                         qb.setFindOptions(findOptions);
                         if (prop === 'findOneOrFail' || prop === 'findOneByOrFail') {
@@ -996,13 +1004,13 @@ function wrapWithChannelCustomFields<Entity extends ObjectLiteral>(
 function wrapQueryBuilderWithChannelCustomFields<Entity extends ObjectLiteral>(
     qb: SelectQueryBuilder<Entity>,
     ctx: RequestContext,
-    channelScopedEntities: Set<unknown>,
+    storeScopedEntities: Set<unknown>,
 ): SelectQueryBuilder<Entity> {
     return new Proxy(qb, {
         get(obj, prop, receiver) {
             if (typeof prop === 'string' && CHANNEL_CUSTOM_FIELDS_QB_METHODS.has(prop)) {
                 return async (...args: any[]) => {
-                    joinChannelAssignment(obj, ctx, channelScopedEntities);
+                    joinChannelAssignment(obj, ctx, storeScopedEntities);
                     const result = await (obj as any)[prop](...args);
                     await applyChannelCustomFields(ctx, result);
                     return result;
@@ -1014,7 +1022,7 @@ function wrapQueryBuilderWithChannelCustomFields<Entity extends ObjectLiteral>(
 }
 
 /**
- * If the main entity of the query has channel-scoped custom fields, joins its assignment row in the
+ * If the main entity of the query has Store-scoped custom fields, joins its assignment row in the
  * Channel of `ctx`, unless the query already loads it (the ListQueryBuilder's
  * `loadChannelAssignment` option).
  *
@@ -1025,13 +1033,11 @@ function wrapQueryBuilderWithChannelCustomFields<Entity extends ObjectLiteral>(
 function joinChannelAssignment(
     qb: SelectQueryBuilder<any>,
     ctx: RequestContext,
-    channelScopedEntities: Set<unknown>,
+    storeScopedEntities: Set<unknown>,
 ) {
     const mainAlias = qb.expressionMap.mainAlias;
     if (
         !mainAlias?.hasMetadata ||
-        // TODO(v4-channels P1-4): channel-scoped custom field values are keyed by channel; scope 'store' keys them by Store. Likely ctx.storeId.
-        ctx.channelId == null ||
         qb.expressionMap.lockMode ||
         // A lock given in the find options of setFindOptions() is only applied when the query runs
         (qb as any).findOptions?.lock ||
@@ -1042,27 +1048,41 @@ function joinChannelAssignment(
     const target = mainAlias.metadata.target;
     const property = `${mainAlias.name}.${LOADED_CHANNEL_ASSIGNMENT_PROPERTY}`;
     if (
-        !channelScopedEntities.has(target) ||
+        !storeScopedEntities.has(target) ||
         qb.expressionMap.joinAttributes.some(join => join.mapToProperty === property)
     ) {
         return;
     }
-    const assignment = Array.from(getChannelAssignmentEntities()).find(
-        ([, options]) => options.entity() === target,
-    );
+    const assignment = getStoreScopedValuesRow(ctx, target);
     if (!assignment) {
         return;
     }
-    const [assignmentTarget, options] = assignment;
+    const { assignmentTarget, options, scopeColumn, scopeId } = assignment;
     const alias = `${mainAlias.name}__channelAssignment`;
-    const scopeColumn = getAssignmentScopeIdProperty(options);
     qb.leftJoinAndMapOne(
         property,
         assignmentTarget,
         alias,
-        `${alias}.${options.entityProperty}Id = ${mainAlias.name}.id AND ${alias}.${scopeColumn} = :${alias}ChannelId` +
+        `${alias}.${options.entityProperty}Id = ${mainAlias.name}.id AND ${alias}.${scopeColumn} = :${alias}ScopeId` +
             rowFilterSql(options, alias),
-        // TODO(v4-channels P1-4): channel-scoped custom field values are keyed by channel; scope 'store' keys them by Store. Likely ctx.storeId.
-        { [`${alias}ChannelId`]: ctx.channelId },
+        { [`${alias}ScopeId`]: scopeId },
     );
+}
+
+/**
+ * The assignment entity whose row holds the Store-scoped custom field values of `target` in the
+ * context, and the id of that row's Store (or Channel). `undefined` if `target` has no assignment
+ * entity, or the context has no Store (or Channel) to read the values of.
+ */
+function getStoreScopedValuesRow(ctx: RequestContext, target: unknown) {
+    const assignment = Array.from(getChannelAssignmentEntities()).find(
+        ([, options]) => options.entity() === target,
+    );
+    if (!assignment) {
+        return undefined;
+    }
+    const [assignmentTarget, options] = assignment;
+    const scopeColumn = getAssignmentScopeIdProperty(options);
+    const scopeId = getAssignmentScopeId(ctx, scopeColumn);
+    return scopeId == null ? undefined : { assignmentTarget, options, scopeColumn, scopeId };
 }

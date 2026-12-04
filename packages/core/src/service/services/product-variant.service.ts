@@ -627,7 +627,7 @@ export class ProductVariantService {
         });
         const defaultChannel = await this.channelService.getDefaultChannel(ctx);
         // The shop's Listings in the active Store and the default one, before the Store values of the
-        // input (channel-scoped custom fields, `enabledInChannel`) are written to them
+        // input (Store-scoped custom fields, `enabledInChannel`) are written to them
         // TODO(v4-channels P11-2): the default Channel's Store gets a Listing as it gets the Product; the single-Store rule replaces the default Channel.
         await this.withListingEvents(
             ctx,

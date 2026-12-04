@@ -5,8 +5,8 @@ import { DataSourceOptions, getMetadataArgsStorage } from 'typeorm';
 import {
     CustomFieldConfig,
     CustomFields,
-    isChannelScopedCustomField,
     isLocalizedCustomFieldType,
+    isStoreScopedCustomField,
 } from '../config/custom-field/custom-field-types';
 
 import { VendureEntity } from './base/base.entity';
@@ -26,32 +26,54 @@ function validateCustomFieldsForEntity(
         ...assertNoEagerSelfRelations(entity.name, customFields),
         ...assertValidIndexConfiguration(entity.name, customFields, dbEngine),
         ...(isTranslatable(entity) ? [] : assertNoLocalizedFields(entity.name, customFields)),
-        ...assertValidChannelScopedFields(entity, customFields),
+        ...assertValidScopes(entity.name, customFields),
+        ...assertValidStoreScopedFields(entity, customFields),
     ];
 }
 
 /**
- * Assert that channel-scoped custom fields are only declared on entities with a channel assignment
+ * Assert that every `scope` is `'global'` or `'store'`. Another value would read as `'global'`,
+ * moving the column and losing the per-Store values, and `'channel'` is the old name of `'store'`.
+ */
+function assertValidScopes(entityName: string, customFields: CustomFieldConfig[]): string[] {
+    const errors: string[] = [];
+    for (const field of customFields) {
+        const scope: unknown = field.scope;
+        if (scope === undefined || scope === 'global' || scope === 'store') {
+            continue;
+        }
+        const prefix = `${entityName} entity custom field "${field.name}" has scope ${JSON.stringify(scope)}`;
+        errors.push(
+            scope === 'channel'
+                ? `${prefix}, which has been renamed to "store"`
+                : `${prefix}, but the scope must be "global" or "store"`,
+        );
+    }
+    return errors;
+}
+
+/**
+ * Assert that Store-scoped custom fields are only declared on entities with a channel assignment
  * entity, and only with the field types and options which are supported there.
  */
-function assertValidChannelScopedFields(entity: Type<any>, customFields: CustomFieldConfig[]): string[] {
-    const channelScoped = customFields.filter(isChannelScopedCustomField);
-    if (!channelScoped.length) {
+function assertValidStoreScopedFields(entity: Type<any>, customFields: CustomFieldConfig[]): string[] {
+    const storeScoped = customFields.filter(isStoreScopedCustomField);
+    if (!storeScoped.length) {
         return [];
     }
     const hasAssignmentEntity = Array.from(getChannelAssignmentEntities().values()).some(
         options => options.entity() === entity,
     );
     if (!hasAssignmentEntity) {
-        const names = channelScoped.map(f => JSON.stringify(f.name)).join(', ');
+        const names = storeScoped.map(f => JSON.stringify(f.name)).join(', ');
         return [
             `${entity.name} entity custom field(s) ${names} ` +
-                'have scope "channel", but the entity has no channel assignment entity (declared with @ChannelAssignmentEntity or @StoreAssignmentEntity)',
+                'have scope "store", but the entity has no channel assignment entity (declared with @ChannelAssignmentEntity or @StoreAssignmentEntity)',
         ];
     }
     const errors: string[] = [];
-    for (const field of channelScoped) {
-        const prefix = `${entity.name} entity custom field "${field.name}" has scope "channel"`;
+    for (const field of storeScoped) {
+        const prefix = `${entity.name} entity custom field "${field.name}" has scope "store"`;
         if (isLocalizedCustomFieldType(field.type)) {
             errors.push(`${prefix}, which does not support type "${field.type}"`);
         }
@@ -64,7 +86,7 @@ function assertValidChannelScopedFields(entity: Type<any>, customFields: CustomF
                     'its value is set after the entity is assigned to a Channel',
             );
         }
-        // The foreign key actions of a channel-scoped relation apply to the channel assignment row,
+        // The foreign key actions of a Store-scoped relation apply to the channel assignment row,
         // not to the entity.
         if (field.type === 'relation') {
             if (field.list && field.onDelete && field.onDelete !== 'CASCADE') {
