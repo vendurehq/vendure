@@ -1,0 +1,518 @@
+import { Injectable } from '@nestjs/common';
+import {
+    CreatePriceListEntryInput,
+    CreatePriceListInput,
+    DeletionResponse,
+    DeletionResult,
+    Permission,
+    PriceListEntryType,
+    PriceListTargetInput,
+    UpdatePriceListInput,
+} from '@vendure/common/lib/generated-types';
+import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
+import { In, IsNull } from 'typeorm';
+
+import { RequestContext } from '../../api/common/request-context';
+import { RelationPaths } from '../../api/decorators/relations.decorator';
+import { EntityNotFoundError, UserInputError } from '../../common/error/errors';
+import { ListQueryOptions } from '../../common/types/common-types';
+import { assertFound, idsAreEqual } from '../../common/utils';
+import { TransactionalConnection } from '../../connection/transactional-connection';
+import { CustomerGroup } from '../../entity/customer-group/customer-group.entity';
+import { Customer } from '../../entity/customer/customer.entity';
+import { Market } from '../../entity/market/market.entity';
+import { PriceListEntry } from '../../entity/price-list/price-list-entry.entity';
+import { PriceListTarget, PUBLIC_PRICE_LIST_TARGET } from '../../entity/price-list/price-list-target.entity';
+import { PriceList } from '../../entity/price-list/price-list.entity';
+import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
+import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
+import { EventBus } from '../../event-bus/event-bus';
+import { PriceListEntryEvent } from '../../event-bus/events/price-list-entry-event';
+import { PriceListEvent } from '../../event-bus/events/price-list-event';
+import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
+import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
+import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
+import { assertPriceListEntryRules, assertPriceListRules } from '../helpers/price-list/price-list-rules';
+import { getReadableOwners, isReadableOwned, isVisibleInStore } from '../helpers/utils/owner-scope';
+import { patchEntity } from '../helpers/utils/patch-entity';
+
+import { ProductVariantService } from './product-variant.service';
+
+/**
+ * @description
+ * Contains methods relating to {@link PriceList} and {@link PriceListEntry} entities.
+ *
+ * A context reads the global lists and those of its Store; a global context reads every list.
+ * A list's owner, or a global admin, may edit it. Base lists are created and deleted with their
+ * Store, never through this service, and their base flag can't be changed.
+ *
+ * @docsCategory services
+ * @since 4.0.0
+ */
+@Injectable()
+export class PriceListService {
+    constructor(
+        private connection: TransactionalConnection,
+        private listQueryBuilder: ListQueryBuilder,
+        private ownerAccessChecker: OwnerAccessChecker,
+        private customFieldRelationService: CustomFieldRelationService,
+        private eventBus: EventBus,
+        private productVariantService: ProductVariantService,
+    ) {}
+
+    /**
+     * @description
+     * Returns the lists that the context can read: the global lists, and those of its Store. Their
+     * Markets and targets are always loaded.
+     */
+    findAll(
+        ctx: RequestContext,
+        options?: ListQueryOptions<PriceList>,
+        relations?: RelationPaths<PriceList>,
+    ): Promise<PaginatedList<PriceList>> {
+        return this.listQueryBuilder
+            .build(PriceList, options, {
+                ctx,
+                relations: Array.from(new Set([...(relations ?? []), 'markets', 'targets'])),
+                owners: getReadableOwners(ctx),
+            })
+            .getManyAndCount()
+            .then(([items, totalItems]) => ({ items, totalItems }));
+    }
+
+    /**
+     * @description
+     * Returns the list, with its Markets and targets, if the context can read it.
+     */
+    async findOne(ctx: RequestContext, id: ID): Promise<PriceList | undefined> {
+        const list = await this.connection.getRepository(ctx, PriceList).findOne({
+            where: { id },
+            relations: { markets: true, targets: true },
+        });
+        return list && isReadableOwned(ctx, list) ? list : undefined;
+    }
+
+    /**
+     * @description
+     * Returns the ids of the Markets that the list names. A list which names none applies in every
+     * Market of its currency.
+     */
+    async getMarketIds(ctx: RequestContext, list: PriceList): Promise<ID[]> {
+        const markets =
+            list.markets ??
+            (await this.connection
+                .getRepository(ctx, PriceList)
+                .createQueryBuilder()
+                .relation(PriceList, 'markets')
+                .of(list.id)
+                .loadMany<Market>());
+        return markets.map(market => market.id);
+    }
+
+    /**
+     * @description
+     * Returns the targets of the list, sorted by type and then targetId.
+     */
+    async getTargets(ctx: RequestContext, list: PriceList): Promise<PriceListTarget[]> {
+        const targets =
+            list.targets ??
+            (await this.connection
+                .getRepository(ctx, PriceListTarget)
+                .find({ where: { priceListId: list.id } }));
+        return [...targets].sort((a, b) =>
+            `${a.type}:${a.targetId}`.localeCompare(`${b.type}:${b.targetId}`),
+        );
+    }
+
+    /**
+     * @description
+     * Returns the ProductVariant of the entry, as {@link ProductVariantService}.findOne() does,
+     * unless it is already loaded.
+     */
+    async getEntryVariant(ctx: RequestContext, entry: PriceListEntry): Promise<ProductVariant | undefined> {
+        return (
+            entry.productVariant ?? (await this.productVariantService.findOne(ctx, entry.productVariantId))
+        );
+    }
+
+    /**
+     * @description
+     * Returns the entries of a list that the context can read. Their ProductVariants are loaded in
+     * one batch.
+     */
+    async findEntries(
+        ctx: RequestContext,
+        priceListId: ID,
+        options?: ListQueryOptions<PriceListEntry>,
+        relations?: RelationPaths<PriceListEntry>,
+    ): Promise<PaginatedList<PriceListEntry>> {
+        await this.getReadableOrThrow(ctx, priceListId);
+        return this.listQueryBuilder
+            .build(PriceListEntry, options, {
+                ctx,
+                relations: relations ?? [],
+                where: { priceListId },
+            })
+            .getManyAndCount()
+            .then(async ([items, totalItems]) => ({
+                items: await this.withVariants(ctx, items),
+                totalItems,
+            }));
+    }
+
+    /**
+     * @description
+     * Creates a list owned by the given owner, or by the context's Store. Without targets, the list
+     * targets the public.
+     */
+    async create(ctx: RequestContext, input: CreatePriceListInput): Promise<PriceList> {
+        const owner = await this.ownerAccessChecker.resolveCreateOwner(ctx, input.owner, [
+            Permission.CreateCatalog,
+            Permission.CreatePriceList,
+        ]);
+        const list = new PriceList({
+            ...owner,
+            name: input.name,
+            code: input.code,
+            currencyCode: input.currencyCode,
+            pricesIncludeTax: input.pricesIncludeTax ?? null,
+            priority: input.priority ?? 0,
+            validFrom: input.validFrom ?? null,
+            validUntil: input.validUntil ?? null,
+            enabled: input.enabled ?? true,
+            isBase: false,
+            percentageAdjustment: input.percentageAdjustment ?? null,
+            customFields: input.customFields,
+        });
+        list.targets = toTargets(input.targets ?? [{ type: PUBLIC_PRICE_LIST_TARGET }]);
+        list.markets = await this.getAllowedMarkets(ctx, list, input.marketIds ?? []);
+        this.assertRules(list);
+        await this.assertTargetsExist(ctx, list);
+        await this.assertCodeFree(ctx, list);
+        const saved = await this.connection.getRepository(ctx, PriceList).save(list);
+        await this.customFieldRelationService.updateRelations(ctx, PriceList, input, saved);
+        await this.eventBus.publish(new PriceListEvent(ctx, saved, 'created', input));
+        return assertFound(this.findOne(ctx, saved.id));
+    }
+
+    /**
+     * @description
+     * Updates a list. Given targets or Markets replace the current ones.
+     */
+    async update(ctx: RequestContext, input: UpdatePriceListInput): Promise<PriceList> {
+        const list = await this.getReadableOrThrow(ctx, input.id);
+        await this.ownerAccessChecker.assertCanEdit(ctx, list, [
+            Permission.UpdateCatalog,
+            Permission.UpdatePriceList,
+        ]);
+        const { marketIds, targets, ...fields } = input;
+        // TODO(v4-channels P3-1): a base list's pricesIncludeTax follows its Channel until Markets have their own tax settings.
+        if (
+            list.isBase &&
+            fields.pricesIncludeTax != null &&
+            fields.pricesIncludeTax !== list.pricesIncludeTax
+        ) {
+            throw new UserInputError('error.price-list-base-prices-include-tax');
+        }
+        const updated = patchEntity(list, fields);
+        if (targets) {
+            updated.targets = mergeTargets(list.targets, toTargets(targets));
+        }
+        if (marketIds) {
+            updated.markets = await this.getAllowedMarkets(ctx, updated, marketIds);
+        }
+        this.assertRules(updated);
+        if (targets) {
+            await this.assertTargetsExist(ctx, updated);
+        }
+        if (input.code != null) {
+            await this.assertCodeFree(ctx, updated);
+        }
+        await this.connection.getRepository(ctx, PriceList).save(updated);
+        await this.customFieldRelationService.updateRelations(ctx, PriceList, input, updated);
+        await this.eventBus.publish(new PriceListEvent(ctx, updated, 'updated', input));
+        return assertFound(this.findOne(ctx, updated.id));
+    }
+
+    /**
+     * @description
+     * Deletes a list with its entries. A base list is not deleted.
+     */
+    async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
+        const list = await this.getReadableOrThrow(ctx, id);
+        await this.ownerAccessChecker.assertCanEdit(ctx, list, [
+            Permission.DeleteCatalog,
+            Permission.DeletePriceList,
+        ]);
+        if (list.isBase) {
+            return {
+                result: DeletionResult.NOT_DELETED,
+                message: ctx.translate('error.price-list-base-cannot-be-deleted'),
+            };
+        }
+        const deleted = new PriceList(list);
+        await this.connection.getRepository(ctx, PriceList).remove(list);
+        await this.eventBus.publish(new PriceListEvent(ctx, deleted, 'deleted', id));
+        return { result: DeletionResult.DELETED };
+    }
+
+    /**
+     * @description
+     * Deletes the lists, as `delete()` does for each, and returns a response per id.
+     */
+    async deleteMany(ctx: RequestContext, ids: ID[]): Promise<DeletionResponse[]> {
+        const results: DeletionResponse[] = [];
+        for (const id of ids) {
+            results.push(await this.delete(ctx, id));
+        }
+        return results;
+    }
+
+    /**
+     * @description
+     * Creates or updates entries of a list. An entry is identified by its variant and
+     * `minQuantity`: an existing one is updated, and any other is created. Each variant must be one
+     * that the list's owner can price: a global variant, or, for a Store's list, one of the Store's
+     * own.
+     */
+    async upsertEntries(
+        ctx: RequestContext,
+        priceListId: ID,
+        inputs: CreatePriceListEntryInput[],
+    ): Promise<PriceListEntry[]> {
+        const list = await this.getEditableOrThrow(ctx, priceListId);
+        const entries = inputs.map(input => ({ ...input, minQuantity: input.minQuantity ?? 1 }));
+        assertPriceListEntryRules({ isBase: list.isBase, isGlobal: isGlobalList(list) }, entries);
+        await this.assertVariantsAllowed(
+            ctx,
+            list,
+            entries.map(e => e.productVariantId),
+        );
+        const repository = this.connection.getRepository(ctx, PriceListEntry);
+        const existing = entries.length
+            ? await repository.find({
+                  where: {
+                      priceListId: list.id,
+                      productVariantId: In(entries.map(e => e.productVariantId)),
+                  },
+              })
+            : [];
+        const saved: PriceListEntry[] = [];
+        for (const input of entries) {
+            const match = existing.find(
+                e =>
+                    idsAreEqual(e.productVariantId, input.productVariantId) &&
+                    e.minQuantity === input.minQuantity,
+            );
+            const isFixed = input.type === PriceListEntryType.FIXED_PRICE;
+            const entry = match ?? new PriceListEntry({ priceListId: list.id });
+            Object.assign(entry, {
+                productVariantId: input.productVariantId,
+                minQuantity: input.minQuantity,
+                type: input.type,
+                price: isFixed ? input.price : null,
+                percentage: isFixed ? null : input.percentage,
+            });
+            if (input.customFields) {
+                entry.customFields = { ...entry.customFields, ...input.customFields };
+            }
+            const result = await repository.save(entry);
+            await this.customFieldRelationService.updateRelations(ctx, PriceListEntry, input, result);
+            saved.push(result);
+        }
+        await this.eventBus.publish(new PriceListEntryEvent(ctx, list, saved, 'upserted'));
+        return this.withVariants(ctx, saved);
+    }
+
+    /**
+     * @description
+     * Deletes the entries of the list with the given ids. Ids of other lists' entries are ignored,
+     * and if none is the list's, nothing is deleted.
+     */
+    async deleteEntries(ctx: RequestContext, priceListId: ID, ids: ID[]): Promise<DeletionResponse> {
+        const list = await this.getEditableOrThrow(ctx, priceListId);
+        const repository = this.connection.getRepository(ctx, PriceListEntry);
+        const entries = ids.length ? await repository.find({ where: { id: In(ids), priceListId } }) : [];
+        if (!entries.length) {
+            return {
+                result: DeletionResult.NOT_DELETED,
+                message: ctx.translate('error.price-list-entries-not-found'),
+            };
+        }
+        const deleted = entries.map(e => new PriceListEntry(e));
+        await repository.remove(entries);
+        await this.eventBus.publish(new PriceListEntryEvent(ctx, list, deleted, 'deleted'));
+        return { result: DeletionResult.DELETED };
+    }
+
+    /** Loads the ProductVariants of the entries in one query, as `ProductVariantService.findByIds()` does. */
+    private async withVariants(ctx: RequestContext, entries: PriceListEntry[]): Promise<PriceListEntry[]> {
+        const ids = Array.from(new Set(entries.map(e => String(e.productVariantId))));
+        if (!ids.length) {
+            return entries;
+        }
+        const variants = await this.productVariantService.findByIds(ctx, ids);
+        const byId = new Map(variants.map(v => [String(v.id), v]));
+        for (const entry of entries) {
+            const variant = byId.get(String(entry.productVariantId));
+            if (variant) {
+                entry.productVariant = variant;
+            }
+        }
+        return entries;
+    }
+
+    private async getReadableOrThrow(ctx: RequestContext, id: ID): Promise<PriceList> {
+        const list = await this.findOne(ctx, id);
+        if (!list) {
+            throw new EntityNotFoundError('PriceList', id);
+        }
+        return list;
+    }
+
+    private async getEditableOrThrow(ctx: RequestContext, id: ID): Promise<PriceList> {
+        const list = await this.getReadableOrThrow(ctx, id);
+        await this.ownerAccessChecker.assertCanEdit(ctx, list, [
+            Permission.UpdateCatalog,
+            Permission.UpdatePriceList,
+        ]);
+        return list;
+    }
+
+    private assertRules(list: PriceList) {
+        assertPriceListRules({
+            isGlobal: isGlobalList(list),
+            isBase: list.isBase,
+            marketCount: list.markets.length,
+            pricesIncludeTax: list.pricesIncludeTax,
+            priority: list.priority,
+            validFrom: list.validFrom ? new Date(list.validFrom) : null,
+            validUntil: list.validUntil ? new Date(list.validUntil) : null,
+            enabled: list.enabled,
+            percentageAdjustment: list.percentageAdjustment,
+            targets: list.targets,
+        });
+    }
+
+    /**
+     * Each target must exist and be within reach of the list's owner: a customer of its Store, or
+     * one of its SalesChannels. Global lists only target the public, which the rules check.
+     */
+    // TODO(v4-channels P2-3): the target type registry checks each type's targets.
+    private async assertTargetsExist(ctx: RequestContext, list: PriceList) {
+        for (const { type, targetId } of list.targets) {
+            let found: unknown;
+            if (type === 'customerGroup') {
+                found = await this.connection
+                    .getRepository(ctx, CustomerGroup)
+                    .findOne({ where: { id: targetId }, select: { id: true } });
+            } else if (type === 'customer' && list.ownerStoreId != null) {
+                // TODO(v4-channels P5-1): a customer is in reach of the Stores which share its pool.
+                // Until then, of its Channels, whose ids its Stores have.
+                found = await this.connection.findOneInChannel(ctx, Customer, targetId, list.ownerStoreId, {
+                    where: { deletedAt: IsNull() },
+                });
+            } else if (type === 'salesChannel' && list.ownerStoreId != null) {
+                found = await this.connection
+                    .getRepository(ctx, SalesChannel)
+                    .findOne({ where: { id: targetId, storeId: list.ownerStoreId }, select: { id: true } });
+            } else {
+                continue;
+            }
+            if (!found) {
+                throw new UserInputError('error.price-list-target-not-found', { type, targetId });
+            }
+        }
+    }
+
+    private async assertCodeFree(ctx: RequestContext, list: PriceList) {
+        const match = await this.connection.getRepository(ctx, PriceList).findOne({
+            where: {
+                code: list.code,
+                ownerStoreId: list.ownerStoreId ?? IsNull(),
+                ownerSellerId: list.ownerSellerId ?? IsNull(),
+            },
+            select: { id: true },
+        });
+        if (match && (list.id == null || !idsAreEqual(match.id, list.id))) {
+            throw new UserInputError('error.price-list-code-taken', { code: list.code });
+        }
+    }
+
+    /**
+     * The named Markets must be in the list's currency, and a Store's list may name only that
+     * Store's Markets.
+     */
+    private async getAllowedMarkets(
+        ctx: RequestContext,
+        list: PriceList,
+        marketIds: ID[],
+    ): Promise<Market[]> {
+        if (!marketIds.length) {
+            return [];
+        }
+        const markets = await this.connection
+            .getRepository(ctx, Market)
+            .find({ where: { id: In(marketIds) }, select: { id: true, storeId: true, currencyCode: true } });
+        for (const id of marketIds) {
+            const market = markets.find(m => idsAreEqual(m.id, id));
+            const allowed =
+                market != null &&
+                market.currencyCode === list.currencyCode &&
+                list.ownerSellerId == null &&
+                (list.ownerStoreId == null || idsAreEqual(market.storeId, list.ownerStoreId));
+            if (!allowed) {
+                throw new UserInputError('error.price-list-market-not-allowed', { marketId: id });
+            }
+        }
+        return markets;
+    }
+
+    private async assertVariantsAllowed(ctx: RequestContext, list: PriceList, variantIds: ID[]) {
+        if (!variantIds.length) {
+            return;
+        }
+        const variants = await this.connection
+            .getRepository(ctx, ProductVariant)
+            .createQueryBuilder('variant')
+            .innerJoin('variant.product', 'product')
+            .select('variant.id', 'id')
+            .addSelect('product.ownerStoreId', 'ownerStoreId')
+            .addSelect('product.ownerSellerId', 'ownerSellerId')
+            .where('variant.id IN (:...ids)', { ids: variantIds })
+            .andWhere('variant.deletedAt IS NULL')
+            .getRawMany<{ id: ID; ownerStoreId: ID | null; ownerSellerId: ID | null }>();
+        for (const id of variantIds) {
+            const variant = variants.find(v => idsAreEqual(v.id, id));
+            // TODO(v4-channels P6-1): a Seller's list prices the variants of the Seller's offers.
+            const allowed =
+                variant != null && list.ownerSellerId == null && isVisibleInStore(variant, list.ownerStoreId);
+            if (!allowed) {
+                throw new UserInputError('error.price-list-entry-variant-not-allowed', {
+                    productVariantId: id,
+                });
+            }
+        }
+    }
+}
+
+function isGlobalList(list: { ownerStoreId: ID | null; ownerSellerId: ID | null }): boolean {
+    return list.ownerStoreId == null && list.ownerSellerId == null;
+}
+
+function toTargets(inputs: PriceListTargetInput[]): PriceListTarget[] {
+    return inputs.map(
+        input =>
+            new PriceListTarget({
+                type: input.type,
+                targetId: input.targetId == null ? '' : String(input.targetId),
+            }),
+    );
+}
+
+/** Keeps the rows of targets which stay, so that only the changed ones are written. */
+function mergeTargets(current: PriceListTarget[], next: PriceListTarget[]): PriceListTarget[] {
+    return next.map(
+        target => current.find(c => c.type === target.type && c.targetId === target.targetId) ?? target,
+    );
+}

@@ -253,6 +253,8 @@ export const defaultConfig: RuntimeVendureConfig = {
         ProductOptionGroup: [],
         ProductVariant: [],
         ProductVariantPrice: [],
+        PriceList: [],
+        PriceListEntry: [],
         Promotion: [],
         Refund: [],
         Region: [],

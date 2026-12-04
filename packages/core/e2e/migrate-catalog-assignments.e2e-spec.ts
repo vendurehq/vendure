@@ -3,6 +3,7 @@ import {
     Market,
     migrateCatalogAssignmentsToStores,
     migrateChannelsToStores,
+    PriceList,
     removeLegacyCatalogAssignmentTables,
     SalesChannel,
     Store,
@@ -186,7 +187,8 @@ describe('migrateCatalogAssignmentsToStores()', () => {
         const collectionRows = await readCollectionRows();
         await rewindToV3Tables();
         const rawConnection = server.app.get(TransactionalConnection).rawConnection;
-        for (const entity of [SalesChannel, Market, Store]) {
+        // A Store's PriceLists go with it; migrateChannelsToStores() writes them again.
+        for (const entity of [PriceList, SalesChannel, Market, Store]) {
             await rawConnection.getRepository(entity).createQueryBuilder().delete().execute();
         }
         const silent = { info: () => undefined, warn: () => undefined };
