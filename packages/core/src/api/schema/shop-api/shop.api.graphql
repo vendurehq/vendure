@@ -107,7 +107,7 @@ type Mutation {
     "Applies the given coupon code to the active Order"
     applyCouponCode(couponCode: String!): ApplyCouponCodeResult!
     "Removes the given coupon code from the active Order"
-    removeCouponCode(couponCode: String!): Order
+    removeCouponCode(couponCode: String!): RemoveCouponCodeResult!
     "Transitions an Order to a new state. Valid next states can be found by querying `nextOrderStates`"
     transitionOrderToState(state: String!): TransitionOrderToStateResult
     "Sets the shipping address for the active Order"
@@ -285,7 +285,6 @@ union AddPaymentToOrderResult =
     | PaymentDeclinedError
     | OrderStateTransitionError
     | NoActiveOrderError
-    | CouponRemovedDuringCheckoutError
 union TransitionOrderToStateResult = Order | OrderStateTransitionError
 union SetCustomerForOrderResult =
     | Order
@@ -293,6 +292,7 @@ union SetCustomerForOrderResult =
     | EmailAddressConflictError
     | NoActiveOrderError
     | GuestCheckoutError
+    | OrderModificationError
 union RegisterCustomerAccountResult =
     | Success
     | MissingPasswordError
@@ -336,7 +336,8 @@ union NativeAuthenticationResult =
     | NotVerifiedError
     | NativeAuthStrategyError
 union AuthenticationResult = CurrentUser | InvalidCredentialsError | NotVerifiedError
-union ActiveOrderResult = Order | NoActiveOrderError
+union ActiveOrderResult = Order | NoActiveOrderError | OrderModificationError
+union RemoveCouponCodeResult = Order | OrderModificationError
 
 """
 Returned when multiple items are added to an Order.

@@ -19,14 +19,14 @@ export type Scalars = {
   Upload: { input: any; output: any; }
 };
 
-export type ActiveOrderResult = NoActiveOrderError | Order;
+export type ActiveOrderResult = NoActiveOrderError | Order | OrderModificationError;
 
 export type AddItemInput = {
   productVariantId: Scalars['ID']['input'];
   quantity: Scalars['Int']['input'];
 };
 
-export type AddPaymentToOrderResult = CouponRemovedDuringCheckoutError | IneligiblePaymentMethodError | NoActiveOrderError | Order | OrderPaymentStateError | OrderStateTransitionError | PaymentDeclinedError | PaymentFailedError;
+export type AddPaymentToOrderResult = IneligiblePaymentMethodError | NoActiveOrderError | Order | OrderPaymentStateError | OrderStateTransitionError | PaymentDeclinedError | PaymentFailedError;
 
 export type Address = Node & {
   __typename?: 'Address';
@@ -69,7 +69,7 @@ export type AlreadyLoggedInError = ErrorResult & {
   message: Scalars['String']['output'];
 };
 
-export type ApplyCouponCodeResult = CouponCodeExpiredError | CouponCodeInvalidError | CouponCodeLimitError | Order;
+export type ApplyCouponCodeResult = CouponCodeExpiredError | CouponCodeInvalidError | CouponCodeLimitError | Order | OrderModificationError;
 
 export type Asset = Node & {
   __typename?: 'Asset';
@@ -426,26 +426,6 @@ export type CouponCodeLimitError = ErrorResult & {
   errorCode: ErrorCode;
   limit: Scalars['Int']['output'];
   message: Scalars['String']['output'];
-};
-
-/**
- * Returned by `addPaymentToOrder` when one or more coupon codes were removed
- * from the Order during payment-time revalidation and the removal would have
- * increased the amount the customer is charged. Refusing the payment in this
- * case prevents silently charging the customer more than they agreed to. The
- * most common trigger is a usage-limited coupon's slot being claimed by a
- * concurrent checkout, but the same protection applies when a coupon is
- * stripped because the order no longer meets the promotion's eligibility
- * conditions or because the promotion was disabled mid-checkout.
- */
-export type CouponRemovedDuringCheckoutError = ErrorResult & {
-  __typename?: 'CouponRemovedDuringCheckoutError';
-  currencyCode: CurrencyCode;
-  errorCode: ErrorCode;
-  message: Scalars['String']['output'];
-  newTotalWithTax: Scalars['Money']['output'];
-  previousTotalWithTax: Scalars['Money']['output'];
-  removedCouponCodes: Array<Scalars['String']['output']>;
 };
 
 /**
@@ -1016,7 +996,6 @@ export enum ErrorCode {
   COUPON_CODE_EXPIRED_ERROR = 'COUPON_CODE_EXPIRED_ERROR',
   COUPON_CODE_INVALID_ERROR = 'COUPON_CODE_INVALID_ERROR',
   COUPON_CODE_LIMIT_ERROR = 'COUPON_CODE_LIMIT_ERROR',
-  COUPON_REMOVED_DURING_CHECKOUT_ERROR = 'COUPON_REMOVED_DURING_CHECKOUT_ERROR',
   EMAIL_ADDRESS_CONFLICT_ERROR = 'EMAIL_ADDRESS_CONFLICT_ERROR',
   GUEST_CHECKOUT_ERROR = 'GUEST_CHECKOUT_ERROR',
   IDENTIFIER_CHANGE_TOKEN_EXPIRED_ERROR = 'IDENTIFIER_CHANGE_TOKEN_EXPIRED_ERROR',
@@ -1891,7 +1870,7 @@ export type Mutation = {
   /** Remove all OrderLines from the Order, except the ones the customer may not remove (see `OrderLine.customerCanRemove`) */
   removeAllOrderLines: RemoveOrderItemsResult;
   /** Removes the given coupon code from the active Order */
-  removeCouponCode?: Maybe<Order>;
+  removeCouponCode: RemoveCouponCodeResult;
   /** Remove an OrderLine from the Order */
   removeOrderLine: RemoveOrderItemsResult;
   /** Requests a password reset email to be sent */
@@ -3425,6 +3404,8 @@ export type RelationCustomFieldConfig = CustomField & {
   ui?: Maybe<Scalars['JSON']['output']>;
 };
 
+export type RemoveCouponCodeResult = Order | OrderModificationError;
+
 export type RemoveOrderItemsResult = Order | OrderInterceptorError | OrderLineChangeNotAllowedError | OrderModificationError;
 
 export type RequestPasswordResetResult = NativeAuthStrategyError | Success;
@@ -3535,7 +3516,7 @@ export type SellerTranslation = {
   updatedAt: Scalars['DateTime']['output'];
 };
 
-export type SetCustomerForOrderResult = AlreadyLoggedInError | EmailAddressConflictError | GuestCheckoutError | NoActiveOrderError | Order;
+export type SetCustomerForOrderResult = AlreadyLoggedInError | EmailAddressConflictError | GuestCheckoutError | NoActiveOrderError | Order | OrderModificationError;
 
 export type SetOrderShippingMethodResult = IneligibleShippingMethodError | NoActiveOrderError | Order | OrderModificationError;
 

@@ -257,7 +257,7 @@ export type ApiKeyTranslation = Node & {
   updatedAt: Scalars['DateTime']['output'];
 };
 
-export type ApplyCouponCodeResult = CouponCodeExpiredError | CouponCodeInvalidError | CouponCodeLimitError | Order;
+export type ApplyCouponCodeResult = CouponCodeExpiredError | CouponCodeInvalidError | CouponCodeLimitError | Order | OrderModificationError;
 
 export type Asset = Node & {
   __typename?: 'Asset';

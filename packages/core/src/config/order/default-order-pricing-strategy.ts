@@ -333,14 +333,17 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
     ): Promise<OrderPricingProblem[]> {
         const { order, options } = input;
         const problems: OrderPricingProblem[] = [];
-        const recalculateShipping = options.recalculateShipping !== false;
-        const priceChosenOptions = !recalculateShipping && input.shippingSelectionChanged === true;
+        // Checkout prices the options the customer chose, and never switches methods.
+        const checkout = input.reason === 'checkout';
+        const recalculateShipping = !checkout && options.recalculateShipping !== false;
+        const priceChosenOptions =
+            checkout || (!recalculateShipping && input.shippingSelectionChanged === true);
         const recalculateShippingPromotions =
             options.recalculateShippingPromotions ?? (recalculateShipping || priceChosenOptions);
         if (recalculateShipping) {
             await this.steps.applyShipping(deps, ctx, order);
         } else if (priceChosenOptions) {
-            problems.push(...(await this.priceChosenShippingOptions(ctx, order)));
+            problems.push(...(await this.priceChosenShippingOptions(deps, ctx, order)));
         }
         this.keepPaidShippingRates(order, paidParts);
         if (freezePromotions) {
@@ -478,6 +481,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
      * shipping. An ineligible method keeps its line: the caller rejects the modification.
      */
     private async priceChosenShippingOptions(
+        deps: OrderPricingStepDeps,
         ctx: RequestContext,
         order: Order,
     ): Promise<OrderPricingProblem[]> {
@@ -492,13 +496,12 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
             if (shippingLine.shippingMethodId == null) {
                 continue;
             }
-            const shippingMethod = shippingLine.shippingMethod;
-            if (!shippingMethod) {
-                throw new InternalServerError(
-                    `ShippingLine ${String(shippingLine.id)} was priced without its ShippingMethod relation`,
-                );
-            }
-            if (!(await shippingMethod.test(ctx, order))) {
+            // The ShippingMethod relation is not always loaded, as on the move to ArrangingPayment.
+            // A method that can no longer be found is not offered.
+            const shippingMethod =
+                shippingLine.shippingMethod ??
+                (await deps.shippingMethodService.findOne(ctx, shippingLine.shippingMethodId));
+            if (!shippingMethod || !(await shippingMethod.test(ctx, order))) {
                 problems.push({
                     shippingLineId: shippingLine.id,
                     code: OrderPricingProblemCode.SHIPPING_METHOD_INELIGIBLE,
