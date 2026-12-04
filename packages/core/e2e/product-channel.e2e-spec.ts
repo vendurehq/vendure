@@ -305,25 +305,28 @@ describe('ChannelAware Products and ProductVariants', () => {
 
             adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
 
-            // If no price fields are requested on the ProductVariant, then the query will
-            // succeed even if the ProductVariant is no longer assigned to the channel.
-            const GET_ORDER_WITHOUT_VARIANT_PRICE = `
-            query GetOrderWithoutVariantPrice($id: ID!) {
-              order(id: $id) {
-                id
-                lines {
-                  id
-                  linePrice
-                  productVariant {
-                    id
-                    name
-                  }
-                }
-              }
-            }`;
-            const { order } = await adminClient.query(gql(GET_ORDER_WITHOUT_VARIANT_PRICE), {
-                id: addItemToOrder.id,
-            });
+            // The variant has no price in the second channel any more: its price fields are null,
+            // and the order line keeps its own price
+            const { order } = await adminClient.query(
+                gql(`
+                    query GetOrderWithVariantPrice($id: ID!) {
+                        order(id: $id) {
+                            id
+                            lines {
+                                id
+                                linePrice
+                                productVariant {
+                                    id
+                                    name
+                                    price
+                                    priceWithTax
+                                }
+                            }
+                        }
+                    }
+                `),
+                { id: addItemToOrder.id },
+            );
 
             expect(order).toEqual({
                 id: 'T_1',
@@ -334,37 +337,12 @@ describe('ChannelAware Products and ProductVariants', () => {
                         productVariant: {
                             id: 'T_1',
                             name: 'Laptop 13 inch 8GB',
+                            price: null,
+                            priceWithTax: null,
                         },
                     },
                 ],
             });
-
-            try {
-                // The API will only throw if one of the price fields is requested in the query
-                const GET_ORDER_WITH_VARIANT_PRICE = `
-                query GetOrderWithVariantPrice($id: ID!) {
-                  order(id: $id) {
-                    id
-                    lines {
-                      id
-                      linePrice
-                      productVariant {
-                        id
-                        name
-                        price
-                      }
-                    }
-                  }
-                }`;
-                await adminClient.query(gql(GET_ORDER_WITH_VARIANT_PRICE), {
-                    id: addItemToOrder.id,
-                });
-                fail(`Should have thrown`);
-            } catch (e: unknown) {
-                expect((e as Error).message).toContain(
-                    'No price information was found for ProductVariant ID "1" in the Channel "second-channel"',
-                );
-            }
         });
     });
 

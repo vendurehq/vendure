@@ -31,7 +31,6 @@
     "list-query-limit-exceeded": "Невозможно получить больше чем { limit } результатов из списка запроса",
     "no-active-tax-zone": "Активную налоговую зону определить не удалось. Убедитесь, что для текущего канала установлена налоговая зона по умолчанию.",
     "no-configurable-operation-def-with-code-found": "Не удалось найти { type } с кодом \"{ code }\"",
-    "no-price-found-for-channel": "Информация о цене для идентификатора Варианта Товара \"{ variantId}\" не найдена в канале \"{ channel }\".",
     "no-search-plugin-configured": "Плагин поиска не был настроен",
     "order-does-not-contain-line-with-id": "Этот заказ не содержит Строки Заказа с идентификатором { id }",
     "pending-identifier-missing": "Не удалось найти адрес электронной почты ожидающий обновления",

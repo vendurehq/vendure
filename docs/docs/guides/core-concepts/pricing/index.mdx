@@ -135,10 +135,11 @@ The custom fields of a saved order line can differ from the raw input. They can 
 The strategy returns `undefined` when there is no price for the buyer, for example for "price on request" or "log in to see prices". Then:
 
 - The `buyerPrice` query, and the item of the `buyerPrices` query, give `null`.
-- In the cart, `ProductVariantService.calculateBuyerPriceForOrder()` throws a `NoBuyerPriceError`. It is an `IllegalOperationError`, so the GraphQL error code is `ILLEGAL_OPERATION`.
-- A new order line with no price is not added.
+- The variant's `purchasable` field gives `isPurchasable: false` with the reason `NO_BUYER_PRICE` in the Admin API and `PRICE_ON_REQUEST` in the Shop API.
+- In the cart, `ProductVariantService.calculateBuyerPriceForOrder()` throws an `UnpurchasableVariantError` with the reason `NO_BUYER_PRICE`.
+- A new order line with no price is not added. `addItemToOrder`, `addItemsToOrder`, `addItemToDraftOrder` and `modifyOrder` return a `VariantNotPurchasableError` with the reason, not an error.
 - A line that is already in the order keeps its current price. Vendure calculates the lines again when the customer of the order changes, when an address is set, when the quantity of a line changes, when the `OrderRecalculationStrategy` asks for it, and when an administrator modifies a placed order with `modifyOrder`. A price that goes away does not make these operations fail.
-- A currency change of the order fails, because the current price of the line is in the old currency.
+- A currency change of the order fails, because the current price of the line is in the old currency: `setCurrencyCodeForOrder` returns a `VariantNotPurchasableError`.
 - When the customer already has an active order, a login merges the guest order into it. Vendure merges the guest lines that have a price for the customer, and leaves out a line that has no price.
 
 A project that needs a stricter rule, for example to remove the line or to block the checkout, does it in its own `OrderItemPriceCalculationStrategy` or `OrderProcess`.
@@ -210,6 +211,37 @@ Things to know:
 The `OrderItemPriceCalculationStrategy` gives the price of an order line, and it has the order. Use it only for logic that needs the order, or that writes data to the order line. Put catalog pricing that depends on the variant, the buyer, the quantity and the pricing data in the buyer price strategy.
 
 A custom `OrderItemPriceCalculationStrategy` that replaces the default must call `ProductVariantService.calculateBuyerPriceForOrder()`. This method passes the customer of the order as the buyer (or the `buyer` option, so pass `options?.buyer` to it), the order line custom fields as `data`, and a copy of the variant. It also throws the error for no price. If the custom strategy does not call it, the cart ignores the buyer price strategy. If you have a custom `OrderItemPriceCalculationStrategy` today, move the logic that does not need the order into a buyer price layer, and write the rest as a `StrategyLayer` over the default `OrderItemPriceCalculationStrategy`. The default strategy is exported from `@vendure/core` as `DefaultOrderItemPriceCalculationStrategy`.
+
+## When a variant can't be bought
+
+A variant that has a price in the active Channel, but not in the active currency, has `price` and `priceWithTax` set to `null`, never 0. Show the reason in the storefront instead of a price. A variant with no price at all in the Channel is not available there: the Shop API does not return it.
+
+The `purchasable` field of `ProductVariant` says whether a variant can be bought, and why not:
+
+```graphql
+query {
+  product(slug: "laptop") {
+    variants {
+      price
+      purchasable {
+        isPurchasable
+        reason
+      }
+    }
+  }
+}
+```
+
+| Admin API reason | Shop API reason | Meaning |
+| --- | --- | --- |
+| `NOT_LISTED` | `UNAVAILABLE` | The variant or its product is not enabled in the Channel, or the variant has no price at all in the Channel. The Shop API does not return such a variant. |
+| `PRICE_MISSING` | `UNAVAILABLE` | The variant has a price in the Channel, but not in the active currency, and the `ProductVariantBuyerPriceStrategy` gives none either. |
+| `NO_BUYER_PRICE` | `PRICE_ON_REQUEST` | The `ProductVariantBuyerPriceStrategy` gives no price for the buyer. |
+| `OUT_OF_STOCK` | `OUT_OF_STOCK` | The variant tracks its inventory and has no saleable stock. |
+
+The reasons are checked in this order, and the field gives the first that applies. In the Shop API, the buyer is the active customer. In the Admin API, it is a buyer without a customer.
+
+When a mutation adds such a variant to an order, it returns a `VariantNotPurchasableError` with the same reason. Vendure checks this before it writes anything, so no order line is created and no `OrderLineEvent` is published. Out-of-stock items still give an `InsufficientStockError`, as before. In the Shop API, `addItemToOrder` also returns `UNAVAILABLE` for a variant ID that does not exist in the Channel, so a shopper cannot tell a hidden variant from a missing one.
 
 ## Channel-specific pricing
 

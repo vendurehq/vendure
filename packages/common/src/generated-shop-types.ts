@@ -1042,6 +1042,7 @@ export enum ErrorCode {
   PAYMENT_DECLINED_ERROR = 'PAYMENT_DECLINED_ERROR',
   PAYMENT_FAILED_ERROR = 'PAYMENT_FAILED_ERROR',
   UNKNOWN_ERROR = 'UNKNOWN_ERROR',
+  VARIANT_NOT_PURCHASABLE_ERROR = 'VARIANT_NOT_PURCHASABLE_ERROR',
   VERIFICATION_TOKEN_EXPIRED_ERROR = 'VERIFICATION_TOKEN_EXPIRED_ERROR',
   VERIFICATION_TOKEN_INVALID_ERROR = 'VERIFICATION_TOKEN_INVALID_ERROR'
 }
@@ -2137,6 +2138,16 @@ export type Node = {
   id: Scalars['ID']['output'];
 };
 
+/** Why a ProductVariant cannot be bought. Since 4.0.0 */
+export enum NotPurchasableReason {
+  /** The ProductVariant is out of stock */
+  OUT_OF_STOCK = 'OUT_OF_STOCK',
+  /** There is no price for this buyer: the price is on request */
+  PRICE_ON_REQUEST = 'PRICE_ON_REQUEST',
+  /** The ProductVariant cannot be bought in this shop, for example because it has no price */
+  UNAVAILABLE = 'UNAVAILABLE'
+}
+
 /**
  * Returned if `authOptions.requireVerification` is set to `true` (which is the default)
  * and an unverified user attempts to authenticate.
@@ -3033,10 +3044,20 @@ export type ProductVariant = Node & {
   languageCode: LanguageCode;
   name: Scalars['String']['output'];
   options: Array<ProductOption>;
-  price: Scalars['Money']['output'];
-  priceWithTax: Scalars['Money']['output'];
+  /**
+   * The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
+   * price, and never 0 for a missing price: see `purchasable` for the reason. Since 4.0.0 it is nullable.
+   */
+  price?: Maybe<Scalars['Money']['output']>;
+  /**
+   * The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
+   * price. Since 4.0.0 it is nullable.
+   */
+  priceWithTax?: Maybe<Scalars['Money']['output']>;
   product: Product;
   productId: Scalars['ID']['output'];
+  /** Whether the ProductVariant can be bought in the active Channel and, if not, why. Since 4.0.0 */
+  purchasable: PurchasableStatus;
   sku: Scalars['String']['output'];
   stockLevel: Scalars['String']['output'];
   taxCategory: TaxCategory;
@@ -3053,7 +3074,15 @@ export type ProductVariantFilterParameter = {
   id?: InputMaybe<IdOperators>;
   languageCode?: InputMaybe<StringOperators>;
   name?: InputMaybe<StringOperators>;
+  /**
+   * The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
+   * price, and never 0 for a missing price: see `purchasable` for the reason. Since 4.0.0 it is nullable.
+   */
   price?: InputMaybe<NumberOperators>;
+  /**
+   * The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
+   * price. Since 4.0.0 it is nullable.
+   */
   priceWithTax?: InputMaybe<NumberOperators>;
   productId?: InputMaybe<IdOperators>;
   sku?: InputMaybe<StringOperators>;
@@ -3084,7 +3113,15 @@ export type ProductVariantSortParameter = {
   createdAt?: InputMaybe<SortOrder>;
   id?: InputMaybe<SortOrder>;
   name?: InputMaybe<SortOrder>;
+  /**
+   * The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
+   * price, and never 0 for a missing price: see `purchasable` for the reason. Since 4.0.0 it is nullable.
+   */
   price?: InputMaybe<SortOrder>;
+  /**
+   * The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
+   * price. Since 4.0.0 it is nullable.
+   */
   priceWithTax?: InputMaybe<SortOrder>;
   productId?: InputMaybe<SortOrder>;
   sku?: InputMaybe<SortOrder>;
@@ -3176,6 +3213,14 @@ export type PublicShippingMethod = {
   id: Scalars['ID']['output'];
   name: Scalars['String']['output'];
   translations: Array<ShippingMethodTranslation>;
+};
+
+/** Whether a ProductVariant can be bought, and the reason when it cannot. Since 4.0.0 */
+export type PurchasableStatus = {
+  __typename?: 'PurchasableStatus';
+  isPurchasable: Scalars['Boolean']['output'];
+  /** The reason the ProductVariant cannot be bought, or null when it can */
+  reason?: Maybe<NotPurchasableReason>;
 };
 
 export type Query = {
@@ -3884,9 +3929,9 @@ export type UpdateOrderInput = {
 };
 
 /** Union type of all possible errors that can occur when adding or removing items from an Order. */
-export type UpdateOrderItemErrorResult = InsufficientStockError | NegativeQuantityError | OrderInterceptorError | OrderLimitError | OrderModificationError;
+export type UpdateOrderItemErrorResult = InsufficientStockError | NegativeQuantityError | OrderInterceptorError | OrderLimitError | OrderModificationError | VariantNotPurchasableError;
 
-export type UpdateOrderItemsResult = InsufficientStockError | NegativeQuantityError | Order | OrderInterceptorError | OrderLimitError | OrderModificationError;
+export type UpdateOrderItemsResult = InsufficientStockError | NegativeQuantityError | Order | OrderInterceptorError | OrderLimitError | OrderModificationError | VariantNotPurchasableError;
 
 export type User = Node & {
   __typename?: 'User';
@@ -3899,6 +3944,19 @@ export type User = Node & {
   roles: Array<Role>;
   updatedAt: Scalars['DateTime']['output'];
   verified: Scalars['Boolean']['output'];
+};
+
+/**
+ * Returned when a ProductVariant cannot be bought, for example because it has no price. The `reason`
+ * says why. A line already in the Order keeps its price; the error is returned for a new line, or when
+ * the Order's currency changes. Since 4.0.0
+ */
+export type VariantNotPurchasableError = ErrorResult & {
+  __typename?: 'VariantNotPurchasableError';
+  errorCode: ErrorCode;
+  message: Scalars['String']['output'];
+  productVariantId: Scalars['ID']['output'];
+  reason: NotPurchasableReason;
 };
 
 /**

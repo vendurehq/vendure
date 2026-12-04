@@ -21,7 +21,8 @@ import { RequestContextCacheService } from '../../cache/request-context-cache.se
 import {
     EntityNotFoundError,
     ForbiddenError,
-    NoBuyerPriceError,
+    NotPurchasableReason,
+    UnpurchasableVariantError,
     UserInputError,
 } from '../../common/error/errors';
 import { Instrument } from '../../common/instrument-decorator';
@@ -1080,6 +1081,17 @@ export class ProductVariantService {
         if (!(await this.isAvailableInActiveChannel(ctx, variant))) {
             return undefined;
         }
+        return this.runBuyerPriceStrategy(ctx, variant, { quantity, data, buyer });
+    }
+
+    /**
+     * Runs the ProductVariantBuyerPriceStrategy for a variant that is available in the active Channel.
+     */
+    private async runBuyerPriceStrategy(
+        ctx: RequestContext,
+        variant: ProductVariant,
+        { quantity, data, buyer }: { quantity: number; data?: Record<string, unknown>; buyer: Buyer },
+    ): Promise<BuyerPriceResult | undefined> {
         const hydratedVariant = await this.getVariantWithPrices(ctx, variant);
         const { productVariantBuyerPriceStrategy } = this.configService.catalogOptions;
         const result = await productVariantBuyerPriceStrategy.calculateUnitPrice(
@@ -1134,6 +1146,67 @@ export class ProductVariantService {
 
     /**
      * @description
+     * Whether the ProductVariant can be bought in the active Channel and, if not, the first reason
+     * in this order:
+     *
+     * * `NOT_LISTED`: the variant or its Product is not enabled in the active Channel. A variant
+     *   with no price at all in the Channel counts as not enabled there.
+     * * `PRICE_MISSING`: the variant has a price in the Channel, but not in the currency of the
+     *   context, and the {@link ProductVariantBuyerPriceStrategy} gives none either.
+     * * `NO_BUYER_PRICE`: the strategy gives no price for the buyer (price on request).
+     * * `OUT_OF_STOCK`: the variant tracks its inventory and has no saleable stock.
+     *
+     * The buyer is the `buyer` option. Without it, it is the Buyer of the active User in the Shop API,
+     * and a buyer without a Customer in the Admin API. The strategy runs for a quantity of 1 with no
+     * pricing data, so a line with OrderLine custom fields can still get a price in the cart.
+     *
+     * @since 4.0.0
+     */
+    async getPurchasableStatus(
+        ctx: RequestContext,
+        variant: ProductVariant,
+        options: { buyer?: Buyer } = {},
+    ): Promise<{ isPurchasable: boolean; reason?: NotPurchasableReason }> {
+        if (options.buyer) {
+            return this.findPurchasableStatus(ctx, variant, options.buyer);
+        }
+        // Once for each variant and request, for the default buyer
+        return this.requestCache.get(ctx, `ProductVariantService.purchasable(${variant.id})`, () =>
+            this.findPurchasableStatus(
+                ctx,
+                variant,
+                ctx.apiType === 'shop'
+                    ? this.buyerIdentityService.forActiveUser(ctx)
+                    : this.buyerIdentityService.forCustomer(ctx, undefined),
+            ),
+        );
+    }
+
+    private async findPurchasableStatus(
+        ctx: RequestContext,
+        variant: ProductVariant,
+        buyer: Buyer,
+    ): Promise<{ isPurchasable: boolean; reason?: NotPurchasableReason }> {
+        const notPurchasable = (reason: NotPurchasableReason) => ({ isPurchasable: false, reason });
+        if (!(await this.isAvailableInActiveChannel(ctx, variant))) {
+            return notPurchasable('NOT_LISTED');
+        }
+        const buyerPrice = await this.runBuyerPriceStrategy(ctx, variant, { quantity: 1, buyer });
+        if (!buyerPrice) {
+            // TODO(v4-channels P2-4): an unpriced variant is NOT_LISTED through the Channel price-row rule; with price lists, no resolved price is PRICE_MISSING here.
+            const hydratedVariant = await this.getVariantWithPrices(ctx, variant);
+            return notPurchasable(hydratedVariant.listPrice == null ? 'PRICE_MISSING' : 'NO_BUYER_PRICE');
+        }
+        // StockLevelService.getAvailableStock() reads through its stock level DataLoader, so the
+        // variants of the same tick load their stock levels in one query
+        if ((await this.getSaleableStockLevel(ctx, variant)) <= 0) {
+            return notPurchasable('OUT_OF_STOCK');
+        }
+        return { isPurchasable: true };
+    }
+
+    /**
+     * @description
      * Calculates the unit price of an OrderLine with the configured {@link ProductVariantBuyerPriceStrategy},
      * for a buyer of the Order. The {@link DefaultOrderItemPriceCalculationStrategy} uses this method.
      * A custom {@link OrderItemPriceCalculationStrategy} that replaces the default calls it too, so that the
@@ -1145,9 +1218,10 @@ export class ProductVariantService {
      * receives a copy of the variant and a shallow copy of the custom fields, so the given objects do not
      * change. The result includes the `metadata` of the strategy.
      *
-     * If the strategy gives no price for this buyer, this method throws a {@link NoBuyerPriceError}. Then
-     * Vendure does not add a new OrderLine, and an OrderLine that is already in the Order keeps its
-     * current price.
+     * If the strategy gives no price for this buyer, this method throws an {@link UnpurchasableVariantError}:
+     * its reason is `PRICE_MISSING` when the variant has a price in the Channel but not in the active
+     * currency (its `listPrice` is `null`), and `NO_BUYER_PRICE` otherwise. Then Vendure does not add a new OrderLine, and an
+     * OrderLine that is already in the Order keeps its current price.
      *
      * @since 4.0.0
      */
@@ -1173,7 +1247,10 @@ export class ProductVariantService {
             },
         );
         if (!result) {
-            throw new NoBuyerPriceError(productVariant.id);
+            throw new UnpurchasableVariantError(
+                productVariant.id,
+                productVariant.listPrice == null ? 'PRICE_MISSING' : 'NO_BUYER_PRICE',
+            );
         }
         return result;
     }
@@ -1223,7 +1300,7 @@ export class ProductVariantService {
                         );
                         variant.taxCategory = variantWithTaxCategory.taxCategory;
                     }
-                    resolve(await this.applyChannelPriceAndTax(variant, ctx, undefined, true));
+                    resolve(await this.applyChannelPriceAndTax(variant, ctx));
                 } catch (e: any) {
                     reject(e);
                 }
@@ -1268,15 +1345,15 @@ export class ProductVariantService {
 
     /**
      * @description
-     * Populates the `price` field with the price for the specified channel.
+     * Populates the `price` field with the price for the specified channel. The price fields are
+     * `null` when the variant has no price, see {@link ProductPriceApplicator}.
      */
     async applyChannelPriceAndTax(
         variant: ProductVariant,
         ctx: RequestContext,
         order?: Order,
-        throwIfNoPriceFound = false,
     ): Promise<ProductVariant> {
-        return this.productPriceApplicator.applyChannelPriceAndTax(variant, ctx, order, throwIfNoPriceFound);
+        return this.productPriceApplicator.applyChannelPriceAndTax(variant, ctx, order);
     }
 
     /**
@@ -1361,13 +1438,16 @@ export class ProductVariantService {
             await this.channelService.assignToChannels(ctx, Product, variant.productId, [input.channelId]);
             await this.channelService.assignToChannels(ctx, ProductVariant, variant.id, [input.channelId]);
             const price = targetChannel.pricesIncludeTax ? variant.priceWithTax : variant.price;
-            await this.createOrUpdateProductVariantPrice(
-                ctx,
-                variant.id,
-                roundMoney(price * priceFactor),
-                input.channelId,
-                targetChannel.defaultCurrencyCode,
-            );
+            // A variant with no price here is assigned without a price, not with a price of 0
+            if (price != null) {
+                await this.createOrUpdateProductVariantPrice(
+                    ctx,
+                    variant.id,
+                    roundMoney(price * priceFactor),
+                    input.channelId,
+                    targetChannel.defaultCurrencyCode,
+                );
+            }
             const assetIds = variant.assets?.map(a => a.assetId) || [];
             await this.assignAssetsToChannelUnchecked(ctx, assetIds, input.channelId);
             // An active variant can still reference a soft-deleted option or group.

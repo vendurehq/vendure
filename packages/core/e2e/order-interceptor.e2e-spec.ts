@@ -1,8 +1,11 @@
+import { CurrencyCode } from '@vendure/common/lib/generated-types';
 import {
+    EventBus,
     mergeConfig,
     Order,
     OrderInterceptor,
     OrderLine,
+    OrderLineEvent,
     RequestContext,
     WillAddItemToOrderInput,
     WillAdjustOrderLineInput,
@@ -14,13 +17,15 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
-import { ResultOf } from './graphql/graphql-shop';
+import { ResultOf, graphql as shopGraphql } from './graphql/graphql-shop';
+import { updateChannelDocument, updateProductVariantsDocument } from './graphql/shared-definitions';
 import {
     addItemToOrderDocument,
     adjustItemQuantityDocument,
     getActiveOrderDocument,
     removeAllOrderLinesDocument,
     removeItemFromOrderDocument,
+    setCurrencyCodeForOrderDocument,
 } from './graphql/shop-definitions';
 
 class Interceptor1 implements OrderInterceptor {
@@ -88,6 +93,31 @@ type SuccessOf<R> = Exclude<R, { errorCode: string }>;
 type AddItemSuccessResult = SuccessOf<ResultOf<typeof addItemToOrderDocument>['addItemToOrder']>;
 type OrderSuccessResult = SuccessOf<ResultOf<typeof adjustItemQuantityDocument>['adjustOrderLine']>;
 type InterceptorErrorResult = { interceptorError: string };
+const addItemsToOrderDocument = shopGraphql(`
+    mutation AddItemsToOrderForInterceptor($inputs: [AddItemInput!]!) {
+        addItemsToOrder(inputs: $inputs) {
+            order {
+                lines {
+                    quantity
+                    productVariant {
+                        id
+                    }
+                }
+            }
+            errorResults {
+                ... on ErrorResult {
+                    errorCode
+                    message
+                }
+                ... on VariantNotPurchasableError {
+                    productVariantId
+                    reason
+                }
+            }
+        }
+    }
+`);
+
 const addItemResultGuard: ErrorResultGuard<AddItemSuccessResult> = createErrorResultGuard(
     input => !!input.lines,
 );
@@ -297,5 +327,104 @@ describe('Order interceptor', () => {
 
         orderResultGuard.assertSuccess(activeOrder);
         expect(activeOrder.lines.length).toBe(0);
+    });
+
+    // A variant that cannot be bought is rejected before the Order is written to
+    it('addItemsToOrder runs no interceptor and publishes no OrderLineEvent for an item that cannot be bought', async () => {
+        await adminClient.asSuperAdmin();
+        await adminClient.query(updateChannelDocument, {
+            input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.GBP] },
+        });
+        // T_3 gets a GBP price; T_1 has a USD price only
+        await adminClient.query(updateProductVariantsDocument, {
+            input: [{ id: 'T_3', prices: [{ currencyCode: CurrencyCode.GBP, price: 1000 }] }],
+        });
+        const events: OrderLineEvent[] = [];
+        const subscription = server.app
+            .get(EventBus)
+            .ofType(OrderLineEvent)
+            .subscribe(event => events.push(event));
+        interceptor1.willAddItemToOrderSpy.mockClear();
+        try {
+            await shopClient.asAnonymousUser();
+            const { addItemsToOrder } = await shopClient.query(
+                addItemsToOrderDocument,
+                {
+                    inputs: [
+                        { productVariantId: 'T_1', quantity: 1 },
+                        { productVariantId: 'T_3', quantity: 1 },
+                    ],
+                },
+                { currencyCode: CurrencyCode.GBP },
+            );
+
+            expect(addItemsToOrder.order.lines.map(l => [l.productVariant.id, l.quantity])).toEqual([
+                ['T_3', 1],
+            ]);
+            expect(addItemsToOrder.errorResults).toEqual([
+                {
+                    errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
+                    message: 'VARIANT_NOT_PURCHASABLE_ERROR',
+                    productVariantId: 'T_1',
+                    reason: 'UNAVAILABLE',
+                },
+            ]);
+            await vi.waitFor(() => expect(events.length).toBeGreaterThan(0));
+            // Events published by the request would have arrived with the first one
+            await new Promise(resolve => setTimeout(resolve, 200));
+            // The line of T_3 is created and then given its quantity; T_1 gets no line
+            expect(events.map(e => [e.type, e.orderLine.productVariant.id])).toEqual([
+                ['created', 3],
+                ['updated', 3],
+            ]);
+            expect(
+                interceptor1.willAddItemToOrderSpy.mock.calls.map(call => call[2].productVariant.id),
+            ).toEqual([3]);
+        } finally {
+            subscription.unsubscribe();
+            await adminClient.query(updateChannelDocument, {
+                input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD] },
+            });
+        }
+    });
+
+    it('a currency change that leaves a line without a price publishes no OrderLineEvent and writes nothing', async () => {
+        await adminClient.query(updateChannelDocument, {
+            input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.GBP] },
+        });
+        const events: OrderLineEvent[] = [];
+        const subscription = server.app
+            .get(EventBus)
+            .ofType(OrderLineEvent)
+            .subscribe(event => events.push(event));
+        try {
+            await shopClient.asAnonymousUser();
+            // T_1 has no GBP price
+            await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
+            await vi.waitFor(() => expect(events.length).toBeGreaterThan(0));
+            await new Promise(resolve => setTimeout(resolve, 200));
+            events.length = 0;
+            interceptor1.willAdjustOrderLineSpy.mockClear();
+
+            const { setCurrencyCodeForOrder } = await shopClient.query(setCurrencyCodeForOrderDocument, {
+                currencyCode: CurrencyCode.GBP,
+            });
+
+            expect(setCurrencyCodeForOrder).toEqual({
+                errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
+                message: 'The ProductVariant cannot be bought: it is not available',
+            });
+            await new Promise(resolve => setTimeout(resolve, 200));
+            expect(events).toEqual([]);
+            expect(interceptor1.willAdjustOrderLineSpy).not.toHaveBeenCalled();
+            const { activeOrder } = await shopClient.query(getActiveOrderDocument);
+            expect(activeOrder?.currencyCode).toBe('USD');
+            expect(activeOrder?.history.items.filter(i => i.type === 'ORDER_CURRENCY_UPDATED')).toEqual([]);
+        } finally {
+            subscription.unsubscribe();
+            await adminClient.query(updateChannelDocument, {
+                input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD] },
+            });
+        }
     });
 });
