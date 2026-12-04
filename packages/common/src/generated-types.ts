@@ -991,6 +991,8 @@ export type CreateChannelInput = {
   availableLanguageCodes?: InputMaybe<Array<LanguageCode>>;
   code: Scalars['String']['input'];
   customFields?: InputMaybe<Scalars['JSON']['input']>;
+  /** The CustomerPool of the Channel's Store. Defaults to the default pool. Only available in a global context. Since 4.0.0 */
+  customerPoolId?: InputMaybe<Scalars['ID']['input']>;
   defaultCurrencyCode: CurrencyCode;
   defaultLanguageCode: LanguageCode;
   defaultShippingZoneId: Scalars['ID']['input'];
@@ -1045,6 +1047,10 @@ export type CreateCustomerInput = {
   lastName: Scalars['String']['input'];
   phoneNumber?: InputMaybe<Scalars['String']['input']>;
   title?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type CreateCustomerPoolInput = {
+  code: Scalars['String']['input'];
 };
 
 export type CreateCustomerResult = Customer | EmailAddressConflictError | PasswordValidationError;
@@ -1833,6 +1839,50 @@ export type CustomerListOptions = {
   sort?: InputMaybe<CustomerSortParameter>;
   /** Takes n results, for use in pagination */
   take?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** The customer accounts which one or more Stores share. Since 4.0.0 */
+export type CustomerPool = Node & {
+  __typename?: 'CustomerPool';
+  code: Scalars['String']['output'];
+  createdAt: Scalars['DateTime']['output'];
+  id: Scalars['ID']['output'];
+  updatedAt: Scalars['DateTime']['output'];
+};
+
+export type CustomerPoolFilterParameter = {
+  _and?: InputMaybe<Array<CustomerPoolFilterParameter>>;
+  _or?: InputMaybe<Array<CustomerPoolFilterParameter>>;
+  code?: InputMaybe<StringOperators>;
+  createdAt?: InputMaybe<DateOperators>;
+  id?: InputMaybe<IdOperators>;
+  updatedAt?: InputMaybe<DateOperators>;
+};
+
+export type CustomerPoolList = PaginatedList & {
+  __typename?: 'CustomerPoolList';
+  items: Array<CustomerPool>;
+  totalItems: Scalars['Int']['output'];
+};
+
+export type CustomerPoolListOptions = {
+  /** Allows the results to be filtered */
+  filter?: InputMaybe<CustomerPoolFilterParameter>;
+  /** Specifies whether multiple top-level "filter" fields should be combined with a logical AND or OR operation. Defaults to AND. */
+  filterOperator?: InputMaybe<LogicalOperator>;
+  /** Skips the first n results, for use in pagination */
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  /** Specifies which properties to sort the results by */
+  sort?: InputMaybe<CustomerPoolSortParameter>;
+  /** Takes n results, for use in pagination */
+  take?: InputMaybe<Scalars['Int']['input']>;
+};
+
+export type CustomerPoolSortParameter = {
+  code?: InputMaybe<SortOrder>;
+  createdAt?: InputMaybe<SortOrder>;
+  id?: InputMaybe<SortOrder>;
+  updatedAt?: InputMaybe<SortOrder>;
 };
 
 export type CustomerSortParameter = {
@@ -3256,6 +3306,8 @@ export type Mutation = {
   createCustomerAddress: Address;
   /** Create a new CustomerGroup */
   createCustomerGroup: CustomerGroup;
+  /** Create a new CustomerPool. Only available in a global context. Since 4.0.0 */
+  createCustomerPool: CustomerPool;
   /** Creates a draft Order */
   createDraftOrder: Order;
   /** Create a new Facet */
@@ -3340,6 +3392,8 @@ export type Mutation = {
   /** Delete multiple CustomerGroups */
   deleteCustomerGroups: Array<DeletionResponse>;
   deleteCustomerNote: DeletionResponse;
+  /** Delete a CustomerPool which no Store uses. Only available in a global context. Since 4.0.0 */
+  deleteCustomerPool: DeletionResponse;
   /** Deletes Customers */
   deleteCustomers: Array<DeletionResponse>;
   /** Deletes a draft Order */
@@ -3560,6 +3614,8 @@ export type Mutation = {
   /** Update an existing CustomerGroup */
   updateCustomerGroup: CustomerGroup;
   updateCustomerNote: HistoryEntry;
+  /** Update an existing CustomerPool. Only available in a global context. Since 4.0.0 */
+  updateCustomerPool: CustomerPool;
   /** Update an existing Facet */
   updateFacet: Facet;
   /** Update a single FacetValue */
@@ -3820,6 +3876,11 @@ export type MutationCreateCustomerGroupArgs = {
 };
 
 
+export type MutationCreateCustomerPoolArgs = {
+  input: CreateCustomerPoolInput;
+};
+
+
 export type MutationCreateFacetArgs = {
   input: CreateFacetInput;
 };
@@ -4001,6 +4062,11 @@ export type MutationDeleteCustomerGroupsArgs = {
 
 
 export type MutationDeleteCustomerNoteArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+export type MutationDeleteCustomerPoolArgs = {
   id: Scalars['ID']['input'];
 };
 
@@ -4500,6 +4566,11 @@ export type MutationUpdateCustomerGroupArgs = {
 
 export type MutationUpdateCustomerNoteArgs = {
   input: UpdateCustomerNoteInput;
+};
+
+
+export type MutationUpdateCustomerPoolArgs = {
+  input: UpdateCustomerPoolInput;
 };
 
 
@@ -5412,6 +5483,8 @@ export enum Permission {
   CreateCustomer = 'CreateCustomer',
   /** Grants permission to create CustomerGroup */
   CreateCustomerGroup = 'CreateCustomerGroup',
+  /** Grants permission to create CustomerPool */
+  CreateCustomerPool = 'CreateCustomerPool',
   /** Grants permission to create Facet */
   CreateFacet = 'CreateFacet',
   /** Grants permission to create Market */
@@ -5468,6 +5541,8 @@ export enum Permission {
   DeleteCustomer = 'DeleteCustomer',
   /** Grants permission to delete CustomerGroup */
   DeleteCustomerGroup = 'DeleteCustomerGroup',
+  /** Grants permission to delete CustomerPool */
+  DeleteCustomerPool = 'DeleteCustomerPool',
   /** Grants permission to delete Facet */
   DeleteFacet = 'DeleteFacet',
   /** Grants permission to delete Market */
@@ -5528,6 +5603,8 @@ export enum Permission {
   ReadCustomer = 'ReadCustomer',
   /** Grants permission to read CustomerGroup */
   ReadCustomerGroup = 'ReadCustomerGroup',
+  /** Grants permission to read CustomerPool */
+  ReadCustomerPool = 'ReadCustomerPool',
   /** Grants permission to read Facet */
   ReadFacet = 'ReadFacet',
   /** Grants permission to read Market */
@@ -5588,6 +5665,8 @@ export enum Permission {
   UpdateCustomer = 'UpdateCustomer',
   /** Grants permission to update CustomerGroup */
   UpdateCustomerGroup = 'UpdateCustomerGroup',
+  /** Grants permission to update CustomerPool */
+  UpdateCustomerPool = 'UpdateCustomerPool',
   /** Grants permission to update Facet */
   UpdateFacet = 'UpdateFacet',
   /** Grants permission to update GlobalSettings */
@@ -6513,6 +6592,10 @@ export type Query = {
   customer?: Maybe<Customer>;
   customerGroup?: Maybe<CustomerGroup>;
   customerGroups: CustomerGroupList;
+  /** Only available in a global context. Since 4.0.0 */
+  customerPool?: Maybe<CustomerPool>;
+  /** The CustomerPools. Only available in a global context. Since 4.0.0 */
+  customerPools: CustomerPoolList;
   customers: CustomerList;
   /** Returns a list of eligible shipping methods for the draft Order */
   eligibleShippingMethodsForDraftOrder: Array<ShippingMethodQuote>;
@@ -6706,6 +6789,16 @@ export type QueryCustomerGroupArgs = {
 
 export type QueryCustomerGroupsArgs = {
   options?: InputMaybe<CustomerGroupListOptions>;
+};
+
+
+export type QueryCustomerPoolArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+export type QueryCustomerPoolsArgs = {
+  options?: InputMaybe<CustomerPoolListOptions>;
 };
 
 
@@ -8497,6 +8590,8 @@ export type UpdateChannelInput = {
   availableLanguageCodes?: InputMaybe<Array<LanguageCode>>;
   code?: InputMaybe<Scalars['String']['input']>;
   customFields?: InputMaybe<Scalars['JSON']['input']>;
+  /** The CustomerPool of the Channel's Store. It cannot be changed once the Store has Customers or Orders. Only available in a global context. Since 4.0.0 */
+  customerPoolId?: InputMaybe<Scalars['ID']['input']>;
   defaultCurrencyCode?: InputMaybe<CurrencyCode>;
   defaultLanguageCode?: InputMaybe<LanguageCode>;
   defaultShippingZoneId?: InputMaybe<Scalars['ID']['input']>;
@@ -8563,6 +8658,11 @@ export type UpdateCustomerInput = {
 export type UpdateCustomerNoteInput = {
   note: Scalars['String']['input'];
   noteId: Scalars['ID']['input'];
+};
+
+export type UpdateCustomerPoolInput = {
+  code?: InputMaybe<Scalars['String']['input']>;
+  id: Scalars['ID']['input'];
 };
 
 export type UpdateCustomerResult = Customer | EmailAddressConflictError;

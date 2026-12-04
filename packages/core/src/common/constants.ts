@@ -105,6 +105,8 @@ export const DEFAULT_PERMISSIONS: PermissionDefinition[] = [
     new CrudPermissionDefinition('Country', { scopes: GLOBAL_ONLY }),
     new CrudPermissionDefinition('Customer', { scopes: GLOBAL_STORE }),
     new CrudPermissionDefinition('CustomerGroup', { scopes: GLOBAL_STORE }),
+    // CustomerPools are global-only: the permissions grant nothing in a Store or Seller role.
+    new CrudPermissionDefinition('CustomerPool', { scopes: GLOBAL_ONLY }),
     new CrudPermissionDefinition('Facet', { scopes: GLOBAL_STORE }),
     new CrudPermissionDefinition('Market', { scopes: GLOBAL_STORE }),
     new CrudPermissionDefinition('Order', { scopes: GLOBAL_STORE_SELLER }),
