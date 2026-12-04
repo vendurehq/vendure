@@ -1,4 +1,9 @@
-import { type ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } from '@/vdb/components/ui/chart.js';
+import {
+    type ChartConfig,
+    ChartContainer,
+    ChartTooltip,
+    ChartTooltipContent,
+} from '@/vdb/components/ui/chart.js';
 import { useWidgetDimensions } from '@/vdb/hooks/use-widget-dimensions.js';
 import { type CSSProperties, useMemo } from 'react';
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from 'recharts';
@@ -36,7 +41,11 @@ export function MetricsChart({
                 </defs>
                 <CartesianGrid strokeDasharray="4 4" stroke="var(--color-border)" />
                 <XAxis className="text-xs" dataKey="name" interval={2} />
-                <YAxis className="text-xs" width={yAxisWidth} tickFormatter={formatValue} />
+                <YAxis
+                    className="text-xs rtl:[&_text]:[text-anchor:start]"
+                    width={yAxisWidth}
+                    tickFormatter={formatValue}
+                />
                 <ChartTooltip
                     content={
                         <ChartTooltipContent

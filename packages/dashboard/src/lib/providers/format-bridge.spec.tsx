@@ -193,6 +193,12 @@ describe('FormatBridge texts', () => {
         expect(english.tablePagination.range).toBe('{start}–{end} of {total}');
     });
 
+    it('isolates the numeric interval in the Arabic pagination range', async () => {
+        const arabic = await readMessages('ar');
+
+        expect(arabic.tablePagination.range).toBe('\u2066{start}–{end}\u2069 من {total}');
+    });
+
     // Tests and extensions find these by the library's English name, so English must not change.
     it('keeps the library English for landmark and chip names', async () => {
         const english = await readMessages('en');
