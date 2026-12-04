@@ -52,6 +52,7 @@ import {
     ChannelStockSettingsEvent,
 } from '../../event-bus/events/channel-stock-settings-event';
 import { ChannelTaxCountryEvent } from '../../event-bus/events/channel-tax-country-event';
+import { MarketEvent } from '../../event-bus/events/market-event';
 import { StoreAssignmentEvent } from '../../event-bus/events/store-assignment-event';
 import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
@@ -100,6 +101,7 @@ export class ChannelService {
     private tokenCache = new Map<string, CacheEntry<Channel | undefined>>();
     private missCache = new Map<string, CacheEntry<Channel | undefined>>();
     private storeMirrorCache = new Map<string, CacheEntry<RequestContextScope>>();
+    private storeMarketsCache = new Map<string, CacheEntry<Market[]>>();
     private storeCountCache = new Map<string, CacheEntry<number>>();
     /**
      * Transactions which have created, updated or deleted a Channel. They skip the cache entirely
@@ -124,6 +126,7 @@ export class ChannelService {
         // here drops anything another request cached from the old data in the meantime.
         // TODO(v4-channels P0-1): ChannelEvent is replaced by StoreEvent, MarketEvent, SalesChannelEvent and CustomerPoolEvent; clear the cache on each.
         this.eventBus.ofType(ChannelEvent).subscribe(() => this.clearCache());
+        this.eventBus.ofType(MarketEvent).subscribe(() => this.clearCache());
     }
 
     /**
@@ -485,9 +488,10 @@ export class ChannelService {
     /**
      * @description
      * Returns the Store, Market and SalesChannel which mirror the given Channel, with the Store's
-     * pool and the Market's zones. They are cached per process like the Channels themselves, so
-     * a request for a cached Channel does not query the database for its mirror either. A
-     * missing mirror row is left out of the result, and a result with a missing row is not cached.
+     * pool and the Market's zones. The Market is the Store's default Market. They are cached per
+     * process like the Channels themselves, so a request for a cached Channel does not query the
+     * database for its mirror either. A missing mirror row is left out of the result, and a result
+     * with a missing row is not cached.
      *
      * Part of the v4 Channel redesign: while Channel still exists, this is how a
      * {@link RequestContext} gets its Store, Market and SalesChannel.
@@ -505,10 +509,14 @@ export class ChannelService {
                 const store = await manager
                     .getRepository(Store)
                     .findOne({ where: { id: channelId }, relations: { pool: true } });
-                const market = await manager.getRepository(Market).findOne({
-                    where: { id: channelId },
-                    relations: { defaultTaxZone: true, defaultShippingZone: true },
-                });
+                // The Channel's Market is its Store's default Market
+                const market =
+                    store?.defaultMarketId != null
+                        ? await manager.getRepository(Market).findOne({
+                              where: { id: store.defaultMarketId, storeId: store.id },
+                              relations: { defaultTaxZone: true, defaultShippingZone: true },
+                          })
+                        : null;
                 const salesChannel = await manager
                     .getRepository(SalesChannel)
                     .findOne({ where: { id: channelId } });
@@ -525,6 +533,33 @@ export class ChannelService {
                 // runs out.
                 isCacheable: scope => !!(scope.store && scope.market && scope.salesChannel),
             },
+        );
+    }
+
+    /**
+     * @description
+     * Returns the Markets of the Store, with their zones and countries, ordered by id. They are
+     * read for every request which names a Market, so they are cached per process like the Store
+     * mirrors, and the cache is cleared whenever a Market or Channel is written through its
+     * service.
+     *
+     * Part of the v4 Channel redesign.
+     *
+     * @internal
+     */
+    async getStoreMarkets(ctx: RequestContext | undefined, storeId: ID): Promise<Market[]> {
+        return this.cached(
+            ctx,
+            this.storeMarketsCache,
+            String(storeId),
+            repository =>
+                repository.manager.getRepository(Market).find({
+                    where: { storeId },
+                    // The countries let a MarketResolutionStrategy pick a Market by country
+                    relations: { defaultTaxZone: true, defaultShippingZone: true, countries: true },
+                    order: { id: 'ASC' },
+                }),
+            { maxSize: TOKEN_CACHE_SIZE, isCacheable: markets => 0 < markets.length },
         );
     }
 
@@ -549,15 +584,16 @@ export class ChannelService {
     }
 
     /**
-     * Clears the cached Channels, Store mirrors and Store count, after Stores were written outside
-     * this service, as the startup check does when it repairs the mirror.
+     * Clears the cached Channels, Store mirrors, Markets and Store count, after Stores or Markets
+     * were written outside this service, as the startup check does when it repairs the mirror. With
+     * the context of the write, its transaction skips the caches until it ends.
      *
      * Part of the v4 Channel redesign.
      *
      * @internal
      */
-    clearStoreCaches() {
-        this.clearCache();
+    clearStoreCaches(ctx?: RequestContext) {
+        this.clearCache(ctx);
     }
 
     findAll(
@@ -651,6 +687,7 @@ export class ChannelService {
             throw new EntityNotFoundError('Channel', input.id);
         }
         const originalDefaultCurrencyCode = channel.defaultCurrencyCode;
+        const originalCode = channel.code;
         const originalIdentityScope = await this.identityScopeService.getScopeForLoadedChannel(channel);
         const originalTrackInventory = channel.trackInventory;
         const originalOutOfStockThreshold = channel.outOfStockThreshold;
@@ -683,6 +720,9 @@ export class ChannelService {
             updatedChannel.seller = seller;
         }
         await this.assertIdentityScopeUnchanged(ctx, updatedChannel, originalIdentityScope);
+        if (input.code && input.code !== originalCode) {
+            await this.assertCodeFreeForMarket(ctx, channel.id, input.code);
+        }
         if (input.defaultCurrencyCode) {
             const newCurrencyCode = input.defaultCurrencyCode;
             updatedChannel.availableCurrencyCodes = unique([
@@ -749,10 +789,29 @@ export class ChannelService {
     }
 
     /**
+     * The Channel's code is the code of its Store's default Market, so it can't be the code of a
+     * further Market of the Store.
+     */
+    private async assertCodeFreeForMarket(ctx: RequestContext, storeId: ID, code: string) {
+        const store = await this.connection
+            .getRepository(ctx, Store)
+            .findOne({ where: { id: storeId }, select: { id: true, defaultMarketId: true } });
+        const holder = await this.connection
+            .getRepository(ctx, Market)
+            .findOne({ where: { storeId, code }, select: { id: true } });
+        if (holder && !idsAreEqual(holder.id, store?.defaultMarketId)) {
+            throw new UserInputError('error.market-code-taken', { code });
+        }
+    }
+
+    /**
      * The tax country is stored as a code, with no foreign key, so it is checked to be the code of
      * a country Region. `null` or an empty string clears it, and `undefined` leaves it unchanged.
+     * The MarketService checks a Market's tax country with it too.
+     *
+     * @internal
      */
-    private async validTaxCountryCode(
+    async validTaxCountryCode(
         ctx: RequestContext,
         taxCountryCode?: string | null,
     ): Promise<string | null | undefined> {
@@ -1045,6 +1104,7 @@ export class ChannelService {
         this.tokenCache.clear();
         this.missCache.clear();
         this.storeMirrorCache.clear();
+        this.storeMarketsCache.clear();
         this.storeCountCache.clear();
     }
 

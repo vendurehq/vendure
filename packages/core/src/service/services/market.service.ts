@@ -1,0 +1,368 @@
+import { Injectable } from '@nestjs/common';
+import {
+    CreateMarketInput,
+    DeletionResponse,
+    DeletionResult,
+    LanguageCode,
+    UpdateChannelInput,
+    UpdateMarketInput,
+} from '@vendure/common/lib/generated-types';
+import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
+import { unique } from '@vendure/common/lib/unique';
+import { In } from 'typeorm';
+
+import { RequestContext } from '../../api/common/request-context';
+import { RelationPaths } from '../../api/decorators/relations.decorator';
+import { isGraphQlErrorResult } from '../../common/error/error-result';
+import { EntityNotFoundError, ForbiddenError, UserInputError } from '../../common/error/errors';
+import { ListQueryOptions } from '../../common/types/common-types';
+import { assertFound, idsAreEqual } from '../../common/utils';
+import { TransactionalConnection } from '../../connection/transactional-connection';
+import { Market } from '../../entity/market/market.entity';
+import { Country } from '../../entity/region/country.entity';
+import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
+import { Store } from '../../entity/store/store.entity';
+import { Zone } from '../../entity/zone/zone.entity';
+import { EventBus } from '../../event-bus/event-bus';
+import { MarketEvent } from '../../event-bus/events/market-event';
+import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
+import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
+import { patchEntity } from '../helpers/utils/patch-entity';
+
+import { ChannelService } from './channel.service';
+import { GlobalSettingsService } from './global-settings.service';
+
+/**
+ * The Market fields which mirror a Channel field, by the name of the Channel input field. A
+ * Store's default Market is the Market of its Channel, so an update of these goes through the
+ * Channel.
+ */
+const channelFields = {
+    currencyCode: 'defaultCurrencyCode',
+    defaultLanguageCode: 'defaultLanguageCode',
+    availableLanguageCodes: 'availableLanguageCodes',
+    pricesIncludeTax: 'pricesIncludeTax',
+    taxCountryCode: 'taxCountryCode',
+    defaultTaxZoneId: 'defaultTaxZoneId',
+    defaultShippingZoneId: 'defaultShippingZoneId',
+} as const satisfies Partial<Record<keyof UpdateMarketInput, keyof UpdateChannelInput>>;
+
+/** The fields of UpdateMarketInput whose columns can't be null. */
+const requiredFields = [
+    'code',
+    'currencyCode',
+    'defaultLanguageCode',
+    'availableLanguageCodes',
+    'pricesIncludeTax',
+] as const satisfies ReadonlyArray<keyof UpdateMarketInput>;
+
+function withoutNulls<T extends object>(input: T, fields: ReadonlyArray<keyof T>): T {
+    const result = { ...input };
+    for (const field of fields) {
+        if (result[field] === null) {
+            delete result[field];
+        }
+    }
+    return result;
+}
+
+/**
+ * @description
+ * Contains methods relating to {@link Market} entities.
+ *
+ * A Market belongs to one Store. A context in a Store reads and writes the Markets of that Store
+ * only. A global context reads and writes the Markets of any Store, and names the Store when it
+ * creates one.
+ *
+ * Part of the v4 Channel redesign. While {@link Channel} still exists, each Store's default
+ * Market is the Market of its Channel: it is created and deleted with the Channel, and its
+ * settings are the Channel's. Updating them here updates the Channel, with the
+ * {@link ChannelService}, so its permission checks and events apply.
+ *
+ * @docsCategory services
+ * @since 4.0.0
+ */
+@Injectable()
+export class MarketService {
+    constructor(
+        private connection: TransactionalConnection,
+        private listQueryBuilder: ListQueryBuilder,
+        private channelService: ChannelService,
+        private globalSettingsService: GlobalSettingsService,
+        private customFieldRelationService: CustomFieldRelationService,
+        private eventBus: EventBus,
+    ) {}
+
+    /**
+     * @description
+     * Returns the Markets of a Store: the given Store in a global context, and otherwise the
+     * context's Store.
+     */
+    async findAll(
+        ctx: RequestContext,
+        storeId?: ID | null,
+        options?: ListQueryOptions<Market>,
+        relations?: RelationPaths<Market>,
+    ): Promise<PaginatedList<Market>> {
+        const id = await this.resolveStoreId(ctx, storeId);
+        return this.listQueryBuilder
+            .build(Market, options, {
+                ctx,
+                relations: relations ?? ['defaultTaxZone', 'defaultShippingZone'],
+                where: { storeId: id },
+            })
+            .getManyAndCount()
+            .then(([items, totalItems]) => ({ items, totalItems }));
+    }
+
+    /**
+     * @description
+     * Returns the Market with its zones, if the context can read it: a Market of the context's
+     * Store, or any Market in a global context.
+     */
+    async findOne(ctx: RequestContext, id: ID): Promise<Market | undefined> {
+        const market = await this.connection.getRepository(ctx, Market).findOne({
+            where: { id },
+            relations: { defaultTaxZone: true, defaultShippingZone: true },
+        });
+        return market && this.canAccess(ctx, market.storeId) ? market : undefined;
+    }
+
+    /**
+     * @description
+     * True if the Market is its Store's default Market.
+     */
+    async isDefault(ctx: RequestContext, market: Market): Promise<boolean> {
+        const store = await this.connection
+            .getRepository(ctx, Store)
+            .findOne({ where: { id: market.storeId }, select: { id: true, defaultMarketId: true } });
+        return store?.defaultMarketId != null && idsAreEqual(store.defaultMarketId, market.id);
+    }
+
+    /**
+     * @description
+     * Returns the countries the Market sells into. None means every country.
+     */
+    async getCountries(ctx: RequestContext, market: Market): Promise<Country[]> {
+        if (market.countries) {
+            return market.countries;
+        }
+        return this.connection
+            .getRepository(ctx, Market)
+            .createQueryBuilder()
+            .relation(Market, 'countries')
+            .of(market.id)
+            .loadMany<Country>();
+    }
+
+    /**
+     * @description
+     * Creates a Market in a Store: the given Store in a global context, and otherwise the
+     * context's Store. Its code must be unused in the Store.
+     */
+    async create(ctx: RequestContext, input: CreateMarketInput): Promise<Market> {
+        const storeId = await this.resolveStoreId(ctx, input.storeId);
+        await this.assertCodeFree(ctx, storeId, input.code);
+        const defaultLanguageCode = input.defaultLanguageCode;
+        const market = new Market({
+            storeId,
+            code: input.code,
+            currencyCode: input.currencyCode,
+            defaultLanguageCode,
+            availableLanguageCodes: unique([defaultLanguageCode, ...(input.availableLanguageCodes ?? [])]),
+            pricesIncludeTax: input.pricesIncludeTax,
+            taxCountryCode:
+                (await this.channelService.validTaxCountryCode(ctx, input.taxCountryCode)) ?? null,
+            customFields: input.customFields,
+        });
+        await this.assertLanguagesAvailable(ctx, market.availableLanguageCodes);
+        await this.setZonesAndCountries(ctx, market, input);
+        const saved = await this.connection.getRepository(ctx, Market).save(market);
+        await this.customFieldRelationService.updateRelations(ctx, Market, input, saved);
+        this.channelService.clearStoreCaches(ctx);
+        await this.eventBus.publish(new MarketEvent(ctx, saved, 'created', input));
+        return assertFound(this.findOne(ctx, saved.id));
+    }
+
+    /**
+     * @description
+     * Updates a Market. The settings of a Store's default Market are its Channel's, so they are
+     * written with {@link ChannelService}`.update()`, which needs the `UpdateChannel` permission
+     * on the Channel. The default Market's code is its Channel's code, and can't be changed here.
+     * `null` for a field which can't be empty, such as the code or currency, leaves it unchanged.
+     */
+    async update(ctx: RequestContext, rawInput: UpdateMarketInput): Promise<Market> {
+        const input = withoutNulls(rawInput, requiredFields);
+        const market = await this.getAccessibleOrThrow(ctx, input.id);
+        if (input.code != null && input.code !== market.code) {
+            if (await this.isDefault(ctx, market)) {
+                throw new UserInputError('error.market-default-code-follows-channel');
+            }
+            await this.assertCodeFree(ctx, market.storeId, input.code);
+        }
+        if (await this.isDefault(ctx, market)) {
+            await this.updateChannelOfDefaultMarket(ctx, market, input);
+            // The Channel's update has written the mirrored fields to this Market
+            const updated = await this.getAccessibleOrThrow(ctx, market.id);
+            await this.setZonesAndCountries(ctx, updated, { countryIds: input.countryIds });
+            if (input.customFields) {
+                patchEntity(updated, { customFields: input.customFields });
+            }
+            await this.connection.getRepository(ctx, Market).save(updated, { reload: false });
+        } else {
+            const { countryIds, defaultTaxZoneId, defaultShippingZoneId, taxCountryCode, ...rest } = input;
+            const updated = patchEntity(market, rest);
+            if (taxCountryCode !== undefined) {
+                updated.taxCountryCode =
+                    (await this.channelService.validTaxCountryCode(ctx, taxCountryCode)) ?? null;
+            }
+            updated.availableLanguageCodes = unique([
+                updated.defaultLanguageCode,
+                ...(updated.availableLanguageCodes ?? []),
+            ]);
+            await this.assertLanguagesAvailable(ctx, updated.availableLanguageCodes);
+            await this.setZonesAndCountries(ctx, updated, input);
+            await this.connection.getRepository(ctx, Market).save(updated, { reload: false });
+        }
+        await this.customFieldRelationService.updateRelations(ctx, Market, input, market);
+        this.channelService.clearStoreCaches(ctx);
+        const result = await assertFound(this.findOne(ctx, market.id));
+        await this.eventBus.publish(new MarketEvent(ctx, result, 'updated', rawInput));
+        return result;
+    }
+
+    /**
+     * @description
+     * Deletes a Market. A Store's default Market, and the default Market of a SalesChannel, can't
+     * be deleted.
+     */
+    async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
+        const market = await this.getAccessibleOrThrow(ctx, id);
+        if (await this.isDefault(ctx, market)) {
+            return {
+                result: DeletionResult.NOT_DELETED,
+                message: ctx.translate('message.cannot-delete-default-market', { code: market.code }),
+            };
+        }
+        const salesChannels = await this.connection
+            .getRepository(ctx, SalesChannel)
+            .find({ where: { defaultMarketId: id }, select: { id: true, code: true } });
+        if (salesChannels.length) {
+            return {
+                result: DeletionResult.NOT_DELETED,
+                message: ctx.translate('message.cannot-delete-market-of-sales-channels', {
+                    code: market.code,
+                    salesChannelCodes: salesChannels.map(s => s.code).join(', '),
+                }),
+            };
+        }
+        const deletedMarket = new Market(market);
+        await this.connection.getRepository(ctx, Market).delete(id);
+        this.channelService.clearStoreCaches(ctx);
+        await this.eventBus.publish(new MarketEvent(ctx, deletedMarket, 'deleted', id));
+        return { result: DeletionResult.DELETED };
+    }
+
+    /**
+     * The settings of a Store's default Market are written to the Channel, which writes them to
+     * the Market through the Store mirror.
+     */
+    private async updateChannelOfDefaultMarket(
+        ctx: RequestContext,
+        market: Market,
+        input: UpdateMarketInput,
+    ): Promise<void> {
+        const channelInput: UpdateChannelInput = { id: market.storeId };
+        let changes = false;
+        for (const [marketField, channelField] of Object.entries(channelFields)) {
+            const value = input[marketField as keyof typeof channelFields];
+            if (value !== undefined) {
+                (channelInput as Record<string, unknown>)[channelField] = value;
+                changes = true;
+            }
+        }
+        if (!changes) {
+            return;
+        }
+        // TODO(v4-channels P3-1): the Channel keeps its other currencies; they follow the Store's Markets later.
+        const result = await this.channelService.update(ctx, channelInput);
+        if (isGraphQlErrorResult(result)) {
+            throw new UserInputError(result.message);
+        }
+    }
+
+    private async setZonesAndCountries(
+        ctx: RequestContext,
+        market: Market,
+        input: Pick<UpdateMarketInput, 'defaultTaxZoneId' | 'defaultShippingZoneId' | 'countryIds'>,
+    ): Promise<void> {
+        if (input.defaultTaxZoneId) {
+            market.defaultTaxZone = await this.connection.getEntityOrThrow(ctx, Zone, input.defaultTaxZoneId);
+        }
+        if (input.defaultShippingZoneId) {
+            market.defaultShippingZone = await this.connection.getEntityOrThrow(
+                ctx,
+                Zone,
+                input.defaultShippingZoneId,
+            );
+        }
+        if (input.countryIds) {
+            const ids = unique(input.countryIds.map(String));
+            const countries = ids.length
+                ? await this.connection.getRepository(ctx, Country).find({ where: { id: In(ids) } })
+                : [];
+            const missing = ids.find(id => !countries.some(c => idsAreEqual(c.id, id)));
+            if (missing) {
+                throw new EntityNotFoundError('Country', missing);
+            }
+            market.countries = countries;
+        }
+    }
+
+    private async assertLanguagesAvailable(ctx: RequestContext, languageCodes: LanguageCode[]) {
+        const { availableLanguages } = await this.globalSettingsService.getSettings(ctx);
+        const unavailable = languageCodes.find(code => !availableLanguages.includes(code));
+        if (unavailable) {
+            throw new UserInputError('error.market-language-not-available', { languageCode: unavailable });
+        }
+    }
+
+    private async assertCodeFree(ctx: RequestContext, storeId: ID, code: string) {
+        const existing = await this.connection
+            .getRepository(ctx, Market)
+            .findOne({ where: { storeId, code }, select: { id: true } });
+        if (existing) {
+            throw new UserInputError('error.market-code-taken', { code });
+        }
+    }
+
+    private async getAccessibleOrThrow(ctx: RequestContext, id: ID): Promise<Market> {
+        const market = await this.findOne(ctx, id);
+        if (!market) {
+            throw new EntityNotFoundError('Market', id);
+        }
+        return market;
+    }
+
+    /**
+     * The Store a Market is read or created in: the given Store, which must be the context's own
+     * unless the context is global, or else the context's Store.
+     */
+    private async resolveStoreId(ctx: RequestContext, storeId?: ID | null): Promise<ID> {
+        if (storeId == null) {
+            if (!ctx.store) {
+                throw new UserInputError('error.market-store-required');
+            }
+            return ctx.store.id;
+        }
+        if (!this.canAccess(ctx, storeId)) {
+            throw new ForbiddenError();
+        }
+        await this.connection.getEntityOrThrow(ctx, Store, storeId);
+        return storeId;
+    }
+
+    private canAccess(ctx: RequestContext, storeId: ID): boolean {
+        return ctx.isGlobal || (ctx.store != null && idsAreEqual(ctx.store.id, storeId));
+    }
+}

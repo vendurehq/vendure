@@ -1,0 +1,199 @@
+import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
+import gql from 'graphql-tag';
+
+import { SimpleGraphQLClient } from '../simple-graphql-client';
+
+/**
+ * @description
+ * The input of {@link createStore}. Only the `code` is required.
+ *
+ * @docsCategory testing
+ * @docsPage Store helpers
+ * @since 4.0.0
+ */
+export interface CreateStoreHelperInput {
+    code: string;
+    /** Defaults to `<code>-token` */
+    token?: string;
+    /** Defaults to `en` */
+    defaultLanguageCode?: LanguageCode;
+    /** Defaults to `USD` */
+    currencyCode?: CurrencyCode;
+    /** Defaults to `false` */
+    pricesIncludeTax?: boolean;
+    /** Defaults to the first Zone */
+    defaultTaxZoneId?: string;
+    /** Defaults to the first Zone */
+    defaultShippingZoneId?: string;
+}
+
+/**
+ * @description
+ * What {@link createStore} returns.
+ *
+ * @docsCategory testing
+ * @docsPage Store helpers
+ * @since 4.0.0
+ */
+export interface CreatedStore {
+    storeId: string;
+    /** The token of the Store's SalesChannel */
+    token: string;
+    /** The Store's default Market */
+    defaultMarketId: string;
+}
+
+/**
+ * @description
+ * The input of {@link createMarket}. The `storeId` is needed in a global context.
+ *
+ * @docsCategory testing
+ * @docsPage Store helpers
+ * @since 4.0.0
+ */
+export interface CreateMarketHelperInput {
+    storeId?: string;
+    code: string;
+    currencyCode: CurrencyCode;
+    /** Defaults to `en` */
+    defaultLanguageCode?: LanguageCode;
+    availableLanguageCodes?: LanguageCode[];
+    /** Defaults to `false` */
+    pricesIncludeTax?: boolean;
+    taxCountryCode?: string;
+    defaultTaxZoneId?: string;
+    defaultShippingZoneId?: string;
+    countryIds?: string[];
+}
+
+const CREATE_CHANNEL = gql`
+    mutation CreateStoreHelper($input: CreateChannelInput!) {
+        createChannel(input: $input) {
+            ... on Channel {
+                id
+                token
+            }
+            ... on ErrorResult {
+                message
+            }
+        }
+    }
+`;
+
+const ZONES = gql`
+    query StoreHelperZones {
+        zones(options: { take: 1, sort: { id: ASC } }) {
+            items {
+                id
+            }
+        }
+    }
+`;
+
+const DEFAULT_MARKET = gql`
+    query StoreHelperMarkets($storeId: ID) {
+        markets(storeId: $storeId) {
+            items {
+                id
+                isDefault
+            }
+        }
+    }
+`;
+
+const CREATE_MARKET = gql`
+    mutation CreateMarketHelper($input: CreateMarketInput!) {
+        createMarket(input: $input) {
+            id
+            code
+        }
+    }
+`;
+
+/**
+ * @description
+ * Creates a Store, with its default Market and its SalesChannel, through the Admin API of the
+ * client, which must be logged in as an administrator who may create Channels. While Channel
+ * still exists, a Store is created by creating a Channel.
+ *
+ * @example
+ * ```ts
+ * const { storeId, token } = await createStore(adminClient, { code: 'de', currencyCode: CurrencyCode.EUR });
+ * shopClient.setChannelToken(token);
+ * ```
+ *
+ * @docsCategory testing
+ * @docsPage Store helpers
+ * @docsWeight 0
+ * @since 4.0.0
+ */
+export async function createStore(
+    adminClient: SimpleGraphQLClient,
+    input: CreateStoreHelperInput,
+): Promise<CreatedStore> {
+    let firstZoneId: string | undefined;
+    if (!input.defaultTaxZoneId || !input.defaultShippingZoneId) {
+        const { zones } = await adminClient.query<{ zones: { items: Array<{ id: string }> } }>(ZONES);
+        firstZoneId = zones.items[0]?.id;
+        if (!firstZoneId) {
+            throw new Error('createStore() needs a Zone for the default tax and shipping zones');
+        }
+    }
+    const currencyCode = input.currencyCode ?? CurrencyCode.USD;
+    const { createChannel } = await adminClient.query<{
+        createChannel: { id: string; token: string } | { message: string };
+    }>(CREATE_CHANNEL, {
+        input: {
+            code: input.code,
+            token: input.token ?? `${input.code}-token`,
+            defaultLanguageCode: input.defaultLanguageCode ?? LanguageCode.en,
+            defaultCurrencyCode: currencyCode,
+            pricesIncludeTax: input.pricesIncludeTax ?? false,
+            defaultTaxZoneId: input.defaultTaxZoneId ?? firstZoneId,
+            defaultShippingZoneId: input.defaultShippingZoneId ?? firstZoneId,
+        },
+    });
+    if (!('id' in createChannel)) {
+        throw new Error(`createStore() failed: ${createChannel.message}`);
+    }
+    const { markets } = await adminClient.query<{
+        markets: { items: Array<{ id: string; isDefault: boolean }> };
+    }>(DEFAULT_MARKET, { storeId: createChannel.id });
+    const defaultMarket = markets.items.find(market => market.isDefault);
+    if (!defaultMarket) {
+        throw new Error(`createStore() found no default Market for the Store ${createChannel.id}`);
+    }
+    return { storeId: createChannel.id, token: createChannel.token, defaultMarketId: defaultMarket.id };
+}
+
+/**
+ * @description
+ * Creates a Market through the Admin API of the client, in the given Store, or in the Store of
+ * the client's context.
+ *
+ * @example
+ * ```ts
+ * const { id } = await createMarket(adminClient, { storeId, code: 'ch', currencyCode: CurrencyCode.CHF });
+ * shopClient.setMarketCode('ch');
+ * ```
+ *
+ * @docsCategory testing
+ * @docsPage Store helpers
+ * @since 4.0.0
+ */
+export async function createMarket(
+    adminClient: SimpleGraphQLClient,
+    input: CreateMarketHelperInput,
+): Promise<{ id: string; code: string }> {
+    const { createMarket: market } = await adminClient.query<{ createMarket: { id: string; code: string } }>(
+        CREATE_MARKET,
+        {
+            input: {
+                ...input,
+                defaultLanguageCode: input.defaultLanguageCode ?? LanguageCode.en,
+                pricesIncludeTax: input.pricesIncludeTax ?? false,
+            },
+        },
+    );
+    return market;
+}

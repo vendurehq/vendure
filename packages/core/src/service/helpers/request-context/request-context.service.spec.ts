@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RequestContext, RequestContextScope } from '../../../api/common/request-context';
 import { Logger } from '../../../config/logger/vendure-logger';
+import { DefaultMarketResolutionStrategy } from '../../../config/market/default-market-resolution-strategy';
 import { Channel } from '../../../entity/channel/channel.entity';
 import { CustomerPool } from '../../../entity/customer-pool/customer-pool.entity';
 import { Market } from '../../../entity/market/market.entity';
@@ -71,6 +72,7 @@ function createService(
     storeCount = 1,
     mirror2: RequestContextScope = secondMirror(),
     order?: { channels: Channel[] } | null,
+    extraMarkets: Market[] = [],
 ) {
     const channelService = {
         getStoreCount: vi.fn(() => Promise.resolve(storeCount)),
@@ -79,8 +81,19 @@ function createService(
             Promise.resolve(token === 'token-2' ? secondChannel : channel),
         ),
         getStoreMirror: vi.fn((_ctx: unknown, id: string) => Promise.resolve(id === '2' ? mirror2 : mirror)),
+        getStoreMarkets: vi.fn((_ctx: unknown, storeId: string) => {
+            const own = storeId === '2' ? mirror2 : mirror;
+            return Promise.resolve([...(own.market ? [own.market] : []), ...extraMarkets]);
+        }),
     };
-    const configService = { defaultLanguageCode: LanguageCode.fr, apiOptions: { channelTokenKey: 'vt' } };
+    const configService = {
+        defaultLanguageCode: LanguageCode.fr,
+        apiOptions: {
+            channelTokenKey: 'vt',
+            marketCodeKey: 'vm',
+            marketResolutionStrategy: new DefaultMarketResolutionStrategy(),
+        },
+    };
     const orderRepository = { findOne: vi.fn(() => Promise.resolve(order ?? null)) };
     const connection = { getRepository: vi.fn(() => orderRepository) };
     const service = new RequestContextService(
@@ -89,7 +102,7 @@ function createService(
         {} as any,
         connection as any,
     );
-    return { service, channelService, connection };
+    return { service, channelService, connection, configService };
 }
 
 describe('RequestContextService', () => {
@@ -152,6 +165,56 @@ describe('RequestContextService', () => {
                 'error.store-mirror-not-found',
             );
         });
+
+        describe('Market', () => {
+            const at = new Market({ id: '7', storeId: '1', code: 'at', currencyCode: CurrencyCode.EUR });
+            const mirrorWithDefault = () => {
+                const scope = fullMirror();
+                scope.store.defaultMarketId = '1';
+                return scope;
+            };
+
+            it("is the Store's default Market when the request names none", async () => {
+                const { service } = createService(mirrorWithDefault(), 1, undefined, undefined, [at]);
+                const ctx = await service.fromRequest({ query: {}, headers: {} } as any);
+                expect(ctx.marketId).toBe('1');
+            });
+
+            it('is the Market which the header names', async () => {
+                const { service } = createService(mirrorWithDefault(), 1, undefined, undefined, [at]);
+                const ctx = await service.fromRequest({ query: {}, headers: { vm: 'at' } } as any);
+                expect(ctx.marketId).toBe('7');
+                expect(ctx.market?.code).toBe('at');
+                // The cached mirror is not changed
+                const other = await service.fromRequest({ query: {}, headers: {} } as any);
+                expect(other.marketId).toBe('1');
+            });
+
+            it("is the SalesChannel's default Market before the Store's", async () => {
+                const scope = mirrorWithDefault();
+                scope.salesChannel.defaultMarketId = '7';
+                const { service } = createService(scope, 1, undefined, undefined, [at]);
+                const ctx = await service.fromRequest({ query: {}, headers: {} } as any);
+                expect(ctx.marketId).toBe('7');
+            });
+
+            it('rejects a code which names no Market of the Store', async () => {
+                const { service } = createService(mirrorWithDefault(), 1, undefined, undefined, [at]);
+                await expect(
+                    service.fromRequest({ query: {}, headers: { vm: 'ch' } } as any),
+                ).rejects.toThrow('error.market-code-not-found');
+            });
+
+            it('rejects a Market of another Store from a custom strategy', async () => {
+                const { service, configService } = createService(mirrorWithDefault());
+                configService.apiOptions.marketResolutionStrategy = {
+                    resolveMarket: () => secondMirror().market,
+                };
+                await expect(service.fromRequest({ query: {}, headers: {} } as any)).rejects.toThrow(
+                    'error.market-not-in-store',
+                );
+            });
+        });
     });
 
     describe('deserialize()', () => {
@@ -185,6 +248,23 @@ describe('RequestContextService', () => {
             const ctx = await service.deserialize(data);
             expect(ctx.storeId).toBe('1');
             expect(ctx.pool?.code).toBe('default');
+        });
+
+        it('keeps the Market the context was serialized in', async () => {
+            const at = new Market({ id: '7', storeId: '1', code: 'at', currencyCode: CurrencyCode.EUR });
+            const { service } = createService(fullMirror(), 1, undefined, undefined, [at]);
+            const ctx = await service.deserialize(serialized({ market: at }));
+            expect(ctx.marketId).toBe('7');
+        });
+
+        it("gives the Store's default Market when the serialized Market is gone", async () => {
+            const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
+            const at = new Market({ id: '7', storeId: '1', code: 'at', currencyCode: CurrencyCode.EUR });
+            const { service } = createService(fullMirror());
+            const ctx = await service.deserialize(serialized({ market: at }));
+            expect(ctx.marketId).toBe('1');
+            expect(warn).toHaveBeenCalledWith(expect.stringContaining('no longer exists'));
+            warn.mockRestore();
         });
 
         it('keeps the language and currency the job was enqueued in', async () => {

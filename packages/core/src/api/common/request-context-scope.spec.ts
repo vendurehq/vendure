@@ -97,8 +97,9 @@ describe('RequestContext scope', () => {
         it('return the Channel id for a context built from a Channel alone', () => {
             const ctx = createCtx();
             expect(ctx.storeId).toBe('1');
-            expect(ctx.marketId).toBe('1');
             expect(ctx.salesChannelId).toBe('1');
+            // The id of the Channel's Market can't be known without a query
+            expect(() => ctx.marketId).toThrow('error.request-context-scope-not-set');
         });
 
         it('throw for the missing field only', () => {
@@ -114,14 +115,14 @@ describe('RequestContext scope', () => {
         it('is built when the constructor gets a Channel and no scope', () => {
             const ctx = createCtx({ channel: channel('7', LanguageCode.de) });
             expect(ctx.store).toBeInstanceOf(Store);
-            expect(ctx.market).toBeInstanceOf(Market);
             expect(ctx.salesChannel).toBeInstanceOf(SalesChannel);
             expect(ctx.store?.code).toBe('channel-7');
             expect(ctx.store?.defaultLanguageCode).toBe(LanguageCode.de);
-            expect(ctx.market?.currencyCode).toBe(CurrencyCode.EUR);
-            expect(ctx.market?.pricesIncludeTax).toBe(true);
-            expect(ctx.market?.defaultTaxZone?.id).toBe('Z1');
             expect(ctx.salesChannel?.token).toBe('token-7');
+            // Its id may differ from the Channel's, so it is left out rather than guessed
+            expect(ctx.market).toBeUndefined();
+            expect(ctx.store?.defaultMarketId).toBeUndefined();
+            expect(ctx.salesChannel?.defaultMarketId).toBeUndefined();
             // The pool is not on the Channel
             expect(ctx.pool).toBeUndefined();
         });
@@ -393,14 +394,12 @@ describe('RequestContext scope', () => {
                     const result = deserialize(serialized);
                     expect(result.isGlobal).toBe(false);
                     expect(result.storeId).toBe('1');
-                    expect(result.marketId).toBe('1');
                     expect(result.salesChannelId).toBe('1');
                     expect(result.store?.code).toBe('channel-1');
                     expect(result.store?.defaultLanguageCode).toBe(LanguageCode.en);
-                    expect(result.market?.currencyCode).toBe(CurrencyCode.EUR);
-                    expect(result.market?.pricesIncludeTax).toBe(true);
-                    expect(result.market?.defaultTaxZone?.id).toBe('Z1');
                     expect(result.salesChannel?.token).toBe('token-1');
+                    // RequestContextService.deserialize() loads the Market
+                    expect(result.market).toBeUndefined();
                     // The pool is not on the Channel
                     expect(result.pool).toBeUndefined();
                 });
@@ -461,7 +460,7 @@ describe('RequestContext scope', () => {
             const copy = ctx.copy(channel('2', LanguageCode.de));
             expect(copy.channelId).toBe('2');
             expect(copy.storeId).toBe('2');
-            expect(copy.marketId).toBe('2');
+            expect(copy.market).toBeUndefined();
             expect(copy.salesChannelId).toBe('2');
             expect(copy.languageCode).toBe(LanguageCode.de);
         });
@@ -492,7 +491,7 @@ describe('RequestContext scope', () => {
             it('builds the scope from the Channel when the scope is empty', () => {
                 const copy = buyerCtx().copy(channel('2'), {}, { keepCurrencyAndLanguage: true });
                 expect(copy.storeId).toBe('2');
-                expect(copy.marketId).toBe('2');
+                expect(copy.market).toBeUndefined();
                 expect(copy.currencyCode).toBe(CurrencyCode.JPY);
             });
 
@@ -578,7 +577,7 @@ describe('RequestContext scope', () => {
             const ctx = createMutable();
             ctx.setChannel(channel('2'));
             expect(ctx.storeId).toBe('2');
-            expect(ctx.marketId).toBe('2');
+            expect(ctx.market).toBeUndefined();
             expect(ctx.salesChannelId).toBe('2');
         });
 
