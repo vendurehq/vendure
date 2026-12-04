@@ -1038,6 +1038,8 @@ export type CreateCustomerGroupInput = {
   customFields?: InputMaybe<Scalars['JSON']['input']>;
   customerIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   name: Scalars['String']['input'];
+  /** The CustomerPool of the group. Defaults to the pool of the active Store. Only a global context may name another pool. Since 4.0.0 */
+  poolId?: InputMaybe<Scalars['ID']['input']>;
 };
 
 export type CreateCustomerInput = {
@@ -1696,13 +1698,11 @@ export type Customer = Node & {
   groups: Array<CustomerGroup>;
   history: HistoryEntryList;
   id: Scalars['ID']['output'];
-  /** The identity scope this Customer belongs to. An email address identifies one Customer per scope. Since 4.0.0 */
-  identityScope: Scalars['String']['output'];
-  /** The Channels in this Customer's identity scope, that is, the storefronts this Customer belongs to. Only Channels the active administrator has permissions on are listed. Since 4.0.0 */
-  identityScopeChannels: Array<Channel>;
   lastName: Scalars['String']['output'];
   orders: OrderList;
   phoneNumber?: Maybe<Scalars['String']['output']>;
+  /** The CustomerPool this Customer belongs to. An email address identifies one Customer per pool. Since 4.0.0 */
+  pool: CustomerPool;
   title?: Maybe<Scalars['String']['output']>;
   updatedAt: Scalars['DateTime']['output'];
   user?: Maybe<User>;
@@ -1725,8 +1725,6 @@ export type CustomerFilterParameter = {
   emailAddress?: InputMaybe<StringOperators>;
   firstName?: InputMaybe<StringOperators>;
   id?: InputMaybe<IdOperators>;
-  /** The identity scope this Customer belongs to. An email address identifies one Customer per scope. Since 4.0.0 */
-  identityScope?: InputMaybe<StringOperators>;
   lastName?: InputMaybe<StringOperators>;
   phoneNumber?: InputMaybe<StringOperators>;
   postalCode?: InputMaybe<StringOperators>;
@@ -1741,6 +1739,8 @@ export type CustomerGroup = Node & {
   customers: CustomerList;
   id: Scalars['ID']['output'];
   name: Scalars['String']['output'];
+  /** The CustomerPool of the group. Only Customers of this pool can be added to it. Since 4.0.0 */
+  pool: CustomerPool;
   updatedAt: Scalars['DateTime']['output'];
 };
 
@@ -1852,8 +1852,6 @@ export type CustomerSortParameter = {
   emailAddress?: InputMaybe<SortOrder>;
   firstName?: InputMaybe<SortOrder>;
   id?: InputMaybe<SortOrder>;
-  /** The identity scope this Customer belongs to. An email address identifies one Customer per scope. Since 4.0.0 */
-  identityScope?: InputMaybe<SortOrder>;
   lastName?: InputMaybe<SortOrder>;
   phoneNumber?: InputMaybe<SortOrder>;
   title?: InputMaybe<SortOrder>;
@@ -7459,8 +7457,8 @@ export type ServerConfig = {
    * which allows custom fields to be defined on user-supplies entities.
    */
   customFieldConfig: CustomFields;
-  /** Whether every Channel shares one customer base, as with the default GlobalIdentityScopeStrategy. Since 4.0.0 */
-  customerIdentityIsGlobal: Scalars['Boolean']['output'];
+  /** The number of CustomerPools. With one pool, every Store shares one customer base. Since 4.0.0 */
+  customerPoolCount: Scalars['Int']['output'];
   entityCustomFields: Array<EntityCustomFields>;
   moneyStrategyPrecision: Scalars['Int']['output'];
   orderProcess: Array<OrderProcessState>;

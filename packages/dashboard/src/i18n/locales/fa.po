@@ -258,8 +258,8 @@ msgstr "وقتی این فعال باشد، قیمت‌های وارد شده د
 
 #: src/app/routes/_authenticated/_customers/components/customer-storefronts.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-msgid "Storefronts"
-msgstr "ویترین‌های فروشگاه"
+#~ msgid "Storefronts"
+#~ msgstr "ویترین‌های فروشگاه"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Draft order completed"
@@ -7355,6 +7355,11 @@ msgstr "فیلدهای سفارشی سفارش به‌روزرسانی شد"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Role assigned"
+msgstr ""
+
+#: src/app/routes/_authenticated/_customers/components/customer-pool-badge.tsx
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Customer pool"
 msgstr ""
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx

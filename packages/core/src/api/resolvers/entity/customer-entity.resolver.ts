@@ -3,12 +3,11 @@ import { HistoryEntryListOptions, QueryOrdersArgs, SortOrder } from '@vendure/co
 import { PaginatedList } from '@vendure/common/lib/shared-types';
 import { GraphQLResolveInfo } from 'graphql';
 
-import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
 import { Address } from '../../../entity/address/address.entity';
-import { Channel } from '../../../entity/channel/channel.entity';
+import { CustomerPool } from '../../../entity/customer-pool/customer-pool.entity';
 import { Customer } from '../../../entity/customer/customer.entity';
 import { Order } from '../../../entity/order/order.entity';
-import { IdentityScopeService } from '../../../service/helpers/identity-scope/identity-scope.service';
+import { CustomerPoolService } from '../../../service/services/customer-pool.service';
 import { CustomerService } from '../../../service/services/customer.service';
 import { HistoryService } from '../../../service/services/history.service';
 import { OrderService } from '../../../service/services/order.service';
@@ -73,28 +72,17 @@ export class CustomerAdminEntityResolver {
     constructor(
         private customerService: CustomerService,
         private historyService: HistoryService,
-        private identityScopeService: IdentityScopeService,
-        private requestContextCache: RequestContextCacheService,
         private idArgumentDecoder: IdArgumentDecoder,
+        private customerPoolService: CustomerPoolService,
     ) {}
 
+    /**
+     * The Customer's pool. It is shown to any administrator who can read the Customer, including a
+     * Store administrator who cannot list the pools.
+     */
     @ResolveField()
-    async identityScopeChannels(
-        @Ctx() ctx: RequestContext,
-        @Parent() customer: Customer,
-    ): Promise<Channel[]> {
-        const channels = await this.requestContextCache.get(
-            ctx,
-            `CustomerAdminEntityResolver.identityScopeChannels.${customer.identityScope}`,
-            () => this.identityScopeService.getChannelsInScope(customer.identityScope),
-        );
-        // Channel names are not shown to administrators who hold no permissions on the Channel.
-        const user = ctx.session?.user;
-        if (user?.globalPermissions?.length) {
-            return channels;
-        }
-        const permitted = new Set((user?.channelPermissions ?? []).map(c => String(c.id)));
-        return channels.filter(channel => permitted.has(String(channel.id)));
+    async pool(@Ctx() ctx: RequestContext, @Parent() customer: Customer): Promise<CustomerPool> {
+        return customer.pool ?? this.customerPoolService.findOneForPoolScoped(ctx, customer.poolId);
     }
 
     @ResolveField()

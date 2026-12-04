@@ -3,7 +3,6 @@ import { OnModuleInit } from '@nestjs/common';
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import {
     AuthenticationStrategy,
-    ChannelIdentityScopeStrategy,
     EventBus,
     EventBusModule,
     ExternalAuthenticationService,
@@ -42,15 +41,17 @@ import {
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 
 /**
- * Channel-scoped Customer/User identity (IdentityScopeStrategy).
+ * Customer accounts scoped by CustomerPool.
  *
- * Two brands share one Vendure instance and must have independent customer bases, so the same
- * email address is a different person (different password, profile and orders) on each brand.
- *
+ * Two brands share one Vendure instance and must have independent customer bases, so each brand's
+ * Store is on its own pool, and the same email address is a different person (different password,
+ * profile and orders) on each brand. A second Store of brand A shares brand A's pool, and so its
+ * customers. The default Channel's Store stays on the default pool.
  */
 
-const BRAND_A = { code: 'brand-a', token: 'brand-a-token' };
-const BRAND_B = { code: 'brand-b', token: 'brand-b-token' };
+const BRAND_A = { code: 'brand-a', token: 'brand-a-token', pool: 'brand-a' };
+const BRAND_A2 = { code: 'brand-a-outlet', token: 'brand-a-outlet-token', pool: 'brand-a' };
+const BRAND_B = { code: 'brand-b', token: 'brand-b-token', pool: 'brand-b' };
 const FORBIDDEN_MESSAGE = 'You are not currently authorized to perform this action';
 
 const passwordResetEvents: PasswordResetEvent[] = [];
@@ -101,6 +102,35 @@ const SOCIAL_LOGIN = gql`
     }
 `;
 
+const CREATE_CUSTOMER_POOL = gql`
+    mutation CreateCustomerPool($code: String!) {
+        createCustomerPool(input: { code: $code }) {
+            id
+            code
+        }
+    }
+`;
+
+const CREATE_CUSTOMER_GROUP = gql`
+    mutation CreateCustomerGroup($input: CreateCustomerGroupInput!) {
+        createCustomerGroup(input: $input) {
+            id
+            name
+            pool {
+                code
+            }
+        }
+    }
+`;
+
+const ADD_CUSTOMERS_TO_GROUP = gql`
+    mutation AddCustomersToGroup($groupId: ID!, $customerIds: [ID!]!) {
+        addCustomersToGroup(customerGroupId: $groupId, customerIds: $customerIds) {
+            id
+        }
+    }
+`;
+
 @VendurePlugin({ imports: [EventBusModule] })
 class CapturePasswordResetPlugin implements OnModuleInit {
     constructor(private eventBus: EventBus) {}
@@ -109,16 +139,15 @@ class CapturePasswordResetPlugin implements OnModuleInit {
     }
 }
 
-describe('Customer identity scope', () => {
+describe('Customer pools', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
             authOptions: {
                 requireVerification: false,
                 shopAuthenticationStrategy: [
-                    ...testConfig().authOptions.shopAuthenticationStrategy,
+                    ...(testConfig().authOptions.shopAuthenticationStrategy ?? []),
                     new TestSocialStrategy(),
                 ],
-                identityScopeStrategy: new ChannelIdentityScopeStrategy(),
             },
             plugins: [CapturePasswordResetPlugin],
         }),
@@ -131,11 +160,17 @@ describe('Customer identity scope', () => {
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
-        for (const { code, token } of [BRAND_A, BRAND_B]) {
+        const poolIds: Record<string, string> = {};
+        for (const pool of [BRAND_A.pool, BRAND_B.pool]) {
+            const { createCustomerPool } = await adminClient.query(CREATE_CUSTOMER_POOL, { code: pool });
+            poolIds[pool] = createCustomerPool.id;
+        }
+        for (const { code, token, pool } of [BRAND_A, BRAND_A2, BRAND_B]) {
             const { createChannel } = await adminClient.query(createChannelDocument, {
                 input: {
                     code,
                     token,
+                    customerPoolId: poolIds[pool],
                     defaultLanguageCode: LanguageCode.en,
                     defaultCurrencyCode: CurrencyCode.GBP,
                     pricesIncludeTax: true,
@@ -289,8 +324,8 @@ describe('Customer identity scope', () => {
 
     it('a brand B session does not authenticate on the default channel', async () => {
         await login(BRAND_B.token, 'alice@test.com', 'alice-b-pass');
-        // Every Customer is joined to the default Channel for Admin API visibility, but that
-        // membership is outside brand B's identity scope and grants nothing in the Shop API.
+        // Every Customer is joined to the default Channel for Admin API visibility, but the default
+        // Channel's Store is outside brand B's pool, so that membership grants nothing there.
         shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         await assertThrowsWithMessage(() => shopClient.query(MeDocument), FORBIDDEN_MESSAGE)();
         const { activeCustomer } = await shopClient.query(getActiveCustomerDocument);
@@ -302,34 +337,32 @@ describe('Customer identity scope', () => {
         expect(all.map(c => c.firstName).sort()).toEqual(['AliceA', 'AliceB']);
     });
 
-    it('the Admin API lists the storefronts of each Customer and says scopes are in use', async () => {
+    it('the Admin API gives the pool of each Customer and the number of pools', async () => {
         adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         const { customers, globalSettings } = await adminClient.query(gql`
             query {
                 customers(options: { filter: { emailAddress: { eq: "alice@test.com" } } }) {
                     items {
                         firstName
-                        identityScope
-                        identityScopeChannels {
+                        pool {
                             code
                         }
                     }
                 }
                 globalSettings {
                     serverConfig {
-                        customerIdentityIsGlobal
+                        customerPoolCount
                     }
                 }
             }
         `);
-        const byName = Object.fromEntries(
-            customers.items.map((c: any) => [c.firstName, c.identityScopeChannels.map((ch: any) => ch.code)]),
-        );
-        expect(byName).toEqual({ AliceA: [BRAND_A.code], AliceB: [BRAND_B.code] });
-        expect(globalSettings.serverConfig.customerIdentityIsGlobal).toBe(false);
+        const byName = Object.fromEntries(customers.items.map((c: any) => [c.firstName, c.pool.code]));
+        expect(byName).toEqual({ AliceA: BRAND_A.pool, AliceB: BRAND_B.pool });
+        // The default pool and the two brand pools
+        expect(globalSettings.serverConfig.customerPoolCount).toBe(3);
     });
 
-    it('login.channels only lists channels in the identity scope', async () => {
+    it("login.channels only lists the channels of the Customer's pool", async () => {
         const result = await login(BRAND_A.token, 'alice@test.com', 'alice-a-pass');
         expect((result as any).channels.map((c: any) => c.code)).toEqual([BRAND_A.code]);
     });
@@ -358,7 +391,7 @@ describe('Customer identity scope', () => {
 
     it('a first external login on brand A is a guest on brand B straight away', async () => {
         // The Customer is created in the login's transaction, so the session is cached before
-        // it commits. The next request, on another Channel, must still see the session's scope.
+        // it commits. The next request, on another Channel, must still see the session's pool.
         shopClient.setChannelToken(BRAND_A.token);
         await shopClient.asAnonymousUser();
         const { authenticate } = await shopClient.query(SOCIAL_LOGIN, {
@@ -387,7 +420,7 @@ describe('Customer identity scope', () => {
         await waitForPasswordResetEvents(1);
         expect(passwordResetEvents.length).toBe(1);
     });
-    // A session from another scope must be fully anonymous, not just lack permissions.
+    // A session from another pool must be fully anonymous, not just lack permissions.
     it('a brand A session can check out as a guest on brand B', async () => {
         await login(BRAND_A.token, 'alice@test.com', 'alice-a-pass');
         shopClient.setChannelToken(BRAND_B.token);
@@ -468,5 +501,143 @@ describe('Customer identity scope', () => {
         expect((createCustomer as any).errorCode).toBeUndefined();
         const all = await customersOn(E2E_DEFAULT_CHANNEL_TOKEN, 'ivy@test.com');
         expect(all.map(c => c.firstName).sort()).toEqual(['Henry', 'IvyA', 'IvyDefault']);
+    });
+
+    it("two Stores of one pool share the pool's accounts, with one login", async () => {
+        await register(BRAND_A.token, 'lena@test.com', 'lena-pass', 'Lena');
+
+        const onOutlet = await login(BRAND_A2.token, 'lena@test.com', 'lena-pass');
+        expect((onOutlet as any).identifier).toBe('lena@test.com');
+        const { activeCustomer } = await shopClient.query(getActiveCustomerDocument);
+        const [onA] = await customersOn(BRAND_A.token, 'lena@test.com');
+        expect(activeCustomer?.id).toBe(onA.id);
+
+        // Registering again on the other Store of the pool is the same account
+        expect(await register(BRAND_A2.token, 'lena@test.com', 'other-pass', 'LenaOutlet')).toEqual({
+            success: true,
+        });
+        expect((await login(BRAND_A2.token, 'lena@test.com', 'other-pass')) as any).toHaveProperty(
+            'errorCode',
+            'INVALID_CREDENTIALS_ERROR',
+        );
+    });
+
+    it("a brand A session is signed in on the other Store of brand A's pool", async () => {
+        await login(BRAND_A.token, 'alice@test.com', 'alice-a-pass');
+        shopClient.setChannelToken(BRAND_A2.token);
+        const { me } = await shopClient.query(MeDocument);
+        expect(me?.identifier).toBe('alice@test.com');
+    });
+
+    it('a customer group of one pool refuses a Customer of another pool', async () => {
+        const [aliceA] = await customersOn(BRAND_A.token, 'alice@test.com');
+        const [aliceB] = await customersOn(BRAND_B.token, 'alice@test.com');
+        adminClient.setChannelToken(BRAND_A.token);
+        const { createCustomerGroup } = await adminClient.query(CREATE_CUSTOMER_GROUP, {
+            input: { name: 'brand-a-vip', customerIds: [aliceA.id] },
+        });
+        expect(createCustomerGroup.pool.code).toBe(BRAND_A.pool);
+
+        // From the default Channel, which sees every pool, so the refusal is the pool rule
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        await assertThrowsWithMessage(
+            () =>
+                adminClient.query(ADD_CUSTOMERS_TO_GROUP, {
+                    groupId: createCustomerGroup.id,
+                    customerIds: [aliceB.id],
+                }),
+            'A CustomerGroup can only hold Customers of its own CustomerPool',
+        )();
+        await assertThrowsWithMessage(
+            () =>
+                adminClient.query(CREATE_CUSTOMER_GROUP, {
+                    input: { name: 'mixed', customerIds: [aliceA.id, aliceB.id] },
+                }),
+            'A CustomerGroup can only hold Customers of its own CustomerPool',
+        )();
+    });
+
+    it("a customer group is created in the active Store's pool, and is not seen from another pool", async () => {
+        adminClient.setChannelToken(BRAND_B.token);
+        const { customerGroups } = await adminClient.query(gql`
+            query {
+                customerGroups {
+                    items {
+                        name
+                    }
+                }
+            }
+        `);
+        expect(customerGroups.items.map((g: any) => g.name)).not.toContain('brand-a-vip');
+
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        const { customerGroups: all } = await adminClient.query(gql`
+            query {
+                customerGroups {
+                    items {
+                        name
+                        pool {
+                            code
+                        }
+                        customers {
+                            items {
+                                firstName
+                            }
+                        }
+                    }
+                }
+            }
+        `);
+        const vip = all.items.find((g: any) => g.name === 'brand-a-vip');
+        expect(vip.pool.code).toBe(BRAND_A.pool);
+        expect(vip.customers.items.map((c: any) => c.firstName)).toEqual(['AliceA']);
+    });
+
+    it('a global context names the pool of a new customer group', async () => {
+        const [aliceB] = await customersOn(BRAND_B.token, 'alice@test.com');
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        const { customerPools } = await adminClient.query(gql`
+            query {
+                customerPools {
+                    items {
+                        id
+                        code
+                    }
+                }
+            }
+        `);
+        const poolB = customerPools.items.find((p: any) => p.code === BRAND_B.pool);
+        const { createCustomerGroup } = await adminClient.query(CREATE_CUSTOMER_GROUP, {
+            input: { name: 'brand-b-vip', poolId: poolB.id, customerIds: [aliceB.id] },
+        });
+        expect(createCustomerGroup.name).toBe('brand-b-vip');
+        expect(createCustomerGroup.pool.code).toBe(BRAND_B.pool);
+
+        // The group is in brand B's pool, so brand B's Store lists it, and only it
+        adminClient.setChannelToken(BRAND_B.token);
+        const { customerGroups } = await adminClient.query(gql`
+            query {
+                customerGroups {
+                    items {
+                        name
+                        pool {
+                            code
+                        }
+                    }
+                }
+            }
+        `);
+        expect(customerGroups.items.map((g: any) => g.name)).toEqual(['brand-b-vip']);
+        expect(customerGroups.items[0].pool.code).toBe(BRAND_B.pool);
+
+        // A Store context cannot name another pool
+        adminClient.setChannelToken(BRAND_A.token);
+        await assertThrowsWithMessage(
+            () =>
+                adminClient.query(CREATE_CUSTOMER_GROUP, {
+                    input: { name: 'sneaky', poolId: poolB.id },
+                }),
+            'No CustomerPool with the id',
+        )();
     });
 });

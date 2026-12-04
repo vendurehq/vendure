@@ -42,6 +42,7 @@ import {
     persistChannelCustomFields,
 } from '../entity/channel-assignment/channel-custom-fields';
 import { restrictToChannel } from '../service/helpers/channel-assignment/store-catalog-membership';
+import { getReadPoolId, isPoolScoped, restrictToPool } from '../service/helpers/utils/pool-scope';
 import { getStoreScope, restrictToStore } from '../service/helpers/utils/store-scope';
 import { joinTreeRelationsDynamically } from '../service/helpers/utils/tree-relations-qb-joiner';
 
@@ -635,6 +636,60 @@ export class TransactionalConnection {
         this.setScopedQueryFindOptions(qb, entity, options);
         restrictToStore(qb, scope, 'entity', storeId);
         return await qb.getMany();
+    }
+
+    /**
+     * @description
+     * Like the TypeOrm `Repository.findOne()` method, but limits the result to a {@link PoolScoped}
+     * entity, such as a Customer or a CustomerGroup, in the pool the context reads: the pool of
+     * its Store, or every pool in a global context outside the Shop API. Throws an error for an
+     * entity which is not pool-scoped.
+     *
+     * @since 4.0.0
+     */
+    async findOneInPool<T extends VendureEntity>(
+        ctx: RequestContext,
+        entity: Type<T>,
+        id: ID,
+        options: VendureFindOneOptions<T> = {},
+    ): Promise<T | undefined> {
+        const qb = await this.poolScopedQuery(ctx, entity, options);
+        qb.andWhere(`${qb.alias}.id = :id`, { id });
+        return (await qb.getOne()) ?? undefined;
+    }
+
+    /**
+     * @description
+     * Like the TypeOrm `Repository.find()` method, but limits the results to {@link PoolScoped}
+     * entities in the pool the context reads, as {@link TransactionalConnection}`.findOneInPool()`
+     * does.
+     *
+     * @since 4.0.0
+     */
+    async findInPool<T extends VendureEntity>(
+        ctx: RequestContext,
+        entity: Type<T>,
+        options: VendureFindManyOptions<T> = {},
+    ): Promise<T[]> {
+        const qb = await this.poolScopedQuery(ctx, entity, options);
+        return await qb.getMany();
+    }
+
+    private async poolScopedQuery<T extends VendureEntity>(
+        ctx: RequestContext,
+        entity: Type<T>,
+        options: VendureFindManyOptions<T>,
+    ) {
+        if (!isPoolScoped(this.rawConnection.getMetadata(entity))) {
+            throw new InternalServerError(`${entity.name} is not PoolScoped`);
+        }
+        const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
+        this.setScopedQueryFindOptions(qb, entity, options);
+        const poolId = await getReadPoolId(ctx, this);
+        if (poolId != null) {
+            restrictToPool(qb, 'entity', poolId);
+        }
+        return qb;
     }
 
     private getStoreScopeOrThrow(entity: Type<any>) {

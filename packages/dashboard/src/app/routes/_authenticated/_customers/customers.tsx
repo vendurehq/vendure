@@ -11,7 +11,7 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
 import { DeleteCustomersBulkAction } from './components/customer-bulk-actions.js';
 import { CustomerStatusBadge } from './components/customer-status-badge.js';
-import { CustomerStorefrontsCell, CustomerStorefrontsHeader } from './components/customer-storefronts.js';
+import { CustomerPoolCell, CustomerPoolHeader } from './components/customer-pool-badge.js';
 import { customerListDocument } from './customers.graphql.js';
 
 export const Route = createFileRoute('/_authenticated/_customers/customers')({
@@ -21,9 +21,9 @@ export const Route = createFileRoute('/_authenticated/_customers/customers')({
 
 function CustomerListPage() {
     const { t } = useLingui();
-    // With separate customer bases, one email address can belong to several Customers, so the
-    // storefronts each one belongs to are shown.
-    const customerIdentityIsGlobal = useServerConfig()?.customerIdentityIsGlobal ?? true;
+    // With several customer pools, one email address can belong to several Customers, so the
+    // pool of each one is shown.
+    const hasSeveralCustomerPools = (useServerConfig()?.customerPoolCount ?? 1) > 1;
     return (
         <ListPage
             title={<Trans>Customers</Trans>}
@@ -51,9 +51,9 @@ function CustomerListPage() {
                         return <CustomerStatusBadge user={value} />;
                     },
                 },
-                identityScopeChannels: {
-                    header: CustomerStorefrontsHeader,
-                    cell: CustomerStorefrontsCell,
+                pool: {
+                    header: CustomerPoolHeader,
+                    cell: CustomerPoolCell,
                 },
                 groups: {
                     cell: ({ row }) => {
@@ -87,7 +87,7 @@ function CustomerListPage() {
                 name: true,
                 emailAddress: true,
                 user: true,
-                identityScopeChannels: !customerIdentityIsGlobal,
+                pool: hasSeveralCustomerPools,
             }}
             bulkActions={[
                 {

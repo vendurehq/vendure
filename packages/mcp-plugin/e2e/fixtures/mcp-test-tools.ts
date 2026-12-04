@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
     Customer,
+    getActivePoolId,
     I18nError,
     Permission,
     PluginCommonModule,
@@ -143,6 +144,7 @@ export class ShopWriteThenBoomTool implements McpToolHandler {
                 emailAddress: input.emailAddress,
                 firstName: 'Rolled',
                 lastName: 'Back',
+                poolId: await getActivePoolId(ctx, this.connection),
             }),
         );
         throw new Error('boom after write');

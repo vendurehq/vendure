@@ -50,6 +50,7 @@ export * from './payment/payment.entity';
 export * from './price-list/price-list-entry.entity';
 export * from './price-list/price-list-target.entity';
 export * from './price-list/price-list.entity';
+export { PoolScopedColumn } from './pool/pool-scoped-column.decorator';
 export * from './product-option-group/product-option-group-translation.entity';
 export * from './product-option-group/product-option-group.entity';
 export * from './product-option/product-option-translation.entity';

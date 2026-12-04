@@ -30,14 +30,11 @@ import { Customer } from '../../entity/customer/customer.entity';
  * a Customer with an email address that already exists (which is how an administrator adds an
  * existing Customer to a Channel).
  *
- * The strategy only decides membership within the Customer's identity scope (see
- * {@link IdentityScopeStrategy}). It is never consulted for a Channel outside that scope: the
- * Customer never joins such a Channel, and the session is treated as anonymous there, because
- * the same email address may belong to a different Customer. With the
- * {@link ChannelIdentityScopeStrategy}, every scope is a single Channel which the Customer joined
- * when they were created, so this strategy is in effect never consulted. Use an identity scope to
- * give Channels separate customer bases, and this strategy to limit which Channels of one
- * customer base a Customer may use.
+ * The strategy only decides membership within the Customer's {@link CustomerPool}. It is never
+ * consulted for a Channel whose Store is in another pool: the Customer never joins such a Channel,
+ * and the session is treated as anonymous there, because the same email address may belong to a
+ * different Customer. Give Stores separate pools for separate customer bases, and use this
+ * strategy to limit which Channels of one pool a Customer may use.
  *
  * @example
  * ```ts

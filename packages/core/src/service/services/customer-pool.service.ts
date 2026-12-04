@@ -8,11 +8,15 @@ import {
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
+import { RequestContextCacheService } from '../../cache/request-context-cache.service';
+import { CacheService } from '../../cache/cache.service';
 import { UserInputError } from '../../common/error/errors';
 import { Instrument } from '../../common/instrument-decorator';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { TransactionalConnection } from '../../connection/transactional-connection';
+import { CustomerGroup } from '../../entity/customer-group/customer-group.entity';
 import { CustomerPool } from '../../entity/customer-pool/customer-pool.entity';
+import { Customer } from '../../entity/customer/customer.entity';
 import { Store } from '../../entity/store/store.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { CustomerPoolEvent } from '../../event-bus/events/customer-pool-event';
@@ -21,12 +25,15 @@ import { DEFAULT_CUSTOMER_POOL_CODE } from '../helpers/store-mirror/store-mirror
 import { assertGlobalContext } from '../helpers/utils/assert-global-context';
 import { isUniqueConstraintViolationError } from '../helpers/utils/db-errors';
 
+const POOL_COUNT_CACHE_KEY = 'CustomerPoolService.count';
+const POOL_COUNT_CACHE_TTL_MS = 60_000;
+
 /**
  * @description
  * Contains methods relating to {@link CustomerPool} entities.
  *
- * CustomerPools are shared by Stores, so every method throws a `ForbiddenError` unless the
- * RequestContext is global (see `RequestContext.isGlobal`).
+ * CustomerPools are shared by Stores, so the methods which list, create, change or delete pools
+ * throw a `ForbiddenError` unless the RequestContext is global (see `RequestContext.isGlobal`).
  *
  * @docsCategory services
  * @since 4.0.0
@@ -38,7 +45,37 @@ export class CustomerPoolService {
         private connection: TransactionalConnection,
         private listQueryBuilder: ListQueryBuilder,
         private eventBus: EventBus,
+        private cacheService: CacheService,
+        private requestContextCache: RequestContextCacheService,
     ) {}
+
+    /**
+     * @description
+     * Returns the CustomerPool of a Customer, or of another pool-scoped entity, by the pool's id.
+     * Unlike `findOne()`, it does not need a global context: whoever can read the Customer can
+     * read its pool. Each pool is loaded once per request.
+     */
+    async findOneForPoolScoped(ctx: RequestContext, poolId: ID): Promise<CustomerPool> {
+        return this.requestContextCache.get(ctx, `CustomerPoolService.findOneForPoolScoped.${poolId}`, () =>
+            this.connection.getEntityOrThrow(ctx, CustomerPool, poolId),
+        );
+    }
+
+    /**
+     * @description
+     * Returns the number of CustomerPools. With one pool, every Store shares one customer base.
+     * It needs no global context. The count is cached for a minute, and refreshed when a pool is
+     * created or deleted.
+     */
+    async count(ctx: RequestContext): Promise<number> {
+        const cached = await this.cacheService.get<number>(POOL_COUNT_CACHE_KEY);
+        if (cached != null) {
+            return cached;
+        }
+        const count = await this.connection.getRepository(ctx, CustomerPool).count();
+        await this.cacheService.set(POOL_COUNT_CACHE_KEY, count, { ttl: POOL_COUNT_CACHE_TTL_MS });
+        return count;
+    }
 
     /**
      * @description
@@ -73,6 +110,7 @@ export class CustomerPoolService {
         assertGlobalContext(ctx);
         const code = await this.validCode(ctx, input.code);
         const pool = await this.save(ctx, new CustomerPool({ code }));
+        await this.cacheService.delete(POOL_COUNT_CACHE_KEY);
         await this.eventBus.publish(new CustomerPoolEvent(ctx, pool, 'created', input));
         return pool;
     }
@@ -118,8 +156,19 @@ export class CustomerPoolService {
                 }),
             };
         }
+        const accounts =
+            (await this.connection.getRepository(ctx, Customer).count({ where: { poolId: pool.id } })) +
+            (await this.connection.getRepository(ctx, CustomerGroup).count({ where: { poolId: pool.id } }));
+        if (accounts) {
+            // Soft-deleted Customers count too: their rows still reference the pool.
+            return {
+                result: DeletionResult.NOT_DELETED,
+                message: ctx.translate('error.cannot-delete-customer-pool-with-accounts', { count: accounts }),
+            };
+        }
         const deletedPool = new CustomerPool(pool);
         await this.connection.getRepository(ctx, CustomerPool).remove(pool);
+        await this.cacheService.delete(POOL_COUNT_CACHE_KEY);
         await this.eventBus.publish(new CustomerPoolEvent(ctx, deletedPool, 'deleted', id));
         return { result: DeletionResult.DELETED };
     }
