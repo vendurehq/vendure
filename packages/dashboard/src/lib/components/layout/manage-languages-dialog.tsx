@@ -12,6 +12,7 @@ import {
 import { Label } from '@/vdb/components/ui/label.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
 import { Separator } from '@/vdb/components/ui/separator.js';
+import { toast } from '@/vdb/components/ui/sonner.js';
 import { api } from '@/vdb/graphql/api.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
 import { schemaLanguageCodes as globalLanguageCodes } from '@/vdb/graphql/schema-enums.js';
@@ -22,7 +23,6 @@ import { Trans } from '@lingui/react/macro';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Lock } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { toast } from '@/vdb/components/ui/sonner.js';
 
 // GraphQL queries
 const globalSettingsLanguagesDocument = graphql(`
@@ -81,9 +81,11 @@ export function ManageLanguagesDialog({ open, onClose }: ManageLanguagesDialogPr
     const displayChannel = activeChannel;
 
     // Permission checks
-    const canReadGlobalSettings = hasPermissions(['ReadSettings']) || hasPermissions(['ReadGlobalSettings']);
-    const canUpdateGlobalSettings =
-        hasPermissions(['UpdateSettings']) || hasPermissions(['UpdateGlobalSettings']);
+    // The global languages are part of GlobalSettings, which any administrator may read. Updating
+    // them needs the permissions of updateGlobalSettings, which only a global role assignment
+    // grants: UpdateGlobalSettings applies only globally, so UpdateSettings in a Store is not enough.
+    const canReadGlobalSettings = hasPermissions(['ReadSettings']);
+    const canUpdateGlobalSettings = hasPermissions(['UpdateSettings', 'UpdateGlobalSettings']);
     const canReadChannel = hasPermissions(['ReadChannel']);
     const canUpdateChannel = hasPermissions(['UpdateChannel']);
 
@@ -351,9 +353,16 @@ export function ManageLanguagesDialog({ open, onClose }: ManageLanguagesDialogPr
                                             <Trans>Default Language</Trans>
                                         </Label>
                                         <Select
-                                            items={Object.fromEntries(sortedChannelLanguages.map(({ code, label }) => [code, `${label} (${code.toUpperCase()})`]))}
+                                            items={Object.fromEntries(
+                                                sortedChannelLanguages.map(({ code, label }) => [
+                                                    code,
+                                                    `${label} (${code.toUpperCase()})`,
+                                                ]),
+                                            )}
                                             value={channelDefaultLanguage}
-                                            onValueChange={(value) => { if (value != null) setChannelDefaultLanguage(value) }}
+                                            onValueChange={value => {
+                                                if (value != null) setChannelDefaultLanguage(value);
+                                            }}
                                             disabled={!canUpdateChannel}
                                         >
                                             <SelectTrigger className="w-[200px]">

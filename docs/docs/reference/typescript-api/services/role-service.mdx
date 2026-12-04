@@ -94,8 +94,8 @@ as `RequestContext.userHasPermissions()`: `'global'` is covered by global role a
 only, a Store or Seller by global assignments and by those at that scope.
 
 Unlike the context's check, this resolves the active user's permissions from their role
-assignments once per request, rather than reading the cached session. So an assignment
-changed earlier in the same request already counts.
+assignments once per request, rather than reading the cached session. An assignment which
+the [RoleAssignmentService](/reference/typescript-api/services/role-assignment-service#roleassignmentservice) changes earlier in the same request already counts.
 ### userHasAllPermissionsOn
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, target: <a href='/reference/typescript-api/auth/permission-target#permissiontarget'>PermissionTarget</a>, permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]) => Promise<boolean>`}  since="4.0.0"  />

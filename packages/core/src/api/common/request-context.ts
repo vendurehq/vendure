@@ -3,6 +3,7 @@ import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/gene
 import { omit } from '@vendure/common/lib/omit';
 import { DEFAULT_CHANNEL_CODE, DEFAULT_SALES_CHANNEL_TOKEN_KEY } from '@vendure/common/lib/shared-constants';
 import { ID, JsonCompatible } from '@vendure/common/lib/shared-types';
+import { unique } from '@vendure/common/lib/unique';
 import { Request } from 'express';
 import { TFunction } from 'i18next';
 import { EntityManager, ReplicationMode } from 'typeorm';
@@ -549,29 +550,36 @@ export class RequestContext {
     /**
      * The session user of a serialized context. A context serialized before v4.0, for example in a
      * job which was queued before the upgrade, keeps the user's permissions per Channel in
-     * `channelPermissions`. Each Channel entry becomes the entry of the Store which mirrors that
-     * Channel, with the Channel's id, so that such a job runs with the permissions it was queued
-     * with.
+     * `channelPermissions`. The default Channel's entry becomes global permissions, because before
+     * v4.0 the default Channel saw everything. Each other Channel's entry becomes the entry of the
+     * Store which mirrors that Channel, with the Channel's id. So such a job runs with the
+     * permissions it was queued with.
      */
     private static deserializedSessionUser(user: CachedSessionUser): CachedSessionUser {
         if (user.shapeVersion === CACHED_SESSION_USER_SHAPE_VERSION) {
             return user;
         }
         const legacy = user as Partial<CachedSessionUser> & {
-            channelPermissions?: Array<{ id: ID; permissions: Permission[] }>;
+            channelPermissions?: Array<{ id: ID; code?: string; permissions: Permission[] }>;
         };
+        const channelPermissions = legacy.channelPermissions ?? [];
+        const defaultChannelPermissions = channelPermissions
+            .filter(entry => entry.code === DEFAULT_CHANNEL_CODE)
+            .flatMap(entry => entry.permissions ?? []);
         return {
             id: user.id,
             identifier: user.identifier,
             verified: user.verified,
             shapeVersion: CACHED_SESSION_USER_SHAPE_VERSION,
-            globalPermissions: legacy.globalPermissions ?? [],
+            globalPermissions: unique([...(legacy.globalPermissions ?? []), ...defaultChannelPermissions]),
             storePermissions:
                 legacy.storePermissions ??
-                (legacy.channelPermissions ?? []).map(entry => ({
-                    storeId: entry.id,
-                    permissions: entry.permissions,
-                })),
+                channelPermissions
+                    .filter(entry => entry.code !== DEFAULT_CHANNEL_CODE)
+                    .map(entry => ({
+                        storeId: entry.id,
+                        permissions: entry.permissions,
+                    })),
             sellerPermissions: legacy.sellerPermissions ?? [],
         };
     }
@@ -644,8 +652,8 @@ export class RequestContext {
      *
      * @param permissions The permissions to check for.
      * @param target What to check the permissions for. Defaults to the scope of this context.
-     * Since 4.0.0. A plain id is deprecated: it is taken as the id of a Store, which under the
-     * Channel mirror is the id of the Channel it mirrors, as the Channel id it was before 4.0.0.
+     * Since 4.0.0. A plain id is deprecated and is read as a Store id. A Store has the id of the
+     * Channel it mirrors.
      */
     userHasPermissions(permissions: Permission[], target?: PermissionTarget | ID): boolean {
         const user = this.session?.user;
@@ -696,12 +704,17 @@ export class RequestContext {
     /**
      * @description
      * The target a permission check of this context is about when it names none: the context's
-     * Store, or the global scope for a context without one.
+     * Store, or the global scope for a context without one. A request to the default Channel is
+     * global and has the default Channel's Store, so its checks are about that Store, which a
+     * global role assignment covers too. The operations that apply only globally, and edits of
+     * entities which the Store does not own, still need a global role assignment there.
      *
      * @since 4.0.0
      */
     get permissionTarget(): PermissionTarget {
         const storeId = this._store?.id;
+        // TODO(v4-channels P4-3): Seller assignments can't satisfy @Allow until a Seller context exists
+        // TODO(v4-channels P11-2): a global context has the default Channel's Store only while Channel exists; decide its target when the default Channel goes.
         return storeId != null ? { storeId } : 'global';
     }
 

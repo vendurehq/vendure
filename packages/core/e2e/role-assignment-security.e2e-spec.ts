@@ -613,9 +613,10 @@ describe('RoleAssignment security matrix', () => {
             expect(administrators.totalItems).toBe(0);
         });
 
-        // The legacy roleIds input always grants in the request's Store, as in v3, also in the
-        // default Channel, so adminA, an admin of the default Channel's Store, may use it there.
-        it('adminA createAdministrator with legacy roleIds in the default Channel grants in its Store', async () => {
+        // The legacy roleIds input grants globally in the default Channel, as the v3 grants on the
+        // default Channel are migrated by default. adminA, an admin of the default Channel's
+        // Store only, may not grant globally, so it is refused there.
+        it('adminA createAdministrator with legacy roleIds in the default Channel is refused', async () => {
             const r = await attempt(() =>
                 adminClient.query(createAdministratorDocument, {
                     input: {
@@ -627,19 +628,17 @@ describe('RoleAssignment security matrix', () => {
                     },
                 }),
             );
-            const userId = r.ok ? r.value.createAdministrator.user.id : undefined;
-            const after = userId ? await assignmentsOf(userId) : [];
+            const { administrators } = await adminClient.query(getAdministratorsDocument, {
+                options: { filter: { emailAddress: { eq: 'legacy-admin@sec.test' } } },
+            });
             record(
                 S,
                 'createAdministrator(roleIds) from a default-Store admin',
-                'allow',
+                'deny',
                 r,
-                `after=${after.join(',')}`,
+                `rows=${administrators.totalItems}`,
             );
-            expect(after).toEqual([`R1@${A}`]);
-            if (r.ok) {
-                await superClient.query(deleteAdministratorDocument, { id: r.value.createAdministrator.id });
-            }
+            expect(administrators.totalItems).toBe(0);
         });
 
         it("adminB createAdministrator with legacy roleIds grants in its Channel's Store only", async () => {
@@ -677,7 +676,8 @@ describe('RoleAssignment security matrix', () => {
             record(S, 'createApiKey(roleIds) unheld permission', 'deny', r);
         });
 
-        it('adminA createApiKey with legacy roleIds in the default Channel grants in its Store', async () => {
+        // As createAdministrator above: global in the default Channel, beyond adminA's Store
+        it('adminA createApiKey with legacy roleIds in the default Channel is refused', async () => {
             const r = await attempt(() =>
                 adminClient.query(createApiKeyDocument, {
                     input: {
@@ -686,17 +686,8 @@ describe('RoleAssignment security matrix', () => {
                     },
                 }),
             );
-            const keyId = r.ok ? r.value.createApiKey.entityId : undefined;
-            const after = keyId ? await assignmentsOf(await apiKeyUserId(keyId)) : [];
-            record(
-                S,
-                'createApiKey(roleIds) from a default-Store admin',
-                'allow',
-                r,
-                `after=${after.join(',')}`,
-            );
-            expect(after).toEqual([`R1@${A}`]);
-            if (keyId) await superClient.query(deleteApiKeysDocument, { ids: [keyId] });
+            record(S, 'createApiKey(roleIds) from a default-Store admin', 'deny', r);
+            if (!r.ok) expect(r.message).toContain(FORBIDDEN);
         });
 
         it("adminB createApiKey with legacy roleIds grants in its Channel's Store only", async () => {

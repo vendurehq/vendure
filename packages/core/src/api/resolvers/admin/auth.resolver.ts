@@ -28,6 +28,7 @@ import { Allow } from '../../decorators/allow.decorator';
 import { Ctx } from '../../decorators/request-context.decorator';
 import { Transaction } from '../../decorators/transaction.decorator';
 import { BaseAuthResolver } from '../base/base-auth.resolver';
+import { CurrentUserWithScopes } from '../entity/current-user-entity.resolver';
 
 @Resolver()
 export class AuthResolver extends BaseAuthResolver {
@@ -111,7 +112,7 @@ export class AuthResolver extends BaseAuthResolver {
         @Args() args: MutationResetPasswordArgs,
         @Context('req') req: Request,
         @Context('res') res: Response,
-    ): Promise<ResetPasswordResult> {
+    ): Promise<ResetPasswordResult | CurrentUserWithScopes> {
         const nativeAuthStrategyError = this.requireNativeAuthStrategy();
         if (nativeAuthStrategyError) {
             return nativeAuthStrategyError;

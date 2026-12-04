@@ -518,9 +518,10 @@ export class RoleAssignmentService {
     /**
      * @description
      * The pairs a deprecated input which names no scope makes for the given Roles: each Role in
-     * the request's Store, as in v3, also in the default Channel, and the SuperAdmin Role
-     * globally. The `roleIds` inputs, `assignRoleToAdministrator` and the global Roles which an
-     * external authentication strategy returns all resolve their pairs here.
+     * the request's Store, as in v3, except in a request to the default Channel, which assigns
+     * them globally, and the SuperAdmin Role always globally (see `getDeprecatedInputPair()`).
+     * The `roleIds` inputs, `assignRoleToAdministrator` and the global Roles which an external
+     * authentication strategy returns all resolve their pairs here.
      *
      * @since 4.0.0
      */
@@ -556,11 +557,12 @@ export class RoleAssignmentService {
     /**
      * @description
      * Implements the deprecated `roleIds` inputs of the administrator and API-key update
-     * mutations, which replace the User's Roles in the request's Store, as in v3, also in the default
-     * Channel. The SuperAdmin Role is held globally (see {@link getDeprecatedInputPairs}): a request
-     * to the default Channel, where the v3 SuperAdmin Role was, replaces its global assignment too,
-     * and a request to any other Channel can add it but not remove it. Assignments at any other scope
-     * are left alone. The replacement is applied as deltas: pairs not yet held are granted through
+     * mutations, which replace the User's Roles at the scope {@link getDeprecatedInputPairs} assigns
+     * them at: the global assignments in a request to the default Channel, and those in the
+     * request's Store in a request to any other Channel, as in v3. The SuperAdmin Role is held
+     * globally: a request to the default Channel, where the v3 SuperAdmin Role was, replaces it
+     * with the other global assignments, and a request to any other Channel can add it but not
+     * remove it. Assignments at any other scope are left alone. The replacement is applied as deltas: pairs not yet held are granted through
      * {@link assign}, and pairs held but absent from `roleIds` are revoked through {@link remove}, so
      * every changed pair is authorized by {@link RoleService.canGrant}. A `roleIds` list which omits
      * a pair the active user may not revoke fails rather than being applied in part.
@@ -573,9 +575,9 @@ export class RoleAssignmentService {
     async replaceRolesFromRoleIds(ctx: RequestContext, userId: ID, roleIds: ID[]): Promise<void> {
         const superAdminRole = await this.roleService.getSuperAdminRole(ctx);
         const target = await this.getDeprecatedInputPairs(ctx, roleIds);
-        // The pairs the input replaces: those in the request's Store, and in the default Channel
-        // also the global SuperAdmin assignment, as the v3 SuperAdmin Role was on the default
-        // Channel. Elsewhere `roleIds` can add SuperAdmin but never takes it away.
+        // The pairs the input replaces: the global ones in the default Channel, where the v3
+        // SuperAdmin Role was too, and those in the request's Store elsewhere, where `roleIds` can
+        // add SuperAdmin but never takes it away.
         const existing = (await this.getAssignmentsForUser(ctx, userId))
             .map(assignment => ({ roleId: assignment.roleId, scope: scopeOf(assignment) }))
             .filter(
@@ -640,6 +642,7 @@ export class RoleAssignmentService {
                     new RoleAssignment({ userId, roleId, storeId: scope.storeId, sellerId: scope.sellerId }),
             ),
         );
+        this.roleService.invalidateRequestCachedPermissions(ctx, userId);
         await this.eventBus.publish(new RoleAssignmentEvent(ctx, user, toAdd, 'assigned'));
     }
 
@@ -735,6 +738,7 @@ export class RoleAssignmentService {
         }
         const pairs = rows.map(row => ({ roleId: row.roleId, scope: scopeOf(row) }));
         await this.connection.getRepository(ctx, RoleAssignment).remove(rows);
+        this.roleService.invalidateRequestCachedPermissions(ctx, user.id);
         await this.eventBus.publish(new RoleAssignmentEvent(ctx, user, pairs, 'removed'));
     }
 

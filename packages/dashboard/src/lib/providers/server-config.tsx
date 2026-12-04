@@ -238,6 +238,7 @@ export const getServerConfigDocument = graphql(
                         name
                         description
                         assignable
+                        scopes
                     }
                     entityCustomFields {
                         entityName

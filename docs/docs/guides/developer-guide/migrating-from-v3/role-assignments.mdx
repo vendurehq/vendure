@@ -86,7 +86,7 @@ Seller channels are migrated like any other Channel for now: their grants become
 In v3 the default Channel saw the data of every Channel, so an Administrator with a Role on it could work across the whole installation. The option `defaultChannelAssignments` of `migrateRoleAssignmentData` decides where those grants go:
 
 - `'global'` (the default): global assignments. These Administrators hold their Roles in every Store, including Stores created later, and for the operations that apply only globally, such as editing global Products and Facets, the global settings, Channels and global Roles. This is the closest match to what the default Channel allowed in v3. It widens them to the Stores their Roles were not granted in.
-- `'store'`: assignments in the default Channel's Store. Each Administrator keeps exactly the Stores they had, but loses the operations that apply only globally, as an Administrator of any other Store would.
+- `'store'`: assignments in the default Channel's Store. Each Administrator keeps exactly the Stores they had, but loses the operations that apply only globally, and creating or editing global entities such as the Products and Facets of the default Channel, as an Administrator of any other Store would. See [Sessions and permission checks](#sessions-and-permission-checks).
 
 ```ts
 await migrateRoleAssignmentData(queryRunner, { defaultChannelAssignments: 'store' });
@@ -251,7 +251,7 @@ To grant or revoke a Role, use [`RoleAssignmentService.assign()`](/reference/typ
 | `RoleService.getCustomerRole()` | Removed. There is no Customer role. |
 | `RoleService.assertActiveUserCanGrantRoles(ctx, roleIds)` | Takes `{ roleId, scope }` pairs. |
 | `UserService.createApiKeyUser(ctx, identifier, roles)` | `createApiKeyUser(ctx, identifier)`, then `RoleAssignmentService.assign()`. |
-| `ExternalAuthenticationService.createAdministratorAndUser()` | Pass `roleAssignments: [{ role, channelId }]` to name the Channel of each grant. The deprecated `roles` grants a Role owned by a Store in that Store, the SuperAdmin Role globally, and any other global Role in the Store of the active Channel, which the client chooses with the `vendure-token` header, as `roleIds` does. A Role is never granted at a scope where it may not be assigned. In v3 the Roles applied on their own Channels. |
+| `ExternalAuthenticationService.createAdministratorAndUser()` | Pass `roleAssignments: [{ role, channelId }]` to name the Channel of each grant. The deprecated `roles` grants a Role owned by a Store in that Store, the SuperAdmin Role globally, and any other global Role at the scope of the active Channel, which the client chooses with the `vendure-token` header, as `roleIds` does: globally in a request to the default Channel, and in the Channel's Store otherwise. A Role is never granted at a scope where it may not be assigned. In v3 the Roles applied on their own Channels. |
 
 ### Events
 
@@ -291,8 +291,9 @@ Permissions are resolved per scope. A global assignment grants every permission 
 - `RequestContext.userHasPermissions(permissions, target?)` and `userHasAllPermissions()` take a `PermissionTarget`: `'global'`, `{ storeId }` or `{ sellerId }`. The `'global'` target is covered by global assignments only; a Store or Seller by global assignments and by those at that scope. The default is the context's `permissionTarget`: its Store, or `'global'` for a global context without a Store. A plain id is still accepted, and is taken as a Store id, which is the id of the Channel the Store mirrors.
 - An `@Allow()` list is checked the same way. A Store or Seller assignment counts only with the permissions of the list which apply at its scope, and an aggregate permission such as `UpdateSettings` listed together with specific permissions counts only where all of them apply. So `@Allow(Permission.UpdateSettings, Permission.UpdateGlobalSettings)` on `updateGlobalSettings` needs a global assignment, and the job queue queries, gated by `ReadSettings` together with the global-only `ReadSystem`, need `ReadSettings` held globally.
 - `RoleService.userHasPermissionOn()`, `userHasAnyPermissionsOn()` and `userHasAllPermissionsOn()` check a target the same way, from the role assignments rather than the cached session. `userHasPermissionOnChannel()`, `userHasAnyPermissionsOnChannel()` and `userHasAllPermissionsOnChannel()` are deprecated: they take a Store id, the id of the Channel the Store mirrors.
-- Editing the base data of a global entity from a Store context needs the permission through a global assignment. An assignment in the default Channel's Store does not count.
-- A job queued before the upgrade keeps the per-Channel permissions in its serialized `RequestContext`. `RequestContext.deserialize()` reads them as the permissions of the Stores which mirror those Channels, so the job runs with the permissions it was queued with.
+- Creating or editing the base data of a global entity, or of an entity owned by another Store, needs the permission through a global assignment, in any context. A Store assignment covers only what its Store owns.
+- A request to the default Channel is global, and checks its permissions in the default Channel's Store, so an assignment in that Store works there. It grants the permissions which apply in a Store, but not the operations that apply only globally, and not creating or editing global entities: in a request to the default Channel a new Product, Facet or Collection is global, so creating one needs a global assignment too. On a single-channel shop every catalog entity is global, so its catalog Administrators need global assignments, which the migration and `roleIds` in the default Channel give them by default.
+- A job queued before the upgrade keeps the per-Channel permissions in its serialized `RequestContext`. `RequestContext.deserialize()` reads those of the default Channel as global permissions, as `migrateRoleAssignmentData` migrates them by default, and those of any other Channel as the permissions of the Store which mirrors it. So such a job runs with the permissions its creator held on the default Channel in v3 as global permissions, also if you migrate with `defaultChannelAssignments: 'store'`. To avoid that, let the job queue run empty before the upgrade.
 - Vendure no longer re-syncs the SuperAdmin Role's stored permissions on startup. Check for `Permission.SuperAdmin` instead of reading the Role's permission list.
 - Role assignment changes evict the affected User's cached sessions, so they take effect on the User's next request.
 
@@ -331,11 +332,20 @@ enum OwnerKind { GLOBAL STORE SELLER }
 - An Administrator who holds no role assignments, for example one suspended by removing all their Roles, belongs to no Channel. Only an actor holding `ReadAdministrator` on every Channel can see them, and `UpdateAdministrator` (or `DeleteAdministrator`) on every Channel to change them, assign them Roles or delete them. Otherwise an Administrator of one Channel could take over a suspended Administrator of another.
 - `createRole` and `updateRole` refuse the codes of the system Roles (`__super_admin_role__`, `__role_editor_role__`) and of the v3 Customer role.
 
-#### `roleIds` now applies to the active Store only
+#### `roleIds` now applies to the active Channel's scope only
 
 The `roleIds` input on `createAdministrator`, `updateAdministrator`, `createApiKey` and `updateApiKey`, and the `assignRoleToAdministrator` mutation, still work but are deprecated.
 
-**They now apply to the active Store only**: the Store of the active Channel, the one in the `vendure-token` header. This holds in a request to the default Channel too. The one exception is the SuperAdmin Role, which can only be assigned globally and so is assigned globally, as it applied everywhere in v3. An update replaces the global SuperAdmin assignment only in a request to the default Channel, where the v3 SuperAdmin Role was: elsewhere `roleIds` can add it but not remove it. To grant any other Role globally, use `roleAssignments` or `assignRolesToUser` with `scope: { kind: GLOBAL }`. In v3 `roleIds` replaced an Administrator's Roles everywhere, and the Channels came from each Role. Single-channel stores see no difference. Multi-channel clients should move to `assignRolesToUser` and `removeRolesFromUser`, which take the id of the Administrator's User (`administrator.user.id`):
+**They now apply to the scope of the active Channel only**, the one in the `vendure-token` header:
+
+- In a request to the default Channel they assign the Roles globally, and an update replaces the User's global assignments. This matches `migrateRoleAssignmentData`, which by default turns the grants on the default Channel into global assignments, because in v3 the default Channel saw the data of every Channel. A single-channel shop keeps working as before.
+- In a request to any other Channel they assign the Roles in that Channel's Store, and an update replaces the User's assignments in that Store.
+- The SuperAdmin Role can only be assigned globally, so it is always assigned globally, as it applied everywhere in v3. Outside the default Channel, `roleIds` can add it but not remove it.
+- A Role owned by a Store can only be assigned in that Store, so in a request to the default Channel `roleIds` can't assign a Role owned by the default Channel's Store. Use `roleAssignments` or `assignRolesToUser` with `scope: { kind: STORE, storeId }` for it.
+
+In v3 `roleIds` replaced an Administrator's Roles everywhere, and the Channels came from each Role. If you migrated with `defaultChannelAssignments: 'store'`, set the Roles of the default Channel's Store with an explicit `scope`: `roleIds` in the default Channel assigns globally whichever option the migration ran with.
+
+Clients should move to `assignRolesToUser` and `removeRolesFromUser`, which take the id of the Administrator's User (`administrator.user.id`):
 
 ```diff
 - updateAdministrator(input: { id: "1", roleIds: ["2", "3"] }) { id }
