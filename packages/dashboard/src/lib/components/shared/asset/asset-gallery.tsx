@@ -968,9 +968,9 @@ const AssetCard = memo(function AssetCard({
                     {asset.name}
                 </p>
                 <div className="flex items-center justify-between mt-0.5">
-                    <span className="text-xs text-muted-foreground">
+                    <bdi dir="ltr" className="text-xs text-muted-foreground">
                         {asset.fileSize ? formatFileSize(asset.fileSize) : ''}
-                    </span>
+                    </bdi>
                     <Link
                         to={`/assets/${asset.id}`}
                         onClick={(e: React.MouseEvent) => e.stopPropagation()}
@@ -1074,7 +1074,7 @@ function AssetListDataTable({
                         header: t`Size`,
                         cell: ({ row }) => (
                             <span className="text-muted-foreground">
-                                {row.original.fileSize ? formatFileSize(row.original.fileSize) : '-'}
+                                <bdi dir="ltr">{row.original.fileSize ? formatFileSize(row.original.fileSize) : '-'}</bdi>
                             </span>
                         ),
                     },
@@ -1099,9 +1099,9 @@ function AssetListDataTable({
                         meta: { dependencies: ['width', 'height'] },
                         cell: ({ row }) => (
                             <span className="text-muted-foreground">
-                                {row.original.width && row.original.height
+                                <bdi dir="ltr">{row.original.width && row.original.height
                                     ? `${row.original.width} \u00d7 ${row.original.height}`
-                                    : '-'}
+                                    : '-'}</bdi>
                             </span>
                         ),
                     },
