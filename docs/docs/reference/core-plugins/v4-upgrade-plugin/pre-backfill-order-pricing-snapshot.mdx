@@ -4,7 +4,7 @@ generated: true
 ---
 ## preBackfillOrderPricingSnapshot
 
-<GenerationInfo sourceFile="packages/v4-upgrade-plugin/src/backfill/v4_0_order_pricing_backfill.ts" sourceLine="1538" packageName="@vendure/v4-upgrade-plugin" since="3.9.0" />
+<GenerationInfo sourceFile="packages/v4-upgrade-plugin/src/backfill/v4_0_order_pricing_backfill.ts" sourceLine="1568" packageName="@vendure/v4-upgrade-plugin" since="3.9.0" />
 
 Fills the v4 order pricing snapshot on a running Vendure 3.9 database, so that the v4 migration
 only has to fill the orders that changed since. It writes the staging columns and the
@@ -19,7 +19,8 @@ fills the orders that this function didn't:
 - the orders that changed at or after the high-water mark of the last run;
 - the orders that need a row that 3.x would read: an imported order (see `isImportedOrder`)
   without a shipping line, units cancelled before v3.9, which need a new `CancellationLine`
-  row, or a `CancellationLine` without a price. They are counted in `ordersLeftForV4`.
+  row, or a `CancellationLine` whose stored price would change. They are counted in
+  `ordersLeftForV4`.
 
 Each run first fills again the orders that changed since the previous run, then the orders not
 filled yet, and records a new high-water mark in `v4_upgrade_state`. The mark is the time the run
@@ -65,7 +66,7 @@ Parameters
 
 ## OrderPricingPreBackfillOptions
 
-<GenerationInfo sourceFile="packages/v4-upgrade-plugin/src/backfill/v4_0_order_pricing_backfill.ts" sourceLine="48" packageName="@vendure/v4-upgrade-plugin" since="3.9.0" />
+<GenerationInfo sourceFile="packages/v4-upgrade-plugin/src/backfill/v4_0_order_pricing_backfill.ts" sourceLine="49" packageName="@vendure/v4-upgrade-plugin" since="3.9.0" />
 
 The options of [preBackfillOrderPricingSnapshot](/reference/core-plugins/v4-upgrade-plugin/pre-backfill-order-pricing-snapshot#prebackfillorderpricingsnapshot).
 
@@ -150,7 +151,7 @@ Called with a progress message after each chunk.
 </div>
 ## OrderPricingBackfillResult
 
-<GenerationInfo sourceFile="packages/v4-upgrade-plugin/src/backfill/v4_0_order_pricing_backfill.ts" sourceLine="127" packageName="@vendure/v4-upgrade-plugin" since="3.9.0" />
+<GenerationInfo sourceFile="packages/v4-upgrade-plugin/src/backfill/v4_0_order_pricing_backfill.ts" sourceLine="128" packageName="@vendure/v4-upgrade-plugin" since="3.9.0" />
 
 What [preBackfillOrderPricingSnapshot](/reference/core-plugins/v4-upgrade-plugin/pre-backfill-order-pricing-snapshot#prebackfillorderpricingsnapshot) did.
 
