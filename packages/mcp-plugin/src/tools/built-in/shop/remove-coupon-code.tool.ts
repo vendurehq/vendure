@@ -42,8 +42,8 @@ export class RemoveCouponCodeTool implements McpToolHandler<RemoveCouponCodeInpu
         if (isGraphQlErrorResult(order)) {
             return this.serializer.orderOrError(order);
         }
-        return {
-            order: this.serializer.order(await this.orderService.removeCouponCode(ctx, order.id, input.code)),
-        };
+        return this.serializer.orderOrError(
+            await this.orderService.removeCouponCode(ctx, order.id, input.code),
+        );
     }
 }

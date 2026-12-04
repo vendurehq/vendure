@@ -15,9 +15,10 @@ generated: true
   typeLinks={{
     Order: '/reference/graphql-api/shop/object-types#order',
     NoActiveOrderError: '/reference/graphql-api/shop/object-types#noactiveordererror',
+    OrderModificationError: '/reference/graphql-api/shop/object-types#ordermodificationerror',
   }}
 >
-{`union ActiveOrderResult = Order | NoActiveOrderError`}
+{`union ActiveOrderResult = Order | NoActiveOrderError | OrderModificationError`}
 </GraphQLDoc>
 
 <a name="addpaymenttoorderresult"></a>
@@ -35,10 +36,9 @@ generated: true
     PaymentDeclinedError: '/reference/graphql-api/shop/object-types#paymentdeclinederror',
     OrderStateTransitionError: '/reference/graphql-api/shop/object-types#orderstatetransitionerror',
     NoActiveOrderError: '/reference/graphql-api/shop/object-types#noactiveordererror',
-    CouponRemovedDuringCheckoutError: '/reference/graphql-api/shop/object-types#couponremovedduringcheckouterror',
   }}
 >
-{`union AddPaymentToOrderResult = Order | OrderPaymentStateError | IneligiblePaymentMethodError | PaymentFailedError | PaymentDeclinedError | OrderStateTransitionError | NoActiveOrderError | CouponRemovedDuringCheckoutError`}
+{`union AddPaymentToOrderResult = Order | OrderPaymentStateError | IneligiblePaymentMethodError | PaymentFailedError | PaymentDeclinedError | OrderStateTransitionError | NoActiveOrderError`}
 </GraphQLDoc>
 
 <a name="address"></a>
@@ -130,9 +130,10 @@ type AlreadyLoggedInError {
     CouponCodeExpiredError: '/reference/graphql-api/shop/object-types#couponcodeexpirederror',
     CouponCodeInvalidError: '/reference/graphql-api/shop/object-types#couponcodeinvaliderror',
     CouponCodeLimitError: '/reference/graphql-api/shop/object-types#couponcodelimiterror',
+    OrderModificationError: '/reference/graphql-api/shop/object-types#ordermodificationerror',
   }}
 >
-{`union ApplyCouponCodeResult = Order | CouponCodeExpiredError | CouponCodeInvalidError | CouponCodeLimitError`}
+{`union ApplyCouponCodeResult = Order | CouponCodeExpiredError | CouponCodeInvalidError | CouponCodeLimitError | OrderModificationError`}
 </GraphQLDoc>
 
 <a name="asset"></a>
@@ -762,40 +763,6 @@ type CouponCodeLimitError {
   message: String!
   couponCode: String!
   limit: Int!
-}`}
-</GraphQLDoc>
-
-<a name="couponremovedduringcheckouterror"></a>
-
-## CouponRemovedDuringCheckoutError
-
-<GraphQLDoc
-  type="type"
-  typeName="CouponRemovedDuringCheckoutError"
-  typeLinks={{
-    ErrorCode: '/reference/graphql-api/shop/enums#errorcode',
-    String: '/reference/graphql-api/shop/object-types#string',
-    Money: '/reference/graphql-api/shop/object-types#money',
-    CurrencyCode: '/reference/graphql-api/shop/enums#currencycode',
-  }}
->
-{`"""
-Returned by \`addPaymentToOrder\` when one or more coupon codes were removed
-from the Order during payment-time revalidation and the removal would have
-increased the amount the customer is charged. Refusing the payment in this
-case prevents silently charging the customer more than they agreed to. The
-most common trigger is a usage-limited coupon's slot being claimed by a
-concurrent checkout, but the same protection applies when a coupon is
-stripped because the order no longer meets the promotion's eligibility
-conditions or because the promotion was disabled mid-checkout.
-"""
-type CouponRemovedDuringCheckoutError {
-  errorCode: ErrorCode!
-  message: String!
-  removedCouponCodes: [String!]!
-  previousTotalWithTax: Money!
-  newTotalWithTax: Money!
-  currencyCode: CurrencyCode!
 }`}
 </GraphQLDoc>
 
@@ -3338,6 +3305,21 @@ type PurchasableStatus {
 }`}
 </GraphQLDoc>
 
+<a name="removecouponcoderesult"></a>
+
+## RemoveCouponCodeResult
+
+<GraphQLDoc
+  type="union"
+  typeName="RemoveCouponCodeResult"
+  typeLinks={{
+    Order: '/reference/graphql-api/shop/object-types#order',
+    OrderModificationError: '/reference/graphql-api/shop/object-types#ordermodificationerror',
+  }}
+>
+{`union RemoveCouponCodeResult = Order | OrderModificationError`}
+</GraphQLDoc>
+
 <a name="removeorderitemsresult"></a>
 
 ## RemoveOrderItemsResult
@@ -3625,9 +3607,10 @@ type SellerTranslation {
     EmailAddressConflictError: '/reference/graphql-api/shop/object-types#emailaddressconflicterror',
     NoActiveOrderError: '/reference/graphql-api/shop/object-types#noactiveordererror',
     GuestCheckoutError: '/reference/graphql-api/shop/object-types#guestcheckouterror',
+    OrderModificationError: '/reference/graphql-api/shop/object-types#ordermodificationerror',
   }}
 >
-{`union SetCustomerForOrderResult = Order | AlreadyLoggedInError | EmailAddressConflictError | NoActiveOrderError | GuestCheckoutError`}
+{`union SetCustomerForOrderResult = Order | AlreadyLoggedInError | EmailAddressConflictError | NoActiveOrderError | GuestCheckoutError | OrderModificationError`}
 </GraphQLDoc>
 
 <a name="setordermarketresult"></a>

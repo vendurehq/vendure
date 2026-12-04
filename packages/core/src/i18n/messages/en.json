@@ -78,6 +78,7 @@
     "owner-input-seller-not-supported": "An entity cannot be created with a Seller owner",
     "owner-input-store-id-not-allowed": "A storeId cannot be given for a global owner",
     "owner-input-store-id-required": "A storeId is required for a Store owner",
+    "order-price-is-frozen": "The Order cannot be changed in the \"ArrangingPayment\" state. Transition it back to \"AddingItems\" first",
     "order-could-not-be-determined-or-created": "No active Order could be determined nor created",
     "order-does-not-contain-line-with-id": "This order does not contain an OrderLine with the id { id }",
     "order-modification-cannot-add-to-and-adjust-line": "An Order modification cannot both add units to the OrderLine with the id { id } and adjust its quantity",

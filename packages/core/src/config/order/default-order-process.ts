@@ -23,6 +23,7 @@ import {
     totalCoveredByPayments,
 } from '../../service/helpers/utils/order-utils';
 
+import { DefaultOrderPricingStrategy } from './default-order-pricing-strategy';
 import { OrderProcess } from './order-process';
 
 declare module '../../service/helpers/order-state-machine/order-state' {
@@ -93,7 +94,10 @@ export interface DefaultOrderProcessOptions {
     /**
      * @description
      * Prevents transition to the `ArrangingPayment` state if the active Order has no shipping
-     * method set.
+     * method set, or if the `checkout` pricing run reports a problem for one of its ShippingLines,
+     * such as a ShippingMethod that is no longer eligible: see {@link OrderPricingReason}. With an
+     * {@link OrderPricingStrategy} other than the {@link DefaultOrderPricingStrategy}, the eligibility
+     * of the chosen ShippingMethods is also checked directly.
      *
      * @default true
      */
@@ -197,6 +201,31 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
     let historyService: import('../../service/index').HistoryService;
     let orderSplitter: import('../../service/index').OrderSplitter;
     let orderService: import('../../service/index').OrderService;
+
+    /**
+     * DefaultOrderPricingStrategy reports an ineligible method or a withdrawn option as a pricing
+     * problem of the `checkout` run. Another strategy may not, so for one the eligibility is
+     * checked here: a chosen method that is no longer eligible, or a chosen option that is no
+     * longer offered. A class that extends DefaultOrderPricingStrategy is trusted to report them
+     * as the default does. When this check and the strategy disagree, the check wins: the move is
+     * refused even if the strategy reported no problem.
+     */
+    async function hasIneligibleShippingLine(ctx: RequestContext, order: Order): Promise<boolean> {
+        const { orderPricingStrategy } = configService.orderOptions;
+        const lines = (order.shippingLines ?? []).filter(line => line.shippingMethodId != null);
+        if (orderPricingStrategy instanceof DefaultOrderPricingStrategy || !lines.length) {
+            return false;
+        }
+        const eligibleMethods = await orderService.getEligibleShippingMethods(ctx, order.id);
+        return lines.some(line => {
+            const method = eligibleMethods.find(m => idsAreEqual(m.id, line.shippingMethodId));
+            return (
+                !method ||
+                (line.shippingOptionCode != null &&
+                    !method.options.some(option => option.code === line.shippingOptionCode))
+            );
+        });
+    }
 
     const orderProcess: OrderProcess<OrderState> = {
         transitions: {
@@ -376,37 +405,24 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                         throw new UnpurchasableOrderLinesError(blockingLines);
                     }
                 }
-                // Recalculate prices, promotions and shipping promotions for every transition to
-                // ArrangingPayment — including shipping-less checkouts — so payment always runs
-                // against fresh totals. This is done WITHOUT re-selecting the shipping method, so
-                // eligibility is judged (below) on current prices and the customer's chosen method
-                // is never swapped silently. Doing it before the eligibility check is essential:
-                // otherwise a recalculation that makes the chosen method ineligible slips past the
-                // guard and applyShipping would silently swap it to another method.
-                // TODO: one `checkout` run should replace this run and the one below.
-                await orderService.repriceOrder(ctx, order, {
-                    reason: 'cart',
+                // The move to ArrangingPayment is priced once, with the `checkout` reason: the
+                // chosen shipping options are priced again without switching methods, and the
+                // customer then pays exactly this snapshot. A chosen method or option which is no
+                // longer offered is stored as a pricing problem, and refuses the move.
+                // The coupons are checked first, under a lock, so a usage-limited coupon is
+                // claimed by one Order only. A coupon removed here is gone from the price the
+                // customer sees before paying.
+                await orderService.revalidateCouponCodes(ctx, order);
+                const checkedOut = await orderService.repriceOrder(ctx, order, {
+                    reason: 'checkout',
                     changedLines: order.lines,
-                    options: { recalculateShipping: false, recalculateShippingPromotions: true },
                 });
-                if (options.arrangingPaymentRequiresShipping !== false && order.shippingLines?.length) {
-                    const eligibleMethods = await orderService.getEligibleShippingMethods(ctx, order.id);
-                    // A line is ineligible if its ShippingMethod is, or if the chosen
-                    // ShippingOption is no longer offered
-                    const hasIneligible = order.shippingLines.some(line => {
-                        if (line.shippingMethodId == null) {
-                            return false;
-                        }
-                        const method = eligibleMethods.find(m => idsAreEqual(m.id, line.shippingMethodId));
-                        return (
-                            !method ||
-                            (line.shippingOptionCode != null &&
-                                !method.options.some(option => option.code === line.shippingOptionCode))
-                        );
-                    });
-                    if (hasIneligible) {
-                        return 'message.cannot-transition-to-payment-with-ineligible-shipping-method';
-                    }
+                if (
+                    options.arrangingPaymentRequiresShipping !== false &&
+                    (checkedOut.pricingProblems?.some(problem => problem.shippingLineId != null) ||
+                        (await hasIneligibleShippingLine(ctx, checkedOut)))
+                ) {
+                    return 'message.cannot-transition-to-payment-with-ineligible-shipping-method';
                 }
                 if (options.arrangingPaymentRequiresStock !== false) {
                     // A write lock on the StockLevel rows only closes the gap between this check
@@ -468,15 +484,6 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                             },
                         );
                     }
-                }
-                // All refusal guards passed — do a full recalculation (prices, promotions, taxes
-                // and shipping rate) before payment. The chosen method was verified eligible
-                // above, so applyShipping refreshes its rate without swapping the method.
-                if (options.arrangingPaymentRequiresShipping !== false && order.shippingLines?.length) {
-                    await orderService.repriceOrder(ctx, order, {
-                        reason: 'cart',
-                        changedLines: order.lines,
-                    });
                 }
                 if (
                     options.arrangingPaymentRequiresFinalPrices !== false &&
@@ -570,6 +577,10 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
             }
             if (toState === 'Cancelled') {
                 order.active = false;
+            }
+            if (fromState === 'ArrangingPayment' && toState === 'AddingItems') {
+                // The price was frozen in ArrangingPayment. Back in the cart, it is priced again.
+                await orderService.repriceOrder(ctx, order, { reason: 'cart', changedLines: order.lines });
             }
             if (fromState === 'Draft' && toState === 'ArrangingPayment') {
                 // Once we exit the Draft state, we can consider the order active,

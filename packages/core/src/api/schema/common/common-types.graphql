@@ -327,4 +327,9 @@ union SetOrderShippingMethodResult =
     | OrderModificationError
     | IneligibleShippingMethodError
     | NoActiveOrderError
-union ApplyCouponCodeResult = Order | CouponCodeExpiredError | CouponCodeInvalidError | CouponCodeLimitError
+union ApplyCouponCodeResult =
+    | Order
+    | CouponCodeExpiredError
+    | CouponCodeInvalidError
+    | CouponCodeLimitError
+    | OrderModificationError

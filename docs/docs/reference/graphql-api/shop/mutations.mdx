@@ -285,13 +285,13 @@ type Mutation {
   type="mutation"
   typeName="removeCouponCode"
   typeLinks={{
-    Order: '/reference/graphql-api/shop/object-types#order',
+    RemoveCouponCodeResult: '/reference/graphql-api/shop/object-types#removecouponcoderesult',
     String: '/reference/graphql-api/shop/object-types#string',
   }}
 >
 {`"""Removes the given coupon code from the active Order"""
 type Mutation {
-  removeCouponCode(couponCode: String!): Order
+  removeCouponCode(couponCode: String!): RemoveCouponCodeResult!
 }`}
 </GraphQLDoc>
 
