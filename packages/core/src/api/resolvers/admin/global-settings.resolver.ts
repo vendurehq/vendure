@@ -25,7 +25,6 @@ import {
 import { getAllPermissionsMetadata } from '../../../common/constants';
 import { ErrorResultUnion } from '../../../common/error/error-result';
 import { ChannelDefaultLanguageError } from '../../../common/error/generated-graphql-admin-errors';
-import { GlobalIdentityScopeStrategy } from '../../../config/auth/identity-scope-strategy';
 import { ConfigService } from '../../../config/config.service';
 import {
     CustomFieldConfig,
@@ -36,6 +35,7 @@ import {
 import { getMoneyPrecision } from '../../../config/entity/money-strategy';
 import { GlobalSettings } from '../../../entity/global-settings/global-settings.entity';
 import { ChannelService } from '../../../service/services/channel.service';
+import { CustomerPoolService } from '../../../service/services/customer-pool.service';
 import { GlobalSettingsService } from '../../../service/services/global-settings.service';
 import { OrderService } from '../../../service/services/order.service';
 import { RequestContext } from '../../common/request-context';
@@ -50,6 +50,7 @@ export class GlobalSettingsResolver {
         private globalSettingsService: GlobalSettingsService,
         private channelService: ChannelService,
         private orderService: OrderService,
+        private customerPoolService: CustomerPoolService,
     ) {}
 
     @Query()
@@ -62,7 +63,7 @@ export class GlobalSettingsResolver {
      * Exposes a subset of the VendureConfig which may be of use to clients.
      */
     @ResolveField()
-    serverConfig(@Info() info: GraphQLResolveInfo): ServerConfig {
+    async serverConfig(@Ctx() ctx: RequestContext, @Info() info: GraphQLResolveInfo): Promise<ServerConfig> {
         const permissions = getAllPermissionsMetadata(
             this.configService.authOptions.customPermissions,
         ).filter(p => !p.internal);
@@ -73,8 +74,7 @@ export class GlobalSettingsResolver {
             permittedAssetTypes: this.configService.assetOptions.permittedFileTypes,
             permissions,
             moneyStrategyPrecision: getMoneyPrecision(this.configService.entityOptions.moneyStrategy),
-            customerIdentityIsGlobal:
-                this.configService.authOptions.identityScopeStrategy instanceof GlobalIdentityScopeStrategy,
+            customerPoolCount: await this.customerPoolService.count(ctx),
         };
     }
 

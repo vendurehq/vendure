@@ -20,7 +20,6 @@ import { EntitySlugService } from './helpers/entity-slug.service';
 import { ExternalAuthenticationService } from './helpers/external-authentication/external-authentication.service';
 import { FacetValueChecker } from './helpers/facet-value-checker/facet-value-checker';
 import { FulfillmentStateMachine } from './helpers/fulfillment-state-machine/fulfillment-state-machine';
-import { IdentityScopeService } from './helpers/identity-scope/identity-scope.service';
 import { ListQueryBuilder } from './helpers/list-query-builder/list-query-builder';
 import { LocaleStringHydrator } from './helpers/locale-string-hydrator/locale-string-hydrator';
 import { OrderCalculator } from './helpers/order-calculator/order-calculator';
@@ -162,7 +161,6 @@ const helpers = [
     RolePermissionResolver,
     CustomerChannelAssignmentService,
     ChannelAssignmentService,
-    IdentityScopeService,
     ChannelEnabledChecker,
     OwnerAccessChecker,
     StoreAssignmentService,

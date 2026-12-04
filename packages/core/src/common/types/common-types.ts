@@ -3,6 +3,7 @@ import { ID, Type } from '@vendure/common/lib/shared-types';
 
 import { VendureEntity } from '../../entity/base/base.entity';
 import { Channel } from '../../entity/channel/channel.entity';
+import type { CustomerPool } from '../../entity/customer-pool/customer-pool.entity';
 import type { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { Seller } from '../../entity/seller/seller.entity';
 import { Store } from '../../entity/store/store.entity';
@@ -87,6 +88,29 @@ export interface StoreAware {
 export interface StoreRecord {
     storeId: ID;
     store?: Store;
+}
+
+/**
+ * @description
+ * A buyer-side root which belongs to exactly one {@link CustomerPool}, such as a Customer or a
+ * CustomerGroup, implements this interface. Its columns are declared with the
+ * {@link PoolScopedColumn} decorator: a non-null `poolId` and the `pool` relation.
+ *
+ * {@link TransactionalConnection}`.findOneInPool()` and `findInPool()`, and the
+ * {@link ListQueryBuilder}, limit pool-scoped entities to the pool of the context's Store, or to
+ * every pool in a global context. The ListQueryBuilder does so by default, and its `poolId` option
+ * names another pool.
+ *
+ * A record which hangs off a pool-scoped root, such as a Customer's addresses, needs no scope of
+ * its own: it is visible wherever its root is.
+ *
+ * @docsCategory entities
+ * @docsPage interfaces
+ * @since 4.0.0
+ */
+export interface PoolScoped {
+    poolId: ID;
+    pool?: CustomerPool;
 }
 
 /**

@@ -1,5 +1,4 @@
 import { CurrencyCode } from '@vendure/common/lib/generated-types';
-import { ChannelIdentityScopeStrategy } from '@vendure/core';
 
 import { catalogAdmin, orderAdmin } from './permissions';
 import { DEFAULT, FixtureDefinition } from './types';
@@ -94,11 +93,10 @@ export const touchpoints: FixtureDefinition = {
 
 export const tenants: FixtureDefinition = {
     name: 'tenants',
-    description: 'A Channel per tenant, each with its own customers (ChannelIdentityScopeStrategy)',
-    config: { authOptions: { identityScopeStrategy: new ChannelIdentityScopeStrategy() } },
+    description: 'A Channel per tenant, each with its own customers (a CustomerPool per tenant)',
     channels: [
-        { code: 'acme', products: ['mug', 'tshirt'] },
-        { code: 'globex', products: ['poster', 'lamp'], priceFactor: 1.5 },
+        { code: 'acme', products: ['mug', 'tshirt'], customerPool: 'acme' },
+        { code: 'globex', products: ['poster', 'lamp'], priceFactor: 1.5, customerPool: 'globex' },
     ],
     stockLocations: [
         { name: 'Acme Warehouse', channels: ['acme'] },

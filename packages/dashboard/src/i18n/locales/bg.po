@@ -258,8 +258,8 @@ msgstr "Когато това е разрешено, цените, въведе�
 
 #: src/app/routes/_authenticated/_customers/components/customer-storefronts.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-msgid "Storefronts"
-msgstr "Онлайн магазини"
+#~ msgid "Storefronts"
+#~ msgstr "Онлайн магазини"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Draft order completed"
@@ -7387,6 +7387,11 @@ msgstr "Персонализираните полета на поръчката 
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Role assigned"
+msgstr ""
+
+#: src/app/routes/_authenticated/_customers/components/customer-pool-badge.tsx
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Customer pool"
 msgstr ""
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx

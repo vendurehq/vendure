@@ -24,6 +24,11 @@ export interface FixtureChannel {
      * price in the default Channel, if the Channel has `pricesIncludeTax: true`.
      */
     priceFactor?: number;
+    /**
+     * The code of a CustomerPool for the Channel's Store, created if it does not exist. Defaults
+     * to the default pool. Stands for a v3 install whose Channels had separate customers.
+     */
+    customerPool?: string;
 }
 
 export interface FixtureDefinition {

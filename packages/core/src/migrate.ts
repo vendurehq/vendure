@@ -21,6 +21,7 @@ import {
     TranslationTableToDeduplicate,
 } from './migration-utils/translation-deduplication';
 import { findV38RescaledLines } from './migration-utils/v4_0_order_pricing_backfill';
+import { withMissingPoolColumnsNullable } from './migration-utils/v4_0_customer_pools';
 import { hasV3OrderTable, withSnapshotColumnsNullable } from './migration-utils/v4_0_order_pricing_upgrade';
 
 /**
@@ -344,9 +345,19 @@ export async function writeMigrationFiles(
     // orders it hasn't converted by `total IS NULL`, and the last migration sets the constraints.
     // TODO: This can hopefully be simplified if/when TypeORM exposes this CLI command directly.
     // See https://github.com/typeorm/typeorm/issues/4494
-    const sqlInMemory = pricingUpgrade
-        ? await withSnapshotColumnsNullable(connection, () => logSchemaChanges(connection))
-        : await logSchemaChanges(connection);
+    // Likewise the poolId columns of Customers and CustomerGroups which the database lacks:
+    // migrateCustomersToPools fills them and then sets NOT NULL.
+    const schemaChanges = () =>
+        pricingUpgrade
+            ? withSnapshotColumnsNullable(connection, () => logSchemaChanges(connection))
+            : logSchemaChanges(connection);
+    let poolUpgrade = false;
+    const sqlInMemory = options.fromEmpty
+        ? await schemaChanges()
+        : await withMissingPoolColumnsNullable(connection, columnsAdded => {
+              poolUpgrade = columnsAdded > 0;
+              return schemaChanges();
+          });
     // mysql escapes identifiers with backticks, so its migration query strings are wrapped in
     // double quotes; every other driver uses template-literal backticks.
     const isMysql = connection.driver instanceof MysqlDriver;
@@ -385,10 +396,14 @@ export async function writeMigrationFiles(
                 upSqls,
                 downSqls.reverse(),
                 translationTablesToDeduplicate,
-                files.length
+                (files.length
                     ? `// The order pricing columns are added nullable here. The migrations after this one fill\n` +
-                          `// them and then set their constraints: ${files.map(f => f.file).join(', ')}.\n`
-                    : '',
+                      `// them and then set their constraints: ${files.map(f => f.file).join(', ')}.\n`
+                    : '') +
+                    (poolUpgrade
+                        ? `// The poolId columns of the Customers and CustomerGroups are added nullable here. Call\n` +
+                          `// migrateCustomersToPools() after migrateChannelsToStores() to fill them and set NOT NULL.\n`
+                        : ''),
             );
             files.unshift({ file: filename, content: fileContent });
             for (const { file, content } of files) {
