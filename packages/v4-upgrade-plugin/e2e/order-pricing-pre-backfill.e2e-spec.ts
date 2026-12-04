@@ -365,6 +365,30 @@ describe('preBackfillOrderPricingSnapshot()', () => {
         expect((await dump()).staging).toEqual(single.staging);
     });
 
+    it('runs once at a time: of two runs started together, one fails at the start', async () => {
+        const single = await dump();
+        const results = await Promise.allSettled([preBackfill(), preBackfill()]);
+        const failed = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
+        expect(failed.length).toBe(1);
+        expect(String(failed[0].reason)).toContain('Another order pricing pre-backfill is running');
+        expect((await dump()).staging).toEqual(single.staging);
+        // The run that finished released its lease.
+        await expect(preBackfill()).resolves.toBeDefined();
+    });
+
+    it('takes over the lease of a run that stopped without releasing it', async () => {
+        const state = dataSource.getRepository(V4UpgradeState);
+        const lease = (renewedAt: Date) => ({
+            key: 'orderPricingPreBackfillRun',
+            value: { run: 'stopped', renewedAt: renewedAt.toISOString() },
+        });
+        await state.save(lease(new Date()));
+        await expect(preBackfill()).rejects.toThrow('Another order pricing pre-backfill is running');
+        await state.save(lease(new Date(Date.now() - 11 * 60 * 1000)));
+        await expect(preBackfill()).resolves.toBeDefined();
+        expect((await state.findOneByOrFail({ key: 'orderPricingPreBackfillRun' })).value).toBeNull();
+    });
+
     // The fixture for the v4 migration's test: a pre-backfilled 3.9 database with orders that
     // changed after the run. The v4 migration must give it the values of a full v4 backfill.
     // V4_PRE_BACKFILL_FIXTURE=/path/to/fixture.sqlite writes it (sqljs only), with a .json beside it.
