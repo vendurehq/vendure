@@ -13,6 +13,11 @@ import {
 } from '@vendure/common/lib/shared-constants';
 import { QueryRunner, Table } from 'typeorm';
 
+import { escTable, getExplicitIdClauses, qualifiedTableName } from './migration-sql';
+
+// Imported from here by other helpers
+export { escTable, qualifiedTableName };
+
 const MIGRATION_GUIDE_URL =
     'https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/role-assignments';
 
@@ -689,35 +694,6 @@ function getTableNames(queryRunner: QueryRunner): TableNames {
     };
 }
 
-/**
- * @description
- * The name of a table with the `entityPrefix` of the connection options applied, and on
- * Postgres the `schema` option, as `schema.table`. TypeORM's QueryRunner methods accept that
- * form; raw SQL must escape it with {@link escTable}.
- *
- * @internal
- */
-export function qualifiedTableName(queryRunner: QueryRunner, table: string): string {
-    const options = queryRunner.connection.options;
-    const prefixed = `${options.entityPrefix ?? ''}${table}`;
-    const schema =
-        (options.type === 'postgres' || options.type === 'cockroachdb') && options.schema
-            ? options.schema
-            : undefined;
-    return schema ? `${schema}.${prefixed}` : prefixed;
-}
-
-/**
- * Escapes a table name from {@link qualifiedTableName} for raw SQL, the schema and the table
- * separately.
- */
-export function escTable(queryRunner: QueryRunner, qualifiedName: string): string {
-    return qualifiedName
-        .split('.')
-        .map(part => queryRunner.connection.driver.escape(part))
-        .join('.');
-}
-
 interface SourceTables {
     userRoles: string;
     roleChannels: string;
@@ -952,57 +928,4 @@ function formatGrantsByUser(grants: DescribedGrant[]): string[] {
         lines.push(`  ... and more users, not shown`);
     }
     return lines;
-}
-
-/**
- * When the table's id column is neither auto-incremented nor covered by a database-side
- * default (the case for the uuid EntityIdStrategy on MySQL and SQLite, where TypeORM
- * generates uuids in the application layer), the INSERT ... SELECT must supply the id
- * itself.
- */
-async function getExplicitIdClauses(
-    queryRunner: QueryRunner,
-    tableName: string,
-): Promise<{ columns: string; select: string }> {
-    const esc = (name: string) => queryRunner.connection.driver.escape(name);
-    const table = await queryRunner.getTable(tableName);
-    const idColumn = table?.findColumnByName('id');
-    if (!idColumn) {
-        throw new Error(`Could not inspect the id column of the ${tableName} table.`);
-    }
-    const isAutoIncrement = idColumn.isGenerated && idColumn.generationStrategy === 'increment';
-    const hasDatabaseDefault = idColumn.default !== undefined && idColumn.default !== null;
-    if (isAutoIncrement || hasDatabaseDefault) {
-        return { columns: '', select: '' };
-    }
-    return { columns: `${esc('id')}, `, select: `${getUuidExpression(queryRunner)}, ` };
-}
-
-function getUuidExpression(queryRunner: QueryRunner): string {
-    // `sqlite` was removed from the driver type union in TypeORM v1, but 0.3 still reports it.
-    const type: string = queryRunner.connection.options.type;
-    switch (type) {
-        case 'mysql':
-        case 'mariadb':
-        case 'aurora-mysql':
-            return 'UUID()';
-        case 'postgres':
-        case 'aurora-postgres':
-        case 'cockroachdb':
-            return 'gen_random_uuid()';
-        case 'sqlite':
-        case 'better-sqlite3':
-        case 'sqljs':
-            // uuid v4 recipe: randomblob() is non-deterministic, so it is evaluated per row
-            return (
-                "lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || " +
-                "substr(hex(randomblob(2)), 2) || '-' || substr('89ab', abs(random()) % 4 + 1, 1) || " +
-                "substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))"
-            );
-        default:
-            throw new Error(
-                `migrateRoleAssignmentData() cannot generate uuid primary keys for the "${type}" driver. ` +
-                    'Populate the role_assignment table manually in your migration.',
-            );
-    }
 }

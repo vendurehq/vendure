@@ -146,6 +146,7 @@ export const defaultConfig: RuntimeVendureConfig = {
         }),
         productVariantBuyerPriceStrategy: new DefaultProductVariantBuyerPriceStrategy(),
         stockDisplayStrategy: new DefaultStockDisplayStrategy(),
+        storeCatalogMigration: { allStores: 'detect' },
         stockLocationStrategy: new MultiChannelStockLocationStrategy(),
     },
     assetOptions: {
