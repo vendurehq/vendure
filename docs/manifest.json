@@ -2420,13 +2420,13 @@
                   "title": "FastImporterService",
                   "slug": "fast-importer-service",
                   "file": "docs/reference/typescript-api/import-export/fast-importer-service.mdx",
-                  "lastModified": "2026-12-03T15:41:01Z"
+                  "lastModified": "2026-12-04T10:22:07Z"
                 },
                 {
                   "title": "Importer",
                   "slug": "importer",
                   "file": "docs/reference/typescript-api/import-export/importer.mdx",
-                  "lastModified": "2026-12-03T06:32:43Z"
+                  "lastModified": "2026-12-04T10:22:07Z"
                 },
                 {
                   "title": "ImportExportOptions",
@@ -2438,7 +2438,7 @@
                   "title": "ImportParser",
                   "slug": "import-parser",
                   "file": "docs/reference/typescript-api/import-export/import-parser.mdx",
-                  "lastModified": "2026-09-10T15:52:53Z"
+                  "lastModified": "2026-12-04T10:22:07Z"
                 },
                 {
                   "title": "InitialData",
@@ -2450,19 +2450,25 @@
                   "title": "Populate",
                   "slug": "populate",
                   "file": "docs/reference/typescript-api/import-export/populate.mdx",
-                  "lastModified": "2026-01-28T14:49:21+01:00"
+                  "lastModified": "2026-12-04T10:22:07Z"
                 },
                 {
                   "title": "Populator",
                   "slug": "populator",
                   "file": "docs/reference/typescript-api/import-export/populator.mdx",
-                  "lastModified": "2026-11-24T17:19:26Z"
+                  "lastModified": "2026-12-04T10:22:07Z"
                 },
                 {
                   "title": "Presets",
                   "slug": "presets",
                   "file": "docs/reference/typescript-api/import-export/presets.mdx",
                   "lastModified": "2026-11-25T06:31:49Z"
+                },
+                {
+                  "title": "ProductVariantSkuMatch",
+                  "slug": "product-variant-sku-match",
+                  "file": "docs/reference/typescript-api/import-export/product-variant-sku-match.mdx",
+                  "lastModified": "2026-12-04T10:22:07Z"
                 },
                 {
                   "title": "Scenarios",
@@ -3668,7 +3674,7 @@
                   "title": "ChannelEnabledChecker",
                   "slug": "channel-enabled-checker",
                   "file": "docs/reference/typescript-api/service-helpers/channel-enabled-checker.mdx",
-                  "lastModified": "2026-12-03T15:41:01Z"
+                  "lastModified": "2026-12-04T10:22:07Z"
                 },
                 {
                   "title": "EntityDuplicatorService",
