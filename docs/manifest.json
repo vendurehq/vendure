@@ -4423,6 +4423,12 @@
                   "lastModified": "2026-01-28T14:49:21+01:00"
                 },
                 {
+                  "title": "DatabaseNameOptions",
+                  "slug": "database-name-options",
+                  "file": "docs/reference/typescript-api/testing/database-name-options.mdx",
+                  "lastModified": "2026-12-04T19:06:36+01:00"
+                },
+                {
                   "title": "DriverOptions",
                   "slug": "driver-options",
                   "file": "docs/reference/typescript-api/testing/driver-options.mdx",
@@ -4439,6 +4445,12 @@
                   "slug": "get-superadmin-context",
                   "file": "docs/reference/typescript-api/testing/get-superadmin-context.mdx",
                   "lastModified": "2026-12-03T06:32:43Z"
+                },
+                {
+                  "title": "GetTestDatabaseName",
+                  "slug": "get-test-database-name",
+                  "file": "docs/reference/typescript-api/testing/get-test-database-name.mdx",
+                  "lastModified": "2026-12-04T19:06:36+01:00"
                 },
                 {
                   "title": "RegisterInitializer",
