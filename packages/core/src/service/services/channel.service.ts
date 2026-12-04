@@ -34,6 +34,7 @@ import { findTablesOwnedBy, findTablesWithStoreRecords } from '../../connection/
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { VendureEntity } from '../../entity/base/base.entity';
 import { Channel } from '../../entity/channel/channel.entity';
+import { CustomerPool } from '../../entity/customer-pool/customer-pool.entity';
 import { Customer } from '../../entity/customer/customer.entity';
 import { Market } from '../../entity/market/market.entity';
 import { Order } from '../../entity/order/order.entity';
@@ -47,6 +48,7 @@ import { Zone } from '../../entity/zone/zone.entity';
 import { EventBus } from '../../event-bus';
 import { ChangeChannelEvent } from '../../event-bus/events/change-channel-event';
 import { ChannelEvent } from '../../event-bus/events/channel-event';
+import { CustomerPoolEvent } from '../../event-bus/events/customer-pool-event';
 import { MarketEvent } from '../../event-bus/events/market-event';
 import { MarketTaxSettings, MarketTaxSettingsEvent } from '../../event-bus/events/market-tax-settings-event';
 import { OrderEvent } from '../../event-bus/events/order-event';
@@ -72,6 +74,7 @@ import {
     storeMirrorInputFields,
     writeStoreMirror,
 } from '../helpers/store-mirror/store-mirror';
+import { assertGlobalContext } from '../helpers/utils/assert-global-context';
 import { isChannelAwareMetadata } from '../helpers/utils/is-channel-aware-metadata';
 import { changedMarketTaxSettings, marketTaxSettingsOf } from '../helpers/utils/market-tax-settings';
 import { getStoreIdOfChannel, isVisibleInStore } from '../helpers/utils/owner-scope';
@@ -149,6 +152,8 @@ export class ChannelService {
         this.eventBus.ofType(ChannelEvent).subscribe(() => this.clearCache());
         this.eventBus.ofType(MarketEvent).subscribe(() => this.clearCache());
         this.eventBus.ofType(SalesChannelEvent).subscribe(() => this.clearCache());
+        // The cached Store mirrors include the Store's CustomerPool.
+        this.eventBus.ofType(CustomerPoolEvent).subscribe(() => this.clearCache());
     }
 
     /**
@@ -911,6 +916,7 @@ export class ChannelService {
         input: CreateChannelInput,
     ): Promise<ErrorResultUnion<CreateChannelResult, Channel>> {
         this.assertStockSettingsNotNull(input);
+        const customerPool = await this.getInputCustomerPool(ctx, input.customerPoolId);
         const taxCountryCode = await this.validTaxCountryCode(ctx, input.taxCountryCode);
         const { defaultCurrencyCode } = input;
         const channel = new Channel({
@@ -939,6 +945,9 @@ export class ChannelService {
         }
         await this.customFieldRelationService.updateRelations(ctx, Channel, input, newChannel);
         await writeStoreMirror(this.connection.getRepository(ctx, Channel).manager, [newChannel.id]);
+        if (customerPool) {
+            await this.setStorePool(ctx, newChannel.id, customerPool.id);
+        }
         // No SuperAdmin assignment rows are written for the new Channel: SuperAdmin access is
         // resolved at check time from the single default-channel row (see RoleAssignment).
         this.clearCache(ctx);
@@ -962,6 +971,10 @@ export class ChannelService {
         const channel = await this.findOne(ctx, input.id);
         if (!channel) {
             throw new EntityNotFoundError('Channel', input.id);
+        }
+        const customerPool = await this.getInputCustomerPool(ctx, input.customerPoolId);
+        if (customerPool) {
+            await this.assertCustomerPoolCanChange(ctx, channel.id, customerPool.id);
         }
         const originalDefaultCurrencyCode = channel.defaultCurrencyCode;
         const originalCurrencyCodes = [...(channel.availableCurrencyCodes ?? [])];
@@ -1049,8 +1062,10 @@ export class ChannelService {
         );
         await this.connection.getRepository(ctx, Channel).save(updatedChannel, { reload: false });
         await this.customFieldRelationService.updateRelations(ctx, Channel, input, updatedChannel);
-        // The Channel's currencies also decide its Store's base PriceLists.
+        // The Channel's currencies also decide its Store's base PriceLists. A pool change also
+        // writes the mirror, so that a missing Store row exists before it is set.
         if (
+            customerPool ||
             storeMirrorInputFields.some(field => input[field] !== undefined) ||
             input.availableCurrencyCodes !== undefined
         ) {
@@ -1058,6 +1073,9 @@ export class ChannelService {
         }
         if (defaultMarketWithOrders) {
             await this.moveOrdersToCurrencyMarket(ctx, defaultMarketWithOrders, originalDefaultCurrencyCode);
+        }
+        if (customerPool) {
+            await this.setStorePool(ctx, updatedChannel.id, customerPool.id);
         }
         if (input.globalCatalog) {
             // TODO(v4-channels P11-2): the Store has the Channel's id, and globalCatalog moves to the Store's own input.
@@ -1298,6 +1316,51 @@ export class ChannelService {
     public isChannelAware(entity: VendureEntity): entity is VendureEntity & ChannelAware {
         const entityType = Object.getPrototypeOf(entity).constructor;
         return isChannelAwareMetadata(this.connection.rawConnection.getMetadata(entityType));
+    }
+
+    /**
+     * The CustomerPool named by a Channel input, if any. A pool is shared by Stores, so only a
+     * global context may choose one.
+     */
+    private async getInputCustomerPool(
+        ctx: RequestContext,
+        customerPoolId: ID | null | undefined,
+    ): Promise<CustomerPool | undefined> {
+        if (customerPoolId == null) {
+            return;
+        }
+        assertGlobalContext(ctx);
+        return this.connection.getEntityOrThrow(ctx, CustomerPool, customerPoolId);
+    }
+
+    /** The Store has the Channel's id. Its mirror row must already exist. */
+    private async setStorePool(ctx: RequestContext, storeId: ID, poolId: ID) {
+        await this.connection.getRepository(ctx, Store).update(storeId, { poolId });
+    }
+
+    /**
+     * The Customers and Orders of a Store belong to the accounts of its CustomerPool, so a Store
+     * which has either, soft-deleted Customers included, cannot be moved to another pool.
+     */
+    private async assertCustomerPoolCanChange(ctx: RequestContext, channelId: ID, newPoolId: ID) {
+        const store = await this.connection.getRepository(ctx, Store).findOne({ where: { id: channelId } });
+        if (store && idsAreEqual(store.poolId, newPoolId)) {
+            return;
+        }
+        // TODO(v4-channels P5-2): count the Customers linked to the Store instead of those of the Channel.
+        const customerCount = await this.connection
+            .getRepository(ctx, Customer)
+            .createQueryBuilder('customer')
+            .innerJoin('customer.channels', 'channel', 'channel.id = :channelId', { channelId })
+            .getCount();
+        const orderCount = await this.connection
+            .getRepository(ctx, Order)
+            .createQueryBuilder('order')
+            .innerJoin('order.channels', 'channel', 'channel.id = :channelId', { channelId })
+            .getCount();
+        if (customerCount || orderCount) {
+            throw new UserInputError('error.customer-pool-change-with-data', { customerCount, orderCount });
+        }
     }
 
     /**
