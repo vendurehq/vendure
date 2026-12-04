@@ -85,6 +85,8 @@ export const DEFAULT_PERMISSIONS: PermissionDefinition[] = [
     new CrudPermissionDefinition('Facet'),
     new CrudPermissionDefinition('Order'),
     new CrudPermissionDefinition('PaymentMethod'),
+    // TODO(v4-channels P4-4): tag the PriceList permissions with the global and Store scopes.
+    new CrudPermissionDefinition('PriceList'),
     new CrudPermissionDefinition('Product'),
     new CrudPermissionDefinition('Promotion'),
     new CrudPermissionDefinition('Role'),
