@@ -694,7 +694,7 @@ export function DataTable<TData>({
             >
                 <SortableContext items={itemIds} strategy={verticalListSortingStrategy}>
                     <UiDataTable<TData>
-                        className="@container/table"
+                        className="@container/table rtl:[&_[data-slot=table-pagination]_nav_svg]:rotate-180"
                         rows={localData}
                         columns={bridgeColumns}
                         getRowId={row => (row as { id: string }).id}
