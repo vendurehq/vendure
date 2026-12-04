@@ -15,6 +15,9 @@ import { VendureEvent } from '../vendure-event';
  *
  * Delivery is at least once, so the same change may be reported again.
  *
+ * The task, and so this event, needs a scheduler strategy, such as that of the
+ * {@link DefaultSchedulerPlugin}. The default strategy runs no tasks.
+ *
  * @docsCategory events
  * @docsPage Event Types
  * @since 4.0.0
