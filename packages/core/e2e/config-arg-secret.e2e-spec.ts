@@ -33,7 +33,7 @@ import {
     updatePaymentMethodDocument,
 } from './payment-method.e2e-spec';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
-import { storeScope } from './utils/role-scope';
+import { globalScope } from './utils/role-scope';
 
 const secretPaymentHandler = new PaymentMethodHandler({
     code: 'secret-test-handler',
@@ -131,10 +131,9 @@ describe('secret config args', () => {
                 firstName: 'PM',
                 lastName: 'Manager',
                 password: manager.password,
-                roleAssignments: ['T_1'].map(channelId => ({
-                    roleId: createRole.id,
-                    scope: storeScope(channelId),
-                })),
+                // Global: editing the global Collections of the default Channel needs a global
+                // assignment
+                roleAssignments: [{ roleId: createRole.id, scope: globalScope }],
             },
         });
     }, TEST_SETUP_TIMEOUT_MS);

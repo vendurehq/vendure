@@ -4,7 +4,6 @@ import {
 } from '@vendure/common/lib/generated-shop-types';
 import {
     AuthenticationResult as AdminAuthenticationResult,
-    CurrentUser,
     MutationAuthenticateArgs,
     MutationLoginArgs,
     Success,
@@ -51,7 +50,9 @@ export class BaseAuthResolver {
         ctx: RequestContext,
         req: Request,
         res: Response,
-    ): Promise<AdminAuthenticationResult | ShopAuthenticationResult | NotVerifiedError> {
+    ): Promise<
+        AdminAuthenticationResult | ShopAuthenticationResult | NotVerifiedError | CurrentUserWithScopes
+    > {
         return await this.authenticateAndCreateSession(
             ctx,
             {
@@ -114,7 +115,9 @@ export class BaseAuthResolver {
         args: MutationAuthenticateArgs,
         req: Request,
         res: Response,
-    ): Promise<AdminAuthenticationResult | ShopAuthenticationResult | NotVerifiedError> {
+    ): Promise<
+        AdminAuthenticationResult | ShopAuthenticationResult | NotVerifiedError | CurrentUserWithScopes
+    > {
         // Every field of AuthenticationInput is optional, so `{}` and `{ <strategy>: null }` pass validation.
         const [method, data] = Object.entries(args.input)[0] ?? [];
         if (!method || data == null) {
@@ -162,9 +165,10 @@ export class BaseAuthResolver {
      * request (e.g. on a first login through an external authentication strategy) is listed in its
      * Stores. The deprecated `channels` field is resolved by the `CurrentUserEntityResolver`.
      */
-    protected async publiclyAccessibleUser(ctx: RequestContext, user: User): Promise<CurrentUser> {
+    protected async publiclyAccessibleUser(ctx: RequestContext, user: User): Promise<CurrentUserWithScopes> {
         const resolved = await this.rolePermissionResolver.resolvePermissions(user.id, ctx);
-        const currentUser: CurrentUserWithScopes = {
+        // Without `channels`, which its field resolver adds when a query selects it
+        return {
             id: user.id,
             identifier: user.identifier,
             scopes: {
@@ -173,7 +177,5 @@ export class BaseAuthResolver {
                 sellers: resolved.sellerPermissions,
             },
         };
-        // Without `channels`, which its field resolver adds when a query selects it
-        return currentUser as unknown as CurrentUser;
     }
 }

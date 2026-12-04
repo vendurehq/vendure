@@ -584,9 +584,12 @@ describe('ChannelAware Products and ProductVariants', () => {
             });
             assetId = createAssets[0].id;
 
-            // Create a product in the default channel
+            // Create a product in the default channel, owned by its Store: an administrator with
+            // a role in that Store only may add variants to it, while a global product's base
+            // data needs a global role assignment
             const { createProduct } = await adminClient.query(createProductDocument, {
                 input: {
+                    owner: { kind: OwnerKind.STORE, storeId: 'T_1' },
                     translations: [
                         {
                             languageCode: LanguageCode.en,
