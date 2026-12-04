@@ -99,7 +99,12 @@ import { assertFound, idsAreEqual } from '../../common/utils';
 import { RelationCustomFieldConfig } from '../../config';
 import { ConfigService } from '../../config/config.service';
 import { Logger } from '../../config/logger/vendure-logger';
-import { OrderPricingProblem, OrderPricingProblemCode } from '../../config/order/order-pricing-strategy';
+import {
+    OrderPricingPrevious,
+    OrderPricingProblem,
+    OrderPricingProblemCode,
+    OrderPricingReason,
+} from '../../config/order/order-pricing-strategy';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { isRetriableTransactionError } from '../../connection/is-retriable-transaction-error';
 import { LockRowOptions, TransactionalConnection } from '../../connection/transactional-connection';
@@ -214,9 +219,51 @@ const READ_COMMITTED_LOCK: LockRowOptions = { requireReadCommitted: true };
 
 /**
  * @description
+ * What {@link OrderService.repriceOrder} prices, and why.
+ *
+ * @docsCategory services
+ * @docsPage OrderService
+ * @since 4.0.0
+ */
+export interface RepriceOrderInput {
+    /**
+     * @description
+     * Why the Order is being priced. A seller Order is always priced with the reason `split`: it
+     * keeps the list prices of its lines and the prices of its shipping lines, and its shipping
+     * promotions are tested again.
+     */
+    reason: OrderPricingReason;
+    /**
+     * @description
+     * The lines whose list prices are calculated again.
+     */
+    changedLines?: OrderLine[];
+    /**
+     * @description
+     * The relations of the returned Order.
+     */
+    relations?: RelationPaths<Order>;
+    /**
+     * @description
+     * How the run treats shipping and the promotions already on the Order: see
+     * {@link ApplyPriceAdjustmentsOptions}. On a seller Order, shipping is never recalculated and
+     * shipping promotions are always tested again.
+     */
+    options?: ApplyPriceAdjustmentsOptions;
+    /**
+     * @description
+     * What was paid before this run: see `OrderPricingInput.previous`.
+     */
+    previous?: OrderPricingPrevious;
+}
+
+/**
+ * @description
  * Contains methods relating to {@link Order} entities.
  *
  * @docsCategory services
+ * @docsPage OrderService
+ * @docsWeight 0
  */
 @Injectable()
 @Instrument()
@@ -680,7 +727,7 @@ export class OrderService implements OnApplicationBootstrap {
     /**
      * @description
      * Updates the currency code of an Order. This will recalculate all prices
-     * in the new currency using `applyPriceAdjustments`.
+     * in the new currency using `repriceOrder`.
      *
      * @since 3.3.0
      */
@@ -722,9 +769,13 @@ export class OrderService implements OnApplicationBootstrap {
             },
         });
 
-        // applyPriceAdjustments() sets the new currency code. It must see the change, so that a line
+        // repriceOrder() sets the new currency code. It must see the change, so that a line
         // with no price in the new currency does not keep its price in the old currency.
-        const updatedOrder = await this.applyPriceAdjustments(newCurrencyCtx, order, order.lines, relations);
+        const updatedOrder = await this.repriceOrder(newCurrencyCtx, order, {
+            reason: 'cart',
+            changedLines: order.lines,
+            relations,
+        });
         await this.eventBus.publish(new OrderEvent(ctx, updatedOrder, 'updated'));
         return updatedOrder;
     }
@@ -872,7 +923,11 @@ export class OrderService implements OnApplicationBootstrap {
                 continue;
             }
         }
-        const updatedOrder = await this.applyPriceAdjustments(ctx, order, updatedOrderLines, relations);
+        const updatedOrder = await this.repriceOrder(ctx, order, {
+            reason: 'cart',
+            changedLines: updatedOrderLines,
+            relations,
+        });
         // for any InsufficientStockError errors, we want to make sure we use the final updatedOrder
         // after having applied all price adjustments
         for (const [i, errorResult] of Object.entries(errorResults)) {
@@ -1027,7 +1082,11 @@ export class OrderService implements OnApplicationBootstrap {
                 );
             }
         }
-        const updatedOrder = await this.applyPriceAdjustments(ctx, order, updatedOrderLines, relations);
+        const updatedOrder = await this.repriceOrder(ctx, order, {
+            reason: 'cart',
+            changedLines: updatedOrderLines,
+            relations,
+        });
         for (const [i, errorResult] of Object.entries(errorResults)) {
             if (errorResult.__typename === 'InsufficientStockError') {
                 errorResults[+i] = new InsufficientStockError({
@@ -1093,10 +1152,10 @@ export class OrderService implements OnApplicationBootstrap {
         recordRefusedLines(order, orderLinesToDelete);
         // Persist the orderLine removal before applying price adjustments
         // so that any hydration of the Order entity during the course of the
-        // `applyPriceAdjustments()` (e.g. in a ShippingEligibilityChecker etc)
+        // `repriceOrder()` (e.g. in a ShippingEligibilityChecker etc)
         // will not re-add the OrderLine.
         await this.connection.getRepository(ctx, Order).save(order, { reload: false });
-        const updatedOrder = await this.applyPriceAdjustments(ctx, order);
+        const updatedOrder = await this.repriceOrder(ctx, order, { reason: 'cart' });
         for (const orderLine of orderLinesToDelete) {
             const deletedOrderLine = new OrderLine(orderLine);
             await this.connection.getRepository(ctx, OrderLine).remove(orderLine);
@@ -1134,7 +1193,7 @@ export class OrderService implements OnApplicationBootstrap {
         recordRefusedLines(order, order.lines);
         await this.connection.getRepository(ctx, OrderLine).remove(order.lines);
         order.lines = [];
-        const updatedOrder = await this.applyPriceAdjustments(ctx, order);
+        const updatedOrder = await this.repriceOrder(ctx, order, { reason: 'cart' });
         return updatedOrder;
     }
 
@@ -1160,7 +1219,7 @@ export class OrderService implements OnApplicationBootstrap {
             ...surchargeInput,
             source: SurchargeSource.INTENT,
         });
-        return this.priceAndSave(ctx, order, undefined, undefined, undefined, [surcharge]);
+        return this.priceAndSave(ctx, order, { reason: 'cart' }, [surcharge]);
     }
 
     /**
@@ -1173,7 +1232,7 @@ export class OrderService implements OnApplicationBootstrap {
         if (order.surcharges.find(s => idsAreEqual(s.id, surcharge.id))) {
             await this.connection.getRepository(ctx, Surcharge).remove(surcharge);
             order.surcharges = order.surcharges.filter(s => !idsAreEqual(s.id, surchargeId));
-            const updatedOrder = await this.applyPriceAdjustments(ctx, order);
+            const updatedOrder = await this.repriceOrder(ctx, order, { reason: 'cart' });
             return updatedOrder;
         } else {
             return order;
@@ -1213,7 +1272,7 @@ export class OrderService implements OnApplicationBootstrap {
             data: { couponCode: canonicalCode, promotionId: validationResult.id },
         });
         await this.eventBus.publish(new CouponCodeEvent(ctx, canonicalCode, orderId, 'assigned'));
-        return this.applyPriceAdjustments(ctx, order);
+        return this.repriceOrder(ctx, order, { reason: 'cart' });
     }
 
     /**
@@ -1232,7 +1291,7 @@ export class OrderService implements OnApplicationBootstrap {
                 data: { couponCode: matchedCode },
             });
             await this.eventBus.publish(new CouponCodeEvent(ctx, matchedCode, orderId, 'removed'));
-            return this.applyPriceAdjustments(ctx, order);
+            return this.repriceOrder(ctx, order, { reason: 'cart' });
         } else {
             return order;
         }
@@ -1280,7 +1339,7 @@ export class OrderService implements OnApplicationBootstrap {
         // TODO(v4-channels P3-2): the tax Zone cache keys keep the Channel id; key them by the order's Market, as the ProductPriceApplicator key is.
         this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx.channelId, order.id), undefined);
         this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx.channelId, order.id), undefined);
-        return this.applyPriceAdjustments(ctx, order, order.lines);
+        return this.repriceOrder(ctx, order, { reason: 'cart', changedLines: order.lines });
     }
 
     /**
@@ -1305,7 +1364,7 @@ export class OrderService implements OnApplicationBootstrap {
         // TODO(v4-channels P3-2): the tax Zone cache keys keep the Channel id; key them by the order's Market, as the ProductPriceApplicator key is.
         this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx.channelId, order.id), undefined);
         this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx.channelId, order.id), undefined);
-        return this.applyPriceAdjustments(ctx, order, order.lines);
+        return this.repriceOrder(ctx, order, { reason: 'cart', changedLines: order.lines });
     }
 
     /**
@@ -1330,7 +1389,7 @@ export class OrderService implements OnApplicationBootstrap {
         // TODO(v4-channels P3-2): the tax Zone cache keys keep the Channel id; key them by the order's Market, as the ProductPriceApplicator key is.
         this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx.channelId, order.id), undefined);
         this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx.channelId, order.id), undefined);
-        return this.applyPriceAdjustments(ctx, order, order.lines);
+        return this.repriceOrder(ctx, order, { reason: 'cart', changedLines: order.lines });
     }
 
     /**
@@ -1355,7 +1414,7 @@ export class OrderService implements OnApplicationBootstrap {
         // TODO(v4-channels P3-2): the tax Zone cache keys keep the Channel id; key them by the order's Market, as the ProductPriceApplicator key is.
         this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx.channelId, order.id), undefined);
         this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx.channelId, order.id), undefined);
-        return this.applyPriceAdjustments(ctx, order, order.lines);
+        return this.repriceOrder(ctx, order, { reason: 'cart', changedLines: order.lines });
     }
 
     /**
@@ -1415,7 +1474,7 @@ export class OrderService implements OnApplicationBootstrap {
                 const updatedOrder = await this.getOrderOrThrow(txCtx, orderId);
                 // Prices each ShippingLine once, with the option it names, after the promotions and
                 // the assignment of the OrderLines
-                await this.applyPriceAdjustments(txCtx, updatedOrder);
+                await this.repriceOrder(txCtx, updatedOrder, { reason: 'cart' });
                 if (!result.selectionKept(updatedOrder.shippingLines)) {
                     throw new RollbackWithResult(new IneligibleShippingMethodError());
                 }
@@ -1732,7 +1791,7 @@ export class OrderService implements OnApplicationBootstrap {
             }
         }
         if (removedCodes.length > 0) {
-            await this.applyPriceAdjustments(ctx, order);
+            await this.repriceOrder(ctx, order, { reason: 'cart' });
         }
         return removedCodes;
     }
@@ -2721,7 +2780,7 @@ export class OrderService implements OnApplicationBootstrap {
         // TODO(v4-channels P3-2): the tax Zone cache keys keep the Channel id; key them by the order's Market, as the ProductPriceApplicator key is.
         this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx.channelId, order.id), undefined);
         this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx.channelId, order.id), undefined);
-        return this.applyPriceAdjustments(ctx, fullOrder, fullOrder.lines);
+        return this.repriceOrder(ctx, fullOrder, { reason: 'cart', changedLines: fullOrder.lines });
     }
 
     /**
@@ -2856,8 +2915,9 @@ export class OrderService implements OnApplicationBootstrap {
 
     /**
      * @description
-     * Applies promotions, taxes and shipping to the Order. If the `updatedOrderLines` argument is passed in,
-     * then all of those OrderLines will have their prices re-calculated using the configured {@link OrderItemPriceCalculationStrategy}.
+     * Prices the Order with the configured {@link OrderPricingStrategy}, giving it the `reason` for the
+     * run, and saves the prices. The list prices of the `changedLines` are calculated again with the
+     * configured {@link OrderItemPriceCalculationStrategy}.
      *
      * The Order's Surcharges are reloaded from the database before the totals are calculated, so the
      * totals always include every Surcharge row attached to the Order, including any added by an event
@@ -2880,6 +2940,19 @@ export class OrderService implements OnApplicationBootstrap {
      * The built-in `defaultShippingCalculator` takes its tax rate from a ShippingMethod arg
      * rather than from the tax zone, so this only affects the `includesTax: 'auto'` setting and
      * custom ShippingCalculators which derive their tax rate from the RequestContext.
+     *
+     * @since 4.0.0
+     */
+    async repriceOrder(ctx: RequestContext, order: Order, input: RepriceOrderInput): Promise<Order> {
+        return this.priceAndSave(ctx, order, input);
+    }
+
+    /**
+     * @description
+     * Prices the Order as a change to the cart, and saves it: the same as calling
+     * {@link OrderService.repriceOrder} with the reason `cart`.
+     *
+     * @deprecated Use {@link OrderService.repriceOrder}, which takes the reason for the run.
      */
     async applyPriceAdjustments(
         ctx: RequestContext,
@@ -2888,36 +2961,51 @@ export class OrderService implements OnApplicationBootstrap {
         relations?: RelationPaths<Order>,
         options?: ApplyPriceAdjustmentsOptions,
     ): Promise<Order> {
-        return this.priceAndSave(ctx, order, updatedOrderLines, relations, options);
+        return this.repriceOrder(ctx, order, {
+            reason: 'cart',
+            changedLines: updatedOrderLines,
+            relations,
+            options,
+        });
     }
 
     /**
      * Prices the Order and saves it. `newSurcharges` are added to the Order unsaved, and are saved
      * with their priced values only when the Order's total stays at or above 0.
      */
+    private async priceAndSave(ctx: RequestContext, order: Order, input: RepriceOrderInput): Promise<Order>;
     private async priceAndSave(
         ctx: RequestContext,
         order: Order,
-        updatedOrderLines: OrderLine[] | undefined,
-        relations: RelationPaths<Order> | undefined,
-        options: ApplyPriceAdjustmentsOptions | undefined,
-    ): Promise<Order>;
-    private async priceAndSave(
-        ctx: RequestContext,
-        order: Order,
-        updatedOrderLines: OrderLine[] | undefined,
-        relations: RelationPaths<Order> | undefined,
-        options: ApplyPriceAdjustmentsOptions | undefined,
+        input: RepriceOrderInput,
         newSurcharges: Surcharge[],
     ): Promise<Order | OrderTotalWouldBeNegativeError>;
     private async priceAndSave(
         ctx: RequestContext,
         order: Order,
-        updatedOrderLines: OrderLine[] | undefined,
-        relations: RelationPaths<Order> | undefined,
-        options: ApplyPriceAdjustmentsOptions | undefined,
+        input: RepriceOrderInput,
         newSurcharges: Surcharge[] = [],
     ): Promise<Order | OrderTotalWouldBeNegativeError> {
+        const { changedLines, relations, previous } = input;
+        // A seller Order keeps the list prices of the aggregate Order, and the prices of the
+        // ShippingLines copied from it, where they were already calculated. ShippingMethod
+        // resolution is Channel-scoped: a ShippingMethod which is not assigned to the seller
+        // Channel would not be found, and its ShippingLine would be dropped from the seller Order.
+        // Shipping Promotions are still re-applied in the seller Channel, so the copied
+        // adjustments do not carry the aggregate Channel's discounts over.
+        //
+        // The ShippingLine's taxLines are copied along with the prices, so they describe the
+        // aggregate Channel's tax basis, whereas the OrderLine taxes are calculated for the seller
+        // Channel's tax zone. A seller Channel resolving to a different tax zone, or configured
+        // with a different pricesIncludeTax, therefore taxes its lines and its shipping on
+        // different bases. The shipping tax can't be calculated again for the same reason the
+        // prices are held: the ShippingMethod which produces the tax rate may not be assigned to
+        // the seller Channel at all.
+        const isSellerOrder = order.type === OrderType.Seller;
+        const reason = isSellerOrder ? 'split' : input.reason;
+        const options: ApplyPriceAdjustmentsOptions = isSellerOrder
+            ? { ...input.options, recalculateShipping: false, recalculateShippingPromotions: true }
+            : (input.options ?? {});
         const allPromotions = await this.promotionService.getActivePromotionsInChannel(ctx);
         const activePromotionsPre = await this.promotionService.getActivePromotionsOnOrder(ctx, order.id);
 
@@ -2948,10 +3036,12 @@ export class OrderService implements OnApplicationBootstrap {
         // the updated lines, or of every line when the currency or the tax target changed), and
         // the checked snapshot is written to the Order.
         const run: OrderPricingRun = {
-            changedLineIds: (updatedOrderLines ?? []).map(line => line.id),
-            reason: 'cart',
-            options: options ?? {},
+            changedLineIds: (changedLines ?? []).map(line => line.id),
+            ...(isSellerOrder ? { priceLines: false } : {}),
+            reason,
+            options,
             promotions,
+            ...(previous ? { previous } : {}),
         };
         let priced: OrderPricingRunResult;
         if (newSurcharges.length) {
@@ -3164,12 +3254,16 @@ export class OrderService implements OnApplicationBootstrap {
             }
             // Load full relations required for recalculation.
             const fullOrder = await this.getOrderOrThrow(txCtx, order.id);
-            return this.applyPriceAdjustments(txCtx, fullOrder, fullOrder.lines, undefined, {
-                // Freeze the chosen shipping method/rate on read (never swap it silently),
-                // but still re-test shipping promotions so a disabled promotion's discount
-                // is cleared instead of surviving on the order.
-                recalculateShipping: false,
-                recalculateShippingPromotions: true,
+            return this.repriceOrder(txCtx, fullOrder, {
+                reason: 'recalculation',
+                changedLines: fullOrder.lines,
+                options: {
+                    // Freeze the chosen shipping method/rate on read (never swap it silently),
+                    // but still re-test shipping promotions so a disabled promotion's discount
+                    // is cleared instead of surviving on the order.
+                    recalculateShipping: false,
+                    recalculateShippingPromotions: true,
+                },
             });
         });
     }
@@ -3220,7 +3314,7 @@ export class OrderService implements OnApplicationBootstrap {
             if (!channel) {
                 continue;
             }
-            // Scope to the affected channel so applyPriceAdjustments uses its
+            // Scope to the affected channel so repriceOrder uses its
             // promotions/taxes/currency, not those of the triggering channel.
             const orderCtx = await this.requestContextService.forChannel(ctx, channel);
 
@@ -3259,7 +3353,7 @@ export class OrderService implements OnApplicationBootstrap {
                 },
             });
 
-            // applyPriceAdjustments() prices the lines one after another.
+            // repriceOrder() prices the lines one after another.
             await this.productVariantService.preloadChannelPrices(
                 orderCtx,
                 orders.flatMap(order => order.lines.map(line => line.productVariant)),
@@ -3288,7 +3382,7 @@ export class OrderService implements OnApplicationBootstrap {
                 order.shippingLines = order.shippingLines.filter(
                     sl => !idsAreEqual(sl.shippingMethodId, shippingMethodId),
                 );
-                await this.applyPriceAdjustments(orderCtx, order);
+                await this.repriceOrder(orderCtx, order, { reason: 'cart' });
             }
         }
     }

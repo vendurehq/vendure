@@ -9,7 +9,12 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { RequestContext } from '../../../api/common/request-context';
 import { ensureConfigLoaded } from '../../../config/config-helpers';
 import { ConfigService } from '../../../config/config.service';
-import { OrderPriceResult, OrderPricingStrategy } from '../../../config/order/order-pricing-strategy';
+import {
+    OrderLinePriceResult,
+    OrderPriceResult,
+    OrderPricingInput,
+    OrderPricingStrategy,
+} from '../../../config/order/order-pricing-strategy';
 import { Channel } from '../../../entity/channel/channel.entity';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
@@ -464,6 +469,20 @@ describe('OrderPricingRunner', () => {
             });
         }
         const promotion = (updatedAt: number) => new Promotion({ id: 5, updatedAt: new Date(updatedAt) });
+        const paidLine = (unitPrice: number): OrderLinePriceResult => ({
+            orderLineId: 10,
+            linePrice: unitPrice * 2,
+            linePriceWithTax: unitPrice * 2,
+            adjustments: [],
+            charges: [],
+            taxLines: [],
+            unitPrice,
+            unitPriceWithTax: unitPrice,
+            discountedUnitPrice: unitPrice,
+            discountedUnitPriceWithTax: unitPrice,
+            proratedUnitPrice: unitPrice,
+            proratedUnitPriceWithTax: unitPrice,
+        });
         type Run = Parameters<OrderPricingRunner['priceOrder']>[2];
         const baseRun = (): Run => ({ ...run, promotions: [promotion(1000)] });
 
@@ -523,7 +542,34 @@ describe('OrderPricingRunner', () => {
             ['shipping selection', () => undefined, () => ({ shippingSelectionChanged: true })],
             ['candidate promotions', () => undefined, () => ({ promotions: [] })],
             ['an edited promotion', () => undefined, () => ({ promotions: [promotion(2000)] })],
+            ['previous values', () => undefined, () => ({ previous: { lines: [paidLine(1000)] } })],
         ];
+
+        it('misses when the previous values change', async () => {
+            reset();
+            const ctx = createContext({});
+            await runner.priceOrder(ctx, fullOrder(), {
+                ...baseRun(),
+                previous: { lines: [paidLine(1000)] },
+            });
+            await runner.priceOrder(ctx, fullOrder(), { ...baseRun(), previous: { lines: [paidLine(900)] } });
+            expect(calls).toBe(2);
+        });
+
+        it('gives the strategy a copy of the previous values', async () => {
+            reset();
+            const previous = { lines: [paidLine(1000)] };
+            let received: OrderPricingInput['previous'];
+            const recording: OrderPricingStrategy = {
+                priceOrder: (_ctx, input) => {
+                    received = input.previous;
+                    return strategy.priceOrder(_ctx, input);
+                },
+            };
+            await runner.priceOrder(createContext(), fullOrder(), { ...baseRun(), previous }, recording);
+            expect(received).toEqual(previous);
+            expect(received).not.toBe(previous);
+        });
 
         it('hits when nothing changed', async () => {
             reset();

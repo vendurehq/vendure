@@ -355,9 +355,11 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                 // is never swapped silently. Doing it before the eligibility check is essential:
                 // otherwise a recalculation that makes the chosen method ineligible slips past the
                 // guard and applyShipping would silently swap it to another method.
-                await orderService.applyPriceAdjustments(ctx, order, order.lines, undefined, {
-                    recalculateShipping: false,
-                    recalculateShippingPromotions: true,
+                // TODO: one `checkout` run should replace this run and the one below.
+                await orderService.repriceOrder(ctx, order, {
+                    reason: 'cart',
+                    changedLines: order.lines,
+                    options: { recalculateShipping: false, recalculateShippingPromotions: true },
                 });
                 if (options.arrangingPaymentRequiresShipping !== false && order.shippingLines?.length) {
                     const eligibleMethods = await orderService.getEligibleShippingMethods(ctx, order.id);
@@ -443,7 +445,10 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                 // and shipping rate) before payment. The chosen method was verified eligible
                 // above, so applyShipping refreshes its rate without swapping the method.
                 if (options.arrangingPaymentRequiresShipping !== false && order.shippingLines?.length) {
-                    await orderService.applyPriceAdjustments(ctx, order, order.lines);
+                    await orderService.repriceOrder(ctx, order, {
+                        reason: 'cart',
+                        changedLines: order.lines,
+                    });
                 }
                 if (
                     options.arrangingPaymentRequiresFinalPrices !== false &&

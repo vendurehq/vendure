@@ -16,8 +16,28 @@ import { Promotion } from '../../entity/promotion/promotion.entity';
 
 /**
  * @description
- * Why an order is being priced. A cancellation isn't a reason:
- * core prices it (6.4).
+ * Why an Order is being priced:
+ *
+ * - `cart`: a change to what the customer asked for on an Order that isn't placed: its lines,
+ *   coupon codes, addresses, shipping method, currency or surcharges. A deleted ShippingMethod
+ *   that is removed from the active Orders is a `cart` run too, and so is the preview of the
+ *   shipping prices for a set of lines (`testShippingMethod` and `testEligibleShippingMethods`).
+ * - `recalculation`: the read-time pass on an active Order, when the configured
+ *   {@link OrderRecalculationStrategy} reports it as stale. The shipping method and rate stay as
+ *   they were chosen.
+ * - `checkout`: reserved for the move to the `ArrangingPayment` state. Vendure doesn't send it
+ *   yet: that move is priced as `cart`.
+ * - `modification`: a change to a placed Order by `OrderModifier`.
+ * - `split`: a seller Order in a multi-vendor split, priced in the seller's Channel. It keeps the
+ *   list prices of the aggregate Order and the prices of its shipping lines. Every later run on a
+ *   seller Order through `OrderService`, such as one that adds a Surcharge, is a `split` run too.
+ *   A modification of a seller Order is a `modification` run.
+ *
+ * A cancellation isn't a reason: Vendure prices it from the stored values, and calls
+ * {@link OrderPricingStrategy}`.priceCancellation` when the strategy has one.
+ *
+ * @docsCategory orders
+ * @since 4.0.0
  */
 export type OrderPricingReason = 'cart' | 'recalculation' | 'checkout' | 'modification' | 'split';
 
@@ -104,6 +124,9 @@ export interface OrderPricingInput {
      * modification does. The strategy then keeps them. Defaults to `true`.
      */
     priceLines?: boolean;
+    /**
+     * Why the Order is being priced.
+     */
     reason: OrderPricingReason;
     options: OrderPricingOptions;
     /**
@@ -115,6 +138,15 @@ export interface OrderPricingInput {
      */
     keptLines?: ReadonlyArray<Readonly<OrderLinePriceResult>>;
     /**
+     * What was paid before this run, read-only. Vendure sets it only on the `split` run that
+     * creates a seller Order: `lines` holds the lines of the aggregate Order as they were stored,
+     * with the ids of the seller Order's copies. A strategy can keep these values, or ask an
+     * external system for the seller's own prices. Later `split` runs on the seller Order have
+     * none: its lines then carry the stored values. A caller of `OrderService.repriceOrder` may
+     * pass its own. Missing on other runs.
+     */
+    previous?: Readonly<OrderPricingPrevious>;
+    /**
      * The promotions that may apply, as loaded by core (active in the channel, without the ones
      * that reached their usage limits).
      */
@@ -123,6 +155,17 @@ export interface OrderPricingInput {
      * A stable hash of the intent, used as the request cache key.
      */
     fingerprint: string;
+}
+
+/**
+ * @description
+ * What was paid before a pricing run: see `OrderPricingInput.previous`.
+ *
+ * @docsCategory orders
+ * @since 4.0.0
+ */
+export interface OrderPricingPrevious {
+    lines: ReadonlyArray<Readonly<OrderLinePriceResult>>;
 }
 
 /**

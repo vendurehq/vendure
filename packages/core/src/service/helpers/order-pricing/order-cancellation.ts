@@ -15,7 +15,7 @@ import {
     OrderPriceResult,
     ShippingLinePriceResult,
 } from '../../../config/order/order-pricing-strategy';
-import { StoredAdjustment } from '../../../entity/order-line/order-line.entity';
+import { OrderLine, StoredAdjustment } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
 
 import { OrderPriceSnapshot } from './order-price-snapshot';
@@ -56,12 +56,11 @@ export const CANCELLATION_ORDER_RELATIONS: RelationPaths<Order> = [
 
 /**
  * @description
- * The parts of an Order as stored, in the shape a strategy returns. A line without units keeps
- * its adjustments as a record of the discount that had applied, so they are read as 0 here. The
- * Order needs its `lines`, `shippingLines`, `surcharges` and `promotions`.
+ * An OrderLine as stored, in the shape a strategy returns. A line without units keeps its
+ * adjustments as a record of the discount that had applied, so they are read as 0 here.
  */
-export function readStoredPriceResult(order: Order): OrderPriceResult {
-    const lines: OrderLinePriceResult[] = (order.lines ?? []).map(line => ({
+export function readStoredLinePriceResult(line: OrderLine): OrderLinePriceResult {
+    return {
         orderLineId: line.id,
         linePrice: line.linePrice,
         linePriceWithTax: line.linePriceWithTax,
@@ -77,7 +76,17 @@ export function readStoredPriceResult(order: Order): OrderPriceResult {
         discountedUnitPriceWithTax: line.discountedUnitPriceWithTax,
         proratedUnitPrice: line.proratedUnitPrice,
         proratedUnitPriceWithTax: line.proratedUnitPriceWithTax,
-    }));
+    };
+}
+
+/**
+ * @description
+ * The parts of an Order as stored, in the shape a strategy returns. A line without units keeps
+ * its adjustments as a record of the discount that had applied, so they are read as 0 here. The
+ * Order needs its `lines`, `shippingLines`, `surcharges` and `promotions`.
+ */
+export function readStoredPriceResult(order: Order): OrderPriceResult {
+    const lines = (order.lines ?? []).map(readStoredLinePriceResult);
     const shippingLines: ShippingLinePriceResult[] = (order.shippingLines ?? []).map(shippingLine => ({
         shippingLineId: shippingLine.id,
         price: shippingLine.price,

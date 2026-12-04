@@ -4,10 +4,12 @@ import { describe, expect, it } from 'vitest';
 import { RequestContext } from '../../../api/common/request-context';
 import { Channel } from '../../../entity/channel/channel.entity';
 import { Market } from '../../../entity/market/market.entity';
+import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
 import { ShippingLine } from '../../../entity/shipping-line/shipping-line.entity';
 import { Store } from '../../../entity/store/store.entity';
 import { createRequestContext } from '../../../testing/order-test-utils';
+import { RepriceOrderInput } from '../../services/order.service';
 
 import { RequestContextService } from '../request-context/request-context.service';
 
@@ -65,7 +67,7 @@ describe('OrderSplitter', () => {
                 },
             } as any,
             channelService,
-            { applyPriceAdjustments: async () => undefined } as any,
+            { repriceOrder: async () => undefined } as any,
             new RequestContextService(channelService, {} as any, {} as any, {} as any),
         );
 
@@ -123,7 +125,7 @@ describe('OrderSplitter', () => {
             } as any,
             channelService,
             {
-                applyPriceAdjustments: async (ctx: RequestContext) => {
+                repriceOrder: async (ctx: RequestContext) => {
                     pricedIn.push(ctx);
                 },
             } as any,
@@ -144,5 +146,105 @@ describe('OrderSplitter', () => {
         expect(sellerCtx.languageCode).toBe(aggregateCtx.languageCode);
         expect(sellerCtx.currencyCode).toBe(aggregateCtx.currencyCode);
         expect(aggregateCtx.storeId).toBe(1);
+    });
+
+    it("prices each seller Order as a split run, with the aggregate's paid lines as previous", async () => {
+        const aggregateLine = new OrderLine({
+            id: 'L1',
+            quantity: 2,
+            productVariantId: 'V1',
+            listPrice: 1000,
+            listPriceIncludesTax: true,
+            adjustments: [],
+            taxLines: [{ description: 'VAT', taxRate: 20, amount: 333 }],
+            charges: [],
+        });
+        Object.assign(aggregateLine, {
+            linePrice: 1667,
+            linePriceWithTax: 2000,
+            unitPrice: 833,
+            unitPriceWithTax: 1000,
+            discountedUnitPrice: 833,
+            discountedUnitPriceWithTax: 1000,
+            proratedUnitPrice: 833,
+            proratedUnitPriceWithTax: 1000,
+        });
+        const runs: Array<{ order: any; input: RepriceOrderInput }> = [];
+        const channelService = {
+            getDefaultChannel: async () => ({ id: 1 }),
+            findOne: async () => new Channel({ id: 2, code: 'seller' }),
+            getStoreMirror: async () => ({
+                store: new Store({ id: 2 }),
+                market: new Market({ id: 2 }),
+                salesChannel: new SalesChannel({ id: 2 }),
+            }),
+        } as any;
+        const splitter = new OrderSplitter(
+            {
+                getRepository: () => ({
+                    save: async (entity: any) => ({
+                        ...entity,
+                        id: entity instanceof OrderLine ? 'L1-copy' : 'S1',
+                    }),
+                    createQueryBuilder: () => ({
+                        relation: () => ({ of: () => ({ add: async () => undefined }) }),
+                    }),
+                }),
+            } as any,
+            {
+                orderOptions: {
+                    orderSellerStrategy: {
+                        splitOrder: () => [
+                            {
+                                channelId: 2,
+                                state: 'PaymentSettled',
+                                lines: [aggregateLine],
+                                shippingLines: [],
+                            },
+                        ],
+                    },
+                    orderCodeStrategy: { generate: () => 'CODE' },
+                },
+            } as any,
+            channelService,
+            {
+                repriceOrder: async (
+                    _ctx: RequestContext,
+                    sellerOrder: any,
+                    repriceInput: RepriceOrderInput,
+                ) => {
+                    runs.push({ order: sellerOrder, input: repriceInput });
+                },
+            } as any,
+            new RequestContextService(channelService, {} as any, {} as any, {} as any),
+        );
+
+        await splitter.createSellerOrders(createRequestContext({ pricesIncludeTax: false }), {
+            id: 'O1',
+            sellerOrders: [],
+        } as any);
+
+        expect(runs).toHaveLength(1);
+        const [{ order, input }] = runs;
+        expect(order.lines[0]).toMatchObject({ id: 'L1-copy', listPrice: 1000, listPriceIncludesTax: true });
+        expect(input.reason).toBe('split');
+        // OrderService sets the seller Order's shipping options
+        expect(input.options).toBeUndefined();
+        expect(input.previous?.lines).toEqual([
+            {
+                orderLineId: 'L1-copy',
+                linePrice: 1667,
+                linePriceWithTax: 2000,
+                adjustments: [],
+                charges: [],
+                taxLines: [{ description: 'VAT', taxRate: 20, amount: 333 }],
+                unitPrice: 833,
+                unitPriceWithTax: 1000,
+                discountedUnitPrice: 833,
+                discountedUnitPriceWithTax: 1000,
+                proratedUnitPrice: 833,
+                proratedUnitPriceWithTax: 1000,
+            },
+        ]);
     });
 });

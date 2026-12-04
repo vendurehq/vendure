@@ -18,7 +18,6 @@ import {
     RequestContext,
     RequestContextService,
     SplitOrderContents,
-    Surcharge,
     TransactionalConnection,
 } from '@vendure/core';
 
@@ -119,10 +118,9 @@ export class MultivendorSellerStrategy implements OrderSellerStrategy {
                     `Could not determine Seller Channel for Order ${sellerOrder.code}`,
                 );
             }
-            sellerOrder.surcharges = [await this.createPlatformFeeSurcharge(ctx, sellerOrder)];
-            // Price adjustments must be applied in the seller Channel's context, otherwise
-            // Promotions are resolved from the aggregate Order's Channel and leak into this
-            // seller Order. `ctx` is copied so that everything else (including the current
+            // The seller Order is priced again with the fee, in the seller Channel's context:
+            // otherwise Promotions are resolved from the aggregate Order's Channel and leak into
+            // this seller Order. `ctx` is copied so that everything else (including the current
             // transaction, the currency and the language) is carried over. The Channel on
             // `sellerOrder.channels` is a stub carrying only an id, so it is re-fetched here to
             // get the defaultTaxZone needed to calculate the Order.
@@ -133,14 +131,18 @@ export class MultivendorSellerStrategy implements OrderSellerStrategy {
             const sellerCtx = await this.requestContextService.forChannel(ctx, fullSellerChannel, {
                 keepCurrencyAndLanguage: true,
             });
-            // ShippingLine prices are not recalculated: they were already calculated on the
-            // aggregate Order, and ShippingMethod resolution is Channel-scoped, so a method which
-            // is not assigned to the seller Channel would be dropped from the seller Order.
-            // Shipping Promotions are still re-applied in the seller Channel.
-            await this.orderService.applyPriceAdjustments(sellerCtx, sellerOrder, undefined, undefined, {
-                recalculateShipping: false,
-                recalculateShippingPromotions: true,
+            // addSurchargeToOrder prices the seller Order with the fee, so the fee has its tax lines
+            // and the totals include it. A seller Order keeps its line and shipping prices.
+            const withFee = await this.orderService.addSurchargeToOrder(sellerCtx, sellerOrder.id, {
+                sku: this.options.platformFeeSKU,
+                description: 'Platform fee',
+                // The OrderSplitter priced the seller Order before this runs
+                listPrice: Math.round(sellerOrder.totalWithTax * -(this.options.platformFeePercent / 100)),
+                listPriceIncludesTax: true,
             });
+            if (isGraphQlErrorResult(withFee)) {
+                throw new InternalServerError(withFee.message);
+            }
             await this.entityHydrator.hydrate(ctx, sellerChannel, { relations: ['seller'] });
             const result = await this.orderService.addPaymentToOrder(ctx, sellerOrder.id, {
                 method: paymentMethod.code,
@@ -153,19 +155,5 @@ export class MultivendorSellerStrategy implements OrderSellerStrategy {
                 throw new InternalServerError(result.message);
             }
         }
-    }
-
-    private async createPlatformFeeSurcharge(ctx: RequestContext, sellerOrder: Order) {
-        const platformFee = Math.round(sellerOrder.totalWithTax * -(this.options.platformFeePercent / 100));
-        return this.connection.getRepository(ctx, Surcharge).save(
-            new Surcharge({
-                taxLines: [],
-                sku: this.options.platformFeeSKU,
-                description: 'Platform fee',
-                listPrice: platformFee,
-                listPriceIncludesTax: true,
-                order: sellerOrder,
-            }),
-        );
     }
 }
