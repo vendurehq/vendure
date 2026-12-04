@@ -3,6 +3,8 @@ import { Type } from '@vendure/common/lib/shared-types';
 import { DataSource } from 'typeorm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { RequestContext } from '../../../api/common/request-context';
+import { CacheKey } from '../../../common/constants';
 import { ensureConfigLoaded } from '../../../config/config-helpers';
 import { AutoIncrementIdStrategy } from '../../../config/entity/auto-increment-id-strategy';
 import { initializeDataSource } from '../../../connection/initialize-data-source';
@@ -235,7 +237,7 @@ describe('store mirror', () => {
         });
     });
 
-    it('rejects a Store, Market or SalesChannel inserted outside the mirror', async () => {
+    it('rejects a Store or SalesChannel inserted outside the mirror', async () => {
         await saveChannel('a');
         await writeStoreMirror(dataSource.manager);
         const error = /A Store can't be created on its own yet/;
@@ -248,12 +250,102 @@ describe('store mirror', () => {
             dataSource.createQueryBuilder().insert().into(Store).values(store).execute(),
         ).rejects.toThrow(error);
         await expect(
-            dataSource.getRepository(Market).save({ code: 'x', storeId: 1, currencyCode: CurrencyCode.EUR }),
-        ).rejects.toThrow(/A Market can't be created on its own yet/);
-        await expect(
             dataSource.getRepository(SalesChannel).insert({ code: 'x', storeId: 1, token: 'x' }),
         ).rejects.toThrow(/A SalesChannel can't be created on its own yet/);
         expect(await dataSource.getRepository(Store).count()).toBe(1);
+    });
+
+    describe('Markets with ids of their own', () => {
+        function saveMarket(storeId: unknown, code: string) {
+            return dataSource.getRepository(Market).save(
+                new Market({
+                    storeId: storeId as string,
+                    code,
+                    currencyCode: CurrencyCode.CHF,
+                    defaultLanguageCode: LanguageCode.de,
+                    availableLanguageCodes: [LanguageCode.de],
+                    pricesIncludeTax: true,
+                }),
+            );
+        }
+
+        it("sets each Store's default Market to its Channel's Market", async () => {
+            const a = await saveChannel('a');
+            await writeStoreMirror(dataSource.manager);
+            const store = await dataSource.getRepository(Store).findOneByOrFail({ id: a.id });
+            expect(String(store.defaultMarketId)).toBe(String(a.id));
+        });
+
+        it("gives a new Channel's Market another id when a Market has the Channel's id", async () => {
+            const a = await saveChannel('a');
+            await writeStoreMirror(dataSource.manager);
+            // Takes the next id, which the next Channel takes too
+            const extra = await saveMarket(a.id, 'ch');
+            const b = await saveChannel('b');
+            expect(String(extra.id)).toBe(String(b.id));
+
+            await writeStoreMirror(dataSource.manager, [b.id]);
+
+            const store = await dataSource.getRepository(Store).findOneByOrFail({ id: b.id });
+            expect(String(store.defaultMarketId)).not.toBe(String(b.id));
+            const market = await dataSource
+                .getRepository(Market)
+                .findOneByOrFail({ id: store.defaultMarketId as string });
+            expect(String(market.storeId)).toBe(String(b.id));
+            expect(market.code).toBe('b');
+            const salesChannel = await dataSource.getRepository(SalesChannel).findOneByOrFail({ id: b.id });
+            expect(String(salesChannel.defaultMarketId)).toBe(String(market.id));
+            // The extra Market stays in its own Store
+            expect(
+                String((await dataSource.getRepository(Market).findOneByOrFail({ id: extra.id })).storeId),
+            ).toBe(String(a.id));
+            expect(await findStoreMirrorDrift(dataSource.manager)).toEqual([]);
+            // A context built by hand from the Channel can't know its Market's id without a query.
+            // It has none, rather than the extra Market of the other Store, which has the Channel's id.
+            const ctx = new RequestContext({
+                apiType: 'admin',
+                channel: await dataSource.getRepository(Channel).findOneByOrFail({ id: b.id }),
+                isAuthorized: true,
+                authorizedAsOwnerOnly: false,
+            });
+            expect(String(ctx.storeId)).toBe(String(b.id));
+            expect(ctx.market).toBeUndefined();
+            expect(ctx.store?.defaultMarketId).toBeUndefined();
+            expect(ctx.salesChannel?.defaultMarketId).toBeUndefined();
+            expect(() => ctx.marketId).toThrow('error.request-context-scope-not-set');
+            expect(CacheKey.ActiveTaxZone_PPA(ctx, 9)).toBe(`ActiveTaxZone_PPA:${String(b.id)}::9`);
+
+            // A Channel update writes its own Market, not the one with its id
+            await dataSource.getRepository(Channel).update(b.id, { pricesIncludeTax: false });
+            await writeStoreMirror(dataSource.manager, [b.id]);
+            expect(
+                (await dataSource.getRepository(Market).findOneByOrFail({ id: market.id })).pricesIncludeTax,
+            ).toBe(false);
+            expect(
+                (await dataSource.getRepository(Market).findOneByOrFail({ id: extra.id })).pricesIncludeTax,
+            ).toBe(true);
+        });
+
+        it('does not report a further Market of a Store as orphaned', async () => {
+            const a = await saveChannel('a');
+            await writeStoreMirror(dataSource.manager);
+            await saveMarket(a.id, 'ch');
+            expect(await findStoreMirrorDrift(dataSource.manager)).toEqual([]);
+        });
+
+        it('reports and backfills a Store without its default Market', async () => {
+            const a = await saveChannel('a');
+            await writeStoreMirror(dataSource.manager);
+            await dataSource.getRepository(Store).update(a.id, { defaultMarketId: null });
+
+            const drift = await findStoreMirrorDrift(dataSource.manager);
+            expect(drift).toEqual([
+                expect.objectContaining({ entity: 'Store', kind: 'different', field: 'defaultMarketId' }),
+            ]);
+            const result = await writeStoreMirror(dataSource.manager);
+            expect(result.updated).toBe(1);
+            expect(await findStoreMirrorDrift(dataSource.manager)).toEqual([]);
+        });
     });
 
     it('names the Channels when the startup check fails to write their rows after a retry', async () => {

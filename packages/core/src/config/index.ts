@@ -60,6 +60,8 @@ export * from './job-queue/job-queue-strategy';
 export * from './logger/default-logger';
 export * from './logger/noop-logger';
 export * from './logger/vendure-logger';
+export * from './market/default-market-resolution-strategy';
+export * from './market/market-resolution-strategy';
 export * from './merge-config';
 export * from './order/active-order-strategy';
 export * from './order/changed-price-handling-strategy';

@@ -69,6 +69,7 @@ const SERIALIZED_SCOPE_COLUMNS = {
         'globalCatalog',
         'trackInventory',
         'outOfStockThreshold',
+        'defaultMarketId',
     ],
     market: [
         'id',
@@ -259,6 +260,8 @@ export function internal_getRequestContext(
         }
     }
     if (!item) {
+        // The rule misreads this: without the assertion, tsc infers that item may be undefined below
+        // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
         item = req[REQUEST_CONTEXT_KEY] as RequestContextStore;
     }
     const transactionalCtx =
@@ -383,7 +386,8 @@ export class RequestContext {
     /**
      * The given scope, or, when none of its fields is set, the scope built from the Channel's
      * columns. So a context built by hand from a Channel, as in tests and some plugins, has the
-     * same Store, Market and SalesChannel ids as one from {@link RequestContextService}. A context
+     * Store and SalesChannel with the Channel's id, but no Market: the id of the Channel's Market
+     * can't be known without a query. `RequestContextService.create()` loads it. A context
      * created as global, and a Channel without an id, as in `RequestContext.empty()`, get no scope.
      */
     protected static scopeOf(

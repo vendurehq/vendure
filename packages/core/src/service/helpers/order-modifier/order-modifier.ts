@@ -1025,9 +1025,9 @@ export class OrderModifier {
 
         if (input.updateShippingAddress || input.updateBillingAddress) {
             // The lines added above were priced with the tax Zone of the old addresses
-            // TODO(v4-channels P3-2): the tax Zone cache keys keep the Channel id; key them by the order's Market, as the ProductPriceApplicator key is.
+            // TODO(v4-channels P3-2): clears the tax Zone keys of the current scope only; key them by the order's Store and Market.
             this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx.channelId, order.id), undefined);
-            this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx.channelId, order.id), undefined);
+            this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx, order.id), undefined);
         }
 
         if (input.couponCodes) {

@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { CachedSession } from '../../config/session-cache/session-cache-strategy';
 import { Channel } from '../../entity/channel/channel.entity';
+import { Market } from '../../entity/market/market.entity';
 import { Order } from '../../entity/order/order.entity';
 import { Zone } from '../../entity/zone/zone.entity';
 import { MutableRequestContext } from '../../plugin/default-search-plugin/indexer/mutable-request-context';
@@ -64,7 +65,7 @@ describe('RequestContext', () => {
 
         it('acceptedLanguageCodes absent from a payload serialized before the field existed', () => {
             const { _acceptedLanguageCodes, ...withoutField } = serializedCtx;
-            const result = RequestContext.deserialize(withoutField as SerializedRequestContext);
+            const result = RequestContext.deserialize(withoutField);
             expect(result.acceptedLanguageCodes).toEqual([]);
         });
 
@@ -121,7 +122,14 @@ describe('RequestContext', () => {
         // The serialized shape is an allowlist, so that a field added to RequestContext in
         // future is not persisted into job data without a deliberate decision.
         it('serializes only the allowlisted fields', () => {
-            expect(Object.keys(serializedCtx).sort()).toEqual([
+            // A context built from a Channel alone has no Market, so one is given here
+            const market = new Market({ id: '5', storeId: original.channelId, code: 'eu' });
+            const withMarket = original.copy(original.channel, {
+                store: original.store,
+                market,
+                salesChannel: original.salesChannel,
+            });
+            expect(Object.keys(withMarket.serialize()).sort()).toEqual([
                 '_acceptedLanguageCodes',
                 '_apiType',
                 '_authorizedAsOwnerOnly',
@@ -157,7 +165,7 @@ describe('RequestContext', () => {
                     mfaSecret: 'not-a-cached-session-user-field',
                 },
             };
-            const serialized = createRequestContext(undefined, session as CachedSession).serialize();
+            const serialized = createRequestContext(undefined, session).serialize();
 
             expect(Object.keys(serialized._session).sort()).toEqual([
                 'activeChannelId',

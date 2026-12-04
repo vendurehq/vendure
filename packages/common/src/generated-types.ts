@@ -1075,6 +1075,21 @@ export type CreateGroupOptionInput = {
   translations: Array<ProductOptionGroupTranslationInput>;
 };
 
+export type CreateMarketInput = {
+  availableLanguageCodes?: InputMaybe<Array<LanguageCode>>;
+  code: Scalars['String']['input'];
+  countryIds?: InputMaybe<Array<Scalars['ID']['input']>>;
+  currencyCode: CurrencyCode;
+  customFields?: InputMaybe<Scalars['JSON']['input']>;
+  defaultLanguageCode: LanguageCode;
+  defaultShippingZoneId?: InputMaybe<Scalars['ID']['input']>;
+  defaultTaxZoneId?: InputMaybe<Scalars['ID']['input']>;
+  pricesIncludeTax: Scalars['Boolean']['input'];
+  /** The Store of the Market, in a global context. Defaults to the context's Store */
+  storeId?: InputMaybe<Scalars['ID']['input']>;
+  taxCountryCode?: InputMaybe<Scalars['String']['input']>;
+};
+
 export type CreatePaymentMethodInput = {
   checker?: InputMaybe<ConfigurableOperationInput>;
   code: Scalars['String']['input'];
@@ -2932,6 +2947,82 @@ export type ManualPaymentStateError = ErrorResult & {
   message: Scalars['String']['output'];
 };
 
+/**
+ * A region which a Store sells into, with exactly one currency. See the Market entity.
+ *
+ * @since 4.0.0
+ */
+export type Market = Node & {
+  __typename?: 'Market';
+  availableLanguageCodes: Array<LanguageCode>;
+  /** Identifies the Market within its Store, for example in the Market header of a request */
+  code: Scalars['String']['output'];
+  /** The countries the Market sells into. Empty means every country */
+  countries: Array<Country>;
+  createdAt: Scalars['DateTime']['output'];
+  currencyCode: CurrencyCode;
+  customFields?: Maybe<Scalars['JSON']['output']>;
+  defaultLanguageCode: LanguageCode;
+  defaultShippingZone?: Maybe<Zone>;
+  defaultTaxZone?: Maybe<Zone>;
+  id: Scalars['ID']['output'];
+  /** True for the Store's default Market, the Market of requests which name none */
+  isDefault: Scalars['Boolean']['output'];
+  pricesIncludeTax: Scalars['Boolean']['output'];
+  storeId: Scalars['ID']['output'];
+  /** The code of the country whose tax rate the Market's tax-inclusive prices include */
+  taxCountryCode?: Maybe<Scalars['String']['output']>;
+  updatedAt: Scalars['DateTime']['output'];
+};
+
+export type MarketFilterParameter = {
+  _and?: InputMaybe<Array<MarketFilterParameter>>;
+  _or?: InputMaybe<Array<MarketFilterParameter>>;
+  /** Identifies the Market within its Store, for example in the Market header of a request */
+  code?: InputMaybe<StringOperators>;
+  createdAt?: InputMaybe<DateOperators>;
+  currencyCode?: InputMaybe<StringOperators>;
+  defaultLanguageCode?: InputMaybe<StringOperators>;
+  id?: InputMaybe<IdOperators>;
+  /** True for the Store's default Market, the Market of requests which name none */
+  isDefault?: InputMaybe<BooleanOperators>;
+  pricesIncludeTax?: InputMaybe<BooleanOperators>;
+  storeId?: InputMaybe<IdOperators>;
+  /** The code of the country whose tax rate the Market's tax-inclusive prices include */
+  taxCountryCode?: InputMaybe<StringOperators>;
+  updatedAt?: InputMaybe<DateOperators>;
+};
+
+export type MarketList = PaginatedList & {
+  __typename?: 'MarketList';
+  items: Array<Market>;
+  totalItems: Scalars['Int']['output'];
+};
+
+export type MarketListOptions = {
+  /** Allows the results to be filtered */
+  filter?: InputMaybe<MarketFilterParameter>;
+  /** Specifies whether multiple top-level "filter" fields should be combined with a logical AND or OR operation. Defaults to AND. */
+  filterOperator?: InputMaybe<LogicalOperator>;
+  /** Skips the first n results, for use in pagination */
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  /** Specifies which properties to sort the results by */
+  sort?: InputMaybe<MarketSortParameter>;
+  /** Takes n results, for use in pagination */
+  take?: InputMaybe<Scalars['Int']['input']>;
+};
+
+export type MarketSortParameter = {
+  /** Identifies the Market within its Store, for example in the Market header of a request */
+  code?: InputMaybe<SortOrder>;
+  createdAt?: InputMaybe<SortOrder>;
+  id?: InputMaybe<SortOrder>;
+  storeId?: InputMaybe<SortOrder>;
+  /** The code of the country whose tax rate the Market's tax-inclusive prices include */
+  taxCountryCode?: InputMaybe<SortOrder>;
+  updatedAt?: InputMaybe<SortOrder>;
+};
+
 export type MimeTypeError = ErrorResult & {
   __typename?: 'MimeTypeError';
   errorCode: ErrorCode;
@@ -3105,6 +3196,11 @@ export type Mutation = {
   createFacetValue: FacetValue;
   /** Create one or more FacetValues */
   createFacetValues: Array<FacetValue>;
+  /**
+   * Create a Market in a Store: the given Store in a global context, and otherwise the context's
+   * Store. Since 4.0.0
+   */
+  createMarket: Market;
   /** Create existing PaymentMethod */
   createPaymentMethod: PaymentMethod;
   /** Create a new Product */
@@ -3179,6 +3275,8 @@ export type Mutation = {
   deleteFacetValues: Array<DeletionResponse>;
   /** Delete multiple existing Facets */
   deleteFacets: Array<DeletionResponse>;
+  /** Delete a Market. A Store's default Market can't be deleted. Since 4.0.0 */
+  deleteMarket: DeletionResponse;
   deleteOrderNote: DeletionResponse;
   /** Delete a PaymentMethod */
   deletePaymentMethod: DeletionResponse;
@@ -3383,6 +3481,11 @@ export type Mutation = {
   /** Update one or more FacetValues */
   updateFacetValues: Array<FacetValue>;
   updateGlobalSettings: UpdateGlobalSettingsResult;
+  /**
+   * Update a Market. The default Market of a Store is the Market of the Store's Channel, so its
+   * settings are written to the Channel too, and its code can't be changed. Since 4.0.0
+   */
+  updateMarket: Market;
   updateOrderNote: HistoryEntry;
   /** Update an existing PaymentMethod */
   updatePaymentMethod: PaymentMethod;
@@ -3634,6 +3737,11 @@ export type MutationCreateFacetValuesArgs = {
 };
 
 
+export type MutationCreateMarketArgs = {
+  input: CreateMarketInput;
+};
+
+
 export type MutationCreatePaymentMethodArgs = {
   input: CreatePaymentMethodInput;
 };
@@ -3814,6 +3922,11 @@ export type MutationDeleteFacetValuesArgs = {
 export type MutationDeleteFacetsArgs = {
   force?: InputMaybe<Scalars['Boolean']['input']>;
   ids: Array<Scalars['ID']['input']>;
+};
+
+
+export type MutationDeleteMarketArgs = {
+  id: Scalars['ID']['input'];
 };
 
 
@@ -4278,6 +4391,11 @@ export type MutationUpdateFacetValuesArgs = {
 
 export type MutationUpdateGlobalSettingsArgs = {
   input: UpdateGlobalSettingsInput;
+};
+
+
+export type MutationUpdateMarketArgs = {
+  input: UpdateMarketInput;
 };
 
 
@@ -5124,6 +5242,8 @@ export enum Permission {
   CreateCustomerGroup = 'CreateCustomerGroup',
   /** Grants permission to create Facet */
   CreateFacet = 'CreateFacet',
+  /** Grants permission to create Market */
+  CreateMarket = 'CreateMarket',
   /** Grants permission to create Order */
   CreateOrder = 'CreateOrder',
   /** Grants permission to create PaymentMethod */
@@ -5172,6 +5292,8 @@ export enum Permission {
   DeleteCustomerGroup = 'DeleteCustomerGroup',
   /** Grants permission to delete Facet */
   DeleteFacet = 'DeleteFacet',
+  /** Grants permission to delete Market */
+  DeleteMarket = 'DeleteMarket',
   /** Grants permission to delete Order */
   DeleteOrder = 'DeleteOrder',
   /** Grants permission to delete PaymentMethod */
@@ -5224,6 +5346,8 @@ export enum Permission {
   ReadCustomerGroup = 'ReadCustomerGroup',
   /** Grants permission to read Facet */
   ReadFacet = 'ReadFacet',
+  /** Grants permission to read Market */
+  ReadMarket = 'ReadMarket',
   /** Grants permission to read Order */
   ReadOrder = 'ReadOrder',
   /** Grants permission to read PaymentMethod */
@@ -5278,6 +5402,8 @@ export enum Permission {
   UpdateFacet = 'UpdateFacet',
   /** Grants permission to update GlobalSettings */
   UpdateGlobalSettings = 'UpdateGlobalSettings',
+  /** Grants permission to update Market */
+  UpdateMarket = 'UpdateMarket',
   /** Grants permission to update Order */
   UpdateOrder = 'UpdateOrder',
   /** Grants permission to update PaymentMethod */
@@ -5972,6 +6098,13 @@ export type Query = {
   jobQueues: Array<JobQueue>;
   jobs: JobList;
   jobsById: Array<Job>;
+  /** Since 4.0.0 */
+  market?: Maybe<Market>;
+  /**
+   * Lists the Markets of a Store: the given Store in a global context, and otherwise the context's
+   * Store. Since 4.0.0
+   */
+  markets: MarketList;
   me?: Maybe<CurrentUser>;
   order?: Maybe<Order>;
   orders: OrderList;
@@ -6185,6 +6318,17 @@ export type QueryJobsArgs = {
 
 export type QueryJobsByIdArgs = {
   jobIds: Array<Scalars['ID']['input']>;
+};
+
+
+export type QueryMarketArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+export type QueryMarketsArgs = {
+  options?: InputMaybe<MarketListOptions>;
+  storeId?: InputMaybe<Scalars['ID']['input']>;
 };
 
 
@@ -7898,6 +8042,21 @@ export type UpdateGlobalSettingsInput = {
 };
 
 export type UpdateGlobalSettingsResult = ChannelDefaultLanguageError | GlobalSettings;
+
+export type UpdateMarketInput = {
+  availableLanguageCodes?: InputMaybe<Array<LanguageCode>>;
+  code?: InputMaybe<Scalars['String']['input']>;
+  countryIds?: InputMaybe<Array<Scalars['ID']['input']>>;
+  currencyCode?: InputMaybe<CurrencyCode>;
+  customFields?: InputMaybe<Scalars['JSON']['input']>;
+  defaultLanguageCode?: InputMaybe<LanguageCode>;
+  defaultShippingZoneId?: InputMaybe<Scalars['ID']['input']>;
+  defaultTaxZoneId?: InputMaybe<Scalars['ID']['input']>;
+  id: Scalars['ID']['input'];
+  pricesIncludeTax?: InputMaybe<Scalars['Boolean']['input']>;
+  /** An empty string clears the tax country */
+  taxCountryCode?: InputMaybe<Scalars['String']['input']>;
+};
 
 export type UpdateOrderAddressInput = {
   city?: InputMaybe<Scalars['String']['input']>;

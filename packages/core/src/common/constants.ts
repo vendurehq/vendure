@@ -1,5 +1,6 @@
 import { LanguageCode } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
+import type { RequestContext } from '../api/common/request-context';
 
 import { CrudPermissionDefinition, PermissionDefinition, PermissionMetadata } from './permission-definition';
 
@@ -83,6 +84,8 @@ export const DEFAULT_PERMISSIONS: PermissionDefinition[] = [
     new CrudPermissionDefinition('Customer'),
     new CrudPermissionDefinition('CustomerGroup'),
     new CrudPermissionDefinition('Facet'),
+    // TODO(v4-channels P4-4): tag the Market permissions with the global and Store scopes.
+    new CrudPermissionDefinition('Market'),
     new CrudPermissionDefinition('Order'),
     new CrudPermissionDefinition('PaymentMethod'),
     new CrudPermissionDefinition('Product'),
@@ -109,7 +112,10 @@ export const CacheKey = {
     // Keyed by Order too: the Zone can depend on the Order, and a price with no Order must not
     // share the Zone of an Order priced in the same request.
     ActiveTaxZone: (channelId: ID, orderId?: ID) => `ActiveTaxZone:${channelId}:${orderId ?? ''}`,
-    ActiveTaxZone_PPA: (marketId: ID, orderId?: ID) => `ActiveTaxZone_PPA:${marketId}:${orderId ?? ''}`,
+    // By Store and Market: the search indexer switches both within one context. A context built
+    // by hand from a Channel has no Market, so the Market id may be missing.
+    ActiveTaxZone_PPA: (ctx: RequestContext, orderId?: ID) =>
+        `ActiveTaxZone_PPA:${ctx.store?.id ?? ''}:${ctx.market?.id ?? ''}:${orderId ?? ''}`,
     CollectionVariantCounts: 'CollectionService.getProductVariantCounts',
     CollectionVariantCountLoader: 'CollectionEntityResolver.productVariantCountLoader',
     CollectionBreadcrumbs: 'CollectionService.getBreadcrumbsForMany',

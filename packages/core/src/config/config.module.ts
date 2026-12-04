@@ -245,6 +245,7 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
             this.configService.shippingOptions;
         const { process: paymentProcess, refundDestinations } = this.configService.paymentOptions;
         const { entityIdStrategy, moneyStrategy, slugStrategy } = this.configService.entityOptions;
+        const { marketResolutionStrategy } = this.configService.apiOptions;
         const { errorHandlers } = this.configService.systemOptions;
         const { assetImportStrategy } = this.configService.importExportOptions;
         const { refundProcess: refundProcess } = this.configService.paymentOptions;
@@ -290,6 +291,7 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
             orderSellerStrategy,
             shippingLineAssignmentStrategy,
             stockLocationStrategy,
+            marketResolutionStrategy,
             productVariantPriceSelectionStrategy,
             guestCheckoutStrategy,
             ...refundProcess,

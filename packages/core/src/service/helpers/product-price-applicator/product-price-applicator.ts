@@ -98,7 +98,7 @@ export class ProductPriceApplicator {
         // TODO(v4-channels P3-3): TaxZoneStrategy.determineTaxZone(ctx, zones, channel, order) takes a Channel; pass ctx.market once it takes a Market.
         const activeTaxZone = await this.requestCache.get(
             ctx,
-            CacheKey.ActiveTaxZone_PPA(ctx.marketId, order?.id),
+            CacheKey.ActiveTaxZone_PPA(ctx, order?.id),
             () => taxZoneStrategy.determineTaxZone(ctx, zones, ctx.channel, order),
         );
         if (!activeTaxZone) {

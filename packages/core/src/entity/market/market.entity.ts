@@ -1,11 +1,12 @@
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
-import { Column, Entity, Index, ManyToOne, Unique } from 'typeorm';
+import { Column, Entity, Index, JoinTable, ManyToMany, ManyToOne, Unique } from 'typeorm';
 
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
 import { CustomMarketFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';
+import { Country } from '../region/country.entity';
 import { Store } from '../store/store.entity';
 import { Zone } from '../zone/zone.entity';
 
@@ -16,8 +17,10 @@ import { Zone } from '../zone/zone.entity';
  * Selling into one region in two currencies takes two Markets.
  *
  * Part of the v4 Channel redesign. While {@link Channel} still exists, the {@link ChannelService}
- * keeps one Market per Channel, with the Channel's primary key and its default currency. Nothing
- * reads the Market yet.
+ * keeps one Market per Channel with the Channel's default currency: the default Market of the
+ * Channel's Store (see `Store.defaultMarket`). Further Markets of a Store are created with the
+ * {@link MarketService}. Each request is in one Market of its Store, which the
+ * {@link MarketResolutionStrategy} picks. Prices and taxes don't read the Market yet.
  *
  * @docsCategory entities
  * @since 4.0.0
@@ -64,6 +67,14 @@ export class Market extends VendureEntity implements HasCustomFields {
      */
     @Column({ type: 'varchar', nullable: true })
     taxCountryCode: string | null;
+
+    /**
+     * @description
+     * The countries the Market sells into. Empty means no restriction: every country.
+     */
+    @ManyToMany(type => Country)
+    @JoinTable()
+    countries: Country[];
 
     @Index()
     @ManyToOne(type => Zone)

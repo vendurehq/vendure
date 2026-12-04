@@ -21,6 +21,7 @@ import { assertFound } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Channel, TaxRate } from '../../entity';
+import { Market } from '../../entity/market/market.entity';
 import { Country } from '../../entity/region/country.entity';
 import { Zone } from '../../entity/zone/zone.entity';
 import { EventBus } from '../../event-bus';
@@ -170,8 +171,6 @@ export class ZoneService {
             Permission.DeleteZone,
         ]);
         const deletedZone = new Zone(zone);
-        // TODO(v4-channels P3-1): check the default zones of Markets too, once Markets no longer
-        // mirror a Channel. Until then a Market uses the same zones as its Channel.
         const channelsUsingZone = await this.connection
             .getRepository(ctx, Channel)
             .createQueryBuilder('channel')
@@ -184,6 +183,23 @@ export class ZoneService {
                 result: DeletionResult.NOT_DELETED,
                 message: ctx.translate('message.zone-used-in-channels', {
                     channelCodes: channelsUsingZone.map(t => t.code).join(', '),
+                }),
+            };
+        }
+
+        // Further Markets of a Store have zones of their own
+        const marketsUsingZone = await this.connection
+            .getRepository(ctx, Market)
+            .createQueryBuilder('market')
+            .where('market.defaultTaxZoneId = :id', { id })
+            .orWhere('market.defaultShippingZoneId = :id', { id })
+            .getMany();
+
+        if (0 < marketsUsingZone.length) {
+            return {
+                result: DeletionResult.NOT_DELETED,
+                message: ctx.translate('message.zone-used-in-markets', {
+                    marketCodes: marketsUsingZone.map(m => m.code).join(', '),
                 }),
             };
         }

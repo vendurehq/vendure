@@ -209,7 +209,10 @@ describe('JobQueue', () => {
 
         expect(result.channelId).toBe(1);
         expect(result.storeId).toBe(1);
-        expect(result.marketId).toBe(1);
+        // The scope built from the Channel has no Market, as its id can't be known without a query.
+        // RequestContextService.deserialize() loads it.
+        expect(result.marketId).toBeUndefined();
+        expect(result.fullMarketId).toBe(1);
         expect(result.salesChannelId).toBe(1);
         expect(result.storeCode).toBe('__default_channel__');
         // The job was enqueued in the default Channel, which stands for the global scope

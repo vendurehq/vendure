@@ -19,6 +19,7 @@ import { Logger } from '../../../config/logger/vendure-logger';
 import { CachedSession, CachedSessionUser } from '../../../config/session-cache/session-cache-strategy';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Channel } from '../../../entity/channel/channel.entity';
+import { Market } from '../../../entity/market/market.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { User } from '../../../entity/user/user.entity';
 import { ChannelService } from '../../services/channel.service';
@@ -183,8 +184,10 @@ export class RequestContextService {
     ): Promise<RequestContext> {
         const channelToken = this.getChannelToken(req);
         const channel = await this.channelService.getChannelFromToken(channelToken);
-        const scope = await this.resolveScope(channel, !!channelToken, false, 'request');
         const apiType = getApiType(info);
+        const mirror = await this.resolveScope(channel, !!channelToken, false, 'request');
+        // A copy: the mirror is the cached object
+        const scope = { ...mirror, market: await this.resolveMarket(req, apiType, mirror) };
 
         const hasOwnerPermission = !!requiredPermissions && requiredPermissions.includes(Permission.Owner);
         const languageCode = this.getLanguageCode(req, channel, scope);
@@ -217,11 +220,12 @@ export class RequestContextService {
      * is all that the static `RequestContext.deserialize()` gives.
      *
      * The rows are those of the serialized Store's id, or for a context serialized before v4.0,
-     * of its Channel's id, which the mirror shares. They come from the same per-process cache as a
-     * request's, so this queries the database at most once per Channel and cache period. A global
-     * context without a Store gets none. A Store without its Market or SalesChannel throws an
-     * error, as in `create()`: the mirror is complete after startup, so a missing row is a data
-     * error.
+     * of its Channel's id, which the mirror shares. The Market is the one the context was
+     * serialized in, or the Store's default Market if that one has been deleted since. They come
+     * from the same per-process cache as a request's, so this queries the database at most once
+     * per Channel and cache period. A global context without a Store gets none. A Store without
+     * its Market or SalesChannel throws an error, as in `create()`: the mirror is complete after
+     * startup, so a missing row is a data error.
      *
      * The context keeps the language and currency it was serialized with. Since v4.0, that is the
      * currency of the request which enqueued the job; before, a worker ran in the Channel's
@@ -250,10 +254,9 @@ export class RequestContextService {
         if ((ctx.isGlobal && !ctx.store) || scopeId == null) {
             return ctx;
         }
-        // TODO(v4-channels P11-2): this loads the Market and SalesChannel which mirror the Store,
-        // and ignores the serialized _market and _salesChannel ids, which are the same under the
-        // mirror. Once they can differ, load each by its own id; there are no loaders for that yet.
-        const scope = await this.getStoreMirror(ctx.channel, ctx, scopeId);
+        // TODO(v4-channels P11-2): ignores the serialized _salesChannel id; load it by id once a Store has several.
+        const mirror = await this.getStoreMirror(ctx.channel, ctx, scopeId);
+        const scope = { ...mirror, market: await this.findSerializedMarket(ctx, mirror) };
         // The full rows, in the language and currency the job was enqueued with
         return ctx.copy(ctx.channel, scope, { keepCurrencyAndLanguage: true }) as T;
     }
@@ -349,6 +352,65 @@ export class RequestContextService {
     }
 
     /**
+     * The Market of a request, which the MarketResolutionStrategy picks among the Markets of the
+     * request's Store. A request without a Store, such as a global admin's with several Stores,
+     * has no Market. The strategy returns undefined for the Store's default Market.
+     */
+    private async resolveMarket(
+        req: Request,
+        apiType: ApiType,
+        scope: RequestContextScope,
+    ): Promise<Market | undefined> {
+        const { store, salesChannel } = scope;
+        if (!store) {
+            return scope.market;
+        }
+        const markets = await this.channelService.getStoreMarkets(undefined, store.id);
+        const resolved = await this.configService.apiOptions.marketResolutionStrategy.resolveMarket({
+            req,
+            apiType,
+            marketCode: this.getMarketCode(req),
+            store,
+            salesChannel,
+            markets,
+        });
+        if (!resolved) {
+            return scope.market;
+        }
+        if (!idsAreEqual(resolved.storeId, store.id)) {
+            throw new InternalServerError('error.market-not-in-store', {
+                marketId: String(resolved.id),
+                storeCode: store.code,
+            });
+        }
+        return resolved;
+    }
+
+    /**
+     * The Market a serialized context was in, loaded again with its zones. A Market which was
+     * deleted since gives the Store's default Market, with a warning.
+     */
+    private async findSerializedMarket(
+        ctx: RequestContext,
+        scope: RequestContextScope,
+    ): Promise<Market | undefined> {
+        const serializedId = ctx.market?.id;
+        if (serializedId == null || !scope.store || idsAreEqual(serializedId, scope.market?.id)) {
+            return scope.market;
+        }
+        const markets = await this.channelService.getStoreMarkets(ctx, scope.store.id);
+        const market = markets.find(m => idsAreEqual(m.id, serializedId));
+        if (!market) {
+            Logger.warn(
+                `The Market ${String(serializedId)} of a serialized context no longer exists in the Store ` +
+                    `"${scope.store.code}", so the context has the Store's default Market.`,
+            );
+            return scope.market;
+        }
+        return market;
+    }
+
+    /**
      * The mirror of a Channel which is in the database, by default the one with the Channel's id.
      * A Channel with an id but no full mirror is a data error, which a fallback would hide.
      */
@@ -436,6 +498,12 @@ export class RequestContextService {
             channelToken = req.headers[tokenKey] as string;
         }
         return channelToken;
+    }
+
+    private getMarketCode(req: Request<any, any, any, { [key: string]: any }>): string | undefined {
+        const key = this.configService.apiOptions.marketCodeKey;
+        const value = req?.query?.[key] ?? req?.headers?.[key];
+        return typeof value === 'string' && value ? value : undefined;
     }
 
     private getLanguageCode(

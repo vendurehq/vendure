@@ -44,6 +44,7 @@ import { FulfillmentHandler } from './fulfillment/fulfillment-handler';
 import { FulfillmentProcess } from './fulfillment/fulfillment-process';
 import { JobQueueStrategy } from './job-queue/job-queue-strategy';
 import { VendureLogger } from './logger/vendure-logger';
+import { MarketResolutionStrategy } from './market/market-resolution-strategy';
 import { ActiveOrderStrategy } from './order/active-order-strategy';
 import { ChangedPriceHandlingStrategy } from './order/changed-price-handling-strategy';
 import { GuestCheckoutStrategy } from './order/guest-checkout-strategy';
@@ -158,6 +159,23 @@ export interface ApiOptions {
      * @default 'vendure-token'
      */
     channelTokenKey?: string;
+    /**
+     * @description
+     * The name of the request header, or query parameter, which names the request's
+     * {@link Market} by its code. The {@link DefaultMarketResolutionStrategy} reads it.
+     *
+     * @default 'vendure-market'
+     * @since 4.0.0
+     */
+    marketCodeKey?: string;
+    /**
+     * @description
+     * Picks the {@link Market} of each request which has a Store.
+     *
+     * @default DefaultMarketResolutionStrategy
+     * @since 4.0.0
+     */
+    marketResolutionStrategy?: MarketResolutionStrategy;
     /**
      * @description
      * Set the CORS handling for the server. See the [express CORS docs](https://github.com/expressjs/cors#configuration-options).

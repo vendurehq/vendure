@@ -260,33 +260,34 @@ export function storeMirrorTests(env: { server: TestServer; adminClient: SimpleG
         await expectNoDrift();
     });
 
-    it('a Store, Market or SalesChannel can not be inserted outside the mirror', async () => {
+    it('a Store or SalesChannel can not be inserted outside the mirror, and a Market can', async () => {
         const pool = await dataSource().getRepository(CustomerPool).findOneByOrFail({ code: 'default' });
         const store = await dataSource()
             .getRepository(Store)
             .findOneByOrFail({ code: 'mirror-channel-renamed' });
-        const message = /A (Store|Market|SalesChannel) can't be created on its own yet/;
+        const message = /A (Store|SalesChannel) can't be created on its own yet/;
 
         await expect(
             dataSource()
                 .getRepository(Store)
                 .save(new Store({ code: 'unmirrored-store', pool, defaultLanguageCode: LanguageCode.en })),
         ).rejects.toThrow(message);
-        await expect(
-            dataSource()
-                .getRepository(Market)
-                .save(
-                    new Market({
-                        store,
-                        code: 'unmirrored-market',
-                        currencyCode: CurrencyCode.USD,
-                        defaultLanguageCode: LanguageCode.en,
-                        availableLanguageCodes: [LanguageCode.en],
-                        pricesIncludeTax: false,
-                        taxCountryCode: null,
-                    }),
-                ),
-        ).rejects.toThrow(message);
+        // A Market needn't have its Channel's id: it is a further Market of the Store
+        const market = await dataSource()
+            .getRepository(Market)
+            .save(
+                new Market({
+                    store,
+                    code: 'unmirrored-market',
+                    currencyCode: CurrencyCode.USD,
+                    defaultLanguageCode: LanguageCode.en,
+                    availableLanguageCodes: [LanguageCode.en],
+                    pricesIncludeTax: false,
+                    taxCountryCode: null,
+                }),
+            );
+        await expectNoDrift();
+        await dataSource().getRepository(Market).delete(market.id);
         await expect(
             dataSource()
                 .getRepository(SalesChannel)
