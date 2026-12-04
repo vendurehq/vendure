@@ -38,6 +38,7 @@ import { parseContext } from '../common/parse-context';
 import { internal_getRequestContext, RequestContext } from '../common/request-context';
 import { userHasPermissionsOnCustomField } from '../common/user-has-permissions-on-custom-field';
 import { validateCustomFieldValue } from '../common/validate-custom-field-value';
+import { getEntityNameOfGraphQlType } from '../config/get-custom-fields-config-without-interfaces';
 import { ORDER_LINE_ADD_INPUT_TYPES, ORDER_LINE_ADJUST_INPUT_TYPES } from '../config/graphql-custom-fields';
 
 const ORDER_LINE_CUSTOM_FIELDS_INPUT = 'OrderLineCustomFieldsInput';
@@ -602,11 +603,9 @@ export class CustomFieldProcessingInterceptor implements NestInterceptor {
         }
         // Remove "Create" or "Update" prefix and "Input" suffix
         // e.g., "CreateProductInput" -> "Product", "UpdateCustomerInput" -> "Customer"
-        if (typeName.startsWith('Create')) {
-            return typeName.slice(6, -5); // Remove "Create" and "Input"
-        }
-        if (typeName.startsWith('Update')) {
-            return typeName.slice(6, -5); // Remove "Update" and "Input"
+        if (typeName.startsWith('Create') || typeName.startsWith('Update')) {
+            // A view type such as ProductVariantPrice has the custom fields of its entity
+            return getEntityNameOfGraphQlType(typeName.slice(6, -5));
         }
         return typeName;
     }

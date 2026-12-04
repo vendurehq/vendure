@@ -356,7 +356,7 @@ export class ProductService {
 
     /**
      * @description
-     * Assigns a Product to the specified Channel, and optionally uses a `priceFactor` to set the ProductVariantPrices
+     * Assigns a Product to the specified Channel, and optionally uses a `priceFactor` to set the base prices
      * on the new Channel.
      *
      * Internally, this method will also call {@link ProductVariantService} `assignProductVariantsToChannel()` for

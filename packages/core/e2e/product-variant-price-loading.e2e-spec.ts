@@ -3,9 +3,9 @@ import {
     DefaultJobQueuePlugin,
     DefaultSearchPlugin,
     mergeConfig,
+    PriceListEntry,
     ProductPriceApplicator,
     ProductVariant,
-    ProductVariantPrice,
     RequestContextService,
     TransactionalConnection,
 } from '@vendure/core';
@@ -26,6 +26,8 @@ import { graphql as graphqlShop } from './graphql/graphql-shop';
 import {
     assignProductToChannelDocument,
     createChannelDocument,
+    createProductDocument,
+    createProductVariantsDocument,
     getProductWithVariantsDocument,
     updateChannelDocument,
     updateProductVariantsDocument,
@@ -144,23 +146,31 @@ describe('ProductVariant price loading', () => {
         await server.destroy();
     });
 
-    // OSS-1009 — a plain query no longer loads every Channel's price rows with the variant
-    it('a plain repository query does not load the price rows', async () => {
-        const repository = server.app
+    // The base prices of a variant: the entry of the global default list and of the Store's base list
+    async function basePriceLists(variantId: string) {
+        const entries = await server.app
             .get(TransactionalConnection)
-            .rawConnection.getRepository(ProductVariant);
-        const plain = await repository.findOne({ where: { id: product.variants[0].id.replace('T_', '') } });
+            .rawConnection.getRepository(PriceListEntry)
+            .find({ where: { productVariantId: variantId, minQuantity: 1 }, relations: { priceList: true } });
+        return entries
+            .map(e => (e.priceList.isBase ? `base:${String(e.priceList.ownerStoreId)}` : e.priceList.code))
+            .sort();
+    }
+
+    // A plain query does not load the variant's prices
+    it('a plain repository query does not load the prices', async () => {
+        const id = product.variants[0].id.replace('T_', '');
+        const plain = await server.app
+            .get(TransactionalConnection)
+            .rawConnection.getRepository(ProductVariant)
+            .findOne({ where: { id } });
         expect(plain?.productVariantPrices).toBeUndefined();
-        const withPrices = await repository.findOne({
-            where: { id: product.variants[0].id.replace('T_', '') },
-            relations: { productVariantPrices: true },
-        });
-        expect(withPrices?.productVariantPrices.map(p => String(p.channelId)).sort()).toEqual(['1', '2']);
+        expect(plain?.listPrice).toBeUndefined();
+        expect(await basePriceLists(id)).toEqual(['base:2', 'default-usd']);
     });
 
-    // OSS-1009 — a priced variant carries only the active Channel's prices, so saving it must not
-    // detach the prices of its other Channels
-    it("saving a priced variant keeps the other channels' prices", async () => {
+    // Saving a priced variant must not change the prices of its other Stores
+    it("saving a priced variant keeps the other Stores' prices", async () => {
         const connection = server.app.get(TransactionalConnection);
         const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
         const id = product.variants[0].id.replace('T_', '');
@@ -169,14 +179,11 @@ describe('ProductVariant price loading', () => {
             relations: { taxCategory: true },
         });
         await server.app.get(ProductPriceApplicator).applyChannelPriceAndTax(variant, ctx);
-        expect(variant.productVariantPrices.length).toBe(1);
+        expect(variant.listPrice).toBe(product.variants[0].price);
 
         await connection.getRepository(ctx, ProductVariant).save(variant);
 
-        const prices = await connection
-            .getRepository(ctx, ProductVariantPrice)
-            .find({ where: { variantId: id } });
-        expect(prices.map(p => String(p.channelId)).sort()).toEqual(['1', '2']);
+        expect(await basePriceLists(id)).toEqual(['base:2', 'default-usd']);
     });
 
     it('Admin API shows each Channel its own prices, with one price row per Channel', async () => {
@@ -334,6 +341,52 @@ describe('ProductVariant price loading', () => {
         expect(productVariants.items.map(item => item.id)).toEqual(byUsdPriceDesc.slice(1, 3).map(v => v.id));
         for (const item of productVariants.items) {
             expect(item.prices.map(p => p.currencyCode).sort()).toEqual([CurrencyCode.EUR, CurrencyCode.USD]);
+        }
+    });
+
+    // A Store's Product is sorted by its owner's base prices, also in a global context
+    it("sorts a Store's Product by the base prices of its owner, in the Store and in a global context", async () => {
+        adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+        const { createProduct } = await adminClient.query(createProductDocument, {
+            input: {
+                translations: [
+                    {
+                        languageCode: LanguageCode.en,
+                        name: 'Store lamp',
+                        slug: 'store-lamp',
+                        description: '',
+                    },
+                ],
+            },
+        });
+        await adminClient.query(createProductVariantsDocument, {
+            input: [
+                {
+                    productId: createProduct.id,
+                    sku: 'STORE-LAMP-S',
+                    price: 300,
+                    translations: [{ languageCode: LanguageCode.en, name: 'Small' }],
+                },
+                {
+                    productId: createProduct.id,
+                    sku: 'STORE-LAMP-L',
+                    price: 500,
+                    translations: [{ languageCode: LanguageCode.en, name: 'Large' }],
+                },
+            ],
+        });
+        const sortedByPrice = async (token: string) => {
+            adminClient.setChannelToken(token);
+            const { productVariants } = await adminClient.query(getVariantsSortedByPriceDocument, {
+                options: { filter: { productId: { eq: createProduct.id } }, sort: { price: SortOrder.DESC } },
+            });
+            return productVariants.items.map(item => item.sku);
+        };
+        try {
+            expect(await sortedByPrice(SECOND_CHANNEL_TOKEN)).toEqual(['STORE-LAMP-L', 'STORE-LAMP-S']);
+            expect(await sortedByPrice(E2E_DEFAULT_CHANNEL_TOKEN)).toEqual(['STORE-LAMP-L', 'STORE-LAMP-S']);
+        } finally {
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         }
     });
 });

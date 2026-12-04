@@ -1,13 +1,12 @@
 import { PriceListValidityService } from '../../service/helpers/price-list/price-list-validity.service';
 import { ScheduledTask } from '../scheduled-task';
 
-// TODO(v4-channels P2-4): confirm that price reads check validity as the task's doc says
 /**
  * @description
  * A {@link ScheduledTask} which publishes a {@link PriceListValidityEvent} for the PriceLists whose
  * validity started or ended since its last run. It is for code which stores prices, such as a
- * search index. Reading a price does not depend on it: the price resolver is to check validity at
- * read time, as `validFrom <= time < validUntil`.
+ * search index. Reading a price does not depend on it: the catalog and buyer prices check validity
+ * when they are resolved, as `validFrom <= time < validUntil`.
  *
  * It is part of the default `schedulerOptions.tasks`, with a schedule of every minute. It runs only
  * when a scheduler strategy is configured, such as by the {@link DefaultSchedulerPlugin}: the

@@ -535,7 +535,8 @@ describe('PriceList', () => {
             expect(
                 priceLists.items.every(l => l.owner?.storeId === storeAId || l.owner?.kind === 'GLOBAL'),
             ).toBe(true);
-            expect(priceLists.items.map(l => l.code).sort()).toEqual(['base-usd', 'summer']);
+            // default-usd is the global list that the seeded prices are in
+            expect(priceLists.items.map(l => l.code).sort()).toEqual(['base-usd', 'default-usd', 'summer']);
 
             await asSuperAdminIn(STORE_B_TOKEN);
             const { priceList } = await adminClient.query(priceListDocument, { id: saleId });
@@ -797,6 +798,30 @@ describe('PriceList', () => {
             });
             globalListId = createPriceList.id;
             expect(createPriceList.owner).toEqual({ kind: 'GLOBAL', storeId: null });
+        });
+
+        // The global default lists are found by their code, so other global lists can't take it
+        it('reserves the codes of the global default lists', async () => {
+            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            await assertThrowsWithMessage(
+                () =>
+                    adminClient.query(createPriceListDocument, {
+                        input: {
+                            name: 'Not the default',
+                            code: 'default-eur',
+                            currencyCode: CurrencyCode.EUR,
+                            pricesIncludeTax: false,
+                        },
+                    }),
+                'The price list code "default-eur" is reserved',
+            )();
+            await assertThrowsWithMessage(
+                () =>
+                    adminClient.query(updatePriceListDocument, {
+                        input: { id: globalListId, code: 'default-usd' },
+                    }),
+                'The price list code "default-usd" is reserved',
+            )();
         });
 
         it('is public, without percentages', async () => {

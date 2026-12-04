@@ -11,8 +11,8 @@ import { TransactionalConnection } from '../../../connection/transactional-conne
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
 import { PriceListTarget } from '../../../entity/price-list/price-list-target.entity';
 import { PriceList } from '../../../entity/price-list/price-list.entity';
-import { Product } from '../../../entity/product/product.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
+import { Product } from '../../../entity/product/product.entity';
 
 import {
     buildPriceListResolutionSql,
@@ -68,6 +68,16 @@ export interface PriceListBuyerPriceItem {
  */
 export const PRICE_LIST_RESOLUTION_CHUNK = 5000;
 
+/**
+ * @description
+ * The most distinct quantities that one query resolves. Each adds a branch to the query, so an
+ * order with many lines of different quantities is resolved in several queries rather than in one
+ * that exhausts the database's memory for query plans.
+ *
+ * @internal
+ */
+export const PRICE_LIST_RESOLUTION_QUANTITIES = 20;
+
 interface ResolutionRow {
     qty: number | string;
     variant_id: ID;
@@ -99,13 +109,16 @@ interface ResolutionRow {
  * list's start or end needs no re-pricing for reads. Seller offers are not resolved yet; the offer
  * is always the shop's.
  *
- * A call resolves at most {@link PRICE_LIST_RESOLUTION_CHUNK} (variant, quantity) pairs per query,
- * and runs one query per chunk beyond that, so that no engine's limit on bound parameters is
- * reached.
+ * A call resolves at most {@link PRICE_LIST_RESOLUTION_CHUNK} (variant, quantity) pairs and
+ * {@link PRICE_LIST_RESOLUTION_QUANTITIES} distinct quantities per query, and runs one query per
+ * chunk beyond that, so that no engine's limit on bound parameters is reached.
+ *
+ * The {@link ProductPriceApplicator} resolves catalog prices through it, and the
+ * {@link DefaultProductVariantBuyerPriceStrategy} buyer prices. It is internal: those two are the
+ * public surface, since the query's shape changes with Seller offers.
  *
  * @internal
  */
-// TODO(v4-channels P2-4): wire this into the ProductPriceApplicator and the default buyer-price layer, and decide the public surface.
 @Injectable()
 export class PriceListResolver {
     private names: PriceListResolverNames | undefined;
@@ -162,8 +175,7 @@ export class PriceListResolver {
             new Map(items.map(item => [resultKey(item.productVariantId, item.quantity), item])).values(),
         );
         const results = new Map<string, PriceListResolvedPrice>();
-        for (let i = 0; i < pairs.length; i += PRICE_LIST_RESOLUTION_CHUNK) {
-            const chunk = pairs.slice(i, i + PRICE_LIST_RESOLUTION_CHUNK);
+        for (const chunk of chunkPairs(pairs)) {
             for (const [key, price] of await this.resolveChunk(ctx, chunk, scope, targetKeys)) {
                 results.set(key, price);
             }
@@ -267,6 +279,48 @@ export class PriceListResolver {
         }
         return this.names;
     }
+}
+
+/**
+ * Splits the pairs into chunks of at most {@link PRICE_LIST_RESOLUTION_CHUNK} pairs and
+ * {@link PRICE_LIST_RESOLUTION_QUANTITIES} distinct quantities, keeping the pairs of a quantity
+ * together where they fit.
+ *
+ * @internal
+ */
+export function chunkPairs(pairs: PriceListBuyerPriceItem[]): PriceListBuyerPriceItem[][] {
+    const byQuantity = new Map<number, PriceListBuyerPriceItem[]>();
+    for (const pair of pairs) {
+        const group = byQuantity.get(pair.quantity);
+        if (group) {
+            group.push(pair);
+        } else {
+            byQuantity.set(pair.quantity, [pair]);
+        }
+    }
+    const chunks: PriceListBuyerPriceItem[][] = [];
+    let current: PriceListBuyerPriceItem[] = [];
+    let quantities = 0;
+    for (const group of byQuantity.values()) {
+        if (quantities === PRICE_LIST_RESOLUTION_QUANTITIES) {
+            chunks.push(current);
+            current = [];
+            quantities = 0;
+        }
+        quantities++;
+        for (const pair of group) {
+            if (current.length === PRICE_LIST_RESOLUTION_CHUNK) {
+                chunks.push(current);
+                current = [];
+                quantities = 1;
+            }
+            current.push(pair);
+        }
+    }
+    if (current.length) {
+        chunks.push(current);
+    }
+    return chunks;
 }
 
 function resultKey(variantId: ID, quantity: number): string {

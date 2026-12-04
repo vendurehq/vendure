@@ -1,19 +1,19 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 
-import { omit } from '@vendure/common/lib/omit';
 import { CurrencyCode, LanguageCode, StoreGlobalCatalog } from '@vendure/common/lib/generated-types';
+import { omit } from '@vendure/common/lib/omit';
 import { ID, Type } from '@vendure/common/lib/shared-types';
 import {
     DefaultAssetImportStrategy,
     FacetValue,
     Listing,
     ListingStatus,
+    PriceListEntry,
     Product,
     ProductAsset,
     ProductOptionGroup,
     ProductStore,
     ProductVariant,
-    ProductVariantPrice,
     TransactionalConnection,
     User,
 } from '@vendure/core';
@@ -348,21 +348,15 @@ describe('Import resolver', () => {
         // channel (created by the earlier 'imports products' test) so we can assert the
         // re-import REUSES them rather than creating duplicates in the new channel.
         const defaultResult = await adminClient.query(getProductsDocument1, { options: {} });
-        const defaultSmock = defaultResult.products.items.find(
-            (p: any) => p.name === 'Artists Smock',
-        );
+        const defaultSmock = defaultResult.products.items.find((p: any) => p.name === 'Artists Smock');
         const defaultPaper = defaultResult.products.items.find(
             (p: any) => p.name === 'Perfect Paper Stretcher',
         );
         if (!defaultSmock || !defaultPaper) {
-            throw new Error(
-                'Expected products to exist in the default channel from the earlier import',
-            );
+            throw new Error('Expected products to exist in the default channel from the earlier import');
         }
         const defaultSmockFacetValueIds = idsByName(defaultSmock.facetValues);
-        const defaultPaperVariantFacetValueIds = idsByName(
-            defaultPaper.variants[0].facetValues,
-        );
+        const defaultPaperVariantFacetValueIds = idsByName(defaultPaper.variants[0].facetValues);
 
         // Create a new channel
         await adminClient.query(createChannelDocument, {
@@ -405,9 +399,7 @@ describe('Import resolver', () => {
             const paperStretcher = productResult.products.items.find(
                 (p: any) => p.name === 'Perfect Paper Stretcher',
             );
-            const smock = productResult.products.items.find(
-                (p: any) => p.name === 'Artists Smock',
-            );
+            const smock = productResult.products.items.find((p: any) => p.name === 'Artists Smock');
 
             if (!paperStretcher || !smock) {
                 throw new Error('Expected products to be found in second channel');
@@ -417,10 +409,7 @@ describe('Import resolver', () => {
             expect(smock.facetValues.map(byName).sort()).toEqual(['Denim', 'clothes']);
 
             // Verify variant-level facets are present in the new channel
-            expect(paperStretcher.variants[0].facetValues.map(byName).sort()).toEqual([
-                'Accessory',
-                'KB',
-            ]);
+            expect(paperStretcher.variants[0].facetValues.map(byName).sort()).toEqual(['Accessory', 'KB']);
 
             // Assert the facets/facetValues are the SAME entities as the default channel
             // (reused and assigned to this channel), not freshly-created duplicates.
@@ -438,20 +427,13 @@ describe('Import resolver', () => {
 
         // The default channel must be unharmed by the re-import (entities shared, not moved).
         const defaultAfter = await adminClient.query(getProductsDocument1, { options: {} });
-        const smockAfter = defaultAfter.products.items.find(
-            (p: any) => p.name === 'Artists Smock',
-        );
-        const paperAfter = defaultAfter.products.items.find(
-            (p: any) => p.name === 'Perfect Paper Stretcher',
-        );
+        const smockAfter = defaultAfter.products.items.find((p: any) => p.name === 'Artists Smock');
+        const paperAfter = defaultAfter.products.items.find((p: any) => p.name === 'Perfect Paper Stretcher');
         if (!smockAfter || !paperAfter) {
             throw new Error('Expected products to still exist in the default channel after re-import');
         }
         expect(smockAfter.facetValues.map(byName).sort()).toEqual(['Denim', 'clothes']);
-        expect(paperAfter.variants[0].facetValues.map(byName).sort()).toEqual([
-            'Accessory',
-            'KB',
-        ]);
+        expect(paperAfter.variants[0].facetValues.map(byName).sort()).toEqual(['Accessory', 'KB']);
     }, 30000);
 
     describe('asset urls', () => {
@@ -546,6 +528,11 @@ describe('Import resolver', () => {
         const numericId = (id: string) => Number(String(id).replace('T_', ''));
         // The e2e config gives the API ids a prefix; the rows read from the database have none
         const apiId = (id: ID) => `T_${String(id)}`;
+        const basePrices = (productVariantId: ID) =>
+            repository(PriceListEntry).find({
+                where: { productVariantId, minQuantity: 1 },
+                relations: { priceList: true },
+            });
         const repository = <T extends ObjectLiteral>(entity: Type<T>) =>
             server.app.get(TransactionalConnection).rawConnection.getRepository(entity);
 
@@ -687,7 +674,12 @@ describe('Import resolver', () => {
                 price: 12000,
                 customFields: { storeNote: 'A note' },
             });
-            // TODO(v4-channels P2-4): Store A's price is a ProductVariantPrice of its Channel for now; check its price list survives the reimport.
+            // It is the entry of Store A's base list, which the reimport leaves alone
+            expect(
+                (await basePrices(black.id))
+                    .filter(e => String(e.priceList.ownerStoreId) === String(numericId(storeAId)))
+                    .map(e => e.price),
+            ).toEqual([12000]);
 
             // Unpaused, Store A sells it at its own price again
             adminClient.setChannelToken(STORE_A_TOKEN);
@@ -782,9 +774,13 @@ describe('Import resolver', () => {
             const after = await load();
             expect((await adminVariant(white.id, E2E_DEFAULT_CHANNEL_TOKEN))?.stockOnHand).toBe(5);
             expect(after.trackInventory).toBe(before.trackInventory);
-            expect(after.product.facetValues.map(fv => fv.id)).toEqual(before.product.facetValues.map(fv => fv.id));
+            expect(after.product.facetValues.map(fv => fv.id)).toEqual(
+                before.product.facetValues.map(fv => fv.id),
+            );
             expect(after.facetValues.map(fv => fv.id)).toEqual(before.facetValues.map(fv => fv.id));
-            expect(after.product.translations[0].description).toBe(before.product.translations[0].description);
+            expect(after.product.translations[0].description).toBe(
+                before.product.translations[0].description,
+            );
         });
 
         it('keeps the assets of a Product when the row names none, and replaces them when it names some', async () => {
@@ -970,7 +966,8 @@ describe('Import resolver', () => {
             expect(result.imported).toBe(1);
             const [copy] = await variantsBySku('KETTLE-W-copy');
             expect(
-                (await adminVariant(copy.id, E2E_DEFAULT_CHANNEL_TOKEN, storeVariantWithPriceDocument))?.price,
+                (await adminVariant(copy.id, E2E_DEFAULT_CHANNEL_TOKEN, storeVariantWithPriceDocument))
+                    ?.price,
             ).toBe(7700);
 
             // A new value would add an option to the group which the original also uses
@@ -983,7 +980,7 @@ describe('Import resolver', () => {
             expect(await variantsBySku('KETTLE-G-copy')).toEqual([]);
         });
 
-        it('a Store import writes the price in the Store\'s own currency', async () => {
+        it("a Store import writes the price in the Store's own currency", async () => {
             const { createChannel } = await adminClient.query(createChannelDocument, {
                 input: {
                     code: 'import-store-eur',
@@ -996,15 +993,21 @@ describe('Import resolver', () => {
                 },
             });
             const eurStoreId = numericId((createChannel as { id: string }).id);
-            expect((await importCsv('product-import-store-values.csv', 'import-store-eur')).errors).toEqual([]);
+            expect((await importCsv('product-import-store-values.csv', 'import-store-eur')).errors).toEqual(
+                [],
+            );
             const [mug] = (await variantsBySku('MUG-1')).filter(
                 v => String(v.product.ownerStoreId) === String(eurStoreId),
             );
-            const prices = await repository(ProductVariantPrice).find({ where: { variantId: mug.id } });
-            expect(prices.find(p => String(p.channelId) === String(eurStoreId))?.currencyCode).toBe(
-                CurrencyCode.EUR,
-            );
-            expect(prices.find(p => String(p.channelId) === '1')?.currencyCode).toBe(CurrencyCode.USD);
+            // The price goes to the Store's base list in its currency, and to no global list
+            const prices = await basePrices(mug.id);
+            expect(
+                prices.map(e => ({
+                    storeId: String(e.priceList.ownerStoreId),
+                    isBase: e.priceList.isBase,
+                    currencyCode: e.priceList.currencyCode,
+                })),
+            ).toEqual([{ storeId: String(eurStoreId), isBase: true, currencyCode: CurrencyCode.EUR }]);
         });
     });
 });

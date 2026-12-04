@@ -1151,14 +1151,16 @@ describe('ChannelAware Products and ProductVariants', () => {
                     {
                         productId: createProduct.id,
                         sku: 'OSS-666-CASCADE-S',
-                        price: 1000,
+                        // The owner Store sells in GBP, so the price goes to its GBP base list
+                        prices: [{ currencyCode: CurrencyCode.GBP, price: 1000 }],
                         optionIds: [createProductOptionGroup.options[0].id],
                         translations: [{ languageCode: LanguageCode.en, name: 'Cascade S' }],
                     },
                     {
                         productId: createProduct.id,
                         sku: 'OSS-666-CASCADE-L',
-                        price: 1000,
+                        // The owner Store sells in GBP, so the price goes to its GBP base list
+                        prices: [{ currencyCode: CurrencyCode.GBP, price: 1000 }],
                         optionIds: [createProductOptionGroup.options[1].id],
                         translations: [{ languageCode: LanguageCode.en, name: 'Cascade L' }],
                     },

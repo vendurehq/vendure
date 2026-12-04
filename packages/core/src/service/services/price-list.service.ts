@@ -12,7 +12,6 @@ import {
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { In, IsNull } from 'typeorm';
 
-
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
 import { PUBLIC_BUYER_TARGET_TYPE } from '../../common/constants';
@@ -31,6 +30,7 @@ import { PriceListEvent } from '../../event-bus/events/price-list-event';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
+import { GLOBAL_DEFAULT_PRICE_LIST_CODE_PREFIX } from '../helpers/price-list/global-default-price-list';
 import { assertPriceListEntryRules, assertPriceListRules } from '../helpers/price-list/price-list-rules';
 import { getReadableOwners, isReadableOwned, isVisibleInStore } from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
@@ -189,6 +189,7 @@ export class PriceListService {
         list.markets = await this.getAllowedMarkets(ctx, list, input.marketIds ?? []);
         this.assertRules(list);
         await this.assertTargetsExist(ctx, list);
+        this.assertCodeNotReserved(list);
         await this.assertCodeFree(ctx, list);
         const saved = await this.connection.getRepository(ctx, PriceList).save(list);
         await this.customFieldRelationService.updateRelations(ctx, PriceList, input, saved);
@@ -215,6 +216,7 @@ export class PriceListService {
         ) {
             throw new UserInputError('error.price-list-base-prices-include-tax');
         }
+        const originalCode = list.code;
         const updated = patchEntity(list, fields);
         if (targets) {
             updated.targets = mergeTargets(list.targets, toTargets(targets));
@@ -225,6 +227,9 @@ export class PriceListService {
         this.assertRules(updated);
         if (targets) {
             await this.assertTargetsExist(ctx, updated);
+        }
+        if (input.code != null && input.code !== originalCode) {
+            this.assertCodeNotReserved(updated);
         }
         if (input.code != null) {
             await this.assertCodeFree(ctx, updated);
@@ -410,6 +415,23 @@ export class PriceListService {
             if (!found) {
                 throw new UserInputError('error.price-list-target-not-found', { type, targetId });
             }
+        }
+    }
+
+    /**
+     * The global default lists are found by their code, so no other global list may take one. Only
+     * a new code is checked: the global default lists themselves are not created here.
+     */
+    private assertCodeNotReserved(list: PriceList) {
+        if (
+            list.ownerStoreId == null &&
+            list.ownerSellerId == null &&
+            list.code.startsWith(GLOBAL_DEFAULT_PRICE_LIST_CODE_PREFIX)
+        ) {
+            throw new UserInputError('error.price-list-code-reserved', {
+                code: list.code,
+                prefix: GLOBAL_DEFAULT_PRICE_LIST_CODE_PREFIX,
+            });
         }
     }
 
