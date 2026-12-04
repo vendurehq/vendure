@@ -268,6 +268,35 @@ describe('ProductVariant price loading', () => {
         );
     });
 
+    // A Channel still has its own Store, so two Channels in one Store are set up by hand
+    it('does not batch together two Channels which share a Store', async () => {
+        const ctx = await server.app.get(RequestContextService).create({ apiType: 'shop' });
+        const variantService = server.app.get(ProductVariantService);
+        const batch = vi.spyOn(variantService as any, 'getVariantsByProductIds');
+
+        const first = variantService.loadVariantsByProductId(ctx, 1);
+        const otherChannel = Object.assign(Object.create(Object.getPrototypeOf(ctx.channel)), ctx.channel, {
+            id: 999,
+        });
+        Object.assign(ctx, { _channel: otherChannel });
+        const second = variantService.loadVariantsByProductId(ctx, 1);
+        await Promise.all([first, second]);
+
+        expect(batch).toHaveBeenCalledTimes(2);
+    });
+
+    it('applies the Admin list limit to the variants of a Product', async () => {
+        const { apiOptions } = server.app.get(ConfigService);
+        const { adminListQueryLimit } = apiOptions;
+        try {
+            Object.assign(apiOptions, { adminListQueryLimit: 2 });
+            const { product } = await adminClient.query(getProductWithVariantsDocument, { id: 'T_1' });
+            expect(product?.variants.map(v => v.id)).toEqual(['T_1', 'T_2']);
+        } finally {
+            Object.assign(apiOptions, { adminListQueryLimit });
+        }
+    });
+
     it('Admin API shows each Channel its own prices, with one price row per Channel', async () => {
         adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
         const { product: secondChannelProduct } = await adminClient.query(getProductWithVariantsDocument, {

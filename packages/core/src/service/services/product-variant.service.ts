@@ -292,9 +292,12 @@ export class ProductVariantService {
         productId: ID,
         relations?: RelationPaths<ProductVariant>,
     ): Promise<Array<Translated<ProductVariant>>> {
-        // The price scope is part of the key, as a RequestContext can be switched to another Channel
+        // A RequestContext can be switched to another Channel. Shop visibility is per Channel and
+        // API type, and prices are per price scope
         const scope = priceScopeOf(ctx);
         const key = [
+            ctx.channelId,
+            ctx.apiType,
             scope?.storeId,
             scope?.marketId,
             scope?.currencyCode,
@@ -358,7 +361,8 @@ export class ProductVariantService {
             .orderBy()
             .skip(undefined)
             .take(undefined);
-        // The strategy is otherwise applied only to a query which is run, not to a subquery
+        // getQuery() bypasses the repository proxy, which applies the strategy only when a query is
+        // run, so it is applied here
         this.configService.authOptions.entityAccessControlStrategy.applyAccessControl?.(
             ranked,
             ProductVariant,
