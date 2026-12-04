@@ -897,7 +897,7 @@ describe('checkShipping', () => {
 
 describe('checkPaymentMethods and checkStockLocations', () => {
     it('suggest creating a method with the first configured handler', async () => {
-        const paymentMethodService = { findAll: () => Promise.resolve({ items: [], totalItems: 0 }) } as any;
+        const paymentMethodService = { getEnabledStorePaymentMethods: () => Promise.resolve([]) } as any;
         const configService = { paymentOptions: { paymentMethodHandlers: [{ code: 'card' }] } } as any;
         const [finding] = await checkPaymentMethods(input(), paymentMethodService, configService);
         expect(finding.code).toBe('store.channel.no-payment-method');
@@ -905,7 +905,7 @@ describe('checkPaymentMethods and checkStockLocations', () => {
     });
 
     it('give no fix when no payment handler is configured', async () => {
-        const paymentMethodService = { findAll: () => Promise.resolve({ items: [], totalItems: 0 }) } as any;
+        const paymentMethodService = { getEnabledStorePaymentMethods: () => Promise.resolve([]) } as any;
         const configService = { paymentOptions: { paymentMethodHandlers: [] } } as any;
         const [finding] = await checkPaymentMethods(input(), paymentMethodService, configService);
         expect(finding.fixes).toEqual([]);
@@ -916,7 +916,10 @@ describe('checkPaymentMethods and checkStockLocations', () => {
         const stockLocationService = { findAll: () => Promise.resolve({ items: [], totalItems: 0 }) } as any;
         const [finding] = await checkStockLocations(input(), stockLocationService);
         expect(finding).toMatchObject({ code: 'store.channel.no-stock-location', severity: 'ERROR' });
-        const present = { findAll: () => Promise.resolve({ items: [{}], totalItems: 1 }) } as any;
+        const present = {
+            findAll: () => Promise.resolve({ items: [{}], totalItems: 1 }),
+            getEnabledStorePaymentMethods: () => Promise.resolve([{}]),
+        } as any;
         expect(await checkStockLocations(input(), present)).toEqual([]);
     });
 });

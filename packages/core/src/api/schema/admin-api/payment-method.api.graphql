@@ -5,6 +5,17 @@ type Query {
     paymentMethodHandlers: [ConfigurableOperationDefinition!]!
 }
 
+extend type PaymentMethod {
+    """
+    The Store which owns the PaymentMethod. Since 4.0.0
+    """
+    owner: Owner
+    """
+    The Markets in which the method is offered. Empty means every Market of its Store. Since 4.0.0
+    """
+    markets: [Market!]!
+}
+
 type Mutation {
     "Create existing PaymentMethod"
     createPaymentMethod(input: CreatePaymentMethodInput!): PaymentMethod!
@@ -17,9 +28,11 @@ type Mutation {
 
     "Assigns PaymentMethods to the specified Channel"
     assignPaymentMethodsToChannel(input: AssignPaymentMethodsToChannelInput!): [PaymentMethod!]!
+        @deprecated(reason: "A PaymentMethod is owned by one Store, and only that Store offers it")
 
     "Removes PaymentMethods from the specified Channel"
     removePaymentMethodsFromChannel(input: RemovePaymentMethodsFromChannelInput!): [PaymentMethod!]!
+        @deprecated(reason: "A PaymentMethod is owned by one Store, and only that Store offers it")
 }
 
 type PaymentMethodList implements PaginatedList {
@@ -43,6 +56,8 @@ input CreatePaymentMethodInput {
     checker: ConfigurableOperationInput
     handler: ConfigurableOperationInput!
     translations: [PaymentMethodTranslationInput!]!
+    "The Markets of the active Store to restrict the method to. Empty means all of them. Since 4.0.0"
+    marketIds: [ID!]
 }
 
 input UpdatePaymentMethodInput {
@@ -52,6 +67,8 @@ input UpdatePaymentMethodInput {
     checker: ConfigurableOperationInput
     handler: ConfigurableOperationInput
     translations: [PaymentMethodTranslationInput!]
+    "The Markets of the owning Store to restrict the method to. Empty means all of them. Since 4.0.0"
+    marketIds: [ID!]
 }
 
 input AssignPaymentMethodsToChannelInput {

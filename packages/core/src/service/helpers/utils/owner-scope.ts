@@ -169,7 +169,7 @@ export function isOwnedBySameOwnerOrGlobal(entity: Owned, other: Owned): boolean
 
 /**
  * @description
- * The id of the Store of a Channel, which is the Channel's own id while Channel exists.
+ * The id of the Store of a Channel, which is the Channel's own id while a Store has the id of its Channel.
  *
  * @internal
  */
