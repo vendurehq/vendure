@@ -85,7 +85,7 @@ class PaymentMethod extends VendureEntity implements Translatable, ChannelAware,
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options?: <a href='/reference/typescript-api/entities/channel-custom-fields-options#channelcustomfieldsoptions'>ChannelCustomFieldsOptions</a><CustomPaymentMethodFields>) => Promise<Partial<CustomPaymentMethodFields> | undefined>`}  since="4.0.0"  />
 
-Returns the values of the PaymentMethod's channel-scoped custom fields in a Channel, or `undefined` if
+Returns the values of the PaymentMethod's Store-scoped custom fields in a Channel, or `undefined` if
 it is not assigned to that Channel. A PaymentMethod loaded with a RequestContext already has the
 values of its Channel on `customFields`: see `ChannelAssignmentService.getChannelCustomFields`for when to use this method, and its options.
 

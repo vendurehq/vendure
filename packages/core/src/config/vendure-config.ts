@@ -5,10 +5,13 @@ import { LanguageCode } from '@vendure/common/lib/generated-types';
 import { ValidationContext } from 'graphql';
 import { DataSourceOptions } from 'typeorm';
 
+import type { RequestContext } from '../api/common/request-context';
 import type { TransactionIsolationLevel } from '../api/decorators/transaction.decorator';
 import { Middleware } from '../common';
 import { PermissionDefinition } from '../common/permission-definition';
+import type { Order } from '../entity/order/order.entity';
 import { JobBufferStorageStrategy } from '../job-queue/job-buffer/job-buffer-storage-strategy';
+import { StoreCatalogMigrationOptions } from '../migration-utils/v4_0_stores_catalog';
 import { ScheduledTask } from '../scheduler/scheduled-task';
 import { SchedulerStrategy } from '../scheduler/scheduler-strategy';
 
@@ -719,6 +722,27 @@ export interface OrderOptions {
     orderPricingStrategy?: OrderPricingStrategy;
     /**
      * @description
+     * The largest total of the `rounding` surcharges that a pricing run may return, in stored
+     * money units. Over it, Vendure stores the prices as an `estimate` with a
+     * `ROUNDING_LIMIT_EXCEEDED` pricing problem and logs an error, so the Order can't move to
+     * `ArrangingPayment` until the difference is explained.
+     *
+     * The default is one of the currency's smallest units (such as one cent) per tax line on the
+     * Order. A store with cash rounding, or an external price service that rounds to 0.05, sets a
+     * larger limit. A function gets the RequestContext, the Order as priced and the default
+     * limit, and may return a Promise, so the limit can depend on the Channel or the currency.
+     * The Order is the priced working copy: it has its lines, shipping lines, surcharges, currency
+     * and totals, but not its Channels, payments, fulfillments, modifications or seller Orders.
+     * Read the Channel from the RequestContext.
+     *
+     * @default (ctx, order, defaultLimit) => defaultLimit
+     * @since 4.0.0
+     */
+    roundingPartLimit?:
+        | number
+        | ((ctx: RequestContext, order: Order, defaultLimit: number) => number | Promise<number>);
+    /**
+     * @description
      * Allows the definition of custom states and transition logic for the order process state machine.
      * Takes an array of objects implementing the {@link OrderProcess} interface.
      *
@@ -989,6 +1013,17 @@ export interface CatalogOptions {
      * @since 2.0.0
      */
     stockLocationStrategy?: StockLocationStrategy;
+    /**
+     * @description
+     * The options of the Store catalog migration when Vendure runs it on startup, which it does
+     * only with `dbConnectionOptions.synchronize` enabled on a database upgraded from v3. A
+     * migration passes them to {@link migrateStoreCatalog} instead. See
+     * {@link StoreCatalogMigrationOptions}.
+     *
+     * @default { allStores: 'detect' }
+     * @since 4.0.0
+     */
+    storeCatalogMigration?: Pick<StoreCatalogMigrationOptions, 'allStores'>;
 }
 
 /**

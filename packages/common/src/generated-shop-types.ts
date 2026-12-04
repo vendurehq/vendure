@@ -836,10 +836,10 @@ export type CustomField = {
 
 export type CustomFieldConfig = BooleanCustomFieldConfig | DateTimeCustomFieldConfig | FloatCustomFieldConfig | IntCustomFieldConfig | LocaleStringCustomFieldConfig | LocaleTextCustomFieldConfig | RelationCustomFieldConfig | StringCustomFieldConfig | StructCustomFieldConfig | TextCustomFieldConfig;
 
-/** Where the value of a custom field lives: one value for the entity, or a separate value per Channel. */
+/** Where the value of a custom field lives: one value for the entity, or a separate value per Store. */
 export enum CustomFieldScope {
-  channel = 'channel',
-  global = 'global'
+  global = 'global',
+  store = 'store'
 }
 
 export type Customer = Node & {
@@ -2195,6 +2195,11 @@ export type Order = Node & {
   orderPlacedAt?: Maybe<Scalars['DateTime']['output']>;
   payments?: Maybe<Array<Payment>>;
   /**
+   * What the last pricing run couldn't price, such as an item an external price service rejected,
+   * or a rounding part over the limit. Empty when there were none.
+   */
+  pricingProblems: Array<OrderPricingProblem>;
+  /**
    * `ESTIMATE` while the prices may still change, for example while an external price service is
    * unavailable, and `FINAL` once they are settled.
    */
@@ -2418,6 +2423,19 @@ export type OrderPaymentStateError = ErrorResult & {
   __typename?: 'OrderPaymentStateError';
   errorCode: ErrorCode;
   message: Scalars['String']['output'];
+};
+
+/** A part of the Order that the last pricing run couldn't price, or a check of its result that failed. */
+export type OrderPricingProblem = {
+  __typename?: 'OrderPricingProblem';
+  /** A machine-readable reason, such as `PRICING_UNAVAILABLE`, `ROUNDING_LIMIT_EXCEEDED` or `LINE_QUANTITY_LIMITED` */
+  code: Scalars['String']['output'];
+  /** A description of the problem, which may be shown to the customer */
+  message: Scalars['String']['output'];
+  /** Set when the problem is with one OrderLine */
+  orderLineId?: Maybe<Scalars['ID']['output']>;
+  /** Set when a chosen shipping option could not be priced */
+  shippingLineId?: Maybe<Scalars['ID']['output']>;
 };
 
 export enum OrderPricingStatus {
@@ -3746,11 +3764,11 @@ export type TaxCategory = Node & {
 export type TaxLine = {
   __typename?: 'TaxLine';
   /**
-   * The tax of the whole item (OrderLine, ShippingLine or Surcharge) for this TaxLine. The amounts
-   * of an item's tax lines add up to its price with tax minus its price without tax. `taxRate` is
-   * the nominal rate, for display. Null only on a tax line that was never priced.
+   * The tax of the whole item (OrderLine, ShippingLine, Surcharge or Charge) for this TaxLine. The
+   * amounts of an item's tax lines add up to its price with tax minus its price without tax.
+   * `taxRate` is the nominal rate, for display.
    */
-  amount?: Maybe<Scalars['Money']['output']>;
+  amount: Scalars['Money']['output'];
   /** The tax code of an ERP or tax engine, if it sets one. The tax summary groups by it. */
   code?: Maybe<Scalars['String']['output']>;
   description: Scalars['String']['output'];

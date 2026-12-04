@@ -363,6 +363,21 @@ describe('RequestContextService', () => {
             expect(channelService.getStoreMirror).not.toHaveBeenCalled();
         });
 
+        it('gives a global context without a Store the Store of the default Channel when asked', async () => {
+            const { service, channelService } = createService(fullMirror(), 2);
+            const ctx = new RequestContext({
+                apiType: 'admin',
+                channel,
+                isGlobal: true,
+                isAuthorized: true,
+                authorizedAsOwnerOnly: false,
+            });
+            const result = await service.forChannel(ctx, channel, { withStore: true });
+            expect(channelService.getStoreMirror).toHaveBeenCalledWith(ctx, '1');
+            expect(result.isGlobal).toBe(true);
+            expect(result.storeId).toBe('1');
+        });
+
         // With one Store, a global context has the Store's language (the single-Store rule)
         it('keeps the config default language of a global context without a Store in its own Channel', async () => {
             const { service } = createService(fullMirror(), 2);

@@ -1,11 +1,12 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { AdjustmentType, LanguageCode, TaxLine } from '@vendure/common/lib/generated-types';
+import { AdjustmentType, LanguageCode } from '@vendure/common/lib/generated-types';
 import { summate } from '@vendure/common/lib/shared-utils';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
 import { Injector } from '../../../common/injector';
+import { TaxRateLine } from '../../../common/order-pricing/order-price-snapshot-types';
 import { PromotionItemAction, PromotionOrderAction, PromotionShippingAction } from '../../../config';
 import { ensureConfigLoaded } from '../../../config/config-helpers';
 import { ConfigService } from '../../../config/config.service';
@@ -2484,11 +2485,11 @@ describe('OrderCalculator', () => {
 
 describe('OrderCalculator with custom TaxLineCalculationStrategy', () => {
     let orderCalculator: OrderCalculator;
-    const newYorkStateTaxLine: TaxLine = {
+    const newYorkStateTaxLine: TaxRateLine = {
         description: 'New York state sales tax',
         taxRate: 4,
     };
-    const nycCityTaxLine: TaxLine = {
+    const nycCityTaxLine: TaxRateLine = {
         description: 'NYC sales tax',
         taxRate: 4.5,
     };
@@ -2499,9 +2500,9 @@ describe('OrderCalculator with custom TaxLineCalculationStrategy', () => {
      * tax handling as in the US where multiple tax rates can apply based on location data.
      */
     class CustomTaxLineCalculationStrategy implements TaxLineCalculationStrategy {
-        calculate(args: CalculateTaxLinesArgs): Promise<TaxLine[]> {
+        calculate(args: CalculateTaxLinesArgs): Promise<TaxRateLine[]> {
             const { order } = args;
-            const taxLines: TaxLine[] = [];
+            const taxLines: TaxRateLine[] = [];
             if (order.shippingAddress?.province === 'New York') {
                 taxLines.push(newYorkStateTaxLine);
                 if (order.shippingAddress?.city === 'New York City') {

@@ -146,6 +146,7 @@ export const defaultConfig: RuntimeVendureConfig = {
         }),
         productVariantBuyerPriceStrategy: new DefaultProductVariantBuyerPriceStrategy(),
         stockDisplayStrategy: new DefaultStockDisplayStrategy(),
+        storeCatalogMigration: { allStores: 'detect' },
         stockLocationStrategy: new MultiChannelStockLocationStrategy(),
     },
     assetOptions: {
@@ -187,6 +188,7 @@ export const defaultConfig: RuntimeVendureConfig = {
         orderLineItemsLimit: 999,
         orderItemPriceCalculationStrategy: new DefaultOrderItemPriceCalculationStrategy(),
         orderPricingStrategy: new DefaultOrderPricingStrategy(),
+        roundingPartLimit: (ctx, order, defaultLimit) => defaultLimit,
         mergeStrategy: new MergeOrdersStrategy(),
         checkoutMergeStrategy: new UseGuestStrategy(),
         process: [defaultOrderProcess],

@@ -374,10 +374,10 @@ enum CurrencyCode {
   typeName="CustomFieldScope"
   typeLinks={{}}
 >
-{`"""Where the value of a custom field lives: one value for the entity, or a separate value per Channel."""
+{`"""Where the value of a custom field lives: one value for the entity, or a separate value per Store."""
 enum CustomFieldScope {
   global
-  channel
+  store
 }`}
 </GraphQLDoc>
 
@@ -428,6 +428,7 @@ enum CustomFieldScope {
   INSUFFICIENT_STOCK_ON_HAND_ERROR
   MULTIPLE_ORDER_ERROR
   CANCEL_ACTIVE_ORDER_ERROR
+  ORDER_PRICING_ESTIMATE_ERROR
   ORDER_TOTAL_WOULD_BE_NEGATIVE_ERROR
   CANCELLATION_WOULD_INCREASE_TOTAL_ERROR
   PAYMENT_ORDER_MISMATCH_ERROR

@@ -91,7 +91,7 @@ describe('CustomFieldRelationResolverService', () => {
             { applyChannelPriceAndTax: async (v: any) => v } as any,
             { translate: (v: any) => v } as any,
             { applyToQuery: vi.fn() } as any,
-            // Only used for channel-scoped fields, which these tests don't define, and to limit a
+            // Only used for Store-scoped fields, which these tests don't define, and to limit a
             // ChannelAware target to the active Channel
             channelAssignmentService as any,
         );

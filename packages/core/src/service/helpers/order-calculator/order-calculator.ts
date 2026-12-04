@@ -9,7 +9,7 @@ import { Instrument } from '../../../common/instrument-decorator';
 import { roundMoney } from '../../../common/round-money';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
-import { OrderPricingOptions } from '../../../config/order/order-pricing-strategy';
+import { OrderPricingOptions, OrderPricingReason } from '../../../config/order/order-pricing-strategy';
 import { OrderLine, TaxRate } from '../../../entity';
 import { Order } from '../../../entity/order/order.entity';
 import { Promotion } from '../../../entity/promotion/promotion.entity';
@@ -23,7 +23,7 @@ import { resolveTaxCountryCode } from '../utils/resolve-tax-country-code';
 
 /**
  * @description
- * Options passed to {@link OrderService.applyPriceAdjustments} and {@link OrderCalculator.applyPriceAdjustments}.
+ * Options passed to {@link OrderService.repriceOrder} and {@link OrderCalculator.applyPriceAdjustments}.
  *
  * @docsCategory orders
  * @docsPage OrderRecalculationStrategy
@@ -57,6 +57,11 @@ export class OrderCalculator {
      * the Order and its parts. The list prices of the lines are kept as they are: only the
      * `updatedOrderLines` are rated again. Mutates the order object; nothing is saved. Save the
      * Surcharges with {@link saveSurchargePrices}: the strategy's own surcharges can be new rows.
+     *
+     * The `reason` is passed to the strategy, and defaults to `cart`. This method doesn't call
+     * {@link OrderPricingStrategy}.afterPricing, so the strategy's own lines aren't added or
+     * removed, and it saves nothing. {@link OrderService.repriceOrder} is the full path, which
+     * also saves the Order.
      */
     async applyPriceAdjustments(
         ctx: RequestContext,
@@ -64,11 +69,12 @@ export class OrderCalculator {
         promotions: Promotion[],
         updatedOrderLines: OrderLine[] = [],
         options?: ApplyPriceAdjustmentsOptions,
+        reason: OrderPricingReason = 'cart',
     ): Promise<Order> {
         await this.orderPricingRunner.priceAndStore(ctx, order, {
             changedLineIds: updatedOrderLines.map(line => line.id),
             priceLines: false,
-            reason: 'recalculation',
+            reason,
             options: options ?? {},
             promotions,
         });

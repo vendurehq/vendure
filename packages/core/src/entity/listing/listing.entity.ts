@@ -43,7 +43,7 @@ export enum ListingStatus {
  * `PAUSED`. In a Store whose `globalCatalog` is `SELECTED`, a global variant is listed only with a
  * Listing row.
  *
- * The shop's Listing also holds the values of the variant's channel-scoped custom fields in the
+ * The shop's Listing also holds the values of the variant's Store-scoped custom fields in the
  * Store, in `customFields`.
  *
  * @docsCategory entities
@@ -113,7 +113,7 @@ export class Listing extends VendureEntity {
     // TODO(v4-channels P6-1): custom fields declared on Listing itself (a Seller's own SKU, condition, lead time) share this embedded.
     /**
      * @description
-     * The values of the ProductVariant's channel-scoped custom fields in this Store. Only present if
+     * The values of the ProductVariant's Store-scoped custom fields in this Store. Only present if
      * the ProductVariant has any. See {@link ChannelAssignment}.
      */
     customFields: Partial<CustomProductVariantFields>;

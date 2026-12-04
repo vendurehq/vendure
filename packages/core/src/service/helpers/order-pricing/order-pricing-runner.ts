@@ -6,13 +6,17 @@ import { createHash } from 'crypto';
 import { RequestContext } from '../../../api/common/request-context';
 import { InternalServerError } from '../../../common/error/errors';
 import { OrderTotalWouldBeNegativeError } from '../../../common/error/generated-graphql-admin-errors';
+import { applyRoundingPartLimit } from '../../../common/order-pricing/rounding-part-limit';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
+import { getMoneyPrecision } from '../../../config/entity/money-strategy';
+import { Logger } from '../../../config/logger/vendure-logger';
 import {
     CancelledOrderLine,
     OrderLinePriceResult,
     OrderPriceResult,
     OrderPricingOptions,
+    OrderPricingPrevious,
     OrderPricingReason,
     OrderPricingStrategy,
 } from '../../../config/order/order-pricing-strategy';
@@ -60,6 +64,8 @@ export interface OrderPricingRun {
     promotions: Promotion[];
     /** See `OrderPricingInput.keptLines`. */
     keptLines?: OrderLinePriceResult[];
+    /** See `OrderPricingInput.previous`. */
+    previous?: OrderPricingPrevious;
 }
 
 /** A pricing run before its invariants are checked: see `OrderPricingRunner.checked()`. */
@@ -164,6 +170,7 @@ export class OrderPricingRunner {
             options: run.options,
             promotions: run.promotions,
             ...(run.keptLines?.length ? { keptLines: structuredClone(run.keptLines) } : {}),
+            ...(run.previous ? { previous: structuredClone(run.previous) } : {}),
             fingerprint,
         });
         const sourceViolations = assignSurchargeSources(workingCopy, result.surcharges);
@@ -171,12 +178,33 @@ export class OrderPricingRunner {
         const snapshot = assembleOrderPriceSnapshot(result, {
             grossPricedLineIds: lines.filter(line => line.listPriceIncludesTax).map(line => line.id),
         });
+        await this.applyRoundingPartLimit(ctx, workingCopy, snapshot);
         const runResult: OrderPricingRunResult = { result, snapshot, workingCopy };
         return {
             runResult,
             violations: [...sourceViolations, ...validateOrderPriceSnapshot(snapshot)],
             remember: cache ? () => cache.set(cacheKey, copyRunResult(runResult)) : undefined,
         };
+    }
+
+    /**
+     * Over `orderOptions.roundingPartLimit`, the snapshot becomes an estimate with a
+     * `ROUNDING_LIMIT_EXCEEDED` problem, so the Order can't be paid until the difference is
+     * explained.
+     */
+    private async applyRoundingPartLimit(
+        ctx: RequestContext,
+        pricedOrder: Order,
+        snapshot: OrderPriceSnapshot,
+    ) {
+        // The priced working copy: its currency is the snapshot's, including a change in this run.
+        const exceeded = await applyRoundingPartLimit(ctx, pricedOrder, snapshot, {
+            moneyPrecision: () => getMoneyPrecision(this.configService.entityOptions.moneyStrategy),
+            limit: this.configService.orderOptions.roundingPartLimit,
+        });
+        if (exceeded) {
+            Logger.error(`Order ${String(pricedOrder.id)}: ${exceeded}`, 'OrderPricing');
+        }
     }
 
     /** Throws when the run broke an invariant, and caches a good run. */
@@ -433,7 +461,7 @@ function requestPricingCache(ctx: RequestContext): Map<string, OrderPricingRunRe
  * prices, quotes, adjustments, charges, tax lines and custom fields; the shipping lines and surcharges with
  * theirs; coupon codes, addresses, customer, tax target and the Order's custom fields; the
  * channel, currency and price basis of the request; and the run's reason, options, changed lines,
- * shipping selection and candidate promotions.
+ * shipping selection, candidate promotions and previous values.
  */
 export function orderPricingFingerprint(
     ctx: RequestContext,
@@ -447,6 +475,7 @@ export function orderPricingFingerprint(
         | 'priceLines'
         | 'promotions'
         | 'keptLines'
+        | 'previous'
     >,
 ): string {
     const adjustments = (items: Array<{ adjustmentSource: string; type: string; amount: number }> = []) =>
@@ -512,6 +541,7 @@ export function orderPricingFingerprint(
         options: run.options,
         changedLineIds: (run.changedLineIds ?? []).map(String),
         keptLineIds: (run.keptLines ?? []).map(l => String(l.orderLineId)),
+        previousLines: run.previous ? run.previous.lines : null,
         shippingSelectionChanged: run.shippingSelectionChanged ?? false,
         priceLines: run.priceLines !== false,
         promotions: (run.promotions ?? []).map(p => [id(p.id), p.updatedAt?.valueOf() ?? null]),

@@ -72,7 +72,7 @@ export class ProductOptionGroup
 
     /**
      * @description
-     * Returns the values of the ProductOptionGroup's channel-scoped custom fields in a Channel, or `undefined` if
+     * Returns the values of the ProductOptionGroup's Store-scoped custom fields in a Channel, or `undefined` if
      * it is not assigned to that Channel. A ProductOptionGroup loaded with a RequestContext already has the
      * values of its Channel on `customFields`: see {@link ChannelAssignmentService.getChannelCustomFields}
      * for when to use this method, and its options.

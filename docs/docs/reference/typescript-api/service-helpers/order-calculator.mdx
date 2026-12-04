@@ -10,7 +10,7 @@ that pricing uses.
 ```ts title="Signature"
 class OrderCalculator {
     constructor(configService: ConfigService, zoneService: ZoneService, taxRateService: TaxRateService, shippingMethodService: ShippingMethodService, shippingCalculator: ShippingCalculator, requestContextCache: RequestContextCacheService, orderPricingRunner: OrderPricingRunner)
-    applyPriceAdjustments(ctx: RequestContext, order: Order, promotions: Promotion[], updatedOrderLines: OrderLine[] = [], options?: ApplyPriceAdjustmentsOptions) => Promise<Order>;
+    applyPriceAdjustments(ctx: RequestContext, order: Order, promotions: Promotion[], updatedOrderLines: OrderLine[] = [], options?: ApplyPriceAdjustmentsOptions, reason: OrderPricingReason = 'cart') => Promise<Order>;
 }
 ```
 
@@ -18,12 +18,17 @@ class OrderCalculator {
 
 ### applyPriceAdjustments
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, promotions: <a href='/reference/typescript-api/entities/promotion#promotion'>Promotion</a>[], updatedOrderLines: <a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>[] = [], options?: <a href='/reference/typescript-api/orders/order-recalculation-strategy#applypriceadjustmentsoptions'>ApplyPriceAdjustmentsOptions</a>) => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a>>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, promotions: <a href='/reference/typescript-api/entities/promotion#promotion'>Promotion</a>[], updatedOrderLines: <a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>[] = [], options?: <a href='/reference/typescript-api/orders/order-recalculation-strategy#applypriceadjustmentsoptions'>ApplyPriceAdjustmentsOptions</a>, reason: <a href='/reference/typescript-api/orders/order-pricing-reason#orderpricingreason'>OrderPricingReason</a> = 'cart') => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a>>`}   />
 
 Prices the Order with the configured [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy) and writes the prices to
 the Order and its parts. The list prices of the lines are kept as they are: only the
 `updatedOrderLines` are rated again. Mutates the order object; nothing is saved. Save the
 Surcharges with [saveSurchargePrices](/reference/typescript-api/orders/save-surcharge-prices#savesurchargeprices): the strategy's own surcharges can be new rows.
+
+The `reason` is passed to the strategy, and defaults to `cart`. This method doesn't call
+[OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy).afterPricing, so the strategy's own lines aren't added or
+removed, and it saves nothing. `OrderService.repriceOrder` is the full path, which
+also saves the Order.
 
 
 </div>

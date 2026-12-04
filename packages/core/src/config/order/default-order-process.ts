@@ -107,6 +107,17 @@ export interface DefaultOrderProcessOptions {
     arrangingPaymentRequiresStock?: boolean;
     /**
      * @description
+     * Prevents transition to the `ArrangingPayment` state while the Order's `pricingStatus` is
+     * `estimate`, for example while an external price service is unavailable, or while the Order
+     * has a pricing problem that makes its prices an estimate. The prices are checked after the
+     * Order is priced for payment.
+     *
+     * @default true
+     * @since 4.0.0
+     */
+    arrangingPaymentRequiresFinalPrices?: boolean;
+    /**
+     * @description
      * Prevents transition to the `PaymentAuthorized` or `PaymentSettled` states if the order
      * `totalWithTax` amount is not covered by Payment(s) in the corresponding states.
      *
@@ -344,9 +355,11 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                 // is never swapped silently. Doing it before the eligibility check is essential:
                 // otherwise a recalculation that makes the chosen method ineligible slips past the
                 // guard and applyShipping would silently swap it to another method.
-                await orderService.applyPriceAdjustments(ctx, order, order.lines, undefined, {
-                    recalculateShipping: false,
-                    recalculateShippingPromotions: true,
+                // TODO: one `checkout` run should replace this run and the one below.
+                await orderService.repriceOrder(ctx, order, {
+                    reason: 'cart',
+                    changedLines: order.lines,
+                    options: { recalculateShipping: false, recalculateShippingPromotions: true },
                 });
                 if (options.arrangingPaymentRequiresShipping !== false && order.shippingLines?.length) {
                     const eligibleMethods = await orderService.getEligibleShippingMethods(ctx, order.id);
@@ -392,15 +405,29 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                             order.lines.map(line => line.productVariantId),
                         );
                     }
-                    const variantsWithInsufficientSaleableStock: ProductVariant[] = [];
+                    // A variant can be on several lines, for example a paid line and a free gift
+                    // of the same variant, so the stock is checked against their total.
+                    const quantityByVariant = new Map<
+                        string,
+                        { variant: ProductVariant; quantity: number }
+                    >();
                     for (const line of order.lines) {
+                        const key = String(line.productVariantId);
+                        const entry = quantityByVariant.get(key);
+                        quantityByVariant.set(key, {
+                            variant: line.productVariant,
+                            quantity: (entry?.quantity ?? 0) + line.quantity,
+                        });
+                    }
+                    const variantsWithInsufficientSaleableStock: ProductVariant[] = [];
+                    for (const { variant, quantity } of quantityByVariant.values()) {
                         const availableStock = await productVariantService.getSaleableStockLevel(
                             stockCtx,
-                            line.productVariant,
+                            variant,
                             { lockStockLevels },
                         );
-                        if (line.quantity > availableStock) {
-                            variantsWithInsufficientSaleableStock.push(line.productVariant);
+                        if (quantity > availableStock) {
+                            variantsWithInsufficientSaleableStock.push(variant);
                         }
                     }
                     if (variantsWithInsufficientSaleableStock.length) {
@@ -418,7 +445,16 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                 // and shipping rate) before payment. The chosen method was verified eligible
                 // above, so applyShipping refreshes its rate without swapping the method.
                 if (options.arrangingPaymentRequiresShipping !== false && order.shippingLines?.length) {
-                    await orderService.applyPriceAdjustments(ctx, order, order.lines);
+                    await orderService.repriceOrder(ctx, order, {
+                        reason: 'cart',
+                        changedLines: order.lines,
+                    });
+                }
+                if (
+                    options.arrangingPaymentRequiresFinalPrices !== false &&
+                    order.pricingStatus === 'estimate'
+                ) {
+                    return 'message.cannot-transition-to-payment-with-estimated-prices';
                 }
             }
             if (options.checkPaymentsCoverTotal !== false) {

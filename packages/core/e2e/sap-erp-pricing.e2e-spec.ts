@@ -1,13 +1,30 @@
-import { composeStrategy, DefaultOrderPricingStrategy, mergeConfig } from '@vendure/core';
-import { createTestEnvironment } from '@vendure/testing';
+import {
+    composeStrategy,
+    CurrencyCode,
+    DefaultOrderPricingStrategy,
+    defaultShippingCalculator,
+    EstimateOnErrorLayer,
+    EventBus,
+    LanguageCode,
+    Logger,
+    mergeConfig,
+    OrderLineEvent,
+    ShippingCalculator,
+} from '@vendure/core';
+import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
-import { defaultFakeSapConfig, FakeSapConfig, FakeSapErp } from './fixtures/sap/fake-sap-erp';
+import {
+    defaultFakeSapConfig,
+    FakeSapConfig,
+    FakeSapErp,
+    SapUnavailableError,
+} from './fixtures/sap/fake-sap-erp';
 import { sap, SapDocumentLayer, SapLinePriceStrategy, SapTaxLineStrategy } from './fixtures/sap/sap-pricing';
 import { singleStageRefundablePaymentMethod } from './fixtures/test-payment-methods';
 
@@ -20,15 +37,23 @@ const JAN = 'T_1';
 const SCREW = 'T_2';
 const NUT = 'T_3';
 const BOTTLE = 'T_4';
+const REJECTED = 'T_5';
+const GIFT = 'T_6';
+const ORDER_LINE_ITEMS_LIMIT = 60;
 
 const materials: FakeSapConfig['materials'] = {
     JAN: { rate: 3989750, taxCode: 'A5' },
     SCREW: { rate: 1235, taxCode: 'A19', group: 'G1' },
     NUT: { rate: 1010, taxCode: 'A19', group: 'G1' },
     BOTTLE: { rate: 10000, taxCode: 'A19', deposit: 25, depositTaxCode: 'A5', cost: 40 },
+    REJECTED: { rate: 5000, taxCode: 'A19' },
+    GIFT: { rate: 5000, taxCode: 'A19' },
 };
 /** A rounding unit of 0.01, so there is no DIFF. The tests of DIFF set SAP's 0.05. */
-const baseConfig = () => defaultFakeSapConfig({ materials, roundingUnit: 1 });
+const baseConfig = () =>
+    defaultFakeSapConfig({ materials, roundingUnit: 1, rejectedMaterials: ['REJECTED'] });
+/** The `roundingPartLimit` a test sets; the default otherwise. */
+const limits: { rounding?: number } = {};
 const DIFF_UNIT = 5;
 
 export const ORDER_FIELDS = `
@@ -42,6 +67,7 @@ export const ORDER_FIELDS = `
     total
     totalWithTax
     pricingStatus
+    pricingProblems { orderLineId code message }
     discounts { adjustmentSource amount amountWithTax }
     surcharges { sku type description price priceWithTax taxLines { amount } }
     taxSummary { description taxRate taxBase taxTotal }
@@ -49,6 +75,7 @@ export const ORDER_FIELDS = `
         id
         quantity
         productVariant { sku }
+        customFields { giftNote }
         unitPrice
         linePrice
         linePriceWithTax
@@ -173,6 +200,70 @@ const MODIFY = gql`
         }
     }
 `;
+const PART_TAX_FIELDS = `
+    id
+    state
+    totalWithTax
+    lines { productVariant { sku } }
+    shippingLines { shippingMethod { id } shippingOptionCode discountedPriceWithTax taxLines { taxRate amount } }
+    surcharges { sku priceWithTax taxLines { taxRate amount } }
+`;
+const MODIFY_PART_TAX = gql`
+    mutation SapModifyPartTax($input: ModifyOrderInput!) {
+        modifyOrder(input: $input) {
+            ... on Order { ${PART_TAX_FIELDS} }
+            ... on ErrorResult { errorCode message }
+        }
+    }
+`;
+const ADD_MANUAL_PAYMENT = gql`
+    mutation SapAddManualPayment($input: ManualPaymentInput!) {
+        addManualPaymentToOrder(input: $input) {
+            ... on Order {
+                id
+                state
+            }
+            ... on ErrorResult {
+                errorCode
+                message
+            }
+        }
+    }
+`;
+const ADMIN_SHIPPING_METHODS = gql`
+    query SapShippingMethods {
+        shippingMethods {
+            items {
+                id
+                name
+            }
+        }
+    }
+`;
+/** Two freight options at the same price, to change the option of a shipping line alone. */
+const freightOptionsCalculator = new ShippingCalculator({
+    code: 'sap-freight-options',
+    description: [{ languageCode: LanguageCode.en, value: 'Road or rail' }],
+    args: {},
+    calculate: () => [
+        { code: 'road', name: 'Road', price: 500, priceIncludesTax: false, taxRate: 0 },
+        { code: 'rail', name: 'Rail', price: 500, priceIncludesTax: false, taxRate: 0 },
+    ],
+});
+const DELETE_SHIPPING_METHOD = gql`
+    mutation SapDeleteShippingMethod($id: ID!) {
+        deleteShippingMethod(id: $id) {
+            result
+        }
+    }
+`;
+const CREATE_SHIPPING_METHOD = gql`
+    mutation SapCreateShippingMethod($input: CreateShippingMethodInput!) {
+        createShippingMethod(input: $input) {
+            id
+        }
+    }
+`;
 const CANCEL = gql`
     mutation SapCancel($input: CancelOrderInput!) {
         cancelOrder(input: $input) {
@@ -230,6 +321,111 @@ const REFUND = gql`
         }
     }
 `;
+const REMOVE_LINE = gql`
+    mutation SapRemoveLine($orderLineId: ID!) {
+        removeOrderLine(orderLineId: $orderLineId) {
+            ... on Order { ${ORDER_FIELDS} }
+            ... on ErrorResult { errorCode message }
+        }
+    }
+`;
+const CREATE_DRAFT = gql`
+    mutation SapCreateDraft {
+        createDraftOrder {
+            id
+        }
+    }
+`;
+const ADD_TO_DRAFT = gql`
+    mutation SapAddToDraft($orderId: ID!, $input: AddItemToDraftOrderInput!) {
+        addItemToDraftOrder(orderId: $orderId, input: $input) {
+            ... on Order { ${ORDER_FIELDS} }
+            ... on ErrorResult { errorCode message }
+        }
+    }
+`;
+const REMOVE_DRAFT_LINE = gql`
+    mutation SapRemoveDraftLine($orderId: ID!, $orderLineId: ID!) {
+        removeDraftOrderLine(orderId: $orderId, orderLineId: $orderLineId) {
+            ... on Order { ${ORDER_FIELDS} }
+            ... on ErrorResult { errorCode message }
+        }
+    }
+`;
+const UPDATE_VARIANTS = gql`
+    mutation SapUpdateVariants($input: [UpdateProductVariantInput!]!) {
+        updateProductVariants(input: $input) {
+            id
+        }
+    }
+`;
+const CREATE_CHANNEL = gql`
+    mutation SapCreateChannel($input: CreateChannelInput!) {
+        createChannel(input: $input) {
+            ... on Channel {
+                id
+            }
+            ... on ErrorResult {
+                message
+            }
+        }
+    }
+`;
+const ASSIGN_PRODUCTS = gql`
+    mutation SapAssignProducts($input: AssignProductsToChannelInput!) {
+        assignProductsToChannel(input: $input) {
+            id
+        }
+    }
+`;
+const ADD_ITEM_WITH_FIELDS = gql`
+    mutation SapAddItemWithFields(
+        $productVariantId: ID!
+        $quantity: Int!
+        $customFields: OrderLineCustomFieldsInput
+    ) {
+        addItemToOrder(
+            productVariantId: $productVariantId
+            quantity: $quantity
+            customFields: $customFields
+        ) {
+            ... on Order {
+                id
+            }
+            ... on ErrorResult {
+                errorCode
+                message
+            }
+        }
+    }
+`;
+const CUSTOMERS = gql`
+    query SapCustomers {
+        customers(options: { take: 1 }) {
+            items {
+                emailAddress
+            }
+        }
+    }
+`;
+const LOGIN = gql`
+    mutation SapLogin($username: String!, $password: String!) {
+        login(username: $username, password: $password) {
+            ... on CurrentUser {
+                id
+            }
+        }
+    }
+`;
+const REMOVE_ALL = gql`
+    mutation SapRemoveAll {
+        removeAllOrderLines {
+            ... on Order {
+                id
+            }
+        }
+    }
+`;
 const ADJUST_LINE = gql`
     mutation SapAdjustLine($orderLineId: ID!, $quantity: Int!) {
         adjustOrderLine(orderLineId: $orderLineId, quantity: $quantity) {
@@ -244,9 +440,20 @@ describe('SAP-style ERP pricing', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
             paymentOptions: { paymentMethodHandlers: [singleStageRefundablePaymentMethod] },
+            shippingOptions: { shippingCalculators: [defaultShippingCalculator, freightOptionsCalculator] },
+            customFields: { OrderLine: [{ name: 'giftNote', type: 'string', nullable: true }] },
             orderOptions: {
+                orderLineItemsLimit: ORDER_LINE_ITEMS_LIMIT,
                 orderItemPriceCalculationStrategy: new SapLinePriceStrategy(),
-                orderPricingStrategy: composeStrategy(SapDocumentLayer, new DefaultOrderPricingStrategy()),
+                orderPricingStrategy: composeStrategy(
+                    EstimateOnErrorLayer.with({
+                        shouldEstimate: error => error instanceof SapUnavailableError,
+                    }),
+                    SapDocumentLayer,
+                    new DefaultOrderPricingStrategy(),
+                ),
+                roundingPartLimit: (ctx: unknown, order: unknown, defaultLimit: number) =>
+                    limits.rounding ?? defaultLimit,
             },
             taxOptions: { taxLineCalculationStrategy: new SapTaxLineStrategy() },
         }),
@@ -280,6 +487,7 @@ describe('SAP-style ERP pricing', () => {
 
     beforeEach(async () => {
         sap.erp.config = baseConfig();
+        limits.rounding = undefined;
         sap.erp.calls = [];
         SapLinePriceStrategy.lineCalls = [];
         await shopClient.asAnonymousUser();
@@ -298,6 +506,13 @@ describe('SAP-style ERP pricing', () => {
             throw new Error(adjustOrderLine.message);
         }
         return adjustOrderLine;
+    }
+    async function remove(orderLineId: string) {
+        const { removeOrderLine } = await shopClient.query(REMOVE_LINE, { orderLineId });
+        if (removeOrderLine.errorCode) {
+            throw new Error(removeOrderLine.message);
+        }
+        return removeOrderLine;
     }
     async function activeOrder() {
         return (await shopClient.query(ACTIVE_ORDER)).activeOrder;
@@ -729,6 +944,187 @@ describe('SAP-style ERP pricing', () => {
         });
     });
 
+    // A placed order keeps the tax it was paid with on its shipping and surcharges.
+    describe('the paid tax of the shipping and surcharges of a placed order', () => {
+        let orderId: string;
+
+        const handling = (order: any) => order.surcharges.find((sc: any) => sc.sku === 'HANDLING');
+
+        beforeAll(async () => {
+            sap.erp.config = baseConfig();
+            sap.erp.configure({
+                freightTaxCode: 'F',
+                taxRates: { ...sap.erp.config.taxRates, F: 19 },
+            });
+            await shopClient.asAnonymousUser();
+            await add(SCREW, 10);
+            const placed = await placeOrder();
+            orderId = placed.id;
+            // A first modification adds a surcharge, which the customer pays for.
+            await adminClient.query(ADMIN_TRANSITION, { id: orderId, state: 'Modifying' });
+            const { modifyOrder } = await adminClient.query(MODIFY_PART_TAX, {
+                input: {
+                    orderId,
+                    dryRun: false,
+                    surcharges: [
+                        {
+                            description: 'Handling',
+                            sku: 'HANDLING',
+                            price: 1000,
+                            priceIncludesTax: false,
+                            taxRate: 19,
+                        },
+                    ],
+                },
+            });
+            expect(modifyOrder.errorCode).toBeUndefined();
+            await adminClient.query(ADMIN_TRANSITION, { id: orderId, state: 'ArrangingAdditionalPayment' });
+            const { addManualPaymentToOrder } = await adminClient.query(ADD_MANUAL_PAYMENT, {
+                input: { orderId, method: 'test', transactionId: 'SAP-FREIGHT', metadata: {} },
+            });
+            expect(addManualPaymentToOrder.errorCode).toBeUndefined();
+            const { transitionOrderToState } = await adminClient.query(ADMIN_TRANSITION, {
+                id: orderId,
+                state: 'PaymentSettled',
+            });
+            expect(transitionOrderToState.state).toBe('PaymentSettled');
+        });
+
+        beforeEach(async () => {
+            // SAP now taxes the freight and the surcharges at 20%.
+            sap.erp.configure({
+                freightTaxCode: 'F',
+                taxRates: { ...sap.erp.config.taxRates, F: 20 },
+            });
+            await adminClient.query(ADMIN_TRANSITION, { id: orderId, state: 'Modifying' });
+        });
+
+        async function modify(input: Record<string, unknown>) {
+            const { modifyOrder } = await adminClient.query(MODIFY_PART_TAX, {
+                input: { orderId, dryRun: true, ...input },
+            });
+            expect(modifyOrder.errorCode).toBeUndefined();
+            return modifyOrder;
+        }
+
+        // A dry run leaves the order in Modifying; a failed test must not leave it there.
+        afterEach(async () => {
+            await adminClient.query(ADMIN_TRANSITION, { id: orderId, state: 'PaymentSettled' });
+        });
+
+        it('keeps the paid tax of the unchanged shipping line and surcharge', async () => {
+            const modified = await modify({ addItems: [{ productVariantId: NUT, quantity: 1 }] });
+            expect(modified.lines.map((l: any) => l.productVariant.sku)).toContain('NUT');
+            expect(modified.shippingLines[0].taxLines).toEqual([{ taxRate: 19, amount: 95 }]);
+            expect(modified.shippingLines[0].discountedPriceWithTax).toBe(595);
+            expect(handling(modified).priceWithTax).toBe(1190);
+            expect(handling(modified).taxLines).toEqual([{ taxRate: 19, amount: 190 }]);
+        });
+
+        it('takes the new answer with recalculateTax', async () => {
+            const modified = await modify({
+                addItems: [{ productVariantId: NUT, quantity: 1 }],
+                options: { recalculateTax: true },
+            });
+            expect(modified.shippingLines[0].taxLines).toEqual([{ taxRate: 20, amount: 100 }]);
+            expect(handling(modified).taxLines).toEqual([{ taxRate: 20, amount: 200 }]);
+        });
+
+        it('takes the new answer for a shipping line whose method changed', async () => {
+            const { shippingMethods } = await adminClient.query(ADMIN_SHIPPING_METHODS);
+            const express = shippingMethods.items.find((m: any) => m.name === 'Express Shipping');
+            const modified = await modify({ shippingMethodIds: [express.id] });
+            expect(modified.shippingLines[0].shippingMethod.id).toBe(express.id);
+            expect(modified.shippingLines[0].taxLines).toEqual([{ taxRate: 20, amount: 200 }]);
+            expect(handling(modified).taxLines).toEqual([{ taxRate: 19, amount: 190 }]);
+        });
+
+        /**
+         * Creates a ShippingMethod for one test. It is deleted after the test, so that it is never
+         * the cheapest method of a later checkout, even when this run writes the seed cache.
+         */
+        async function withShippingMethod(
+            calculator: { code: string; arguments: Array<{ name: string; value: string }> },
+            test: (id: string) => Promise<void>,
+        ) {
+            const { createShippingMethod } = await adminClient.query(CREATE_SHIPPING_METHOD, {
+                input: {
+                    code: `sap-${calculator.code}-${Math.random().toString(36).slice(2)}`,
+                    fulfillmentHandler: 'manual-fulfillment',
+                    checker: {
+                        code: 'default-shipping-eligibility-checker',
+                        arguments: [{ name: 'orderMinimum', value: '0' }],
+                    },
+                    calculator,
+                    translations: [{ languageCode: 'en', name: calculator.code, description: '' }],
+                },
+            });
+            try {
+                await test(createShippingMethod.id);
+            } finally {
+                await adminClient.query(DELETE_SHIPPING_METHOD, { id: createShippingMethod.id });
+            }
+        }
+
+        it('takes the new answer for a shipping line moved to another method at the same price', async () => {
+            const calculator = {
+                code: 'default-shipping-calculator',
+                arguments: [
+                    { name: 'rate', value: '500' },
+                    { name: 'taxRate', value: '0' },
+                    { name: 'includesTax', value: 'exclude' },
+                ],
+            };
+            await withShippingMethod(calculator, async id => {
+                const modified = await modify({ shippingMethodIds: [id] });
+                expect(modified.shippingLines[0].shippingMethod.id).toBe(id);
+                expect(modified.shippingLines[0].discountedPriceWithTax).toBe(600);
+                expect(modified.shippingLines[0].taxLines).toEqual([{ taxRate: 20, amount: 100 }]);
+            });
+        });
+
+        it('takes the new answer for a shipping line moved to another option of its method', async () => {
+            await withShippingMethod({ code: freightOptionsCalculator.code, arguments: [] }, async id => {
+                // An order placed on the road option, at SAP's 19%
+                sap.erp.configure({ taxRates: { ...sap.erp.config.taxRates, F: 19 } });
+                await shopClient.asAnonymousUser();
+                await add(SCREW, 10);
+                await shopClient.query(SET_CUSTOMER, {
+                    input: {
+                        emailAddress: `sap-${Math.random()}@example.com`,
+                        firstName: 'S',
+                        lastName: 'AP',
+                    },
+                });
+                await setAddress();
+                await shopClient.query(SET_SHIPPING, { id: [id] });
+                await shopClient.query(TRANSITION, { state: 'ArrangingPayment' });
+                const { addPaymentToOrder } = await shopClient.query(ADD_PAYMENT, {
+                    input: { method: singleStageRefundablePaymentMethod.code, metadata: {} },
+                });
+                expect(addPaymentToOrder.state).toBe('PaymentSettled');
+                const placedId = addPaymentToOrder.id;
+                sap.erp.configure({ taxRates: { ...sap.erp.config.taxRates, F: 20 } });
+                await adminClient.query(ADMIN_TRANSITION, { id: placedId, state: 'Modifying' });
+                try {
+                    const { modifyOrder } = await adminClient.query(MODIFY_PART_TAX, {
+                        input: {
+                            orderId: placedId,
+                            dryRun: true,
+                            shippingMethods: [{ shippingMethodId: id, shippingOptionCode: 'rail' }],
+                        },
+                    });
+                    expect(modifyOrder.errorCode).toBeUndefined();
+                    expect(modifyOrder.shippingLines[0].shippingMethod.id).toBe(id);
+                    expect(modifyOrder.shippingLines[0].shippingOptionCode).toBe('rail');
+                    expect(modifyOrder.shippingLines[0].taxLines).toEqual([{ taxRate: 20, amount: 100 }]);
+                } finally {
+                    await adminClient.query(ADMIN_TRANSITION, { id: placedId, state: 'PaymentSettled' });
+                }
+            });
+        });
+    });
+
     describe('the credit memo (SAP-12)', () => {
         it('prices a cancellation as a credit memo: 9 of 20 at 1.235 credit 11.12 and 2.11', async () => {
             await add(SCREW, 20);
@@ -762,6 +1158,463 @@ describe('SAP-style ERP pricing', () => {
             // The last cancellation takes what's left, so the credits add up to what was paid.
             expect([last.proratedLinePrice, last.taxLines[0].amount]).toEqual([0, 0]);
             expect(after.subTotalWithTax).toBe(0);
+        });
+    });
+
+    describe('the ERP is down (SAP-17)', () => {
+        it("a cart gets an estimate from Vendure's own prices, checkout is refused, and SAP prices it again", async () => {
+            sap.erp.configure({ down: true });
+            const order = await add(SCREW, 20);
+            const screw = line(order, 'SCREW');
+            // The variant's list price 1.24 and the 19% rate, not SAP's 24.70
+            expect(screw.linePrice).toBe(2480);
+            expect(screw.taxLines.map((t: any) => t.amount)).toEqual([471]);
+            expect(order.surcharges).toEqual([]);
+            expect(order.pricingStatus).toBe('ESTIMATE');
+            expect(order.pricingProblems).toEqual([
+                {
+                    orderLineId: null,
+                    code: 'PRICING_UNAVAILABLE',
+                    message: 'The prices are an estimate, because the price service is unavailable',
+                },
+            ]);
+            const refused = await checkout();
+            expect(refused.errorCode).toBe('ORDER_STATE_TRANSITION_ERROR');
+            expect(refused.transitionError).toBe(
+                'Cannot transition Order to the "ArrangingPayment" state while its prices are an estimate',
+            );
+
+            // SAP is back: the next change prices the cart with SAP again
+            sap.erp.configure({ down: false });
+            const repriced = await adjust(screw.id, 20);
+            expect(line(repriced, 'SCREW').linePrice).toBe(2470);
+            expect(repriced.pricingStatus).toBe('FINAL');
+            expect(repriced.pricingProblems).toEqual([]);
+            expect((await checkout()).state).toBe('ArrangingPayment');
+        });
+
+        it('a placed order is never estimated: a modification fails and the paid prices stay', async () => {
+            await add(SCREW, 20);
+            const placed = await placeOrder();
+            const screw = line(placed, 'SCREW');
+            await adminClient.query(ADMIN_TRANSITION, { id: placed.id, state: 'Modifying' });
+            sap.erp.configure({ down: true });
+            await expect(
+                adminClient.query(MODIFY, {
+                    input: {
+                        dryRun: false,
+                        orderId: placed.id,
+                        adjustOrderLines: [{ orderLineId: screw.id, quantity: 25 }],
+                    },
+                }),
+            ).rejects.toThrow('SAP is not available');
+            const after = (await adminClient.query(ADMIN_ORDER, { id: placed.id })).order;
+            expect(after.totalWithTax).toBe(placed.totalWithTax);
+            expect(line(after, 'SCREW').quantity).toBe(20);
+            expect(after.pricingStatus).toBe('FINAL');
+        });
+    });
+
+    describe('pricing problems and the rounding limit', () => {
+        it('SAP-8: a rejected item is a pricing problem, and checkout is refused until it is removed', async () => {
+            await add(SCREW, 20);
+            let order = await add(REJECTED, 1);
+            expect(order.pricingStatus).toBe('ESTIMATE');
+            expect(order.pricingProblems).toEqual([
+                {
+                    orderLineId: line(order, 'REJECTED').id,
+                    code: 'ERP_ITEM_REJECTED',
+                    message: 'SAP rejected material REJECTED',
+                },
+            ]);
+            // The rejected line keeps Vendure's own price; SAP prices the screws
+            expect(line(order, 'REJECTED').linePrice).toBe(500);
+            expect(line(order, 'SCREW').linePrice).toBe(2470);
+
+            const refused = await checkout();
+            expect(refused.transitionError).toBe(
+                'Cannot transition Order to the "ArrangingPayment" state while its prices are an estimate',
+            );
+
+            const { removeOrderLine } = await shopClient.query(REMOVE_LINE, {
+                orderLineId: line(order, 'REJECTED').id,
+            });
+            order = removeOrderLine;
+            expect(order.pricingStatus).toBe('FINAL');
+            expect(order.pricingProblems).toEqual([]);
+            expect((await checkout()).state).toBe('ArrangingPayment');
+        });
+
+        it('SAP-8: a modification that adds a rejected item is refused, and the order stays as it was', async () => {
+            await add(SCREW, 20);
+            const placed = await placeOrder();
+            await adminClient.query(ADMIN_TRANSITION, { id: placed.id, state: 'Modifying' });
+            const { modifyOrder } = await adminClient.query(MODIFY, {
+                input: {
+                    dryRun: false,
+                    orderId: placed.id,
+                    addItems: [{ productVariantId: REJECTED, quantity: 1 }],
+                },
+            });
+            expect(modifyOrder.errorCode).toBe('ORDER_PRICING_ESTIMATE_ERROR');
+            const after = (await adminClient.query(ADMIN_ORDER, { id: placed.id })).order;
+            expect(after.lines.map((l: any) => l.productVariant.sku)).toEqual(['SCREW']);
+            expect(after.totalWithTax).toBe(placed.totalWithTax);
+            expect(after.pricingStatus).toBe('FINAL');
+        });
+
+        it('G12: a DIFF over the limit is a ROUNDING_LIMIT_EXCEEDED problem', async () => {
+            // A rounding unit of 0.10: 4,189.24 becomes 4,189.20, a DIFF of -0.04 on one tax line
+            sap.erp.configure({ roundingUnit: 10 });
+            const order = await add(JAN, 1);
+            expect(order.surcharges.map((s: any) => s.price)).toEqual([-4]);
+            expect(order.pricingStatus).toBe('ESTIMATE');
+            expect(order.pricingProblems).toEqual([
+                {
+                    orderLineId: null,
+                    code: 'ROUNDING_LIMIT_EXCEEDED',
+                    message: 'The rounding parts total 4, over the limit of 1',
+                },
+            ]);
+            const refused = await checkout();
+            expect(refused.errorCode).toBe('ORDER_STATE_TRANSITION_ERROR');
+        });
+
+        it('G12: a store with a rounding unit of 0.10 configures a larger limit', async () => {
+            sap.erp.configure({ roundingUnit: 10 });
+            limits.rounding = 5;
+            const order = await add(JAN, 1);
+            expect(order.pricingStatus).toBe('FINAL');
+            expect(order.pricingProblems).toEqual([]);
+            expect(order.totalWithTax).toBe(418920);
+        });
+    });
+
+    // Free goods with their own item (TANN) come in through afterPricing.
+    describe('free goods lines (SAP-8)', () => {
+        const rule = { material: 'NUT', per: 10, free: 1, freeMaterial: 'GIFT' };
+        const gifts = (order: any) => order.lines.filter((l: any) => l.productVariant.sku === 'GIFT');
+
+        afterEach(async () => {
+            SapDocumentLayer.unstableFreeGoods = false;
+            SapDocumentLayer.dropRefusedFreeGoods = false;
+            SapDocumentLayer.freeGoodsCustomFields = undefined;
+            await adminClient.query(UPDATE_VARIANTS, {
+                input: [{ id: GIFT, trackInventory: 'FALSE', stockOnHand: 1000 }],
+            });
+        });
+
+        it('adds free goods to a draft order', async () => {
+            sap.erp.configure({ freeGoods: 'exclusive', freeGoodsRule: rule });
+            const { createDraftOrder } = await adminClient.query(CREATE_DRAFT);
+            const { addItemToDraftOrder } = await adminClient.query(ADD_TO_DRAFT, {
+                orderId: createDraftOrder.id,
+                input: { productVariantId: NUT, quantity: 20 },
+            });
+            expect(gifts(addItemToDraftOrder).map((l: any) => [l.quantity, l.proratedLinePrice])).toEqual([
+                [2, 0],
+            ]);
+            const { removeDraftOrderLine } = await adminClient.query(REMOVE_DRAFT_LINE, {
+                orderId: createDraftOrder.id,
+                orderLineId: gifts(addItemToDraftOrder)[0].id,
+            });
+            expect(gifts(removeDraftOrderLine)).toEqual([]);
+        });
+
+        it('adds no more free units than are in stock', async () => {
+            await adminClient.query(UPDATE_VARIANTS, {
+                input: [{ id: GIFT, trackInventory: 'TRUE', stockOnHand: 1, outOfStockThreshold: 0 }],
+            });
+            sap.erp.configure({ freeGoods: 'exclusive', freeGoodsRule: rule });
+            let order = await add(NUT, 30);
+            expect(gifts(order).map((l: any) => l.quantity)).toEqual([1]);
+            // The shortfall is a pricing problem on the gift's line; the prices are still final.
+            expect(order.pricingStatus).toBe('FINAL');
+            expect(order.pricingProblems).toEqual([
+                {
+                    orderLineId: gifts(order)[0].id,
+                    code: 'LINE_QUANTITY_LIMITED',
+                    message:
+                        'Only 1 of 3 units of an item could be added, because of the stock or the order limits',
+                },
+            ]);
+            await adminClient.query(UPDATE_VARIANTS, { input: [{ id: GIFT, stockOnHand: 0 }] });
+            order = await adjust(line(order, 'NUT').id, 20);
+            expect(gifts(order)).toEqual([]);
+            expect(order.pricingProblems.map((p: any) => [p.orderLineId, p.code])).toEqual([
+                [null, 'LINE_QUANTITY_LIMITED'],
+            ]);
+            // An estimate doesn't reconcile the lines, so it has only its own problem; the next final
+            // run reports the shortfall again.
+            await adminClient.query(UPDATE_VARIANTS, { input: [{ id: GIFT, stockOnHand: 1 }] });
+            order = await adjust(line(order, 'NUT').id, 30);
+            expect(order.pricingProblems.map((p: any) => p.code)).toEqual(['LINE_QUANTITY_LIMITED']);
+            sap.erp.configure({ down: true });
+            order = await add(SCREW, 1);
+            expect(order.pricingProblems.map((p: any) => p.code)).toEqual(['PRICING_UNAVAILABLE']);
+            sap.erp.configure({ down: false });
+            order = await add(SCREW, 1);
+            expect(order.pricingProblems.map((p: any) => p.code)).toEqual(['LINE_QUANTITY_LIMITED']);
+            // With stock again, the problem goes.
+            await adminClient.query(UPDATE_VARIANTS, { input: [{ id: GIFT, stockOnHand: 100 }] });
+            order = await adjust(line(order, 'NUT').id, 30);
+            expect(gifts(order).map((l: any) => l.quantity)).toEqual([3]);
+            expect(order.pricingProblems).toEqual([]);
+        });
+
+        it('adds no more free units than the order line limit', async () => {
+            sap.erp.configure({ freeGoods: 'exclusive', freeGoodsRule: { ...rule, free: 100 } });
+            let order = await add(NUT, 10);
+            expect(gifts(order).map((l: any) => l.quantity)).toEqual([ORDER_LINE_ITEMS_LIMIT]);
+            order = await add(JAN, 1);
+            expect(gifts(order).map((l: any) => l.quantity)).toEqual([ORDER_LINE_ITEMS_LIMIT]);
+        });
+
+        it("limits a draft order's free goods by the stock of the order's channel", async () => {
+            const { createChannel } = await adminClient.query(CREATE_CHANNEL, {
+                input: {
+                    code: 'sap-channel-b',
+                    token: 'sap-channel-b-token',
+                    defaultLanguageCode: LanguageCode.en,
+                    defaultCurrencyCode: CurrencyCode.USD,
+                    pricesIncludeTax: false,
+                    defaultShippingZoneId: 'T_1',
+                    defaultTaxZoneId: 'T_1',
+                    trackInventory: false,
+                },
+            });
+            await adminClient.query(ASSIGN_PRODUCTS, {
+                input: { channelId: createChannel.id, productIds: [NUT, GIFT], priceFactor: 1 },
+            });
+            // The default Channel tracks GIFT and has 1 in stock; channel B doesn't track it.
+            await adminClient.query(UPDATE_VARIANTS, {
+                input: [{ id: GIFT, trackInventory: 'INHERIT', stockOnHand: 1, outOfStockThreshold: 0 }],
+            });
+            sap.erp.configure({ freeGoods: 'exclusive', freeGoodsRule: rule });
+            adminClient.setChannelToken('sap-channel-b-token');
+            const { createDraftOrder } = await adminClient.query(CREATE_DRAFT);
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            const { addItemToDraftOrder } = await adminClient.query(ADD_TO_DRAFT, {
+                orderId: createDraftOrder.id,
+                input: { productVariantId: NUT, quantity: 30 },
+            });
+            expect(gifts(addItemToDraftOrder).map((l: any) => l.quantity)).toEqual([3]);
+        });
+
+        it('replaces the free goods line when SAP determines another material for it', async () => {
+            sap.erp.configure({ freeGoods: 'exclusive', freeGoodsRule: rule });
+            let order = await add(NUT, 20);
+            const before = gifts(order)[0];
+            sap.erp.configure({ freeGoodsRule: { ...rule, freeMaterial: 'SCREW' } });
+            const deleted: string[] = [];
+            const subscription = server.app
+                .get(EventBus)
+                .ofType(OrderLineEvent)
+                .subscribe(event => {
+                    if (event.type === 'deleted') {
+                        deleted.push(`T_${String(event.orderLine.id)}`);
+                    }
+                });
+            try {
+                order = await add(JAN, 1);
+                await new Promise(resolve => setTimeout(resolve, 50));
+            } finally {
+                subscription.unsubscribe();
+            }
+            expect(deleted).toEqual([before.id]);
+            expect(gifts(order)).toEqual([]);
+            const screws = order.lines.filter((l: any) => l.productVariant.sku === 'SCREW');
+            expect(screws.map((l: any) => [l.quantity, l.proratedLinePrice])).toEqual([[2, 0]]);
+            expect(screws[0].id).not.toBe(before.id);
+        });
+
+        it('sets the custom fields of a free goods line, and updates them', async () => {
+            sap.erp.configure({ freeGoods: 'exclusive', freeGoodsRule: rule });
+            SapDocumentLayer.freeGoodsCustomFields = { giftNote: 'first' };
+            let order = await add(NUT, 20);
+            expect(gifts(order)[0].customFields.giftNote).toBe('first');
+            SapDocumentLayer.freeGoodsCustomFields = { giftNote: 'second' };
+            order = await add(JAN, 1);
+            expect(gifts(order).map((l: any) => [l.quantity, l.customFields.giftNote])).toEqual([
+                [2, 'second'],
+            ]);
+        });
+
+        it('adds no line when SAP determines no free goods', async () => {
+            sap.erp.configure({ freeGoods: 'none', freeGoodsRule: rule });
+            const order = await add(NUT, 20);
+            expect(order.lines.map((l: any) => l.productVariant.sku)).toEqual(['NUT']);
+            expect(sap.erp.calls.length).toBe(1);
+        });
+
+        it('adds exclusive free goods as a line at 0, with one extra pricing run', async () => {
+            sap.erp.configure({ freeGoods: 'exclusive', freeGoodsRule: rule });
+            const order = await add(NUT, 20);
+            expect(gifts(order)).toEqual([
+                expect.objectContaining({
+                    quantity: 2,
+                    linePrice: 1000,
+                    proratedLinePrice: 0,
+                    proratedLinePriceWithTax: 0,
+                }),
+            ]);
+            expect(gifts(order)[0].discounts.map((d: any) => d.adjustmentSource)).toEqual(['erp:R100']);
+            expect(order.totalWithTax).toBe(line(order, 'NUT').proratedLinePriceWithTax);
+            // The cart run, and one extra run for the added line.
+            expect(sap.erp.calls.length).toBe(2);
+        });
+
+        it('follows the main item: more units, more free goods; under the threshold, none', async () => {
+            sap.erp.configure({ freeGoods: 'exclusive', freeGoodsRule: rule });
+            let order = await add(NUT, 20);
+            const nutId = line(order, 'NUT').id;
+            order = await adjust(nutId, 30);
+            expect(gifts(order).map((l: any) => l.quantity)).toEqual([3]);
+            order = await adjust(nutId, 5);
+            expect(gifts(order)).toEqual([]);
+            order = await adjust(nutId, 10);
+            expect(gifts(order).map((l: any) => l.quantity)).toEqual([1]);
+        });
+
+        it('keeps a free goods line free in an estimate while SAP is down', async () => {
+            sap.erp.configure({ freeGoods: 'exclusive', freeGoodsRule: rule });
+            await add(NUT, 20);
+            sap.erp.configure({ down: true });
+            const order = await add(SCREW, 1);
+            expect(order.pricingStatus).toBe('ESTIMATE');
+            expect(gifts(order).map((l: any) => [l.quantity, l.proratedLinePrice])).toEqual([[2, 0]]);
+            expect(gifts(order)[0].discounts.map((d: any) => d.adjustmentSource)).toEqual(['erp:R100']);
+        });
+
+        it('a free goods line the customer removes stays removed', async () => {
+            sap.erp.configure({ freeGoods: 'exclusive', freeGoodsRule: rule });
+            let order = await add(NUT, 20);
+            order = await remove(gifts(order)[0].id);
+            expect(gifts(order)).toEqual([]);
+            order = await adjust(line(order, 'NUT').id, 30);
+            expect(gifts(order)).toEqual([]);
+            expect(gifts(await activeOrder())).toEqual([]);
+        });
+
+        it('a free goods line set to quantity 0 by the customer stays removed', async () => {
+            sap.erp.configure({ freeGoods: 'exclusive', freeGoodsRule: rule });
+            let order = await add(NUT, 20);
+            order = await adjust(gifts(order)[0].id, 0);
+            expect(gifts(order)).toEqual([]);
+            order = await add(SCREW, 1);
+            expect(gifts(order)).toEqual([]);
+        });
+
+        it('loses the refusal when afterPricing leaves out a refused key itself', async () => {
+            sap.erp.configure({ freeGoods: 'exclusive', freeGoodsRule: rule });
+            SapDocumentLayer.dropRefusedFreeGoods = true;
+            let order = await add(NUT, 20);
+            order = await remove(gifts(order)[0].id);
+            expect(gifts(order)).toEqual([]);
+            // Leaving the key out made Vendure forget the refusal, so the next run adds it again.
+            order = await add(SCREW, 1);
+            expect(gifts(order).map((l: any) => l.quantity)).toEqual([2]);
+        });
+
+        it("merges a guest's cart without making its free goods a paid line", async () => {
+            sap.erp.configure({ freeGoods: 'exclusive', freeGoodsRule: rule });
+            const { customers } = await adminClient.query(CUSTOMERS);
+            const emailAddress = customers.items[0].emailAddress;
+            await shopClient.asUserWithCredentials(emailAddress, 'test');
+            const existing = await add(GIFT, 1);
+            expect(gifts(existing).map((l: any) => [l.quantity, l.proratedLinePrice])).toEqual([[1, 500]]);
+            await shopClient.asAnonymousUser();
+            const guest = await add(NUT, 20);
+            expect(gifts(guest).map((l: any) => [l.quantity, l.proratedLinePrice])).toEqual([[2, 0]]);
+            // Log in with the guest's session, so the guest's cart is merged.
+            await shopClient.query(LOGIN, { username: emailAddress, password: 'test' });
+            const merged = await activeOrder();
+            expect(line(merged, 'NUT').quantity).toBe(20);
+            expect(
+                gifts(merged)
+                    .map((l: any) => [l.quantity, l.proratedLinePrice])
+                    .sort(),
+            ).toEqual([
+                [1, 500],
+                [2, 0],
+            ]);
+            await shopClient.query(REMOVE_ALL);
+        });
+
+        // The free goods are limited again when checkout reprices the order, so two customer lines
+        // of one variant (custom fields differ) are what can exceed the stock together.
+        it('refuses checkout when the lines of one variant together exceed its stock', async () => {
+            await adminClient.query(UPDATE_VARIANTS, {
+                input: [{ id: GIFT, trackInventory: 'TRUE', stockOnHand: 4, outOfStockThreshold: 0 }],
+            });
+            for (const giftNote of ['a', 'b']) {
+                const { addItemToOrder } = await shopClient.query(ADD_ITEM_WITH_FIELDS, {
+                    productVariantId: GIFT,
+                    quantity: 2,
+                    customFields: { giftNote },
+                });
+                expect(addItemToOrder.errorCode).toBeUndefined();
+            }
+            await adminClient.query(UPDATE_VARIANTS, { input: [{ id: GIFT, stockOnHand: 3 }] });
+            const moved = await checkout();
+            expect(moved.errorCode).toBe('ORDER_STATE_TRANSITION_ERROR');
+        });
+
+        it('forgets the refusal once SAP no longer determines the free goods', async () => {
+            sap.erp.configure({ freeGoods: 'exclusive', freeGoodsRule: rule });
+            let order = await add(NUT, 20);
+            order = await remove(gifts(order)[0].id);
+            order = await remove(line(order, 'NUT').id);
+            order = await add(NUT, 20);
+            expect(gifts(order).map((l: any) => l.quantity)).toEqual([2]);
+        });
+
+        it("doesn't put the customer's units of the same product into the free goods line", async () => {
+            sap.erp.configure({ freeGoods: 'exclusive', freeGoodsRule: rule });
+            await add(NUT, 20);
+            const order = await add(GIFT, 1);
+            expect(
+                gifts(order)
+                    .map((l: any) => [l.quantity, l.proratedLinePrice])
+                    .sort(),
+            ).toEqual([
+                [1, 500],
+                [2, 0],
+            ]);
+        });
+
+        it('applies the changes of one extra run only, and warns when afterPricing still wants changes', async () => {
+            sap.erp.configure({ freeGoods: 'exclusive', freeGoodsRule: rule });
+            SapDocumentLayer.unstableFreeGoods = true;
+            const warn = vi.spyOn(Logger, 'warn');
+            try {
+                const order = await add(NUT, 20);
+                expect(gifts(order).length).toBe(1);
+                expect(sap.erp.calls.length).toBe(2);
+                expect(warn).toHaveBeenCalledWith(
+                    expect.stringContaining('afterPricing still returns line changes'),
+                    'OrderPricing',
+                );
+            } finally {
+                warn.mockRestore();
+            }
+        });
+
+        // On Postgres the requests really run at once. FREE_GOODS_CONCURRENCY_ROUNDS repeats the race.
+        it('ends with one free goods line when concurrent requests each want to add it', async () => {
+            const rounds = Number(process.env.FREE_GOODS_CONCURRENCY_ROUNDS ?? 1);
+            const giftCounts: number[] = [];
+            for (let round = 0; round < rounds; round++) {
+                await shopClient.asAnonymousUser();
+                sap.erp.configure({ freeGoods: 'none', freeGoodsRule: rule });
+                await add(NUT, 10);
+                // The cart qualifies, and three requests that touch different lines each want to
+                // add the free goods line.
+                sap.erp.configure({ freeGoods: 'exclusive' });
+                await Promise.all([add(SCREW, 1), add(BOTTLE, 1), add(JAN, 1)]);
+                giftCounts.push(gifts(await activeOrder()).length);
+            }
+            expect(giftCounts).toEqual(Array(rounds).fill(1));
         });
     });
 });

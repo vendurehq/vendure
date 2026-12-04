@@ -42,7 +42,7 @@ class TaxRate extends VendureEntity implements HasCustomFields {
     netPriceOf(grossPrice: number) => number;
     taxPayableOn(netPrice: number) => number;
     grossPriceOf(netPrice: number) => number;
-    apply(price: number) => TaxLine;
+    apply() => TaxRateLine;
     test(zone: Zone | ID, taxCategory: TaxCategory | ID) => boolean;
     testRegion(countryCode: string, taxCategory: TaxCategory | ID) => boolean;
 }
@@ -133,7 +133,7 @@ The country Region this rate applies to. Mutually exclusive with `zone`.
 
 ### apply
 
-<MemberInfo kind="method" type={`(price: number) => TaxLine`}   />
+<MemberInfo kind="method" type={`() => <a href='/reference/typescript-api/tax/tax-rate-line#taxrateline'>TaxRateLine</a>`}   />
 
 
 ### test

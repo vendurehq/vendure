@@ -8,7 +8,7 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { notNullOrUndefined } from '@vendure/common/lib/shared-utils';
 
 import { RequestContext } from '../../../api/common/request-context';
-import { grossPriceOf, netPriceOf } from '../../../common/tax-utils';
+import { grossPriceOf, listPriceTaxLine, netPriceOf } from '../../../common/tax-utils';
 import { idsAreEqual } from '../../../common/utils';
 import { ShippingCalculationResult } from '../../../config/shipping-method/shipping-calculator';
 import { Order } from '../../../entity/order/order.entity';
@@ -103,7 +103,11 @@ export function setShippingLineOption(
     if (result.priceIncludesTax != null) {
         shippingLine.listPriceIncludesTax = result.priceIncludesTax;
     }
-    shippingLine.taxLines = [{ description: 'shipping tax', taxRate: result.taxRate }];
+    // Shipping promotions run before the Order's tax amounts are next set, so the line gets the
+    // tax of its list price now.
+    shippingLine.taxLines = [
+        listPriceTaxLine('shipping tax', result.taxRate, result.price, shippingLine.listPriceIncludesTax),
+    ];
 }
 
 /**

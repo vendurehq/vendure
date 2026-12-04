@@ -135,7 +135,7 @@ class Promotion extends AdjustmentSource implements ChannelAware, SoftDeletable,
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options?: <a href='/reference/typescript-api/entities/channel-custom-fields-options#channelcustomfieldsoptions'>ChannelCustomFieldsOptions</a><CustomPromotionFields>) => Promise<Partial<CustomPromotionFields> | undefined>`}  since="4.0.0"  />
 
-Returns the values of the Promotion's channel-scoped custom fields in a Channel, or `undefined` if
+Returns the values of the Promotion's Store-scoped custom fields in a Channel, or `undefined` if
 it is not assigned to that Channel. A Promotion loaded with a RequestContext already has the
 values of its Channel on `customFields`: see `ChannelAssignmentService.getChannelCustomFields`for when to use this method, and its options.
 ### conditions

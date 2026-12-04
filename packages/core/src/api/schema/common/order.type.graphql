@@ -73,6 +73,11 @@ type Order implements Node {
     """
     pricingStatus: OrderPricingStatus!
     """
+    What the last pricing run couldn't price, such as an item an external price service rejected,
+    or a rounding part over the limit. Empty when there were none.
+    """
+    pricingProblems: [OrderPricingProblem!]!
+    """
     A summary of the taxes being applied to this Order
     """
     taxSummary: [OrderTaxSummary!]!
@@ -94,6 +99,20 @@ type OrderTaxSummary {
     taxTotal: Money!
     "The tax code of an ERP or tax engine, if it sets one"
     code: String
+}
+
+"""
+A part of the Order that the last pricing run couldn't price, or a check of its result that failed.
+"""
+type OrderPricingProblem {
+    "Set when the problem is with one OrderLine"
+    orderLineId: ID
+    "Set when a chosen shipping option could not be priced"
+    shippingLineId: ID
+    "A machine-readable reason, such as `PRICING_UNAVAILABLE`, `ROUNDING_LIMIT_EXCEEDED` or `LINE_QUANTITY_LIMITED`"
+    code: String!
+    "A description of the problem, which may be shown to the customer"
+    message: String!
 }
 
 enum OrderPricingStatus {

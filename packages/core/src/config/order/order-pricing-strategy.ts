@@ -16,8 +16,28 @@ import { Promotion } from '../../entity/promotion/promotion.entity';
 
 /**
  * @description
- * Why an order is being priced. A cancellation isn't a reason:
- * core prices it (6.4).
+ * Why an Order is being priced:
+ *
+ * - `cart`: a change to what the customer asked for on an Order that isn't placed: its lines,
+ *   coupon codes, addresses, shipping method, currency or surcharges. A deleted ShippingMethod
+ *   that is removed from the active Orders is a `cart` run too, and so is the preview of the
+ *   shipping prices for a set of lines (`testShippingMethod` and `testEligibleShippingMethods`).
+ * - `recalculation`: the read-time pass on an active Order, when the configured
+ *   {@link OrderRecalculationStrategy} reports it as stale. The shipping method and rate stay as
+ *   they were chosen.
+ * - `checkout`: reserved for the move to the `ArrangingPayment` state. Vendure doesn't send it
+ *   yet: that move is priced as `cart`.
+ * - `modification`: a change to a placed Order by `OrderModifier`.
+ * - `split`: a seller Order in a multi-vendor split, priced in the seller's Channel. It keeps the
+ *   list prices of the aggregate Order and the prices of its shipping lines. Every later run on a
+ *   seller Order through `OrderService`, such as one that adds a Surcharge, is a `split` run too.
+ *   A modification of a seller Order is a `modification` run.
+ *
+ * A cancellation isn't a reason: Vendure prices it from the stored values, and calls
+ * {@link OrderPricingStrategy}`.priceCancellation` when the strategy has one.
+ *
+ * @docsCategory orders
+ * @since 4.0.0
  */
 export type OrderPricingReason = 'cart' | 'recalculation' | 'checkout' | 'modification' | 'split';
 
@@ -71,6 +91,11 @@ export interface OrderPricingOptions {
      * unchanged line, for example after a change of address. Defaults to `false`, so a placed
      * Order keeps the tax rates it was paid with. A cart always takes the current rates.
      *
+     * The same applies to the ShippingLines and Surcharges of a placed Order: a ShippingLine that
+     * keeps its ShippingMethod and option keeps the rates it was paid with. A ShippingLine or
+     * Surcharge whose value is unchanged also keeps the tax amounts it was paid with, even when
+     * `calculateOrderTaxLines` now answers differently.
+     *
      * @since 3.9.0
      */
     recalculateTax?: boolean;
@@ -99,6 +124,9 @@ export interface OrderPricingInput {
      * modification does. The strategy then keeps them. Defaults to `true`.
      */
     priceLines?: boolean;
+    /**
+     * Why the Order is being priced.
+     */
     reason: OrderPricingReason;
     options: OrderPricingOptions;
     /**
@@ -110,6 +138,15 @@ export interface OrderPricingInput {
      */
     keptLines?: ReadonlyArray<Readonly<OrderLinePriceResult>>;
     /**
+     * What was paid before this run, read-only. Vendure sets it only on the `split` run that
+     * creates a seller Order: `lines` holds the lines of the aggregate Order as they were stored,
+     * with the ids of the seller Order's copies. A strategy can keep these values, or ask an
+     * external system for the seller's own prices. Later `split` runs on the seller Order have
+     * none: its lines then carry the stored values. A caller of `OrderService.repriceOrder` may
+     * pass its own. Missing on other runs.
+     */
+    previous?: Readonly<OrderPricingPrevious>;
+    /**
      * The promotions that may apply, as loaded by core (active in the channel, without the ones
      * that reached their usage limits).
      */
@@ -118,6 +155,17 @@ export interface OrderPricingInput {
      * A stable hash of the intent, used as the request cache key.
      */
     fingerprint: string;
+}
+
+/**
+ * @description
+ * What was paid before a pricing run: see `OrderPricingInput.previous`.
+ *
+ * @docsCategory orders
+ * @since 4.0.0
+ */
+export interface OrderPricingPrevious {
+    lines: ReadonlyArray<Readonly<OrderLinePriceResult>>;
 }
 
 /**
@@ -215,12 +263,57 @@ export interface OrderLevelDiscount {
     amount: number;
 }
 
+/**
+ * @description
+ * The codes of the pricing problems that Vendure reports itself. A strategy may use its own codes
+ * too, such as `ERP_ITEM_REJECTED`.
+ *
+ * @since 4.0.0
+ * @docsCategory orders
+ */
+export const OrderPricingProblemCode = {
+    /** The strategy failed, and the prices are an estimate. See {@link EstimateOnErrorLayer}. */
+    PRICING_UNAVAILABLE: 'PRICING_UNAVAILABLE',
+    /** The `rounding` surcharges add up to more than `orderOptions.roundingPartLimit`. */
+    ROUNDING_LIMIT_EXCEEDED: 'ROUNDING_LIMIT_EXCEEDED',
+    /** The chosen ShippingMethod of a shipping line is not eligible for the Order. */
+    SHIPPING_METHOD_INELIGIBLE: 'SHIPPING_METHOD_INELIGIBLE',
+    /** The chosen shipping option of a shipping line is no longer offered. */
+    SHIPPING_OPTION_UNAVAILABLE: 'SHIPPING_OPTION_UNAVAILABLE',
+    /**
+     * A line that `afterPricing` added has fewer units than the strategy asked for, because of the
+     * saleable stock or the order limits. The prices stay final, and the message is shown in the
+     * Shop API.
+     */
+    LINE_QUANTITY_LIMITED: 'LINE_QUANTITY_LIMITED',
+} as const;
+
+/**
+ * @description
+ * A part of the Order that a pricing run couldn't price, or a check of its result that failed.
+ * The problems of the last run are stored on `Order.pricingProblems`.
+ *
+ * @since 4.0.0
+ * @docsCategory orders
+ */
 export interface OrderPricingProblem {
+    /**
+     * Set when the problem is with one OrderLine.
+     */
     orderLineId?: ID;
     /**
      * Set when a chosen shipping option could not be priced.
      */
     shippingLineId?: ID;
+    /**
+     * A machine-readable reason, such as one of {@link OrderPricingProblemCode}.
+     */
+    code: string;
+    /**
+     * A description of the problem for people. It is returned by the Shop API as well as the Admin
+     * API, so it is shown to the customer: don't include internal details, such as an external
+     * system's error text.
+     */
     message: string;
 }
 
@@ -245,6 +338,74 @@ export interface OrderPriceResult {
     status: OrderPricingStatus;
     meta?: Record<string, any>;
     problems?: OrderPricingProblem[];
+}
+
+/**
+ * @description
+ * A line that {@link OrderPricingStrategy}.afterPricing wants on the order. The strategy owns the
+ * line: its `pricingKey` is unique within the order, and the strategy gives the line its price
+ * on each run, for example 0 for a free gift.
+ *
+ * @docsCategory orders
+ * @since 4.0.0
+ */
+export interface OrderPricingLineToAdd {
+    /**
+     * Marks the line as the strategy's own. Vendure adds a line with a given key at most once per
+     * order, even when two requests add it at the same time. When the order's line with this key
+     * has another `productVariantId`, Vendure replaces it.
+     */
+    pricingKey: string;
+    productVariantId: ID;
+    /**
+     * When the order already has a line with this `pricingKey`, Vendure sets its quantity to this.
+     * A quantity of 0 removes the line. Vendure limits the quantity to the saleable stock of the
+     * ProductVariant and to the `orderLineItemsLimit` and `orderItemsLimit`. When it adds fewer
+     * units than asked for, it logs a warning and stores a `LINE_QUANTITY_LIMITED` pricing problem.
+     */
+    quantity: number;
+    /**
+     * When the order already has a line with this `pricingKey`, Vendure updates its custom fields
+     * with these.
+     */
+    customFields?: { [key: string]: any };
+}
+
+/**
+ * @description
+ * The changes that {@link OrderPricingStrategy}.afterPricing returns.
+ *
+ * @docsCategory orders
+ * @since 4.0.0
+ */
+export interface OrderPricingLineChanges {
+    /**
+     * The strategy's lines that the order should have. A line that is already there with the same
+     * key and quantity is left as it is.
+     */
+    addLines?: OrderPricingLineToAdd[];
+    /**
+     * The `pricingKey`s of the strategy's lines to remove. A key with no line is ignored.
+     */
+    removeLines?: string[];
+}
+
+/**
+ * @description
+ * The extra input that {@link OrderPricingStrategy}.afterPricing gets.
+ *
+ * @docsCategory orders
+ * @since 4.0.0
+ */
+export interface OrderPricingAfterPricingInput {
+    /**
+     * The `pricingKey`s of the strategy's lines that the customer removed. For information only:
+     * keep returning a refused key in `addLines` while the order qualifies for the line, and
+     * Vendure leaves it out. Once `afterPricing` no longer returns the key in `addLines`, Vendure
+     * forgets the refusal, so the line can be added again later. A strategy that drops refused
+     * keys itself makes Vendure forget the refusal, and the line comes back on the next run.
+     */
+    refusedPricingKeys: string[];
 }
 
 /**
@@ -310,4 +471,32 @@ export interface OrderPricingStrategy extends InjectableStrategy {
         cancellation: OrderCancellationInput,
         previous: OrderPriceResult,
     ): Promise<OrderPriceResult>;
+
+    /**
+     * @description
+     * Optional. Adds or removes lines that the strategy owns, such as the free goods an ERP
+     * determines. Vendure calls it after it has stored the prices of an active or Draft order, with
+     * the order and the result of the run. It isn't called for a placed order, for an order
+     * modification, or when the result's `status` is `estimate`.
+     *
+     * The method returns the changes instead of making them. Vendure applies them in the same
+     * transaction, prices the order once more and calls `afterPricing` again. If it still returns
+     * changes, Vendure logs a warning and leaves them unapplied, so the method must return the same
+     * lines once the order has them. Each added line has a `pricingKey` that is unique within the
+     * order. The next pricing run includes the line, so `priceOrder` gives it its price.
+     *
+     * Return every line the order qualifies for, including the ones the customer removed. When the
+     * customer removes one of these lines, Vendure records its key in `input.refusedPricingKeys`
+     * and drops it from `addLines`, so a removed gift stays removed. The refusal lasts while the
+     * method keeps returning the key.
+     *
+     * `order` has its `lines` with their `productVariant`, its `shippingLines` and its
+     * `surcharges`, and its stored prices, including `pricingMeta`.
+     */
+    afterPricing?(
+        ctx: RequestContext,
+        order: Order,
+        result: OrderPriceResult,
+        input: OrderPricingAfterPricingInput,
+    ): Promise<OrderPricingLineChanges | undefined>;
 }

@@ -2,7 +2,7 @@
 title: "LegacyCatalogAssignmentRemovalResult"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_stores_catalog.ts" sourceLine="135" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_stores_catalog.ts" sourceLine="343" packageName="@vendure/core" since="4.0.0" />
 
 The result of [removeLegacyCatalogAssignmentTables](/reference/typescript-api/migration/remove-legacy-catalog-assignment-tables#removelegacycatalogassignmenttables).
 
@@ -10,7 +10,11 @@ The result of [removeLegacyCatalogAssignmentTables](/reference/typescript-api/mi
 interface LegacyCatalogAssignmentRemovalResult {
     products: number;
     collections: number;
-    notApplied: Array<{ entity: 'Product' | 'Collection'; entityId: string; channelId: string }>;
+    notApplied: Array<{
+        entity: 'Product' | 'Collection' | 'ProductVariant';
+        entityId: string;
+        channelId: string;
+    }>;
 }
 ```
 
@@ -28,7 +32,7 @@ interface LegacyCatalogAssignmentRemovalResult {
 
 ### notApplied
 
-<MemberInfo kind="property" type={`Array<{ entity: '<a href='/reference/typescript-api/entities/product#product'>Product</a>' | '<a href='/reference/typescript-api/entities/collection#collection'>Collection</a>'; entityId: string; channelId: string }>`}   />
+<MemberInfo kind="property" type={`Array<{         entity: '<a href='/reference/typescript-api/entities/product#product'>Product</a>' | '<a href='/reference/typescript-api/entities/collection#collection'>Collection</a>' | '<a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>';         entityId: string;         channelId: string;     }>`}   />
 
 
 

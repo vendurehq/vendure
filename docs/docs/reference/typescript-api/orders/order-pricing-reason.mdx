@@ -1,0 +1,29 @@
+---
+title: "OrderPricingReason"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/config/order/order-pricing-strategy.ts" sourceLine="42" packageName="@vendure/core" since="4.0.0" />
+
+Why an Order is being priced:
+
+- `cart`: a change to what the customer asked for on an Order that isn't placed: its lines,
+  coupon codes, addresses, shipping method, currency or surcharges. A deleted ShippingMethod
+  that is removed from the active Orders is a `cart` run too, and so is the preview of the
+  shipping prices for a set of lines (`testShippingMethod` and `testEligibleShippingMethods`).
+- `recalculation`: the read-time pass on an active Order, when the configured
+  [OrderRecalculationStrategy](/reference/typescript-api/orders/order-recalculation-strategy#orderrecalculationstrategy) reports it as stale. The shipping method and rate stay as
+  they were chosen.
+- `checkout`: reserved for the move to the `ArrangingPayment` state. Vendure doesn't send it
+  yet: that move is priced as `cart`.
+- `modification`: a change to a placed Order by `OrderModifier`.
+- `split`: a seller Order in a multi-vendor split, priced in the seller's Channel. It keeps the
+  list prices of the aggregate Order and the prices of its shipping lines. Every later run on a
+  seller Order through `OrderService`, such as one that adds a Surcharge, is a `split` run too.
+  A modification of a seller Order is a `modification` run.
+
+A cancellation isn't a reason: Vendure prices it from the stored values, and calls
+[OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy)`.priceCancellation` when the strategy has one.
+
+```ts title="Signature"
+type OrderPricingReason = 'cart' | 'recalculation' | 'checkout' | 'modification' | 'split'
+```

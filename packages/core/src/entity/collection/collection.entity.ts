@@ -97,7 +97,7 @@ export class Collection
 
     /**
      * @description
-     * Returns the values of the Collection's channel-scoped custom fields in a Channel, or `undefined` if
+     * Returns the values of the Collection's Store-scoped custom fields in a Channel, or `undefined` if
      * it is not assigned to that Channel. A Collection loaded with a RequestContext already has the
      * values of its Channel on `customFields`: see {@link ChannelAssignmentService.getChannelCustomFields}
      * for when to use this method, and its options.

@@ -94,6 +94,11 @@ export class OrderEntityResolver {
     }
 
     @ResolveField()
+    pricingProblems(@Parent() order: Order) {
+        return order.pricingProblems ?? [];
+    }
+
+    @ResolveField()
     async promotions(@Ctx() ctx: RequestContext, @Parent() order: Order) {
         // If the order has been hydrated with the promotions, then we can just return those
         // as long as they have the translations joined.

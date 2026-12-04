@@ -146,7 +146,9 @@ describe('The buyerPrice and buyerPrices queries with the default ProductVariant
     }
 
     // The variant is loaded with its relations, and the check that the variant and its Product are
-    // available in the Channel loads the assignments of all variants at once
+    // available in the Channel loads the assignments of all variants at once. The seed is a shared
+    // import, so the variants have no Listing, and one more query finds that the Store lists them
+    // without one
     it('runs the same SQL queries for one input and for the variants of several products, for a guest and for a logged-in customer', async () => {
         // The Product T_1 has the variants T_1 to T_4, and the Product T_2 has the variants T_5 and T_6
         const oneInput = [{ productVariantId: 'T_1' }];
@@ -165,7 +167,7 @@ describe('The buyerPrice and buyerPrices queries with the default ProductVariant
                 shopClient.query(buyerPricesDocument, { input: sixInputs }),
             );
 
-            expect(withOneInput.variant).toBe(1);
+            expect(withOneInput.variant).toBe(2);
             expect(withSixInputs).toEqual(withOneInput);
             expect(single).toEqual(withOneInput);
         }

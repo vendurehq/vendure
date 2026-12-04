@@ -14,7 +14,7 @@ import { Translatable } from '../../common/types/locale-types';
 import { ConfigService } from '../../config/config.service';
 import {
     CustomFieldConfig,
-    isChannelScopedCustomField,
+    isStoreScopedCustomField,
     RelationCustomFieldConfig,
     StructCustomFieldConfig,
 } from '../../config/custom-field/custom-field-types';
@@ -239,20 +239,20 @@ function generateCustomFieldResolvers(
         // In order to resolve the relations in the CustomFields type, we need
         // access to the entity id. Therefore, we attach it to the resolved value
         // so that it is available to the `relationResolver` below.
-        // Channel-scoped custom fields are stored on the entity's channel assignment row, so their
-        // values for the active Channel are merged in. Relation fields resolve via relationResolver.
+        // Store-scoped custom fields are stored on the entity's assignment row, so their values
+        // for the active Store are merged in. Relation fields resolve via relationResolver.
         // Including the `<name>Id` of single relations, which relationResolver resolves the relation of
-        const channelScopedFieldNames = customFields
-            .filter(isChannelScopedCustomField)
+        const storeScopedFieldNames = customFields
+            .filter(isStoreScopedCustomField)
             .flatMap(f => (isRelationalType(f) ? (f.list ? [] : [`${f.name}Id`]) : [f.name]));
         const resolveCustomFields = (
             keys: string[] | undefined,
             source: any,
-            channelScopedValues?: Record<string, unknown>,
+            storeScopedValues?: Record<string, unknown>,
         ) => {
-            // A spread copies only own values, never the throwing getters which channel-scoped names
-            // have on an entity's customFields (see guardChannelScopedCustomFields)
-            const values: Record<string, unknown> = { ...source.customFields, ...channelScopedValues };
+            // A spread copies only own values, never the throwing getters which Store-scoped names
+            // have on an entity's customFields (see guardStoreScopedCustomFields)
+            const values: Record<string, unknown> = { ...source.customFields, ...storeScopedValues };
             const result: Record<string, unknown> = keys ? {} : values;
             for (const key of keys ?? []) {
                 if (Object.prototype.hasOwnProperty.call(values, key)) {
@@ -267,18 +267,18 @@ function generateCustomFieldResolvers(
             Object.defineProperty(result, ENTITY_KEY, { value: source, enumerable: false });
             return result;
         };
-        // Only types with channel-scoped fields need an async resolver. An entity loaded with a
+        // Only types with Store-scoped fields need an async resolver. An entity loaded with a
         // RequestContext already has their values on its customFields (see
         // ChannelAssignmentService.applyChannelCustomFields()), so they are only read otherwise.
-        const hasChannelScopedValues = (source: any) =>
+        const hasStoreScopedValues = (source: any) =>
             source.customFields != null &&
-            channelScopedFieldNames.every(name =>
+            storeScopedFieldNames.every(name =>
                 Object.prototype.hasOwnProperty.call(source.customFields, name),
             );
         const customFieldResolver = (keys: string[] | undefined): IFieldResolver<any, any> =>
-            channelScopedFieldNames.length
+            storeScopedFieldNames.length
                 ? async (source: any, args: any, context: any) =>
-                      hasChannelScopedValues(source)
+                      hasStoreScopedValues(source)
                           ? resolveCustomFields(keys, source)
                           : resolveCustomFields(
                                 keys,
@@ -288,7 +288,7 @@ function generateCustomFieldResolvers(
                                     entityName,
                                     // The entity, so that a row loaded with it is reused
                                     source,
-                                    channelScopedFieldNames,
+                                    storeScopedFieldNames,
                                 ),
                             )
                 : (source: any) => resolveCustomFields(keys, source);

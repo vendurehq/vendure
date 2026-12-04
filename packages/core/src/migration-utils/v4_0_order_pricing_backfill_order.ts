@@ -1,9 +1,10 @@
-import { Adjustment, AdjustmentType, TaxLine } from '@vendure/common/lib/generated-types';
+import { Adjustment, AdjustmentType } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { PricedAdjustment, SnapshotTaxLine } from '../common/order-pricing/order-price-snapshot-types';
+import { countTaxLines } from '../common/order-pricing/rounding-part-limit';
 import { roundMoney } from '../common/round-money';
-import { hasTaxAmounts, sumTaxAmounts, withoutTaxAmounts } from '../common/tax-utils';
+import { hasTaxAmounts, StoredTaxLine, sumTaxAmounts, withoutTaxAmounts } from '../common/tax-utils';
 import { splitTax } from '../config/order/default-order-pricing-strategy';
 import {
     OrderLinePriceResult,
@@ -68,7 +69,7 @@ export interface V3OrderLineRow {
     quantity: number;
     orderPlacedQuantity: number;
     adjustments: Adjustment[] | null;
-    taxLines: TaxLine[] | null;
+    taxLines: StoredTaxLine[] | null;
     quotedLinePrice?: number | null;
     quotedQuantity?: number | null;
     /**
@@ -91,7 +92,7 @@ export interface V3ShippingLineRow {
     listPrice: number;
     listPriceIncludesTax: boolean;
     adjustments: Adjustment[] | null;
-    taxLines: TaxLine[] | null;
+    taxLines: StoredTaxLine[] | null;
 }
 
 /**
@@ -103,7 +104,7 @@ export interface V3SurchargeRow {
     sku: string;
     listPrice: number;
     listPriceIncludesTax: boolean;
-    taxLines: TaxLine[] | null;
+    taxLines: StoredTaxLine[] | null;
 }
 
 /**
@@ -292,7 +293,7 @@ export const V3_BACKFILL_SURCHARGE_SKUS: readonly string[] = Object.values(DIFFE
  * The tax lines of a part whose tax is `tax`. v3.9's stored amounts are kept when they add up to
  * it, which they do on the prorated value; otherwise the tax is split over the rates.
  */
-function snapshotTaxLines(taxLines: TaxLine[], tax: number): SnapshotTaxLine[] {
+function snapshotTaxLines(taxLines: StoredTaxLine[], tax: number): SnapshotTaxLine[] {
     if (hasTaxAmounts(taxLines) && sumTaxAmounts(taxLines) === tax) {
         return taxLines.map(t => ({ description: t.description, taxRate: t.taxRate, amount: t.amount ?? 0 }));
     }
@@ -827,14 +828,6 @@ function importedShippingLine(order: V3OrderRow): ShippingLinePriceResult {
                   ]
                 : [],
     };
-}
-
-function countTaxLines(snapshot: OrderPriceSnapshot): number {
-    return (
-        snapshot.lines.reduce((t, l) => t + l.taxLines.length, 0) +
-        snapshot.shippingLines.reduce((t, sl) => t + sl.taxLines.length, 0) +
-        snapshot.surcharges.reduce((t, sc) => t + sc.taxLines.length, 0)
-    );
 }
 
 /** The difference between the parts and v3's stored totals, if there is one. */

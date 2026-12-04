@@ -2,7 +2,7 @@
 title: "OrderPricingStrategy"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/order/order-pricing-strategy.ts" sourceLine="265" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/order/order-pricing-strategy.ts" sourceLine="426" packageName="@vendure/core" since="4.0.0" />
 
 Prices an order. Vendure calls it whenever the order needs pricing, then works out the totals,
 checks that the parts add up and stores the snapshot.
@@ -23,6 +23,12 @@ interface OrderPricingStrategy extends InjectableStrategy {
         cancellation: OrderCancellationInput,
         previous: OrderPriceResult,
     ): Promise<OrderPriceResult>;
+    afterPricing?(
+        ctx: RequestContext,
+        order: Order,
+        result: OrderPriceResult,
+        input: OrderPricingAfterPricingInput,
+    ): Promise<OrderPricingLineChanges | undefined>;
 }
 ```
 * Extends: [`InjectableStrategy`](/reference/typescript-api/common/injectable-strategy#injectablestrategy)
@@ -76,6 +82,28 @@ calculations of the placed order keep them while the line is unchanged.
 fields are computed for pricing, so read the paid values from `previous`. It has its `lines`
 with their `productVariant`, its `shippingLines` with their `shippingMethod`, its
 `surcharges`, `customer` and `promotions`.
+### afterPricing
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, result: OrderPriceResult, input: <a href='/reference/typescript-api/orders/order-pricing-after-pricing-input#orderpricingafterpricinginput'>OrderPricingAfterPricingInput</a>) => Promise<<a href='/reference/typescript-api/orders/order-pricing-line-changes#orderpricinglinechanges'>OrderPricingLineChanges</a> | undefined>`}   />
+
+Optional. Adds or removes lines that the strategy owns, such as the free goods an ERP
+determines. Vendure calls it after it has stored the prices of an active or Draft order, with
+the order and the result of the run. It isn't called for a placed order, for an order
+modification, or when the result's `status` is `estimate`.
+
+The method returns the changes instead of making them. Vendure applies them in the same
+transaction, prices the order once more and calls `afterPricing` again. If it still returns
+changes, Vendure logs a warning and leaves them unapplied, so the method must return the same
+lines once the order has them. Each added line has a `pricingKey` that is unique within the
+order. The next pricing run includes the line, so `priceOrder` gives it its price.
+
+Return every line the order qualifies for, including the ones the customer removed. When the
+customer removes one of these lines, Vendure records its key in `input.refusedPricingKeys`
+and drops it from `addLines`, so a removed gift stays removed. The refusal lasts while the
+method keeps returning the key.
+
+`order` has its `lines` with their `productVariant`, its `shippingLines` and its
+`surcharges`, and its stored prices, including `pricingMeta`.
 
 
 </div>

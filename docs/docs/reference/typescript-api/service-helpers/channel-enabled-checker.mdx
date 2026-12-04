@@ -134,7 +134,7 @@ in the Store of the Channel, with or without a row there (see
 [Listing](/reference/typescript-api/entities/listing#listing), which lists it when it is `APPROVED`. A ProductVariant must also have a price
 in the Channel: an `ALL` Store lists a global variant without a Listing, also before it has
 priced it. The row lookups of calls made in the same tick are batched into one query per
-entity type, and so are the price lookups. An entity without a row costs one more query.
+entity type, and so are the price lookups and the lookups of the entities without a row.
 ### applyToQuery
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, qb: SelectQueryBuilder<T>, entityType: <a href='/reference/typescript-api/service-helpers/channel-enabled-checker#channelenabledentitytype'>ChannelEnabledEntityType</a>, alias: string = qb.alias) => void`}   />

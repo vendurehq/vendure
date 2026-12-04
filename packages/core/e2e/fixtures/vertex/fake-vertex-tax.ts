@@ -1,4 +1,3 @@
-import { TaxLine } from '@vendure/common/lib/generated-types';
 import {
     CalculateTaxLinesArgs,
     largestRemainder,
@@ -6,6 +5,7 @@ import {
     OrderTaxLinesResult,
     RequestContext,
     TaxLineCalculationStrategy,
+    TaxRateLine,
 } from '@vendure/core';
 
 /**
@@ -33,7 +33,7 @@ export class FakeVertexTaxLineStrategy implements TaxLineCalculationStrategy {
     constructor(private jurisdictions: VertexJurisdiction[] = texasAustin) {}
 
     /** Step 2 (promotions) uses the rates only, without amounts. */
-    calculate(_args: CalculateTaxLinesArgs): TaxLine[] {
+    calculate(_args: CalculateTaxLinesArgs): TaxRateLine[] {
         return this.jurisdictions.map(j => ({ description: j.name, taxRate: j.rate }));
     }
 

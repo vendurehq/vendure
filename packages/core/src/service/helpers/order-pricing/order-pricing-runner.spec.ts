@@ -1,10 +1,20 @@
-import { AdjustmentType, LanguageCode, SurchargeSource } from '@vendure/common/lib/generated-types';
+import {
+    AdjustmentType,
+    CurrencyCode,
+    LanguageCode,
+    SurchargeSource,
+} from '@vendure/common/lib/generated-types';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { ensureConfigLoaded } from '../../../config/config-helpers';
 import { ConfigService } from '../../../config/config.service';
-import { OrderPriceResult, OrderPricingStrategy } from '../../../config/order/order-pricing-strategy';
+import {
+    OrderLinePriceResult,
+    OrderPriceResult,
+    OrderPricingInput,
+    OrderPricingStrategy,
+} from '../../../config/order/order-pricing-strategy';
 import { Channel } from '../../../entity/channel/channel.entity';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
@@ -35,7 +45,11 @@ describe('OrderPricingRunner', () => {
         },
     };
     const runner = new OrderPricingRunner({
-        orderOptions: { orderPricingStrategy: strategy },
+        orderOptions: {
+            orderPricingStrategy: strategy,
+            roundingPartLimit: (ctx: RequestContext, order: Order, defaultLimit: number) => defaultLimit,
+        },
+        entityOptions: { moneyStrategy: {} },
     } as unknown as ConfigService);
     const run = {
         changedLineIds: [],
@@ -67,6 +81,118 @@ describe('OrderPricingRunner', () => {
 
     beforeAll(async () => {
         await ensureConfigLoaded();
+    });
+
+    describe('the rounding part limit', () => {
+        const rounding = (priceWithTax: number) => ({
+            type: 'rounding',
+            description: 'rounding',
+            sku: 'DIFF',
+            price: priceWithTax,
+            priceWithTax,
+            taxLines: [],
+        });
+
+        it('stores a run whose rounding parts are within the limit as final', async () => {
+            reset();
+            const order = createOrder();
+            nextResult = { surcharges: [rounding(1)] };
+            await runner.priceAndStore(createContext(), order, run);
+            expect(order.pricingStatus).toBe('final');
+            expect(order.pricingProblems).toBeNull();
+        });
+
+        // a backfilled or added rounding surcharge isn't the strategy's
+        it("doesn't count a rounding surcharge that the strategy doesn't own", async () => {
+            reset();
+            const order = createOrder();
+            order.surcharges = [
+                new Surcharge({
+                    id: 5,
+                    type: 'rounding',
+                    sku: 'V3_MIGRATION_ROUNDING',
+                    description: 'v3 migration rounding',
+                    listPrice: 343,
+                    listPriceIncludesTax: true,
+                    taxLines: [],
+                }),
+            ];
+            nextResult = { surcharges: [{ ...rounding(343), surchargeId: 5 }] };
+            await runner.priceAndStore(createContext(), order, run);
+            expect(order.pricingStatus).toBe('final');
+            expect(order.pricingProblems).toBeNull();
+        });
+
+        // The default limit is one smallest unit of the currency the Order is priced in, not of
+        // the request's currency: 100 stored units for JPY at money precision 2, 1 for EUR.
+        it("takes the default limit from the priced Order's currency, not the request's", async () => {
+            const eurContext = () =>
+                new RequestContext({
+                    apiType: 'admin',
+                    channel: new Channel({ id: 1, pricesIncludeTax: false }),
+                    currencyCode: CurrencyCode.EUR,
+                    authorizedAsOwnerOnly: false,
+                    languageCode: LanguageCode.en,
+                    isAuthorized: true,
+                });
+            const jpyOrder = () => {
+                const order = createOrder();
+                order.currencyCode = CurrencyCode.JPY;
+                return order;
+            };
+            reset();
+            const withinLimit = jpyOrder();
+            nextResult = { surcharges: [rounding(100)] };
+            await runner.priceAndStore(eurContext(), withinLimit, run);
+            expect(withinLimit.pricingStatus).toBe('final');
+
+            reset();
+            const overLimit = jpyOrder();
+            nextResult = { surcharges: [rounding(101)] };
+            await runner.priceAndStore(eurContext(), overLimit, run);
+            expect(overLimit.pricingStatus).toBe('estimate');
+            expect(overLimit.pricingProblems).toEqual([
+                {
+                    code: 'ROUNDING_LIMIT_EXCEEDED',
+                    message: 'The rounding parts total 101, over the limit of 100',
+                },
+            ]);
+        });
+
+        it('takes the currency from the working copy, including a change made in the run', async () => {
+            reset();
+            const switchesToJpy: OrderPricingStrategy = {
+                priceOrder: (ctx, input) => {
+                    input.order.currencyCode = CurrencyCode.JPY;
+                    return strategy.priceOrder(ctx, input);
+                },
+            };
+            const order = createOrder();
+            order.currencyCode = CurrencyCode.EUR;
+            nextResult = { surcharges: [rounding(100)] };
+            const { snapshot } = await runner.priceOrder(createContext(), order, run, switchesToJpy);
+            expect(snapshot.status).toBe('final');
+        });
+
+        it('stores a run over the limit as an estimate with a problem, and caches it so', async () => {
+            reset();
+            const ctx = createContext({});
+            const order = createOrder();
+            nextResult = { surcharges: [rounding(343)] };
+            const first = await runner.priceOrder(ctx, order, run);
+            const cached = await runner.priceOrder(ctx, order, run);
+            expect(calls).toBe(1);
+            expect(cached.snapshot.status).toBe('estimate');
+            expect(cached.snapshot.problems).toEqual(first.snapshot.problems);
+            await runner.priceAndStore(createContext(), order, run);
+            expect(order.pricingStatus).toBe('estimate');
+            expect(order.pricingProblems).toEqual([
+                {
+                    code: 'ROUNDING_LIMIT_EXCEEDED',
+                    message: 'The rounding parts total 343, over the limit of 1',
+                },
+            ]);
+        });
     });
 
     // OSS-1821
@@ -343,6 +469,20 @@ describe('OrderPricingRunner', () => {
             });
         }
         const promotion = (updatedAt: number) => new Promotion({ id: 5, updatedAt: new Date(updatedAt) });
+        const paidLine = (unitPrice: number): OrderLinePriceResult => ({
+            orderLineId: 10,
+            linePrice: unitPrice * 2,
+            linePriceWithTax: unitPrice * 2,
+            adjustments: [],
+            charges: [],
+            taxLines: [],
+            unitPrice,
+            unitPriceWithTax: unitPrice,
+            discountedUnitPrice: unitPrice,
+            discountedUnitPriceWithTax: unitPrice,
+            proratedUnitPrice: unitPrice,
+            proratedUnitPriceWithTax: unitPrice,
+        });
         type Run = Parameters<OrderPricingRunner['priceOrder']>[2];
         const baseRun = (): Run => ({ ...run, promotions: [promotion(1000)] });
 
@@ -354,7 +494,7 @@ describe('OrderPricingRunner', () => {
             ['line quote', o => (o.lines[0].quotedLinePrice = 1900)],
             ['line placed quantity', o => (o.lines[0].orderPlacedQuantity = 2)],
             ['line tax category', o => (o.lines[0].taxCategoryId = 2)],
-            ['line tax rate', o => (o.lines[0].taxLines = [{ description: 'VAT', taxRate: 19 }])],
+            ['line tax rate', o => (o.lines[0].taxLines = [{ ...o.lines[0].taxLines[0], taxRate: 19 }])],
             [
                 'line adjustment',
                 o =>
@@ -373,11 +513,17 @@ describe('OrderPricingRunner', () => {
             ['shipping method', o => (o.shippingLines[0].shippingMethodId = 2)],
             ['shipping option', o => (o.shippingLines[0].shippingOptionCode = 'express')],
             ['shipping price', o => (o.shippingLines[0].listPrice = 600)],
-            ['shipping tax rate', o => (o.shippingLines[0].taxLines = [{ description: 'VAT', taxRate: 7 }])],
+            [
+                'shipping tax rate',
+                o => (o.shippingLines[0].taxLines = [{ ...o.shippingLines[0].taxLines[0], taxRate: 7 }]),
+            ],
             ['shipping custom fields', o => (o.shippingLines[0].customFields = { slot: 'pm' })],
             ['surcharge price', o => (o.surcharges[0].listPrice = 200)],
             ['surcharge description', o => (o.surcharges[0].description = 'other fee')],
-            ['surcharge tax rate', o => (o.surcharges[0].taxLines = [{ description: 'VAT', taxRate: 7 }])],
+            [
+                'surcharge tax rate',
+                o => (o.surcharges[0].taxLines = [{ ...o.surcharges[0].taxLines[0], taxRate: 7 }]),
+            ],
             ['coupon codes', o => (o.couponCodes = ['SUMMER'])],
             // Review of #6151, H1: a cancellation which loaded the Order without its Promotions
             // reused the run of one with them, and wrote no Promotions back
@@ -396,7 +542,34 @@ describe('OrderPricingRunner', () => {
             ['shipping selection', () => undefined, () => ({ shippingSelectionChanged: true })],
             ['candidate promotions', () => undefined, () => ({ promotions: [] })],
             ['an edited promotion', () => undefined, () => ({ promotions: [promotion(2000)] })],
+            ['previous values', () => undefined, () => ({ previous: { lines: [paidLine(1000)] } })],
         ];
+
+        it('misses when the previous values change', async () => {
+            reset();
+            const ctx = createContext({});
+            await runner.priceOrder(ctx, fullOrder(), {
+                ...baseRun(),
+                previous: { lines: [paidLine(1000)] },
+            });
+            await runner.priceOrder(ctx, fullOrder(), { ...baseRun(), previous: { lines: [paidLine(900)] } });
+            expect(calls).toBe(2);
+        });
+
+        it('gives the strategy a copy of the previous values', async () => {
+            reset();
+            const previous = { lines: [paidLine(1000)] };
+            let received: OrderPricingInput['previous'];
+            const recording: OrderPricingStrategy = {
+                priceOrder: (_ctx, input) => {
+                    received = input.previous;
+                    return strategy.priceOrder(_ctx, input);
+                },
+            };
+            await runner.priceOrder(createContext(), fullOrder(), { ...baseRun(), previous }, recording);
+            expect(received).toEqual(previous);
+            expect(received).not.toBe(previous);
+        });
 
         it('hits when nothing changed', async () => {
             reset();

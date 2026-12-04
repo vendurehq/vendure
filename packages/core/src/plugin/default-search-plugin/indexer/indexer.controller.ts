@@ -291,7 +291,9 @@ export class IndexerController {
         const key = String(channel.id);
         let scope = scopes?.get(key);
         if (!scope) {
-            const channelCtx = await this.requestContextService.forChannel(ctx, channel);
+            // Each row belongs to the Channel's Store, also when the job runs in a global context
+            // without one
+            const channelCtx = await this.requestContextService.forChannel(ctx, channel, { withStore: true });
             scope = {
                 store: channelCtx.store,
                 market: channelCtx.market,
@@ -576,24 +578,31 @@ export class IndexerController {
         const channelScopes = new Map<string, RequestContextScope>();
         for (const variant of variants) {
             ctx.setChannel(originalChannel, originalScope);
+            const variantChannels = channelsOf.get(String(variant.id)) ?? [];
+            if (!variantChannels.length) {
+                continue;
+            }
             let product = productMap.get(variant.productId);
             if (!product) {
-                // TODO(v4-channels P7-2): loads the product in this channel; the indexer will load it in the Store.
-                product = await this.getProductInChannelQueryBuilder(ctx, variant.productId, ctx.channel);
+                // The Product is loaded in the Stores which the rows are written for, not in the
+                // Store of the context: a job's ids can name variants which that Store doesn't have.
+                product = await this.getProductInChannelQueryBuilder(
+                    ctx,
+                    variant.productId,
+                    ...variantChannels,
+                );
                 if (!product) {
                     throw new Error('Product not found for variant!');
                 }
                 productMap.set(variant.productId, product);
             }
-            // TODO(v4-channels P7-1): the indexed languages come from the Channel; they will come from the Markets of the Store.
-            const availableLanguageCodes = unique(ctx.channel.availableLanguageCodes);
-            for (const languageCode of availableLanguageCodes) {
-                const productTranslation = this.getTranslation(product, languageCode);
-                const variantTranslation = this.getTranslation(variant, languageCode);
-                const variantChannels = channelsOf.get(String(variant.id)) ?? [];
-                const channelIds = variantChannels.map(x => x.id);
-
-                for (const channel of variantChannels) {
+            const channelIds = variantChannels.map(x => x.id);
+            for (const channel of variantChannels) {
+                // Each Channel's rows are written in its own languages, whichever Store the context has
+                // TODO(v4-channels P7-1): the indexed languages come from each Channel; they will come from the Markets of its Store.
+                for (const languageCode of unique(channel.availableLanguageCodes)) {
+                    const productTranslation = this.getTranslation(product, languageCode);
+                    const variantTranslation = this.getTranslation(variant, languageCode);
                     const availableCurrencyCodes = this.options.indexCurrencyCode
                         ? unique(channel.availableCurrencyCodes)
                         : [channel.defaultCurrencyCode];

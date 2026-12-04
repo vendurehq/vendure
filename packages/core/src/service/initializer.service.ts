@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
+import { ConfigService } from '../config/config.service';
 import { Logger } from '../config/logger/vendure-logger';
 import { TransactionalConnection } from '../connection/transactional-connection';
 import { Administrator } from '../entity/administrator/administrator.entity';
@@ -48,6 +49,7 @@ export class InitializerService {
         private sellerService: SellerService,
         private eventBus: EventBus,
         private stockLocationService: StockLocationService,
+        private configService: ConfigService,
     ) {}
 
     async onModuleInit() {
@@ -149,9 +151,9 @@ export class InitializerService {
     }
 
     /**
-     * Refuses to start on a v3 database whose Product and Collection assignments have not been
-     * copied to their Stores, unless synchronize is enabled, in which case it copies them (see
-     * ensureCatalogAssignmentsMigrated).
+     * Refuses to start on a v3 database whose catalog has not been migrated to the Stores, unless
+     * synchronize is enabled, in which case it migrates it (see ensureCatalogAssignmentsMigrated).
+     * The counts it returns are ignored: the helpers log what they do.
      */
     private async ensureCatalogAssignmentsMigrated() {
         const queryRunner = this.connection.rawConnection.createQueryRunner();
@@ -159,6 +161,7 @@ export class InitializerService {
             // The helper logs what it copies and skips to the Vendure Logger
             await ensureCatalogAssignmentsMigrated(queryRunner, {
                 synchronize: !!this.connection.rawConnection.options.synchronize,
+                allStores: this.configService.catalogOptions.storeCatalogMigration.allStores,
             });
         } finally {
             await queryRunner.release();

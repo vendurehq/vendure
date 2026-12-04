@@ -1,6 +1,7 @@
 import { AdjustmentType, SurchargeSource } from '@vendure/common/lib/generated-types';
 import {
     DefaultTaxLineCalculationStrategy,
+    Injector,
     LinePriceCalculationInput,
     LinePriceResult,
     Order,
@@ -9,7 +10,10 @@ import {
     OrderLine,
     OrderLinePriceResult,
     OrderPriceResult,
+    OrderPricingAfterPricingInput,
     OrderPricingInput,
+    OrderPricingLineChanges,
+    OrderPricingLineToAdd,
     OrderPricingStrategy,
     OrderTaxLinesResult,
     PriceCalculationResult,
@@ -18,6 +22,7 @@ import {
     RequestContext,
     StrategyLayer,
     TaxLineCalculationStrategy,
+    TransactionalConnection,
 } from '@vendure/core';
 
 import { FakeSapErp, SapItem, SapPricingResult, SapRequestItem } from './fake-sap-erp';
@@ -67,6 +72,17 @@ function itemId(line: OrderLine) {
     return String(line.id);
 }
 
+/** The `pricingKey` of the free goods line (TANN) for a main item. */
+export function freeGoodsKey(mainItemId: string) {
+    return `sap-free-goods:${mainItemId}`;
+}
+
+/** The main item that a free goods line (TANN) is free with, from its `pricingKey`. */
+export function freeGoodsFor(line: OrderLine): string | undefined {
+    const key = line.pricingKey;
+    return key?.startsWith('sap-free-goods:') ? key.slice('sap-free-goods:'.length) : undefined;
+}
+
 function requestItems(order: Order, externalDiscounts = false): SapRequestItem[] {
     return order.lines
         .filter(line => line.quantity > 0)
@@ -76,10 +92,12 @@ function requestItems(order: Order, externalDiscounts = false): SapRequestItem[]
                       .filter(a => a.adjustmentSource.startsWith('PROMOTION:'))
                       .reduce((total, a) => total + a.amount, 0)
                 : 0;
+            const mainItemId = freeGoodsFor(line);
             return {
                 itemId: itemId(line),
                 material: line.productVariant.sku,
                 quantity: line.quantity,
+                ...(mainItemId ? { freeGoodsFor: mainItemId } : {}),
                 ...(discount ? { externalDiscount: discount } : {}),
             };
         });
@@ -88,11 +106,13 @@ function requestItems(order: Order, externalDiscounts = false): SapRequestItem[]
 const discountTypes: Record<string, AdjustmentType.PROMOTION | AdjustmentType.DISTRIBUTED_ORDER_PROMOTION> = {
     ZGRP: AdjustmentType.PROMOTION,
     NRAB: AdjustmentType.PROMOTION,
+    R100: AdjustmentType.PROMOTION,
     HB00: AdjustmentType.DISTRIBUTED_ORDER_PROMOTION,
 };
 const descriptions: Record<string, string> = {
     ZGRP: 'Group scale discount',
     NRAB: 'Free goods (inclusive)',
+    R100: 'Free goods item',
     HB00: 'Header discount',
     HM00: 'Order value surcharge',
     DEPO: 'Deposit',
@@ -166,7 +186,18 @@ export class SapTaxLineStrategy implements TaxLineCalculationStrategy {
             lines: order.lines.flatMap(line => {
                 const item = result.items.find(i => i.itemId === itemId(line));
                 if (!item || item.rejected) {
-                    return [];
+                    // SAP has no tax for an item it rejects: the line keeps Vendure's price, taxed
+                    // at its rate (SAP-8).
+                    return [
+                        {
+                            orderLineId: line.id,
+                            taxLines: (line.taxLines ?? []).map(t => ({
+                                description: t.description,
+                                taxRate: t.taxRate,
+                                amount: Math.round((line.proratedLinePrice * t.taxRate) / 100),
+                            })),
+                        },
+                    ];
                 }
                 const mwst = item.conditions.find(c => c.type === 'MWST');
                 const mwdp = item.conditions.find(c => c.type === 'MWDP');
@@ -203,25 +234,41 @@ export class SapTaxLineStrategy implements TaxLineCalculationStrategy {
             }),
             shippingLines: (order.shippingLines ?? []).map(s => ({
                 shippingLineId: s.id,
-                taxLines: (s.taxLines ?? []).map(t => ({
-                    description: t.description,
-                    taxRate: t.taxRate,
-                    amount: Math.round((s.discountedPrice * t.taxRate) / 100),
-                })),
+                taxLines: freightTax(
+                    s.taxLines,
+                    s.listPrice + (s.adjustments ?? []).reduce((total, a) => total + a.amount, 0),
+                    s.listPriceIncludesTax,
+                ),
             })),
             // The surcharges this layer adds have their tax already.
             surcharges: (order.surcharges ?? [])
                 .filter(s => s.source !== SurchargeSource.PRICING)
                 .map(s => ({
                     surchargeId: s.id,
-                    taxLines: (s.taxLines ?? []).map(t => ({
-                        description: t.description,
-                        taxRate: t.taxRate,
-                        amount: Math.round((s.price * t.taxRate) / 100),
-                    })),
+                    taxLines: freightTax(s.taxLines, s.listPrice, s.listPriceIncludesTax),
                 })),
         };
     }
+}
+
+/**
+ * SAP's tax on the freight or a surcharge: at SAP's freight rate when it sets one, otherwise at the
+ * rates Vendure gave the part. The value is the working copy's, from its list price and
+ * adjustments, so a part that the run priced again is taxed on its new value.
+ */
+function freightTax(
+    taxLines: Array<{ description: string; taxRate: number }> | undefined,
+    value: number,
+    includesTax: boolean,
+) {
+    const freightRate = sap.erp.freightTaxRate();
+    const rates =
+        freightRate == null
+            ? (taxLines ?? []).map(t => ({ description: t.description, taxRate: t.taxRate }))
+            : [{ description: 'MWST freight', taxRate: freightRate }];
+    const totalRate = rates.reduce((total, t) => total + t.taxRate, 0);
+    const net = includesTax ? value / (1 + totalRate / 100) : value;
+    return rates.map(t => ({ ...t, amount: Math.round((net * t.taxRate) / 100) }));
 }
 
 /**
@@ -231,6 +278,62 @@ export class SapTaxLineStrategy implements TaxLineCalculationStrategy {
  */
 export class SapDocumentLayer extends StrategyLayer.passThrough<OrderPricingStrategy>() {
     static priority = 500;
+    /** When true, each afterPricing call asks for one more free unit, so it never settles. */
+    static unstableFreeGoods = false;
+    /** When true, afterPricing leaves out the refused free goods itself. */
+    static dropRefusedFreeGoods = false;
+    /** The custom fields of the free goods lines. */
+    static freeGoodsCustomFields: Record<string, any> | undefined;
+    private static afterPricingCalls = 0;
+    private connection: TransactionalConnection;
+
+    init(injector: Injector) {
+        this.connection = injector.get(TransactionalConnection);
+    }
+
+    /**
+     * Exclusive free goods (TANN, SAP-8): SAP says which free items the document should have.
+     * They are added as lines the strategy owns, keyed on their main item, and the ones SAP no
+     * longer determines are removed. Vendure keeps a gift the customer removed out.
+     */
+    async afterPricing(
+        ctx: RequestContext,
+        order: Order,
+        result: OrderPriceResult,
+        input: OrderPricingAfterPricingInput,
+    ): Promise<OrderPricingLineChanges | undefined> {
+        const freeGoods = result.meta?.sap?.freeGoods as SapPricingResult['freeGoods'] | undefined;
+        if (!freeGoods) {
+            return undefined;
+        }
+        const addLines: OrderPricingLineToAdd[] = [];
+        for (const g of freeGoods) {
+            const variant = await this.connection
+                .getRepository(ctx, ProductVariant)
+                .findOneOrFail({ where: { sku: g.material } });
+            const extra = SapDocumentLayer.unstableFreeGoods ? SapDocumentLayer.afterPricingCalls++ : 0;
+            addLines.push({
+                productVariantId: variant.id,
+                quantity: g.quantity + extra,
+                pricingKey: freeGoodsKey(g.mainItemId),
+                ...(SapDocumentLayer.freeGoodsCustomFields
+                    ? { customFields: SapDocumentLayer.freeGoodsCustomFields }
+                    : {}),
+            });
+        }
+        const wanted = new Set(addLines.map(add => add.pricingKey));
+        const removeLines = order.lines
+            .filter(l => freeGoodsFor(l) && !wanted.has(l.pricingKey as string))
+            .map(l => l.pricingKey as string);
+        if (SapDocumentLayer.dropRefusedFreeGoods) {
+            // Against the contract: a refused key must keep being returned while it applies.
+            return {
+                addLines: addLines.filter(add => !input.refusedPricingKeys.includes(add.pricingKey)),
+                removeLines,
+            };
+        }
+        return { addLines, removeLines };
+    }
 
     /** How often Vendure asked this layer to price a cancellation. */
     static cancellationCalls = 0;
@@ -298,8 +401,22 @@ export class SapDocumentLayer extends StrategyLayer.passThrough<OrderPricingStra
             return result;
         }
         const { header, items } = answer;
+        // An item SAP rejects is a pricing problem; the line keeps Vendure's price (SAP-8)
+        const rejected = input.order.lines.filter(line =>
+            items.some(item => item.itemId === itemId(line) && item.rejected),
+        );
+        const problems = [
+            ...(result.problems ?? []),
+            ...rejected.map(line => ({
+                orderLineId: line.id,
+                code: 'ERP_ITEM_REJECTED',
+                message: `SAP rejected material ${line.productVariant.sku}`,
+            })),
+        ];
         return {
             ...result,
+            ...(rejected.length ? { status: 'estimate' as const } : {}),
+            ...(problems.length ? { problems } : {}),
             surcharges: [
                 ...result.surcharges,
                 ...(header.diff
@@ -336,7 +453,12 @@ export class SapDocumentLayer extends StrategyLayer.passThrough<OrderPricingStra
             meta: {
                 ...(result.meta ?? {}),
                 // The items keep SAP's condition records, which a credit memo copies (SAP-12).
-                sap: { finalAmount: header.finalAmount, diff: header.diff, items },
+                sap: {
+                    finalAmount: header.finalAmount,
+                    diff: header.diff,
+                    items,
+                    freeGoods: answer.freeGoods,
+                },
             },
         };
     }

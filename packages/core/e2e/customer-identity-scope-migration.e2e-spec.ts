@@ -56,7 +56,7 @@ describe('Customer identity scope migration', () => {
                 Customer: [
                     { name: 'favouriteChannels', type: 'relation', entity: Channel, list: true },
                     // Stored on the Customer's membership row of each Channel.
-                    { name: 'loyaltyTier', type: 'string', scope: 'channel' },
+                    { name: 'loyaltyTier', type: 'string', scope: 'store' },
                 ],
             },
         }),
@@ -357,7 +357,7 @@ describe('Customer identity scope migration', () => {
         }
     });
 
-    it('the split keeps the channel-scoped custom field values of each Channel', async () => {
+    it('the split keeps the Store-scoped custom field values of each Channel', async () => {
         const tiersOn = async (token: string) => {
             adminClient.setChannelToken(token);
             const { customers } = await adminClient.query(

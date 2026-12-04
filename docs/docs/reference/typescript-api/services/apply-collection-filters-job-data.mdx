@@ -1,0 +1,49 @@
+---
+title: "ApplyCollectionFiltersJobData"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/service/services/collection.service.ts" sourceLine="86" packageName="@vendure/core" />
+
+The data of an `apply-collection-filters` job.
+
+The job applies the filters of each Collection in the context of its owner: a global context
+for a global Collection, however many Stores list it, and the owner Store's context for a
+Store's Collection. So the job names no Channel or Store, and jobs merged by a [JobBuffer](/reference/typescript-api/job-queue/job-buffer#jobbuffer)stay correct whichever of their `ctx` objects is kept.
+
+Before v4.0 the job named a Channel by its token, and ran in that Channel. The token of a job
+enqueued by an earlier version is ignored.
+
+```ts title="Signature"
+type ApplyCollectionFiltersJobData = {
+    ctx: {
+        /**
+         * The language of the contexts the job creates: of Collection names in its logs, and of
+         * the contexts of the events it publishes.
+         */
+        languageCode: LanguageCode;
+    };
+    collectionIds: ID[];
+    applyToChangedVariantsOnly?: boolean;
+}
+```
+
+<div className="members-wrapper">
+
+### ctx
+
+<MemberInfo kind="property" type={`{         /**          * The language of the contexts the job creates: of <a href='/reference/typescript-api/entities/collection#collection'>Collection</a> names in its logs, and of          * the contexts of the events it publishes.          */         languageCode: <a href='/reference/typescript-api/common/language-code#languagecode'>LanguageCode</a>;     }`}   />
+
+
+### collectionIds
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>[]`}   />
+
+
+### applyToChangedVariantsOnly
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+
+
+</div>

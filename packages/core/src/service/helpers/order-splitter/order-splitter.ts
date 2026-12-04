@@ -6,6 +6,7 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { RequestContext } from '../../../api/common/request-context';
 import { InternalServerError } from '../../../common/error/errors';
 import { ConfigService } from '../../../config/config.service';
+import { OrderLinePriceResult } from '../../../config/order/order-pricing-strategy';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Channel } from '../../../entity/channel/channel.entity';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
@@ -13,6 +14,7 @@ import { Order } from '../../../entity/order/order.entity';
 import { ShippingLine } from '../../../entity/shipping-line/shipping-line.entity';
 import { ChannelService } from '../../services/channel.service';
 import { OrderService } from '../../services/order.service';
+import { readStoredLinePriceResult } from '../order-pricing/order-cancellation';
 import { RequestContextService } from '../request-context/request-context.service';
 
 @Injectable()
@@ -38,8 +40,12 @@ export class OrderSplitter {
         const sellerOrders: Order[] = [];
         for (const partialOrder of partialOrders) {
             const lines: OrderLine[] = [];
+            // The lines as they were paid on the aggregate Order, with the ids of their copies
+            const previousLines: OrderLinePriceResult[] = [];
             for (const line of partialOrder.lines) {
-                lines.push(await this.duplicateOrderLine(ctx, line));
+                const copy = await this.duplicateOrderLine(ctx, line);
+                lines.push(copy);
+                previousLines.push({ ...readStoredLinePriceResult(line), orderLineId: copy.id });
             }
             const shippingLines: ShippingLine[] = [];
             for (const shippingLine of partialOrder.shippingLines) {
@@ -85,23 +91,10 @@ export class OrderSplitter {
                 .of(order)
                 .add(sellerOrder);
             const sellerCtx = await this.createSellerChannelContext(ctx, partialOrder.channelId);
-            // ShippingLine prices are deliberately not recalculated here. The ShippingLines were
-            // duplicated from the aggregate Order, where they were already calculated, and
-            // ShippingMethod resolution is Channel-scoped: a ShippingMethod which is not assigned to
-            // the seller Channel would not be found, and the ShippingLine would be silently dropped
-            // from the seller Order. Shipping Promotions are still re-applied in the seller Channel,
-            // so the duplicated adjustments do not carry the aggregate Channel's discounts over.
-            //
-            // The ShippingLine's taxLines are duplicated along with the prices, so they describe the
-            // aggregate Channel's tax basis, whereas the OrderLine taxes below are recalculated for
-            // the seller Channel's tax zone. A seller Channel resolving to a different tax zone, or
-            // configured with a different pricesIncludeTax, therefore taxes its lines and its
-            // shipping on different bases. Recalculating the shipping tax is not possible here for
-            // the same reason the prices are held: the ShippingMethod which produces the tax rate
-            // may not be assigned to the seller Channel at all.
-            await this.orderService.applyPriceAdjustments(sellerCtx, sellerOrder, undefined, undefined, {
-                recalculateShipping: false,
-                recalculateShippingPromotions: true,
+            // OrderService prices a seller Order as a split run: see its `priceAndSave()`.
+            await this.orderService.repriceOrder(sellerCtx, sellerOrder, {
+                reason: 'split',
+                previous: { lines: previousLines },
             });
             sellerOrders.push(sellerOrder);
         }

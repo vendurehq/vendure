@@ -120,7 +120,7 @@ type PlannedSplit = {
  *   memberships and Orders of that scope move to the copy, and sessions whose active Order moved
  *   lose it. Every copy is also joined to the default Channel, so that it is listed there in the
  *   Admin API. History entries stay on the original. Custom fields are copied, including list
- *   relation custom fields stored in join tables. Channel-scoped custom field values move with the
+ *   relation custom fields stored in join tables. Store-scoped custom field values move with the
  *   Channel memberships, and the copy gets the original's values on the default Channel. Plugin data is not copied: use `onCustomerSplit`.
  *
  * Splitting needs auto-increment ids, and refuses to run when Customer, User or Address has a
@@ -364,7 +364,7 @@ async function applySplit(
     const original = customers.find(c => String(c.id) === split.customerId);
     for (const other of split.others) {
         const copy = await copyCustomer(sql, split.customerId, other.scope);
-        // A membership row holds the Customer's channel-scoped custom field values in that Channel,
+        // A membership row holds the Customer's Store-scoped custom field values in that Channel,
         // so memberships are copied as whole rows rather than re-pointed.
         for (const channelId of other.channelIds) {
             await sql.copyMembership(split.customerId, copy.customerId, channelId, { move: true });
@@ -546,8 +546,8 @@ class Sql {
     }
 
     /**
-     * Copies the Customer's membership of a Channel to another Customer, with the channel-scoped
-     * custom field values stored on it and the join rows of channel-scoped list relation custom
+     * Copies the Customer's membership of a Channel to another Customer, with the Store-scoped
+     * custom field values stored on it and the join rows of Store-scoped list relation custom
      * fields. With `move`, the original membership is removed afterwards.
      */
     async copyMembership(

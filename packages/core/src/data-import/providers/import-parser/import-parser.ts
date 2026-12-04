@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { GlobalFlag, LanguageCode } from '@vendure/common/lib/generated-types';
-import { normalizeString } from '@vendure/common/lib/normalize-string';
 import { unique } from '@vendure/common/lib/unique';
 import { Options, parse } from 'csv-parse';
 import { Stream } from 'stream';
@@ -85,10 +84,22 @@ export interface ParsedFacet {
  */
 export interface ParsedProductVariant {
     sku: string;
-    price: number;
+    /**
+     * Undefined for an empty cell: an import then creates the variant with a price of 0, and an
+     * update leaves its price unchanged. Since v4.0.
+     */
+    price?: number;
     taxCategory: string;
-    stockOnHand: number;
-    trackInventory: GlobalFlag;
+    /**
+     * Undefined for an empty cell: an import then creates the variant with no stock, and an update
+     * leaves its stock unchanged. Since v4.0.
+     */
+    stockOnHand?: number;
+    /**
+     * Undefined for an empty cell: an import then creates the variant with `INHERIT`, and an update
+     * leaves it unchanged. Since v4.0.
+     */
+    trackInventory?: GlobalFlag;
     assetPaths: string[];
     facets: ParsedFacet[];
     translations: Array<{
@@ -115,6 +126,9 @@ export interface ParsedProduct {
     translations: Array<{
         languageCode: LanguageCode;
         name: string;
+        /**
+         * Empty for an empty cell. Since v4.0; before, it was generated from the name.
+         */
         slug: string;
         description: string;
         customFields: {
@@ -424,9 +438,8 @@ export class ImportParser {
             } else {
                 slug = parseString(r.slug);
             }
-            if (slug.length === 0) {
-                slug = normalizeString(name, '-');
-            }
+            // A blank slug stays blank: the Importer generates one from the name for a new Product,
+            // and leaves an existing Product's slug unchanged
             return {
                 languageCode,
                 name,
@@ -495,12 +508,12 @@ export class ImportParser {
 
         const parsedVariant: ParsedProductVariant = {
             sku: parseString(r.sku),
-            price: parseNumber(r.price),
+            price: parseOptionalNumber(r.price),
             taxCategory: parseString(r.taxCategory),
-            stockOnHand: parseNumber(r.stockOnHand),
+            stockOnHand: parseOptionalNumber(r.stockOnHand),
             trackInventory:
-                r.trackInventory == null || r.trackInventory === ''
-                    ? GlobalFlag.INHERIT
+                r.trackInventory == null || r.trackInventory.trim() === ''
+                    ? undefined
                     : parseBoolean(r.trackInventory)
                       ? GlobalFlag.TRUE
                       : GlobalFlag.FALSE,
@@ -701,6 +714,11 @@ function parseString(input?: string): string {
 
 function parseNumber(input?: string): number {
     return +(input || '').trim();
+}
+
+/** Undefined for an empty cell, which an update leaves unchanged. */
+function parseOptionalNumber(input?: string): number | undefined {
+    return input == null || input.trim() === '' ? undefined : parseNumber(input);
 }
 
 function parseBoolean(input?: string): boolean {

@@ -459,13 +459,22 @@ export function unsavedSurchargeKey(index: number): string {
 }
 
 /**
+ * Whether the ID is the temporary ID of a Surcharge that isn't saved yet (see {@link unsavedSurchargeKey}).
+ *
+ * @internal
+ */
+export function isUnsavedSurchargeKey(id: ID | undefined | null): id is string {
+    return typeof id === 'string' && id.startsWith(UNSAVED_SURCHARGE_KEY);
+}
+
+/**
  * The stored surcharge of an `INTENT` result surcharge: by its ID, by the temporary ID of a
  * surcharge that isn't saved yet, or by its position when neither has an ID (a mock Order).
  */
 function findIntentSurcharge(order: Order, sur: SurchargePriceResult, index: number) {
     const intent = intentSurcharges(order);
     const id = sur.surchargeId;
-    if (typeof id === 'string' && id.startsWith(UNSAVED_SURCHARGE_KEY)) {
+    if (isUnsavedSurchargeKey(id)) {
         const unsaved = intent[Number(id.slice(UNSAVED_SURCHARGE_KEY.length))];
         return unsaved && unsaved.id == null ? unsaved : undefined;
     }

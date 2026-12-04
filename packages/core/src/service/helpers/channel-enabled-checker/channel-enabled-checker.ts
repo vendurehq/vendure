@@ -125,7 +125,7 @@ export class ChannelEnabledChecker {
      * {@link Listing}, which lists it when it is `APPROVED`. A ProductVariant must also have a price
      * in the Channel: an `ALL` Store lists a global variant without a Listing, also before it has
      * priced it. The row lookups of calls made in the same tick are batched into one query per
-     * entity type, and so are the price lookups. An entity without a row costs one more query.
+     * entity type, and so are the price lookups and the lookups of the entities without a row.
      */
     async isEnabled(
         ctx: RequestContext,
@@ -152,13 +152,36 @@ export class ChannelEnabledChecker {
             );
         }
         // A Product or ProductVariant can be listed in a Store without a row there
-        const listed = await this.channelAssignmentService.getIdsListedInStore(
-            ctx,
-            entityType,
-            [entity.id],
-            ctx.storeId,
-        );
-        return entity.enabled && listed.has(String(entity.id));
+        return entity.enabled && (await this.isListedWithoutRow(ctx, entityType, entity.id));
+    }
+
+    // Batched as hasPriceInChannel() is: a global catalog in an ALL Store has no rows, so this is
+    // the usual path for a list of entities.
+    private isListedWithoutRow(
+        ctx: RequestContext,
+        entityType: ChannelEnabledEntityType,
+        id: ID,
+    ): Promise<boolean> {
+        const storeId = ctx.storeId;
+        return this.requestContextCache
+            .get(
+                ctx,
+                CacheKey.ListedWithoutRowLoader(entityType.name, storeId),
+                () =>
+                    new DataLoader<ID, boolean, string>(
+                        async ids => {
+                            const listed = await this.channelAssignmentService.getIdsListedInStore(
+                                ctx,
+                                entityType,
+                                [...ids],
+                                storeId,
+                            );
+                            return ids.map(entityId => listed.has(String(entityId)));
+                        },
+                        { cache: false },
+                    ),
+            )
+            .load(id);
     }
 
     /**

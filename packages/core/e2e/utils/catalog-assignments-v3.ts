@@ -1,4 +1,3 @@
-import { migrateCatalogAssignmentsToStores } from '@vendure/core';
 import { QueryRunner } from 'typeorm';
 
 /**
@@ -23,11 +22,23 @@ export async function rewindCatalogAssignmentsToV3Tables(queryRunner: QueryRunne
 }
 
 /**
- * Copies the rows of the v3 tables back to the v4 tables, and drops the v3 tables.
+ * Copies the rows of the v3 tables back to the v4 tables as they were, and drops the v3 tables.
+ * It does not use `migrateCatalogAssignmentsToStores()`, which leaves out the rows of an `ALL`
+ * Store which lists the entity without one.
  */
 export async function restoreCatalogAssignmentsFromV3Tables(queryRunner: QueryRunner): Promise<void> {
+    const esc = (name: string) => queryRunner.connection.driver.escape(name);
     if (await queryRunner.hasTable('product_channels_channel')) {
-        await migrateCatalogAssignmentsToStores(queryRunner);
+        await queryRunner.query(
+            `INSERT INTO ${esc('product_store')} (${esc('productId')}, ${esc('storeId')}, ${esc('enabled')})
+             SELECT ${esc('productId')}, ${esc('channelId')}, ${esc('enabled')} FROM ${esc('product_channels_channel')}`,
+        );
+    }
+    if (await queryRunner.hasTable('collection_channels_channel')) {
+        await queryRunner.query(
+            `INSERT INTO ${esc('collection_store')} (${esc('collectionId')}, ${esc('storeId')})
+             SELECT ${esc('collectionId')}, ${esc('channelId')} FROM ${esc('collection_channels_channel')}`,
+        );
     }
     await dropV3CatalogAssignmentTables(queryRunner);
 }

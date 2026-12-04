@@ -101,7 +101,7 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
     /**
      * @description
      * The date & time that the Order's prices, promotions and taxes were last recalculated via
-     * {@link OrderService.applyPriceAdjustments}. Used by the configured {@link OrderRecalculationStrategy}
+     * {@link OrderService.repriceOrder}. Used by the configured {@link OrderRecalculationStrategy}
      * to determine whether an active Order is stale and should be recalculated on read.
      * Shipping method eligibility and rates are NOT included in read-time recalculation.
      *
@@ -175,7 +175,7 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
 
     /**
      * @description
-     * Returns the values of the Order's channel-scoped custom fields in a Channel, or `undefined` if
+     * Returns the values of the Order's Store-scoped custom fields in a Channel, or `undefined` if
      * it is not assigned to that Channel. An Order loaded with a RequestContext already has the
      * values of its Channel on `customFields`: see {@link ChannelAssignmentService.getChannelCustomFields}
      * for when to use this method, and its options.
@@ -354,6 +354,17 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
      */
     @Column('simple-json', { nullable: true })
     pricingMeta: Record<string, any> | null;
+
+    /**
+     * @description
+     * The `pricingKey`s of the lines that the {@link OrderPricingStrategy} owns and that the
+     * customer removed. Vendure doesn't add these lines again while the strategy asks for them in
+     * `afterPricing`, and forgets a key once the strategy stops asking for it.
+     *
+     * @since 4.0.0
+     */
+    @Column('simple-json', { nullable: true })
+    refusedPricingKeys: string[] | null;
 
     /**
      * @description

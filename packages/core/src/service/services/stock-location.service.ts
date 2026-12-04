@@ -92,7 +92,7 @@ export class StockLocationService {
         await this.channelService.assignToCurrentChannel(stockLocation, ctx);
         await this.connection.getRepository(ctx, StockLocation).save(stockLocation);
         // Once assigned to the Channel, so that its channel assignment row exists
-        await this.customFieldRelationService.updateChannelScopedFields(
+        await this.customFieldRelationService.updateStoreScopedFields(
             ctx,
             StockLocation,
             input.customFields,

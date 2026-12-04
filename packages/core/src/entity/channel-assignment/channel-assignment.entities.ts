@@ -61,7 +61,7 @@ export class AssetChannel extends ChannelAssignment {
 
     /**
      * @description
-     * The values of the Asset's channel-scoped custom fields in this Channel. See
+     * The values of the Asset's Store-scoped custom fields in the Store of this Channel. See
      * {@link ChannelAssignment}.
      *
      * @since 4.0.0
@@ -88,7 +88,7 @@ export class ApiKeyChannel extends ChannelAssignment {
 
     /**
      * @description
-     * The values of the ApiKey's channel-scoped custom fields in this Channel. See
+     * The values of the ApiKey's Store-scoped custom fields in the Store of this Channel. See
      * {@link ChannelAssignment}.
      *
      * @since 4.0.0
@@ -125,7 +125,7 @@ export class CollectionStore extends StoreAssignment {
 
     /**
      * @description
-     * The values of the Collection's channel-scoped custom fields in this Store. See
+     * The values of the Collection's Store-scoped custom fields in this Store. See
      * {@link ChannelAssignment}.
      *
      * @since 4.0.0
@@ -151,7 +151,7 @@ export class CustomerChannel extends ChannelAssignment {
 
     /**
      * @description
-     * The values of the Customer's channel-scoped custom fields in this Channel. See
+     * The values of the Customer's Store-scoped custom fields in the Store of this Channel. See
      * {@link ChannelAssignment}.
      *
      * @since 4.0.0
@@ -177,7 +177,7 @@ export class FacetChannel extends ChannelAssignment {
 
     /**
      * @description
-     * The values of the Facet's channel-scoped custom fields in this Channel. See
+     * The values of the Facet's Store-scoped custom fields in the Store of this Channel. See
      * {@link ChannelAssignment}.
      *
      * @since 4.0.0
@@ -203,7 +203,7 @@ export class FacetValueChannel extends ChannelAssignment {
 
     /**
      * @description
-     * The values of the FacetValue's channel-scoped custom fields in this Channel. See
+     * The values of the FacetValue's Store-scoped custom fields in the Store of this Channel. See
      * {@link ChannelAssignment}.
      *
      * @since 4.0.0
@@ -230,7 +230,7 @@ export class OrderChannel extends ChannelAssignment {
 
     /**
      * @description
-     * The values of the Order's channel-scoped custom fields in this Channel. See
+     * The values of the Order's Store-scoped custom fields in the Store of this Channel. See
      * {@link ChannelAssignment}.
      *
      * @since 4.0.0
@@ -256,7 +256,7 @@ export class PaymentMethodChannel extends ChannelAssignment {
 
     /**
      * @description
-     * The values of the PaymentMethod's channel-scoped custom fields in this Channel. See
+     * The values of the PaymentMethod's Store-scoped custom fields in the Store of this Channel. See
      * {@link ChannelAssignment}.
      *
      * @since 4.0.0
@@ -293,7 +293,7 @@ export class ProductStore extends StoreAssignment {
 
     /**
      * @description
-     * The values of the Product's channel-scoped custom fields in this Store. See
+     * The values of the Product's Store-scoped custom fields in this Store. See
      * {@link ChannelAssignment}.
      *
      * @since 4.0.0
@@ -319,7 +319,7 @@ export class ProductOptionChannel extends ChannelAssignment {
 
     /**
      * @description
-     * The values of the ProductOption's channel-scoped custom fields in this Channel. See
+     * The values of the ProductOption's Store-scoped custom fields in the Store of this Channel. See
      * {@link ChannelAssignment}.
      *
      * @since 4.0.0
@@ -345,7 +345,7 @@ export class ProductOptionGroupChannel extends ChannelAssignment {
 
     /**
      * @description
-     * The values of the ProductOptionGroup's channel-scoped custom fields in this Channel. See
+     * The values of the ProductOptionGroup's Store-scoped custom fields in the Store of this Channel. See
      * {@link ChannelAssignment}.
      *
      * @since 4.0.0
@@ -371,7 +371,7 @@ export class PromotionChannel extends ChannelAssignment {
 
     /**
      * @description
-     * The values of the Promotion's channel-scoped custom fields in this Channel. See
+     * The values of the Promotion's Store-scoped custom fields in the Store of this Channel. See
      * {@link ChannelAssignment}.
      *
      * @since 4.0.0
@@ -397,7 +397,7 @@ export class ShippingMethodChannel extends ChannelAssignment {
 
     /**
      * @description
-     * The values of the ShippingMethod's channel-scoped custom fields in this Channel. See
+     * The values of the ShippingMethod's Store-scoped custom fields in the Store of this Channel. See
      * {@link ChannelAssignment}.
      *
      * @since 4.0.0
@@ -423,7 +423,7 @@ export class StockLocationChannel extends ChannelAssignment {
 
     /**
      * @description
-     * The values of the StockLocation's channel-scoped custom fields in this Channel. See
+     * The values of the StockLocation's Store-scoped custom fields in the Store of this Channel. See
      * {@link ChannelAssignment}.
      *
      * @since 4.0.0

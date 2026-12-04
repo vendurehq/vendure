@@ -41,7 +41,7 @@ Throws a `ForbiddenError` unless the base data of the entity may be edited in th
 
 Throws a `ForbiddenError` if an update input changes base data which may not be edited in
 the context. Any other context may still set the per-Store values: the fields named in
-`storeFields`, and the entity's channel-scoped custom fields.
+`storeFields`, and the entity's Store-scoped custom fields.
 
 A field is a change only if its value differs from the entity's current value, so a client
 which sends back every field of the entity, changed or not, is not refused. Fields which are

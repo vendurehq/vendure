@@ -2,7 +2,7 @@
 title: "CatalogOptions"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="924" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="948" packageName="@vendure/core" />
 
 Options related to products and collections.
 
@@ -15,6 +15,7 @@ interface CatalogOptions {
     productVariantBuyerPriceStrategy?: ProductVariantBuyerPriceStrategy;
     stockDisplayStrategy?: StockDisplayStrategy;
     stockLocationStrategy?: StockLocationStrategy;
+    storeCatalogMigration?: Pick<StoreCatalogMigrationOptions, 'allStores'>;
 }
 ```
 
@@ -68,6 +69,14 @@ stock level.
 Defines the strategy used to determine which StockLocation should be used when performing
 stock operations such as allocating and releasing stock as well as determining the
 amount of stock available for sale.
+### storeCatalogMigration
+
+<MemberInfo kind="property" type={`Pick<<a href='/reference/typescript-api/migration/store-catalog-migration-options#storecatalogmigrationoptions'>StoreCatalogMigrationOptions</a>, 'allStores'>`} default={`{ allStores: 'detect' }`}  since="4.0.0"  />
+
+The options of the Store catalog migration when Vendure runs it on startup, which it does
+only with `dbConnectionOptions.synchronize` enabled on a database upgraded from v3. A
+migration passes them to [migrateStoreCatalog](/reference/typescript-api/migration/migrate-store-catalog#migratestorecatalog) instead. See
+[StoreCatalogMigrationOptions](/reference/typescript-api/migration/store-catalog-migration-options#storecatalogmigrationoptions).
 
 
 </div>

@@ -1,8 +1,17 @@
-import { Adjustment, AdjustmentType, Discount, TaxLine } from '@vendure/common/lib/generated-types';
+import { Adjustment, AdjustmentType, Discount } from '@vendure/common/lib/generated-types';
 import { summate } from '@vendure/common/lib/shared-utils';
 
 import { roundMoney } from '../round-money';
-import { applyTaxShare, convertTaxBasis, getTaxShare, grossPriceOf, netPriceOf } from '../tax-utils';
+import {
+    applyTaxShare,
+    convertTaxBasis,
+    getTaxShare,
+    grossPriceOf,
+    netPriceOf,
+    StoredTaxLine,
+} from '../tax-utils';
+
+import { TaxRateLine } from './order-price-snapshot-types';
 
 /**
  * The pricing inputs of an order line. `OrderLine` has this shape, so an entity or a plain
@@ -22,7 +31,7 @@ export interface OrderLinePricingInput {
      */
     v3PlacedQuantityBasis?: boolean;
     adjustments: Adjustment[];
-    taxLines: TaxLine[];
+    taxLines: readonly StoredTaxLine[];
     quotedLinePrice?: number | null;
     quotedQuantity?: number | null;
 }
@@ -51,13 +60,13 @@ export interface ShippingLinePricingInput {
     listPrice: number;
     listPriceIncludesTax: boolean;
     adjustments: Adjustment[];
-    taxLines: TaxLine[];
+    taxLines: readonly StoredTaxLine[];
 }
 
 export interface SurchargePricingInput {
     listPrice: number;
     listPriceIncludesTax: boolean;
-    taxLines: TaxLine[];
+    taxLines: readonly StoredTaxLine[];
 }
 
 export type LineAdjustmentFilter = AdjustmentType.PROMOTION | 'all';
@@ -89,8 +98,8 @@ export interface SurchargePriceValues {
     priceWithTax: number;
 }
 
-export function taxRateOf(taxLines: readonly TaxLine[] | undefined): number {
-    return summate((taxLines ?? []) as TaxLine[], 'taxRate');
+export function taxRateOf(taxLines: readonly TaxRateLine[] | undefined): number {
+    return summate((taxLines ?? []) as TaxRateLine[], 'taxRate');
 }
 
 // ---------------------------------------------------------------------------------------------

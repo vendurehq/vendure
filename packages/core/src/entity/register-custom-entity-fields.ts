@@ -19,9 +19,9 @@ import { DateUtils } from 'typeorm/util/DateUtils';
 import {
     CustomFieldConfig,
     CustomFields,
-    getChannelScopedCustomFields,
-    isChannelScopedCustomField,
+    getStoreScopedCustomFields,
     isLocalizedCustomFieldType,
+    isStoreScopedCustomField,
 } from '../config/custom-field/custom-field-types';
 import { Logger } from '../config/logger/vendure-logger';
 import { VendureConfig } from '../config/vendure-config';
@@ -82,7 +82,7 @@ export function getEntityNamesWithCustomFields(entities: Array<Type<any>>): stri
         .map(embedded => (typeof embedded.target === 'string' ? embedded.target : embedded.target.name))
         .filter(name => registeredEntityNames.has(name))
         .filter(name => !translationEntityNames.has(name))
-        // Channel assignment entities carry a `customFields` embedded for channel-scoped fields of
+        // Channel assignment entities carry a `customFields` embedded for Store-scoped fields of
         // their owning entity; they are never a `config.customFields` key themselves.
         .filter(name => !channelAssignmentEntityNames.has(name));
     return Array.from(new Set(names));
@@ -138,12 +138,12 @@ export function registerCustomFieldsForEntity(
     // eslint-disable-next-line @typescript-eslint/prefer-function-type
     ctor: { new (): any },
     translation = false,
-    channelScoped = false,
+    storeScoped = false,
 ) {
-    // Channel-scoped fields are registered on the entity's channel assignment entity instead
-    // (see registerChannelScopedCustomFields), so each call only handles one of the two sets.
+    // Store-scoped fields are registered on the entity's channel assignment entity instead
+    // (see registerStoreScopedCustomFields), so each call only handles one of the two sets.
     const customFields = (config.customFields?.[entityName] ?? []).filter(
-        f => isChannelScopedCustomField(f) === channelScoped,
+        f => isStoreScopedCustomField(f) === storeScoped,
     );
     const dbEngine = getDatabaseType(config.dbConnectionOptions);
     if (customFields.length) {
@@ -241,9 +241,9 @@ export function registerCustomFieldsForEntity(
                         default: getDefault(customField, dbEngine, getTimestampColumnType(config)),
                         name,
                         nullable: nullable === false ? false : true,
-                        // A channel-scoped field is unique within each Channel, by an index which
-                        // also covers the Channel (see registerChannelScopedCustomFields)
-                        unique: !channelScoped && (customField.unique ?? false),
+                        // A Store-scoped field is unique within each Store, by an index which also
+                        // covers the Store, or Channel (see registerStoreScopedCustomFields)
+                        unique: !storeScoped && (customField.unique ?? false),
                     };
                     if ((customField.type === 'string' || customField.type === 'localeString') && !list) {
                         const length = customField.length || 255;
@@ -304,7 +304,7 @@ export function registerCustomFieldsForEntity(
                     if (
                         (dbEngine === 'mysql' || dbEngine === 'mariadb') &&
                         customField.unique === true &&
-                        !channelScoped
+                        !storeScoped
                     ) {
                         // The MySQL driver seems to work differently and will only apply a unique
                         // constraint if an index is defined on the column. For postgres/sqlite it is
@@ -516,13 +516,13 @@ function assertLocaleFieldsNotSpecified(config: VendureConfig, entityName: keyof
 }
 
 /**
- * Registers the channel-scoped custom fields of an entity on its channel assignment entity
+ * Registers the Store-scoped custom fields of an entity on its channel assignment entity
  * (e.g. `ProductStore` for `Product`), in a `customFields` embedded which is only added when
- * the entity has channel-scoped fields, so entities without any keep their schema unchanged.
+ * the entity has Store-scoped fields, so entities without any keep their schema unchanged.
  */
-function registerChannelScopedCustomFields(config: VendureConfig, entityName: string) {
-    const channelScoped = getChannelScopedCustomFields(config.customFields, entityName);
-    if (!channelScoped.length) {
+function registerStoreScopedCustomFields(config: VendureConfig, entityName: string) {
+    const storeScoped = getStoreScopedCustomFields(config.customFields, entityName);
+    if (!storeScoped.length) {
         return;
     }
     const [assignmentEntity, assignmentOptions] =
@@ -551,10 +551,10 @@ function registerChannelScopedCustomFields(config: VendureConfig, entityName: st
     if (customFieldsClass && typeof customFieldsClass !== 'string') {
         registerCustomFieldsForEntity(config, entityName, customFieldsClass as any, false, true);
     }
-    // A `unique` channel-scoped field is unique within each Channel (or Store, for a Store
+    // A `unique` Store-scoped field is unique within each Store (or Channel, for a Channel
     // assignment entity): the same value can be used in another one, so the unique index covers
-    // the Channel or Store as well as the value.
-    for (const field of channelScoped) {
+    // the Store or Channel as well as the value.
+    for (const field of storeScoped) {
         if (field.unique !== true || field.type === 'relation') {
             continue;
         }
@@ -572,7 +572,7 @@ function registerChannelScopedCustomFields(config: VendureConfig, entityName: st
 }
 
 /**
- * The values of channel-scoped custom fields are stored on the channel assignment row, not on the
+ * The values of Store-scoped custom fields are stored on the channel assignment row, not on the
  * entity. The TransactionalConnection sets them on `entity.customFields` when the entity is loaded
  * with a RequestContext (see `ChannelAssignmentService.applyChannelCustomFields()`). Otherwise,
  * reading `entity.customFields.<name>` would silently give `undefined`, so it throws an error which
@@ -582,13 +582,13 @@ function registerChannelScopedCustomFields(config: VendureConfig, entityName: st
  * spreading, `Object.keys()` or JSON serialization of the object, and writing the property still
  * stores the value on the object.
  */
-function guardChannelScopedCustomFields(
+function guardStoreScopedCustomFields(
     config: VendureConfig,
     entityName: string,
     customFieldsClass: Type<any>,
 ) {
-    const channelScoped = getChannelScopedCustomFields(config.customFields, entityName);
-    if (channelScoped.length && !Object.getOwnPropertyDescriptor(customFieldsClass.prototype, 'toJSON')) {
+    const storeScoped = getStoreScopedCustomFields(config.customFields, entityName);
+    if (storeScoped.length && !Object.getOwnPropertyDescriptor(customFieldsClass.prototype, 'toJSON')) {
         // Serializers which read the getters of a class instance, such as the job queue's
         // (Job.ensureDataIsSerializable()), use toJSON() instead: the own values only
         Object.defineProperty(customFieldsClass.prototype, 'toJSON', {
@@ -599,7 +599,7 @@ function guardChannelScopedCustomFields(
             },
         });
     }
-    for (const field of channelScoped) {
+    for (const field of storeScoped) {
         const names =
             field.type === 'relation' && !field.list ? [field.name, `${field.name}Id`] : [field.name];
         for (const name of names) {
@@ -613,7 +613,7 @@ function guardChannelScopedCustomFields(
                 get() {
                     const variable = `${entityName.charAt(0).toLowerCase()}${entityName.slice(1)}`;
                     throw new Error(
-                        `"${name}" is a channel-scoped custom field of ${entityName}, whose value is only set on ` +
+                        `"${name}" is a Store-scoped custom field of ${entityName}, whose value is only set on ` +
                             'entities loaded with a RequestContext, e.g. with ' +
                             'TransactionalConnection.getRepository(ctx, ...) or an entity service. Load the ' +
                             `entity that way, or read the value with ${variable}.getChannelCustomFields(ctx).`,
@@ -675,9 +675,9 @@ export function registerCustomEntityFields(config: VendureConfig) {
             } else {
                 assertLocaleFieldsNotSpecified(config, entityName);
             }
-            registerChannelScopedCustomFields(config, entityName);
+            registerStoreScopedCustomFields(config, entityName);
             if (customFieldsClass && typeof customFieldsClass !== 'string') {
-                guardChannelScopedCustomFields(config, entityName, customFieldsClass as Type<any>);
+                guardStoreScopedCustomFields(config, entityName, customFieldsClass as Type<any>);
             }
         }
     }
