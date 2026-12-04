@@ -282,7 +282,31 @@ class TestFailingVoucherDestination implements RefundDestinationStrategy {
     }
 }
 
-export const e2eRefundDestinations = [new TestStoreCreditDestination(), new TestFailingVoucherDestination()];
+/**
+ * A refund destination whose external service declines every refund. It returns a Refund in the
+ * 'Failed' state rather than throwing, as a payment provider which declines a refund does.
+ */
+class TestDecliningVoucherDestination implements RefundDestinationStrategy {
+    readonly code = 'declining-voucher';
+    readonly description = [{ languageCode: LanguageCode.en, value: 'Refund as voucher (always declined)' }];
+
+    isAvailable() {
+        return true;
+    }
+
+    createRefund() {
+        return {
+            state: 'Failed' as const,
+            metadata: { message: 'Voucher refund declined' },
+        };
+    }
+}
+
+export const e2eRefundDestinations = [
+    new TestStoreCreditDestination(),
+    new TestFailingVoucherDestination(),
+    new TestDecliningVoucherDestination(),
+];
 
 /**
  * A collection filter with a string list argument, used to reproduce #4987:

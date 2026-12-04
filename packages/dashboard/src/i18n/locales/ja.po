@@ -1257,6 +1257,10 @@ msgstr "{display}で並べ替え"
 msgid "No products found"
 msgstr "商品が見つかりません"
 
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "Refund processed, but the order items were not cancelled"
+msgstr ""
+
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Add row before"
 msgstr "前に行を追加"
@@ -1279,8 +1283,8 @@ msgid "Failed to create facet"
 msgstr "ファセットの作成に失敗しました"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
-msgid "Failed to cancel order items"
-msgstr "注文アイテムのキャンセルに失敗しました"
+#~ msgid "Failed to cancel order items"
+#~ msgstr "注文アイテムのキャンセルに失敗しました"
 
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
@@ -2502,6 +2506,10 @@ msgstr "言語を選択"
 #: src/lib/components/layout/nav-user.tsx
 msgid "Log out"
 msgstr "ログアウト"
+
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "The payment provider did not complete the refund. The order items were not cancelled."
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -4398,6 +4406,10 @@ msgstr "見出し1"
 msgid "Select Available Languages"
 msgstr "利用可能な言語を選択"
 
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "Other payments may have been refunded. The order items were not cancelled. Check the order's payments before trying again."
+msgstr ""
+
 #. placeholder {0}: addedLines.length
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Adding {0} item(s)"
@@ -4461,6 +4473,10 @@ msgstr "メトリクスウィジェット"
 #: src/lib/components/shared/currency-selector.tsx
 msgid "Search currencies..."
 msgstr "通貨を検索..."
+
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "Refund pending"
+msgstr ""
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 msgid "Remove from channel"
@@ -4652,6 +4668,10 @@ msgstr "このフルフィルメントに含まれるアイテムです。"
 #: src/app/routes/_authenticated/index.tsx
 #~ msgid "No widgets available"
 #~ msgstr "利用可能なウィジェットがありません"
+
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "The refund has not been confirmed yet. Check that it settles."
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
@@ -5612,6 +5632,10 @@ msgstr "注文をフルフィルメントしました"
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Loading selected items..."
 msgstr "選択したアイテムを読み込み中..."
+
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "{cancelError}. The refund was kept; cancel the items separately."
+msgstr ""
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -6585,6 +6609,7 @@ msgstr "追加する新しいファセット値："
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Failed to process refund"
 msgstr "返金の処理に失敗しました"
 
@@ -7198,6 +7223,10 @@ msgstr ""
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Saving..."
 msgstr "保存中..."
+
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "Refund failed for the first payment"
+msgstr ""
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx

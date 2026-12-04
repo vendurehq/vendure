@@ -1257,6 +1257,10 @@ msgstr "Sort by {display}"
 msgid "No products found"
 msgstr "No products found"
 
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "Refund processed, but the order items were not cancelled"
+msgstr "Refund processed, but the order items were not cancelled"
+
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Add row before"
 msgstr "Add row before"
@@ -1279,8 +1283,8 @@ msgid "Failed to create facet"
 msgstr "Failed to create facet"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
-msgid "Failed to cancel order items"
-msgstr "Failed to cancel order items"
+#~ msgid "Failed to cancel order items"
+#~ msgstr "Failed to cancel order items"
 
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
@@ -2502,6 +2506,10 @@ msgstr "Select a language"
 #: src/lib/components/layout/nav-user.tsx
 msgid "Log out"
 msgstr "Log out"
+
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "The payment provider did not complete the refund. The order items were not cancelled."
+msgstr "The payment provider did not complete the refund. The order items were not cancelled."
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -4398,6 +4406,10 @@ msgstr "Heading 1"
 msgid "Select Available Languages"
 msgstr "Select Available Languages"
 
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "Other payments may have been refunded. The order items were not cancelled. Check the order's payments before trying again."
+msgstr "Other payments may have been refunded. The order items were not cancelled. Check the order's payments before trying again."
+
 #. placeholder {0}: addedLines.length
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Adding {0} item(s)"
@@ -4461,6 +4473,10 @@ msgstr "Metrics Widget"
 #: src/lib/components/shared/currency-selector.tsx
 msgid "Search currencies..."
 msgstr "Search currencies..."
+
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "Refund pending"
+msgstr "Refund pending"
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 msgid "Remove from channel"
@@ -4652,6 +4668,10 @@ msgstr "Items included in this fulfillment."
 #: src/app/routes/_authenticated/index.tsx
 #~ msgid "No widgets available"
 #~ msgstr "No widgets available"
+
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "The refund has not been confirmed yet. Check that it settles."
+msgstr "The refund has not been confirmed yet. Check that it settles."
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
@@ -5612,6 +5632,10 @@ msgstr "Order fulfilled"
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Loading selected items..."
 msgstr "Loading selected items..."
+
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "{cancelError}. The refund was kept; cancel the items separately."
+msgstr "{cancelError}. The refund was kept; cancel the items separately."
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -6585,6 +6609,7 @@ msgstr "New facet values to add:"
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Failed to process refund"
 msgstr "Failed to process refund"
 
@@ -7198,6 +7223,10 @@ msgstr "Upload cancelled"
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Saving..."
 msgstr "Saving..."
+
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "Refund failed for the first payment"
+msgstr "Refund failed for the first payment"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx

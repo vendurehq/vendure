@@ -1261,6 +1261,10 @@ msgstr "Sorteren op {display}"
 msgid "No products found"
 msgstr "Geen producten gevonden"
 
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "Refund processed, but the order items were not cancelled"
+msgstr ""
+
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Add row before"
 msgstr "Rij toevoegen voor"
@@ -1283,8 +1287,8 @@ msgid "Failed to create facet"
 msgstr "Facet aanmaken mislukt"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
-msgid "Failed to cancel order items"
-msgstr "Annuleren van bestelartikelen mislukt"
+#~ msgid "Failed to cancel order items"
+#~ msgstr "Annuleren van bestelartikelen mislukt"
 
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
@@ -2500,6 +2504,10 @@ msgstr "Selecteer een taal"
 #: src/lib/components/layout/nav-user.tsx
 msgid "Log out"
 msgstr "Uitloggen"
+
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "The payment provider did not complete the refund. The order items were not cancelled."
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -4389,6 +4397,10 @@ msgstr "Kop 1"
 msgid "Select Available Languages"
 msgstr "Selecteer beschikbare talen"
 
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "Other payments may have been refunded. The order items were not cancelled. Check the order's payments before trying again."
+msgstr ""
+
 #. placeholder {0}: addedLines.length
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Adding {0} item(s)"
@@ -4452,6 +4464,10 @@ msgstr "Statistieken-widget"
 #: src/lib/components/shared/currency-selector.tsx
 msgid "Search currencies..."
 msgstr "Valuta's zoeken..."
+
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "Refund pending"
+msgstr ""
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 msgid "Remove from channel"
@@ -4643,6 +4659,10 @@ msgstr "Artikelen die in deze afhandeling zijn opgenomen."
 #: src/app/routes/_authenticated/index.tsx
 #~ msgid "No widgets available"
 #~ msgstr "Geen widgets beschikbaar"
+
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "The refund has not been confirmed yet. Check that it settles."
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
@@ -5603,6 +5623,10 @@ msgstr "Bestelling afgehandeld"
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Loading selected items..."
 msgstr "Geselecteerde items laden..."
+
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "{cancelError}. The refund was kept; cancel the items separately."
+msgstr ""
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -6580,6 +6604,7 @@ msgstr "Nieuwe facetwaarden om toe te voegen:"
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Failed to process refund"
 msgstr "Verwerking van restitutie mislukt"
 
@@ -7193,6 +7218,10 @@ msgstr ""
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Saving..."
 msgstr "Opslaan..."
+
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "Refund failed for the first payment"
+msgstr ""
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { BaseListPage } from '../../page-objects/list-page.base.js';
+import { openBulkActionsMenu } from '../../utils/bulk-actions.js';
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
@@ -53,7 +54,7 @@ async function bulkDelete(page: Page, listPage: BaseListPage, searchTerm: string
         await rows.nth(i).getByRole('checkbox').click();
     }
 
-    await page.getByRole('button', { name: /Actions/i }).click();
+    await openBulkActionsMenu(page);
     await page.locator('[role="menu"]').getByText('Delete', { exact: true }).click();
 
     const dialog = page.getByRole('dialog');
