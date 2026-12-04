@@ -9,3 +9,7 @@ export function getPortRange(
     packageName: string,
     slot: number,
 ): { basePort: number; size: number };
+export function getDashboardE2ePorts(
+    packagesDir: string,
+    slot: number,
+): { vendurePort: number; vitePort: number };

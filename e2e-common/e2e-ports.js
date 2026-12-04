@@ -19,6 +19,7 @@ const PACKAGE_BASE_PORT = 20000;
 const PORTS_PER_PACKAGE = 50;
 const MAX_PACKAGES = 16;
 const PACKAGE_SLOT_STRIDE = PORTS_PER_PACKAGE * MAX_PACKAGES;
+const DASHBOARD_PLAYWRIGHT_PORTS = 2;
 
 /**
  * Returns the ports of a package in a slot. The ranges of the packages never overlap, so that Nx
@@ -53,10 +54,25 @@ function getPortRange(packagesDir, packageName, slot) {
             `${packagesDir} has more than ${MAX_PACKAGES} packages. Make MAX_PACKAGES in e2e-common/e2e-ports.js larger.`,
         );
     }
-    return {
-        basePort: PACKAGE_BASE_PORT + slot * PACKAGE_SLOT_STRIDE + index * PORTS_PER_PACKAGE,
-        size: PORTS_PER_PACKAGE,
-    };
+    const basePort = PACKAGE_BASE_PORT + slot * PACKAGE_SLOT_STRIDE + index * PORTS_PER_PACKAGE;
+    if (packageName === 'dashboard') {
+        // The top ports of the range are for the Playwright e2e tests (see getDashboardE2ePorts()).
+        return { basePort, size: PORTS_PER_PACKAGE - DASHBOARD_PLAYWRIGHT_PORTS };
+    }
+    return { basePort, size: PORTS_PER_PACKAGE };
+}
+
+/**
+ * Returns the ports of the dashboard Playwright e2e tests in a slot: the top two ports of the
+ * port range of the dashboard package. The Vitest e2e specs of the dashboard get the ports below.
+ *
+ * @param {string} packagesDir The `packages` folder.
+ * @param {number} slot
+ * @return {{ vendurePort: number, vitePort: number }}
+ */
+function getDashboardE2ePorts(packagesDir, slot) {
+    const { basePort, size } = getPortRange(packagesDir, 'dashboard', slot);
+    return { vendurePort: basePort + size, vitePort: basePort + size + 1 };
 }
 
 /** The `packages` folder of this checkout. */
@@ -70,4 +86,5 @@ module.exports = {
     MAX_PACKAGES,
     PACKAGES_DIR,
     getPortRange,
+    getDashboardE2ePorts,
 };

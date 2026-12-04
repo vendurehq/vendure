@@ -1,0 +1,24 @@
+---
+title: "GetTestDatabaseName"
+generated: true
+---
+<GenerationInfo sourceFile="packages/testing/src/initializers/test-database-name.ts" sourceLine="41" packageName="@vendure/testing" since="4.0.0" />
+
+Returns the name of the database of a test suite: the prefix, then the file name of the test,
+with each character other than a letter, a digit or an underscore replaced by an underscore.
+A name longer than 63 characters is shortened, and ends with a hash of the full name, so that
+two long names stay different.
+
+```ts title="Signature"
+function getTestDatabaseName(testFileName: string, prefix:  = 'e2e_'): string
+```
+Parameters
+
+### testFileName
+
+<MemberInfo kind="parameter" type={`string`} />
+
+### prefix
+
+<MemberInfo kind="parameter" type={``} />
+

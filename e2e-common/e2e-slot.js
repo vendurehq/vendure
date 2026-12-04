@@ -142,19 +142,29 @@ function readSlots(slotDir) {
 }
 
 /**
- * Writes the checkout to a temporary file and links it to the slot file, so that a reader never
- * sees a slot file without its content.
- *
  * @param {string} slotDir
  * @param {number} slot
  * @param {string} checkoutRoot
  * @return {boolean} false when the slot file exists.
  */
 function createSlotFile(slotDir, slot, checkoutRoot) {
-    const tempFile = path.join(slotDir, `.${slot}.${process.pid}.${Date.now()}.tmp`);
-    fs.writeFileSync(tempFile, checkoutRoot);
+    return createFileExclusively(path.join(slotDir, String(slot)), checkoutRoot);
+}
+
+/**
+ * Creates `file` with `content`, unless it exists. The content goes to a temporary file first,
+ * which is then linked to `file`, so that a reader never sees `file` without its content, and
+ * `link()` fails when `file` exists.
+ *
+ * @param {string} file
+ * @param {string} content
+ * @return {boolean} false when the file exists.
+ */
+function createFileExclusively(file, content) {
+    const tempFile = uniqueName(file);
+    fs.writeFileSync(tempFile, content);
     try {
-        fs.linkSync(tempFile, path.join(slotDir, String(slot)));
+        fs.linkSync(tempFile, file);
         return true;
     } catch (e) {
         if (/** @type {NodeJS.ErrnoException} */ (e).code === 'EEXIST') {
@@ -164,6 +174,18 @@ function createSlotFile(slotDir, slot, checkoutRoot) {
     } finally {
         fs.rmSync(tempFile, { force: true });
     }
+}
+
+/**
+ * A name next to `file` that no other process or thread uses. Vitest workers can be threads of one
+ * process, so the pid alone is not enough.
+ *
+ * @param {string} file
+ * @return {string}
+ */
+function uniqueName(file) {
+    const random = Math.random().toString(36).slice(2);
+    return path.join(path.dirname(file), `.${path.basename(file)}.${process.pid}.${random}.tmp`);
 }
 
 /**
@@ -178,18 +200,10 @@ function createSlotFile(slotDir, slot, checkoutRoot) {
 function withLock(slotDir, fn) {
     const lockFile = path.join(slotDir, '.lock');
     const deadline = Date.now() + LOCK_TIMEOUT_MS;
-    for (;;) {
-        try {
-            fs.writeFileSync(lockFile, String(process.pid), { flag: 'wx' });
-            break;
-        } catch (e) {
-            if (/** @type {NodeJS.ErrnoException} */ (e).code !== 'EEXIST') {
-                throw e;
-            }
-        }
+    while (!createFileExclusively(lockFile, String(process.pid))) {
         const holder = readPid(lockFile);
         if (holder !== undefined && !isRunning(holder)) {
-            fs.rmSync(lockFile, { force: true });
+            removeStaleLock(lockFile, holder);
             continue;
         }
         if (Date.now() > deadline) {
@@ -205,8 +219,34 @@ function withLock(slotDir, fn) {
 }
 
 /**
+ * Removes the lock of an exited holder. Another process may have removed that lock and taken a new
+ * one since this process read the pid, so the lock is first moved aside, and put back when it turns
+ * out to be the new one.
+ *
+ * @param {string} lockFile
+ * @param {number} deadHolder
+ */
+function removeStaleLock(lockFile, deadHolder) {
+    const aside = uniqueName(lockFile);
+    try {
+        fs.renameSync(lockFile, aside);
+    } catch (e) {
+        // Removed by another process
+        return;
+    }
+    if (readPid(aside) !== deadHolder) {
+        try {
+            fs.linkSync(aside, lockFile);
+        } catch (e) {
+            // A third process took the lock in the meantime.
+        }
+    }
+    fs.rmSync(aside, { force: true });
+}
+
+/**
  * @param {string} file
- * @return {number | undefined} undefined when the file is missing, or has no pid yet.
+ * @return {number | undefined} undefined when the file is missing.
  */
 function readPid(file) {
     try {

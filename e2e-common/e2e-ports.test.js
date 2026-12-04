@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 
-const { getPortRange, PACKAGES_DIR } = require('./e2e-ports');
+const { getDashboardE2ePorts, getPortRange, PACKAGES_DIR } = require('./e2e-ports');
 const { SLOT_COUNT } = require('./e2e-slot');
 
 const packages = fs
@@ -19,6 +19,9 @@ function allRanges() {
             const { basePort, size } = getPortRange(PACKAGES_DIR, packageName, slot);
             ranges.push({ slot, packageName, start: basePort, end: basePort + size - 1 });
         }
+        const { vendurePort, vitePort } = getDashboardE2ePorts(PACKAGES_DIR, slot);
+        assert.equal(vitePort, vendurePort + 1);
+        ranges.push({ slot, packageName: 'dashboard Playwright', start: vendurePort, end: vitePort });
     }
     return ranges.sort((a, b) => a.start - b.start);
 }
@@ -60,6 +63,13 @@ test('the port ranges are below the ephemeral range, and clear of docker-compose
             );
         }
     }
+});
+
+test('the dashboard Playwright ports are the top of the dashboard range', () => {
+    const { basePort, size } = getPortRange(PACKAGES_DIR, 'dashboard', 1);
+    const { vendurePort, vitePort } = getDashboardE2ePorts(PACKAGES_DIR, 1);
+    assert.equal(size, 48);
+    assert.deepEqual([vendurePort, vitePort], [basePort + 48, basePort + 49]);
 });
 
 test('slot 0 keeps the ports of the e2e tests before slots', () => {
