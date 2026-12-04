@@ -3,6 +3,14 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { VENDURE_VERSION } from '@vendure/core';
 import { EntityMetadata, QueryRunner, Table } from 'typeorm';
 
+import {
+    assertMarkComparable,
+    PreBackfillLease,
+    readHighWaterMark,
+    runMark,
+    upgradeStateTable,
+    writeHighWaterMark,
+} from './pre-backfill-state';
 import { StoredTaxLine } from './v4/tax-utils';
 import {
     backfillV3Order,
@@ -29,14 +37,8 @@ import { BackfillTables, json, num } from './v4_0_order_pricing_backfill_tables'
 //   CancellationLine row, a price on a CancellationLine without one) is left for the v4 migration;
 // - each run records a high-water mark and first redoes the orders changed since the last one.
 
-/**
- * The row of the `v4_upgrade_state` table that holds the high-water mark of the order pricing
- * backfill that `@vendure/v4-upgrade-plugin` runs on 3.x (OSS-1836).
- */
-const UPGRADE_STATE_TABLE = 'v4_upgrade_state';
-// The key and value shape are the ones the v4 migration reads.
-const UPGRADE_STATE_KEY = 'orderPricingBackfill';
 const DEFAULT_HIGH_WATER_MARK_MARGIN_MS = 10 * 60 * 1000;
+const DEFAULT_STALE_RUN_AFTER_MS = 10 * 60 * 1000;
 
 /**
  * @description
@@ -103,6 +105,7 @@ export interface OrderPricingPreBackfillOptions {
      */
     isImportedOrder?: (order: { id: ID; customFields: Record<string, unknown> }) => boolean;
     /**
+     * @description
      * How far before the start of a run its high-water mark lies, so that an order written by a
      * transaction that was still open when the run started is filled again by the next run or by
      * the v4 migration. Make it longer than the longest transaction that writes an order.
@@ -110,6 +113,15 @@ export interface OrderPricingPreBackfillOptions {
      * @default 600000 (10 minutes)
      */
     highWaterMarkMarginMs?: number;
+    /**
+     * @description
+     * Only one run works on a database at a time: a run holds a lease in `v4_upgrade_state`, and
+     * renews it every 30 seconds. A lease that hasn't been renewed for this long belongs to a run
+     * that stopped without releasing it, and a new run takes it over.
+     *
+     * @default 600000 (10 minutes)
+     */
+    staleRunAfterMs?: number;
     /**
      * @description
      * Called with a progress message after each chunk.
@@ -126,9 +138,13 @@ export interface OrderPricingPreBackfillOptions {
  * @since 3.9.0
  */
 export interface OrderPricingBackfillResult {
+    /** @description The orders that got their v4 values in this run. */
     orders: number;
+    /** @description The OrderLines that got their v4 values. */
     lines: number;
+    /** @description The ShippingLines that got their v4 values. */
     shippingLines: number;
+    /** @description The Surcharges that got their v4 values. */
     surcharges: number;
     /**
      * @description
@@ -136,9 +152,9 @@ export interface OrderPricingBackfillResult {
      * high-water mark, so they were backfilled again.
      */
     ordersChangedSinceMark: number;
-    /** The v3.9 `CancellationLine` rows that got their v4 values. */
+    /** @description The v3.9 `CancellationLine` rows that got their v4 values. */
     cancellationLinesConverted: number;
-    /** The `CancellationLine` rows created for units cancelled before v3.9. */
+    /** @description The `CancellationLine` rows created for units cancelled before v3.9. */
     cancellationLinesCreated: number;
     /**
      * @description
@@ -204,11 +220,13 @@ export interface OrderPricingBackfillResult {
      * as one without a price).
      */
     ordersLeftForV4: number;
+    /** @description The orders left for the v4 migration, by reason. */
     ordersLeftForV4ByReason: Record<string, number>;
+    /** @description The orders that `isImportedOrder` reported as imported. */
     importedOrders: number;
-    /** The shipping lines with no ShippingMethod created for imported orders. */
+    /** @description The shipping lines with no ShippingMethod created for imported orders. */
     importedShippingLines: number;
-    /** The orders that got a difference surcharge, by kind. */
+    /** @description The orders that got a difference surcharge, by kind. */
     differenceSurcharges: Record<V3BackfillDifferenceKind, number>;
     /**
      * @description
@@ -223,9 +241,9 @@ export interface OrderPricingBackfillResult {
      * `difference >100`.
      */
     differenceBySize: Record<string, number>;
-    /** The same orders by kind, cause and size, for example `imported shipping 11-100`. */
+    /** @description The same orders by kind, cause and size, for example `imported shipping 11-100`. */
     differenceByCause: Record<string, number>;
-    /** Each order that got a difference surcharge. */
+    /** @description Each order that got a difference surcharge. */
     differenceOrders: Array<{ orderId: ID } & V3BackfillDifference>;
     /**
      * @description
@@ -233,8 +251,9 @@ export interface OrderPricingBackfillResult {
      * as v3 stored them.
      */
     violationOrders: Array<{ orderId: ID; violations: string[] }>;
-    /** The violations by invariant and part, for example `I7 OrderLine`. */
+    /** @description The violations by invariant and part, for example `I7 OrderLine`. */
     violations: Record<string, number>;
+    /** @description The duration of the run, in seconds. */
     seconds: number;
     /**
      * @description
@@ -245,14 +264,10 @@ export interface OrderPricingBackfillResult {
 }
 
 interface RunOptions extends OrderPricingPreBackfillOptions {
-    /** Also select the orders changed at or after this time (for the preview). */
-    redoSince?: Date;
-    /** Stop after about this many orders (for the preview's sample). */
-    limit?: number;
-    /** Roll back every chunk after writing it (for the preview's sample). */
-    rollback?: boolean;
-    /** Compute, but don't write (for the preview's full pass). */
-    readOnly?: boolean;
+    /** Also select the orders changed at or after this ISO instant: the last run's mark. */
+    sinceMark?: string;
+    /** Renews the run's lease between chunks. */
+    renewLease?: () => Promise<void>;
 }
 
 /** What the database shows of the move to v3.8. */
@@ -272,7 +287,7 @@ interface Schema {
 }
 
 /** The bucket of a difference, by its larger absolute amount, in minor units. */
-export function differenceBucket(difference: { price: number; priceWithTax: number }): string {
+function differenceBucket(difference: { price: number; priceWithTax: number }): string {
     const d = Math.max(Math.abs(difference.price), Math.abs(difference.priceWithTax));
     return d <= 1 ? '1' : d <= 2 ? '2' : d <= 10 ? '3-10' : d <= 100 ? '11-100' : '>100';
 }
@@ -917,37 +932,45 @@ class ChunkRunner {
         const r = this.result;
         const ids: ID[] = orderRows.map(o => o.id);
         let s = Date.now();
-        if (!this.options.readOnly) {
-            await this.deleteCreatedRows(ids);
-        }
+        await this.deleteCreatedRows(ids);
         const inputs = await this.read(orderRows);
         r.msBreakdown.read += Date.now() - s;
 
         s = Date.now();
         const converted: Array<{ input: OrderInput; out: V4OrderBackfill }> = [];
+        const left: ID[] = [];
         for (const input of inputs) {
             const out = backfillV3Order(input.rows);
             const reason = leftForV4(input, out);
             if (reason) {
                 r.ordersLeftForV4++;
                 increment(r.ordersLeftForV4ByReason, reason);
+                left.push(input.rows.order.id);
                 continue;
             }
             this.count(input, out);
             converted.push({ input, out });
         }
         r.msBreakdown.compute += Date.now() - s;
-        if (this.options.readOnly) {
-            return;
-        }
         s = Date.now();
-        await this.write(converted);
+        await this.write(converted, left);
         r.msBreakdown.write += Date.now() - s;
     }
 
-    private async write(converted: Array<{ input: OrderInput; out: V4OrderBackfill }>) {
+    private async write(converted: Array<{ input: OrderInput; out: V4OrderBackfill }>, left: ID[]) {
         const { t } = this;
         const values = converted.map(({ input, out }) => ({ input, v: v4ColumnValues(out) }));
+        // The Order rows first, then their lines: the order in which core's
+        // OrderService.applyPriceAdjustments writes them (the order, then its lines and shipping
+        // lines), so that a chunk and a shop request wait for each other instead of deadlocking.
+        const orders = values.map(({ input, v }) => ({ id: input.rows.order.id, values: v.order }));
+        await t.update(t.order, Object.keys(orders[0]?.values ?? {}), orders);
+        // An order filled by an earlier run that is now left for the v4 migration is not filled.
+        await t.update(
+            t.order,
+            ['total'],
+            left.map(id => ({ id, values: { total: null } })),
+        );
         const properties = (rows: Array<Record<string, unknown>>) =>
             rows.length ? Object.keys(rows[0]).filter(k => k !== 'id') : [];
         const toUpdate = (rows: Array<Record<string, unknown> & { id?: ID }>) =>
@@ -978,9 +1001,6 @@ class ChunkRunner {
             .flatMap(({ v }) => v.cancellationLines)
             .map(({ orderLineId, quantity, price, priceWithTax, createdAt, ...rest }) => rest);
         await t.update(t.cancellation, properties(cancellations), toUpdate(cancellations));
-
-        const orders = values.map(({ input, v }) => ({ id: input.rows.order.id, values: v.order }));
-        await t.update(t.order, Object.keys(orders[0]?.values ?? {}), orders);
     }
 }
 
@@ -1026,19 +1046,6 @@ async function assertRescaleRan(qr: QueryRunner, t: BackfillTables, options: Run
     }
 }
 
-/**
- * For the generated v4 migration: whether the database ran 3.8 (it has `pricingUpdatedAt`), and
- * how many lines the 3.8 rescale changed, for which the backfill needs `v38RescaleRan`.
- *
- * @internal
- */
-export async function findV38RescaledLines(qr: QueryRunner): Promise<{ ran: boolean; lines: number }> {
-    const t = new BackfillTables(qr);
-    const v38 = await v38Cutoff(qr, t, {});
-    return { ran: v38.ran, lines: v38.ran ? await countRescaledLines(qr, t, v38.since) : 0 };
-}
-
-/** The lines the 3.8 rescale changed: reduced, with an item promotion, and cancelled before 3.8. */
 async function countRescaledLines(qr: QueryRunner, t: BackfillTables, since: Date | undefined) {
     const l = (p: string) => `ol.${t.col(t.line, p)}`;
     const h = (p: string) => `h.${t.col(t.history, p)}`;
@@ -1091,116 +1098,33 @@ async function v38Cutoff(qr: QueryRunner, t: BackfillTables, options: RunOptions
     return { ran: true, since: t.date(t.order, 'pricingUpdatedAt', row?.since) };
 }
 
-/** The `v4_upgrade_state` table, with the configured prefix and schema. */
-function upgradeStateTable(qr: QueryRunner): string {
-    const options = qr.connection.options as { entityPrefix?: string; schema?: string; database?: string };
-    return qr.connection.driver.buildTableName(
-        `${options.entityPrefix ?? ''}${UPGRADE_STATE_TABLE}`,
-        options.schema,
-        typeof options.database === 'string' && qr.connection.options.type !== 'postgres'
-            ? options.database
-            : undefined,
-    );
-}
-
-/** The `v4_upgrade_state` row of the backfill, if the table and the row exist. */
-async function readUpgradeState(
-    qr: QueryRunner,
-    t: BackfillTables,
-): Promise<{ highWaterMark?: string; redoneSince?: string } | undefined> {
-    const tablePath = upgradeStateTable(qr);
-    const table = t.path(tablePath);
-    if (!(await qr.hasTable(tablePath))) {
-        return undefined;
-    }
-    const [row] = await qr.query(
-        `SELECT ${t.esc('value')} AS ${t.esc('value')} FROM ${table} WHERE ${t.esc('key')} = ${t.param(0)}`,
-        [UPGRADE_STATE_KEY],
-    );
-    return row ? (json<{ highWaterMark?: string; redoneSince?: string }>(row.value) ?? undefined) : undefined;
+function workerCount(t: BackfillTables, options: RunOptions): number {
+    return t.isSqlite ? 1 : Math.max(1, options.workers ?? 4);
 }
 
 /**
- * Starts a run: marks the orders that changed at or after the last run's high-water mark as not
- * filled (`v4Total` null), and records this run's mark, in one transaction. Returns the number of
- * orders marked.
- *
- * The mark is the database's time, rounded down to the second, minus `highWaterMarkMarginMs`: an
- * UPDATE stamps `updatedAt` with the time its transaction started (Postgres) or with whole seconds
- * (MySQL), and a transaction that started before the run may commit after it reads the order.
+ * Whether the error is a deadlock or a serialization failure, which a retry of the chunk can get
+ * past: Postgres `40P01` and `40001`, MySQL and MariaDB `ER_LOCK_DEADLOCK` (1213).
  */
-async function startRun(
-    qr: QueryRunner,
-    t: BackfillTables,
-    state: { highWaterMark?: string } | undefined,
-    marginMs: number,
-): Promise<number> {
-    const table = t.path(upgradeStateTable(qr));
-    const own = !qr.isTransactionActive;
-    if (own) {
-        await qr.startTransaction();
-    }
-    try {
-        const now = await databaseNow(qr, t);
-        const mark = new Date(Math.floor(now.getTime() / 1000) * 1000 - marginMs);
-        let changed = 0;
-        if (state?.highWaterMark) {
-            const since = t.value(t.order, 'updatedAt', new Date(state.highWaterMark));
-            const [row] = await qr.query(
-                `SELECT COUNT(*) AS ${t.esc('count')} FROM ${t.table(t.order)}
-                 WHERE ${t.col(t.order, 'total')} IS NOT NULL AND ${t.col(t.order, 'updatedAt')} >= ${t.param(0)}`,
-                [since],
-            );
-            changed = Number(row?.count ?? 0);
-            await qr.query(
-                `UPDATE ${t.table(t.order)} SET ${t.col(t.order, 'total')} = NULL${t.keepUpdatedAt(t.order)}
-                 WHERE ${t.col(t.order, 'total')} IS NOT NULL AND ${t.col(t.order, 'updatedAt')} >= ${t.param(0)}`,
-                [since],
-            );
-        }
-        const value = JSON.stringify({ highWaterMark: mark.toISOString() });
-        const stateColumn = qr.connection
-            .getMetadata('V4UpgradeState')
-            .findColumnWithPropertyName('updatedAt');
-        const updatedAt = stateColumn
-            ? qr.connection.driver.preparePersistentValue(new Date(), stateColumn)
-            : new Date();
-        if (state) {
-            await qr.query(
-                `UPDATE ${table} SET ${t.esc('value')} = ${t.param(0)}, ${t.esc('updatedAt')} = ${t.param(1)}
-                 WHERE ${t.esc('key')} = ${t.param(2)}`,
-                [value, updatedAt, UPGRADE_STATE_KEY],
-            );
-        } else {
-            await qr.query(
-                `INSERT INTO ${table} (${t.esc('key')}, ${t.esc('value')}, ${t.esc('updatedAt')})
-                 VALUES (${t.param(0)}, ${t.param(1)}, ${t.param(2)})`,
-                [UPGRADE_STATE_KEY, value, updatedAt],
-            );
-        }
-        if (own) {
-            await qr.commitTransaction();
-        }
-        return changed;
-    } catch (e) {
-        if (own) {
-            await qr.rollbackTransaction();
-        }
-        throw e;
-    }
+function isDeadlock(e: unknown): boolean {
+    const error = e as { code?: string; errno?: number; driverError?: { code?: string; errno?: number } };
+    const code = error?.driverError?.code ?? error?.code;
+    const errno = error?.driverError?.errno ?? error?.errno;
+    return code === '40P01' || code === '40001' || code === 'ER_LOCK_DEADLOCK' || errno === 1213;
 }
 
-/** The database's current time, which stamps `updatedAt`. */
-async function databaseNow(qr: QueryRunner, t: BackfillTables): Promise<Date> {
-    const sql = t.isSqlite
-        ? `SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now') AS ${t.esc('now')}`
-        : `SELECT CURRENT_TIMESTAMP AS ${t.esc('now')}`;
-    const [row] = await qr.query(sql);
-    return t.date(t.order, 'updatedAt', row.now) ?? new Date();
-}
-
-function workerCount(t: BackfillTables, options: RunOptions): number {
-    return t.isSqlite ? 1 : Math.max(1, options.workers ?? 4);
+/**
+ * Splitting the orders over the workers needs window functions: MySQL 8, MariaDB 10.2 or later.
+ * An older server runs with 1 worker.
+ */
+async function supportsWindowFunctions(qr: QueryRunner, t: BackfillTables): Promise<boolean> {
+    if (!t.isMysql) {
+        return true;
+    }
+    const [row] = await qr.query('SELECT VERSION() AS version');
+    const version = String(row?.version ?? '');
+    const [major, minor] = version.split(/[.-]/).map(Number);
+    return /mariadb/i.test(version) ? major > 10 || (major === 10 && minor >= 2) : major >= 8;
 }
 
 /**
@@ -1282,8 +1206,8 @@ function assertNotNested(queryRunner: QueryRunner, t: BackfillTables, options: R
 /** The WHERE clause of the orders to backfill. */
 function selection(t: BackfillTables, options: RunOptions, p: (v: unknown) => string): string {
     const total = `${t.col(t.order, 'total')} IS NULL`;
-    return options.redoSince
-        ? `(${total} OR ${t.col(t.order, 'updatedAt')} >= ${p(t.value(t.order, 'updatedAt', options.redoSince))})`
+    return options.sinceMark
+        ? `(${total} OR ${t.atOrAfter(t.order, 'updatedAt', options.sinceMark, p)})`
         : total;
 }
 
@@ -1341,7 +1265,7 @@ async function runWorkers(
     v38: V38Cutoff,
 ): Promise<OrderPricingBackfillResult> {
     const t = new BackfillTables(queryRunner);
-    const workers = workerCount(t, options);
+    const workers = (await supportsWindowFunctions(queryRunner, t)) ? workerCount(t, options) : 1;
     const chunkSize = options.chunkSize ?? 500;
     assertNotNested(queryRunner, t, options);
     const nested = queryRunner.isTransactionActive;
@@ -1389,12 +1313,10 @@ async function runWorkers(
     const settled = await Promise.allSettled(
         ranges.map(async ({ after, to }, w) => {
             const qr = workers === 1 ? queryRunner : queryRunner.connection.createQueryRunner();
-            const result = emptyResult();
-            const runner = new ChunkRunner(qr, t.withQueryRunner(qr), schema, options, result);
-            const limit = options.limit != null ? Math.ceil(options.limit / workers) : Infinity;
+            let result = emptyResult();
             let lastId: ID | undefined = after;
             try {
-                while (result.orders < limit && !failed) {
+                while (!failed) {
                     const s = Date.now();
                     const params: unknown[] = [];
                     const p = (v: unknown) => t.param(params.push(v) - 1);
@@ -1405,7 +1327,7 @@ async function runWorkers(
                         `SELECT ${orderColumns.map(c => `${t.col(t.order, c)} AS ${t.esc(c)}`).join(', ')}${customFieldSelect}
                          FROM ${t.table(t.order)}
                          WHERE ${selection(t, options, p)}${lastId != null ? ` AND ${id} > ${p(lastId)}` : ''} AND ${id} <= ${p(to)}
-                         ORDER BY ${id} LIMIT ${p(Math.min(chunkSize, limit - result.orders))}`,
+                         ORDER BY ${id} LIMIT ${p(chunkSize)}`,
                         params,
                     );
                     if (customFieldColumns.length) {
@@ -1416,27 +1338,34 @@ async function runWorkers(
                         break;
                     }
                     lastId = orderRows[orderRows.length - 1].id;
-                    // A rolled-back sample inside the caller's transaction runs in a savepoint.
-                    const own = !options.readOnly && (!nested || !!options.rollback);
-                    if (own) {
-                        await qr.startTransaction();
-                    }
-                    try {
-                        await runner.run(orderRows);
-                        if (own) {
-                            if (options.rollback) {
-                                await qr.rollbackTransaction();
-                            } else {
+                    // A deadlock with a shop request rolls the chunk back; it runs once more.
+                    for (let attempt = 1; ; attempt++) {
+                        const chunk = emptyResult();
+                        const runner = new ChunkRunner(qr, t.withQueryRunner(qr), schema, options, chunk);
+                        if (!nested) {
+                            await qr.startTransaction();
+                        }
+                        try {
+                            await runner.run(orderRows);
+                            if (!nested) {
                                 await qr.commitTransaction();
                             }
+                            result = mergeResults([result, chunk]);
+                            break;
+                        } catch (e) {
+                            if (!nested) {
+                                await qr.rollbackTransaction();
+                            }
+                            if (nested || attempt > 1 || !isDeadlock(e)) {
+                                throw e;
+                            }
+                            options.log?.(
+                                `Order pricing pre-backfill, worker ${w}: a deadlock, retrying the chunk`,
+                            );
                         }
-                    } catch (e) {
-                        if (own) {
-                            await qr.rollbackTransaction();
-                        }
-                        throw e;
                     }
-                    options.log?.(`Order pricing backfill, worker ${w}: ${result.orders} orders`);
+                    await options.renewLease?.();
+                    options.log?.(`Order pricing pre-backfill, worker ${w}: ${result.orders} orders`);
                 }
             } catch (e) {
                 // Any failure: the chunk, a page's SELECT, a transaction or the log.
@@ -1532,15 +1461,23 @@ function mergeResults(results: OrderPricingBackfillResult[]): OrderPricingBackfi
  *   row, or a `CancellationLine` whose stored price would change. They are counted in
  *   `ordersLeftForV4`.
  *
+ * It finds the changed orders by `Order.updatedAt`, so it relies on every write to an order's
+ * lines, shipping lines, surcharges or cancellations also moving the order's `updatedAt`, as
+ * Vendure's own writes do. A plugin that writes those rows without saving the Order must move it
+ * too, or the v4 migration keeps the order's earlier values.
+ *
  * Each run first fills again the orders that changed since the previous run, then the orders not
- * filled yet, and records a new high-water mark in `v4_upgrade_state`. The mark is the time the run
- * started, rounded down to the second, minus `highWaterMarkMarginMs` (10 minutes by default). Make
- * the margin longer than the longest transaction that writes an order. Run it as often as you
- * like; the last run before the upgrade leaves the least work for the v4 migration.
+ * filled yet. When it has finished, it records a new high-water mark in `v4_upgrade_state`: the
+ * time the run started by the database's clock, rounded down to the second, minus
+ * `highWaterMarkMarginMs` (10 minutes by default). Make the margin longer than the longest
+ * transaction that writes an order. Run it as often as you like; the last run before the upgrade
+ * leaves the least work for the v4 migration.
  *
  * It runs in chunks of `chunkSize` orders, one transaction each, on `workers` parallel
- * connections, and can be stopped and run again. It needs Vendure 3.9 and the migration that adds
- * the plugin's columns and tables.
+ * connections, and can be stopped and run again: a stopped run records no mark, so the next run
+ * starts from the previous one. A chunk that deadlocks with the shop is retried once. Only one run
+ * works on a database at a time; a second one fails at the start (see `staleRunAfterMs`). It needs
+ * Vendure 3.9 and the migration that adds the plugin's columns and tables.
  *
  * @example
  * ```ts
@@ -1575,14 +1512,46 @@ export async function preBackfillOrderPricingSnapshot(
     await assertBackfillSchema(queryRunner, t);
     const v38 = await v38Cutoff(queryRunner, t, options);
     await assertRescaleRan(queryRunner, t, options, v38);
-    const state = await readUpgradeState(queryRunner, t);
-    const changed = await startRun(
-        queryRunner,
-        t,
-        state,
-        options.highWaterMarkMarginMs ?? DEFAULT_HIGH_WATER_MARK_MARGIN_MS,
+    await assertMarkComparable(queryRunner, t);
+    const leaseRunner = queryRunner.connection.createQueryRunner();
+    const lease = await PreBackfillLease.claim(
+        leaseRunner,
+        t.withQueryRunner(leaseRunner),
+        options.staleRunAfterMs ?? DEFAULT_STALE_RUN_AFTER_MS,
     );
-    const result = await runWorkers(queryRunner, options, v38);
+    let result: OrderPricingBackfillResult;
+    let changed = 0;
+    try {
+        // The mark is taken before any order is read, and recorded once the run is complete: a
+        // run that stops leaves the last mark, so the next run fills the same orders again.
+        const sinceMark = await readHighWaterMark(queryRunner, t);
+        const mark = await runMark(
+            queryRunner,
+            t,
+            options.highWaterMarkMarginMs ?? DEFAULT_HIGH_WATER_MARK_MARGIN_MS,
+        );
+        if (sinceMark) {
+            const params: unknown[] = [];
+            const [row] = await queryRunner.query(
+                `SELECT COUNT(*) AS ${t.esc('count')} FROM ${t.table(t.order)}
+                 WHERE ${t.col(t.order, 'total')} IS NOT NULL
+                   AND ${t.atOrAfter(t.order, 'updatedAt', sinceMark, v => t.param(params.push(v) - 1))}`,
+                params,
+            );
+            changed = Number(row?.count ?? 0);
+        }
+        result = await runWorkers(
+            queryRunner,
+            { ...options, sinceMark, renewLease: () => lease.renew() },
+            v38,
+        );
+        await writeHighWaterMark(queryRunner, t, mark);
+    } finally {
+        await lease.release();
+        if (leaseRunner !== queryRunner) {
+            await leaseRunner.release();
+        }
+    }
     result.ordersChangedSinceMark = changed;
     const since = v38.since;
     result.v38UpgradedAt = since ?? null;

@@ -193,6 +193,36 @@ export class BackfillTables {
     }
 
     /** The same tables, for another connection. */
+    /**
+     * `column >= mark`, compared in the database: `mark` is an ISO instant, and the column holds
+     * the database's own clock, as `updatedAt` does. On Postgres a `timestamp` column holds the
+     * session's wall time; on MySQL a `datetime` holds the session time zone's; on SQLite, UTC.
+     */
+    atOrAfter(
+        metadata: EntityMetadata,
+        propertyName: string,
+        mark: string,
+        p: (value: unknown) => string,
+    ): string {
+        const col = this.col(metadata, propertyName);
+        const utc = mark
+            .replace('T', ' ')
+            .replace(/Z$/, '')
+            .replace(/\.\d+$/, '');
+        if (this.isPostgres) {
+            const column = this.columnOf(metadata, propertyName);
+            const type = column ? this.queryRunner.connection.driver.normalizeType(column) : '';
+            const withZone = /with time zone|timestamptz/.test(type);
+            return withZone
+                ? `${col} >= CAST(${p(mark)} AS timestamptz)`
+                : `${col} >= CAST(CAST(${p(mark)} AS timestamptz) AS timestamp)`;
+        }
+        if (this.isMysql) {
+            return `${col} >= CONVERT_TZ(${p(utc)}, '+00:00', @@session.time_zone)`;
+        }
+        return `${col} >= ${p(utc)}`;
+    }
+
     withQueryRunner(queryRunner: QueryRunner): BackfillTables {
         return queryRunner === this.queryRunner ? this : new BackfillTables(queryRunner, this.layout);
     }
