@@ -36,6 +36,7 @@ export * from './events/initializer-event';
 export * from './events/listing-event';
 export * from './events/login-event';
 export * from './events/logout-event';
+export * from './events/market-event';
 export * from './events/order-event';
 export * from './events/order-line-event';
 export * from './events/order-placed-event';

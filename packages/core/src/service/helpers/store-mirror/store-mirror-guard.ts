@@ -1,6 +1,5 @@
 import { EntitySubscriberInterface, EventSubscriber, InsertEvent } from 'typeorm';
 
-import { Market } from '../../../entity/market/market.entity';
 import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
 import { Store } from '../../../entity/store/store.entity';
 
@@ -22,9 +21,9 @@ export function markMirrorRows(rows: object[]): void {
 
 /**
  * @description
- * While Channel still exists, every Store, Market and SalesChannel mirrors a Channel and takes its
- * primary key, and only the Store mirror in the ChannelService creates them. This subscriber
- * rejects any other insert of these entities through TypeORM: `Repository.save()` or `insert()`
+ * While Channel still exists, every Store and SalesChannel mirrors a Channel and takes its primary
+ * key, and only the Store mirror in the ChannelService creates them. This subscriber rejects any
+ * other insert of these entities through TypeORM: `Repository.save()` or `insert()`
  * with an entity or a plain object, and query-builder inserts. Otherwise a row would take the next
  * value of its table's counter, which a later Channel's id, and so its mirror row, could then
  * collide with. On Postgres even an explicit id doesn't help, because `save()` leaves an
@@ -38,14 +37,15 @@ export function markMirrorRows(rows: object[]): void {
 export class StoreMirrorInsertGuard implements EntitySubscriberInterface {
     beforeInsert(event: InsertEvent<any>): void {
         const target = event.metadata?.target;
-        if (target !== Store && target !== Market && target !== SalesChannel) {
+        // A Market needn't have its Channel's id (see Store.defaultMarket), so it may be inserted
+        if (target !== Store && target !== SalesChannel) {
             return;
         }
         if (!event.entity || !mirrorRows.has(event.entity)) {
             const name = typeof target === 'function' ? target.name : String(target);
             throw new Error(
                 `A ${name} can't be created on its own yet: create a Channel, which writes its ` +
-                    `Store, Market and SalesChannel with the Channel's id.`,
+                    `Store, Market and SalesChannel.`,
             );
         }
     }

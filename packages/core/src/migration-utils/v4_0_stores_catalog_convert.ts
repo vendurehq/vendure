@@ -98,7 +98,7 @@ class CatalogSql extends MigrationSql {
      */
     defaultStoreCopy(ownerAlias: string, storeRef: string): string {
         const e = this.esc;
-        // TODO(v4-channels P3-1): seller detection re-owns the rows of Seller Channels to their Seller, and turns these rows into seller Listings
+        // TODO(v4-channels P9-2): seller detection re-owns the rows of Seller Channels to their Seller, and turns these rows into seller Listings
         return `(${ownerAlias}.${e('ownerStoreId')} IS NOT NULL AND ${ownerAlias}.${e('ownerStoreId')} <> ${storeRef}
              AND EXISTS (SELECT 1 FROM ${this.tbl('channel')} dsc
                  INNER JOIN ${this.tbl('channel')} osc ON osc.${e('id')} = ${ownerAlias}.${e('ownerStoreId')}
