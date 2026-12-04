@@ -50,7 +50,8 @@ export const testConfig = () => {
 /**
  * Returns a base port unique to the current package, so that e2e tests
  * from different packages (which Lerna may run in parallel) never collide.
- * Core gets 3010–3199, other packages get 3200+.
+ * Core gets 3010–3199, other packages get 3200+. A package's range is as long as its e2e
+ * directory listing, so keep the ranges apart (and clear of 3306, the local MySQL port).
  */
 function getBasePort(): number {
     const packageName = process.env.PACKAGE || 'core';
@@ -60,8 +61,9 @@ function getBasePort(): number {
         'graphiql-plugin': 3230,
         cli: 3240,
         'harden-plugin': 3260,
+        // mcp-plugin's e2e directory has 17 entries, so its ports run up to 3286.
         'mcp-plugin': 3270,
-        'v4-upgrade-plugin': 3280,
+        'v4-upgrade-plugin': 3320,
     };
     return offsets[packageName] ?? 3250;
 }
