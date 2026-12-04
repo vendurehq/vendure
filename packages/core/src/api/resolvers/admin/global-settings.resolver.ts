@@ -7,6 +7,7 @@ import {
     StructCustomFieldConfig as GraphQLStructCustomFieldConfig,
     MutationUpdateGlobalSettingsArgs,
     Permission,
+    PermissionScope,
     ServerConfig,
     UpdateGlobalSettingsResult,
 } from '@vendure/common/lib/generated-types';
@@ -63,9 +64,9 @@ export class GlobalSettingsResolver {
      */
     @ResolveField()
     serverConfig(@Info() info: GraphQLResolveInfo): ServerConfig {
-        const permissions = getAllPermissionsMetadata(
-            this.configService.authOptions.customPermissions,
-        ).filter(p => !p.internal);
+        const permissions = getAllPermissionsMetadata(this.configService.authOptions.customPermissions)
+            .filter(p => !p.internal)
+            .map(p => ({ ...p, scopes: p.scopes.map(scope => scope.toUpperCase() as PermissionScope) }));
         return {
             customFieldConfig: this.generateCustomFieldConfig(info),
             entityCustomFields: this.generateEntityCustomFieldConfig(info),

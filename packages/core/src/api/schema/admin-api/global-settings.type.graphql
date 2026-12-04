@@ -11,10 +11,28 @@ type OrderProcessState {
     to: [String!]!
 }
 
+"""
+The kind of scope at which a role can be assigned.
+
+Since 4.0.0
+"""
+enum PermissionScope {
+    GLOBAL
+    STORE
+    SELLER
+}
+
 type PermissionDefinition {
     name: String!
     description: String!
     assignable: Boolean!
+    """
+    The scopes at which the permission applies. A Store or Seller assignment grants it only
+    if its scope is listed. A global assignment always grants it.
+
+    Since 4.0.0
+    """
+    scopes: [PermissionScope!]!
 }
 
 # Programatically extended by the addGraphQLCustomFields function

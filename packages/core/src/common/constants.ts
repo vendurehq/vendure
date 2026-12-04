@@ -1,7 +1,12 @@
 import { LanguageCode } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
-import { CrudPermissionDefinition, PermissionDefinition, PermissionMetadata } from './permission-definition';
+import {
+    CrudPermissionDefinition,
+    PermissionDefinition,
+    PermissionMetadata,
+    PermissionScope,
+} from './permission-definition';
 
 /**
  * This value should be rarely used - only in those contexts where we have no access to the
@@ -27,6 +32,9 @@ export const TRANSACTION_ISOLATION_LEVEL_KEY = 'vendureTransactionIsolationLevel
 export const CONFIGURABLE_OPERATION_TRANSLATOR = Symbol('CONFIGURABLE_OPERATION_TRANSLATOR');
 export const REQUEST_CONTEXT_KEY = 'vendureRequestContext';
 export const REQUEST_CONTEXT_MAP_KEY = 'vendureRequestContextMap';
+const GLOBAL_ONLY: PermissionScope[] = ['global'];
+const GLOBAL_STORE: PermissionScope[] = ['global', 'store'];
+const GLOBAL_STORE_SELLER: PermissionScope[] = ['global', 'store', 'seller'];
 export const DEFAULT_PERMISSIONS: PermissionDefinition[] = [
     new PermissionDefinition({
         name: 'Authenticated',
@@ -57,6 +65,7 @@ export const DEFAULT_PERMISSIONS: PermissionDefinition[] = [
         description: 'Grants permission to update GlobalSettings',
         assignable: true,
         internal: false,
+        scopes: GLOBAL_ONLY,
     }),
     new PermissionDefinition({
         name: 'ReadSecret',
@@ -64,38 +73,67 @@ export const DEFAULT_PERMISSIONS: PermissionDefinition[] = [
             'Grants permission to read the decrypted value of custom fields and config args marked as `secret`',
         assignable: true,
         internal: false,
+        scopes: GLOBAL_STORE_SELLER,
     }),
     new CrudPermissionDefinition(
         'Catalog',
         operation => `Grants permission to ${operation} Products, Facets, Assets, Collections`,
+        GLOBAL_STORE_SELLER,
     ),
     new CrudPermissionDefinition(
         'Settings',
         operation =>
             `Grants permission to ${operation} PaymentMethods, ShippingMethods, TaxCategories, TaxRates, Zones, Countries, System & GlobalSettings`,
+        GLOBAL_STORE,
     ),
-    new CrudPermissionDefinition('Administrator'),
-    new CrudPermissionDefinition('ApiKey'),
-    new CrudPermissionDefinition('Asset'),
-    new CrudPermissionDefinition('Channel'),
-    new CrudPermissionDefinition('Collection'),
-    new CrudPermissionDefinition('Country'),
-    new CrudPermissionDefinition('Customer'),
-    new CrudPermissionDefinition('CustomerGroup'),
-    new CrudPermissionDefinition('Facet'),
-    new CrudPermissionDefinition('Order'),
-    new CrudPermissionDefinition('PaymentMethod'),
-    new CrudPermissionDefinition('Product'),
-    new CrudPermissionDefinition('Promotion'),
-    new CrudPermissionDefinition('Role'),
-    new CrudPermissionDefinition('ShippingMethod'),
-    new CrudPermissionDefinition('Tag'),
-    new CrudPermissionDefinition('TaxCategory'),
-    new CrudPermissionDefinition('TaxRate'),
-    new CrudPermissionDefinition('Seller'),
-    new CrudPermissionDefinition('StockLocation'),
-    new CrudPermissionDefinition('System'),
-    new CrudPermissionDefinition('Zone'),
+    new CrudPermissionDefinition('Administrator', undefined, GLOBAL_STORE_SELLER),
+    new CrudPermissionDefinition('ApiKey', undefined, GLOBAL_STORE_SELLER),
+    new CrudPermissionDefinition('Asset', undefined, GLOBAL_STORE_SELLER),
+    new CrudPermissionDefinition('Channel', undefined, {
+        create: GLOBAL_ONLY,
+        read: GLOBAL_STORE,
+        update: GLOBAL_STORE,
+        delete: GLOBAL_ONLY,
+    }),
+    new CrudPermissionDefinition('Collection', undefined, GLOBAL_STORE),
+    new CrudPermissionDefinition('Country', undefined, GLOBAL_ONLY),
+    new CrudPermissionDefinition('Customer', undefined, GLOBAL_STORE),
+    new CrudPermissionDefinition('CustomerGroup', undefined, GLOBAL_STORE),
+    new CrudPermissionDefinition('Facet', undefined, GLOBAL_STORE),
+    new CrudPermissionDefinition('Order', undefined, GLOBAL_STORE_SELLER),
+    new CrudPermissionDefinition('PaymentMethod', undefined, GLOBAL_STORE),
+    new CrudPermissionDefinition('Product', undefined, GLOBAL_STORE_SELLER),
+    new CrudPermissionDefinition('Promotion', undefined, GLOBAL_STORE_SELLER),
+    new CrudPermissionDefinition('Role', undefined, GLOBAL_STORE_SELLER),
+    new CrudPermissionDefinition('ShippingMethod', undefined, GLOBAL_STORE_SELLER),
+    new CrudPermissionDefinition('Store', undefined, {
+        create: GLOBAL_ONLY,
+        read: GLOBAL_STORE,
+        update: GLOBAL_STORE,
+        delete: GLOBAL_ONLY,
+    }),
+    new CrudPermissionDefinition('Tag', undefined, GLOBAL_STORE),
+    new CrudPermissionDefinition('TaxCategory', undefined, GLOBAL_ONLY),
+    new CrudPermissionDefinition('TaxRate', undefined, GLOBAL_STORE),
+    new CrudPermissionDefinition('Seller', undefined, {
+        create: GLOBAL_ONLY,
+        read: GLOBAL_STORE_SELLER,
+        update: GLOBAL_STORE_SELLER,
+        delete: GLOBAL_ONLY,
+    }),
+    new CrudPermissionDefinition('StockLocation', undefined, GLOBAL_STORE_SELLER),
+    new CrudPermissionDefinition('System', undefined, GLOBAL_ONLY),
+    new CrudPermissionDefinition('Zone', undefined, GLOBAL_STORE),
+    new PermissionDefinition({
+        name: 'ApproveListing',
+        description: 'Grants permission to approve the Listings of Sellers in a Store',
+        scopes: GLOBAL_STORE,
+    }),
+    new PermissionDefinition({
+        name: 'UpdateListing',
+        description: 'Grants permission to update Listings',
+        scopes: GLOBAL_STORE_SELLER,
+    }),
 ];
 
 export function getAllPermissionsMetadata(customPermissions: PermissionDefinition[]): PermissionMetadata[] {
