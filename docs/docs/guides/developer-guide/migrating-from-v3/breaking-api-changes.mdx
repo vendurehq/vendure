@@ -65,6 +65,25 @@ rg -n "productVariantPrices|implements ProductVariantPrice(Selection|Calculation
 
 For the full list, and what stays the same, see [Updating your code](/developer-guide/migrating-from-v3/role-assignments#updating-your-code).
 
+## Permission definitions take an options object
+
+The second argument of `CrudPermissionDefinition` and `RwPermissionDefinition` was a function which returns the description of each permission. It is now an options object, `{ description, scopes }`.
+
+```ts
+// Before
+export const wishlist = new CrudPermissionDefinition(
+    'Wishlist',
+    operation => `Allows to ${operation} wishlists`,
+);
+
+// After
+export const wishlist = new CrudPermissionDefinition('Wishlist', {
+    description: operation => `Allows to ${operation} wishlists`,
+});
+```
+
+The optional `scopes` lists where the permissions apply: `global`, `store` and `seller`. A definition without it applies at all three.
+
 ## Order item pricing
 
 The default cart pricing now uses the [buyer price](/core-concepts/pricing/#the-buyer-price). Without custom strategies, the prices do not change.

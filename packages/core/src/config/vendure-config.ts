@@ -575,6 +575,9 @@ export interface AuthOptions {
      * Allows custom Permissions to be defined, which can be used to restrict access to custom
      * GraphQL resolvers defined in plugins.
      *
+     * Each definition may list the `scopes` at which it applies: `global`, `store` and `seller`.
+     * A definition without `scopes` applies at all three.
+     *
      * @default []
      */
     customPermissions?: PermissionDefinition[];
