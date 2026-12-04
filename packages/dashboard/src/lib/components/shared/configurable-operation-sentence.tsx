@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/vdb/components/ui/popover.js';
 import { getInputComponent } from '@/vdb/framework/extension-api/input-component-extensions.js';
 import { ConfigurableOperationDefFragment } from '@/vdb/graphql/fragments.js';
@@ -90,13 +91,13 @@ export function OperationSentence({
                 });
             })}
             {trailing.map((segment, i) => (
-                <span key={segment.arg.name}>
-                    <span className="text-muted-foreground">
-                        {(referenced.length > 0 || i > 0) && ' · '}
-                        {segment.arg.label || segment.arg.name}:{' '}
+                <Fragment key={segment.arg.name}>
+                    {(referenced.length > 0 || i > 0) && ' · '}
+                    <span className="inline-flex max-w-full items-baseline gap-1">
+                        <bdi className="text-muted-foreground">{segment.arg.label || segment.arg.name}:</bdi>
+                        {renderChip(segment.arg)}
                     </span>
-                    {renderChip(segment.arg)}
-                </span>
+                </Fragment>
             ))}
         </span>
     );
