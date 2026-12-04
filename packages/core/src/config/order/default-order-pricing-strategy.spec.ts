@@ -359,8 +359,32 @@ describe('DefaultOrderPricingStrategy', () => {
             );
         });
 
-        // TODO(OSS-1831): an owned line (pricingKey) keeps its stored unit price in the estimate
-        it.todo('keeps the stored price of a line the strategy owns, so a free gift stays free');
+        it('keeps the stored price of a line the strategy owns, so a free gift stays free', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
+            const order = testOrder(ctx, [
+                { listPrice: 999, quantity: 2 },
+                { listPrice: 500, quantity: 1 },
+            ]);
+            order.code = 'ABC';
+            const gift = order.lines[1];
+            gift.pricingKey = 'free-goods:1';
+            gift.adjustments = [
+                {
+                    adjustmentSource: 'ERP:FREE',
+                    type: AdjustmentType.PROMOTION,
+                    description: 'Free goods',
+                    amount: -500,
+                },
+            ];
+            const { snapshot } = await runner.priceOrder(ctx, order, run([]), await layered());
+            warn.mockRestore();
+            expect(snapshot.status).toBe('estimate');
+            const giftLine = snapshot.lines.find(l => String(l.orderLineId) === String(gift.id));
+            expect(giftLine?.linePrice).toBe(500);
+            expect(giftLine?.adjustments.map(a => a.amount)).toEqual([-500]);
+            expect(giftLine?.proratedLinePrice).toBe(0);
+        });
     });
 
     // Review of #6139, finding 1

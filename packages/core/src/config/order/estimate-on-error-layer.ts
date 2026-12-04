@@ -46,7 +46,8 @@ export interface EstimateOnErrorLayerOptions {
  * The estimate uses {@link DefaultOrderItemPriceCalculationStrategy},
  * {@link DefaultTaxLineCalculationStrategy}, the Order's promotions and its shipping. The discounts
  * and charges that the strategy inside put on the lines are dropped, and the stored `pricingMeta`
- * is kept, so the strategy can pick up where it was.
+ * is kept, so the strategy can pick up where it was. A line the strategy owns, one with a
+ * `pricingKey` such as a free gift, keeps its stored price, discounts and charges.
  *
  * A placed Order is never estimated: the error is thrown, so a modification fails and the paid
  * prices stay.
@@ -104,17 +105,18 @@ export class EstimateOnErrorLayer extends StrategyLayer.passThrough<
             const message = error instanceof Error ? error.message : String(error);
             Logger.warn(`Order ${order.code} is priced as an estimate: ${message}`, 'EstimateOnErrorLayer');
             // The strategy inside may have left its own parts on the working copy. The promotions
-            // step puts the promotion discounts back.
-            for (const line of order.lines) {
+            // step puts the promotion discounts back. A line the strategy owns (one with a
+            // `pricingKey`, such as a free gift) keeps its stored price and parts, so a free gift
+            // stays free in the estimate.
+            const customerLines = order.lines.filter(line => line.pricingKey == null);
+            for (const line of customerLines) {
                 line.adjustments = (line.adjustments ?? []).filter(isPromotionAdjustment);
                 line.charges = [];
             }
-            // TODO(OSS-1831): a line the strategy owns (pricingKey) keeps its stored unit price,
-            // so a free gift stays free in the estimate.
             const result = await this.fallback.priceOrder(ctx, {
                 ...input,
                 priceLines: true,
-                changedLineIds: order.lines.map(line => line.id),
+                changedLineIds: customerLines.map(line => line.id),
             });
             return {
                 ...result,

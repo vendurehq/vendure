@@ -99,6 +99,7 @@ import { assertFound, idsAreEqual } from '../../common/utils';
 import { RelationCustomFieldConfig } from '../../config';
 import { ConfigService } from '../../config/config.service';
 import { Logger } from '../../config/logger/vendure-logger';
+import { OrderPricingProblem, OrderPricingProblemCode } from '../../config/order/order-pricing-strategy';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { isRetriableTransactionError } from '../../connection/is-retriable-transaction-error';
 import { LockRowOptions, TransactionalConnection } from '../../connection/transactional-connection';
@@ -135,13 +136,14 @@ import { FulfillmentState } from '../helpers/fulfillment-state-machine/fulfillme
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { ApplyPriceAdjustmentsOptions } from '../helpers/order-calculator/order-calculator';
 import { OrderMerger } from '../helpers/order-merger/order-merger';
-import { OrderModifier } from '../helpers/order-modifier/order-modifier';
+import { OrderModifier, StrategyLineShortfall } from '../helpers/order-modifier/order-modifier';
 import { CANCELLATION_ORDER_RELATIONS } from '../helpers/order-pricing/order-cancellation';
 import { storeOrderPriceSnapshot } from '../helpers/order-pricing/order-price-snapshot';
 import {
     OrderCancellationPricing,
     OrderPricingRun,
     OrderPricingRunner,
+    OrderPricingRunResult,
 } from '../helpers/order-pricing/order-pricing-runner';
 import { OrderState } from '../helpers/order-state-machine/order-state';
 import { OrderStateMachine } from '../helpers/order-state-machine/order-state-machine';
@@ -993,6 +995,9 @@ export class OrderService implements OnApplicationBootstrap {
                 existingQuantityInOtherLines,
             );
             if (correctedQuantity === 0) {
+                if (quantity === 0) {
+                    recordRefusedLines(order, [orderLine]);
+                }
                 order.lines = order.lines.filter(l => !idsAreEqual(l.id, orderLine.id));
                 const deletedOrderLine = new OrderLine(orderLine);
                 await this.connection.getRepository(ctx, OrderLine).remove(orderLine);
@@ -1085,6 +1090,7 @@ export class OrderService implements OnApplicationBootstrap {
         }
 
         order.lines = order.lines.filter(line => !orderLineIds.find(olId => idsAreEqual(line.id, olId)));
+        recordRefusedLines(order, orderLinesToDelete);
         // Persist the orderLine removal before applying price adjustments
         // so that any hydration of the Order entity during the course of the
         // `applyPriceAdjustments()` (e.g. in a ShippingEligibilityChecker etc)
@@ -1125,6 +1131,7 @@ export class OrderService implements OnApplicationBootstrap {
             }
         }
 
+        recordRefusedLines(order, order.lines);
         await this.connection.getRepository(ctx, OrderLine).remove(order.lines);
         order.lines = [];
         const updatedOrder = await this.applyPriceAdjustments(ctx, order);
@@ -2946,17 +2953,38 @@ export class OrderService implements OnApplicationBootstrap {
             options: options ?? {},
             promotions,
         };
+        let priced: OrderPricingRunResult;
         if (newSurcharges.length) {
-            const priced = await this.orderPricingRunner.priceAndStoreWithNewSurcharge(ctx, order, run);
-            if (priced instanceof OrderTotalWouldBeNegativeError) {
+            const pricedWithSurcharge = await this.orderPricingRunner.priceAndStoreWithNewSurcharge(
+                ctx,
+                order,
+                run,
+            );
+            if (pricedWithSurcharge instanceof OrderTotalWouldBeNegativeError) {
                 order.surcharges = order.surcharges.filter(s => !newSurcharges.includes(s));
-                return priced;
+                return pricedWithSurcharge;
             }
+            priced = pricedWithSurcharge;
         } else {
-            await this.orderPricingRunner.priceAndStore(ctx, order, run);
+            priced = await this.orderPricingRunner.priceAndStore(ctx, order, run);
         }
-        const updatedOrder = order;
+        await this.savePricedOrder(ctx, order, shippingLineIdsPre, activePromotionsPre);
+        await this.applyAfterPricing(ctx, order, priced, run);
 
+        return assertFound(this.findOne(ctx, order.id, relations));
+    }
+
+    /**
+     * Saves an Order that was just priced: its shipping line changes, the Order row, the
+     * promotion side effects, and its lines, shipping lines and surcharges.
+     */
+    private async savePricedOrder(
+        ctx: RequestContext,
+        order: Order,
+        shippingLineIdsPre: ID[],
+        activePromotionsPre: Promotion[],
+    ): Promise<void> {
+        const updatedOrder = order;
         const shippingLineIdsPost = updatedOrder.shippingLines.map(l => l.id);
         await this.applyChangesToShippingLines(ctx, updatedOrder, shippingLineIdsPre, shippingLineIdsPost);
 
@@ -2988,8 +3016,115 @@ export class OrderService implements OnApplicationBootstrap {
         await this.connection.getRepository(ctx, OrderLine).save(updatedOrder.lines, { reload: false });
         await this.connection.getRepository(ctx, ShippingLine).save(order.shippingLines, { reload: false });
         await saveSurchargePrices(ctx, this.connection, order);
+    }
 
-        return assertFound(this.findOne(ctx, order.id, relations));
+    /**
+     * Calls the strategy's `afterPricing` on an active or Draft Order, applies the line changes it
+     * returns, and prices the Order again with the same `OrderPricingRun`, for the lines that
+     * changed. Changes that the hook still returns after that run are logged and not applied, so a
+     * strategy can't make pricing loop.
+     */
+    private async applyAfterPricing(
+        ctx: RequestContext,
+        order: Order,
+        priced: OrderPricingRunResult,
+        run: OrderPricingRun,
+    ): Promise<void> {
+        const { orderPricingStrategy } = this.configService.orderOptions;
+        if (!orderPricingStrategy.afterPricing || (!order.active && order.state !== 'Draft')) {
+            return;
+        }
+        let result = priced.result;
+        let stockCtx: RequestContext | undefined;
+        let shortfalls: StrategyLineShortfall[] = [];
+        for (let extraRuns = 0; result.status !== 'estimate'; extraRuns++) {
+            const refused = order.refusedPricingKeys ?? [];
+            const returned = await orderPricingStrategy.afterPricing(ctx, order, result, {
+                refusedPricingKeys: [...refused],
+            });
+            // A refusal lasts while the strategy asks for the line.
+            const asked = new Set((returned?.addLines ?? []).map(add => add.pricingKey));
+            const stillRefused = refused.filter(key => asked.has(key));
+            if (stillRefused.length !== refused.length) {
+                order.refusedPricingKeys = stillRefused.length ? stillRefused : null;
+                await this.connection
+                    .getRepository(ctx, Order)
+                    .update(order.id, { refusedPricingKeys: order.refusedPricingKeys });
+            }
+            if (!returned?.addLines?.length && !returned?.removeLines?.length) {
+                shortfalls = [];
+                break;
+            }
+            stockCtx ??= await this.getStockContextForOrderEdit(ctx, order.id);
+            const pending = await this.orderModifier.pendingStrategyLineChanges(
+                ctx,
+                order,
+                returned,
+                stillRefused,
+                stockCtx,
+            );
+            shortfalls = pending.shortfalls;
+            if (!pending.changes) {
+                break;
+            }
+            if (extraRuns > 0) {
+                Logger.warn(
+                    `Order ${order.code}: afterPricing still returns line changes after the extra pricing run. They are not applied.`,
+                    'OrderPricing',
+                );
+                break;
+            }
+            const changedLines = await this.orderModifier.applyStrategyLineChanges(
+                ctx,
+                order,
+                pending.changes,
+            );
+            const shippingLineIdsPre = order.shippingLines.map(l => l.id);
+            const activePromotionsPre = order.promotions ?? [];
+            const rerun = await this.orderPricingRunner.priceAndStore(ctx, order, {
+                ...run,
+                changedLineIds: changedLines.map(line => line.id),
+            });
+            await this.savePricedOrder(ctx, order, shippingLineIdsPre, activePromotionsPre);
+            result = rerun.result;
+        }
+        if (result.status === 'estimate') {
+            // An estimate doesn't reconcile the lines, so it carries no shortfalls.
+            shortfalls = [];
+        }
+        await this.storeLineShortfalls(ctx, order, shortfalls);
+    }
+
+    /**
+     * Adds a `LINE_QUANTITY_LIMITED` pricing problem to the Order for each strategy-owned line that
+     * got fewer units than `afterPricing` asked for. An estimate doesn't call `afterPricing`, so its
+     * problems don't include these; the next final run adds them again.
+     */
+    private async storeLineShortfalls(
+        ctx: RequestContext,
+        order: Order,
+        shortfalls: StrategyLineShortfall[],
+    ): Promise<void> {
+        if (!shortfalls.length) {
+            return;
+        }
+        const problems: OrderPricingProblem[] = shortfalls.map(shortfall => {
+            const line = order.lines.find(l => l.pricingKey === shortfall.pricingKey);
+            return {
+                ...(line ? { orderLineId: line.id } : {}),
+                code: OrderPricingProblemCode.LINE_QUANTITY_LIMITED,
+                message: `Only ${shortfall.quantity} of ${shortfall.requested} units of an item could be added, because of the stock or the order limits`,
+            };
+        });
+        order.pricingProblems = [
+            ...(order.pricingProblems ?? []).filter(
+                p => p.code !== OrderPricingProblemCode.LINE_QUANTITY_LIMITED,
+            ),
+            ...problems,
+        ];
+        await this.connection
+            .getRepository(ctx, Order)
+            .update(order.id, { pricingProblems: order.pricingProblems });
     }
 
     /**
@@ -3191,5 +3326,16 @@ export class OrderService implements OnApplicationBootstrap {
                 Object.assign(line.customFields, relationIds);
             }
         }
+    }
+}
+
+/**
+ * Records the strategy-owned lines among the customer's removed lines as refused, so that
+ * `afterPricing` can't add them again.
+ */
+function recordRefusedLines(order: Order, removedLines: OrderLine[]) {
+    const keys = removedLines.map(line => line.pricingKey).filter((key): key is string => key != null);
+    if (keys.length) {
+        order.refusedPricingKeys = [...new Set([...(order.refusedPricingKeys ?? []), ...keys])];
     }
 }

@@ -2428,7 +2428,7 @@ export type OrderPaymentStateError = ErrorResult & {
 /** A part of the Order that the last pricing run couldn't price, or a check of its result that failed. */
 export type OrderPricingProblem = {
   __typename?: 'OrderPricingProblem';
-  /** A machine-readable reason, such as `PRICING_UNAVAILABLE` or `ROUNDING_LIMIT_EXCEEDED` */
+  /** A machine-readable reason, such as `PRICING_UNAVAILABLE`, `ROUNDING_LIMIT_EXCEEDED` or `LINE_QUANTITY_LIMITED` */
   code: Scalars['String']['output'];
   /** A description of the problem, which may be shown to the customer */
   message: Scalars['String']['output'];

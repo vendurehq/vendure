@@ -109,7 +109,7 @@ type OrderPricingProblem {
     orderLineId: ID
     "Set when a chosen shipping option could not be priced"
     shippingLineId: ID
-    "A machine-readable reason, such as `PRICING_UNAVAILABLE` or `ROUNDING_LIMIT_EXCEEDED`"
+    "A machine-readable reason, such as `PRICING_UNAVAILABLE`, `ROUNDING_LIMIT_EXCEEDED` or `LINE_QUANTITY_LIMITED`"
     code: String!
     "A description of the problem, which may be shown to the customer"
     message: String!

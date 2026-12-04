@@ -45,7 +45,12 @@ import { listPriceTaxLine } from '../../../common/tax-utils';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { CustomFieldConfig } from '../../../config/custom-field/custom-field-types';
-import { OrderLinePriceResult } from '../../../config/order/order-pricing-strategy';
+import { Logger } from '../../../config/logger/vendure-logger';
+import {
+    OrderLinePriceResult,
+    OrderPricingLineChanges,
+    OrderPricingLineToAdd,
+} from '../../../config/order/order-pricing-strategy';
 import { findOptionsArrayToObject } from '../../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { VendureEntity } from '../../../entity/base/base.entity';
@@ -114,6 +119,27 @@ export interface SetShippingMethodsResult {
      * and which the recalculation therefore removed, does not count as refused.
      */
     selectionKept: (pricedShippingLines: ShippingLine[]) => boolean;
+}
+
+/**
+ * A line that {@link OrderPricingStrategy}.afterPricing asked for, which gets fewer units.
+ *
+ * @internal
+ */
+export interface StrategyLineShortfall {
+    pricingKey: string;
+    requested: number;
+    quantity: number;
+}
+
+/**
+ * The result of {@link OrderModifier.pendingStrategyLineChanges}.
+ *
+ * @internal
+ */
+export interface PendingStrategyLineChanges {
+    changes?: OrderPricingLineChanges;
+    shortfalls: StrategyLineShortfall[];
 }
 
 /**
@@ -196,7 +222,8 @@ export class OrderModifier {
     /**
      * @description
      * Given a ProductVariant ID and optional custom fields, this method will return an existing OrderLine that
-     * matches, or `undefined` if no match is found.
+     * matches, or `undefined` if no match is found. A line that the {@link OrderPricingStrategy} owns,
+     * one with a `pricingKey`, never matches, so the customer's units don't go into it.
      */
     async getExistingOrderLine(
         ctx: RequestContext,
@@ -206,6 +233,7 @@ export class OrderModifier {
     ): Promise<OrderLine | undefined> {
         for (const line of order.lines) {
             const match =
+                line.pricingKey == null &&
                 idsAreEqual(line.productVariantId, productVariantId) &&
                 (await this.customFieldsAreEqual(ctx, line, customFields, line.customFields));
             if (match) {
@@ -245,6 +273,244 @@ export class OrderModifier {
                 quantity: 0,
             }),
         );
+        order.lines.push(orderLine);
+        await this.connection
+            .getRepository(ctx, Order)
+            .createQueryBuilder()
+            .relation('lines')
+            .of(order)
+            .add(orderLine);
+        await this.completeNewOrderLine(ctx, order, orderLine, customFields);
+        return orderLine;
+    }
+
+    /**
+     * @description
+     * The part of the line changes that {@link OrderPricingStrategy}.afterPricing returned that would
+     * change the Order (`changes` is `undefined` when nothing would change). A refused `pricingKey`
+     * is never added. Each quantity is limited to the saleable stock of its ProductVariant and to the
+     * `orderLineItemsLimit` and `orderItemsLimit`, with a warning when the strategy asked for more.
+     * The lines that get fewer units than asked for are the `shortfalls`.
+     * A line with no units left is a removal. `stockCtx` is the context in which the saleable stock
+     * is read: the Order's own Channel when the Order is edited from a global context.
+     *
+     * @internal
+     */
+    async pendingStrategyLineChanges(
+        ctx: RequestContext,
+        order: Order,
+        changes: OrderPricingLineChanges | undefined,
+        refusedPricingKeys: string[],
+        stockCtx: RequestContext = ctx,
+    ): Promise<PendingStrategyLineChanges> {
+        const lineFor = (key: string) => order.lines.find(l => l.pricingKey === key);
+        const addLines: OrderPricingLineToAdd[] = [];
+        const removeLines = new Set(changes?.removeLines ?? []);
+        const shortfalls: StrategyLineShortfall[] = [];
+        for (const add of changes?.addLines ?? []) {
+            if (refusedPricingKeys.includes(add.pricingKey)) {
+                continue;
+            }
+            const existing = lineFor(add.pricingKey);
+            const quantity = await this.constrainStrategyLineQuantity(ctx, stockCtx, order, add, existing);
+            if (add.quantity > 0 && quantity < add.quantity) {
+                shortfalls.push({ pricingKey: add.pricingKey, requested: add.quantity, quantity });
+            }
+            if (quantity <= 0) {
+                removeLines.add(add.pricingKey);
+                continue;
+            }
+            const changed =
+                !existing ||
+                !idsAreEqual(existing.productVariantId, add.productVariantId) ||
+                existing.quantity !== quantity ||
+                (add.customFields != null &&
+                    !(await this.customFieldsAreEqual(
+                        ctx,
+                        existing,
+                        add.customFields,
+                        existing.customFields,
+                    )));
+            if (changed) {
+                addLines.push({ ...add, quantity });
+            }
+        }
+        const remove = [...removeLines].filter(key => lineFor(key));
+        return {
+            changes: addLines.length || remove.length ? { addLines, removeLines: remove } : undefined,
+            shortfalls,
+        };
+    }
+
+    /**
+     * @description
+     * Applies the line changes that {@link OrderPricingStrategy}.afterPricing returned to an
+     * active or Draft Order, after {@link OrderModifier.pendingStrategyLineChanges}, and returns the
+     * lines that were added or changed. A line whose `pricingKey` now names another ProductVariant
+     * is replaced.
+     *
+     * The order row lock that each pricing request takes is what keeps two requests from adding the
+     * same line. As a backstop, a line is inserted with `ON CONFLICT DO NOTHING` on the unique
+     * `(order, pricingKey)` index and then read back.
+     *
+     * @internal
+     */
+    async applyStrategyLineChanges(
+        ctx: RequestContext,
+        order: Order,
+        changes: OrderPricingLineChanges,
+    ): Promise<OrderLine[]> {
+        const changed: OrderLine[] = [];
+        for (const add of changes.addLines ?? []) {
+            let existing = order.lines.find(l => l.pricingKey === add.pricingKey);
+            if (existing && !idsAreEqual(existing.productVariantId, add.productVariantId)) {
+                await this.removeStrategyLine(ctx, order, existing);
+                existing = undefined;
+            }
+            const line = existing ?? (await this.insertStrategyLine(ctx, order, add));
+            if (
+                existing &&
+                add.customFields != null &&
+                !(await this.customFieldsAreEqual(ctx, existing, add.customFields, existing.customFields))
+            ) {
+                existing.customFields = { ...existing.customFields, ...add.customFields };
+                await this.connection.getRepository(ctx, OrderLine).save(existing, { reload: false });
+                await this.customFieldRelationService.updateRelations(
+                    ctx,
+                    OrderLine,
+                    { customFields: add.customFields },
+                    existing,
+                );
+            }
+            if (line.quantity !== add.quantity) {
+                await this.updateOrderLineQuantity(ctx, line, add.quantity, order);
+            }
+            changed.push(line);
+        }
+        for (const pricingKey of changes.removeLines ?? []) {
+            const line = order.lines.find(l => l.pricingKey === pricingKey);
+            if (line) {
+                await this.removeStrategyLine(ctx, order, line);
+            }
+        }
+        return changed;
+    }
+
+    /**
+     * The quantity of a strategy's line, limited to the saleable stock and the order limits.
+     */
+    private async constrainStrategyLineQuantity(
+        ctx: RequestContext,
+        stockCtx: RequestContext,
+        order: Order,
+        add: OrderPricingLineToAdd,
+        existing: OrderLine | undefined,
+    ): Promise<number> {
+        if (add.quantity <= 0) {
+            return 0;
+        }
+        const { orderItemsLimit, orderLineItemsLimit } = this.configService.orderOptions;
+        const otherLines = order.lines.filter(l => l !== existing);
+        const variant = await this.getProductVariantOrThrow(ctx, add.productVariantId, order);
+        const inOtherLines = summate(
+            otherLines.filter(l => idsAreEqual(l.productVariantId, variant.id)),
+            'quantity',
+        );
+        const saleable = await this.constrainQuantityToSaleable(
+            stockCtx,
+            variant,
+            add.quantity,
+            0,
+            inOtherLines,
+        );
+        const quantity = Math.max(
+            0,
+            Math.min(saleable, orderLineItemsLimit, orderItemsLimit - summate(otherLines, 'quantity')),
+        );
+        // Warned once, when the line changes to the limited quantity. A line that has no units and
+        // isn't there doesn't change.
+        const lineChanges = existing ? quantity !== existing.quantity : quantity > 0;
+        if (quantity < add.quantity && lineChanges) {
+            Logger.warn(
+                `Order ${order.code}: the line "${add.pricingKey}" gets ${quantity} of the ${add.quantity} units ` +
+                    'that afterPricing asked for, because of the saleable stock or the order limits',
+                'OrderPricing',
+            );
+        }
+        return quantity;
+    }
+
+    private async removeStrategyLine(ctx: RequestContext, order: Order, line: OrderLine) {
+        order.lines = order.lines.filter(l => l !== line);
+        const deletedOrderLine = new OrderLine(line);
+        await this.connection.getRepository(ctx, OrderLine).remove(line);
+        await this.eventBus.publish(new OrderLineEvent(ctx, order, deletedOrderLine, 'deleted'));
+    }
+
+    /**
+     * Inserts a strategy's line with quantity 0, unless the Order already has a line with its
+     * `pricingKey`, and returns the line that is there now. The caller sets its quantity.
+     */
+    private async insertStrategyLine(
+        ctx: RequestContext,
+        order: Order,
+        add: OrderPricingLineToAdd,
+    ): Promise<OrderLine> {
+        const repo = this.connection.getRepository(ctx, OrderLine);
+        const productVariant = await this.getProductVariantOrThrow(ctx, add.productVariantId, order);
+        const featuredAssetId = productVariant.featuredAssetId ?? productVariant.product.featuredAssetId;
+        const newLine = new OrderLine({
+            order: { id: order.id },
+            productVariant: { id: productVariant.id },
+            taxCategory: { id: productVariant.taxCategory.id },
+            featuredAsset: featuredAssetId ? { id: featuredAssetId } : undefined,
+            listPrice: productVariant.listPrice,
+            listPriceIncludesTax: productVariant.listPriceIncludesTax,
+            adjustments: [],
+            taxLines: [],
+            charges: [],
+            customFields: add.customFields,
+            quantity: 0,
+            orderPlacedQuantity: 0,
+            pricingKey: add.pricingKey,
+        });
+        const inserted = await repo
+            .createQueryBuilder()
+            .insert()
+            .into(OrderLine)
+            .values(newLine)
+            .orIgnore()
+            .execute();
+        const line = await repo.findOne({
+            where: { order: { id: order.id }, pricingKey: add.pricingKey },
+            relations: { productVariant: { product: true }, taxCategory: true, featuredAsset: true },
+        });
+        if (!line) {
+            // MySQL's INSERT IGNORE also ignores errors other than a duplicate key.
+            throw new InternalServerError(
+                `Could not add the line "${add.pricingKey}" to Order ${order.code}`,
+            );
+        }
+        line.productVariant = productVariant;
+        order.lines.push(line);
+        if (!idsAreEqual(inserted.identifiers[0]?.id, line.id)) {
+            // Another transaction added it first.
+            return line;
+        }
+        await this.completeNewOrderLine(ctx, order, line, add.customFields);
+        return line;
+    }
+
+    /**
+     * Sets the seller channel and the custom field relations of a new OrderLine, and publishes its
+     * `created` event.
+     */
+    private async completeNewOrderLine(
+        ctx: RequestContext,
+        order: Order,
+        orderLine: OrderLine,
+        customFields: { [key: string]: any } | undefined,
+    ) {
         const { orderSellerStrategy } = this.configService.orderOptions;
         if (typeof orderSellerStrategy.setOrderLineSellerChannel === 'function') {
             orderLine.sellerChannel = await orderSellerStrategy.setOrderLineSellerChannel(ctx, orderLine);
@@ -256,15 +522,7 @@ export class OrderModifier {
                 .set(orderLine.sellerChannel);
         }
         await this.customFieldRelationService.updateRelations(ctx, OrderLine, { customFields }, orderLine);
-        order.lines.push(orderLine);
-        await this.connection
-            .getRepository(ctx, Order)
-            .createQueryBuilder()
-            .relation('lines')
-            .of(order)
-            .add(orderLine);
         await this.eventBus.publish(new OrderLineEvent(ctx, order, orderLine, 'created'));
-        return orderLine;
     }
 
     /**
