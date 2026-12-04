@@ -1,7 +1,7 @@
 import { CurrencyCode } from '@vendure/common/lib/generated-types';
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { ID } from '@vendure/common/lib/shared-types';
-import { In, IsNull, QueryResult, QueryRunner } from 'typeorm';
+import { In, IsNull, QueryResult, QueryRunner, Table } from 'typeorm';
 
 import { Logger } from '../config/logger/vendure-logger';
 import { Channel } from '../entity/channel/channel.entity';
@@ -16,6 +16,16 @@ import { hasRows } from './v4_0_stores_catalog_rows';
 
 const LEGACY_TABLE = 'product_variant_price';
 const ENTRY_TABLE = 'price_list_entry';
+/** The entry columns which the copy sets itself, rather than from a v3 column of the same name. */
+const COPY_SETS = new Set([
+    'id',
+    'priceListId',
+    'productVariantId',
+    'type',
+    'price',
+    'percentage',
+    'minQuantity',
+]);
 
 /**
  * @description
@@ -54,6 +64,21 @@ export interface ProductVariantPricesMigrationOptions {
     log?: { info: (message: string) => void; warn: (message: string) => void };
 }
 
+/**
+ * @description
+ * Options of {@link migrateProductVariantPricesToPriceLists}.
+ *
+ * @docsCategory migration
+ * @since 4.0.0
+ */
+export interface ProductVariantPricesCopyOptions extends ProductVariantPricesMigrationOptions {
+    /**
+     * Copies only the prices of these Channels, such as the ones a first run skipped. A run without
+     * it also restores the entries which v4 servers have deleted since the first run.
+     */
+    onlyChannelIds?: ID[];
+}
+
 const defaultLog: Required<ProductVariantPricesMigrationOptions>['log'] = {
     info: message => Logger.info(message),
     warn: message => Logger.warn(message),
@@ -88,8 +113,10 @@ interface PriceGroup {
  * wins.
  *
  * Call it after `migrateChannelsToStores()`, since the copied prices refer to the Stores. It copies
- * only the prices whose entry is missing, so it can be run again. Prices of a Channel which has no
- * Store are skipped, counted in the result and logged with the Channel ids. It leaves the v3 table
+ * only the prices whose entry is missing, so it can be run again. A second run also restores the
+ * entries which v4 servers deleted in between, so once v4 servers are live, pass `onlyChannelIds`.
+ * Prices of a Channel which has no Store are skipped, counted in the result and logged with the
+ * Channel ids. Copy them with `onlyChannelIds` once their Stores exist. It leaves the v3 table
  * in place for v3 servers. Once none is running, drop it with
  * {@link removeLegacyProductVariantPriceTable}.
  *
@@ -111,7 +138,7 @@ interface PriceGroup {
  */
 export async function migrateProductVariantPricesToPriceLists(
     queryRunner: QueryRunner,
-    options: ProductVariantPricesMigrationOptions = {},
+    options: ProductVariantPricesCopyOptions = {},
 ): Promise<ProductVariantPricesMigrationResult> {
     const log = options.log ?? defaultLog;
     const legacyTable = qualifiedTableName(queryRunner, LEGACY_TABLE);
@@ -119,7 +146,13 @@ export async function migrateProductVariantPricesToPriceLists(
         log.info(`There is no ${legacyTable} table, so there are no v3 prices to copy.`);
         return { entries: 0, priceLists: 0, skipped: 0, skippedChannelIds: [] };
     }
-    const { groups, skipped, priceLists } = await assignPriceLists(queryRunner, { create: true });
+    const { groups, skipped, priceLists } = await assignPriceLists(queryRunner, {
+        create: true,
+        onlyChannelIds: options.onlyChannelIds?.map(String),
+    });
+    if (groups.length) {
+        await assertEntryColumnsCanBeFilled(queryRunner);
+    }
     let entries = 0;
     for (const group of groups) {
         entries += await copyPrices(queryRunner, group);
@@ -133,7 +166,9 @@ export async function migrateProductVariantPricesToPriceLists(
     if (skippedCount) {
         log.warn(
             `Skipped ${skippedCount} ProductVariant price(s) of Channel(s) ${skippedChannelIds.join(', ')}, ` +
-                'which have no Store. Run migrateChannelsToStores() and then this helper again to copy them.',
+                'which have no Store. Run migrateChannelsToStores(), then this helper with ' +
+                `{ onlyChannelIds: [${skippedChannelIds.map(id => `'${id}'`).join(', ')}] } to copy only them. ` +
+                'A run without onlyChannelIds also restores the entries deleted on v4 servers since.',
         );
     }
     return { entries, priceLists, skipped: skippedCount, skippedChannelIds };
@@ -149,7 +184,7 @@ export async function migrateProductVariantPricesToPriceLists(
 export interface LegacyProductVariantPriceRemovalResult {
     /**
      * The v3 prices which the PriceLists do not hold. Each was either changed or deleted on a v4
-     * server, or set on a v3 server after the upgrade, or belongs to a Channel without a Store.
+     * server, or set on a v3 server after the upgrade.
      */
     notApplied: Array<{ productVariantId: string; channelId: string; currencyCode: string; price: number }>;
 }
@@ -165,6 +200,10 @@ export interface LegacyProductVariantPriceRemovalResult {
  * changed or deleted since, so it copies nothing. It lists each v3 price which differs from the
  * entry of its PriceList, or has none, as "not applied" in its result and its log. Set the ones
  * still needed again.
+ *
+ * It refuses to drop the table while it holds prices of a Channel without a Store, or prices whose
+ * PriceList is missing, so that no price is lost: copy them first with
+ * `migrateProductVariantPricesToPriceLists({ onlyChannelIds })`, or delete them.
  *
  * @example
  * ```ts
@@ -189,14 +228,26 @@ export async function removeLegacyProductVariantPriceTable(
     if (!(await queryRunner.hasTable(legacyTable))) {
         return { notApplied: [] };
     }
-    const notApplied = await findNotAppliedPrices(queryRunner);
+    const { groups, skipped, unassigned } = await assignPriceLists(queryRunner, { create: false });
+    const uncopied = [...skipped, ...unassigned];
+    if (uncopied.length) {
+        const count = uncopied.reduce((total, group) => total + group.count, 0);
+        const channelIds = Array.from(new Set(uncopied.map(group => group.channelId))).sort();
+        throw new Error(
+            `${count} ProductVariant price(s) of Channel(s) ${channelIds.join(', ')} have not been copied, ` +
+                `because the Channel has no Store or the PriceList is missing. ${legacyTable} was not dropped. ` +
+                'Run migrateChannelsToStores(), then migrateProductVariantPricesToPriceLists() with ' +
+                `{ onlyChannelIds: [${channelIds.map(id => `'${id}'`).join(', ')}] }, or delete those rows.`,
+        );
+    }
+    const notApplied = await findNotAppliedPrices(queryRunner, groups);
     await queryRunner.dropTable(legacyTable);
     log.info(`Dropped ${legacyTable}.`);
     if (notApplied.length) {
         log.warn(
             `Not applied: ${notApplied.length} v3 price(s) which the PriceLists do not hold. Each was ` +
-                'changed or deleted on a v4 server, set on a v3 server after the upgrade, or belongs to a ' +
-                'Channel without a Store. Set the ones still needed again:\n' +
+                'changed or deleted on a v4 server, or set on a v3 server after the upgrade. Set the ones ' +
+                'still needed again:\n' +
                 notApplied
                     .map(
                         p =>
@@ -269,8 +320,8 @@ async function hasPendingPrices(queryRunner: QueryRunner): Promise<boolean> {
  */
 async function assignPriceLists(
     queryRunner: QueryRunner,
-    options: { create: boolean },
-): Promise<{ groups: PriceGroup[]; skipped: PriceGroup[]; priceLists: number }> {
+    options: { create: boolean; onlyChannelIds?: string[] },
+): Promise<{ groups: PriceGroup[]; skipped: PriceGroup[]; unassigned: PriceGroup[]; priceLists: number }> {
     const esc = (name: string) => queryRunner.connection.driver.escape(name);
     const manager = queryRunner.manager;
     const rows: Array<{ channelId: string | number; currencyCode: CurrencyCode; count: string | number }> =
@@ -281,14 +332,17 @@ async function assignPriceLists(
              WHERE ${esc('variantId')} IS NOT NULL AND ${esc('channelId')} IS NOT NULL
              GROUP BY ${esc('channelId')}, ${esc('currencyCode')}`,
         );
-    const all: PriceGroup[] = rows.map(row => ({
-        channelId: String(row.channelId),
-        currencyCode: row.currencyCode,
-        count: Number(row.count),
-    }));
+    const only = options.onlyChannelIds && new Set(options.onlyChannelIds);
+    const all: PriceGroup[] = rows
+        .map(row => ({
+            channelId: String(row.channelId),
+            currencyCode: row.currencyCode,
+            count: Number(row.count),
+        }))
+        .filter(group => !only || only.has(group.channelId));
     const channelIds = Array.from(new Set(all.map(group => group.channelId)));
     if (!channelIds.length) {
-        return { groups: [], skipped: [], priceLists: 0 };
+        return { groups: [], skipped: [], unassigned: [], priceLists: 0 };
     }
     // Only the columns read here, so that a column added by a later migration can't break the query
     const channels = await manager.getRepository(Channel).find({
@@ -359,7 +413,12 @@ async function assignPriceLists(
               );
         group.priceListId = list?.id;
     }
-    return { groups: groups.filter(group => group.priceListId != null), skipped, priceLists };
+    return {
+        groups: groups.filter(group => group.priceListId != null),
+        skipped,
+        unassigned: groups.filter(group => group.priceListId == null),
+        priceLists,
+    };
 }
 
 async function createGlobalDefaultLists(
@@ -394,18 +453,9 @@ async function copyPrices(queryRunner: QueryRunner, group: PriceGroup): Promise<
     const legacyTable = qualifiedTableName(queryRunner, LEGACY_TABLE);
     const entryTable = qualifiedTableName(queryRunner, ENTRY_TABLE);
     const legacyColumns = new Set((await queryRunner.getTable(legacyTable))?.columns.map(c => c.name));
-    const setHere = new Set([
-        'id',
-        'priceListId',
-        'productVariantId',
-        'type',
-        'price',
-        'percentage',
-        'minQuantity',
-    ]);
     const shared = ((await queryRunner.getTable(entryTable))?.columns ?? [])
         .map(c => c.name)
-        .filter(name => !setHere.has(name) && legacyColumns.has(name));
+        .filter(name => !COPY_SETS.has(name) && legacyColumns.has(name));
     const id = await getExplicitIdClauses(queryRunner, entryTable);
     const insertColumns = ['priceListId', 'productVariantId', 'type', 'price', 'percentage', 'minQuantity']
         .concat(shared)
@@ -421,19 +471,10 @@ async function copyPrices(queryRunner: QueryRunner, group: PriceGroup): Promise<
         ...shared.map(name => `l.${esc(name)}`),
     ].join(', ');
     const source = escTable(queryRunner, legacyTable);
-    const sameGroup = (alias: string) =>
-        `${alias}.${esc('channelId')} = ${sqlLiteral(group.channelId)} ` +
-        `AND ${alias}.${esc('currencyCode')} = ${sqlLiteral(group.currencyCode)}`;
     const result: QueryResult = await queryRunner.query(
         `INSERT INTO ${escTable(queryRunner, entryTable)} (${id.columns}${insertColumns})
          SELECT ${id.select}${selectColumns} FROM ${source} l
-         WHERE ${sameGroup('l')} AND l.${esc('variantId')} IS NOT NULL
-         AND NOT EXISTS (
-             SELECT 1 FROM ${source} newer
-             WHERE ${sameGroup('newer')} AND newer.${esc('variantId')} = l.${esc('variantId')}
-             AND (newer.${esc('updatedAt')} > l.${esc('updatedAt')}
-                 OR (newer.${esc('updatedAt')} = l.${esc('updatedAt')} AND newer.${esc('id')} > l.${esc('id')}))
-         )
+         WHERE ${groupCondition(queryRunner, group)}
          AND NOT EXISTS (
              SELECT 1 FROM ${escTable(queryRunner, entryTable)} e
              WHERE e.${esc('priceListId')} = ${sqlLiteral(String(group.priceListId))}
@@ -448,48 +489,93 @@ async function copyPrices(queryRunner: QueryRunner, group: PriceGroup): Promise<
 
 async function findNotAppliedPrices(
     queryRunner: QueryRunner,
+    groups: PriceGroup[],
 ): Promise<LegacyProductVariantPriceRemovalResult['notApplied']> {
     const esc = (name: string) => queryRunner.connection.driver.escape(name);
-    const { groups } = await assignPriceLists(queryRunner, { create: false });
     const source = escTable(queryRunner, qualifiedTableName(queryRunner, LEGACY_TABLE));
     const entries = escTable(queryRunner, qualifiedTableName(queryRunner, ENTRY_TABLE));
     const notApplied: LegacyProductVariantPriceRemovalResult['notApplied'] = [];
-    const allGroups = await queryRunner.query(
-        `SELECT DISTINCT ${esc('channelId')} AS ${esc('channelId')}, ${esc('currencyCode')} AS ${esc('currencyCode')}
-         FROM ${source} WHERE ${esc('variantId')} IS NOT NULL`,
-    );
-    for (const row of allGroups as Array<{ channelId: string | number | null; currencyCode: CurrencyCode }>) {
-        const channelId = row.channelId == null ? null : String(row.channelId);
-        const group = groups.find(g => g.channelId === channelId && g.currencyCode === row.currencyCode);
-        const where =
-            `${channelId == null ? `l.${esc('channelId')} IS NULL` : `l.${esc('channelId')} = ${sqlLiteral(channelId)}`} ` +
-            `AND l.${esc('currencyCode')} = ${sqlLiteral(row.currencyCode)} AND l.${esc('variantId')} IS NOT NULL`;
+    for (const group of groups) {
         const missing: Array<{ variantId: string | number; price: string | number }> =
             await queryRunner.query(
                 `SELECT l.${esc('variantId')} AS ${esc('variantId')}, l.${esc('price')} AS ${esc('price')}
-             FROM ${source} l WHERE ${where}
-             ${
-                 group
-                     ? `AND NOT EXISTS (
+             FROM ${source} l
+             WHERE ${groupCondition(queryRunner, group)}
+             AND NOT EXISTS (
                  SELECT 1 FROM ${entries} e
                  WHERE e.${esc('priceListId')} = ${sqlLiteral(String(group.priceListId))}
                  AND e.${esc('productVariantId')} = l.${esc('variantId')} AND e.${esc('minQuantity')} = 1
                  AND e.${esc('price')} = l.${esc('price')}
-             )`
-                     : ''
-             }
+             )
              ORDER BY l.${esc('variantId')}`,
             );
         notApplied.push(
             ...missing.map(price => ({
                 productVariantId: String(price.variantId),
-                channelId: channelId ?? '(none)',
-                currencyCode: row.currencyCode,
+                channelId: group.channelId,
+                currencyCode: group.currencyCode,
                 price: Number(price.price),
             })),
         );
     }
     return notApplied;
+}
+
+/**
+ * The rows of the group, aliased `l`: of its Channel and currency, with a variant, and only the
+ * newest row of each variant, by `updatedAt` and then id.
+ */
+function groupCondition(queryRunner: QueryRunner, group: PriceGroup): string {
+    const esc = (name: string) => queryRunner.connection.driver.escape(name);
+    const source = escTable(queryRunner, qualifiedTableName(queryRunner, LEGACY_TABLE));
+    const sameGroup = (alias: string) =>
+        `${alias}.${esc('channelId')} = ${sqlLiteral(group.channelId)} ` +
+        `AND ${alias}.${esc('currencyCode')} = ${sqlLiteral(group.currencyCode)}`;
+    return `${sameGroup('l')} AND l.${esc('variantId')} IS NOT NULL
+         AND NOT EXISTS (
+             SELECT 1 FROM ${source} newer
+             WHERE ${sameGroup('newer')} AND newer.${esc('variantId')} = l.${esc('variantId')}
+             AND (newer.${esc('updatedAt')} > l.${esc('updatedAt')}
+                 OR (newer.${esc('updatedAt')} = l.${esc('updatedAt')} AND newer.${esc('id')} > l.${esc('id')}))
+         )`;
+}
+
+/**
+ * Refuses to copy when `price_list_entry` has a NOT NULL column without a default, such as a
+ * required custom field, which the v3 table can't fill.
+ */
+async function assertEntryColumnsCanBeFilled(queryRunner: QueryRunner): Promise<void> {
+    const entryTable = await queryRunner.getTable(qualifiedTableName(queryRunner, ENTRY_TABLE));
+    const legacyTable = await queryRunner.getTable(qualifiedTableName(queryRunner, LEGACY_TABLE));
+    const unfilled = entryTable && legacyTable ? findUnfilledEntryColumns(entryTable, legacyTable) : [];
+    if (unfilled.length) {
+        throw new Error(
+            `The ${entryTable?.name ?? ENTRY_TABLE} column(s) ${unfilled.join(', ')} are NOT NULL and have no ` +
+                `default, and ${legacyTable?.name ?? LEGACY_TABLE} has no such column to copy them from, so no ` +
+                'v3 price was copied. Give the custom field a defaultValue or make it nullable, or add the ' +
+                'column with its values to the v3 table, and run the helper again.',
+        );
+    }
+}
+
+/**
+ * The columns of the entry table which an INSERT of the copy would leave without a value: NOT NULL,
+ * with no default, not generated, not set by the copy and not in the v3 table.
+ *
+ * @internal
+ */
+export function findUnfilledEntryColumns(entryTable: Table, legacyTable: Table): string[] {
+    const legacyColumns = new Set(legacyTable.columns.map(c => c.name));
+    return entryTable.columns
+        .filter(
+            c =>
+                !c.isNullable &&
+                !c.isGenerated &&
+                (c.default === undefined || c.default === null) &&
+                !COPY_SETS.has(c.name) &&
+                !legacyColumns.has(c.name),
+        )
+        .map(c => c.name);
 }
 
 /** A value read from the database, as an SQL string literal. */

@@ -62,6 +62,7 @@ export {
 } from './v4_0_stores_mirror';
 export {
     LegacyProductVariantPriceRemovalResult,
+    ProductVariantPricesCopyOptions,
     ProductVariantPricesMigrationOptions,
     ProductVariantPricesMigrationResult,
     migrateProductVariantPricesToPriceLists,
