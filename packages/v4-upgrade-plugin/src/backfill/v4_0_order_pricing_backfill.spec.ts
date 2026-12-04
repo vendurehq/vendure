@@ -1,5 +1,5 @@
 import { ensureConfigLoaded } from '@vendure/core';
-import { QueryRunner, Table } from 'typeorm';
+import { QueryRunner } from 'typeorm';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { V4_UPGRADE_LAYOUT_1 } from '../layouts/layout-1';
@@ -41,13 +41,8 @@ function fakeQueryRunner(tables: Map<string, string[]>, hasStateTable = true): Q
             driver: { buildTableName: (name: string) => name, escape: (name: string) => `"${name}"` },
         },
         query: async () => [{ version: '3.45.0' }],
-        getTable: async (path: string) =>
-            tables.has(path)
-                ? ({
-                      findColumnByName: (name: string) => tables.get(path)?.includes(name),
-                  } as unknown as Table)
-                : undefined,
-        hasTable: async (path: string) => path !== 'v4_upgrade_state' || hasStateTable,
+        hasColumn: async (path: string, name: string) => tables.get(path)?.includes(name) ?? false,
+        hasTable: async (path: string) => (path === 'v4_upgrade_state' ? hasStateTable : tables.has(path)),
     } as unknown as QueryRunner;
 }
 

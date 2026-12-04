@@ -1,7 +1,7 @@
 import { Adjustment, HistoryEntryType } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import { VENDURE_VERSION } from '@vendure/core';
-import { EntityMetadata, QueryRunner, Table } from 'typeorm';
+import { EntityMetadata, QueryRunner } from 'typeorm';
 
 import {
     assertMarkComparable,
@@ -1156,24 +1156,24 @@ export async function assertBackfillSchema(qr: QueryRunner, t: BackfillTables) {
         Surcharge: t.surcharge,
         OrderLineReference: t.cancellation,
     };
-    const tables = new Map<string, Table | undefined>();
-    for (const metadata of [...Object.values(byEntity), t.stagedSurcharge]) {
-        if (!tables.has(metadata.tablePath)) {
-            tables.set(metadata.tablePath, await qr.getTable(metadata.tablePath));
+    // One lookup per column, not getTable(): on MySQL and MariaDB, getTable() also reads every
+    // index and foreign key from INFORMATION_SCHEMA, which takes seconds per table on a server
+    // that holds many schemas.
+    const problems: string[] = [];
+    for (const c of t.layout.columns) {
+        const metadata = byEntity[c.entity];
+        if (!(await t.hasColumn(metadata, c.propertyName))) {
+            problems.push(`${metadata.tablePath}.${t.columnName(metadata, c.propertyName)} is missing`);
         }
     }
-    const problems = [
-        ...t.layout.columns
-            .map(c => [byEntity[c.entity].tablePath, t.columnName(byEntity[c.entity], c.propertyName)])
-            .filter(([table, column]) => !tables.get(table)?.findColumnByName(column))
-            .map(([table, column]) => `${table}.${column} is missing`),
-        ...(tables.get(t.stagedSurcharge.tablePath)
+    problems.push(
+        ...((await qr.hasTable(t.stagedSurcharge.tablePath))
             ? []
             : [`the ${t.stagedSurcharge.tablePath} table is missing`]),
         ...((await qr.hasTable(upgradeStateTable(qr)))
             ? []
             : [`the ${upgradeStateTable(qr)} table is missing`]),
-    ];
+    );
     if (problems.length) {
         throw new Error(
             `The order pricing pre-backfill writes the staging columns of V4UpgradePlugin layout ${t.layout.version}. ` +
