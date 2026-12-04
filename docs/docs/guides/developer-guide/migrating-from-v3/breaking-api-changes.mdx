@@ -93,6 +93,19 @@ The default cart pricing now uses the [buyer price](/core-concepts/pricing/#the-
 - `OrderItemPriceCalculationStrategy.calculateUnitPrice()` has an optional last argument, `options?: { buyer?: Buyer }`. Vendure does not pass it, so existing strategies work without changes. A `StrategyLayer` can pass `options.buyer` to `inner`, and the default strategy then prices the line for that buyer and not for the customer of the order. A custom strategy that calls `calculateBuyerPriceForOrder()` should pass `buyer: options?.buyer` to it. A layer that calls `inner` with its own argument list should pass `options` on. See [the buyer](/core-concepts/pricing/#the-buyer).
 - `DefaultOrderItemPriceCalculationStrategy` is now exported from `@vendure/core`. You can extend or wrap it directly.
 
+## Variants that can't be bought
+
+Part of the v4 Channel redesign. A variant with no price, or with no price for the buyer, now gives one answer with a reason. See [When a variant can't be bought](/core-concepts/pricing/#when-a-variant-cant-be-bought).
+
+- `ProductVariant.price` and `priceWithTax` are nullable in both APIs. They are `null` when the variant has no price in the Channel and currency. In v3 they were 0, and selecting them in a query on such a variant threw "No price information was found". In TypeScript, `ProductVariant.price`, `priceWithTax` and `listPrice` are `number | null`.
+- `ProductPriceApplicator.applyChannelPriceAndTax()` and `ProductVariantService.applyChannelPriceAndTax()` no longer have the `throwIfNoPriceFound` argument. Check `variant.listPrice == null` instead. For an unpriced variant, the `ProductVariantPriceCalculationStrategy` is not called.
+- A `ProductVariantBuyerPriceStrategy` receives `listPrice: null` for a variant that has a price in the Channel, but not in the active currency. The default strategy then returns no price. A strategy that reads `listPrice` must handle `null`.
+- `NoBuyerPriceError` is replaced by `UnpurchasableVariantError`, which has a `reason`: `PRICE_MISSING` when the variant has no price in the active currency, `NO_BUYER_PRICE` when the strategy gives none for the buyer. The error message keys `error.no-buyer-price-for-product-variant` and `error.no-price-found-for-channel` are replaced by `error.variant-not-purchasable`.
+- `addItemToOrder`, `addItemsToOrder`, `addItemToDraftOrder`, `modifyOrder` and `setCurrencyCodeForOrder` return a `VariantNotPurchasableError` instead of throwing. Add it to the error handling of your client. `OrderService.addItemsToOrder()` and `modifyOrder()` return it too. They check every item before they write to the Order, so an item that cannot be bought creates no OrderLine, publishes no `OrderLineEvent` and is not passed to the `OrderInterceptor`s. A currency change that leaves a line without a price changes nothing, and writes no history entry.
+- A disabled variant, or one whose product is disabled, gives a `VariantNotPurchasableError` with the reason `NOT_LISTED` (`UNAVAILABLE` in the Shop API), not an "entity not found" error. In the Shop API, a variant ID that does not exist in the Channel gives `UNAVAILABLE` too.
+- `assignProductVariantsToChannel` no longer creates a price of 0 in the target Channel for a variant with no price in the active Channel.
+- `ProductVariant.purchasable` is new in both APIs.
+
 ## Promotions
 
 - `OrderLine.getUnitPriceForPromotion()` returns the line price divided by the quantity, before rounding, for every line. It can be a fraction of a cent, and can differ from `unitPrice` or `unitPriceWithTax` by less than a cent. A custom promotion action or condition that compares it with `unitPrice`, uses it as a key or expects a whole number should round it first.

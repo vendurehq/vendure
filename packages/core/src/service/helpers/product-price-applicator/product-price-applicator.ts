@@ -22,7 +22,7 @@ import { resolveTaxCountryCode } from '../utils/resolve-tax-country-code';
  * This helper is used to apply the correct price to a ProductVariant based on the current context
  * including active Channel, any current Order, etc. If you use the {@link TransactionalConnection} to
  * directly query ProductVariants, you will find that the `price` and `priceWithTax` properties will
- * always be `0` until you use the `applyChannelPriceAndTax()` method:
+ * always be `null` until you use the `applyChannelPriceAndTax()` method:
  *
  * @example
  * ```ts
@@ -65,14 +65,15 @@ export class ProductPriceApplicator {
      * is not an eager relation, so a query which only loads a variant to price it need not request
      * it. Rows of other Channels which the variant already carries are kept.
      *
-     * If the `throwIfNoPriceFound` option is set to `true`, then an error will be thrown if no
-     * price is found for the given Channel.
+     * When the variant has no price in the Channel and currency of `ctx`, its `listPrice`, `price` and
+     * `priceWithTax` are `null`, never 0, and the {@link ProductVariantPriceCalculationStrategy} is not
+     * called. The tax rate and the currency are still applied. Such a variant cannot be bought: the
+     * cart gives a `PRICE_MISSING` {@link UnpurchasableVariantError}.
      */
     async applyChannelPriceAndTax(
         variant: ProductVariant,
         ctx: RequestContext,
         order?: Order,
-        throwIfNoPriceFound = false,
     ): Promise<ProductVariant> {
         const { productVariantPriceSelectionStrategy, productVariantPriceCalculationStrategy } =
             this.configService.catalogOptions;
@@ -81,13 +82,6 @@ export class ProductPriceApplicator {
             ctx,
             variant.productVariantPrices,
         );
-        if (!channelPrice && throwIfNoPriceFound) {
-            throw new InternalServerError('error.no-price-found-for-channel', {
-                variantId: variant.id,
-                // TODO(v4-channels P2-4): the Channel code labels a missing ProductVariantPrice; name the Store (ctx.store.code) once prices come from price lists.
-                channel: ctx.channel.code,
-            });
-        }
         const { taxZoneStrategy } = this.configService.taxOptions;
         const zones = await this.requestCache.get(ctx, CacheKey.AllZones, () =>
             this.zoneService.getAllWithMembers(ctx),
@@ -121,19 +115,23 @@ export class ProductPriceApplicator {
                 ),
         );
 
-        const { price, priceIncludesTax } = await productVariantPriceCalculationStrategy.calculate({
-            inputPrice: channelPrice?.price ?? 0,
-            productVariantPrice: channelPrice,
-            taxCategory: variant.taxCategory,
-            productVariant: variant,
-            activeTaxZone,
-            ctx,
-            taxRate: applicableTaxRate,
-        });
-
-        variant.listPrice = price;
-        variant.listPriceIncludesTax = priceIncludesTax;
         variant.taxRateApplied = applicableTaxRate;
+        if (channelPrice) {
+            const { price, priceIncludesTax } = await productVariantPriceCalculationStrategy.calculate({
+                inputPrice: channelPrice.price,
+                productVariantPrice: channelPrice,
+                taxCategory: variant.taxCategory,
+                productVariant: variant,
+                activeTaxZone,
+                ctx,
+                taxRate: applicableTaxRate,
+            });
+            variant.listPrice = price;
+            variant.listPriceIncludesTax = priceIncludesTax;
+        } else {
+            variant.listPrice = null;
+            variant.listPriceIncludesTax = false;
+        }
         variant.currencyCode = channelPrice?.currencyCode ?? ctx.currencyCode;
         return variant;
     }

@@ -283,7 +283,12 @@ describe('Per-channel enabled for Products and ProductVariants (#3777)', () => {
 
         it('cannot add its variant to a channel B order, can in the default channel', async () => {
             asChannel(CHANNEL_B_TOKEN);
-            await expect(addItemToOrder('T_1')).rejects.toThrow('No ProductVariant with the id');
+            expect(await addItemToOrder('T_1')).toEqual(
+                expect.objectContaining({
+                    errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
+                    reason: 'UNAVAILABLE',
+                }),
+            );
 
             asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
             const result = await addItemToOrder('T_1');
@@ -384,13 +389,23 @@ describe('Per-channel enabled for Products and ProductVariants (#3777)', () => {
 
         it('addItemToOrder rejects a variant disabled in the active channel', async () => {
             asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
-            await expect(addItemToOrder('T_2')).rejects.toThrow('No ProductVariant with the id');
+            expect(await addItemToOrder('T_2')).toEqual(
+                expect.objectContaining({
+                    errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
+                    reason: 'UNAVAILABLE',
+                }),
+            );
         });
 
         it('addItemToOrder rejects a variant which is not assigned to the active channel', async () => {
             // T_7 belongs to product T_3, which is only in the default channel
             asChannel(CHANNEL_B_TOKEN);
-            await expect(addItemToOrder('T_7')).rejects.toThrow('No ProductVariant with the id');
+            expect(await addItemToOrder('T_7')).toEqual(
+                expect.objectContaining({
+                    errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
+                    reason: 'UNAVAILABLE',
+                }),
+            );
         });
 
         it('Shop API Collection.productVariants is filtered per channel; Admin API is not', async () => {

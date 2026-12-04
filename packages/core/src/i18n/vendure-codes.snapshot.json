@@ -229,8 +229,13 @@
         "core.unrecognized-authentication-strategy",
         "core.unverified-external-email-conflict",
         "core.user-authentication-methods-not-loaded",
+        "core.variant-not-purchasable",
+        "core.variant-not-purchasable-error",
         "core.verification-token-expired-error",
         "core.verification-token-invalid-error"
     ],
-    "aliases": {}
+    "aliases": {
+        "core.no-buyer-price-for-product-variant": "core.variant-not-purchasable",
+        "core.no-price-found-for-channel": "core.variant-not-purchasable"
+    }
 }

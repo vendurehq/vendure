@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { ErrorCode } from '@vendure/common/lib/generated-shop-types';
-import { GlobalFlag, LanguageCode } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, GlobalFlag, LanguageCode } from '@vendure/common/lib/generated-types';
 import { pick } from '@vendure/common/lib/pick';
 import {
     Asset,
@@ -27,7 +27,7 @@ import {
     hydratingShippingEligibilityChecker,
 } from './fixtures/test-shipping-eligibility-checkers';
 import { ResultOf, VariablesOf } from './graphql/graphql-admin';
-import { FragmentOf } from './graphql/graphql-shop';
+import { FragmentOf, graphql as shopGraphql } from './graphql/graphql-shop';
 import {
     attemptLoginDocument,
     cancelOrderDocument,
@@ -40,6 +40,7 @@ import {
     getCustomerListDocument,
     getProductWithVariantsDocument,
     getShippingMethodListDocument,
+    updateChannelDocument,
     updateCountryDocument,
     updateProductDocument,
     updateProductVariantsDocument,
@@ -84,6 +85,22 @@ type CreateShippingMethodInput = VariablesOf<typeof createShippingMethodDocument
 
 // The generated shop types declare no fields for OrderLineCustomFieldsInput.
 const customFieldsInput = (input: Record<string, unknown>) => input as never;
+
+const getVariantPurchasableDocument = shopGraphql(`
+    query GetVariantPurchasable($id: ID!) {
+        product(id: $id) {
+            variants {
+                id
+                price
+                priceWithTax
+                purchasable {
+                    isPurchasable
+                    reason
+                }
+            }
+        }
+    }
+`);
 
 describe('Shop orders', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
@@ -254,17 +271,19 @@ describe('Shop orders', () => {
             orderCode = addItemToOrder.code;
         });
 
-        it(
-            'addItemToOrder errors with an invalid productVariantId',
-            assertThrowsWithMessage(
-                () =>
-                    shopClient.query(addItemToOrderDocument, {
-                        productVariantId: 'T_999',
-                        quantity: 1,
-                    }),
-                'No ProductVariant with the id "999" could be found',
-            ),
-        );
+        // To a shopper, a variant that does not exist is unavailable, as a hidden one is
+        it('addItemToOrder returns UNAVAILABLE for an invalid productVariantId', async () => {
+            const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: 'T_999',
+                quantity: 1,
+            });
+            expect(addItemToOrder).toEqual({
+                errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
+                message: 'The ProductVariant cannot be bought: it is not available',
+                productVariantId: 'T_999',
+                reason: 'UNAVAILABLE',
+            });
+        });
 
         it('addItemToOrder errors with a negative quantity', async () => {
             const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
@@ -2049,73 +2068,131 @@ describe('Shop orders', () => {
             await shopClient.asAnonymousUser();
         });
 
-        it(
-            'addItemToOrder errors when product is disabled',
-            assertThrowsWithMessage(async () => {
-                await adminClient.query(updateProductDocument, {
-                    input: {
-                        id: bonsaiProductId,
+        // A variant with no price is never added at 0, and never gives a server error
+        it('addItemToOrder returns UNAVAILABLE for a variant with no price, and its price is null', async () => {
+            // Variant T_1 has a USD price only
+            await adminClient.query(updateChannelDocument, {
+                input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.GBP] },
+            });
+            try {
+                const { addItemToOrder } = await shopClient.query(
+                    addItemToOrderDocument,
+                    { productVariantId: 'T_1', quantity: 1 },
+                    { currencyCode: CurrencyCode.GBP },
+                );
+                expect(addItemToOrder).toEqual({
+                    errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
+                    message: 'The ProductVariant cannot be bought: it is not available',
+                    productVariantId: 'T_1',
+                    reason: 'UNAVAILABLE',
+                });
+
+                const { product } = await shopClient.query(
+                    getVariantPurchasableDocument,
+                    { id: 'T_1' },
+                    { currencyCode: CurrencyCode.GBP },
+                );
+                expect(product?.variants.find(v => v.id === 'T_1')).toEqual({
+                    id: 'T_1',
+                    price: null,
+                    priceWithTax: null,
+                    purchasable: { isPurchasable: false, reason: 'UNAVAILABLE' },
+                });
+            } finally {
+                await adminClient.query(updateChannelDocument, {
+                    input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD] },
+                });
+                await shopClient.asAnonymousUser();
+            }
+        });
+
+        it('a priced variant is purchasable', async () => {
+            const { product } = await shopClient.query(getVariantPurchasableDocument, { id: 'T_1' });
+            expect(product?.variants.find(v => v.id === 'T_1')?.purchasable).toEqual({
+                isPurchasable: true,
+                reason: null,
+            });
+        });
+
+        it('addItemToOrder returns UNAVAILABLE when product is disabled', async () => {
+            await adminClient.query(updateProductDocument, {
+                input: {
+                    id: bonsaiProductId,
+                    enabled: false,
+                },
+            });
+
+            const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: bonsaiVariantId,
+                quantity: 1,
+            });
+            expect(addItemToOrder).toEqual(
+                expect.objectContaining({
+                    errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
+                    reason: 'UNAVAILABLE',
+                }),
+            );
+        });
+
+        it('addItemToOrder returns UNAVAILABLE when product variant is disabled', async () => {
+            await adminClient.query(updateProductDocument, {
+                input: {
+                    id: bonsaiProductId,
+                    enabled: true,
+                },
+            });
+            await adminClient.query(updateProductVariantsDocument, {
+                input: [
+                    {
+                        id: bonsaiVariantId,
                         enabled: false,
                     },
-                });
+                ],
+            });
 
-                await shopClient.query(addItemToOrderDocument, {
-                    productVariantId: bonsaiVariantId,
-                    quantity: 1,
-                });
-            }, 'No ProductVariant with the id "34" could be found'),
-        );
+            const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: bonsaiVariantId,
+                quantity: 1,
+            });
+            expect(addItemToOrder).toEqual(
+                expect.objectContaining({
+                    errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
+                    reason: 'UNAVAILABLE',
+                }),
+            );
+        });
+        it('addItemToOrder returns UNAVAILABLE when product is deleted', async () => {
+            await adminClient.query(deleteProductDocument, {
+                id: bonsaiProductId,
+            });
 
-        it(
-            'addItemToOrder errors when product variant is disabled',
-            assertThrowsWithMessage(async () => {
-                await adminClient.query(updateProductDocument, {
-                    input: {
-                        id: bonsaiProductId,
-                        enabled: true,
-                    },
-                });
-                await adminClient.query(updateProductVariantsDocument, {
-                    input: [
-                        {
-                            id: bonsaiVariantId,
-                            enabled: false,
-                        },
-                    ],
-                });
+            const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: bonsaiVariantId,
+                quantity: 1,
+            });
+            expect(addItemToOrder).toEqual(
+                expect.objectContaining({
+                    errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
+                    reason: 'UNAVAILABLE',
+                }),
+            );
+        });
+        it('addItemToOrder returns UNAVAILABLE when product variant is deleted', async () => {
+            await adminClient.query(deleteProductVariantDocument, {
+                id: bonsaiVariantId,
+            });
 
-                await shopClient.query(addItemToOrderDocument, {
-                    productVariantId: bonsaiVariantId,
-                    quantity: 1,
-                });
-            }, 'No ProductVariant with the id "34" could be found'),
-        );
-        it(
-            'addItemToOrder errors when product is deleted',
-            assertThrowsWithMessage(async () => {
-                await adminClient.query(deleteProductDocument, {
-                    id: bonsaiProductId,
-                });
-
-                await shopClient.query(addItemToOrderDocument, {
-                    productVariantId: bonsaiVariantId,
-                    quantity: 1,
-                });
-            }, 'No ProductVariant with the id "34" could be found'),
-        );
-        it(
-            'addItemToOrder errors when product variant is deleted',
-            assertThrowsWithMessage(async () => {
-                await adminClient.query(deleteProductVariantDocument, {
-                    id: bonsaiVariantId,
-                });
-
-                await shopClient.query(addItemToOrderDocument, {
-                    productVariantId: bonsaiVariantId,
-                    quantity: 1,
-                });
-            }, 'No ProductVariant with the id "34" could be found'),
-        );
+            const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: bonsaiVariantId,
+                quantity: 1,
+            });
+            expect(addItemToOrder).toEqual(
+                expect.objectContaining({
+                    errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
+                    reason: 'UNAVAILABLE',
+                }),
+            );
+        });
 
         let orderWithDeletedProductVariantId: string;
         it('errors when transitioning to ArrangingPayment with deleted variant', async () => {

@@ -192,10 +192,10 @@ export type CustomFieldSortParameter = {
 
 // prettier-ignore
 export type FilterParameter<T extends VendureEntity> = {
-    [K in PrimitiveFields<T>]?: T[K] extends string | LocaleString ? StringOperators
-        : T[K] extends number ? NumberOperators
-            : T[K] extends boolean ? BooleanOperators
-                : T[K] extends Date ? DateOperators : StringOperators;
+    [K in PrimitiveFields<T>]?: NonNullable<T[K]> extends string | LocaleString ? StringOperators
+        : NonNullable<T[K]> extends number ? NumberOperators
+            : NonNullable<T[K]> extends boolean ? BooleanOperators
+                : NonNullable<T[K]> extends Date ? DateOperators : StringOperators;
 } & {
     _and?: Array<FilterParameter<T>>;
     _or?: Array<FilterParameter<T>>;

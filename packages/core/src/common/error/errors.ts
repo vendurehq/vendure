@@ -1,3 +1,4 @@
+import { NotPurchasableReason as AdminNotPurchasableReason } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { LogLevel } from '../../config/logger/vendure-logger';
@@ -45,19 +46,38 @@ export class IllegalOperationError extends I18nError {
 
 /**
  * @description
- * This error is thrown when the {@link ProductVariantBuyerPriceStrategy} gives no price for the buyer of
- * an OrderLine, see `ProductVariantService.calculateBuyerPriceForOrder()`. A new OrderLine with no price
- * is not added. An OrderLine that is already in the Order keeps its current price.
- *
- * It is an {@link IllegalOperationError}, so the GraphQL error code is `ILLEGAL_OPERATION`.
+ * The reason why a ProductVariant cannot be bought, as the Admin API's `NotPurchasableReason` enum
+ * gives it. The Shop API gives fewer reasons.
  *
  * @docsCategory errors
  * @docsPage Error Types
  * @since 4.0.0
  */
-export class NoBuyerPriceError extends IllegalOperationError {
-    constructor(productVariantId: ID) {
-        super('error.no-buyer-price-for-product-variant', { productVariantId });
+export type NotPurchasableReason = `${AdminNotPurchasableReason}`;
+
+/**
+ * @description
+ * This error is thrown when a ProductVariant cannot be bought while an Order is priced, for example
+ * when it has no price in the Channel (`PRICE_MISSING`), or when the {@link ProductVariantBuyerPriceStrategy}
+ * gives no price for the buyer of an OrderLine (`NO_BUYER_PRICE`), see
+ * `ProductVariantService.calculateBuyerPriceForOrder()`. A new OrderLine with no price is not added.
+ * An OrderLine that is already in the Order keeps its current price.
+ *
+ * The mutations that add items to an Order check this before they write anything, and return a
+ * `VariantNotPurchasableError` ErrorResult with the reason instead. In the Shop API the reason is
+ * shortened: `UNAVAILABLE`, `PRICE_ON_REQUEST` or `OUT_OF_STOCK`. Elsewhere, it is an
+ * {@link IllegalOperationError}, so the GraphQL error code is `ILLEGAL_OPERATION`.
+ *
+ * @docsCategory errors
+ * @docsPage Error Types
+ * @since 4.0.0
+ */
+export class UnpurchasableVariantError extends IllegalOperationError {
+    constructor(
+        public readonly productVariantId: ID,
+        public readonly reason: NotPurchasableReason,
+    ) {
+        super('error.variant-not-purchasable', { productVariantId, reason });
     }
 }
 
@@ -101,12 +121,7 @@ export class ForbiddenError extends I18nError {
  */
 export class UnverifiedExternalEmailError extends I18nError {
     constructor() {
-        super(
-            'error.unverified-external-email-conflict',
-            {},
-            'UNVERIFIED_EXTERNAL_EMAIL',
-            LogLevel.Warn,
-        );
+        super('error.unverified-external-email-conflict', {}, 'UNVERIFIED_EXTERNAL_EMAIL', LogLevel.Warn);
     }
 }
 
