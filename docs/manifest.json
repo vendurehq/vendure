@@ -2762,7 +2762,7 @@
                   "title": "GenerateMigration",
                   "slug": "generate-migration",
                   "file": "docs/reference/typescript-api/migration/generate-migration.mdx",
-                  "lastModified": "2026-12-03T13:33:08Z"
+                  "lastModified": "2026-12-04T17:56:16Z"
                 },
                 {
                   "title": "LegacyCatalogAssignmentRemovalResult",
@@ -2822,7 +2822,7 @@
                   "title": "MigrateTimestampColumnsToTimestamptz",
                   "slug": "migrate-timestamp-columns-to-timestamptz",
                   "file": "docs/reference/typescript-api/migration/migrate-timestamp-columns-to-timestamptz.mdx",
-                  "lastModified": "2026-11-16T09:28:06Z"
+                  "lastModified": "2026-12-04T17:56:16Z"
                 },
                 {
                   "title": "MigrateTrackInventoryToChannels",
@@ -2834,13 +2834,13 @@
                   "title": "MigrationDiagnostic",
                   "slug": "migration-diagnostic",
                   "file": "docs/reference/typescript-api/migration/migration-diagnostic.mdx",
-                  "lastModified": "2026-12-03T13:33:08Z"
+                  "lastModified": "2026-12-04T17:56:16Z"
                 },
                 {
                   "title": "MigrationOptions",
                   "slug": "migration-options",
                   "file": "docs/reference/typescript-api/migration/migration-options.mdx",
-                  "lastModified": "2026-12-03T13:33:08Z"
+                  "lastModified": "2026-12-04T17:56:16Z"
                 },
                 {
                   "title": "OrderPricingBackfillOptions",
@@ -2906,7 +2906,7 @@
                   "title": "PreviewTimestamptzMigration",
                   "slug": "preview-timestamptz-migration",
                   "file": "docs/reference/typescript-api/migration/preview-timestamptz-migration.mdx",
-                  "lastModified": "2026-11-16T09:28:06Z"
+                  "lastModified": "2026-12-04T17:56:16Z"
                 },
                 {
                   "title": "RemoveLegacyCatalogAssignmentTables",
@@ -2930,7 +2930,7 @@
                   "title": "RevertLastMigration",
                   "slug": "revert-last-migration",
                   "file": "docs/reference/typescript-api/migration/revert-last-migration.mdx",
-                  "lastModified": "2026-12-03T13:33:08Z"
+                  "lastModified": "2026-12-04T17:56:16Z"
                 },
                 {
                   "title": "RevertOrderPricingSnapshotColumns",
@@ -2942,19 +2942,19 @@
                   "title": "RevertTimestamptzMigration",
                   "slug": "revert-timestamptz-migration",
                   "file": "docs/reference/typescript-api/migration/revert-timestamptz-migration.mdx",
-                  "lastModified": "2026-11-16T09:28:06Z"
+                  "lastModified": "2026-12-04T17:56:16Z"
                 },
                 {
                   "title": "RunMigrations",
                   "slug": "run-migrations",
                   "file": "docs/reference/typescript-api/migration/run-migrations.mdx",
-                  "lastModified": "2026-12-03T13:33:08Z"
+                  "lastModified": "2026-12-04T17:56:16Z"
                 },
                 {
                   "title": "RunMigrationsOptions",
                   "slug": "run-migrations-options",
                   "file": "docs/reference/typescript-api/migration/run-migrations-options.mdx",
-                  "lastModified": "2026-12-03T13:33:08Z"
+                  "lastModified": "2026-12-04T17:56:16Z"
                 },
                 {
                   "title": "SkuConflict",
@@ -3002,7 +3002,7 @@
                   "title": "TimestamptzMigrationPreview",
                   "slug": "timestamptz-migration-preview",
                   "file": "docs/reference/typescript-api/migration/timestamptz-migration-preview.mdx",
-                  "lastModified": "2026-11-16T09:28:06Z"
+                  "lastModified": "2026-12-04T17:56:16Z"
                 },
                 {
                   "title": "TrackInventoryMigrationResult",
