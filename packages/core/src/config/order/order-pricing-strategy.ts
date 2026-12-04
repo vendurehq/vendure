@@ -71,6 +71,11 @@ export interface OrderPricingOptions {
      * unchanged line, for example after a change of address. Defaults to `false`, so a placed
      * Order keeps the tax rates it was paid with. A cart always takes the current rates.
      *
+     * The same applies to the ShippingLines and Surcharges of a placed Order: a ShippingLine that
+     * keeps its ShippingMethod and option keeps the rates it was paid with. A ShippingLine or
+     * Surcharge whose value is unchanged also keeps the tax amounts it was paid with, even when
+     * `calculateOrderTaxLines` now answers differently.
+     *
      * @since 3.9.0
      */
     recalculateTax?: boolean;

@@ -234,25 +234,41 @@ export class SapTaxLineStrategy implements TaxLineCalculationStrategy {
             }),
             shippingLines: (order.shippingLines ?? []).map(s => ({
                 shippingLineId: s.id,
-                taxLines: (s.taxLines ?? []).map(t => ({
-                    description: t.description,
-                    taxRate: t.taxRate,
-                    amount: Math.round((s.discountedPrice * t.taxRate) / 100),
-                })),
+                taxLines: freightTax(
+                    s.taxLines,
+                    s.listPrice + (s.adjustments ?? []).reduce((total, a) => total + a.amount, 0),
+                    s.listPriceIncludesTax,
+                ),
             })),
             // The surcharges this layer adds have their tax already.
             surcharges: (order.surcharges ?? [])
                 .filter(s => s.source !== SurchargeSource.PRICING)
                 .map(s => ({
                     surchargeId: s.id,
-                    taxLines: (s.taxLines ?? []).map(t => ({
-                        description: t.description,
-                        taxRate: t.taxRate,
-                        amount: Math.round((s.price * t.taxRate) / 100),
-                    })),
+                    taxLines: freightTax(s.taxLines, s.listPrice, s.listPriceIncludesTax),
                 })),
         };
     }
+}
+
+/**
+ * SAP's tax on the freight or a surcharge: at SAP's freight rate when it sets one, otherwise at the
+ * rates Vendure gave the part. The value is the working copy's, from its list price and
+ * adjustments, so a part that the run priced again is taxed on its new value.
+ */
+function freightTax(
+    taxLines: Array<{ description: string; taxRate: number }> | undefined,
+    value: number,
+    includesTax: boolean,
+) {
+    const freightRate = sap.erp.freightTaxRate();
+    const rates =
+        freightRate == null
+            ? (taxLines ?? []).map(t => ({ description: t.description, taxRate: t.taxRate }))
+            : [{ description: 'MWST freight', taxRate: freightRate }];
+    const totalRate = rates.reduce((total, t) => total + t.taxRate, 0);
+    const net = includesTax ? value / (1 + totalRate / 100) : value;
+    return rates.map(t => ({ ...t, amount: Math.round((net * t.taxRate) / 100) }));
 }
 
 /**

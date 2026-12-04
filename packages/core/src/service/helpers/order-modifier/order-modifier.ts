@@ -1236,6 +1236,11 @@ export class OrderModifier {
      * the recalculation falls back to another option or ShippingMethod. Pass the ShippingLines of the
      * recalculated Order to the returned `selectionKept()` to find out whether that happened.
      *
+     * A ShippingLine whose ShippingMethod or option changes loses its tax lines, and is saved
+     * without them. It is then taxed like a new ShippingLine: on a placed Order it no longer keeps
+     * the tax it was paid with. Code that changes `shippingMethodId` or `shippingOptionCode` without
+     * this method must clear the tax lines in the same way.
+     *
      * @since 4.0.0 returns a {@link SetShippingMethodsResult} rather than the Order
      */
     async setShippingMethods(
@@ -1268,6 +1273,14 @@ export class OrderModifier {
                 } else {
                     order.shippingLines = [shippingLine];
                 }
+            }
+            // A shipping line that moves to another method or option no longer has the tax it was
+            // paid with: without its tax lines, it is taxed like a new line.
+            if (
+                !idsAreEqual(shippingLine.shippingMethodId, shippingMethod.id) ||
+                (shippingLine.shippingOptionCode ?? null) !== (shippingOptionCode ?? null)
+            ) {
+                shippingLine.taxLines = [];
             }
             shippingLine.shippingMethod = shippingMethod;
             shippingLine.shippingMethodId = shippingMethod.id;

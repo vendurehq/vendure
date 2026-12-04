@@ -2,12 +2,14 @@ import {
     composeStrategy,
     CurrencyCode,
     DefaultOrderPricingStrategy,
+    defaultShippingCalculator,
     EstimateOnErrorLayer,
     EventBus,
     LanguageCode,
     Logger,
     mergeConfig,
     OrderLineEvent,
+    ShippingCalculator,
 } from '@vendure/core';
 import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
@@ -198,6 +200,70 @@ const MODIFY = gql`
         }
     }
 `;
+const PART_TAX_FIELDS = `
+    id
+    state
+    totalWithTax
+    lines { productVariant { sku } }
+    shippingLines { shippingMethod { id } shippingOptionCode discountedPriceWithTax taxLines { taxRate amount } }
+    surcharges { sku priceWithTax taxLines { taxRate amount } }
+`;
+const MODIFY_PART_TAX = gql`
+    mutation SapModifyPartTax($input: ModifyOrderInput!) {
+        modifyOrder(input: $input) {
+            ... on Order { ${PART_TAX_FIELDS} }
+            ... on ErrorResult { errorCode message }
+        }
+    }
+`;
+const ADD_MANUAL_PAYMENT = gql`
+    mutation SapAddManualPayment($input: ManualPaymentInput!) {
+        addManualPaymentToOrder(input: $input) {
+            ... on Order {
+                id
+                state
+            }
+            ... on ErrorResult {
+                errorCode
+                message
+            }
+        }
+    }
+`;
+const ADMIN_SHIPPING_METHODS = gql`
+    query SapShippingMethods {
+        shippingMethods {
+            items {
+                id
+                name
+            }
+        }
+    }
+`;
+/** Two freight options at the same price, to change the option of a shipping line alone. */
+const freightOptionsCalculator = new ShippingCalculator({
+    code: 'sap-freight-options',
+    description: [{ languageCode: LanguageCode.en, value: 'Road or rail' }],
+    args: {},
+    calculate: () => [
+        { code: 'road', name: 'Road', price: 500, priceIncludesTax: false, taxRate: 0 },
+        { code: 'rail', name: 'Rail', price: 500, priceIncludesTax: false, taxRate: 0 },
+    ],
+});
+const DELETE_SHIPPING_METHOD = gql`
+    mutation SapDeleteShippingMethod($id: ID!) {
+        deleteShippingMethod(id: $id) {
+            result
+        }
+    }
+`;
+const CREATE_SHIPPING_METHOD = gql`
+    mutation SapCreateShippingMethod($input: CreateShippingMethodInput!) {
+        createShippingMethod(input: $input) {
+            id
+        }
+    }
+`;
 const CANCEL = gql`
     mutation SapCancel($input: CancelOrderInput!) {
         cancelOrder(input: $input) {
@@ -374,6 +440,7 @@ describe('SAP-style ERP pricing', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
             paymentOptions: { paymentMethodHandlers: [singleStageRefundablePaymentMethod] },
+            shippingOptions: { shippingCalculators: [defaultShippingCalculator, freightOptionsCalculator] },
             customFields: { OrderLine: [{ name: 'giftNote', type: 'string', nullable: true }] },
             orderOptions: {
                 orderLineItemsLimit: ORDER_LINE_ITEMS_LIMIT,
@@ -874,6 +941,187 @@ describe('SAP-style ERP pricing', () => {
             // The goods stay sold: the snapshot doesn't change.
             expect(afterRefund.totalWithTax).toBe(afterCancel.totalWithTax);
             expect(line(afterRefund, 'BOTTLE').quantity).toBe(4);
+        });
+    });
+
+    // A placed order keeps the tax it was paid with on its shipping and surcharges.
+    describe('the paid tax of the shipping and surcharges of a placed order', () => {
+        let orderId: string;
+
+        const handling = (order: any) => order.surcharges.find((sc: any) => sc.sku === 'HANDLING');
+
+        beforeAll(async () => {
+            sap.erp.config = baseConfig();
+            sap.erp.configure({
+                freightTaxCode: 'F',
+                taxRates: { ...sap.erp.config.taxRates, F: 19 },
+            });
+            await shopClient.asAnonymousUser();
+            await add(SCREW, 10);
+            const placed = await placeOrder();
+            orderId = placed.id;
+            // A first modification adds a surcharge, which the customer pays for.
+            await adminClient.query(ADMIN_TRANSITION, { id: orderId, state: 'Modifying' });
+            const { modifyOrder } = await adminClient.query(MODIFY_PART_TAX, {
+                input: {
+                    orderId,
+                    dryRun: false,
+                    surcharges: [
+                        {
+                            description: 'Handling',
+                            sku: 'HANDLING',
+                            price: 1000,
+                            priceIncludesTax: false,
+                            taxRate: 19,
+                        },
+                    ],
+                },
+            });
+            expect(modifyOrder.errorCode).toBeUndefined();
+            await adminClient.query(ADMIN_TRANSITION, { id: orderId, state: 'ArrangingAdditionalPayment' });
+            const { addManualPaymentToOrder } = await adminClient.query(ADD_MANUAL_PAYMENT, {
+                input: { orderId, method: 'test', transactionId: 'SAP-FREIGHT', metadata: {} },
+            });
+            expect(addManualPaymentToOrder.errorCode).toBeUndefined();
+            const { transitionOrderToState } = await adminClient.query(ADMIN_TRANSITION, {
+                id: orderId,
+                state: 'PaymentSettled',
+            });
+            expect(transitionOrderToState.state).toBe('PaymentSettled');
+        });
+
+        beforeEach(async () => {
+            // SAP now taxes the freight and the surcharges at 20%.
+            sap.erp.configure({
+                freightTaxCode: 'F',
+                taxRates: { ...sap.erp.config.taxRates, F: 20 },
+            });
+            await adminClient.query(ADMIN_TRANSITION, { id: orderId, state: 'Modifying' });
+        });
+
+        async function modify(input: Record<string, unknown>) {
+            const { modifyOrder } = await adminClient.query(MODIFY_PART_TAX, {
+                input: { orderId, dryRun: true, ...input },
+            });
+            expect(modifyOrder.errorCode).toBeUndefined();
+            return modifyOrder;
+        }
+
+        // A dry run leaves the order in Modifying; a failed test must not leave it there.
+        afterEach(async () => {
+            await adminClient.query(ADMIN_TRANSITION, { id: orderId, state: 'PaymentSettled' });
+        });
+
+        it('keeps the paid tax of the unchanged shipping line and surcharge', async () => {
+            const modified = await modify({ addItems: [{ productVariantId: NUT, quantity: 1 }] });
+            expect(modified.lines.map((l: any) => l.productVariant.sku)).toContain('NUT');
+            expect(modified.shippingLines[0].taxLines).toEqual([{ taxRate: 19, amount: 95 }]);
+            expect(modified.shippingLines[0].discountedPriceWithTax).toBe(595);
+            expect(handling(modified).priceWithTax).toBe(1190);
+            expect(handling(modified).taxLines).toEqual([{ taxRate: 19, amount: 190 }]);
+        });
+
+        it('takes the new answer with recalculateTax', async () => {
+            const modified = await modify({
+                addItems: [{ productVariantId: NUT, quantity: 1 }],
+                options: { recalculateTax: true },
+            });
+            expect(modified.shippingLines[0].taxLines).toEqual([{ taxRate: 20, amount: 100 }]);
+            expect(handling(modified).taxLines).toEqual([{ taxRate: 20, amount: 200 }]);
+        });
+
+        it('takes the new answer for a shipping line whose method changed', async () => {
+            const { shippingMethods } = await adminClient.query(ADMIN_SHIPPING_METHODS);
+            const express = shippingMethods.items.find((m: any) => m.name === 'Express Shipping');
+            const modified = await modify({ shippingMethodIds: [express.id] });
+            expect(modified.shippingLines[0].shippingMethod.id).toBe(express.id);
+            expect(modified.shippingLines[0].taxLines).toEqual([{ taxRate: 20, amount: 200 }]);
+            expect(handling(modified).taxLines).toEqual([{ taxRate: 19, amount: 190 }]);
+        });
+
+        /**
+         * Creates a ShippingMethod for one test. It is deleted after the test, so that it is never
+         * the cheapest method of a later checkout, even when this run writes the seed cache.
+         */
+        async function withShippingMethod(
+            calculator: { code: string; arguments: Array<{ name: string; value: string }> },
+            test: (id: string) => Promise<void>,
+        ) {
+            const { createShippingMethod } = await adminClient.query(CREATE_SHIPPING_METHOD, {
+                input: {
+                    code: `sap-${calculator.code}-${Math.random().toString(36).slice(2)}`,
+                    fulfillmentHandler: 'manual-fulfillment',
+                    checker: {
+                        code: 'default-shipping-eligibility-checker',
+                        arguments: [{ name: 'orderMinimum', value: '0' }],
+                    },
+                    calculator,
+                    translations: [{ languageCode: 'en', name: calculator.code, description: '' }],
+                },
+            });
+            try {
+                await test(createShippingMethod.id);
+            } finally {
+                await adminClient.query(DELETE_SHIPPING_METHOD, { id: createShippingMethod.id });
+            }
+        }
+
+        it('takes the new answer for a shipping line moved to another method at the same price', async () => {
+            const calculator = {
+                code: 'default-shipping-calculator',
+                arguments: [
+                    { name: 'rate', value: '500' },
+                    { name: 'taxRate', value: '0' },
+                    { name: 'includesTax', value: 'exclude' },
+                ],
+            };
+            await withShippingMethod(calculator, async id => {
+                const modified = await modify({ shippingMethodIds: [id] });
+                expect(modified.shippingLines[0].shippingMethod.id).toBe(id);
+                expect(modified.shippingLines[0].discountedPriceWithTax).toBe(600);
+                expect(modified.shippingLines[0].taxLines).toEqual([{ taxRate: 20, amount: 100 }]);
+            });
+        });
+
+        it('takes the new answer for a shipping line moved to another option of its method', async () => {
+            await withShippingMethod({ code: freightOptionsCalculator.code, arguments: [] }, async id => {
+                // An order placed on the road option, at SAP's 19%
+                sap.erp.configure({ taxRates: { ...sap.erp.config.taxRates, F: 19 } });
+                await shopClient.asAnonymousUser();
+                await add(SCREW, 10);
+                await shopClient.query(SET_CUSTOMER, {
+                    input: {
+                        emailAddress: `sap-${Math.random()}@example.com`,
+                        firstName: 'S',
+                        lastName: 'AP',
+                    },
+                });
+                await setAddress();
+                await shopClient.query(SET_SHIPPING, { id: [id] });
+                await shopClient.query(TRANSITION, { state: 'ArrangingPayment' });
+                const { addPaymentToOrder } = await shopClient.query(ADD_PAYMENT, {
+                    input: { method: singleStageRefundablePaymentMethod.code, metadata: {} },
+                });
+                expect(addPaymentToOrder.state).toBe('PaymentSettled');
+                const placedId = addPaymentToOrder.id;
+                sap.erp.configure({ taxRates: { ...sap.erp.config.taxRates, F: 20 } });
+                await adminClient.query(ADMIN_TRANSITION, { id: placedId, state: 'Modifying' });
+                try {
+                    const { modifyOrder } = await adminClient.query(MODIFY_PART_TAX, {
+                        input: {
+                            orderId: placedId,
+                            dryRun: true,
+                            shippingMethods: [{ shippingMethodId: id, shippingOptionCode: 'rail' }],
+                        },
+                    });
+                    expect(modifyOrder.errorCode).toBeUndefined();
+                    expect(modifyOrder.shippingLines[0].shippingMethod.id).toBe(id);
+                    expect(modifyOrder.shippingLines[0].shippingOptionCode).toBe('rail');
+                    expect(modifyOrder.shippingLines[0].taxLines).toEqual([{ taxRate: 20, amount: 100 }]);
+                } finally {
+                    await adminClient.query(ADMIN_TRANSITION, { id: placedId, state: 'PaymentSettled' });
+                }
+            });
         });
     });
 
