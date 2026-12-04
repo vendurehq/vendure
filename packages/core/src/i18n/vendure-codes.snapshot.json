@@ -223,6 +223,7 @@
         "core.sku-already-in-use",
         "core.slug-conflict-in-channel",
         "core.slug-taken-in-store",
+        "core.stock-location-cannot-be-removed-from-owner",
         "core.stockonhand-cannot-be-negative",
         "core.store-mirror-not-found",
         "core.super-admin-role-not-found",

@@ -53,6 +53,20 @@ export class OwnerAccessChecker {
 
     /**
      * @description
+     * As {@link OwnerAccessChecker.canEdit}, but true for an entity without an owner, for entity
+     * types which are never global: no owner means a v3 row which has not been migrated yet.
+     */
+    async canEditOrUnmigrated(
+        ctx: RequestContext,
+        entity: Owned,
+        permissions: Permission[],
+    ): Promise<boolean> {
+        const unmigrated = entity.ownerStoreId == null && entity.ownerSellerId == null;
+        return unmigrated || this.canEdit(ctx, entity, permissions);
+    }
+
+    /**
+     * @description
      * Throws a `ForbiddenError` unless the base data of the entity may be edited in the context.
      */
     async assertCanEdit(ctx: RequestContext, entity: Owned, permissions: Permission[]): Promise<void> {

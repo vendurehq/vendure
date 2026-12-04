@@ -280,7 +280,8 @@ export class PaymentMethodService {
     /**
      * What {@link PaymentMethodService.delete} does with the method in this context: whether it
      * deletes it or only removes it from the current Channel, and the Channels other than its own
-     * which also use it, so that deleting it needs `force`.
+     * which also use it, so that deleting it needs `force`. The MCP plugin's delete tool calls
+     * it too, so a change to it is a change there.
      *
      * @internal
      */
@@ -312,10 +313,17 @@ export class PaymentMethodService {
      * @internal
      */
     async warnAboutMethodsWithoutOwner(): Promise<void> {
-        const methods = await this.connection.rawConnection.getRepository(PaymentMethod).find({
-            where: { ownerStoreId: IsNull(), ownerSellerId: IsNull() },
-            select: { id: true, code: true },
-        });
+        let methods: PaymentMethod[];
+        try {
+            methods = await this.connection.rawConnection.getRepository(PaymentMethod).find({
+                where: { ownerStoreId: IsNull(), ownerSellerId: IsNull() },
+                select: { id: true, code: true },
+            });
+        } catch (e: any) {
+            // A database which is behind the entities has no owner columns yet
+            Logger.warn(`Could not check for PaymentMethods without an owner: ${String(e.message)}`);
+            return;
+        }
         if (methods.length) {
             Logger.warn(
                 `PaymentMethods without an owner are offered wherever they are assigned: ${methods

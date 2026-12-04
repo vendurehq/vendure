@@ -15,6 +15,7 @@ import {
     SalesChannel,
     SellerService,
     ShippingMethodService,
+    StockLocation,
     StockLocationService,
     Store,
     StoreGlobalCatalog,
@@ -480,6 +481,13 @@ export function storeMirrorTests(env: { server: TestServer; adminClient: SimpleG
 
     async function deleteAllMirrorRows() {
         // A Store's PriceLists go with it, and are written again with it.
+        // A v3 database has no owners, which would also keep the Stores from being deleted.
+        await dataSource()
+            .getRepository(StockLocation)
+            .createQueryBuilder()
+            .update()
+            .set({ ownerStoreId: null })
+            .execute();
         for (const entity of [PriceList, SalesChannel, Market, Store]) {
             await dataSource().getRepository(entity).createQueryBuilder().delete().execute();
         }

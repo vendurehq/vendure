@@ -32,6 +32,7 @@ describe('StockMovementService.adjustProductVariantStock', () => {
                 transactionsStarted++;
                 return work(transactionCtx);
             }),
+            getEntityOrThrow: vi.fn(() => Promise.resolve({ ownerStoreId: null, ownerSellerId: null })),
             getRepository: vi.fn(() => ({
                 save: vi.fn((entity: any) => {
                     savedAdjustments.push(entity);
@@ -66,6 +67,8 @@ describe('StockMovementService.adjustProductVariantStock', () => {
             stockLevelService,
             eventBus,
             stockLocationService,
+            {} as any,
+            { canEditOrUnmigrated: () => Promise.resolve(true) } as any,
         );
     }
 

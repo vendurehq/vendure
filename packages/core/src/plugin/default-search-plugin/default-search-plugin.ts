@@ -14,13 +14,14 @@ import { Channel } from '../../entity/channel/channel.entity';
 import { Region } from '../../entity/region/region.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { AssetEvent } from '../../event-bus/events/asset-event';
-import { ChannelStockSettingsEvent } from '../../event-bus/events/channel-stock-settings-event';
 import { ChannelTaxCountryEvent } from '../../event-bus/events/channel-tax-country-event';
 import { CollectionModificationEvent } from '../../event-bus/events/collection-modification-event';
 import { ListingEvent } from '../../event-bus/events/listing-event';
 import { ProductEvent } from '../../event-bus/events/product-event';
 import { ProductStoreEvent } from '../../event-bus/events/product-store-event';
 import { ProductVariantEvent } from '../../event-bus/events/product-variant-event';
+import { StockMovementEvent } from '../../event-bus/events/stock-movement-event';
+import { StoreStockSettingsEvent } from '../../event-bus/events/store-stock-settings-event';
 import { TaxRateEvent } from '../../event-bus/events/tax-rate-event';
 import { JobQueueService } from '../../job-queue/job-queue.service';
 import { RequestContextService } from '../../service/helpers/request-context/request-context.service';
@@ -28,7 +29,6 @@ import { getStoreIdOfChannel } from '../../service/helpers/utils/owner-scope';
 import { PluginCommonModule } from '../plugin-common.module';
 import { VendurePlugin } from '../vendure-plugin';
 
-import { StockMovementEvent } from '../../event-bus/events/stock-movement-event';
 import { stockStatusExtension } from './api/api-extensions';
 import { AdminFulltextSearchResolver, ShopFulltextSearchResolver } from './api/fulltext-search.resolver';
 import { BUFFER_SEARCH_INDEX_UPDATES, PLUGIN_INIT_OPTIONS } from './constants';
@@ -288,14 +288,22 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
                 ),
             );
 
-        // A Channel's trackInventory and outOfStockThreshold decide whether the variants which
+        // A Store's trackInventory and outOfStockThreshold decide whether the variants which
         // inherit them are in stock.
         this.eventBus
-            // TODO(v4-channels P3-6): ChannelStockSettingsEvent becomes StoreStockSettingsEvent; the Store already has the stock settings.
-            .ofType(ChannelStockSettingsEvent)
+            .ofType(StoreStockSettingsEvent)
             // See the TaxRateEvent subscription above.
             .pipe(delay(1))
-            .subscribe(event => this.reindexChannel(event.ctx, event.channel, 'a stock settings change'));
+            .subscribe(async event => {
+                // TODO(v4-channels P7-1): the index is per Channel, and the Store's Channel has its id.
+                const channel = await this.connection.getRepository(event.ctx, Channel).findOne({
+                    where: { id: event.store.id },
+                    relations: { defaultTaxZone: true, defaultShippingZone: true, seller: true },
+                });
+                if (channel) {
+                    await this.reindexChannel(event.ctx, channel, 'a stock settings change');
+                }
+            });
 
         // The tax country chooses the rate of prices with no shipping country, and the rate that
         // tax-inclusive prices include.

@@ -32,6 +32,7 @@ import { Translated } from '../../common/types/locale-types';
 import { idsAreEqual } from '../../common/utils';
 import { resolveOutOfStockThreshold } from '../../config/catalog/out-of-stock-threshold';
 import { Buyer } from '../../config/catalog/product-variant-buyer-price-strategy';
+import { getStockSettings } from '../../config/catalog/stock-settings';
 import { ConfigService } from '../../config/config.service';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import {
@@ -592,8 +593,7 @@ export class ProductVariantService {
         if (await this.stockLevelService.hasUntrackedStock(ctx, variant, available)) {
             return Number.MAX_SAFE_INTEGER;
         }
-        // TODO(v4-channels P3-6): resolveOutOfStockThreshold(variant, channel) takes a Channel; pass ctx.store once it takes a Store.
-        return stockOnHand - stockAllocated - resolveOutOfStockThreshold(variant, ctx.channel);
+        return stockOnHand - stockAllocated - resolveOutOfStockThreshold(variant, getStockSettings(ctx));
     }
 
     /**
@@ -788,7 +788,6 @@ export class ProductVariantService {
         // Seed a StockLevel for the current channel's stock locations (idempotent), so that for a
         // variant created directly within a non-default channel the channel-filtered `stockLevels`
         // field resolves to a real entry rather than an empty array until stock is first adjusted.
-        // TODO(v4-channels P3-6): stock levels are created for the Channel's stock locations; resolve locations for ctx.storeId.
         await this.ensureStockLevelsForChannel(ctx, [createdVariant.id], ctx.channelId);
 
         // The variant is listed wherever its Product is. A Store which lists the Product without a row
