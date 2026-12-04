@@ -5,6 +5,7 @@ import { EntityManager, EntityMetadata, In } from 'typeorm';
 import { InternalServerError } from '../../../common/error/errors';
 import { idsAreEqual } from '../../../common/utils';
 import { Logger } from '../../../config/logger/vendure-logger';
+import { escapeTablePath } from '../../../connection/escape-table-path';
 import { findTablesOwnedBy, findTablesWithStoreRecords } from '../../../connection/owner-metadata';
 import { Channel } from '../../../entity/channel/channel.entity';
 import { CustomerPool } from '../../../entity/customer-pool/customer-pool.entity';
@@ -657,10 +658,7 @@ async function advancePostgresSequence(manager: EntityManager, metadata: EntityM
         return;
     }
     const driver = manager.connection.driver;
-    const table = metadata.tablePath
-        .split('.')
-        .map(part => driver.escape(part))
-        .join('.');
+    const table = escapeTablePath(driver, metadata.tablePath);
     const id = driver.escape(primary.databaseName);
     // Never moves the sequence back, so that keys handed out before stay unique.
     await manager.query(

@@ -398,7 +398,7 @@ export class PriceListService {
      * Each target must exist and be within reach of the list's owner: a customer of its Store, or
      * one of its SalesChannels. Global lists only target the public, which the rules check.
      */
-    // TODO(v4-channels P2-3): the target type registry checks each type's targets.
+    // TODO(v4-channels P2-3): the target type registry checks each type's targets, and scopes customer groups to the Store's pool.
     private async assertTargetsExist(ctx: RequestContext, list: PriceList) {
         for (const { type, targetId } of list.targets) {
             let found: unknown;

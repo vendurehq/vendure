@@ -29,6 +29,7 @@ export * from './helpers/order-state-machine/order-state-machine';
 export * from './helpers/owner-access-checker/owner-access-checker';
 export * from './helpers/password-cipher/password-cipher';
 export * from './helpers/payment-state-machine/payment-state';
+export * from './helpers/price-list-resolver/price-list-resolver';
 export * from './helpers/product-price-applicator/product-price-applicator';
 export * from './helpers/refund-state-machine/refund-state';
 export * from './helpers/request-context/request-context.service';
