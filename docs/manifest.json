@@ -4003,7 +4003,7 @@
                   "title": "BullMQJobQueueStrategy",
                   "slug": "bull-mqjob-queue-strategy",
                   "file": "docs/reference/core-plugins/job-queue-plugin/bull-mqjob-queue-strategy.mdx",
-                  "lastModified": "2026-10-15T13:00:14Z"
+                  "lastModified": "2026-12-02T20:30:39Z"
                 },
                 {
                   "title": "BullMQPluginOptions",
@@ -4158,17 +4158,20 @@
                 {
                   "title": "Layouts",
                   "slug": "layouts",
-                  "file": "docs/reference/core-plugins/v4-upgrade-plugin/layouts.mdx"
+                  "file": "docs/reference/core-plugins/v4-upgrade-plugin/layouts.mdx",
+                  "lastModified": "2026-12-02T09:38:28+01:00"
                 },
                 {
                   "title": "V4UpgradePluginOptions",
                   "slug": "v4upgrade-plugin-options",
-                  "file": "docs/reference/core-plugins/v4-upgrade-plugin/v4upgrade-plugin-options.mdx"
+                  "file": "docs/reference/core-plugins/v4-upgrade-plugin/v4upgrade-plugin-options.mdx",
+                  "lastModified": "2026-12-02T09:38:28+01:00"
                 }
-              ]
+              ],
+              "lastModified": "2026-12-02T09:38:28+01:00"
             }
           ],
-          "lastModified": "2026-09-29T10:57:44+02:00"
+          "lastModified": "2026-12-02T09:38:28+01:00"
         },
         {
           "title": "MCP SDK",
@@ -4902,7 +4905,7 @@
                   "title": "ListPage",
                   "slug": "list-page",
                   "file": "docs/reference/dashboard/list-views/list-page.mdx",
-                  "lastModified": "2026-10-08T09:25:09Z"
+                  "lastModified": "2026-11-27T20:09:45Z"
                 },
                 {
                   "title": "PaginatedListDataTable",
@@ -4928,19 +4931,19 @@
                   "title": "PageActionBar",
                   "slug": "page-action-bar",
                   "file": "docs/reference/dashboard/page-layout/page-action-bar.mdx",
-                  "lastModified": "2026-10-22T08:19:54Z"
+                  "lastModified": "2026-12-04T15:53:02Z"
                 },
                 {
                   "title": "PageBlock",
                   "slug": "page-block",
                   "file": "docs/reference/dashboard/page-layout/page-block.mdx",
-                  "lastModified": "2026-11-17T14:25:56Z"
+                  "lastModified": "2026-12-04T15:53:02Z"
                 },
                 {
                   "title": "PageTitle",
                   "slug": "page-title",
                   "file": "docs/reference/dashboard/page-layout/page-title.mdx",
-                  "lastModified": "2026-10-22T08:19:54Z"
+                  "lastModified": "2026-12-04T15:53:02Z"
                 },
                 {
                   "title": "UsePageBlock",
@@ -4949,7 +4952,7 @@
                   "lastModified": "2026-01-28T14:49:21+01:00"
                 }
               ],
-              "lastModified": "2026-10-22T08:19:54Z"
+              "lastModified": "2026-12-04T15:53:02Z"
             },
             {
               "title": "Vite Plugin",
