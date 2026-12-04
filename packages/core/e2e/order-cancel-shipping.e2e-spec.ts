@@ -172,7 +172,7 @@ describe('cancelOrder with cancelShipping using a taxed shipping method', () => 
             shopOrderGuard.assertSuccess(order);
             const freeLine = order.lines.find(l => l.productVariant.id === 'T_2')!;
             const orders = server.app.get(TransactionalConnection).rawConnection.getRepository(Order);
-            const before = (await orders.findOneByOrFail({ id: order.id })).updatedAt;
+            const before = (await orders.findOneByOrFail({ id: order.id.replace(/^T_/, '') })).updatedAt;
             await new Promise(resolve => setTimeout(resolve, 1100));
 
             const { cancelOrder } = await adminClient.query(cancelOrderDocument, {
@@ -181,7 +181,7 @@ describe('cancelOrder with cancelShipping using a taxed shipping method', () => 
             canceledOrderGuard.assertSuccess(cancelOrder);
             expect(cancelOrder.state).toBe('PaymentAuthorized');
 
-            const after = (await orders.findOneByOrFail({ id: order.id })).updatedAt;
+            const after = (await orders.findOneByOrFail({ id: order.id.replace(/^T_/, '') })).updatedAt;
             expect(after.getTime()).toBeGreaterThan(before.getTime());
         });
     });

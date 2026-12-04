@@ -960,7 +960,7 @@ describe('Order modification', () => {
                 { productVariantId: 'T_1', quantity: 1 },
             ]);
             const orders = server.app.get(TransactionalConnection).rawConnection.getRepository(Order);
-            const before = (await orders.findOneByOrFail({ id: order.id })).updatedAt;
+            const before = (await orders.findOneByOrFail({ id: order.id.replace(/^T_/, '') })).updatedAt;
             await new Promise(resolve => setTimeout(resolve, 1100));
 
             const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
@@ -973,7 +973,7 @@ describe('Order modification', () => {
             orderWithModificationsGuard.assertSuccess(modifyOrder);
             expect(modifyOrder.totalWithTax).toBe(order.totalWithTax);
 
-            const after = (await orders.findOneByOrFail({ id: order.id })).updatedAt;
+            const after = (await orders.findOneByOrFail({ id: order.id.replace(/^T_/, '') })).updatedAt;
             expect(after.getTime()).toBeGreaterThan(before.getTime());
         });
 
