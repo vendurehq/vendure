@@ -640,6 +640,7 @@ export class RoleAssignmentService {
                     new RoleAssignment({ userId, roleId, storeId: scope.storeId, sellerId: scope.sellerId }),
             ),
         );
+        this.roleService.invalidateRequestCachedPermissions(ctx, userId);
         await this.eventBus.publish(new RoleAssignmentEvent(ctx, user, toAdd, 'assigned'));
     }
 
@@ -735,6 +736,7 @@ export class RoleAssignmentService {
         }
         const pairs = rows.map(row => ({ roleId: row.roleId, scope: scopeOf(row) }));
         await this.connection.getRepository(ctx, RoleAssignment).remove(rows);
+        this.roleService.invalidateRequestCachedPermissions(ctx, user.id);
         await this.eventBus.publish(new RoleAssignmentEvent(ctx, user, pairs, 'removed'));
     }
 

@@ -27,13 +27,18 @@ export class CurrentUserEntityResolver {
 
     /**
      * The deprecated per-Channel list. A user with global permissions is listed on every Channel,
-     * which reads every Channel, so this is expanded only when a query selects it.
+     * which reads every Channel, so this is expanded only when a query selects it. A `CurrentUser`
+     * built without `scopes`, as by a plugin written before v4.0, keeps the `channels` it was
+     * built with.
      */
     @ResolveField()
-    channels(
+    async channels(
         @Ctx() ctx: RequestContext,
-        @Parent() user: CurrentUserWithScopes,
+        @Parent() user: CurrentUserWithScopes & { channels?: CurrentUserChannel[] },
     ): Promise<CurrentUserChannel[]> {
+        if (!user.scopes) {
+            return user.channels ?? [];
+        }
         const { global, stores, sellers } = user.scopes;
         return this.rolePermissionResolver.expandGlobalPermissions(
             {

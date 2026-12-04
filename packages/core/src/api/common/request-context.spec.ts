@@ -295,6 +295,48 @@ describe('RequestContext', () => {
                 expect(result.languageCode).toBe(LanguageCode.en);
             });
         }
+
+        // Before v4.0 the default Channel saw everything, so its entry grants global permissions
+        it('turns the default Channel entry into global permissions', () => {
+            const result = RequestContext.deserialize({
+                ...legacySerializedCtx,
+                _session: {
+                    ...legacySerializedCtx._session,
+                    user: {
+                        id: '8833774',
+                        identifier: 'user',
+                        verified: true,
+                        channelPermissions: [
+                            {
+                                id: '1',
+                                token: 'default-token',
+                                code: '__default_channel__',
+                                permissions: [Permission.ReadCatalog, Permission.UpdateGlobalSettings],
+                            },
+                            {
+                                id: '2',
+                                token: 'other-token',
+                                code: 'other',
+                                permissions: [Permission.ReadOrder],
+                            },
+                        ],
+                    },
+                },
+            } as unknown as SerializedRequestContext);
+
+            expect(result.session?.user).toEqual({
+                id: '8833774',
+                identifier: 'user',
+                verified: true,
+                shapeVersion: CACHED_SESSION_USER_SHAPE_VERSION,
+                globalPermissions: [Permission.ReadCatalog, Permission.UpdateGlobalSettings],
+                storePermissions: [{ storeId: '2', permissions: [Permission.ReadOrder] }],
+                sellerPermissions: [],
+            });
+            expect(result.userHasPermissions([Permission.UpdateGlobalSettings], 'global')).toBe(true);
+            expect(result.userHasPermissions([Permission.ReadOrder], { storeId: '2' })).toBe(true);
+            expect(result.userHasPermissions([Permission.ReadOrder], { storeId: '1' })).toBe(false);
+        });
     });
 
     describe('copy', () => {
