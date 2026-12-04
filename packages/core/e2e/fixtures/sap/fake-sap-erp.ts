@@ -38,6 +38,11 @@ export interface FakeSapConfig {
     roundingUnit: number;
     materials: Record<string, SapMaterial>;
     taxRates: Record<string, number>;
+    /**
+     * The tax code of the freight and of the order's surcharges. Without it they are taxed at the
+     * rate Vendure gives them.
+     */
+    freightTaxCode?: string;
     /** Group scale: a discount by the total quantity of the items in a material pricing group. */
     groupScales?: Record<string, Array<{ minQuantity: number; percent: number }>>;
     /** HB00: an absolute header discount, spread over the items by value. */
@@ -351,6 +356,12 @@ export class FakeSapErp {
                 taxCode: code,
             });
         }
+    }
+
+    /** The tax rate of the freight and of the order's surcharges, when SAP sets one. */
+    freightTaxRate(): number | undefined {
+        const code = this.config.freightTaxCode;
+        return code == null ? undefined : this.taxRate(code);
     }
 
     private taxRate(code: string): number {

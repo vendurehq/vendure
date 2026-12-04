@@ -299,6 +299,8 @@ const SHIPPING_GB = 500;
 const SHIPPING_US = 1000;
 const SHIPPING_OTHER = 750;
 const IMPORTED_SHIPPING_DISCOUNT = 250;
+/** The tax rate that the test calculator quotes; a test changes it to check the paid rate is kept. */
+let testShippingTaxRate = 20;
 const testCalculator = new ShippingCalculator({
     code: 'test-calculator',
     description: [{ languageCode: LanguageCode.en, value: 'Has metadata' }],
@@ -324,7 +326,7 @@ const testCalculator = new ShippingCalculator({
         return {
             price,
             priceIncludesTax: true,
-            taxRate: 20,
+            taxRate: testShippingTaxRate,
         };
     },
 });
@@ -2143,6 +2145,12 @@ describe('Order modification', () => {
                             id
                             taxRate
                         }
+                        shippingLines {
+                            taxLines {
+                                taxRate
+                                amount
+                            }
+                        }
                     }
                     ... on ErrorResult {
                         errorCode
@@ -2165,7 +2173,7 @@ describe('Order modification', () => {
         let placedOrderId: string;
         let paidRate: number;
 
-        async function dryRunWithSurcharge(recalculateTax?: boolean) {
+        async function dryRun(recalculateTax?: boolean) {
             const { modifyOrder } = await adminClient.query(modifyOrderTaxRatesDocument, {
                 input: {
                     dryRun: true,
@@ -2177,7 +2185,11 @@ describe('Order modification', () => {
             if (modifyOrder.__typename !== 'Order') {
                 throw new Error(`modifyOrder failed: ${JSON.stringify(modifyOrder)}`);
             }
-            return modifyOrder.lines.map(l => l.taxRate);
+            return modifyOrder;
+        }
+
+        async function dryRunWithSurcharge(recalculateTax?: boolean) {
+            return (await dryRun(recalculateTax)).lines.map(l => l.taxRate);
         }
 
         beforeAll(async () => {
@@ -2200,6 +2212,23 @@ describe('Order modification', () => {
                 expect(await dryRunWithSurcharge(true)).toEqual([paidRate + 5]);
             } finally {
                 await adminClient.query(updateTaxRateDocument, { input: { id: rate.id, value: paidRate } });
+            }
+        });
+
+        // The shipping is priced again on a modification, but keeps the rate it was paid with.
+        it('keeps the paid shipping rate after a rate change, and re-rates with recalculateTax', async () => {
+            // The order ships to AT, at a gross price.
+            const paidShippingTax = SHIPPING_OTHER - Math.round(SHIPPING_OTHER / 1.2);
+            testShippingTaxRate = 25;
+            try {
+                const kept = await dryRun();
+                expect(kept.shippingLines[0].taxLines).toEqual([{ taxRate: 20, amount: paidShippingTax }]);
+                const recalculated = await dryRun(true);
+                expect(recalculated.shippingLines[0].taxLines).toEqual([
+                    { taxRate: 25, amount: SHIPPING_OTHER - Math.round(SHIPPING_OTHER / 1.25) },
+                ]);
+            } finally {
+                testShippingTaxRate = 20;
             }
         });
     });
