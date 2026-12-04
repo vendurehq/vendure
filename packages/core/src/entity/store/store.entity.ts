@@ -101,6 +101,22 @@ export class Store extends VendureEntity implements HasCustomFields {
     @Column({ default: 0 })
     outOfStockThreshold: number;
 
+    /**
+     * @description
+     * The Market of requests which name none, when their SalesChannel has no default Market
+     * either. Every Store has one: while {@link Channel} still exists, it is the Market which
+     * mirrors the Store's Channel. It can't be deleted. The column is nullable only because a
+     * Store is inserted before its first Market.
+     *
+     * @since 4.0.0
+     */
+    @Index()
+    @ManyToOne(type => Market, { onDelete: 'SET NULL' })
+    defaultMarket?: Market | null;
+
+    @EntityId({ nullable: true })
+    defaultMarketId?: ID | null;
+
     @Column(type => CustomStoreFields)
     customFields: CustomStoreFields;
 

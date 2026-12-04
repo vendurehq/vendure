@@ -144,6 +144,12 @@
     "global-context-in-non-default-channel": "A global RequestContext must be in the default Channel, not in \"{ channelCode }\". Create a global context without a Channel, or a context for the Channel without isGlobal",
     "global-settings-not-found": "The GlobalSettings could not be found",
     "invalid-filter-field": "The filter field \"{ fieldName }\" does not exist or cannot be filtered on",
+    "market-code-not-found": "The Store \"{ storeCode }\" has no Market with the code \"{ marketCode }\"",
+    "market-code-taken": "The Store already has a Market with the code \"{ code }\"",
+    "market-default-code-follows-channel": "The code of a Store's default Market is the code of its Channel, and can't be changed on the Market",
+    "market-language-not-available": "The language \"{ languageCode }\" is not one of the available languages in the GlobalSettings",
+    "market-not-in-store": "The MarketResolutionStrategy returned the Market { marketId }, which is not a Market of the Store \"{ storeCode }\"",
+    "market-store-required": "A Market belongs to a Store: pass a storeId in a global context",
     "mime-type-not-permitted": "The file \"{ fileName }\" has the type \"{ mimeType }\", which is not permitted",
     "native-authentication-methods-not-found": "The User has no native authentication method",
     "no-active-session": "There is no active session",
@@ -216,6 +222,8 @@
   },
   "message": {
     "asset-to-be-deleted-is-featured": "The selected {assetCount, plural, one {Asset is} other {Assets are}} featured by {products, plural, =0 {} one {1 Product} other {# Products}} {variants, plural, =0 {} one { 1 ProductVariant} other { # ProductVariants}} {collections, plural, =0 {} one { 1 Collection} other { # Collections}}",
+    "cannot-delete-default-market": "The Market \"{ code }\" is the default Market of its Store, and cannot be deleted",
+    "cannot-delete-market-of-sales-channels": "The Market \"{ code }\" cannot be deleted as it is the default Market of the following SalesChannels: { salesChannelCodes }",
     "cannot-delete-last-stock-location": "The last remaining StockLocation cannot be deleted",
     "cannot-remove-tax-category-due-to-tax-rates": "Cannot remove TaxCategory \"{ name }\" as it is referenced by {count, plural, one {1 TaxRate} other {# TaxRates}}",
     "cannot-transition-order-contains-products-which-are-unavailable": "Cannot transition to \"{ toState }\" because the Order contains ProductVariants which are no longer available",
@@ -248,6 +256,7 @@
     "payment-method-used-in-channels": "The selected PaymentMethod is assigned to the following Channels: { channelCodes }. Set \"force: true\" to delete from all Channels.",
     "product-option-group-used": "Cannot delete the option group \"{code}\" as it is assigned to {count, plural, one {1 Product} other {# Products}}",
     "product-option-used": "Cannot delete the option \"{code}\" as it is being used by {count, plural, =0 {} one {1 ProductVariant} other {# ProductVariants}}",
+    "zone-used-in-markets": "The selected Zone cannot be deleted as it is used as a default in the following Markets: { marketCodes }",
     "zone-used-in-channels": "The selected Zone cannot be deleted as it used as a default in the following Channels: { channelCodes }",
     "zone-used-in-tax-rates": "The selected Zone cannot be deleted as it is used in the following TaxRates: { taxRateNames }"
   }
