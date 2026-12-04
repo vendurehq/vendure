@@ -824,6 +824,21 @@ describe('PriceList', () => {
             )();
         });
 
+        // A renamed global default list would be created again on the next global price write
+        it('keeps the code of a global default list', async () => {
+            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            const { priceLists } = await adminClient.query(priceListsDocument, {
+                options: { filter: { code: { eq: 'default-usd' } } },
+            });
+            await assertThrowsWithMessage(
+                () =>
+                    adminClient.query(updatePriceListDocument, {
+                        input: { id: priceLists.items[0].id, code: 'renamed-default' },
+                    }),
+                'The code "default-usd" of a global default price list cannot be changed',
+            )();
+        });
+
         it('is public, without percentages', async () => {
             for (const [input, message] of [
                 [

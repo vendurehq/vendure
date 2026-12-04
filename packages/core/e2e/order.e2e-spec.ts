@@ -2440,7 +2440,6 @@ describe('Orders resolver', () => {
                 .findOne(ctx, internalOrderId, [
                     'lines',
                     'lines.productVariant',
-                    'lines.productVariant.productVariantPrices',
                     'shippingLines',
                     'surcharges',
                     'customer',

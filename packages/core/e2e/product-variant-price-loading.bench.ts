@@ -1,8 +1,8 @@
 /* eslint-disable no-console */
 /**
  * OSS-1009: measures what a request reads, and how fast it is, as the number of Channels a
- * ProductVariant is assigned to grows. Before v4.0 `ProductVariant.productVariantPrices` was
- * eager, so every variant arrived with one price row per Channel.
+ * ProductVariant is assigned to grows. Before v4.0 a variant's prices were an eager relation, so
+ * every variant arrived with one price row per Channel.
  *
  * Postgres only, because the rows read come from `pg_stat_statements`. Start Postgres with
  * `-c shared_preload_libraries=pg_stat_statements`, then:

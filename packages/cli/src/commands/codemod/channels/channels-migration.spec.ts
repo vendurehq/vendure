@@ -593,8 +593,8 @@ async function load() {
         expect(text).toContain(todo('Customer belongs to the CustomerPool. Likely ctx.pool.'));
         expect(text).toContain(
             todo(
-                'ProductVariantPrice: prices are owned by a Store or Seller and apply in Markets. ' +
-                    'Likely ctx.marketId and the price owner.',
+                'ProductVariantPrice was removed: prices are PriceListEntry rows of PriceLists, owned by a ' +
+                    'Store or Seller. Likely the base PriceList of ctx.storeId in ctx.currencyCode.',
             ),
         );
         expect(text).toContain(

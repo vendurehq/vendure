@@ -115,8 +115,8 @@ const getVariantsSortedByPriceDocument = graphqlAdmin(`
 `);
 
 /**
- * OSS-1009: `ProductVariant.productVariantPrices` is not eager from v4.0. The rows of the active
- * Channel are loaded when a variant is priced. Every path that prices a variant must still show
+ * OSS-1009: a ProductVariant's prices are not loaded with it. The prices of the active Store are
+ * resolved from its PriceLists when a variant is priced. Every path that prices a variant must still show
  * each Channel its own price.
  *
  * Based on the tests of vendurehq/vendure#5492 by Andreas Bresch.
@@ -200,7 +200,6 @@ describe('ProductVariant price loading', () => {
             .get(TransactionalConnection)
             .rawConnection.getRepository(ProductVariant)
             .findOne({ where: { id } });
-        expect(plain?.productVariantPrices).toBeUndefined();
         expect(plain?.listPrice).toBeUndefined();
         expect(await basePriceLists(id)).toEqual(['base:2', 'default-usd']);
     });

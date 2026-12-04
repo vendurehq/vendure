@@ -17,11 +17,6 @@ interface NewForeignKey {
 }
 
 const ORDER_TAX_ZONE: NewForeignKey = { table: 'order', column: 'taxZoneId', references: 'zone' };
-const PRICE_CHANNEL: NewForeignKey = {
-    table: 'product_variant_price',
-    column: 'channelId',
-    references: 'channel',
-};
 
 interface ColumnToConvert {
     /** The table path, as used in SQL, e.g. `vdr_order` or `myschema.order` */
@@ -45,29 +40,24 @@ export interface EntityIdForeignKeyMigrationResult {
     convertedColumns: string[];
     /** The number of Orders whose `taxZoneId` referred to a deleted Zone and was set to `NULL`. */
     clearedOrderTaxZones: number;
-    /** The number of ProductVariantPrices of a deleted Channel which were deleted. */
-    deletedProductVariantPrices: number;
 }
 
 /**
  * @description
- * v4.0 data migration for the new foreign keys on `order.taxZoneId` and
- * `product_variant_price.channelId`, and for the type of `@EntityId()` columns (#2318).
+ * v4.0 data migration for the new foreign key on `order.taxZoneId`, and for the type of
+ * `@EntityId()` columns (#2318).
  *
  * Call it from your v4 migration **before** the generated statements, which add the foreign keys.
  * It does two things:
  *
  * 1. With the UUID id strategy on PostgreSQL, or on MariaDB 10.7+ (which has a native `uuid` type),
  *    it converts the `@EntityId()` columns which v3 created as `varchar` to `uuid`, keeping their
- *    data. These are `order.taxZoneId`, `product_variant_price.channelId`, and any such column of a
- *    plugin entity. The generated migration drops and re-adds these columns instead, which deletes
+ *    data. These are `order.taxZoneId` and any such column of a plugin entity. The generated migration drops and re-adds these columns instead, which deletes
  *    their data, so delete those statements from it. On other databases, and with integer ids, the
  *    column types do not change.
- * 2. It removes the references to deleted rows, which the foreign keys would reject:
- *    - `order.taxZoneId` of a deleted Zone is set to `NULL`. The next tax calculation of the
- *      Order then uses the active tax Zone, as it would for any Zone change.
- *    - The ProductVariantPrices of a deleted Channel are deleted. Vendure deletes them along
- *      with the Channel, so these could not be read or changed anyway.
+ * 2. It removes the references to deleted rows, which the foreign key would reject: `order.taxZoneId`
+ *    of a deleted Zone is set to `NULL`. The next tax calculation of the Order then uses the active
+ *    tax Zone, as it would for any Zone change.
  *
  * The columns to convert are found from the entity metadata of the connection, so the migration
  * must run with your Vendure config, as `npx vendure migrate` does. The counts are returned and
@@ -108,17 +98,7 @@ export async function prepareEntityIdForeignKeys(
         `[v4 entity ids] Set order.taxZoneId to NULL on ${clearedOrderTaxZones} Order(s) of a deleted Zone.`,
     );
 
-    const deletedProductVariantPrices = await countOrphans(queryRunner, PRICE_CHANNEL);
-    if (deletedProductVariantPrices) {
-        await queryRunner.query(
-            `DELETE FROM ${tableSql(queryRunner, PRICE_CHANNEL)} WHERE ${orphanCondition(queryRunner, PRICE_CHANNEL)}`,
-        );
-    }
-    console.log(
-        `[v4 entity ids] Deleted ${deletedProductVariantPrices} ProductVariantPrice(s) of a deleted Channel.`,
-    );
-
-    return { convertedColumns, clearedOrderTaxZones, deletedProductVariantPrices };
+    return { convertedColumns, clearedOrderTaxZones };
 }
 
 /**
@@ -144,7 +124,7 @@ export async function assertEntityIdColumnsMigrated(queryRunner: QueryRunner): P
                 're-creating them, deleting their data',
         );
     }
-    for (const foreignKey of [ORDER_TAX_ZONE, PRICE_CHANNEL]) {
+    for (const foreignKey of [ORDER_TAX_ZONE]) {
         const tablePath = qualifiedTableName(queryRunner, foreignKey.table);
         // Compared only once the types match: PostgreSQL cannot compare varchar with uuid.
         if (toConvert.some(c => c.column === foreignKey.column && c.tablePath === tablePath)) {

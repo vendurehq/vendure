@@ -30,7 +30,10 @@ import { PriceListEvent } from '../../event-bus/events/price-list-event';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
-import { GLOBAL_DEFAULT_PRICE_LIST_CODE_PREFIX } from '../helpers/price-list/global-default-price-list';
+import {
+    GLOBAL_DEFAULT_PRICE_LIST_CODE_PREFIX,
+    isGlobalDefaultPriceList,
+} from '../helpers/price-list/global-default-price-list';
 import { assertPriceListEntryRules, assertPriceListRules } from '../helpers/price-list/price-list-rules';
 import { getReadableOwners, isReadableOwned, isVisibleInStore } from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
@@ -217,6 +220,10 @@ export class PriceListService {
             throw new UserInputError('error.price-list-base-prices-include-tax');
         }
         const originalCode = list.code;
+        // Vendure finds a global default list by its code, so a renamed one would be created again
+        if (input.code != null && input.code !== originalCode && isGlobalDefaultPriceList(list)) {
+            throw new UserInputError('error.price-list-global-default-code-fixed', { code: originalCode });
+        }
         const updated = patchEntity(list, fields);
         if (targets) {
             updated.targets = mergeTargets(list.targets, toTargets(targets));

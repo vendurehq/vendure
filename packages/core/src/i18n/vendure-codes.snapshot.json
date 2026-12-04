@@ -170,6 +170,7 @@
         "core.price-list-entry-no-percentage-in-base",
         "core.price-list-entry-percentage",
         "core.price-list-entry-variant-not-allowed",
+        "core.price-list-global-default-code-fixed",
         "core.price-list-global-has-no-percentage",
         "core.price-list-global-must-be-public",
         "core.price-list-market-not-allowed",

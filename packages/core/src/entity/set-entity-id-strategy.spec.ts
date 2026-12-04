@@ -31,7 +31,7 @@ const entities = [...coreEntities, SearchIndexItem, PluginIdTestEntity];
 
 /**
  * #2318: an @EntityId column without a relation fell back to `varchar` under the UUID strategy,
- * and two of them (order.taxZoneId, product_variant_price.channelId) had no foreign key.
+ * and order.taxZoneId had no foreign key.
  * The decorators are applied once per process, so this file only covers the UUID strategy; the
  * e2e suites run with the auto-increment strategy.
  */
@@ -102,13 +102,5 @@ describe('setEntityIdStrategy()', () => {
         const fk = dataSource.getMetadata('Order').foreignKeys.find(f => f.columnNames.includes('taxZoneId'));
         expect(fk?.referencedEntityMetadata.tableName).toBe('zone');
         expect(fk?.onDelete).toBe('SET NULL');
-    });
-
-    it('deletes a product_variant_price along with its Channel', () => {
-        const fk = dataSource
-            .getMetadata('ProductVariantPrice')
-            .foreignKeys.find(f => f.columnNames.includes('channelId'));
-        expect(fk?.referencedEntityMetadata.tableName).toBe('channel');
-        expect(fk?.onDelete).toBe('CASCADE');
     });
 });

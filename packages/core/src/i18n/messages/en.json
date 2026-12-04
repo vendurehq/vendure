@@ -88,6 +88,7 @@
     "price-list-entry-no-percentage-in-base": "A base or global price list has no PERCENTAGE_DISCOUNT entries",
     "price-list-entry-percentage": "A PERCENTAGE_DISCOUNT entry needs a percentage above 0 and at most 100, and no price",
     "price-list-entry-variant-not-allowed": "The ProductVariant { productVariantId } cannot be priced by this price list's owner",
+    "price-list-global-default-code-fixed": "The code \"{ code }\" of a global default price list cannot be changed",
     "price-list-global-has-no-percentage": "A global price list has no percentage adjustment",
     "price-list-global-must-be-public": "A global price list must target the public, and nothing else",
     "price-list-market-not-allowed": "The Market { marketId } is not a Market of the list's owner in its currency",
