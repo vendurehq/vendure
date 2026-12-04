@@ -56,7 +56,10 @@ function build(overrides: Record<string, unknown> = {}) {
         zoneService: { getAllWithMembers: () => Promise.resolve([]) },
         taxRateService: { findOverlappingZoneRates: () => Promise.resolve([]) },
         shippingMethodService: { findAll: () => Promise.resolve({ items: [], totalItems: 1 }) },
-        paymentMethodService: { findAll: () => Promise.resolve({ items: [], totalItems: 1 }) },
+        paymentMethodService: {
+            findAll: () => Promise.resolve({ items: [], totalItems: 1 }),
+            getEnabledStorePaymentMethods: () => Promise.resolve([{}]),
+        },
         stockLocationService: { findAll: () => Promise.resolve({ items: [], totalItems: 1 }) },
         orderTestingService: { testEligibleShippingMethods: () => Promise.resolve([{ id: 'm1' }]) },
         requestContextService: { create: vi.fn(() => Promise.resolve({ channelId: 1 })) },
@@ -97,7 +100,9 @@ describe('StoreReadinessService', () => {
         const errorSpy = vi.spyOn(Logger, 'error').mockImplementation(() => undefined);
         try {
             const { service } = build({
-                paymentMethodService: { findAll: () => Promise.reject(new Error('database is down')) },
+                paymentMethodService: {
+                    getEnabledStorePaymentMethods: () => Promise.reject(new Error('database is down')),
+                },
                 stockLocationService: { findAll: () => Promise.resolve({ items: [], totalItems: 0 }) },
             });
             const report = await service.check(superadminCtx);

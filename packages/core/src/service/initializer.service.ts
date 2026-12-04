@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { PaymentMethodService } from './services/payment-method.service';
 
 import { ConfigService } from '../config/config.service';
 import { Logger } from '../config/logger/vendure-logger';
@@ -49,6 +50,7 @@ export class InitializerService {
         private sellerService: SellerService,
         private eventBus: EventBus,
         private stockLocationService: StockLocationService,
+        private paymentMethodService: PaymentMethodService,
         private configService: ConfigService,
     ) {}
 
@@ -78,6 +80,7 @@ export class InitializerService {
         await this.shippingMethodService.initShippingMethods();
         await this.taxRateService.initTaxRates();
         await this.stockLocationService.initStockLocations();
+        await this.paymentMethodService.warnAboutMethodsWithoutOwner();
         await this.eventBus.publish(new InitializerEvent());
     }
 

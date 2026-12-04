@@ -17,7 +17,6 @@ type ZoneList implements PaginatedList {
 
 input ZoneListOptions
 
-
 type Mutation {
     "Create a new Zone"
     createZone(input: CreateZoneInput!): Zone!

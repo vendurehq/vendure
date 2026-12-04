@@ -19,6 +19,7 @@ import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Market } from '../../entity/market/market.entity';
+import { PaymentMethod } from '../../entity/payment-method/payment-method.entity';
 import { Country } from '../../entity/region/country.entity';
 import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { Store } from '../../entity/store/store.entity';
@@ -253,6 +254,19 @@ export class MarketService {
                 message: ctx.translate('message.cannot-delete-market-of-sales-channels', {
                     code: market.code,
                     salesChannelCodes: salesChannels.map(s => s.code).join(', '),
+                }),
+            };
+        }
+        // Deleting the Market would drop the restriction, and offer the method everywhere
+        const paymentMethods = await this.connection
+            .getRepository(ctx, PaymentMethod)
+            .find({ where: { markets: { id } }, select: { id: true, code: true } });
+        if (paymentMethods.length) {
+            return {
+                result: DeletionResult.NOT_DELETED,
+                message: ctx.translate('message.cannot-delete-market-of-payment-methods', {
+                    code: market.code,
+                    paymentMethodCodes: paymentMethods.map(m => m.code).join(', '),
                 }),
             };
         }

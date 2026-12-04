@@ -1,8 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
-    ChannelService,
     EntityNotFoundError,
-    idsAreEqual,
     PaymentMethodService,
     Permission,
     RequestContext,
@@ -18,10 +16,7 @@ const deletePaymentMethodInput = z.strictObject({
     id: idSchema.describe('Payment method ID.'),
     force: z
         .boolean()
-        .describe(
-            'In the default channel, delete it even when other channels use it, removing it from every channel. ' +
-                'Ignored in any other channel.',
-        )
+        .describe('Delete it even when other channels are assigned to it, removing it from every channel.')
         .optional(),
 });
 
@@ -31,8 +26,8 @@ type DeletePaymentMethodToolInput = z.infer<typeof deletePaymentMethodInput>;
     name: 'delete_payment_method',
     toolset: 'admin',
     description:
-        'Delete a payment method. In the default channel it is deleted, and one that other channels also use is only ' +
-        'deleted with force. In any other channel it is only removed from that channel, and other channels keep it.',
+        'Delete a payment method of the active store. One that other channels are also assigned to is only ' +
+        'deleted with force.',
     keywords: [
         'delete a payment method',
         'remove a payment provider for good',
@@ -47,16 +42,12 @@ type DeletePaymentMethodToolInput = z.infer<typeof deletePaymentMethodInput>;
 })
 @Injectable()
 export class DeletePaymentMethodTool implements McpToolHandler<DeletePaymentMethodToolInput> {
-    constructor(
-        private readonly paymentMethodService: PaymentMethodService,
-        private readonly channelService: ChannelService,
-    ) {}
+    constructor(private readonly paymentMethodService: PaymentMethodService) {}
 
     async describe(ctx: RequestContext, input: DeletePaymentMethodToolInput) {
-        const { method, others, inDefaultChannel } = await this.findDeletableMethod(ctx, input);
+        const { method, others, deletes } = await this.findDeletableMethod(ctx, input);
         const name = `payment method "${method.name}" (code ${method.code}, id ${method.id})`;
-        // Core only deletes from the default channel. Elsewhere it removes the method from that channel.
-        if (!inDefaultChannel) {
+        if (!deletes) {
             return `Remove ${name} from channel "${ctx.channel.code}". Other channels keep it.`;
         }
         return others.length
@@ -81,16 +72,16 @@ export class DeletePaymentMethodTool implements McpToolHandler<DeletePaymentMeth
         if (!method) {
             throw new EntityNotFoundError('PaymentMethod', input.id);
         }
-        // TODO(v4-channels P3-7): compares with the default Channel's id, as PaymentMethodService.delete() does, until payment methods are Store-owned
-        const defaultChannel = await this.channelService.getDefaultChannel(ctx);
-        const inDefaultChannel = idsAreEqual(ctx.channelId, defaultChannel.id);
-        const others = (method.channels ?? []).filter(channel => !idsAreEqual(channel.id, defaultChannel.id));
-        if (inDefaultChannel && others.length && !input.force) {
+        const { deletes, otherChannels: others } = await this.paymentMethodService.getDeleteEffect(
+            ctx,
+            method,
+        );
+        if (deletes && others.length && !input.force) {
             throw new UserInputError(
                 `Payment method "${method.code}" is also used by channels ${quotedCodes(others)}. ` +
                     'Pass "force": true to delete it from every channel.',
             );
         }
-        return { method, others, inDefaultChannel };
+        return { method, others, deletes };
     }
 }
