@@ -385,6 +385,17 @@ type CancelActiveOrderError implements ErrorResult {
 }
 
 """
+Returned when a modification of a placed Order could only be priced as an estimate, for example
+because an external price service rejected an item. Nothing is changed.
+"""
+type OrderPricingEstimateError implements ErrorResult {
+    errorCode: ErrorCode!
+    message: String!
+    "The pricing problems of the modified Order."
+    problems: [OrderPricingProblem!]!
+}
+
+"""
 Returned when a Surcharge that the operation adds would make the Order's total negative, for
 example a voucher booked as a negative Surcharge that is larger than the Order. Nothing is changed.
 """
@@ -608,5 +619,6 @@ union ModifyOrderResult =
     | CouponCodeLimitError
     | IneligibleShippingMethodError
     | OrderTotalWouldBeNegativeError
+    | OrderPricingEstimateError
 union AddManualPaymentToOrderResult = Order | ManualPaymentStateError
 union SetCustomerForDraftOrderResult = Order | EmailAddressConflictError

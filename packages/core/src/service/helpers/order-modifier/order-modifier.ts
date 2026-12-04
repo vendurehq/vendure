@@ -29,6 +29,7 @@ import {
     MultipleOrderError,
     NoChangesSpecifiedError,
     OrderModificationStateError,
+    OrderPricingEstimateError,
     OrderTotalWouldBeNegativeError,
     QuantityTooGreatError,
     RefundPaymentIdMissingError,
@@ -890,6 +891,10 @@ export class OrderModifier {
         if (priced instanceof OrderTotalWouldBeNegativeError) {
             // The resolver rolls the modification back
             return priced;
+        }
+        if (priced.snapshot.status === 'estimate') {
+            // A placed Order keeps final prices; the resolver rolls the modification back
+            return new OrderPricingEstimateError({ problems: priced.snapshot.problems ?? [] });
         }
         const pricingResult = priced.result;
         // Saves the new Surcharges and the strategy's parts now, so that a dry run returns them

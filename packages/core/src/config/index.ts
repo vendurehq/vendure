@@ -74,6 +74,7 @@ export * from './order/default-order-process';
 export * from './order/default-order-seller-strategy';
 export * from './order/default-promotion-freeze-strategy';
 export * from './order/default-stock-allocation-strategy';
+export * from './order/estimate-on-error-layer';
 export * from './order/guest-checkout-strategy';
 export * from './order/merge-orders-strategy';
 export * from './order/no-order-recalculation-strategy';

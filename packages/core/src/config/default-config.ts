@@ -187,6 +187,7 @@ export const defaultConfig: RuntimeVendureConfig = {
         orderLineItemsLimit: 999,
         orderItemPriceCalculationStrategy: new DefaultOrderItemPriceCalculationStrategy(),
         orderPricingStrategy: new DefaultOrderPricingStrategy(),
+        roundingPartLimit: (ctx, order, defaultLimit) => defaultLimit,
         mergeStrategy: new MergeOrdersStrategy(),
         checkoutMergeStrategy: new UseGuestStrategy(),
         process: [defaultOrderProcess],

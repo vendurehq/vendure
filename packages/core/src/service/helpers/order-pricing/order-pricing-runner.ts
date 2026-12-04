@@ -6,8 +6,11 @@ import { createHash } from 'crypto';
 import { RequestContext } from '../../../api/common/request-context';
 import { InternalServerError } from '../../../common/error/errors';
 import { OrderTotalWouldBeNegativeError } from '../../../common/error/generated-graphql-admin-errors';
+import { applyRoundingPartLimit } from '../../../common/order-pricing/rounding-part-limit';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
+import { getMoneyPrecision } from '../../../config/entity/money-strategy';
+import { Logger } from '../../../config/logger/vendure-logger';
 import {
     CancelledOrderLine,
     OrderLinePriceResult,
@@ -171,12 +174,33 @@ export class OrderPricingRunner {
         const snapshot = assembleOrderPriceSnapshot(result, {
             grossPricedLineIds: lines.filter(line => line.listPriceIncludesTax).map(line => line.id),
         });
+        await this.applyRoundingPartLimit(ctx, workingCopy, snapshot);
         const runResult: OrderPricingRunResult = { result, snapshot, workingCopy };
         return {
             runResult,
             violations: [...sourceViolations, ...validateOrderPriceSnapshot(snapshot)],
             remember: cache ? () => cache.set(cacheKey, copyRunResult(runResult)) : undefined,
         };
+    }
+
+    /**
+     * Over `orderOptions.roundingPartLimit`, the snapshot becomes an estimate with a
+     * `ROUNDING_LIMIT_EXCEEDED` problem, so the Order can't be paid until the difference is
+     * explained.
+     */
+    private async applyRoundingPartLimit(
+        ctx: RequestContext,
+        pricedOrder: Order,
+        snapshot: OrderPriceSnapshot,
+    ) {
+        // The priced working copy: its currency is the snapshot's, including a change in this run.
+        const exceeded = await applyRoundingPartLimit(ctx, pricedOrder, snapshot, {
+            moneyPrecision: () => getMoneyPrecision(this.configService.entityOptions.moneyStrategy),
+            limit: this.configService.orderOptions.roundingPartLimit,
+        });
+        if (exceeded) {
+            Logger.error(`Order ${String(pricedOrder.id)}: ${exceeded}`, 'OrderPricing');
+        }
     }
 
     /** Throws when the run broke an invariant, and caches a good run. */

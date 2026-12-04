@@ -1,4 +1,9 @@
-import { composeStrategy, DefaultOrderPricingStrategy, mergeConfig } from '@vendure/core';
+import {
+    composeStrategy,
+    DefaultOrderPricingStrategy,
+    EstimateOnErrorLayer,
+    mergeConfig,
+} from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
@@ -7,7 +12,12 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
-import { defaultFakeSapConfig, FakeSapConfig, FakeSapErp } from './fixtures/sap/fake-sap-erp';
+import {
+    defaultFakeSapConfig,
+    FakeSapConfig,
+    FakeSapErp,
+    SapUnavailableError,
+} from './fixtures/sap/fake-sap-erp';
 import { sap, SapDocumentLayer, SapLinePriceStrategy, SapTaxLineStrategy } from './fixtures/sap/sap-pricing';
 import { singleStageRefundablePaymentMethod } from './fixtures/test-payment-methods';
 
@@ -20,15 +30,20 @@ const JAN = 'T_1';
 const SCREW = 'T_2';
 const NUT = 'T_3';
 const BOTTLE = 'T_4';
+const REJECTED = 'T_5';
 
 const materials: FakeSapConfig['materials'] = {
     JAN: { rate: 3989750, taxCode: 'A5' },
     SCREW: { rate: 1235, taxCode: 'A19', group: 'G1' },
     NUT: { rate: 1010, taxCode: 'A19', group: 'G1' },
     BOTTLE: { rate: 10000, taxCode: 'A19', deposit: 25, depositTaxCode: 'A5', cost: 40 },
+    REJECTED: { rate: 5000, taxCode: 'A19' },
 };
 /** A rounding unit of 0.01, so there is no DIFF. The tests of DIFF set SAP's 0.05. */
-const baseConfig = () => defaultFakeSapConfig({ materials, roundingUnit: 1 });
+const baseConfig = () =>
+    defaultFakeSapConfig({ materials, roundingUnit: 1, rejectedMaterials: ['REJECTED'] });
+/** The `roundingPartLimit` a test sets; the default otherwise. */
+const limits: { rounding?: number } = {};
 const DIFF_UNIT = 5;
 
 export const ORDER_FIELDS = `
@@ -42,6 +57,7 @@ export const ORDER_FIELDS = `
     total
     totalWithTax
     pricingStatus
+    pricingProblems { orderLineId code message }
     discounts { adjustmentSource amount amountWithTax }
     surcharges { sku type description price priceWithTax taxLines { amount } }
     taxSummary { description taxRate taxBase taxTotal }
@@ -230,6 +246,14 @@ const REFUND = gql`
         }
     }
 `;
+const REMOVE_LINE = gql`
+    mutation SapRemoveLine($orderLineId: ID!) {
+        removeOrderLine(orderLineId: $orderLineId) {
+            ... on Order { ${ORDER_FIELDS} }
+            ... on ErrorResult { errorCode message }
+        }
+    }
+`;
 const ADJUST_LINE = gql`
     mutation SapAdjustLine($orderLineId: ID!, $quantity: Int!) {
         adjustOrderLine(orderLineId: $orderLineId, quantity: $quantity) {
@@ -246,7 +270,15 @@ describe('SAP-style ERP pricing', () => {
             paymentOptions: { paymentMethodHandlers: [singleStageRefundablePaymentMethod] },
             orderOptions: {
                 orderItemPriceCalculationStrategy: new SapLinePriceStrategy(),
-                orderPricingStrategy: composeStrategy(SapDocumentLayer, new DefaultOrderPricingStrategy()),
+                orderPricingStrategy: composeStrategy(
+                    EstimateOnErrorLayer.with({
+                        shouldEstimate: error => error instanceof SapUnavailableError,
+                    }),
+                    SapDocumentLayer,
+                    new DefaultOrderPricingStrategy(),
+                ),
+                roundingPartLimit: (ctx: unknown, order: unknown, defaultLimit: number) =>
+                    limits.rounding ?? defaultLimit,
             },
             taxOptions: { taxLineCalculationStrategy: new SapTaxLineStrategy() },
         }),
@@ -280,6 +312,7 @@ describe('SAP-style ERP pricing', () => {
 
     beforeEach(async () => {
         sap.erp.config = baseConfig();
+        limits.rounding = undefined;
         sap.erp.calls = [];
         SapLinePriceStrategy.lineCalls = [];
         await shopClient.asAnonymousUser();
@@ -762,6 +795,135 @@ describe('SAP-style ERP pricing', () => {
             // The last cancellation takes what's left, so the credits add up to what was paid.
             expect([last.proratedLinePrice, last.taxLines[0].amount]).toEqual([0, 0]);
             expect(after.subTotalWithTax).toBe(0);
+        });
+    });
+
+    describe('the ERP is down (SAP-17)', () => {
+        it("a cart gets an estimate from Vendure's own prices, checkout is refused, and SAP prices it again", async () => {
+            sap.erp.configure({ down: true });
+            const order = await add(SCREW, 20);
+            const screw = line(order, 'SCREW');
+            // The variant's list price 1.24 and the 19% rate, not SAP's 24.70
+            expect(screw.linePrice).toBe(2480);
+            expect(screw.taxLines.map((t: any) => t.amount)).toEqual([471]);
+            expect(order.surcharges).toEqual([]);
+            expect(order.pricingStatus).toBe('ESTIMATE');
+            expect(order.pricingProblems).toEqual([
+                {
+                    orderLineId: null,
+                    code: 'PRICING_UNAVAILABLE',
+                    message: 'The prices are an estimate, because the price service is unavailable',
+                },
+            ]);
+            const refused = await checkout();
+            expect(refused.errorCode).toBe('ORDER_STATE_TRANSITION_ERROR');
+            expect(refused.transitionError).toBe(
+                'Cannot transition Order to the "ArrangingPayment" state while its prices are an estimate',
+            );
+
+            // SAP is back: the next change prices the cart with SAP again
+            sap.erp.configure({ down: false });
+            const repriced = await adjust(screw.id, 20);
+            expect(line(repriced, 'SCREW').linePrice).toBe(2470);
+            expect(repriced.pricingStatus).toBe('FINAL');
+            expect(repriced.pricingProblems).toEqual([]);
+            expect((await checkout()).state).toBe('ArrangingPayment');
+        });
+
+        it('a placed order is never estimated: a modification fails and the paid prices stay', async () => {
+            await add(SCREW, 20);
+            const placed = await placeOrder();
+            const screw = line(placed, 'SCREW');
+            await adminClient.query(ADMIN_TRANSITION, { id: placed.id, state: 'Modifying' });
+            sap.erp.configure({ down: true });
+            await expect(
+                adminClient.query(MODIFY, {
+                    input: {
+                        dryRun: false,
+                        orderId: placed.id,
+                        adjustOrderLines: [{ orderLineId: screw.id, quantity: 25 }],
+                    },
+                }),
+            ).rejects.toThrow('SAP is not available');
+            const after = (await adminClient.query(ADMIN_ORDER, { id: placed.id })).order;
+            expect(after.totalWithTax).toBe(placed.totalWithTax);
+            expect(line(after, 'SCREW').quantity).toBe(20);
+            expect(after.pricingStatus).toBe('FINAL');
+        });
+    });
+
+    describe('pricing problems and the rounding limit', () => {
+        it('SAP-8: a rejected item is a pricing problem, and checkout is refused until it is removed', async () => {
+            await add(SCREW, 20);
+            let order = await add(REJECTED, 1);
+            expect(order.pricingStatus).toBe('ESTIMATE');
+            expect(order.pricingProblems).toEqual([
+                {
+                    orderLineId: line(order, 'REJECTED').id,
+                    code: 'ERP_ITEM_REJECTED',
+                    message: 'SAP rejected material REJECTED',
+                },
+            ]);
+            // The rejected line keeps Vendure's own price; SAP prices the screws
+            expect(line(order, 'REJECTED').linePrice).toBe(500);
+            expect(line(order, 'SCREW').linePrice).toBe(2470);
+
+            const refused = await checkout();
+            expect(refused.transitionError).toBe(
+                'Cannot transition Order to the "ArrangingPayment" state while its prices are an estimate',
+            );
+
+            const { removeOrderLine } = await shopClient.query(REMOVE_LINE, {
+                orderLineId: line(order, 'REJECTED').id,
+            });
+            order = removeOrderLine;
+            expect(order.pricingStatus).toBe('FINAL');
+            expect(order.pricingProblems).toEqual([]);
+            expect((await checkout()).state).toBe('ArrangingPayment');
+        });
+
+        it('SAP-8: a modification that adds a rejected item is refused, and the order stays as it was', async () => {
+            await add(SCREW, 20);
+            const placed = await placeOrder();
+            await adminClient.query(ADMIN_TRANSITION, { id: placed.id, state: 'Modifying' });
+            const { modifyOrder } = await adminClient.query(MODIFY, {
+                input: {
+                    dryRun: false,
+                    orderId: placed.id,
+                    addItems: [{ productVariantId: REJECTED, quantity: 1 }],
+                },
+            });
+            expect(modifyOrder.errorCode).toBe('ORDER_PRICING_ESTIMATE_ERROR');
+            const after = (await adminClient.query(ADMIN_ORDER, { id: placed.id })).order;
+            expect(after.lines.map((l: any) => l.productVariant.sku)).toEqual(['SCREW']);
+            expect(after.totalWithTax).toBe(placed.totalWithTax);
+            expect(after.pricingStatus).toBe('FINAL');
+        });
+
+        it('G12: a DIFF over the limit is a ROUNDING_LIMIT_EXCEEDED problem', async () => {
+            // A rounding unit of 0.10: 4,189.24 becomes 4,189.20, a DIFF of -0.04 on one tax line
+            sap.erp.configure({ roundingUnit: 10 });
+            const order = await add(JAN, 1);
+            expect(order.surcharges.map((s: any) => s.price)).toEqual([-4]);
+            expect(order.pricingStatus).toBe('ESTIMATE');
+            expect(order.pricingProblems).toEqual([
+                {
+                    orderLineId: null,
+                    code: 'ROUNDING_LIMIT_EXCEEDED',
+                    message: 'The rounding parts total 4, over the limit of 1',
+                },
+            ]);
+            const refused = await checkout();
+            expect(refused.errorCode).toBe('ORDER_STATE_TRANSITION_ERROR');
+        });
+
+        it('G12: a store with a rounding unit of 0.10 configures a larger limit', async () => {
+            sap.erp.configure({ roundingUnit: 10 });
+            limits.rounding = 5;
+            const order = await add(JAN, 1);
+            expect(order.pricingStatus).toBe('FINAL');
+            expect(order.pricingProblems).toEqual([]);
+            expect(order.totalWithTax).toBe(418920);
         });
     });
 });
