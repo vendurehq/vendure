@@ -4,6 +4,7 @@ import {
     CreateProductOptionGroupInput,
     CreateProductOptionInput,
     CreateProductVariantInput,
+    CurrencyCode,
     UpdateProductInput,
     UpdateProductVariantInput,
 } from '@vendure/common/lib/generated-types';
@@ -14,6 +15,7 @@ import { unique } from '@vendure/common/lib/unique';
 import { In, IsNull } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
+import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { getStoreScopedCustomFields } from '../../../config/custom-field/custom-field-types';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
@@ -36,6 +38,15 @@ import { TranslatableSaver } from '../../../service/helpers/translatable-saver/t
 import { getDefaultCreateOwner } from '../../../service/helpers/utils/owner-scope';
 import { ChannelService } from '../../../service/services/channel.service';
 import { StockMovementService } from '../../../service/services/stock-movement.service';
+
+/**
+ * @description
+ * A ProductVariant which {@link FastImporterService} `findProductVariantsBySku()` found.
+ *
+ * @docsCategory import-export
+ * @since 4.0.0
+ */
+export type ProductVariantSkuMatch = { id: ID; sku: string; productId: ID };
 
 /**
  * @description
@@ -70,15 +81,6 @@ import { StockMovementService } from '../../../service/services/stock-movement.s
  *
  * @docsCategory import-export
  */
-/**
- * @description
- * A ProductVariant which {@link FastImporterService} `findProductVariantsBySku()` found.
- *
- * @docsCategory import-export
- * @since 4.0.0
- */
-export type ProductVariantSkuMatch = { id: ID; sku: string; productId: ID };
-
 @Injectable()
 export class FastImporterService {
     private defaultChannel: Channel;
@@ -378,11 +380,11 @@ export class FastImporterService {
             createdVariant.id,
             input.stockLevels ?? input.stockOnHand ?? 0,
         );
-        for (const channelId of this.priceChannelIds) {
+        for (const { channelId, currencyCode } of this.priceChannels) {
             const variantPrice = new ProductVariantPrice({
                 price: input.price,
                 channelId,
-                currencyCode: this.defaultChannel.defaultCurrencyCode,
+                currencyCode,
             });
             variantPrice.variant = createdVariant;
             await this.connection
@@ -443,8 +445,7 @@ export class FastImporterService {
         }
         if (price != null) {
             const repository = this.connection.getRepository(this.importCtx, ProductVariantPrice);
-            const currencyCode = this.defaultChannel.defaultCurrencyCode;
-            for (const channelId of this.priceChannelIds) {
+            for (const { channelId, currencyCode } of this.priceChannels) {
                 const existing = await repository.findOne({
                     where: { variantId: input.id, channelId, currencyCode },
                 });
@@ -460,12 +461,17 @@ export class FastImporterService {
     }
 
     /**
-     * The Channels in which a ProductVariant's price is written: the default Channel in a shared
-     * import, and the import Channel too in a Store import.
+     * The Channels in which a ProductVariant's price is written, each in its own default currency:
+     * the default Channel in a shared import, and the import Channel too in a Store import.
      */
-    private get priceChannelIds(): ID[] {
+    private get priceChannels(): Array<{ channelId: ID; currencyCode: CurrencyCode }> {
         // TODO(v4-channels P2-4): the default Channel's price stands for the global list price; write the global list, and test a Store price survives a reimport.
-        return unique([this.defaultChannel.id, ...this.storeRowChannelIds]);
+        return unique([this.defaultChannel.id, ...this.storeRowChannelIds]).map(channelId => ({
+            channelId,
+            currencyCode: idsAreEqual(channelId, this.defaultChannel.id)
+                ? this.defaultChannel.defaultCurrencyCode
+                : this.importCtx.channel.defaultCurrencyCode,
+        }));
     }
 
     private setProductRelations(p: Product, input: CreateProductInput | UpdateProductInput) {

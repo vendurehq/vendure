@@ -13,6 +13,7 @@ import {
     ProductOptionGroup,
     ProductStore,
     ProductVariant,
+    ProductVariantPrice,
     TransactionalConnection,
     User,
 } from '@vendure/core';
@@ -29,7 +30,11 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-conf
 
 import { graphql } from './graphql/graphql-admin';
 import { graphql as shopGraphql } from './graphql/graphql-shop';
-import { createChannelDocument, deleteProductVariantDocument } from './graphql/shared-definitions';
+import {
+    createChannelDocument,
+    deleteProductVariantDocument,
+    duplicateEntityDocument,
+} from './graphql/shared-definitions';
 
 describe('Import resolver', () => {
     const baseConfig = testConfig();
@@ -850,6 +855,8 @@ describe('Import resolver', () => {
                     'Product, and the row is not imported',
                 'The SKUs of product "Alpha again" were imported by an earlier row of the file, so the row is not imported',
                 expect.stringContaining('The SKUs of product "Mixed" belong to variants of several Products'),
+                'The option groups of product "Beta" do not match those of the existing Product, so ' +
+                    "the row is not imported. Change the Product's options in the Admin.",
             ]);
             // Only the first row is imported
             expect(result.imported).toBe(1);
@@ -870,7 +877,7 @@ describe('Import resolver', () => {
             ).toBe(1);
         });
 
-        it('a reimport whose option groups differ from the Product\'s is reported, and writes nothing', async () => {
+        it('a reimport which would add an option to a shared group is reported, and writes nothing', async () => {
             expect((await importCsv('product-import-shared-size.csv')).errors).toEqual([]);
             const [jumperS] = await variantsBySku('JUMPER-S');
             const [scarfS] = await variantsBySku('SCARF-S');
@@ -892,12 +899,12 @@ describe('Import resolver', () => {
             expect(sharedGroup.code).toBe('size');
             expect((await groupsOf(jumperS.productId)).map(g => g.id)).toEqual([sharedGroup.id]);
 
-            // The second file names the group "size" without a code: a product-specific group, which
-            // the Product does not have
+            // The second file names the group "size" without a code. It matches the shared group by its
+            // name, but its new value XL would add an option to it
             const result = await importCsv('product-import-shared-size-2.csv');
             expect(result.errors).toEqual([
-                'The option groups of product "Wool Jumper" do not match those of the existing Product, so ' +
-                    "the row is not imported. Change the Product's options in the Admin.",
+                'The option "XL" of product "Wool Jumper" would be added to the option group "size", which ' +
+                    'other Products also use, so the row is not imported. Add the option in the Admin.',
             ]);
             expect(result.imported).toBe(0);
 
@@ -927,6 +934,62 @@ describe('Import resolver', () => {
                 { id: apiId(jumperS.productId) },
             );
             expect(product.customFields.keywords).toEqual(['warm', 'wool']);
+        });
+
+        it('reimports a Product duplicated in the Admin, which shares the option groups of the original', async () => {
+            const [white] = await variantsBySku('KETTLE-W');
+            const { duplicateEntity } = await adminClient.query(duplicateEntityDocument, {
+                input: {
+                    entityName: 'Product',
+                    entityId: apiId(white.productId),
+                    duplicatorInput: {
+                        code: 'product-duplicator',
+                        arguments: [{ name: 'includeVariants', value: 'true' }],
+                    },
+                },
+            });
+            expect(duplicateEntity).toHaveProperty('newEntityId');
+
+            const result = await importCsv('product-import-duplicate.csv');
+            expect(result.errors).toEqual([]);
+            expect(result.imported).toBe(1);
+            const [copy] = await variantsBySku('KETTLE-W-copy');
+            expect(
+                (await adminVariant(copy.id, E2E_DEFAULT_CHANNEL_TOKEN, storeVariantWithPriceDocument))?.price,
+            ).toBe(7700);
+
+            // A new value would add an option to the group which the original also uses
+            const second = await importCsv('product-import-duplicate-2.csv');
+            expect(second.errors).toEqual([
+                'The option "Green" of product "Shared Kettle (copy)" would be added to the option group ' +
+                    '"shared-kettle-colour", which other Products also use, so the row is not imported. Add the option in the Admin.',
+            ]);
+            expect(second.imported).toBe(0);
+            expect(await variantsBySku('KETTLE-G-copy')).toEqual([]);
+        });
+
+        it('a Store import writes the price in the Store\'s own currency', async () => {
+            const { createChannel } = await adminClient.query(createChannelDocument, {
+                input: {
+                    code: 'import-store-eur',
+                    token: 'import-store-eur',
+                    defaultLanguageCode: LanguageCode.en,
+                    defaultCurrencyCode: CurrencyCode.EUR,
+                    pricesIncludeTax: false,
+                    defaultShippingZoneId: 'T_1',
+                    defaultTaxZoneId: 'T_1',
+                },
+            });
+            const eurStoreId = numericId((createChannel as { id: string }).id);
+            expect((await importCsv('product-import-store-values.csv', 'import-store-eur')).errors).toEqual([]);
+            const [mug] = (await variantsBySku('MUG-1')).filter(
+                v => String(v.product.ownerStoreId) === String(eurStoreId),
+            );
+            const prices = await repository(ProductVariantPrice).find({ where: { variantId: mug.id } });
+            expect(prices.find(p => String(p.channelId) === String(eurStoreId))?.currencyCode).toBe(
+                CurrencyCode.EUR,
+            );
+            expect(prices.find(p => String(p.channelId) === '1')?.currencyCode).toBe(CurrencyCode.USD);
         });
     });
 });

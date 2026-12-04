@@ -8,7 +8,6 @@ import { Stream } from 'stream';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { InternalServerError } from '../../../common/error/errors';
-import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import {
     CustomFieldConfig,
@@ -232,8 +231,10 @@ export class Importer {
         // The existing ProductVariants this import updates: a later row with the same SKU is an error
         const updatedVariantIds = new Set<string>();
 
-        // Build a map of shared option groups (only groups with an explicit code are shared)
-        const sharedGroupMap = await this.buildSharedOptionGroupMap(ctx, rows);
+        // The shared option groups (only groups with an explicit code are shared), each created or
+        // loaded when the first row which uses it is imported
+        const sharedGroupEntries = this.collectSharedOptionGroups(rows);
+        const sharedGroupMap: SharedOptionGroupMap = new Map();
 
         for (const { product, variants } of rows) {
             const productMainTranslation = this.getTranslationByCodeOrFirst(
@@ -265,12 +266,20 @@ export class Importer {
                 product,
                 existingProductId,
                 existingGroups,
-                sharedGroupMap,
             );
             if (typeof groupMatches === 'string') {
                 errors.push(groupMatches);
                 continue;
             }
+            // The variant rows which are not imported, found before anything is written
+            const variantErrors = this.getVariantRowErrors(
+                productMainTranslation.name,
+                variants,
+                variantMatches,
+                isUpdate,
+                updatedVariantIds,
+            );
+            errors.push(...variantErrors.values());
             // The row is imported: from here on it writes
             const createProductAssets = await this.assetImporter.getAssets(product.assetPaths, ctx);
             const productAssets = createProductAssets.assets;
@@ -317,34 +326,34 @@ export class Importer {
                     optionGroup.translations,
                     ctx.languageCode,
                 );
-                const shared = optionGroup.code ? sharedGroupMap.get(optionGroup.code) : undefined;
-                if (shared) {
-                    // Use the pre-created shared option group
-                    if (!existingGroups.some(g => idsAreEqual(g.id, shared.groupId))) {
-                        await this.fastImporter.addOptionGroupToProduct(productId, shared.groupId);
-                    }
+                const existingGroup = groupMatches[optionGroupIndex];
+                if (optionGroup.code && !existingGroup) {
+                    // A shared option group which the Product does not have yet
+                    const shared = await this.getSharedOptionGroup(
+                        ctx,
+                        optionGroup.code,
+                        sharedGroupEntries,
+                        sharedGroupMap,
+                    );
+                    await this.fastImporter.addOptionGroupToProduct(productId, shared.groupId);
                     for (const value of optionGroupMainTranslation.values) {
                         const optionId = shared.optionIds.get(value);
                         if (!optionId) {
                             throw new Error(
-                                `Option value "${value}" not found in shared option group "${optionGroup.code ?? ''}"`,
+                                `Option value "${value}" not found in shared option group "${optionGroup.code}"`,
                             );
                         }
                         optionsMap[`${optionGroupIndex}_${value}`] = optionId;
                     }
                 } else {
-                    // A product-specific option group: the Product's own when it is updated, or a new one
-                    const code = normalizeString(
-                        `${productMainTranslation.name}-${optionGroupMainTranslation.name}`,
-                        '-',
-                    );
-                    const existingGroup = existingGroups.find(g =>
-                        idsAreEqual(g.id, groupMatches[optionGroupIndex]),
-                    );
+                    // A group the Product has, or a new product-specific one
                     const groupId =
                         existingGroup?.id ??
                         (await this.fastImporter.createProductOptionGroup({
-                            code,
+                            code: normalizeString(
+                                `${productMainTranslation.name}-${optionGroupMainTranslation.name}`,
+                                '-',
+                            ),
                             options: optionGroupMainTranslation.values.map(name => ({}) as any),
                             translations: optionGroup.translations.map(translation => {
                                 return {
@@ -368,18 +377,10 @@ export class Importer {
                     variant.translations,
                     ctx.languageCode,
                 );
-                const existingVariant = variant.sku ? variantMatches.get(variant.sku) : undefined;
-                const variantError = this.getVariantRowError(
-                    variant,
-                    productMainTranslation.name,
-                    isUpdate,
-                    existingVariant,
-                    updatedVariantIds,
-                );
-                if (variantError) {
-                    errors.push(variantError);
+                if (variantErrors.has(variant)) {
                     continue;
                 }
+                const existingVariant = variant.sku ? variantMatches.get(variant.sku) : undefined;
                 const createVariantAssets = await this.assetImporter.getAssets(variant.assetPaths, ctx);
                 const variantAssets = createVariantAssets.assets;
                 if (createVariantAssets.errors.length) {
@@ -556,61 +557,66 @@ export class Importer {
     }
 
     /**
-     * For each option group of the row, the id of the existing group it updates, or undefined for a
-     * group to create. A shared group (with a code) is matched by its code. A product-specific
-     * group is matched among the Product's own groups by its derived code, or by its name when the
-     * Product was renamed, and never to a group which other Products also use. An update must match
-     * every group of the Product, and add none: otherwise the Product would have more groups than
-     * its variants have options, so the row is reported instead.
+     * For each option group of the row, the existing group of the Product it updates, or undefined
+     * for a group to create. A shared group (with a code) is matched by its code, and a
+     * product-specific group by its derived code, or by its name when the Product was renamed. A
+     * group the Product has always matches, also one which other Products use, such as a shared
+     * group or the group of a Product duplicated in the Admin.
+     *
+     * The row is reported instead when an update does not match every group of the Product, or
+     * adds one, as the Product would then have more groups than its variants have options, or when
+     * it would add an option to a product-specific group which other Products also use.
      */
     private async matchOptionGroups(
         ctx: RequestContext,
         product: ParsedProduct,
         existingProductId: ID | undefined,
         existingGroups: ProductOptionGroup[],
-        sharedGroupMap: SharedOptionGroupMap,
-    ): Promise<Array<ID | undefined> | string> {
+    ): Promise<Array<ProductOptionGroup | undefined> | string> {
+        if (existingProductId == null) {
+            return product.optionGroups.map(() => undefined);
+        }
         const productName = this.getTranslationByCodeOrFirst(product.translations, ctx.languageCode).name;
-        const groupsOfOtherProducts =
-            existingProductId != null
-                ? await this.getOptionGroupIdsOfOtherProducts(
-                      ctx,
-                      existingProductId,
-                      existingGroups.map(g => g.id),
-                  )
-                : new Set<string>();
         const matches = product.optionGroups.map(optionGroup => {
-            const shared = optionGroup.code ? sharedGroupMap.get(optionGroup.code) : undefined;
-            if (shared) {
-                return existingProductId == null ||
-                    existingGroups.some(g => idsAreEqual(g.id, shared.groupId))
-                    ? shared.groupId
-                    : undefined;
+            if (optionGroup.code) {
+                return existingGroups.find(g => g.code === optionGroup.code);
             }
             const name = this.getTranslationByCodeOrFirst(optionGroup.translations, ctx.languageCode).name;
             const code = normalizeString(`${productName}-${name}`, '-');
-            return existingGroups.find(
-                g =>
-                    !groupsOfOtherProducts.has(String(g.id)) &&
-                    (g.code === code || g.translations.some(t => t.name === name)),
-            )?.id;
+            return existingGroups.find(g => g.code === code || g.translations.some(t => t.name === name));
         });
-        if (existingProductId == null) {
-            return matches;
-        }
-        const matched = unique(matches.filter(id => id != null).map(String));
+        const matched = unique(matches.filter(g => g != null).map(g => String(g.id)));
         if (matched.length !== matches.length || matched.length !== existingGroups.length) {
             return (
                 `The option groups of product "${productName}" do not match those of the existing Product, so ` +
                 "the row is not imported. Change the Product's options in the Admin."
             );
         }
+        const groupsOfOtherProducts = await this.getOptionGroupIdsOfOtherProducts(
+            ctx,
+            existingProductId,
+            existingGroups.map(g => g.id),
+        );
+        for (const [index, optionGroup] of product.optionGroups.entries()) {
+            const group = matches[index];
+            if (optionGroup.code || !group || !groupsOfOtherProducts.has(String(group.id))) {
+                continue;
+            }
+            const { values } = this.getTranslationByCodeOrFirst(optionGroup.translations, ctx.languageCode);
+            const newValue = values.find(value => !this.findOption(group, value));
+            if (newValue != null) {
+                return (
+                    `The option "${newValue}" of product "${productName}" would be added to the option group ` +
+                    `"${group.code}", which other Products also use, so the row is not imported. Add the option in the Admin.`
+                );
+            }
+        }
         return matches;
     }
 
     /**
      * The ids of those of the given ProductOptionGroups which a Product other than the given one also
-     * uses, such as a shared group.
+     * uses, such as a shared group. Deleted Products are left out.
      */
     private async getOptionGroupIdsOfOtherProducts(
         ctx: RequestContext,
@@ -627,8 +633,34 @@ export class Importer {
             .select('optionGroup.id', 'groupId')
             .where('optionGroup.id IN (:...groupIds)', { groupIds })
             .andWhere('product.id != :productId', { productId })
+            .andWhere('product.deletedAt IS NULL')
             .getRawMany();
         return new Set(found.map(row => String(row.groupId)));
+    }
+
+    /**
+     * The errors of the variant rows which are not imported, found before the row writes anything.
+     */
+    private getVariantRowErrors(
+        productName: string,
+        variants: ParsedProductVariant[],
+        variantMatches: Map<string, ProductVariantSkuMatch>,
+        isUpdate: boolean,
+        updatedVariantIds: Set<string>,
+    ): Map<ParsedProductVariant, string> {
+        const variantErrors = new Map<ParsedProductVariant, string>();
+        // The variants this row updates, so that a SKU repeated within the row is reported too
+        const updated = new Set(updatedVariantIds);
+        for (const variant of variants) {
+            const existingVariant = variant.sku ? variantMatches.get(variant.sku) : undefined;
+            const error = this.getVariantRowError(variant, productName, isUpdate, existingVariant, updated);
+            if (error) {
+                variantErrors.set(variant, error);
+            } else if (existingVariant) {
+                updated.add(String(existingVariant.id));
+            }
+        }
+        return variantErrors;
     }
 
     /**
@@ -716,6 +748,16 @@ export class Importer {
     }
 
     /**
+     * The option of the group with the code or the name of the value, if the group has one.
+     */
+    private findOption(group: ProductOptionGroup, value: string) {
+        const code = normalizeString(value, '-');
+        return group.options.find(
+            o => o.deletedAt == null && (o.code === code || o.translations.some(t => t.name === value)),
+        );
+    }
+
+    /**
      * The options of an option group for the given values, keyed by value: the group's existing
      * options, matched by code or by name, and new ones for the other values.
      */
@@ -731,9 +773,7 @@ export class Importer {
             (val, index) => [index, val] as const,
         )) {
             const code = normalizeString(value, '-');
-            const existingOption = existingGroup?.options.find(
-                o => o.deletedAt == null && (o.code === code || o.translations.some(t => t.name === value)),
-            );
+            const existingOption = existingGroup && this.findOption(existingGroup, value);
             const optionId =
                 existingOption?.id ??
                 (await this.fastImporter.createProductOption({
@@ -824,20 +864,9 @@ export class Importer {
     }
 
     /**
-     * Performs a first-pass analysis of all parsed products to identify option groups
-     * that should be shared. Only groups with an explicit code (from the `name:code` CSV syntax)
-     * are shared. Groups without a code are always product-scoped.
-     *
-     * Returns a map of code -> { groupId, optionIds } for shared groups that have
-     * been pre-created.
+     * The first occurrence in the rows of each option group with an explicit code: a shared group.
      */
-    private async buildSharedOptionGroupMap(
-        ctx: RequestContext,
-        rows: ParsedProductWithVariants[],
-    ): Promise<SharedOptionGroupMap> {
-        const sharedGroupMap: SharedOptionGroupMap = new Map();
-
-        // Collect the first occurrence of each explicit-code option group
+    private collectSharedOptionGroups(rows: ParsedProductWithVariants[]): Map<string, ParsedOptionGroup> {
         const codeEntries = new Map<string, ParsedOptionGroup>();
         for (const { product } of rows) {
             for (const optionGroup of product.optionGroups) {
@@ -846,28 +875,45 @@ export class Importer {
                 }
             }
         }
+        return codeEntries;
+    }
 
-        // Pre-create each shared option group, or reuse the one an earlier import created
-        for (const [code, optionGroup] of codeEntries) {
-            const ogMainTranslation = this.getTranslationByCodeOrFirst(
-                optionGroup.translations,
-                ctx.languageCode,
-            );
-            const existingGroup = await this.fastImporter.findProductOptionGroupByCode(code);
-            const groupId =
-                existingGroup?.id ??
-                (await this.fastImporter.createProductOptionGroup({
-                    code,
-                    options: ogMainTranslation.values.map(() => ({}) as any),
-                    translations: optionGroup.translations.map(translation => ({
-                        languageCode: translation.languageCode,
-                        name: translation.name,
-                    })),
-                }));
-            const optionIds = await this.getOrCreateOptions(ctx, groupId, optionGroup, existingGroup);
-            sharedGroupMap.set(code, { groupId, optionIds });
+    /**
+     * The shared option group with the code, created or reused (the one an earlier import created)
+     * when the first row which uses it is imported, with its options.
+     */
+    private async getSharedOptionGroup(
+        ctx: RequestContext,
+        code: string,
+        sharedGroupEntries: Map<string, ParsedOptionGroup>,
+        sharedGroupMap: SharedOptionGroupMap,
+    ): Promise<{ groupId: ID; optionIds: Map<string, ID> }> {
+        const known = sharedGroupMap.get(code);
+        if (known) {
+            return known;
         }
-
-        return sharedGroupMap;
+        const optionGroup = sharedGroupEntries.get(code);
+        if (!optionGroup) {
+            throw new InternalServerError(`No shared option group "${code}" in the rows`);
+        }
+        const ogMainTranslation = this.getTranslationByCodeOrFirst(
+            optionGroup.translations,
+            ctx.languageCode,
+        );
+        const existingGroup = await this.fastImporter.findProductOptionGroupByCode(code);
+        const groupId =
+            existingGroup?.id ??
+            (await this.fastImporter.createProductOptionGroup({
+                code,
+                options: ogMainTranslation.values.map(() => ({}) as any),
+                translations: optionGroup.translations.map(translation => ({
+                    languageCode: translation.languageCode,
+                    name: translation.name,
+                })),
+            }));
+        const optionIds = await this.getOrCreateOptions(ctx, groupId, optionGroup, existingGroup);
+        const shared = { groupId, optionIds };
+        sharedGroupMap.set(code, shared);
+        return shared;
     }
 }
