@@ -24,6 +24,7 @@ import {
     RequestContext,
     ShippingCalculator,
     StockLevelService,
+    TransactionalConnection,
 } from '@vendure/core';
 import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
 import path from 'path';
@@ -952,6 +953,30 @@ describe('Order modification', () => {
     });
 
     describe('wet run', () => {
+        // OSS-1836: a tool that reads the orders priced since a point in time relies on the
+        // order's updatedAt moving whenever its prices are recalculated.
+        it('moves updatedAt when the modification leaves the totals as they were', async () => {
+            const order = await createOrderAndTransitionToModifyingState([
+                { productVariantId: 'T_1', quantity: 1 },
+            ]);
+            const orders = server.app.get(TransactionalConnection).rawConnection.getRepository(Order);
+            const before = (await orders.findOneByOrFail({ id: order.id })).updatedAt;
+            await new Promise(resolve => setTimeout(resolve, 1100));
+
+            const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                input: {
+                    dryRun: false,
+                    orderId: order.id,
+                    surcharges: [{ price: 0, priceIncludesTax: false, description: 'Free gift wrap' }],
+                },
+            });
+            orderWithModificationsGuard.assertSuccess(modifyOrder);
+            expect(modifyOrder.totalWithTax).toBe(order.totalWithTax);
+
+            const after = (await orders.findOneByOrFail({ id: order.id })).updatedAt;
+            expect(after.getTime()).toBeGreaterThan(before.getTime());
+        });
+
         async function assertModifiedOrderIsPersisted(order: OrderWithModificationsFragment) {
             const { order: order2 } = await adminClient.query(getOrderDocument, {
                 id: order.id,
