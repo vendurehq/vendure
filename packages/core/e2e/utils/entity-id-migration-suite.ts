@@ -209,7 +209,7 @@ export function entityIdMigrationSuite(
             esc = (name: string) => rawConnection.driver.escape(name);
             typesChange = isUuid && rawConnection.driver.normalizeType({ type: 'uuid' }) === 'uuid';
 
-            // Two active Orders, whose taxZoneId the OrderCalculator sets.
+            // Two active Orders, whose taxZoneId order pricing sets.
             const variantIds: Array<{ id: string }> = await queryRunner.query(
                 `SELECT ${esc('id')} AS ${esc('id')} FROM ${esc(table('product_variant'))} ORDER BY ${esc('id')}`,
             );

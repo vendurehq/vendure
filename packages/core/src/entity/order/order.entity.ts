@@ -372,17 +372,14 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
 
     /**
      * @description
-     * The charges of the lines and shipping lines.
+     * The charges of the lines.
      *
      * @since 4.0.0
      */
-    @Calculated({ relations: ['lines', 'shippingLines'] })
+    @Calculated({ relations: ['lines'] })
     get charges(): PricedCharge[] {
         this.throwIfLinesNotJoined('charges');
-        return [
-            ...(this.lines ?? []).flatMap(line => line.charges ?? []),
-            ...(this.shippingLines ?? []).flatMap(shippingLine => shippingLine.charges ?? []),
-        ];
+        return (this.lines ?? []).flatMap(line => line.charges ?? []);
     }
 
     /**

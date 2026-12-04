@@ -2205,7 +2205,7 @@ export type Order = Node & {
   /** An order is active as long as the payment process has not been completed */
   active: Scalars['Boolean']['output'];
   billingAddress?: Maybe<OrderAddress>;
-  /** The charges on the OrderLines and ShippingLines, such as deposits or eco fees */
+  /** The charges on the OrderLines, such as deposits or eco fees */
   charges: Array<Charge>;
   /** A unique code for the Order */
   code: Scalars['String']['output'];
@@ -3724,7 +3724,6 @@ export type ShippingCountryNotInMarketError = ErrorResult & {
 
 export type ShippingLine = {
   __typename?: 'ShippingLine';
-  charges: Array<Charge>;
   customFields?: Maybe<Scalars['JSON']['output']>;
   discountedPrice: Scalars['Money']['output'];
   discountedPriceWithTax: Scalars['Money']['output'];

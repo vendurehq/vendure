@@ -109,6 +109,7 @@ import { ConfigService } from '../../config/config.service';
 import { Logger } from '../../config/logger/vendure-logger';
 import { marketSellsInto } from '../../config/market/market-resolution-strategy';
 import {
+    OrderPricingOptions,
     OrderPricingPrevious,
     OrderPricingProblem,
     OrderPricingProblemCode,
@@ -150,7 +151,6 @@ import { ChannelEnabledChecker } from '../helpers/channel-enabled-checker/channe
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { FulfillmentState } from '../helpers/fulfillment-state-machine/fulfillment-state';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
-import { ApplyPriceAdjustmentsOptions } from '../helpers/order-calculator/order-calculator';
 import { OrderMerger } from '../helpers/order-merger/order-merger';
 import { OrderModifier, StrategyLineShortfall } from '../helpers/order-modifier/order-modifier';
 import { CANCELLATION_ORDER_RELATIONS } from '../helpers/order-pricing/order-cancellation';
@@ -275,10 +275,10 @@ export interface RepriceOrderInput {
     /**
      * @description
      * How the run treats shipping and the promotions already on the Order: see
-     * {@link ApplyPriceAdjustmentsOptions}. On a seller Order, shipping is never recalculated and
+     * {@link OrderPricingOptions}. On a seller Order, shipping is never recalculated and
      * the promotions are frozen: it keeps the discounts copied from its aggregate Order.
      */
-    options?: ApplyPriceAdjustmentsOptions;
+    options?: OrderPricingOptions;
     /**
      * @description
      * What was paid before this run: see `OrderPricingInput.previous`.
@@ -3760,7 +3760,7 @@ export class OrderService implements OnApplicationBootstrap {
         order: Order,
         updatedOrderLines?: OrderLine[],
         relations?: RelationPaths<Order>,
-        options?: ApplyPriceAdjustmentsOptions,
+        options?: OrderPricingOptions,
     ): Promise<Order> {
         return this.repriceOrder(ctx, order, {
             reason: 'cart',
@@ -3798,7 +3798,7 @@ export class OrderService implements OnApplicationBootstrap {
         // once per seller Order. Only the tax is worked out again, from the copied values.
         const isSellerOrder = order.type === OrderType.Seller;
         const reason = isSellerOrder ? 'split' : input.reason;
-        const options: ApplyPriceAdjustmentsOptions = isSellerOrder
+        const options: OrderPricingOptions = isSellerOrder
             ? {
                   ...input.options,
                   recalculateShipping: false,

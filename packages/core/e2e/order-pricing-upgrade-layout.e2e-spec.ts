@@ -53,7 +53,10 @@ describe('Order pricing upgrade from v3 with the v4 upgrade plugin', () => {
             if (byTable.has(metadata)) {
                 continue;
             }
-            const own = V4_UPGRADE_LAYOUT_1_COLUMNS.filter(o => metadataOfLayout(o.entity) === metadata);
+            // A dropped staging column has no v4 column to compare.
+            const own = V4_UPGRADE_LAYOUT_1_COLUMNS.filter(
+                o => metadataOfLayout(o.entity) === metadata && !o.dropped,
+            );
             const select = own
                 .map(o => {
                     const name = metadata.findColumnWithPropertyName(o.v4Name)!.databaseName;
@@ -83,7 +86,8 @@ describe('Order pricing upgrade from v3 with the v4 upgrade plugin', () => {
         if (!only) {
             for (const c of V4_UPGRADE_LAYOUT_1_COLUMNS) {
                 const metadata = metadataOfLayout(c.entity);
-                const v4Column = metadata.findColumnWithPropertyName(c.v4Name)!;
+                const { entity, v4Name } = c.dropped?.definedAs ?? c;
+                const v4Column = metadataOfLayout(entity).findColumnWithPropertyName(v4Name)!;
                 const options = TableUtils.createTableColumnOptions(v4Column, ds().driver);
                 await qr.addColumn(
                     metadata.tablePath,
@@ -380,14 +384,18 @@ describe('Order pricing upgrade from v3 with the v4 upgrade plugin', () => {
             `A staged surcharge of @vendure/v4-upgrade-plugin has a source other than INTENT, PRICING or null: order ${filled} has "unknown".`,
         );
         await withQueryRunner(qr =>
-            qr.query(`UPDATE ${esc('v4_staged_surcharge')} SET ${esc('source')} = 'INTENT' WHERE ${esc('source')} = 'unknown'`),
+            qr.query(
+                `UPDATE ${esc('v4_staged_surcharge')} SET ${esc('source')} = 'INTENT' WHERE ${esc('source')} = 'unknown'`,
+            ),
         );
         const ran = await runMigrations(files);
         expect(ran.length).toBe(3);
 
         const rounding = [V3_MIGRATION_ROUNDING, 0, 0];
         const expected = stored.map((o, i) =>
-            i < 2 ? { ...o, surcharges: [...o.surcharges, ...(i === 0 ? [rounding, rounding] : [rounding])] } : o,
+            i < 2
+                ? { ...o, surcharges: [...o.surcharges, ...(i === 0 ? [rounding, rounding] : [rounding])] }
+                : o,
         );
         // The staged values replaced the stale v3 ones, and the CancellationLine rows of the filled
         // order got their staged prices.
@@ -485,7 +493,9 @@ describe('Order pricing upgrade from v3 with the v4 upgrade plugin', () => {
             await qr.query(
                 `ALTER TABLE ${tableName(metadataOf('OrderLine'))} RENAME COLUMN ${esc('v4LinePrice')} TO ${esc('linePrice')}`,
             );
-            await qr.query(`ALTER TABLE ${order} RENAME COLUMN ${esc('v4PricingMeta')} TO ${esc('pricingMeta')}`);
+            await qr.query(
+                `ALTER TABLE ${order} RENAME COLUMN ${esc('v4PricingMeta')} TO ${esc('pricingMeta')}`,
+            );
             await qr.query(
                 // Keeping `updatedAt`, which MySQL would otherwise set to now
                 `UPDATE ${order} SET ${esc('subTotal')} = ${esc('v4SubTotal')}, ${esc('updatedAt')} = ${esc('updatedAt')}

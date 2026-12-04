@@ -4,6 +4,7 @@ import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
 
 import { markChangedOrders, readUpgradeState, upgradeTablePath } from './v4_0_order_pricing_backfill';
 import { BackfillTables } from './v4_0_order_pricing_backfill_tables';
+import { temporaryColumn, withTemporaryColumns } from './v4_0_order_pricing_v39_columns';
 
 // The v4 migration of a database that `@vendure/v4-upgrade-plugin` prepared on 3.x (Linear
 // OSS-1835). The plugin adds the v4 order pricing columns under staging names ("layout 1"),
@@ -23,6 +24,11 @@ export interface V4UpgradeLayoutColumn {
     v4Name: string;
     /** 3.x has a column named `v4Name` on the same table, which still holds v3 values. */
     replacesV3Column: boolean;
+    /**
+     * v4 has no `v4Name` column: the staging column is dropped. Its definition is that of the
+     * `definedAs` column.
+     */
+    dropped?: { definedAs: { entity: LayoutEntity; v4Name: string } };
 }
 
 /** The plugin's unique index on the order and the staging `pricingKey`. */
@@ -67,13 +73,11 @@ export const V4_UPGRADE_LAYOUT_1_COLUMNS: readonly V4UpgradeLayoutColumn[] = [
         'pricingKey',
     ]),
     ...columns('OrderLine', ['adjustments', 'taxLines'], true),
-    ...columns('ShippingLine', [
-        'price',
-        'priceWithTax',
-        'discountedPrice',
-        'discountedPriceWithTax',
-        'charges',
-    ]),
+    ...columns('ShippingLine', ['price', 'priceWithTax', 'discountedPrice', 'discountedPriceWithTax']),
+    {
+        ...columns('ShippingLine', ['charges'])[0],
+        dropped: { definedAs: { entity: 'OrderLine', v4Name: 'charges' } },
+    },
     ...columns('ShippingLine', ['adjustments', 'taxLines'], true),
     ...columns('Surcharge', ['type', 'source', 'price', 'priceWithTax']),
     ...columns('Surcharge', ['taxLines'], true),
@@ -107,7 +111,10 @@ function metadataOf(t: BackfillTables, entity: LayoutEntity): EntityMetadata {
     }
 }
 
-/** A layout column with its database names: the staging column and the v4 column. */
+/**
+ * A layout column with its database names: the staging column and the v4 column. For a dropped
+ * column, `v4Column` is the column whose definition it has.
+ */
 interface ResolvedColumn extends V4UpgradeLayoutColumn {
     metadata: EntityMetadata;
     v4Column: ColumnMetadata;
@@ -117,9 +124,10 @@ interface ResolvedColumn extends V4UpgradeLayoutColumn {
 function resolveColumns(t: BackfillTables, dataSource: DataSource): ResolvedColumn[] {
     return V4_UPGRADE_LAYOUT_1_COLUMNS.map(c => {
         const metadata = metadataOf(t, c.entity);
-        const v4Column = metadata.findColumnWithPropertyName(c.v4Name);
+        const { entity, v4Name } = c.dropped?.definedAs ?? c;
+        const v4Column = metadataOf(t, entity).findColumnWithPropertyName(v4Name);
         if (!v4Column) {
-            throw new Error(`Could not find the ${metadata.name}.${c.v4Name} column`);
+            throw new Error(`Could not find the ${metadataOf(t, entity).name}.${v4Name} column`);
         }
         return {
             ...c,
@@ -187,6 +195,7 @@ export async function detectV4UpgradeLayout(queryRunner: QueryRunner): Promise<1
  * - a staging column that becomes a new v4 column stands for that column;
  * - a staging column that replaces a v3 column of the v4 name (such as `v4Adjustments`) is kept
  *   next to it: the v3 column still holds the v3 values of the orders that the backfill converts;
+ * - a staging column that v4 has no column for is kept, for the layout migration to drop;
  * - the plugin's index stands for the v4 index on the order and `pricingKey`.
  *
  * The metadata is restored afterwards.
@@ -200,21 +209,8 @@ export async function withV4UpgradeLayoutNames<T>(dataSource: DataSource, fn: ()
     const renamed: Array<{ column: ColumnMetadata; databaseName: string }> = [];
     const added: Array<{ metadata: EntityMetadata; column: ColumnMetadata }> = [];
     for (const c of resolveColumns(t, dataSource)) {
-        if (c.replacesV3Column) {
-            const column: ColumnMetadata = Object.assign(
-                Object.create(Object.getPrototypeOf(c.v4Column)),
-                c.v4Column,
-                {
-                    propertyName: c.propertyName,
-                    propertyPath: c.propertyName,
-                    databaseName: c.stagingName,
-                    databasePath: c.stagingName,
-                    databaseNameWithoutPrefixes: c.stagingName,
-                    isNullable: true,
-                    default: undefined,
-                },
-            );
-            c.metadata.columns.push(column);
+        if (c.replacesV3Column || c.dropped) {
+            const column = temporaryColumn(c.metadata, c.v4Column, c.propertyName, c.stagingName);
             added.push({ metadata: c.metadata, column });
             continue;
         }
@@ -235,14 +231,11 @@ export async function withV4UpgradeLayoutNames<T>(dataSource: DataSource, fn: ()
     const indexName = index.name;
     index.name = V4_UPGRADE_LAYOUT_INDEX;
     try {
-        return await fn();
+        return await withTemporaryColumns(added, fn);
     } finally {
         index.name = indexName;
         for (const { column, databaseName } of renamed) {
             column.databaseName = databaseName;
-        }
-        for (const { metadata, column } of added) {
-            metadata.columns.splice(metadata.columns.indexOf(column), 1);
         }
     }
 }
@@ -257,8 +250,8 @@ export async function withV4UpgradeLayoutNames<T>(dataSource: DataSource, fn: ()
 export interface V4UpgradeLayoutResult {
     /**
      * @description
-     * The staging columns that got their v4 names, or were merged into the v3 column. A run that
-     * resumes counts only the columns that were left.
+     * The staging columns that got their v4 names, were merged into the v3 column, or were
+     * dropped. A run that resumes counts only the columns that were left.
      */
     columns: number;
     /**
@@ -289,7 +282,8 @@ const STAGED_SOURCES: Record<string, string> = {
  * layout 1). The migration that `vendure migrate generate` writes for such a database runs it
  * after the schema migration and before {@link backfillOrderPricingSnapshot}:
  *
- * - each staging column gets its v4 name;
+ * - each staging column gets its v4 name, but `v4Charges` of `shipping_line`, which v4 has no
+ *   column for, is dropped;
  * - some filled orders lose their `total`, so the backfill converts them again from their v3
  *   values: the orders that changed at or after the plugin's high-water mark (all of them when
  *   there is no mark), the orders with a cancellation from before v3.9 (which have no
@@ -331,7 +325,13 @@ export async function applyV4UpgradeLayout(queryRunner: QueryRunner): Promise<V4
     const alter = (c: ResolvedColumn) => `ALTER TABLE ${t.table(c.metadata)}`;
     let takenOver = 0;
 
-    for (const c of resolved.filter(r => !r.replacesV3Column && has(r))) {
+    for (const c of resolved.filter(r => r.dropped && has(r))) {
+        await queryRunner.query(`${alter(c)} DROP COLUMN ${t.esc(c.stagingName)}`);
+        takenOver++;
+    }
+    const kept = resolved.filter(r => !r.dropped);
+
+    for (const c of kept.filter(r => !r.replacesV3Column && has(r))) {
         await queryRunner.query(
             `${alter(c)} RENAME COLUMN ${t.esc(c.stagingName)} TO ${t.esc(c.v4Column.databaseName)}`,
         );
@@ -341,11 +341,11 @@ export async function applyV4UpgradeLayout(queryRunner: QueryRunner): Promise<V4
     const ordersToConvertAgain = await markOrdersToConvertAgain(
         queryRunner,
         t,
-        resolved.filter(r => !r.replacesV3Column || has(r)),
+        kept.filter(r => !r.replacesV3Column || has(r)),
     );
 
     const filled = `SELECT ${t.col(t.order, 'id')} FROM ${t.table(t.order)} WHERE ${t.col(t.order, 'total')} IS NOT NULL`;
-    const replacing = resolved.filter(r => r.replacesV3Column && has(r));
+    const replacing = kept.filter(r => r.replacesV3Column && has(r));
     for (const metadata of new Set(replacing.map(r => r.metadata))) {
         const own = replacing.filter(r => r.metadata === metadata);
         const set = own.map(r => `${t.esc(r.v4Column.databaseName)} = ${t.esc(r.stagingName)}`).join(', ');

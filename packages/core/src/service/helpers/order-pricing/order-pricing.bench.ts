@@ -23,7 +23,6 @@ import { ConfigService } from '../../../config/config.service';
 import { MockConfigService } from '../../../config/config.service.mock';
 import { DefaultOrderPricingStrategy } from '../../../config/order/default-order-pricing-strategy';
 import { PromotionCondition } from '../../../config/promotion/promotion-condition';
-import { DefaultOrderTaxCalculationStrategy } from '../../../config/tax/default-order-tax-calculation-strategy';
 import { DefaultTaxLineCalculationStrategy } from '../../../config/tax/default-tax-line-calculation-strategy';
 import { DefaultTaxZoneStrategy } from '../../../config/tax/default-tax-zone-strategy';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
@@ -44,10 +43,10 @@ import { ShippingMethodService } from '../../services/shipping-method.service';
 import { TaxRateService } from '../../services/tax-rate.service';
 import { ZoneService } from '../../services/zone.service';
 import { ListQueryBuilder } from '../list-query-builder/list-query-builder';
-import { OrderCalculator } from '../order-calculator/order-calculator';
 import { ShippingCalculator } from '../shipping-calculator/shipping-calculator';
 
 import { OrderPricingRunner } from './order-pricing-runner';
+import { OrderTaxTargetResolver } from './order-tax-target-resolver';
 
 const ITERATIONS = Number(process.env.BENCH_ITERATIONS ?? 1000);
 const SIZES = [5, 20, 200];
@@ -145,7 +144,7 @@ describe('order pricing run', () => {
         const module = await Test.createTestingModule({
             providers: [
                 // The default strategy reads the tax target helpers from it.
-                OrderCalculator,
+                OrderTaxTargetResolver,
                 OrderPricingRunner,
                 { provide: TransactionalConnection, useValue: {} },
                 RequestContextCacheService,
@@ -179,7 +178,7 @@ describe('order pricing run', () => {
         config.taxOptions = {
             taxZoneStrategy: new DefaultTaxZoneStrategy(),
             taxLineCalculationStrategy: new DefaultTaxLineCalculationStrategy(),
-            orderTaxCalculationStrategy: new DefaultOrderTaxCalculationStrategy(),
+            taxRounding: 'line',
         };
         const strategy = new DefaultOrderPricingStrategy();
         await strategy.init(new Injector(module));

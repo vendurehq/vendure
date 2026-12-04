@@ -4,6 +4,7 @@ import { pick } from '@vendure/common/lib/pick';
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../../api/common/request-context';
+import { lineQuoteOf } from '../../../common/order-pricing/price-arithmetic';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { OrderLinePriceResult } from '../../../config/order/order-pricing-strategy';
@@ -161,8 +162,6 @@ export class OrderSplitter {
                     'customFields',
                     'sellerId',
                     'initialListPrice',
-                    'quotedLinePrice',
-                    'quotedQuantity',
                     'appliedPriceList',
                     'listPrice',
                     'listPriceIncludesTax',
@@ -172,7 +171,8 @@ export class OrderSplitter {
                 ]),
             }),
         );
-        return newLine;
+        // The seller line is priced like the line it copies, which may have a quote.
+        return Object.assign(newLine, lineQuoteOf(line));
     }
 
     private async duplicateShippingLine(

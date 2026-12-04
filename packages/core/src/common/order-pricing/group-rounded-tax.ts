@@ -1,6 +1,6 @@
 import { summate } from '@vendure/common/lib/shared-utils';
 
-import { OrderTaxRounding } from '../../config/tax/order-tax-calculation-strategy';
+import { OrderTaxRounding } from '../../config/tax/order-tax-rounding';
 import { Order, OrderLine, ShippingLine, Surcharge } from '../../entity';
 import { InternalServerError } from '../error/errors';
 import { roundMoney } from '../round-money';
@@ -27,8 +27,7 @@ export type PricedPart = OrderLine | ShippingLine | Surcharge;
  * Rounds the tax once per rate group. Every cent must be on
  * a part, so the group's tax is spread over its parts by largest remainder. Lines (with the
  * charges taxed like them), the charges with their own tax lines and the surcharges form one
- * set of groups, and shipping lines another, as the tax summary of
- * `OrderLevelTaxCalculationStrategy` groups them. The tax of a charge
+ * set of groups, and shipping lines another. The tax of a charge
  * with its own tax lines is returned in `charges`. Without `withCharges`, the charges are left
  * out, as for the totals that promotions test.
  */

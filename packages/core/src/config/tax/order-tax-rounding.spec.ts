@@ -10,33 +10,29 @@ import {
     createOrder,
     createRequestContext,
     rates,
+    rateTaxSummary,
     taxCategoryStandard,
     withRateAmounts,
 } from '../../testing/order-test-utils';
 import { ensureConfigLoaded } from '../config-helpers';
 
-import { DefaultOrderTaxCalculationStrategy } from './default-order-tax-calculation-strategy';
-import { OrderLevelTaxCalculationStrategy } from './order-level-tax-calculation-strategy';
-import { OrderTaxCalculationStrategy } from './order-tax-calculation-strategy';
+import { OrderTaxRounding } from './order-tax-rounding';
 
-// The price fields of the parts are stored. The strategies read them from a pricing working copy,
-// whose prices are live. Vendure adds up the totals, rounded as the strategy's taxRounding says.
-const totalsOf = (strategy: OrderTaxCalculationStrategy, order: Order) => {
-    withRateAmounts(order, strategy.taxRounding);
-    return pricingRunTotals(order, strategy.taxRounding);
+// The price fields of the parts are stored. They are read from a pricing working copy, whose
+// prices are live. Vendure adds up the totals, rounded as taxOptions.taxRounding says.
+const totalsOf = (taxRounding: OrderTaxRounding, order: Order) => {
+    withRateAmounts(order, taxRounding);
+    return pricingRunTotals(order, taxRounding);
 };
-const summaryOf = (strategy: OrderTaxCalculationStrategy, order: Order) => {
-    withRateAmounts(order, strategy.taxRounding);
-    return strategy.calculateTaxSummary(order);
-};
+const summaryOf = (taxRounding: OrderTaxRounding, order: Order) => rateTaxSummary(order, taxRounding);
 
-describe('OrderTaxCalculationStrategy', () => {
+describe('taxOptions.taxRounding', () => {
     beforeAll(async () => {
         await ensureConfigLoaded();
     });
 
-    describe('DefaultOrderTaxCalculationStrategy', () => {
-        const strategy = new DefaultOrderTaxCalculationStrategy();
+    describe("'line'", () => {
+        const strategy: OrderTaxRounding = 'line';
 
         it('sums per-line totals for a single tax rate', () => {
             const ctx = createRequestContext({ pricesIncludeTax: false });
@@ -183,26 +179,6 @@ describe('OrderTaxCalculationStrategy', () => {
         });
 
         // OSS-1507: an ERP returns the absolute tax, rounded its own way (199.4875 becomes 199.50).
-        it('uses the absolute tax amounts of the tax lines', () => {
-            const ctx = createRequestContext({ pricesIncludeTax: false });
-            const order = createOrder({
-                ctx,
-                lines: [{ listPrice: 398975, taxCategory: taxCategoryStandard, quantity: 1 }],
-            });
-            order.lines[0].taxLines = rates([
-                { taxRate: 5, description: 'VAT', amount: 19950, taxBase: 398975 } as any,
-            ]);
-
-            const totals = totalsOf(strategy, order);
-            const taxSummary = summaryOf(strategy, order);
-
-            expect(totals.subTotal).toBe(398975);
-            expect(totals.subTotalWithTax).toBe(418925);
-            expect(taxSummary).toEqual([
-                { description: 'VAT', taxRate: 5, taxBase: 398975, taxTotal: 19950 },
-            ]);
-        });
-
         it('splits the tax of a line between its tax lines by their amounts', () => {
             const ctx = createRequestContext({ pricesIncludeTax: false });
             const order = createOrder({
@@ -223,8 +199,8 @@ describe('OrderTaxCalculationStrategy', () => {
         });
     });
 
-    describe('OrderLevelTaxCalculationStrategy', () => {
-        const strategy = new OrderLevelTaxCalculationStrategy();
+    describe("'rate-group'", () => {
+        const strategy: OrderTaxRounding = 'rate-group';
 
         it('rounds tax on grouped net subtotal rather than per line', () => {
             const ctx = createRequestContext({ pricesIncludeTax: false });
@@ -238,9 +214,9 @@ describe('OrderTaxCalculationStrategy', () => {
             order.lines[0].taxLines = rates([{ taxRate: 21, description: 'VAT' }]);
             order.lines[1].taxLines = rates([{ taxRate: 21, description: 'VAT' }]);
 
-            const defaultStrategy = new DefaultOrderTaxCalculationStrategy();
-            const defaultTotals = totalsOf(defaultStrategy, order);
-            const defaultTaxSummary = summaryOf(defaultStrategy, order);
+            const lineRounding: OrderTaxRounding = 'line';
+            const defaultTotals = totalsOf(lineRounding, order);
+            const defaultTaxSummary = summaryOf(lineRounding, order);
             const orderLevelTotals = totalsOf(strategy, order);
             const orderLevelTaxSummary = summaryOf(strategy, order);
 
@@ -402,8 +378,8 @@ describe('OrderTaxCalculationStrategy', () => {
                 }),
             ];
 
-            const defaultStrategy = new DefaultOrderTaxCalculationStrategy();
-            const defaultTotals = totalsOf(defaultStrategy, order);
+            const lineRounding: OrderTaxRounding = 'line';
+            const defaultTotals = totalsOf(lineRounding, order);
             const orderLevelTotals = totalsOf(strategy, order);
 
             // Shipping net totals are the same
@@ -498,33 +474,6 @@ describe('OrderTaxCalculationStrategy', () => {
             expect(taxSummary).toEqual([]);
         });
 
-        // OSS-1507
-        it('adds absolute tax amounts to the group without rounding them again', () => {
-            const ctx = createRequestContext({ pricesIncludeTax: false });
-            const order = createOrder({
-                ctx,
-                lines: [
-                    { listPrice: 398975, taxCategory: taxCategoryStandard, quantity: 1 },
-                    { listPrice: 102, taxCategory: taxCategoryStandard, quantity: 1 },
-                ],
-            });
-            order.lines[0].taxLines = rates([
-                { taxRate: 5, description: 'VAT', amount: 19950, taxBase: 398975 } as any,
-            ]);
-            order.lines[1].taxLines = rates([{ taxRate: 5, description: 'VAT' }]);
-
-            const totals = totalsOf(strategy, order);
-            const taxSummary = summaryOf(strategy, order);
-
-            // The totals during a pricing run come from the rates: 5% of 399077, rounded once.
-            expect(totals.subTotal).toBe(399077);
-            expect(totals.subTotalWithTax).toBe(399077 + 19954);
-            // The summary adds 19950 from the amount, plus 5% of 102 = 5.1, rounded once for the group.
-            expect(taxSummary).toEqual([
-                { description: 'VAT', taxRate: 5, taxBase: 399077, taxTotal: 19955 },
-            ]);
-        });
-
         it('derives the undiscounted shipping price from the rate when shipping is free', () => {
             const shippingLine = new ShippingLine({
                 listPrice: 500,
@@ -572,11 +521,11 @@ describe('OrderTaxCalculationStrategy', () => {
 
             const totals = totalsOf(strategy, order);
 
-            // The subTotal is the lines only. The surcharge keeps its absolute tax amount.
+            // The subTotal is the lines only. Tax amounts come from calculateOrderTaxLines() at the
+            // end of a pricing run, so during the run every part is taxed at the rate: 20% of 1000
+            // and of 500.
             expect(totals.subTotalWithTax).toBe(0);
-            expect(order.surcharges[0].priceWithTax).toBe(1205);
-            // Tax amounts come from calculateOrderTaxLines() at the end of a pricing run, so the
-            // totals during the run are taxed at the rate: 20% of 500.
+            expect(order.surcharges[0].priceWithTax).toBe(1200);
             expect(totals.shippingWithTax).toBe(600);
         });
 

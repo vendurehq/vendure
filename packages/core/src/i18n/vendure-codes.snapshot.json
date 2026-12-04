@@ -44,7 +44,7 @@
         "core.config.invalid-custom-fields",
         "core.config.invalid-secret-config-arg",
         "core.config.missing-encryption-strategy",
-        "core.config.removed-calculate-order-totals",
+        "core.config.removed-order-tax-calculation-strategy",
         "core.config.reserved-refund-destination-code",
         "core.config.secret-list-config-arg",
         "core.configurable-argument-is-required",
