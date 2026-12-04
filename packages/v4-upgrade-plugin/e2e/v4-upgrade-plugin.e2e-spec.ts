@@ -149,7 +149,7 @@ describe('V4UpgradePlugin', () => {
             listPriceIncludesTax: 'boolean',
             taxLines: 'text',
             type: 'string',
-            source: 'string',
+            source: 'string null',
             price: 'integer',
             priceWithTax: 'integer',
         });
