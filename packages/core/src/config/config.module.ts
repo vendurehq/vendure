@@ -9,6 +9,7 @@ import { VendureStartupError } from '../common/error/vendure-startup-error';
 import { Injector } from '../common/injector';
 import { InjectableStrategy } from '../common/types/injectable-strategy';
 
+import { PUBLIC_BUYER_TARGET_TYPE } from './catalog/buyer-target-strategy';
 import { resetConfig } from './config-helpers';
 import { ConfigService } from './config.service';
 import { ConfigDefType, getConfigurableOperationDefinitions } from './configurable-operation-registry';
@@ -26,6 +27,7 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
 
     async onApplicationBootstrap() {
         this.validateRefundDestinations();
+        this.validateBuyerTargetStrategies();
         assertNoCalculateOrderTotals(this.configService.taxOptions.orderTaxCalculationStrategy);
         await this.initInjectableStrategies();
         await this.initConfigurableOperations();
@@ -123,6 +125,27 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
         resetConfig();
     }
 
+    private validateBuyerTargetStrategies() {
+        const seen = new Set<string>([PUBLIC_BUYER_TARGET_TYPE]);
+        for (const { type } of this.configService.catalogOptions.buyerTargetStrategies ?? []) {
+            if (!/^[\w-]{1,64}$/.test(type) || seen.has(type)) {
+                throw new VendureStartupError({
+                    code: CORE_STARTUP_ERROR_CODES.invalidBuyerTargetType,
+                    message:
+                        `Invalid BuyerTargetStrategy type "${type}". A type must be unique, not ` +
+                        `"${PUBLIC_BUYER_TARGET_TYPE}", and at most 64 letters, digits, "-" or "_".`,
+                    fix: [
+                        {
+                            description:
+                                'Give each strategy in catalogOptions.buyerTargetStrategies a valid, unique type',
+                        },
+                    ],
+                });
+            }
+            seen.add(type);
+        }
+    }
+
     private validateRefundDestinations() {
         const refundDestinations = this.configService.paymentOptions.refundDestinations ?? [];
         const seen = new Set<string>();
@@ -202,6 +225,7 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
             productVariantPriceSelectionStrategy,
             productVariantPriceUpdateStrategy,
             productVariantBuyerPriceStrategy,
+            buyerTargetStrategies,
             stockDisplayStrategy,
             stockLocationStrategy,
         } = this.configService.catalogOptions;
@@ -273,6 +297,7 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
             productVariantPriceCalculationStrategy,
             productVariantPriceUpdateStrategy,
             productVariantBuyerPriceStrategy,
+            ...(buyerTargetStrategies ?? []),
             orderItemPriceCalculationStrategy,
             orderPricingStrategy,
             ...orderProcess,

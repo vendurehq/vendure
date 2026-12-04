@@ -38,14 +38,15 @@ enum PriceListEntryType {
 }
 
 """
-Who a PriceList is for. `type` is `public`, `customerGroup`, `customer` or `salesChannel`, and
-`targetId` is the id of the targeted entity, or null for `public`.
+Who a PriceList is for. `type` is `public`, `customerGroup`, `customer`, `salesChannel` or a type
+which a plugin registers. `targetId` is the id of the targeted entity, a plugin type's own value, or
+null for `public`.
 
 @since 4.0.0
 """
 type PriceListTarget {
     type: String!
-    targetId: ID
+    targetId: String
 }
 
 """
@@ -118,7 +119,7 @@ A target of a PriceList. `targetId` is required for every type but `public`.
 """
 input PriceListTargetInput {
     type: String!
-    targetId: ID
+    targetId: String
 }
 
 input CreatePriceListInput {

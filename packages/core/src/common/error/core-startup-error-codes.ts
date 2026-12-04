@@ -10,5 +10,6 @@ export const CORE_STARTUP_ERROR_CODES = {
     missingEncryptionStrategy: 'core.config.missing-encryption-strategy',
     reservedRefundDestinationCode: 'core.config.reserved-refund-destination-code',
     duplicateRefundDestinationCode: 'core.config.duplicate-refund-destination-code',
+    invalidBuyerTargetType: 'core.config.invalid-buyer-target-type',
     removedCalculateOrderTotals: 'core.config.removed-calculate-order-totals',
 } as const;
