@@ -236,7 +236,7 @@
           "title": "Custom Fields",
           "slug": "custom-fields",
           "file": "docs/guides/developer-guide/custom-fields/index.mdx",
-          "lastModified": "2026-12-03T08:56:09+01:00"
+          "lastModified": "2026-12-04T10:53:12+01:00"
         },
         {
           "title": "Secret Fields",
@@ -307,13 +307,13 @@
               "title": "Database Migration",
               "slug": "database-migration",
               "file": "docs/guides/developer-guide/migrating-from-v3/database-migration.mdx",
-              "lastModified": "2026-12-03T16:39:39+01:00"
+              "lastModified": "2026-12-04T10:53:12+01:00"
             },
             {
               "title": "Breaking API Changes",
               "slug": "breaking-api-changes",
               "file": "docs/guides/developer-guide/migrating-from-v3/breaking-api-changes.mdx",
-              "lastModified": "2026-12-04T10:18:08+01:00"
+              "lastModified": "2026-12-04T10:53:12+01:00"
             },
             {
               "title": "Storefront Migration",
