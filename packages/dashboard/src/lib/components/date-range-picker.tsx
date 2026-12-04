@@ -1,6 +1,9 @@
 import { DateRangePicker as UiDateRangePicker } from '@vendure-io/ui/components/molecules/date-range-picker';
 import { type DateRangePreset, type DateRangeValue } from '@/vdb/components/ui/date-picker.js';
 import { DefinedDateRange } from '@/vdb/framework/dashboard-widget/widget-filters-context.js';
+import { he } from 'react-day-picker/locale';
+import { useFormatSettings } from '@vendure-io/ui/components/molecules/format-provider';
+
 import { cn } from '@/vdb/lib/utils.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import {
@@ -97,6 +100,8 @@ const presets: readonly DateRangePreset[] = [
 
 export function DateRangePicker({ className, dateRange, onDateRangeChange }: DateRangePickerProps) {
     const { t } = useLingui();
+    const { locale } = useFormatSettings();
+    const calendarLocale = (locale ? new Intl.Locale(locale).language : undefined) === 'he' ? he : undefined;
 
     const value: DateRangeValue = {
         from: toCalendarString(dateRange.from),
@@ -121,7 +126,7 @@ export function DateRangePicker({ className, dateRange, onDateRangeChange }: Dat
             presets={presets}
             clearable={false}
             placeholder={t`Select date range`}
-            calendarProps={{ numberOfMonths: 2, showOutsideDays: false }}
+            calendarProps={{ numberOfMonths: 2, showOutsideDays: false, locale: calendarLocale }}
         />
     );
 }
