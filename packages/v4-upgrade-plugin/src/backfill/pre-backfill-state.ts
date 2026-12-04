@@ -114,6 +114,29 @@ export async function assertMarkComparable(qr: QueryRunner, t: BackfillTables) {
  * compare-and-set of the lease row, renewed while the run works, and released at the end. A lease
  * that hasn't been renewed for `staleAfterMs` belongs to a run that died, and can be taken over.
  */
+/**
+ * Whether the error is a duplicate key: Postgres `23505`, MySQL and MariaDB `ER_DUP_ENTRY`
+ * (1062), SQLite `SQLITE_CONSTRAINT` (sql.js reports only the message).
+ */
+export function isUniqueViolation(e: unknown): boolean {
+    const error = e as {
+        code?: string;
+        errno?: number;
+        message?: string;
+        driverError?: { code?: string; errno?: number; message?: string };
+    };
+    const code = error?.driverError?.code ?? error?.code;
+    const errno = error?.driverError?.errno ?? error?.errno;
+    const message = error?.driverError?.message ?? error?.message ?? '';
+    return (
+        code === '23505' ||
+        code === 'ER_DUP_ENTRY' ||
+        errno === 1062 ||
+        String(code).startsWith('SQLITE_CONSTRAINT') ||
+        /UNIQUE constraint failed/.test(message)
+    );
+}
+
 export class PreBackfillLease {
     private written: string | null = null;
     private renewedAt = 0;
@@ -158,9 +181,12 @@ export class PreBackfillLease {
                      VALUES (${t.param(0)}, ${t.param(1)}, ${t.param(2)})`,
                     [LEASE_KEY, value, stateUpdatedAt(qr)],
                 );
-            } catch {
-                // Another run inserted the row first.
-                return false;
+            } catch (e) {
+                if (isUniqueViolation(e)) {
+                    // Another run inserted the row first.
+                    return false;
+                }
+                throw e;
             }
             this.taken(value);
             return true;

@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
-// Set before anything reads the clock: Node runs in a zone ahead of UTC, and the database
-// session (below) in one behind it, so neither side's wall time equals the UTC mark.
+// Node runs in a zone ahead of UTC, and the database session (below) in one behind it, so
+// neither side's wall time equals the UTC mark. The imports are hoisted above this line, but Node
+// reads TZ again whenever it's assigned; the first test checks that the offset took effect.
 process.env.TZ = 'Asia/Tokyo';
 
 import { mergeConfig, TransactionalConnection } from '@vendure/core';

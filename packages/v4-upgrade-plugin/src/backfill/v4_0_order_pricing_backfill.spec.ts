@@ -4,7 +4,13 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { V4_UPGRADE_LAYOUT_1 } from '../layouts/layout-1';
 
-import { assertBackfillSchema, assertPreBackfillSupported } from './v4_0_order_pricing_backfill';
+import { isUniqueViolation } from './pre-backfill-state';
+import {
+    assertBackfillSchema,
+    assertPreBackfillSupported,
+    isDeadlock,
+    mysqlHasWindowFunctions,
+} from './v4_0_order_pricing_backfill';
 import { BackfillTables, isUuidPrimaryKey } from './v4_0_order_pricing_backfill_tables';
 
 const TABLE_PATHS: Record<string, string> = {
@@ -151,5 +157,36 @@ describe('order pricing pre-backfill runner', () => {
                 'upgrade to 3.9.x first, or skip the pre-backfill; the v4 migration fills everything',
             );
         });
+    });
+});
+
+describe('pre-backfill error and version checks', () => {
+    it('retries a chunk after a deadlock or a serialization failure', () => {
+        expect(isDeadlock({ driverError: { errno: 1213, code: 'ER_LOCK_DEADLOCK' } })).toBe(true);
+        expect(isDeadlock({ driverError: { errno: 1213 } })).toBe(true);
+        expect(isDeadlock({ driverError: { code: '40P01' } })).toBe(true);
+        expect(isDeadlock({ code: '40001' })).toBe(true);
+        expect(isDeadlock({ driverError: { errno: 1062, code: 'ER_DUP_ENTRY' } })).toBe(false);
+        expect(isDeadlock(new Error('connection lost'))).toBe(false);
+        expect(isDeadlock(undefined)).toBe(false);
+    });
+
+    it('splits the orders over workers only where MySQL or MariaDB has window functions', () => {
+        expect(mysqlHasWindowFunctions('8.0.33')).toBe(true);
+        expect(mysqlHasWindowFunctions('5.7.44-log')).toBe(false);
+        expect(mysqlHasWindowFunctions('10.11.2-MariaDB-1:10.11.2+maria~ubu2204')).toBe(true);
+        expect(mysqlHasWindowFunctions('11.8.10-MariaDB-ubu2404')).toBe(true);
+        expect(mysqlHasWindowFunctions('10.2.44-MariaDB')).toBe(true);
+        expect(mysqlHasWindowFunctions('10.1.48-MariaDB')).toBe(false);
+    });
+
+    it('treats only a duplicate key as a lost race for the lease', () => {
+        expect(isUniqueViolation({ driverError: { code: '23505' } })).toBe(true);
+        expect(isUniqueViolation({ driverError: { code: 'ER_DUP_ENTRY', errno: 1062 } })).toBe(true);
+        expect(isUniqueViolation({ driverError: { code: 'SQLITE_CONSTRAINT_PRIMARYKEY' } })).toBe(true);
+        expect(isUniqueViolation(new Error('UNIQUE constraint failed: v4_upgrade_state.key'))).toBe(true);
+        expect(isUniqueViolation({ driverError: { code: '42P01' } })).toBe(false);
+        expect(isUniqueViolation({ driverError: { code: 'ER_NO_SUCH_TABLE', errno: 1146 } })).toBe(false);
+        expect(isUniqueViolation(new Error('Connection terminated unexpectedly'))).toBe(false);
     });
 });

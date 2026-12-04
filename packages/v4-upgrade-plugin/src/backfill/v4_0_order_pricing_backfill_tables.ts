@@ -192,7 +192,6 @@ export class BackfillTables {
         return hydrated instanceof Date ? hydrated : new Date(hydrated as string);
     }
 
-    /** The same tables, for another connection. */
     /**
      * `column >= mark`, compared in the database: `mark` is an ISO instant, and the column holds
      * the database's own clock, as `updatedAt` does. On Postgres a `timestamp` column holds the
@@ -223,6 +222,7 @@ export class BackfillTables {
         return `${col} >= ${p(utc)}`;
     }
 
+    /** The same tables, for another connection. */
     withQueryRunner(queryRunner: QueryRunner): BackfillTables {
         return queryRunner === this.queryRunner ? this : new BackfillTables(queryRunner, this.layout);
     }

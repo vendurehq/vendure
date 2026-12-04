@@ -1106,7 +1106,7 @@ function workerCount(t: BackfillTables, options: RunOptions): number {
  * Whether the error is a deadlock or a serialization failure, which a retry of the chunk can get
  * past: Postgres `40P01` and `40001`, MySQL and MariaDB `ER_LOCK_DEADLOCK` (1213).
  */
-function isDeadlock(e: unknown): boolean {
+export function isDeadlock(e: unknown): boolean {
     const error = e as { code?: string; errno?: number; driverError?: { code?: string; errno?: number } };
     const code = error?.driverError?.code ?? error?.code;
     const errno = error?.driverError?.errno ?? error?.errno;
@@ -1122,7 +1122,11 @@ async function supportsWindowFunctions(qr: QueryRunner, t: BackfillTables): Prom
         return true;
     }
     const [row] = await qr.query('SELECT VERSION() AS version');
-    const version = String(row?.version ?? '');
+    return mysqlHasWindowFunctions(String(row?.version ?? ''));
+}
+
+/** Whether a MySQL or MariaDB server of this `VERSION()` has window functions. */
+export function mysqlHasWindowFunctions(version: string): boolean {
     const [major, minor] = version.split(/[.-]/).map(Number);
     return /mariadb/i.test(version) ? major > 10 || (major === 10 && minor >= 2) : major >= 8;
 }
@@ -1181,9 +1185,9 @@ export async function assertBackfillSchema(qr: QueryRunner, t: BackfillTables) {
 /**
  * The high-water mark relies on every write that changes an order's prices moving its
  * `updatedAt`, which holds from Vendure 3.9. The `CancellationLine` entity marks a 3.9 core.
+ * This holds because the pre-backfill ships in the same minor as the core changes that stamp
+ * `pricingUpdatedAt`; a later release would need to check the version too.
  */
-// Linear OSS-1836: this assumes the pre-backfill ships in the same minor (3.9.0) as the
-// OrderModifier fixes that stamp `pricingUpdatedAt`. If it ships later, check the version too.
 export function assertPreBackfillSupported(queryRunner: Pick<QueryRunner, 'connection'>): void {
     if (!queryRunner.connection.hasMetadata('CancellationLine')) {
         throw new Error(
