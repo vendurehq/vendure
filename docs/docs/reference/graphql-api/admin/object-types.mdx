@@ -5334,7 +5334,7 @@ type RefundStateTransitionError {
   type="type"
   typeName="Role"
   typeLinks={{
-    Channel: '/reference/graphql-api/admin/object-types#channel',
+    Owner: '/reference/graphql-api/admin/object-types#owner',
     ID: '/reference/graphql-api/admin/object-types#id',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     String: '/reference/graphql-api/admin/object-types#string',
@@ -5344,11 +5344,10 @@ type RefundStateTransitionError {
 >
 {`type Role {
   """
-  The Channel which owns this Role. A Role owned by the default Channel can be assigned on any
-  Channel, any other Role only on its owner. Null only for a Role created by a v3 server during
-  a rolling upgrade, until the role assignment migration has completed.
+  The owner of this Role. A global Role can be assigned globally, in any Store and for any
+  Seller; a Role owned by a Store or Seller only at that scope.
   """
-  channel: Channel
+  owner: Owner!
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
@@ -5371,12 +5370,12 @@ type RefundStateTransitionError {
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     User: '/reference/graphql-api/admin/object-types#user',
     Role: '/reference/graphql-api/admin/object-types#role',
-    Channel: '/reference/graphql-api/admin/object-types#channel',
+    Owner: '/reference/graphql-api/admin/object-types#owner',
   }}
 >
 {`"""
-Grants a User the permissions of a Role on a Channel. A SuperAdmin assignment is stored on the
-default Channel and applies on every Channel.
+Grants a User the permissions of a Role at a scope: globally (in every Store and for every
+Seller, including those created later), in one Store, or for one Seller.
 """
 type RoleAssignment {
   id: ID!
@@ -5386,8 +5385,8 @@ type RoleAssignment {
   user: User!
   roleId: ID!
   role: Role!
-  channelId: ID!
-  channel: Channel!
+  """Where the Role is held: \`GLOBAL\`, a Store or a Seller"""
+  scope: Owner!
 }`}
 </GraphQLDoc>
 

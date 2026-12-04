@@ -38,9 +38,10 @@ import {
     removeRolesFromUserDocument,
     updateProductDocument,
 } from './graphql/shared-definitions';
+import { globalScope, storeScope } from './utils/role-scope';
 
 /**
- * OSS-792 §5 — permission changes take effect on the next request of a live session. The
+ * Permission changes take effect on the next request of a live session. The
  * RoleAssignment security matrix checks this with the default session cache (the
  * DefaultSessionCacheStrategy over the in-memory CacheStrategy). This suite runs the same
  * scenarios against the other session caches a deployment can use: the
@@ -135,7 +136,7 @@ describe('Role assignment changes reach live sessions with each session cache', 
             const adminApiUrl = `http://localhost:${config.apiOptions.port}/${config.apiOptions.adminApiPath ?? 'admin-api'}`;
             // The administrator under test keeps a live session here while adminClient, as the
             // SuperAdmin, changes its assignments.
-            const victimClient = new SimpleGraphQLClient(config as any, adminApiUrl);
+            const victimClient = new SimpleGraphQLClient(config, adminApiUrl);
             const channelGuard: ErrorResultGuard<FragmentOf<typeof channelFragment>> = createErrorResultGuard(
                 input => !!input.defaultLanguageCode,
             );
@@ -148,13 +149,14 @@ describe('Role assignment changes reach live sessions with each session cache', 
             let victim: { userId: string; email: string };
             let apiKey: { key: string; userId: string };
 
-            const grant = (userId: string, roleId: string) =>
+            type Scope = typeof globalScope | ReturnType<typeof storeScope>;
+            const grant = (userId: string, roleId: string, scope: Scope = storeScope(A)) =>
                 adminClient.query(assignRolesToUserDocument, {
-                    input: { userId, assignments: [{ roleId, channelId: A }] },
+                    input: { userId, assignments: [{ roleId, scope }] },
                 });
-            const revoke = (userId: string, roleId: string) =>
+            const revoke = (userId: string, roleId: string, scope: Scope = storeScope(A)) =>
                 adminClient.query(removeRolesFromUserDocument, {
-                    input: { userId, assignments: [{ roleId, channelId: A }] },
+                    input: { userId, assignments: [{ roleId, scope }] },
                 });
             const updateProduct = (client: SimpleGraphQLClient) =>
                 client.query(updateProductDocument, { input: { id: productId, enabled: true } });
@@ -212,14 +214,14 @@ describe('Role assignment changes reach live sessions with each session cache', 
                         lastName: 'Cache',
                         emailAddress: email,
                         password: PASSWORD,
-                        roleAssignments: [{ roleId: catalogRoleId, channelId: A }],
+                        roleAssignments: [{ roleId: catalogRoleId, scope: storeScope(A) }],
                     },
                 });
                 victim = { userId: createAdministrator.user.id, email };
 
                 const { createApiKey } = await adminClient.query(createApiKeyDocument, {
                     input: {
-                        roleAssignments: [{ roleId: catalogRoleId, channelId: A }],
+                        roleAssignments: [{ roleId: catalogRoleId, scope: storeScope(A) }],
                         translations: [{ languageCode: LanguageCode.en, name: 'cache-key' }],
                     },
                 });
@@ -250,8 +252,20 @@ describe('Role assignment changes reach live sessions with each session cache', 
                 await grant(victim.userId, catalogRoleId);
             });
 
+            it('a removal of a global assignment is effective on the next request of a live session', async () => {
+                await grant(victim.userId, catalogRoleId, globalScope);
+                await revoke(victim.userId, catalogRoleId);
+                await loginVictim();
+                await updateProduct(victimClient);
+
+                await revoke(victim.userId, catalogRoleId, globalScope);
+                await expect(updateProduct(victimClient)).rejects.toThrow(FORBIDDEN);
+
+                await grant(victim.userId, catalogRoleId);
+            });
+
             it('a removal is effective on the next request of an API-key session', async () => {
-                const keyClient = new SimpleGraphQLClient(config as any, adminApiUrl);
+                const keyClient = new SimpleGraphQLClient(config, adminApiUrl);
                 (keyClient as any).headers[DEFAULT_APIKEY_HEADER_KEY] = apiKey.key;
                 keyClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
                 await listProducts(keyClient);

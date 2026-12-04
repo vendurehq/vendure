@@ -4683,7 +4683,6 @@ input RefundTargetInput {
   updatedAt: DateOperators
   userId: IDOperators
   roleId: IDOperators
-  channelId: IDOperators
   _and: [RoleAssignmentFilterParameter!]
   _or: [RoleAssignmentFilterParameter!]
 }`}
@@ -4698,12 +4697,13 @@ input RefundTargetInput {
   typeName="RoleAssignmentInput"
   typeLinks={{
     ID: '/reference/graphql-api/admin/object-types#id',
+    OwnerInput: '/reference/graphql-api/admin/input-types#ownerinput',
   }}
 >
-{`"""The grant of a Role on a Channel"""
+{`"""The grant of a Role at a scope: global, a Store or a Seller"""
 input RoleAssignmentInput {
   roleId: ID!
-  channelId: ID!
+  scope: OwnerInput!
 }`}
 </GraphQLDoc>
 
@@ -4752,7 +4752,6 @@ input RoleAssignmentInput {
   updatedAt: SortOrder
   userId: SortOrder
   roleId: SortOrder
-  channelId: SortOrder
 }`}
 </GraphQLDoc>
 

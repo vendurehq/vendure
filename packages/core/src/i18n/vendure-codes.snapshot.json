@@ -237,9 +237,11 @@
         "core.request-context-scope-mismatch",
         "core.request-context-scope-not-set",
         "core.request-context-without-pool",
+        "core.role-assignment-scope-invalid",
         "core.role-code-is-reserved",
         "core.role-editor-role-not-found",
         "core.role-ids-and-role-assignments-are-mutually-exclusive",
+        "core.role-not-assignable-at-scope",
         "core.role-not-assignable-on-channel",
         "core.sales-channel-code-taken",
         "core.sales-channel-default-follows-channel",
@@ -290,6 +292,7 @@
         "core.currency-not-available-in-channel": "core.currency-not-in-market",
         "core.no-buyer-price-for-product-variant": "core.variant-not-purchasable",
         "core.no-price-found-for-channel": "core.variant-not-purchasable",
+        "core.role-not-assignable-on-channel": "core.role-not-assignable-at-scope",
         "core.target-customer-not-assigned-to-order-channels": "core.target-customer-not-in-order-pool"
     }
 }

@@ -46,6 +46,7 @@ import {
 } from './graphql/shared-definitions';
 import { addItemToOrderDocument } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { storeScope } from './utils/role-scope';
 
 describe('ChannelAware Products and ProductVariants', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(testConfig());
@@ -115,7 +116,7 @@ describe('ChannelAware Products and ProductVariants', () => {
                 lastName: 'Two',
                 emailAddress: 'admin2@test.com',
                 password: 'test',
-                roleAssignments: [{ roleId: secondChannelAdminRole.id, channelId: 'T_2' }],
+                roleAssignments: [{ roleId: secondChannelAdminRole.id, scope: storeScope('T_2') }],
             },
         });
     }, TEST_SETUP_TIMEOUT_MS);
@@ -808,7 +809,10 @@ describe('ChannelAware Products and ProductVariants', () => {
                     lastName: 'Admin',
                     emailAddress: 'limited-admin@test.com',
                     password: 'test',
-                    roleAssignments: ['T_1'].map(channelId => ({ roleId: createRole.id, channelId })),
+                    roleAssignments: ['T_1'].map(channelId => ({
+                        roleId: createRole.id,
+                        scope: storeScope(channelId),
+                    })),
                 },
             });
 
@@ -1066,7 +1070,10 @@ describe('ChannelAware Products and ProductVariants', () => {
                     lastName: 'Two',
                     emailAddress: 'deleter2@test.com',
                     password: 'test',
-                    roleAssignments: ['T_2'].map(channelId => ({ roleId: createRole.id, channelId })),
+                    roleAssignments: ['T_2'].map(channelId => ({
+                        roleId: createRole.id,
+                        scope: storeScope(channelId),
+                    })),
                 },
             });
         });

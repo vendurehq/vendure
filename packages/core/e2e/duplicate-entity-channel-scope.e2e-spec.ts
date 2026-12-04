@@ -33,6 +33,7 @@ import {
     getPromotionListDocument,
     removeProductVariantFromChannelDocument,
 } from './graphql/shared-definitions';
+import { storeScope } from './utils/role-scope';
 
 const CHANNEL_B_TOKEN = 'channel-b-token';
 const CHANNEL_B_ADMIN_IDENTIFIER = 'channel-b@test.com';
@@ -171,7 +172,10 @@ describe('duplicateEntity channel scope', () => {
                 lastName: 'Admin',
                 emailAddress: CHANNEL_B_ADMIN_IDENTIFIER,
                 password: CHANNEL_B_ADMIN_PASSWORD,
-                roleAssignments: [channelBId].map(channelId => ({ roleId: createRole.id, channelId })),
+                roleAssignments: [channelBId].map(channelId => ({
+                    roleId: createRole.id,
+                    scope: storeScope(channelId),
+                })),
             },
         });
     }, TEST_SETUP_TIMEOUT_MS);

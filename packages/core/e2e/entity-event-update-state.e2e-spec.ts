@@ -331,8 +331,13 @@ describe('Entity event updated state', () => {
             const assigned = await assignedPromise;
             expect(assigned.user.id).toEqual(event.entity.user.id);
             expect(
-                assigned.assignments.map(a => ({ roleId: `T_${a.roleId}`, channelId: `T_${a.channelId}` })),
-            ).toEqual([{ roleId: secondRoleId, channelId: 'T_1' }]);
+                assigned.assignments.map(a => ({
+                    roleId: `T_${a.roleId}`,
+                    storeId: a.scope.storeId == null ? null : `T_${a.scope.storeId}`,
+                    sellerId: a.scope.sellerId,
+                })),
+                // roleIds always assign in the request's Store, also in the default Channel
+            ).toEqual([{ roleId: secondRoleId, storeId: 'T_1', sellerId: null }]);
         });
     });
 

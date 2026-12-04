@@ -29,6 +29,7 @@ import {
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { awaitRunningJobs } from './utils/await-running-jobs';
+import { storeScope } from './utils/role-scope';
 
 /**
  * Facets, FacetValues, Assets and Collections have an owner: global, or a Store. A row created in a
@@ -403,7 +404,7 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
                 lastName: 'A',
                 emailAddress: 'store-a-admin@test.com',
                 password: 'test',
-                roleAssignments: [{ roleId: createRole.id, channelId: storeAId }],
+                roleAssignments: [{ roleId: createRole.id, scope: storeScope(storeAId) }],
             },
         });
         adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);

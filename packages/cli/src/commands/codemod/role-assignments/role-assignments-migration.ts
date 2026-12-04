@@ -9,17 +9,25 @@ import { LoadedProject, loadProject, SKIPPED_DIRECTORIES } from '../shared/load-
 import { transformFindOptions } from './transforms/find-options.js';
 import { transformGraphqlFile, transformGraphqlTemplates } from './transforms/graphql-documents.js';
 import { flagRemovedUsages } from './transforms/removed-usages.js';
+import {
+    flagRoleAssignmentInputs,
+    transformRoleAssignmentPairs,
+} from './transforms/role-assignment-pairs.js';
 
 export const FLAG_PREFIX = '// TODO(vendure-v4):';
 
 /**
  * Updates a project for the v4 role assignment model, where `User.roles` and `Role.channels`
- * are replaced by `RoleAssignment` rows of (user, role, channel).
+ * are replaced by `RoleAssignment` rows of (user, role, scope), the scope being global, a Store
+ * or a Seller.
  *
  * Mechanical edits are applied:
  * - GraphQL documents (`.graphql` files, `gql` / `graphql` templates): `channels` is removed from
  *   Role selections and `channelIds` from inline `createRole` / `updateRole` inputs.
- * - TypeORM and Vendure `relations` options: `User.roles` and `Role.channels` paths are removed.
+ * - TypeORM and Vendure `relations` options: `User.roles`, `Role.channels`, `Role.channel` and
+ *   `RoleAssignment.channel` paths are removed.
+ * - `RoleAssignmentPair` objects of the interim v4 shape, `{ roleId, channelId }`, become
+ *   `{ roleId, scope: { storeId: channelId, sellerId: null } }`: the Store of a Channel has its id.
  *
  * Code whose replacement depends on intent, such as reading `user.roles`, is marked with a
  * `// TODO(vendure-v4):` comment naming the replacement. Running the codemod twice adds nothing.
@@ -99,8 +107,10 @@ export async function roleAssignmentsMigration(targetPath?: string) {
 export function transformSourceFile(sourceFile: SourceFile): { changes: number; flagged: number } {
     const flags = new FlagCollector(sourceFile, FLAG_PREFIX);
     let changes = transformGraphqlTemplates(sourceFile);
+    changes += transformRoleAssignmentPairs(sourceFile);
     changes += transformFindOptions(sourceFile, flags);
     flagRemovedUsages(sourceFile, flags);
+    flagRoleAssignmentInputs(sourceFile, flags);
     return { changes, flagged: flags.apply() };
 }
 

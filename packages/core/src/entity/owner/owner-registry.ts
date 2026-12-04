@@ -22,6 +22,30 @@ export const OWNER_CHECK_PLACEHOLDER = 'vendure_owner_check_not_aligned IS NULL'
  */
 export const SCOPE_KEY_PLACEHOLDER = 'vendure_scope_key_not_aligned';
 
+/**
+ * The expression a check declared with `AtMostOneOf` has until `alignOwnerMetadata()` replaces it.
+ * Like {@link OWNER_CHECK_PLACEHOLDER}, it names a column which does not exist.
+ *
+ * @internal
+ */
+export function getAtMostOneCheckPlaceholder(properties: readonly [string, string]): string {
+    return `vendure_check_not_aligned_${properties.join('_')} IS NULL`;
+}
+
+/**
+ * A check that at most one of two columns is set, as `AtMostOneOf` and `OwnerColumns` declare it.
+ *
+ * @internal
+ */
+export interface AtMostOneCheckConfig {
+    /** The class the decorator was applied to */
+    target: Type<any>;
+    /** The property names of the two columns of which at most one may be set */
+    properties: readonly [string, string];
+    /** The expression the check is declared with until it is aligned */
+    placeholder: string;
+}
+
 export interface ScopeKeyColumnConfig {
     /** The class the decorator was applied to */
     target: object;
@@ -31,10 +55,37 @@ export interface ScopeKeyColumnConfig {
 }
 
 const ownedEntities = new Set<Type<any>>();
+const atMostOneChecks: AtMostOneCheckConfig[] = [];
 const scopeKeyColumns: ScopeKeyColumnConfig[] = [];
 
 export function registerOwnedEntity(target: Type<any>) {
     ownedEntities.add(target);
+    registerAtMostOneCheck({
+        target,
+        properties: ['ownerStoreId', 'ownerSellerId'],
+        placeholder: OWNER_CHECK_PLACEHOLDER,
+    });
+}
+
+/**
+ * Registers a check declared with `AtMostOneOf`, once per entity and placeholder.
+ *
+ * @internal
+ */
+export function registerAtMostOneCheck(config: AtMostOneCheckConfig) {
+    if (!atMostOneChecks.some(c => c.target === config.target && c.placeholder === config.placeholder)) {
+        atMostOneChecks.push(config);
+    }
+}
+
+/**
+ * Returns the checks declared with `AtMostOneOf`, and the owner check of each entity declared with
+ * `OwnerColumns`.
+ *
+ * @internal
+ */
+export function getAtMostOneChecks(): readonly AtMostOneCheckConfig[] {
+    return atMostOneChecks;
 }
 
 /**
