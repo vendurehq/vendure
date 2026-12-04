@@ -115,6 +115,7 @@ import { ProductVariant } from '../../entity/product-variant/product-variant.ent
  * @docsPage ProductVariantBuyerPriceStrategy
  * @since 4.0.0
  */
+// TODO(v4-channels P2-4): the default layer resolves the buyer price from the Store's price lists, with the buyer's target keys, through the PriceListResolver.
 export interface ProductVariantBuyerPriceStrategy extends InjectableStrategy {
     /**
      * @description
