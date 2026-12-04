@@ -25,8 +25,15 @@ import { Promotion } from '../../entity/promotion/promotion.entity';
  * - `recalculation`: the read-time pass on an active Order, when the configured
  *   {@link OrderRecalculationStrategy} reports it as stale. The shipping method and rate stay as
  *   they were chosen.
- * - `checkout`: reserved for the move to the `ArrangingPayment` state. Vendure doesn't send it
- *   yet: that move is priced as `cart`.
+ * - `checkout`: the move to the `ArrangingPayment` state, priced once. The chosen shipping options
+ *   are priced again, without switching methods. The customer pays exactly this result: nothing
+ *   prices the Order while it is in `ArrangingPayment`. A strategy should report a chosen
+ *   ShippingMethod that is no longer eligible, or a chosen option that is no longer offered, as a
+ *   problem with the `shippingLineId` of its ShippingLine, such as `SHIPPING_METHOD_INELIGIBLE` or
+ *   `SHIPPING_OPTION_UNAVAILABLE`. The default {@link OrderProcess} refuses the move on such a
+ *   problem. {@link DefaultOrderPricingStrategy} reports both; for any other strategy the default
+ *   OrderProcess also checks the eligibility of the chosen methods itself. A refused move keeps
+ *   the `checkout` result, and any coupons removed on the move stay removed, until the next run.
  * - `modification`: a change to a placed Order by `OrderModifier`.
  * - `split`: a seller Order in a multi-vendor split, priced in the seller's Channel. It keeps the
  *   list prices of the aggregate Order and the prices of its shipping lines. Every later run on a

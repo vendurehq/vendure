@@ -127,13 +127,25 @@ export class SetCheckoutDetailsTool implements McpToolHandler<SetCheckoutDetails
                 order = withCustomer;
             }
             if (input.shippingAddress) {
-                order = await this.orderService.setShippingAddress(txCtx, cart.id, input.shippingAddress);
+                const withAddress = await this.orderService.setShippingAddress(
+                    txCtx,
+                    cart.id,
+                    input.shippingAddress,
+                );
+                if (isGraphQlErrorResult(withAddress)) {
+                    return this.serializer.orderOrError(withAddress);
+                }
+                order = withAddress;
             }
             const billingAddress = input.billingSameAsShipping
                 ? asBillingAddress(input.shippingAddress ?? order?.shippingAddress)
                 : input.billingAddress;
             if (billingAddress) {
-                order = await this.orderService.setBillingAddress(txCtx, cart.id, billingAddress);
+                const withAddress = await this.orderService.setBillingAddress(txCtx, cart.id, billingAddress);
+                if (isGraphQlErrorResult(withAddress)) {
+                    return this.serializer.orderOrError(withAddress);
+                }
+                order = withAddress;
             }
 
             return {
