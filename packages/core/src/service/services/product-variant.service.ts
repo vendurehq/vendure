@@ -13,7 +13,7 @@ import {
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
 import DataLoader from 'dataloader';
-import { In, IsNull } from 'typeorm';
+import { In, IsNull, SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
@@ -62,6 +62,7 @@ import { ChannelEnabledChecker } from '../helpers/channel-enabled-checker/channe
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
+import { priceScopeOf } from '../helpers/price-list-resolver/price-scope';
 import { BasePrice, BasePriceService } from '../helpers/price-list/base-price.service';
 import { ProductPriceApplicator } from '../helpers/product-price-applicator/product-price-applicator';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
@@ -261,22 +262,7 @@ export class ProductVariantService {
         options: ListQueryOptions<ProductVariant> = {},
         relations?: RelationPaths<ProductVariant>,
     ): Promise<PaginatedList<Translated<ProductVariant>>> {
-        const qb = this.listQueryBuilder
-            .build(ProductVariant, options, {
-                relations: [
-                    ...(relations || [
-                        'options',
-                        'facetValues',
-                        'facetValues.facet',
-                        'assets',
-                        'featuredAsset',
-                    ]),
-                    'taxCategory',
-                ],
-                orderBy: { id: 'ASC' },
-                where: { deletedAt: IsNull() },
-                ctx,
-            })
+        const qb = this.buildProductVariantsQuery(ctx, options, relations)
             // Not selected: the join is only here to constrain the query to one Product. Selecting
             // it would populate `productvariant.product` with a Product carrying none of its own
             // relations, which then takes precedence over the fully-loaded one when `product` is
@@ -284,6 +270,130 @@ export class ProductVariantService {
             .innerJoin('productvariant.product', 'product', 'product.id = :productId', {
                 productId,
             });
+
+        return qb.getManyAndCount().then(async ([variants, totalItems]) => {
+            const items = await this.applyPricesAndTranslateVariants(ctx, variants);
+            return {
+                items,
+                totalItems,
+            };
+        });
+    }
+
+    /**
+     * The same variants as `getVariantsByProductId()` without options, with calls made in the same
+     * tick batched: one variant query and one price query for all of their Products, such as for
+     * the `variants` of a page of Products.
+     *
+     * @internal
+     */
+    loadVariantsByProductId(
+        ctx: RequestContext,
+        productId: ID,
+        relations?: RelationPaths<ProductVariant>,
+    ): Promise<Array<Translated<ProductVariant>>> {
+        // A RequestContext can be switched to another Channel. Shop visibility is per Channel and
+        // API type, and prices are per price scope
+        const scope = priceScopeOf(ctx);
+        const key = [
+            ctx.channelId,
+            ctx.apiType,
+            scope?.storeId,
+            scope?.marketId,
+            scope?.currencyCode,
+            ctx.languageCode,
+            ...(relations ?? ['*']).slice().sort(),
+        ];
+        return this.requestCache
+            .get(
+                ctx,
+                `ProductVariantService.variantsByProductId(${key.join(',')})`,
+                () =>
+                    new DataLoader<ID, Array<Translated<ProductVariant>>>(
+                        productIds => this.getVariantsByProductIds(ctx, productIds, relations),
+                        { cache: false },
+                    ),
+            )
+            .load(productId);
+    }
+
+    private async getVariantsByProductIds(
+        ctx: RequestContext,
+        productIds: readonly ID[],
+        relations?: RelationPaths<ProductVariant>,
+    ): Promise<Array<Array<Translated<ProductVariant>>>> {
+        const qb = this.buildProductVariantsQuery(ctx, {}, relations, true).andWhere(
+            'productvariant.productId IN (:...productIds)',
+            { productIds },
+        );
+        this.limitVariantsPerProduct(ctx, qb, productIds);
+        const variants = await qb.getMany();
+        const items = await this.applyPricesAndTranslateVariants(ctx, variants);
+        // The price fields are resolved again on the translated objects
+        items.forEach((item, i) => this.productPriceApplicator.carryCatalogPrices(variants[i], item));
+        const byProductId = new Map<string, Array<Translated<ProductVariant>>>();
+        for (const item of items) {
+            const group = byProductId.get(String(item.productId)) ?? [];
+            group.push(item);
+            byProductId.set(String(item.productId), group);
+        }
+        return productIds.map(id => byProductId.get(String(id)) ?? []);
+    }
+
+    /**
+     * Applies the list limit to each Product of a query for the variants of several Products, in
+     * the database, so that the variants over the limit are not loaded. The variants of a Product
+     * are ranked in the order of the list, by a subquery with the same restrictions as `qb`.
+     */
+    private limitVariantsPerProduct(
+        ctx: RequestContext,
+        qb: SelectQueryBuilder<ProductVariant>,
+        productIds: readonly ID[],
+    ): void {
+        const { shopListQueryLimit, adminListQueryLimit } = this.configService.apiOptions;
+        const ranked = this.buildProductVariantsQuery(ctx, {}, [], true)
+            .andWhere('productvariant.productId IN (:...productIds)', { productIds })
+            .select('productvariant.id', 'id')
+            .addSelect(
+                'ROW_NUMBER() OVER (PARTITION BY productvariant.productId ORDER BY productvariant.id ASC)',
+                'position',
+            )
+            .orderBy()
+            .skip(undefined)
+            .take(undefined);
+        // getQuery() bypasses the repository proxy, which applies the strategy only when a query is
+        // run, so it is applied here
+        this.configService.authOptions.entityAccessControlStrategy.applyAccessControl?.(
+            ranked,
+            ProductVariant,
+            ctx,
+        );
+        const alias = qb.escape('ranked_variants');
+        qb.andWhere(
+            `productvariant.id IN (SELECT ${alias}.${qb.escape('id')} FROM (${ranked.getQuery()}) ${alias} ` +
+                `WHERE ${alias}.${qb.escape('position')} <= :perProductLimit)`,
+        ).setParameters({
+            ...ranked.getParameters(),
+            perProductLimit: ctx.apiType === 'shop' ? shopListQueryLimit : adminListQueryLimit,
+        });
+    }
+
+    private buildProductVariantsQuery(
+        ctx: RequestContext,
+        options: ListQueryOptions<ProductVariant>,
+        relations?: RelationPaths<ProductVariant>,
+        ignoreQueryLimits = false,
+    ) {
+        const qb = this.listQueryBuilder.build(ProductVariant, options, {
+            relations: [
+                ...(relations || ['options', 'facetValues', 'facetValues.facet', 'assets', 'featuredAsset']),
+                'taxCategory',
+            ],
+            orderBy: { id: 'ASC' },
+            where: { deletedAt: IsNull() },
+            ctx,
+            ignoreQueryLimits,
+        });
 
         if (ctx.apiType === 'shop') {
             // Also restricts the query to the active Channel
@@ -296,14 +406,7 @@ export class ProductVariantService {
                 ctx.storeId,
             );
         }
-
-        return qb.getManyAndCount().then(async ([variants, totalItems]) => {
-            const items = await this.applyPricesAndTranslateVariants(ctx, variants);
-            return {
-                items,
-                totalItems,
-            };
-        });
+        return qb;
     }
 
     /**

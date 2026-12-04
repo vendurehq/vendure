@@ -69,6 +69,9 @@ export class ProductEntityResolver {
         @Parent() product: Product,
         @Relations({ entity: ProductVariant, omit: ['assets'] }) relations: RelationPaths<ProductVariant>,
     ): Promise<Array<Translated<ProductVariant>>> {
+        if (ctx.apiType === 'shop') {
+            return this.productVariantService.loadVariantsByProductId(ctx, product.id, relations);
+        }
         const { items: variants } = await this.productVariantService.getVariantsByProductId(
             ctx,
             product.id,
