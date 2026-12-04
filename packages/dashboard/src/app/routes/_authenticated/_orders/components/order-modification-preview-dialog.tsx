@@ -32,6 +32,7 @@ import {
     toModifyOrderInput,
 } from '../utils/order-utils.js';
 
+import { PricingProblemList } from './order-pricing-status.js';
 import { OrderTable } from './order-table.js';
 import { PromotionFreezeChoice, PromotionFreezeChoiceValue } from './promotion-freeze-choice.js';
 
@@ -134,11 +135,14 @@ export function OrderModificationPreviewDialog({
                 result && result.__typename !== 'Order'
                     ? result.message || t`Unknown error`
                     : mutation.error?.message || null,
+            // The lines and shipping lines the change could not price
+            problems: result?.__typename === 'OrderPricingEstimateError' ? result.problems : [],
         };
     };
     const reapplied = previewResult(previewMutation);
     const kept = previewResult(keptDiscountsPreviewMutation);
     const error = reapplied.error ?? kept.error;
+    const errorProblems = reapplied.error ? reapplied.problems : kept.problems;
     const loading = previewMutation.isPending || keptDiscountsPreviewMutation.isPending;
     const discountComparison =
         reapplied.order && kept.order ? compareModificationDiscounts(kept.order, reapplied.order) : [];
@@ -213,7 +217,12 @@ export function OrderModificationPreviewDialog({
                             <Trans>Loading preview…</Trans>
                         </div>
                     )}
-                    {error && <div className="text-destructive py-2">{error}</div>}
+                    {error && (
+                        <div className="text-destructive py-2" data-testid="order-modification-error">
+                            {error}
+                            <PricingProblemList order={orderSnapshot} problems={errorProblems} />
+                        </div>
+                    )}
                     {needsPromotionChoice && !loading && !error && kept.order && reapplied.order && (
                         <PromotionFreezeChoice
                             rows={discountComparison}

@@ -1,6 +1,7 @@
 import { type Page, type Response, expect, test } from '@playwright/test';
 
 import { VENDURE_PORT } from '../../constants.js';
+import { PRICING_TEST_SKUS } from '../../fixtures/pricing-test-skus.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { closePopup, expectPopupClosed } from '../../utils/base-ui-popups.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
@@ -1159,6 +1160,158 @@ test.describe('Orders', () => {
         await expect(suggestions).toBeHidden();
     });
 
+    // OSS-1837 — the surcharges follow the sub total, with their total, and the timeline entry of
+    // the modification shows the old and new totals
+    test('should show the surcharge total and the totals of a modification', async ({ page }) => {
+        test.setTimeout(60_000);
+
+        const orderId = await createModifyingOrder(page);
+        const client = new VendureAdminClient(page);
+        await client.login();
+        const { order: before } = await client.gql(
+            `query ($id: ID!) { order(id: $id) { totalWithTax currencyCode } }`,
+            { id: orderId },
+        );
+        const formatMoney = (amount: number) =>
+            new Intl.NumberFormat('en', { style: 'currency', currency: before.currencyCode }).format(
+                amount / 100,
+            );
+        const surcharge = (description: string, price: number) => ({
+            description,
+            sku: description.toLowerCase().replace(/ /g, '-'),
+            price,
+            priceIncludesTax: false,
+            taxRate: 0,
+        });
+        const { modifyOrder } = await client.gql(
+            `mutation ($input: ModifyOrderInput!) {
+                modifyOrder(input: $input) {
+                    ... on Order { id }
+                    ... on ErrorResult { errorCode message }
+                }
+            }`,
+            {
+                input: {
+                    dryRun: false,
+                    orderId,
+                    surcharges: [surcharge('Handling fee', 1000), surcharge('Gift wrap', 500)],
+                },
+            },
+        );
+        expect(modifyOrder.errorCode).toBeUndefined();
+        // The surcharges raised the total, so the order waits for the difference to be paid
+        const { transitionOrderToState } = await client.gql(
+            `mutation ($id: ID!) {
+                transitionOrderToState(id: $id, state: "ArrangingAdditionalPayment") {
+                    ... on Order { state }
+                    ... on OrderStateTransitionError { errorCode transitionError }
+                }
+            }`,
+            { id: orderId },
+        );
+        expect(transitionOrderToState.state).toBe('ArrangingAdditionalPayment');
+
+        await page.goto(`/orders/${orderId}`);
+        await expect(page.getByText('Surcharge: Handling fee')).toBeVisible({ timeout: 10_000 });
+        await expect(page.getByText('Surcharge: Gift wrap')).toBeVisible();
+        const surchargeTotal = page.getByTestId('order-surcharge-total');
+        await expect(surchargeTotal).toContainText('Surcharges total');
+        await expect(surchargeTotal).toContainText('15.00');
+
+        const historyTitle = page.locator('[data-slot="card-title"]').filter({ hasText: 'Order history' });
+        await historyTitle.scrollIntoViewIfNeeded();
+        // The untaxed surcharges add 15.00 to the total
+        await expect(page.getByTestId('order-modified-totals')).toHaveText(
+            `Total changed from ${formatMoney(before.totalWithTax)} to ${formatMoney(before.totalWithTax + 1500)}`,
+        );
+    });
+
+    // OSS-1837 — an imported order has a ShippingLine without a ShippingMethod
+    test('should show an order whose shipping line has no shipping method', async ({ page }) => {
+        test.setTimeout(60_000);
+
+        const client = new VendureAdminClient(page);
+        await client.login();
+        const orderId = await createPaidOrder(client);
+        await client.gql(`mutation ($orderId: ID!) { e2eRemoveShippingMethod(orderId: $orderId) }`, {
+            orderId,
+        });
+
+        await page.goto(`/orders/${orderId}`);
+        await expect(page.getByText('No shipping method')).toBeVisible({ timeout: 10_000 });
+    });
+
+    // OSS-1837 — an order priced as an estimate warns about it
+    test('should warn when the prices of an order are an estimate', async ({ page }) => {
+        test.setTimeout(60_000);
+
+        const client = new VendureAdminClient(page);
+        await client.login();
+        // The pricing test plugin can't price this variant, so the order is an estimate
+        const orderId = await createDraftOrderWithVariant(client, PRICING_TEST_SKUS.estimate, {
+            complete: true,
+        });
+        try {
+            await page.goto(`/orders/draft/${orderId}`);
+            const status = page.getByTestId('order-pricing-status');
+            await expect(status).toContainText('The prices are an estimate', { timeout: 10_000 });
+            await expect(status).toContainText('the price service is unavailable');
+            // The default order process refuses to move an estimate to payment
+            await expect(page.getByText("Order draft isn't ready to be completed")).toBeVisible();
+            await expect(
+                page.getByText("The order can't be completed while its prices are an estimate"),
+            ).toBeVisible();
+            await expect(page.getByRole('button', { name: /Complete draft/i })).toBeDisabled();
+        } finally {
+            await deleteDraftOrder(client, orderId);
+        }
+    });
+
+    // OSS-1837 — a modification that would make a placed order an estimate lists the problems
+    test('should list the pricing problems when a modification would be an estimate', async ({ page }) => {
+        test.setTimeout(60_000);
+
+        const orderId = await createModifyingOrder(page);
+        await page.goto(`/orders/${orderId}/modify`);
+        await expect(page.getByRole('heading', { name: 'Modify order' })).toBeVisible({ timeout: 10_000 });
+
+        // The pricing test plugin prices an order with the Orchid as an estimate
+        const addItemButton = page.locator('[role="combobox"]').filter({ hasText: 'Add item to order' });
+        await addItemButton.scrollIntoViewIfNeeded();
+        await addItemButton.click();
+        await page.getByPlaceholder('Add item to order...').fill('orchid');
+        await expect(page.getByRole('option').first()).toBeVisible({ timeout: 5_000 });
+        await page.getByRole('option').first().click();
+
+        await page.getByRole('button', { name: /Preview/i }).click();
+        const error = page.getByRole('dialog').getByTestId('order-modification-error');
+        await expect(error).toContainText('could only be priced as an estimate', { timeout: 10_000 });
+        // The problems of the estimate, not only the error message
+        await expect(error.getByRole('listitem')).toHaveText('The price of this item is on request');
+    });
+
+    // OSS-1837 — a line shows the charges the pricing strategy put on it
+    test('should show the charges of an order line', async ({ page }) => {
+        test.setTimeout(60_000);
+
+        const client = new VendureAdminClient(page);
+        await client.login();
+        // The pricing test plugin adds a 5.00 deposit to this variant's lines
+        const orderId = await createDraftOrderWithVariant(client, PRICING_TEST_SKUS.charge);
+        try {
+            await page.goto(`/orders/draft/${orderId}`);
+            await expect(page.getByTestId('order-charges')).toContainText(
+                /Charge: Tripod deposit \(.?5\.00\)/,
+                {
+                    timeout: 10_000,
+                },
+            );
+            await expect(page.getByTestId('order-pricing-status')).toHaveCount(0);
+        } finally {
+            await deleteDraftOrder(client, orderId);
+        }
+    });
+
     test.describe('Order lifecycle', () => {
         test('should fulfill an order', async ({ page }) => {
             test.setTimeout(60_000);
@@ -2105,6 +2258,70 @@ async function createDraftOrderWithAddress(client: VendureAdminClient): Promise<
         { orderId },
     );
     return orderId;
+}
+
+/**
+ * Creates a draft order with one unit of the variant with the given SKU. With `complete`, it also
+ * sets a customer, a shipping address and a shipping method, so only the prices can stop it from
+ * being completed.
+ */
+async function createDraftOrderWithVariant(
+    client: VendureAdminClient,
+    sku: string,
+    options: { complete?: boolean } = {},
+): Promise<string> {
+    const { createDraftOrder } = await client.gql(`mutation { createDraftOrder { id } }`);
+    const orderId: string = createDraftOrder.id;
+    const { productVariants } = await client.gql(
+        `query ($sku: String!) { productVariants(options: { filter: { sku: { eq: $sku } } }) { items { id } } }`,
+        { sku },
+    );
+    await client.gql(
+        `mutation ($orderId: ID!, $variantId: ID!) {
+            addItemToDraftOrder(orderId: $orderId, input: { productVariantId: $variantId, quantity: 1 }) {
+                ... on Order { id } ... on ErrorResult { errorCode message }
+            }
+        }`,
+        { orderId, variantId: productVariants.items[0].id },
+    );
+    if (options.complete) {
+        const { customers } = await client.gql(`query { customers(options: { take: 1 }) { items { id } } }`);
+        await client.gql(
+            `mutation ($orderId: ID!, $customerId: ID!) {
+                setCustomerForDraftOrder(orderId: $orderId, customerId: $customerId) {
+                    ... on Order { id } ... on ErrorResult { errorCode message }
+                }
+            }`,
+            { orderId, customerId: customers.items[0].id },
+        );
+        await client.gql(
+            `mutation ($orderId: ID!) {
+                setDraftOrderShippingAddress(orderId: $orderId, input: {
+                    fullName: "Test User", streetLine1: "123 Main St", city: "London", countryCode: "GB"
+                }) { id }
+            }`,
+            { orderId },
+        );
+        const { eligibleShippingMethodsForDraftOrder: methods } = await client.gql(
+            `query ($orderId: ID!) { eligibleShippingMethodsForDraftOrder(orderId: $orderId) { id } }`,
+            { orderId },
+        );
+        await client.gql(
+            `mutation ($orderId: ID!, $methodId: ID!) {
+                setDraftOrderShippingMethod(orderId: $orderId, shippingMethodId: $methodId) {
+                    ... on Order { id } ... on ErrorResult { errorCode message }
+                }
+            }`,
+            { orderId, methodId: methods[0].id },
+        );
+    }
+    return orderId;
+}
+
+async function deleteDraftOrder(client: VendureAdminClient, orderId: string) {
+    await client.gql(`mutation ($orderId: ID!) { deleteDraftOrder(orderId: $orderId) { result } }`, {
+        orderId,
+    });
 }
 
 /**

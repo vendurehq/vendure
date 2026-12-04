@@ -63,6 +63,21 @@ export function OrderTableTotals({ order, columnCount }: Readonly<OrderTableTota
                       </TableRow>
                   ))
                 : null}
+            {/* With one surcharge, its row already shows the total */}
+            {order.surcharges?.length > 1 ? (
+                <TableRow className="hover:bg-transparent" data-testid="order-surcharge-total">
+                    <TableCell colSpan={columnCount - 1} className="h-12">
+                        <Trans>Surcharges total</Trans>
+                    </TableCell>
+                    <TableCell colSpan={1} className="h-12">
+                        <MoneyGrossNet
+                            priceWithTax={order.surchargeTotalWithTax}
+                            price={order.surchargeTotal}
+                            currencyCode={currencyCode}
+                        />
+                    </TableCell>
+                </TableRow>
+            ) : null}
             <TableRow className="hover:bg-transparent">
                 <TableCell colSpan={columnCount - 1} className="h-12">
                     <div className="flex flex-wrap gap-1">
@@ -71,7 +86,7 @@ export function OrderTableTotals({ order, columnCount }: Readonly<OrderTableTota
                         </div>
                         {order.shippingLines.map(sl => (
                             <Badge variant="outline" key={sl.id}>
-                                {getShippingLineLabel(sl)}
+                                {getShippingLineLabel(sl) || <Trans>No shipping method</Trans>}
                                 {order.shippingLines.length > 1
                                     ? ` (${formatCurrency(sl.discountedPriceWithTax, order.currencyCode)})`
                                     : ''}

@@ -1024,6 +1024,10 @@ msgstr ""
 msgid "Name"
 msgstr "Nume"
 
+#: src/app/routes/_authenticated/_orders/components/order-pricing-status.tsx
+msgid "The prices of this order may still change."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
@@ -1765,6 +1769,10 @@ msgstr ""
 msgid "This option combination is already used by \"{0}\""
 msgstr "Această combinație de opțiuni este deja utilizată de \"{0}\""
 
+#: src/app/routes/_authenticated/_orders/components/order-pricing-status.tsx
+msgid "The prices are an estimate"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Delete draft order"
 msgstr "Șterge comanda ciornă"
@@ -2199,6 +2207,10 @@ msgstr "Categorii de taxă"
 msgid "Private collections are not visible in the shop"
 msgstr "Colecțiile private nu sunt vizibile în magazin"
 
+#: src/app/routes/_authenticated/_orders/components/order-pricing-status.tsx
+msgid "Pricing problems"
+msgstr ""
+
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Create customer"
 msgstr ""
@@ -2602,6 +2614,11 @@ msgstr "Categorie"
 #: src/i18n/common-strings.ts
 msgid "fieldName.channels"
 msgstr "Canale"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
+msgid "fieldName.charges"
+msgstr "Taxe"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -3627,6 +3644,10 @@ msgstr "De la {0} la {1}"
 msgid "Failed to create customer"
 msgstr "Nu s-a putut crea clientul"
 
+#: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
+msgid "Surcharges total"
+msgstr ""
+
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Focal point updated"
 msgstr "Punct focal actualizat"
@@ -4097,6 +4118,10 @@ msgstr ""
 msgid "Assign"
 msgstr "Atribuie"
 
+#: src/app/routes/_authenticated/_orders/components/order-table.tsx
+msgid "Charges"
+msgstr ""
+
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "This server cannot check the store setup."
 msgstr ""
@@ -4493,6 +4518,10 @@ msgstr "Răsfoiește și selectează o resursă"
 msgid "Select a tax category"
 msgstr "Selectează o categorie de taxă"
 
+#: src/app/routes/_authenticated/_orders/components/draft-order-status.tsx
+msgid "The order can't be completed while its prices are an estimate"
+msgstr ""
+
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Not Running"
 msgstr "Nu rulează"
@@ -4535,6 +4564,10 @@ msgstr "Starea ciornei comenzii"
 #: src/app/routes/_authenticated/_collections/components/collection-contents-table.tsx
 msgid "Search variants..."
 msgstr "Caută variante..."
+
+#: src/app/routes/_authenticated/_orders/components/order-charges.tsx
+msgid "Charge: {description} (<0/>)"
+msgstr ""
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Loading locations…"
@@ -5697,6 +5730,14 @@ msgstr "Gestionează etichete"
 msgid "Inherit from variant (Do not track)"
 msgstr ""
 
+#: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
+msgid "Total changed from <0/> to <1/>"
+msgstr ""
+
+#: src/app/routes/_authenticated/_orders/components/order-pricing-status.tsx
+msgid "{target}: {message}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Coupon code removed from order"
 msgstr "Cod cupon eliminat din comandă"
@@ -5877,6 +5918,10 @@ msgstr "Selectează"
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Refunds ({0})"
 msgstr "Rambursări ({0})"
+
+#: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
+msgid "No shipping method"
+msgstr ""
 
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Last Executed"
