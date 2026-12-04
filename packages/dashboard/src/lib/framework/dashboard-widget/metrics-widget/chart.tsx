@@ -34,6 +34,7 @@ export function MetricsChart({
                 color="var(--color-foreground)"
                 width={yAxisWidth}
                 tickFormatter={formatValue}
+                tick={{ direction: 'ltr' }}
             />
             <Tooltip
                 formatter={formatValue}
