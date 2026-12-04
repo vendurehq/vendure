@@ -78,14 +78,14 @@ If you run v3 and v4 side by side anyway, the stock decisions of the v3 servers 
 
 - **Channels whose value was overwritten.** A Channel's stored `trackInventory` and `outOfStockThreshold` had no effect in v3, so the migration overwrites them with the global values. The helpers log each Channel whose value differed. If you had set those on purpose, set them again.
 - **New Channels** are tracked by default (`trackInventory: true`) and have an `outOfStockThreshold` of `0`. If your shop did not track inventory, or used another threshold, set them when you create a Channel.
-- **Search index.** The default search plugin reindexes a Channel when its `trackInventory` or `outOfStockThreshold` changes. Other search plugins can subscribe to `ChannelStockSettingsEvent`, which is fired only when a value changes, or need a manual reindex.
+- **Search index.** The default search plugin reindexes a Channel when its `trackInventory` or `outOfStockThreshold` changes. Other search plugins can subscribe to `StoreStockSettingsEvent`, which is fired only when a value changes, or need a manual reindex.
 
 ## Updating your code
 
 | If your code… | Do this |
 |---|---|
 | Reads or writes `GlobalSettings.trackInventory` (Admin API, `GlobalSettingsService`, the entity) | Use `Channel.trackInventory`. Per variant and location, use `ProductVariant.trackInventory` and `StockLevel.trackInventory`. |
-| Reads or writes `GlobalSettings.outOfStockThreshold` (Admin API, `GlobalSettingsService`, the entity) | Use `Channel.outOfStockThreshold`. To get the threshold of a variant, call `resolveOutOfStockThreshold(variant, ctx.channel)`. |
+| Reads or writes `GlobalSettings.outOfStockThreshold` (Admin API, `GlobalSettingsService`, the entity) | Use `Channel.outOfStockThreshold`. To get the threshold of a variant, call `resolveOutOfStockThreshold(variant, ctx.store)`. |
 | Overrides `getVariantStockSettings()` of `DefaultStockLocationStrategy` or `MultiChannelStockLocationStrategy` | `effectiveOutOfStockThreshold` is now taken from `ctx.channel`, not the GlobalSettings. |
 | Decides whether a variant is tracked from `variant.trackInventory` alone | Use `StockLevelService.isInventoryTracked(ctx, variant, stockLevel?)`, or the Admin API's resolved `ProductVariant.tracksInventory` and `StockLevel.tracksInventory`. A StockLevel can override the variant. |
 | Implements or extends `StockLocationStrategy` | `getAvailableStock()` gets an optional fourth argument, the variant, and should report `hasUntrackedStock`. Results of `forAllocation()` and the other methods can say whether each part is `tracked`. To apply your own tracking rules, implement `isInventoryTracked()`. |

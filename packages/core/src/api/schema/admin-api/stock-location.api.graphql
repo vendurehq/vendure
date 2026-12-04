@@ -49,3 +49,8 @@ input RemoveStockLocationsFromChannelInput {
     stockLocationIds: [ID!]!
     channelId: ID!
 }
+
+extend type StockLocation {
+    "The Store which owns the location and edits it and its stock"
+    owner: Owner
+}

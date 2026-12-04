@@ -1085,6 +1085,7 @@ export type CreateMarketInput = {
   defaultShippingZoneId?: InputMaybe<Scalars['ID']['input']>;
   defaultTaxZoneId?: InputMaybe<Scalars['ID']['input']>;
   pricesIncludeTax: Scalars['Boolean']['input'];
+  stockLocationIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   /** The Store of the Market, in a global context. Defaults to the context's Store */
   storeId?: InputMaybe<Scalars['ID']['input']>;
   taxCountryCode?: InputMaybe<Scalars['String']['input']>;
@@ -2971,6 +2972,8 @@ export type Market = Node & {
   /** True for the Store's default Market, the Market of requests which name none */
   isDefault: Scalars['Boolean']['output'];
   pricesIncludeTax: Scalars['Boolean']['output'];
+  /** The stock locations the Market is narrowed to. Empty means all of the Store's */
+  stockLocations: Array<StockLocation>;
   storeId: Scalars['ID']['output'];
   /** The code of the country whose tax rate the Market's tax-inclusive prices include */
   taxCountryCode?: Maybe<Scalars['String']['output']>;
@@ -7404,6 +7407,8 @@ export type StockLocation = Node & {
   description: Scalars['String']['output'];
   id: Scalars['ID']['output'];
   name: Scalars['String']['output'];
+  /** The Store which owns the location and edits it and its stock */
+  owner?: Maybe<Owner>;
   updatedAt: Scalars['DateTime']['output'];
 };
 
@@ -8066,6 +8071,7 @@ export type UpdateMarketInput = {
   defaultTaxZoneId?: InputMaybe<Scalars['ID']['input']>;
   id: Scalars['ID']['input'];
   pricesIncludeTax?: InputMaybe<Scalars['Boolean']['input']>;
+  stockLocationIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   /** An empty string clears the tax country */
   taxCountryCode?: InputMaybe<Scalars['String']['input']>;
 };

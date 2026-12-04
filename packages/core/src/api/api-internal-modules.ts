@@ -103,6 +103,7 @@ import { RoleEntityResolver } from './resolvers/entity/role-entity.resolver';
 import { ShippingLineEntityResolver } from './resolvers/entity/shipping-line-entity.resolver';
 import { ShippingMethodEntityResolver } from './resolvers/entity/shipping-method-entity.resolver';
 import { StockLevelAdminEntityResolver } from './resolvers/entity/stock-level-entity.resolver';
+import { StockLocationAdminEntityResolver } from './resolvers/entity/stock-location-entity.resolver';
 import { SurchargeEntityResolver } from './resolvers/entity/surcharge-entity.resolver';
 import {
     TaxRateAdminEntityResolver,
@@ -217,6 +218,7 @@ export const adminEntityResolvers = [
     TaxRateAdminEntityResolver,
     ZoneAdminEntityResolver,
     PaymentMethodAdminEntityResolver,
+    StockLocationAdminEntityResolver,
 ];
 
 /**

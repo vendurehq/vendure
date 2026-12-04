@@ -2,6 +2,7 @@ import { Parent, ResolveField, Resolver } from '@nestjs/graphql';
 
 import { Market } from '../../../entity/market/market.entity';
 import { Country } from '../../../entity/region/country.entity';
+import { StockLocation } from '../../../entity/stock-location/stock-location.entity';
 import { MarketService } from '../../../service/services/market.service';
 import { RequestContext } from '../../common/request-context';
 import { Ctx } from '../../decorators/request-context.decorator';
@@ -18,5 +19,10 @@ export class MarketEntityResolver {
     @ResolveField()
     countries(@Ctx() ctx: RequestContext, @Parent() market: Market): Promise<Country[]> {
         return this.marketService.getCountries(ctx, market);
+    }
+
+    @ResolveField()
+    stockLocations(@Ctx() ctx: RequestContext, @Parent() market: Market): Promise<StockLocation[]> {
+        return this.marketService.getStockLocations(ctx, market);
     }
 }

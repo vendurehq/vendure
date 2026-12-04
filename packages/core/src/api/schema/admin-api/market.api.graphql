@@ -47,6 +47,8 @@ type Market implements Node {
     defaultShippingZone: Zone
     "The countries the Market sells into. Empty means every country"
     countries: [Country!]!
+    "The stock locations the Market is narrowed to. Empty means all of the Store's"
+    stockLocations: [StockLocation!]!
 }
 
 type MarketList implements PaginatedList {
@@ -68,6 +70,7 @@ input CreateMarketInput {
     defaultTaxZoneId: ID
     defaultShippingZoneId: ID
     countryIds: [ID!]
+    stockLocationIds: [ID!]
 }
 
 input UpdateMarketInput {
@@ -82,4 +85,5 @@ input UpdateMarketInput {
     defaultTaxZoneId: ID
     defaultShippingZoneId: ID
     countryIds: [ID!]
+    stockLocationIds: [ID!]
 }
