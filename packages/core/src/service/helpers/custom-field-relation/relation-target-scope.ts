@@ -4,6 +4,7 @@ import { DataSource } from 'typeorm';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
 import { getStoreCatalogAssignment } from '../channel-assignment/store-catalog-membership';
+import { isPoolScoped } from '../utils/pool-scope';
 import { getStoreScope, StoreScope } from '../utils/store-scope';
 
 /**
@@ -31,6 +32,11 @@ export interface RelationTargetScope {
      * `getReadStoreId()`). Product and Collection are `channelAware` instead.
      */
     storeScope?: Exclude<StoreScope, 'storeAssignment'>;
+    /**
+     * The target is {@link PoolScoped}, such as a Customer. Only entities in the pool which the
+     * context reads can be linked, and only those are returned (see `getReadPoolId()`).
+     */
+    poolScoped: boolean;
 }
 
 const cache = new WeakMap<DataSource, Map<Type<any>, RelationTargetScope>>();
@@ -53,6 +59,7 @@ export function getRelationTargetScope(dataSource: DataSource, entity: Type<any>
             softDeletable: metadata.columns.some(c => c.propertyPath === 'deletedAt'),
             channelEnabled: entity === Product || entity === ProductVariant,
             storeScope: storeScope === 'storeAssignment' ? undefined : storeScope,
+            poolScoped: isPoolScoped(metadata),
         };
         byEntity.set(entity, scope);
     }
@@ -64,5 +71,11 @@ export function getRelationTargetScope(dataSource: DataSource, entity: Type<any>
  * eager-loaded value as it is.
  */
 export function isScopedRelationTarget(scope: RelationTargetScope): boolean {
-    return scope.channelAware || scope.softDeletable || scope.channelEnabled || !!scope.storeScope;
+    return (
+        scope.channelAware ||
+        scope.softDeletable ||
+        scope.channelEnabled ||
+        !!scope.storeScope ||
+        scope.poolScoped
+    );
 }

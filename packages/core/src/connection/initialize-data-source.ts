@@ -2,6 +2,7 @@ import { DataSource, DataSourceOptions, EntityMetadata } from 'typeorm';
 
 import { Logger } from '../config/logger/vendure-logger';
 import { getChannelAssignmentEntities } from '../entity/channel-assignment/channel-assignment-registry';
+import { assertNoCustomersWithoutPoolToSynchronize } from '../migration-utils/v4_0_customer_pools';
 import { assertEntityIdColumnsMigrated } from '../migration-utils/v4_0_entity_id_foreign_keys';
 import { assertNoV3OrdersToSynchronize } from '../migration-utils/v4_0_order_pricing_upgrade';
 import {
@@ -173,12 +174,14 @@ async function assertEntityIdColumnsReady(dataSource: DataSource) {
 
 /**
  * Synchronizing a database with v3 orders would give them all totals of 0 (see
- * assertNoV3OrdersToSynchronize()).
+ * assertNoV3OrdersToSynchronize()), and one with v3 Customers fails on the NOT NULL poolId (see
+ * assertNoCustomersWithoutPoolToSynchronize()).
  */
 async function refuseToSynchronizeV3Orders(dataSource: DataSource) {
     const queryRunner = dataSource.createQueryRunner();
     try {
         await assertNoV3OrdersToSynchronize(queryRunner);
+        await assertNoCustomersWithoutPoolToSynchronize(queryRunner);
     } finally {
         await queryRunner.release();
     }

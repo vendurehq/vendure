@@ -23,6 +23,7 @@ import {
 } from '../../service/helpers/custom-field-relation/relation-target-scope';
 import { ProductPriceApplicator } from '../../service/helpers/product-price-applicator/product-price-applicator';
 import { TranslatorService } from '../../service/helpers/translator/translator.service';
+import { getReadPoolId, restrictToPool } from '../../service/helpers/utils/pool-scope';
 import { getReadStoreId, restrictToStore } from '../../service/helpers/utils/store-scope';
 
 import { RequestContext } from './request-context';
@@ -230,7 +231,8 @@ export class CustomFieldRelationResolverService {
     /**
      * Limits the related entities to those the caller may see: entities assigned to the active
      * Channel if the target is ChannelAware, entities in the active Store if it is StoreAware or a
-     * Store record (except in a global admin context), and in the Shop API, entities which are not
+     * Store record (except in a global admin context), entities in the pool the context reads if it
+     * is PoolScoped, and in the Shop API, entities which are not
      * soft-deleted and, for Products and ProductVariants, enabled in the active Channel.
      */
     private async applyTargetScope(
@@ -244,12 +246,17 @@ export class CustomFieldRelationResolverService {
             // Also restricts the query to entities assigned to the active Channel.
             await this.channelEnabledChecker.applyToQuery(ctx, qb, fieldDef.entity as any, qb.alias);
         } else if (scope.channelAware) {
-            // TODO(v4-channels P5-1): a pool-scoped target such as Customer is limited by its channels, not yet by ctx.pool.
             this.channelAssignmentService.restrictToChannel(qb, fieldDef.entity, qb.alias, ctx.channelId);
         } else if (scope.storeScope) {
             const storeId = getReadStoreId(ctx);
             if (storeId != null) {
                 restrictToStore(qb, scope.storeScope, qb.alias, storeId);
+            }
+        }
+        if (scope.poolScoped) {
+            const poolId = await getReadPoolId(ctx, this.connection);
+            if (poolId != null) {
+                restrictToPool(qb, qb.alias, poolId);
             }
         }
         if (isShop && scope.softDeletable) {

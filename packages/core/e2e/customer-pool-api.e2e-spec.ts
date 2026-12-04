@@ -1,5 +1,5 @@
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
-import { Customer, CustomerPoolEvent, EventBus, Store, TransactionalConnection } from '@vendure/core';
+import { Customer, CustomerGroup, CustomerPoolEvent, EventBus, Store, TransactionalConnection } from '@vendure/core';
 import { writeStoreMirror } from '@vendure/core/dist/service/helpers/store-mirror/store-mirror';
 import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
@@ -71,7 +71,16 @@ const createDraftOrderDocument = graphql(`
     }
 `);
 
+const createCustomerGroupDocument = graphql(`
+    mutation CreatePoolCustomerGroup($input: CreateCustomerGroupInput!) {
+        createCustomerGroup(input: $input) {
+            id
+        }
+    }
+`);
+
 const forbidden = 'You are not currently authorized to perform this action';
+const heldMessage = 'The CustomerPool cannot be deleted while it holds Customers or CustomerGroups (1)';
 
 function decodeId(id: string): number {
     return Number(id.replace('T_', ''));
@@ -320,6 +329,52 @@ describe('CustomerPool Admin API', () => {
                 input: { id: customerChannelId, customerPoolId: poolId },
             }),
         ).rejects.toThrow('the Store has 2 Customers and 0 Orders');
+    });
+
+    it('does not delete a pool which holds only a soft-deleted Customer', async () => {
+        const { createCustomerPool } = await adminClient.query(createPoolDocument, {
+            input: { code: 'held-customer' },
+        });
+        const customers = server.app.get(TransactionalConnection).rawConnection.getRepository(Customer);
+        const customer = await customers.save(
+            new Customer({
+                firstName: 'Del',
+                lastName: 'Eted',
+                emailAddress: 'deleted@example.com',
+                poolId: decodeId(createCustomerPool.id),
+                deletedAt: new Date(),
+            }),
+        );
+        const { deleteCustomerPool } = await adminClient.query(deletePoolDocument, {
+            id: createCustomerPool.id,
+        });
+        expect(deleteCustomerPool).toEqual({ result: 'NOT_DELETED', message: heldMessage });
+
+        await customers.delete(customer.id);
+        const { deleteCustomerPool: afterwards } = await adminClient.query(deletePoolDocument, {
+            id: createCustomerPool.id,
+        });
+        expect(afterwards.result).toBe('DELETED');
+    });
+
+    it('does not delete a pool which holds only a CustomerGroup', async () => {
+        const { createCustomerPool } = await adminClient.query(createPoolDocument, {
+            input: { code: 'held-group' },
+        });
+        const { createCustomerGroup } = await adminClient.query(createCustomerGroupDocument, {
+            input: { name: 'Pool group', poolId: createCustomerPool.id },
+        });
+        const { deleteCustomerPool } = await adminClient.query(deletePoolDocument, {
+            id: createCustomerPool.id,
+        });
+        expect(deleteCustomerPool).toEqual({ result: 'NOT_DELETED', message: heldMessage });
+
+        const groups = server.app.get(TransactionalConnection).rawConnection.getRepository(CustomerGroup);
+        await groups.delete(decodeId(createCustomerGroup.id));
+        const { deleteCustomerPool: afterwards } = await adminClient.query(deletePoolDocument, {
+            id: createCustomerPool.id,
+        });
+        expect(afterwards.result).toBe('DELETED');
     });
 
     it('deletes a pool which no Store uses', async () => {
