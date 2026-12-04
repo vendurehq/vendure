@@ -52,7 +52,7 @@ export interface ChannelSummary {
     apiKeyAssignments: string[];
     /** `key value` of the settings entries whose scope names the Channel */
     settings: string[];
-    /** `email identityScope groups` */
+    /** `email pool groups` */
     customers: string[];
     /** `type state currency` */
     orders: string[];
@@ -90,7 +90,7 @@ export async function summarizeChannels(server: TestServer): Promise<Record<stri
     const promotions = await find(Promotion, 'channels', 'translations');
     const assignments = await find(RoleAssignment, 'user', 'channel');
     const administrators = await find(Administrator, 'user');
-    const customers = await find(Customer, 'channels', 'groups');
+    const customers = await find(Customer, 'channels', 'groups', 'pool');
     const orders = await find(Order, 'channels');
 
     const apiKeys = await find(ApiKey, 'channels', 'translations', 'user');
@@ -169,7 +169,7 @@ export async function summarizeChannels(server: TestServer): Promise<Record<stri
                 .sort(),
             customers: customers
                 .filter(inChannel)
-                .map(c => [c.emailAddress, c.identityScope, ...c.groups.map(g => g.name).sort()].join(' '))
+                .map(c => [c.emailAddress, c.pool?.code, ...c.groups.map(g => g.name).sort()].join(' '))
                 .sort(),
             orders: orders
                 .filter(inChannel)

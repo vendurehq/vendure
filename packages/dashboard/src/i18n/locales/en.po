@@ -258,8 +258,8 @@ msgstr "When this is enabled, the prices entered in the product catalog will be 
 
 #: src/app/routes/_authenticated/_customers/components/customer-storefronts.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-msgid "Storefronts"
-msgstr "Storefronts"
+#~ msgid "Storefronts"
+#~ msgstr "Storefronts"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Draft order completed"
@@ -7377,6 +7377,11 @@ msgstr "Order custom fields updated"
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Role assigned"
 msgstr "Role assigned"
+
+#: src/app/routes/_authenticated/_customers/components/customer-pool-badge.tsx
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Customer pool"
+msgstr "Customer pool"
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "Search entries..."

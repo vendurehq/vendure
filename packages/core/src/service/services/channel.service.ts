@@ -59,7 +59,6 @@ import {
 } from '../../event-bus/events/store-stock-settings-event';
 import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
-import { IdentityScopeService } from '../helpers/identity-scope/identity-scope.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import {
     relabelBasePriceLists,
@@ -142,7 +141,6 @@ export class ChannelService {
         private roleAssignmentService: RoleAssignmentService,
         private roleService: RoleService,
         private channelAssignmentService: ChannelAssignmentService,
-        private identityScopeService: IdentityScopeService,
     ) {
         // The caches are also cleared synchronously in create, update and delete, but that happens
         // before the transaction commits. Events are published after the commit, so clearing again
@@ -909,7 +907,6 @@ export class ChannelService {
         const originalDefaultCurrencyCode = channel.defaultCurrencyCode;
         const originalCurrencyCodes = [...(channel.availableCurrencyCodes ?? [])];
         const originalCode = channel.code;
-        const originalIdentityScope = await this.identityScopeService.getScopeForLoadedChannel(channel);
         const originalTrackInventory = channel.trackInventory;
         const originalOutOfStockThreshold = channel.outOfStockThreshold;
         const originalMarket = (await this.getStoreMirror(ctx, channel.id)).market;
@@ -941,7 +938,6 @@ export class ChannelService {
             const seller = await this.connection.getEntityOrThrow(ctx, Seller, input.sellerId);
             updatedChannel.seller = seller;
         }
-        await this.assertIdentityScopeUnchanged(ctx, updatedChannel, originalIdentityScope);
         if (input.code && input.code !== originalCode) {
             await this.assertCodeFreeForMarket(ctx, channel.id, input.code);
             await this.assertMirrorValuesFreeForSalesChannel(ctx, channel.id, { code: input.code });
@@ -1256,36 +1252,6 @@ export class ChannelService {
             .getCount();
         if (customerCount || orderCount) {
             throw new UserInputError('error.customer-pool-change-with-data', { customerCount, orderCount });
-        }
-    }
-
-    /**
-     * The identity scope is stored on each Customer, so a Channel whose scope changes (for example
-     * because the IdentityScopeStrategy reads a custom field that was just edited) would lock out
-     * every Customer who uses it. That is refused while such Customers exist.
-     */
-    private async assertIdentityScopeUnchanged(
-        ctx: RequestContext,
-        channel: Channel,
-        originalScope: string,
-    ): Promise<void> {
-        const newScope = await this.identityScopeService.getScopeForLoadedChannel(channel);
-        if (newScope === originalScope) {
-            return;
-        }
-        const affected = await this.connection
-            .getRepository(ctx, Customer)
-            .createQueryBuilder('customer')
-            .innerJoin('customer.channels', 'channel', 'channel.id = :channelId', { channelId: channel.id })
-            .where('customer.deletedAt IS NULL')
-            .andWhere('customer.identityScope = :originalScope', { originalScope })
-            .getCount();
-        if (affected) {
-            throw new UserInputError('error.channel-identity-scope-change-with-customers', {
-                originalScope,
-                newScope,
-                count: affected,
-            });
         }
     }
 

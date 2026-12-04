@@ -18,8 +18,8 @@ import { CustomerService } from '../../services/customer.service';
 import { HistoryService } from '../../services/history.service';
 import { RoleAssignmentService } from '../../services/role-assignment.service';
 import { RoleService } from '../../services/role.service';
-import { IdentityScopeService } from '../identity-scope/identity-scope.service';
 import { StoredMediaUpload } from '../stored-media/stored-media.service';
+import { getActivePoolId } from '../utils/pool-scope';
 
 /**
  * @description
@@ -38,7 +38,6 @@ export class ExternalAuthenticationService {
         private administratorService: AdministratorService,
         private channelService: ChannelService,
         private roleService: RoleService,
-        private identityScopeService: IdentityScopeService,
     ) {}
 
     /**
@@ -46,10 +45,10 @@ export class ExternalAuthenticationService {
      * Looks up a User based on their identifier from an external authentication
      * provider, ensuring this User is associated with a Customer account.
      *
-     * The lookup is always limited to Customers in the identity scope of the active Channel (see
-     * {@link IdentityScopeStrategy}), because the same external identity can belong to a different
-     * Customer in each scope. By default the Customer must also be a member of the active Channel.
-     * Pass `false` as the `checkCurrentChannelOnly` argument to accept any Channel in the scope.
+     * The lookup is always limited to Customers in the {@link CustomerPool} of the active Store,
+     * because the same external identity can belong to a different Customer in each pool. By
+     * default the Customer must also be a member of the active Channel. Pass `false` as the
+     * `checkCurrentChannelOnly` argument to accept any Channel whose Store is in the pool.
      */
     async findCustomerUser(
         ctx: RequestContext,
@@ -57,14 +56,14 @@ export class ExternalAuthenticationService {
         externalIdentifier: string,
         checkCurrentChannelOnly = true,
     ): Promise<User | undefined> {
-        // The same external identity can be linked to a different customer User in each identity
-        // scope, so the lookup is limited to Users whose Customer is in the active scope.
-        const identityScope = await this.identityScopeService.getActiveScope(ctx);
+        // The same external identity can be linked to a different customer User in each pool, so
+        // the lookup is limited to Users whose Customer is in the active pool.
+        const poolId = await getActivePoolId(ctx, this.connection);
         const user = await this.findUserByExternalIdentity(ctx, strategy, externalIdentifier, qb =>
             qb
                 .innerJoin(Customer, 'customer', 'customer.userId = user.id')
                 .andWhere('customer.deletedAt IS NULL')
-                .andWhere('customer.identityScope = :identityScope', { identityScope }),
+                .andWhere('customer.poolId = :poolId', { poolId }),
         );
 
         if (user) {
@@ -185,7 +184,7 @@ export class ExternalAuthenticationService {
         } else {
             customer = new Customer({
                 emailAddress,
-                identityScope: await this.identityScopeService.getActiveScope(ctx),
+                poolId: await getActivePoolId(ctx, this.connection),
                 firstName: config.firstName,
                 lastName: config.lastName,
                 user: savedUser,
@@ -342,9 +341,9 @@ export class ExternalAuthenticationService {
      * Looks up any User, customer or administrator, by an external identity.
      *
      * @deprecated Use {@link ExternalAuthenticationService.findCustomerUser} or
-     * {@link ExternalAuthenticationService.findAdministratorUser}. With a non-global
-     * {@link IdentityScopeStrategy} one external identity can be linked to a different customer User
-     * in each identity scope, and this method returns any one of them.
+     * {@link ExternalAuthenticationService.findAdministratorUser}. With several
+     * {@link CustomerPool}s one external identity can be linked to a different customer User in
+     * each pool, and this method returns any one of them.
      */
     async findUser(
         ctx: RequestContext,
@@ -373,10 +372,10 @@ export class ExternalAuthenticationService {
     }
 
     private async findExistingCustomerUserByEmailAddress(ctx: RequestContext, emailAddress: string) {
-        // Prefer a Customer in the current Channel, as several Customers can have the same email
-        // address in different case. See #5559
+        // Both lookups are in the active pool. Prefer a Customer in the current Channel, as several
+        // Customers can have the same email address in different case. See #5559
         return (
-            // TODO(v4-channels P5-1): the customer lookup by email is scoped by the CustomerPool; pass ctx.pool instead of the Channel id.
+            // TODO(v4-channels P5-2): prefer a Customer linked to the active Store (CustomerStore) rather than a member of the Channel.
             (await this.findCustomerUserByEmailAddress(ctx, emailAddress, ctx.channelId)) ??
             this.findCustomerUserByEmailAddress(ctx, emailAddress)
         );
@@ -391,9 +390,7 @@ export class ExternalAuthenticationService {
             .leftJoin('customer.channels', 'channel')
             .leftJoinAndSelect('user.authenticationMethods', 'authMethod')
             .andWhere('user.deletedAt IS NULL')
-            .andWhere('customer.identityScope = :identityScope', {
-                identityScope: await this.identityScopeService.getActiveScope(ctx),
-            })
+            .andWhere('customer.poolId = :poolId', { poolId: await getActivePoolId(ctx, this.connection) })
             // Use the oldest of several matching Customers, so that the result does not depend
             // on the database.
             .orderBy('customer.createdAt', 'ASC');
@@ -417,8 +414,8 @@ export class ExternalAuthenticationService {
      * provider. Creates the user if does not exist. Unlike `findCustomerUser` and `findAdministratorUser`,
      * this method does not enforce that the User is associated with an Administrator account.
      *
-     * Customer Users are never returned: with a non-global {@link IdentityScopeStrategy} one external
-     * identity can belong to a different customer User in each identity scope, and an Administrator
+     * Customer Users are never returned: with several {@link CustomerPool}s one external identity
+     * can belong to a different customer User in each pool, and an Administrator
      * attached to one of them would share its login. Use `findCustomerUser` and `createCustomerAndUser`
      * for customers.
      *

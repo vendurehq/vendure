@@ -27,6 +27,7 @@ import { OrderState } from '../helpers/order-state-machine/order-state';
 import { PaymentState } from '../helpers/payment-state-machine/payment-state';
 import { RefundState } from '../helpers/refund-state-machine/refund-state';
 import { assertOrderIsInChannel } from '../helpers/utils/order-utils';
+import { isInReadPool } from '../helpers/utils/pool-scope';
 
 import { AdministratorService } from './administrator.service';
 export interface CustomerHistoryEntryData {
@@ -456,9 +457,9 @@ export class HistoryService {
      * which Customer ids exist in other Channels.
      */
     private async assertCustomerIsInChannel(ctx: RequestContext, customerId: ID, entryId: ID): Promise<void> {
-        // TODO(v4-channels P5-1): Customer membership is by CustomerPool; find the customer in ctx.pool, not the Channel.
+        // TODO(v4-channels P5-2): membership of the active Channel becomes the CustomerStore link.
         const customer = await this.connection.findOneInChannel(ctx, Customer, customerId, ctx.channelId);
-        if (!customer) {
+        if (!customer || !(await isInReadPool(ctx, this.connection, customer))) {
             throw new EntityNotFoundError('CustomerHistoryEntry', entryId);
         }
     }

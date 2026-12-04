@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Permission } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
-import { IsNull, ObjectLiteral, ObjectType } from 'typeorm';
+import { In, IsNull, ObjectLiteral, ObjectType } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { getAllPermissionsMetadata } from '../../../common/constants';
@@ -12,7 +12,7 @@ import { TransactionalConnection } from '../../../connection/transactional-conne
 import { Channel } from '../../../entity/channel/channel.entity';
 import { Customer } from '../../../entity/customer/customer.entity';
 import { RoleAssignment } from '../../../entity/role-assignment/role-assignment.entity';
-import { IdentityScopeService } from '../identity-scope/identity-scope.service';
+import { Store } from '../../../entity/store/store.entity';
 
 /**
  * @description
@@ -77,7 +77,6 @@ export class RolePermissionResolver {
     constructor(
         private connection: TransactionalConnection,
         private configService: ConfigService,
-        private identityScopeService: IdentityScopeService,
     ) {}
 
     /**
@@ -122,16 +121,17 @@ export class RolePermissionResolver {
             where: { user: { id: userId }, deletedAt: IsNull() },
             relations: { channels: true },
         });
-        if (customer) {
+        if (customer?.channels.length) {
             // Every Customer is joined to the default Channel for Admin API visibility. That
-            // membership grants nothing unless the Channel is in the Customer's identity scope.
-            const inScope = await Promise.all(
-                customer.channels.map(channel =>
-                    this.identityScopeService.isCustomerInChannelScope(customer, channel),
-                ),
-            );
+            // membership grants nothing unless the Channel's Store is in the Customer's pool. Each
+            // Channel's Store has the Channel's id.
+            const storesInPool = await this.getRepository(ctx, Store).find({
+                where: { id: In(customer.channels.map(channel => channel.id)), poolId: customer.poolId },
+                select: { id: true },
+            });
+            const storeIds = new Set(storesInPool.map(store => String(store.id)));
             customer.channels
-                .filter((_, i) => inScope[i])
+                .filter(channel => storeIds.has(String(channel.id)))
                 .forEach(channel => addPermissions(channel, CUSTOMER_PERMISSIONS));
         }
         return {

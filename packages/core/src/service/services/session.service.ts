@@ -356,7 +356,7 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
             );
             const customer = await this.connection.rawConnection.getRepository(Customer).findOne({
                 where: { user: { id: user.id }, deletedAt: IsNull() },
-                select: { id: true, identityScope: true },
+                select: { id: true, poolId: true },
             });
             serializedSession.user = {
                 id: user.id,
@@ -364,7 +364,7 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
                 verified: user.verified,
                 channelPermissions: channels,
                 ...(globalPermissions.length ? { globalPermissions } : {}),
-                customerIdentityScope: customer?.identityScope ?? null,
+                customerPoolId: customer?.poolId ?? null,
             };
         }
         return serializedSession;

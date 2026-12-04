@@ -258,8 +258,8 @@ msgstr "이 옵션을 활성화하면 상품 카탈로그에 입력된 가격에
 
 #: src/app/routes/_authenticated/_customers/components/customer-storefronts.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-msgid "Storefronts"
-msgstr "스토어프런트"
+#~ msgid "Storefronts"
+#~ msgstr "스토어프런트"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Draft order completed"
@@ -7300,6 +7300,11 @@ msgstr "주문 사용자 정의 필드가 업데이트되었습니다"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Role assigned"
+msgstr ""
+
+#: src/app/routes/_authenticated/_customers/components/customer-pool-badge.tsx
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Customer pool"
 msgstr ""
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx

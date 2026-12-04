@@ -9,12 +9,7 @@ export {
     RescaleOrderLinePromotionAdjustmentsOptions,
     rescaleOrderLinePromotionAdjustments,
 } from './v3_8_orderline_promotion_rescale';
-export {
-    CustomerIdentityScopeMigrationOptions,
-    CustomerIdentityScopeMigrationResult,
-    CustomerSplit,
-    migrateCustomerIdentityScopes,
-} from './v4_0_customer_identity_scopes';
+export { CustomerPoolsMigrationResult, migrateCustomersToPools } from './v4_0_customer_pools';
 export { EntityIdForeignKeyMigrationResult, prepareEntityIdForeignKeys } from './v4_0_entity_id_foreign_keys';
 export {
     OrderPricingBackfillOptions,
