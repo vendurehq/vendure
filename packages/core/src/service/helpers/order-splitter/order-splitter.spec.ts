@@ -42,10 +42,11 @@ describe('OrderSplitter', () => {
         });
         const channelService = {
             getDefaultChannel: async () => ({ id: 1 }),
+            getStoreMarkets: async () => [],
             findOne: async () => new Channel({ id: 2, code: 'seller' }),
             getStoreMirror: async () => ({
                 store: new Store({ id: 2 }),
-                market: new Market({ id: 2 }),
+                market: new Market({ id: 2, currencyCode: CurrencyCode.USD }),
                 salesChannel: new SalesChannel({ id: 2 }),
             }),
         } as any;
@@ -93,11 +94,13 @@ describe('OrderSplitter', () => {
             defaultCurrencyCode: CurrencyCode.EUR,
         });
         const sellerStore = new Store({ id: 2, code: 'seller-store' });
-        const sellerMarket = new Market({ id: 2, code: 'seller-market' });
+        // The seller's Market sells in the buyer's currency
+        const sellerMarket = new Market({ id: 2, code: 'seller-market', currencyCode: CurrencyCode.USD });
         const sellerSalesChannel = new SalesChannel({ id: 2, code: 'seller-sales-channel' });
         const pricedIn: RequestContext[] = [];
         const channelService = {
             getDefaultChannel: async () => ({ id: 1 }),
+            getStoreMarkets: async () => [],
             findOne: async () => sellerChannel,
             getStoreMirror: async (_ctx: unknown, id: unknown) =>
                 id === 2
@@ -172,10 +175,11 @@ describe('OrderSplitter', () => {
         const runs: Array<{ order: any; input: RepriceOrderInput }> = [];
         const channelService = {
             getDefaultChannel: async () => ({ id: 1 }),
+            getStoreMarkets: async () => [],
             findOne: async () => new Channel({ id: 2, code: 'seller' }),
             getStoreMirror: async () => ({
                 store: new Store({ id: 2 }),
-                market: new Market({ id: 2 }),
+                market: new Market({ id: 2, currencyCode: CurrencyCode.USD }),
                 salesChannel: new SalesChannel({ id: 2 }),
             }),
         } as any;

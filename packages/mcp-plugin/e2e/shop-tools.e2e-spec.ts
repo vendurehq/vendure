@@ -3,6 +3,7 @@ import { ModuleRef } from '@nestjs/core';
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import {
     ActiveOrderService,
+    CachedSession,
     ChannelService,
     ConfigService,
     Customer,
@@ -679,23 +680,38 @@ describe('MCP built-in shop tools', () => {
     }
 
     /**
+     * A Shop API context of the session, in the default Channel's Market of `currencyCode`, or in
+     * its default Market.
+     */
+    async function shopContext(session: CachedSession | undefined, currencyCode?: CurrencyCode) {
+        const channel = await server.app.get(ChannelService).getDefaultChannel();
+        const requestContextService = server.app.get(RequestContextService);
+        const defaultScope = await requestContextService.create({ apiType: 'shop', channelOrToken: channel });
+        const { store, market, salesChannel } = currencyCode
+            ? await requestContextService.forCurrency(defaultScope, currencyCode)
+            : defaultScope;
+        return new RequestContext({
+            apiType: 'shop',
+            channel,
+            store,
+            market,
+            salesChannel,
+            session,
+            isAuthorized: false,
+            authorizedAsOwnerOnly: true,
+        });
+    }
+
+    /**
      * Builds the cart a storefront request would build for a shopper browsing in `currencyCode`:
-     * the request carries that currency, so the order is stored in it. It holds one of the fixture
-     * variant.
+     * the request names the Market of that currency, so the order is stored in it. It holds one of
+     * the fixture variant.
      */
     async function storefrontCartIn(
         currencyCode: CurrencyCode,
     ): Promise<{ sessionToken: string; orderId: ID }> {
         const session = await server.app.get(SessionService).createAnonymousSession();
-        const channel = await server.app.get(ChannelService).getDefaultChannel();
-        const storefrontCtx = new RequestContext({
-            apiType: 'shop',
-            channel,
-            session,
-            currencyCode,
-            isAuthorized: false,
-            authorizedAsOwnerOnly: true,
-        });
+        const storefrontCtx = await shopContext(session, currencyCode);
         const created = await server.app
             .get(ActiveOrderService)
             .getActiveOrder(storefrontCtx, undefined, true);
@@ -907,13 +923,7 @@ describe('MCP built-in shop tools', () => {
         const second = await allowSecondCurrency();
         const { sessionToken, orderId } = await storefrontCartIn(second);
         const session = await server.app.get(SessionService).getSessionFromToken(sessionToken);
-        const ctx = new RequestContext({
-            apiType: 'shop',
-            channel: await server.app.get(ChannelService).getDefaultChannel(),
-            session,
-            isAuthorized: false,
-            authorizedAsOwnerOnly: true,
-        });
+        const ctx = await shopContext(session);
         expect(ctx.currencyCode).toBe(defaultCurrencyCode);
 
         const cart = await findOrCreateActiveOrder(ctx, new Injector(server.app.get(ModuleRef)));

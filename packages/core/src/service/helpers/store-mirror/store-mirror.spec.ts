@@ -155,10 +155,12 @@ describe('store mirror', () => {
                 found: 'EUR',
             },
             { entity: 'SalesChannel', id: a.id, code: 'a2', kind: 'missing' },
-            { entity: 'PriceList', id: a.id, code: 'a2', kind: 'missing', currencyCode: 'GBP' },
+            // EUR is still one of the Channel's currencies, so it gets a Market of its own. The GBP
+            // base list follows once the Market has the currency.
+            { entity: 'Market', id: a.id, code: 'a2', kind: 'missing', currencyCode: 'EUR' },
         ]);
         expect(await writeStoreMirror(dataSource.manager, [a.id])).toEqual({
-            created: 1,
+            created: 2,
             updated: 2,
             deletedOrphans: [],
             catalogAssignmentsCopied: { products: 0, collections: 0 },
@@ -308,31 +310,50 @@ describe('store mirror', () => {
             pricesIncludeTax: false,
         });
 
-        expect(
-            (await findStoreMirrorDrift(dataSource.manager)).filter(d => d.entity === 'PriceList'),
-        ).toEqual([{ entity: 'PriceList', id: a.id, code: 'a', kind: 'missing', currencyCode: 'GBP' }]);
+        // The base lists follow the Store's Markets, so the missing GBP list is drift once the
+        // Market has the new currency
+        expect((await findStoreMirrorDrift(dataSource.manager)).filter(d => d.entity !== 'Store')).toEqual([
+            {
+                entity: 'Market',
+                id: a.id,
+                code: 'a',
+                kind: 'different',
+                field: 'currencyCode',
+                expected: 'GBP',
+                found: 'EUR',
+            },
+            {
+                entity: 'Market',
+                id: a.id,
+                code: 'a',
+                kind: 'different',
+                field: 'pricesIncludeTax',
+                expected: false,
+                found: true,
+            },
+        ]);
         expect((await writeStoreMirror(dataSource.manager, [a.id])).basePriceLists).toEqual({
             created: 1,
             updated: 0,
         });
         const lists = await dataSource.getRepository(PriceList).find({ order: { currencyCode: 'ASC' } });
-        // The EUR list is no longer the Channel's, so its pricesIncludeTax is left as it was.
+        // No Market has EUR any more, so its list's pricesIncludeTax is left as it was.
         expect(lists.map(l => [l.currencyCode, l.pricesIncludeTax])).toEqual([
             ['EUR', true],
             ['GBP', false],
         ]);
 
+        // The base list follows the Market, once the mirror has written the Channel's setting to it
         await dataSource.getRepository(Channel).update(a.id, { pricesIncludeTax: true });
-        expect(
-            (await findStoreMirrorDrift(dataSource.manager)).filter(d => d.entity === 'PriceList'),
-        ).toEqual([
+        expect((await findStoreMirrorDrift(dataSource.manager)).filter(d => d.entity !== 'Store')).toEqual([
             {
-                entity: 'PriceList',
+                entity: 'Market',
                 id: a.id,
                 code: 'a',
                 kind: 'different',
                 field: 'pricesIncludeTax',
-                currencyCode: 'GBP',
+                expected: true,
+                found: false,
             },
         ]);
         expect((await writeStoreMirror(dataSource.manager, [a.id])).basePriceLists).toEqual({
@@ -393,7 +414,7 @@ describe('store mirror', () => {
                 new Market({
                     storeId: storeId as string,
                     code,
-                    currencyCode: CurrencyCode.CHF,
+                    currencyCode: CurrencyCode.EUR,
                     defaultLanguageCode: LanguageCode.de,
                     availableLanguageCodes: [LanguageCode.de],
                     pricesIncludeTax: true,

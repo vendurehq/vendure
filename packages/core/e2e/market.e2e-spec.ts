@@ -1,6 +1,14 @@
 import { Query, Resolver } from '@nestjs/graphql';
 import { CurrencyCode, DeletionResult, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
-import { Ctx, mergeConfig, PluginCommonModule, RequestContext, VendurePlugin } from '@vendure/core';
+import {
+    Ctx,
+    EventBus,
+    MarketEvent,
+    mergeConfig,
+    PluginCommonModule,
+    RequestContext,
+    VendurePlugin,
+} from '@vendure/core';
 import {
     createMarket,
     createStore,
@@ -9,18 +17,22 @@ import {
 } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
+import { createCountryDocument, getTaxCategoryListDocument } from './graphql/admin-definitions';
 import { graphql } from './graphql/graphql-admin';
 import {
     createAdministratorDocument,
     createRoleDocument,
+    createTaxRateDocument,
     deleteChannelDocument,
     getCountryListDocument,
+    getZonesDocument,
     updateChannelDocument,
+    updateProductVariantsDocument,
 } from './graphql/shared-definitions';
 
 async function expectRejects(operation: () => Promise<unknown>, message: string) {
@@ -145,6 +157,15 @@ const getChannelDocument = graphql(`
     }
 `);
 
+const getChannelCurrenciesDocument = graphql(`
+    query MarketChannelCurrencies($id: ID!) {
+        channel(id: $id) {
+            id
+            availableCurrencyCodes
+        }
+    }
+`);
+
 const deleteMarketDocument = graphql(`
     mutation DeleteMarket($id: ID!) {
         deleteMarket(id: $id) {
@@ -184,10 +205,37 @@ const shopProductsDocument = gql`
     }
 `;
 
+const variantPriceDocument = gql`
+    query MarketVariantPrice {
+        product(id: "T_1") {
+            variants {
+                id
+                price
+                priceWithTax
+                currencyCode
+            }
+        }
+    }
+`;
+
+const addItemDocument = gql`
+    mutation MarketAddItem {
+        addItemToOrder(productVariantId: "T_1", quantity: 1) {
+            ... on Order {
+                currencyCode
+                lines {
+                    unitPrice
+                    unitPriceWithTax
+                }
+            }
+        }
+    }
+`;
+
 /**
  * A Store sells into Markets: regions with one currency each. Part of the v4 Channel redesign:
  * while Channel exists, each Channel's Store has a default Market which mirrors the Channel, and
- * further Markets are created with the Market API. Prices and taxes don't read the Market yet.
+ * further Markets are created with the Market API. Each Market has its own currency and tax settings.
  */
 describe('Markets', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
@@ -579,6 +627,155 @@ describe('Markets', () => {
             } finally {
                 adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
                 await adminClient.asSuperAdmin();
+            }
+        });
+    });
+
+    // One Store selling into Germany and Austria in EUR, and Switzerland in CHF
+    describe('prices, tax and currency per Market', () => {
+        const dachMarketIds: Record<string, string> = {};
+
+        beforeAll(async () => {
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.asSuperAdmin();
+            const { zones } = await adminClient.query(getZonesDocument, {});
+            const europeId = zones.items.find(z => z.name === 'Europe')?.id as string;
+            const { taxCategories } = await adminClient.query(getTaxCategoryListDocument);
+            const standardId = taxCategories.items.find(c => c.name === 'Standard Tax')?.id as string;
+            for (const [code, name, rate] of [
+                ['DE', 'Germany', 19],
+                ['CH', 'Switzerland', 8.1],
+            ] as const) {
+                const { createCountry } = await adminClient.query(createCountryDocument, {
+                    input: { code, enabled: true, translations: [{ languageCode: LanguageCode.en, name }] },
+                });
+                countryIds[code] = createCountry.id;
+                await adminClient.query(createTaxRateDocument, {
+                    input: {
+                        name: `${name} standard`,
+                        enabled: true,
+                        value: rate,
+                        categoryId: standardId,
+                        regionId: createCountry.id,
+                    },
+                });
+            }
+            // Austria has no rate of its own: the Europe Zone's 20% applies
+            for (const [code, currencyCode] of [
+                ['DE', CurrencyCode.EUR],
+                ['AT', CurrencyCode.EUR],
+                ['CH', CurrencyCode.CHF],
+            ] as const) {
+                const market = await createMarket(adminClient, {
+                    code: code.toLowerCase(),
+                    currencyCode,
+                    taxCountryCode: code,
+                    defaultTaxZoneId: europeId,
+                    countryIds: [countryIds[code]],
+                });
+                dachMarketIds[market.code] = market.id;
+            }
+            await adminClient.query(updateProductVariantsDocument, {
+                input: [
+                    {
+                        id: 'T_1',
+                        prices: [
+                            { currencyCode: CurrencyCode.EUR, price: 1000 },
+                            { currencyCode: CurrencyCode.CHF, price: 1100 },
+                        ],
+                    },
+                ],
+            });
+        });
+
+        it.each([
+            ['de', CurrencyCode.EUR, 1000, 1190],
+            ['at', CurrencyCode.EUR, 1000, 1200],
+            ['ch', CurrencyCode.CHF, 1100, 1189],
+        ])(
+            'prices in the currency and with the tax of the Market %s',
+            async (code, currencyCode, price, withTax) => {
+                shopClient.setMarketCode(code);
+                const { product } = await shopClient.query(variantPriceDocument);
+                expect(product.variants.find((v: { id: string }) => v.id === 'T_1')).toEqual({
+                    id: 'T_1',
+                    price,
+                    priceWithTax: withTax,
+                    currencyCode,
+                });
+            },
+        );
+
+        it("adds the Store's Market currencies to its Channel", async () => {
+            const { channel } = await adminClient.query(getChannelCurrenciesDocument, { id: 'T_1' });
+            expect(channel?.availableCurrencyCodes).toEqual(
+                expect.arrayContaining([CurrencyCode.USD, CurrencyCode.EUR, CurrencyCode.CHF]),
+            );
+        });
+
+        it('accepts a currency code in the query string only when it is the currency of the Market', async () => {
+            shopClient.setMarketCode('ch');
+            const { activeMarketProbe } = await shopClient.query(activeMarketDocument, undefined, {
+                currencyCode: 'CHF',
+            });
+            expect(activeMarketProbe.currencyCode).toBe(CurrencyCode.CHF);
+            await expectRejects(
+                () => shopClient.query(activeMarketDocument, undefined, { currencyCode: 'EUR' }),
+                'The currency "EUR" was requested, but the Market of the request uses "CHF"',
+            );
+        });
+
+        it('creates an Order in the currency of the Market, with its tax', async () => {
+            await shopClient.asAnonymousUser();
+            shopClient.setMarketCode('ch');
+            const { addItemToOrder } = await shopClient.query(addItemDocument);
+            expect(addItemToOrder).toEqual({
+                currencyCode: CurrencyCode.CHF,
+                lines: [{ unitPrice: 1100, unitPriceWithTax: 1189 }],
+            });
+        });
+
+        // The Orders in CHF could not be priced again without a Market in CHF
+        it("can't delete or move the only Market of a currency in which the Store has Orders", async () => {
+            const { deleteMarket } = await adminClient.query(deleteMarketDocument, { id: dachMarketIds.ch });
+            expect(deleteMarket.result).toBe(DeletionResult.NOT_DELETED);
+            expect(deleteMarket.message).toContain('The currency "CHF" can\'t be removed: its Market "ch"');
+            await expectRejects(
+                () =>
+                    adminClient.query(updateMarketDocument, {
+                        input: { id: dachMarketIds.ch, currencyCode: CurrencyCode.EUR },
+                    }),
+                'The currency "CHF" can\'t be removed: its Market "ch"',
+            );
+            await expectRejects(
+                () =>
+                    adminClient.query(updateChannelDocument, {
+                        input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.EUR] },
+                    }),
+                'The currency "CHF" can\'t be removed: its Market "ch"',
+            );
+        });
+
+        it('deletes the Markets of a currency removed from the Channel, and publishes their deletion', async () => {
+            const deleted: MarketEvent[] = [];
+            const subscription = server.app
+                .get(EventBus)
+                .ofType(MarketEvent)
+                .subscribe(event => event.type === 'deleted' && deleted.push(event));
+            try {
+                await adminClient.query(updateChannelDocument, {
+                    input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.CHF] },
+                });
+                const { markets } = await adminClient.query(marketsDocument, {});
+                expect(markets.items.map(m => m.code)).not.toEqual(expect.arrayContaining(['de']));
+                expect(markets.items.map(m => m.code)).not.toEqual(expect.arrayContaining(['at']));
+                await vi.waitFor(() =>
+                    expect(deleted.map(e => String(e.entity.id)).sort()).toEqual(
+                        [dachMarketIds.de, dachMarketIds.at].map(id => id.replace(/^T_/, '')).sort(),
+                    ),
+                );
+            } finally {
+                subscription.unsubscribe();
             }
         });
     });

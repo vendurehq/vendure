@@ -55,6 +55,7 @@
         "core.create-fulfillment-error",
         "core.currency-not-available",
         "core.currency-not-available-in-channel",
+        "core.currency-not-in-market",
         "core.customer-does-not-belong-to-customer-group",
         "core.customer-has-no-user-account",
         "core.database-not-supported-by-default-search-plugin",
@@ -104,6 +105,7 @@
         "core.manual-payment-state-error",
         "core.market-code-not-found",
         "core.market-code-taken",
+        "core.market-currency-in-use",
         "core.market-default-code-follows-channel",
         "core.market-language-not-available",
         "core.market-not-in-store",
@@ -244,6 +246,7 @@
         "core.zone-owner-mismatch"
     ],
     "aliases": {
+        "core.currency-not-available-in-channel": "core.currency-not-in-market",
         "core.no-buyer-price-for-product-variant": "core.variant-not-purchasable",
         "core.no-price-found-for-channel": "core.variant-not-purchasable"
     }

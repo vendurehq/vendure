@@ -11,13 +11,14 @@ import { idsAreEqual } from '../../common/utils';
 import { Logger } from '../../config/logger/vendure-logger';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Channel } from '../../entity/channel/channel.entity';
+import { Market } from '../../entity/market/market.entity';
 import { Region } from '../../entity/region/region.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { AssetEvent } from '../../event-bus/events/asset-event';
 import { ChannelStockSettingsEvent } from '../../event-bus/events/channel-stock-settings-event';
-import { ChannelTaxCountryEvent } from '../../event-bus/events/channel-tax-country-event';
 import { CollectionModificationEvent } from '../../event-bus/events/collection-modification-event';
 import { ListingEvent } from '../../event-bus/events/listing-event';
+import { MarketTaxSettingsEvent } from '../../event-bus/events/market-tax-settings-event';
 import { ProductEvent } from '../../event-bus/events/product-event';
 import { ProductStoreEvent } from '../../event-bus/events/product-store-event';
 import { ProductVariantEvent } from '../../event-bus/events/product-variant-event';
@@ -128,24 +129,36 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
                   r => r.code,
               )
             : [];
-        const channels = await this.connection
-            .getRepository(ctx, Channel)
-            .find({ relations: { defaultTaxZone: true } });
+        // The Stores with a Market whose default tax Zone or tax country the rate targets. A
+        // Store-owned rate applies in its Store only.
+        const markets = await this.connection.getRepository(ctx, Market).find({
+            where: taxRate.ownerStoreId != null ? { storeId: taxRate.ownerStoreId } : {},
+            select: { id: true, storeId: true, defaultTaxZoneId: true, taxCountryCode: true },
+        });
+        const storeIds = markets
+            .filter(
+                market =>
+                    zoneIds.some(id => idsAreEqual(market.defaultTaxZoneId, id)) ||
+                    (market.taxCountryCode != null && countryCodes.includes(market.taxCountryCode)),
+            )
+            .map(market => market.storeId);
+        const channels = await this.connection.getRepository(ctx, Channel).find();
         for (const channel of channels) {
-            // A Store-owned rate applies in its Store only
-            if (
-                taxRate.ownerStoreId != null &&
-                !idsAreEqual(getStoreIdOfChannel(channel.id), taxRate.ownerStoreId)
-            ) {
-                continue;
-            }
-            const targetsChannel =
-                zoneIds.some(id => idsAreEqual(channel.defaultTaxZone?.id, id)) ||
-                (channel.taxCountryCode != null && countryCodes.includes(channel.taxCountryCode));
-            if (targetsChannel) {
+            if (storeIds.some(storeId => idsAreEqual(getStoreIdOfChannel(channel.id), storeId))) {
                 // One Channel which can't be reindexed doesn't stop the others
                 await this.reindexChannel(ctx, channel, 'a TaxRate change');
             }
+        }
+    }
+
+    /** Reindexes the Channel of the Market's Store. */
+    private async reindexStoreOf(ctx: RequestContext, market: Market, reason: string): Promise<void> {
+        // TODO(v4-channels P11-2): the Store has the Channel's id while Channel exists.
+        const channel = await this.connection
+            .getRepository(ctx, Channel)
+            .findOne({ where: { id: market.storeId } });
+        if (channel) {
+            await this.reindexChannel(ctx, channel, `the Market "${market.code}" had ${reason}`);
         }
     }
 
@@ -297,14 +310,13 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
             .pipe(delay(1))
             .subscribe(event => this.reindexChannel(event.ctx, event.channel, 'a stock settings change'));
 
-        // The tax country chooses the rate of prices with no shipping country, and the rate that
-        // tax-inclusive prices include.
+        // A Market's tax settings choose the rate of prices with no shipping address, and the rate
+        // that tax-inclusive prices include.
         this.eventBus
-            // TODO(v4-channels P3-1): ChannelTaxCountryEvent is replaced by MarketTaxSettingsEvent (tax country, pricesIncludeTax, default tax zone).
-            .ofType(ChannelTaxCountryEvent)
+            .ofType(MarketTaxSettingsEvent)
             // See the TaxRateEvent subscription above.
             .pipe(delay(1))
-            .subscribe(event => this.reindexChannel(event.ctx, event.channel, 'a tax country change'));
+            .subscribe(event => this.reindexStoreOf(event.ctx, event.market, 'a change of its tax settings'));
 
         await this.initSearchStrategy();
     }

@@ -208,7 +208,7 @@ export class PriceListService {
             Permission.UpdatePriceList,
         ]);
         const { marketIds, targets, ...fields } = input;
-        // TODO(v4-channels P3-1): a base list's pricesIncludeTax follows its Channel until Markets have their own tax settings.
+        // A base list's pricesIncludeTax follows the Store's Markets in its currency: change it on the Market
         if (
             list.isBase &&
             fields.pricesIncludeTax != null &&

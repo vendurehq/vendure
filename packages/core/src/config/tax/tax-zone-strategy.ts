@@ -1,6 +1,6 @@
 import { RequestContext } from '../../api/common/request-context';
 import { InjectableStrategy } from '../../common/types/injectable-strategy';
-import { Channel, Order, Zone } from '../../entity';
+import { Market, Order, Zone } from '../../entity';
 
 /**
  * @description
@@ -33,11 +33,14 @@ export interface TaxZoneStrategy extends InjectableStrategy {
     /**
      * @description
      * Returns the active tax Zone. The zone rate of this Zone applies when no country rate does.
+     *
+     * `market` is the Market the price is calculated in, with its `defaultTaxZone` loaded. Since
+     * v4.0 it replaces the Channel argument: the tax settings belong to the Market.
      */
     determineTaxZone(
         ctx: RequestContext,
         zones: Zone[],
-        channel: Channel,
+        market: Market,
         order?: Order,
     ): Zone | Promise<Zone> | undefined;
 
@@ -63,19 +66,19 @@ export interface TaxZoneStrategy extends InjectableStrategy {
      * ```ts
      * // B2B reverse charge: no VAT for business customers, the default rules for everyone else.
      * export class ReverseChargeTaxZoneStrategy implements TaxZoneStrategy {
-     *     determineTaxZone(ctx: RequestContext, zones: Zone[], channel: Channel, order?: Order) {
+     *     determineTaxZone(ctx: RequestContext, zones: Zone[], market: Market, order?: Order) {
      *         if (isBusinessCustomer(order)) {
      *             return zones.find(zone => zone.name === 'Reverse charge');
      *         }
-     *         return channel.defaultTaxZone;
+     *         return market.defaultTaxZone ?? undefined;
      *     }
      *
-     *     determineTaxCountryCode(ctx: RequestContext, channel: Channel, activeTaxZone: Zone, order?: Order) {
+     *     determineTaxCountryCode(ctx: RequestContext, market: Market, activeTaxZone: Zone, order?: Order) {
      *         if (isBusinessCustomer(order)) {
      *             // No country rate, so the 0% zone rate of the 'Reverse charge' Zone applies
      *             return undefined;
      *         }
-     *         return defaultTaxCountryCode(channel, activeTaxZone, order);
+     *         return defaultTaxCountryCode(market, activeTaxZone, order);
      *     }
      * }
      * ```
@@ -84,7 +87,7 @@ export interface TaxZoneStrategy extends InjectableStrategy {
      */
     determineTaxCountryCode?(
         ctx: RequestContext,
-        channel: Channel,
+        market: Market,
         activeTaxZone: Zone,
         order?: Order,
     ): string | undefined | Promise<string | undefined>;

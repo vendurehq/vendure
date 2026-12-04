@@ -33,6 +33,7 @@ import { EntityHydrator } from '../../../service/helpers/entity-hydrator/entity-
 import { ProductPriceApplicator } from '../../../service/helpers/product-price-applicator/product-price-applicator';
 import { RequestContextService } from '../../../service/helpers/request-context/request-context.service';
 import { isVisibleInStore } from '../../../service/helpers/utils/owner-scope';
+import { ChannelService } from '../../../service/services/channel.service';
 import { ProductVariantService } from '../../../service/services/product-variant.service';
 import { PLUGIN_INIT_OPTIONS } from '../constants';
 import { SearchIndexItem } from '../entities/search-index-item.entity';
@@ -90,6 +91,7 @@ export class IndexerController {
         private productVariantService: ProductVariantService,
         private channelAssignmentService: ChannelAssignmentService,
         private requestContextService: RequestContextService,
+        private channelService: ChannelService,
         @Inject(PLUGIN_INIT_OPTIONS) private options: DefaultSearchPluginInitOptions,
     ) {}
 
@@ -286,39 +288,67 @@ export class IndexerController {
         channelsOf: Map<string, Channel[]>,
         channelScopes: Map<string, RequestContextScope>,
     ) {
-        const groups = new Map<string, { channel: Channel; variants: ProductVariant[] }>();
+        const groups = new Map<string, { channel: Channel; market: Market; variants: ProductVariant[] }>();
         for (const variant of variants) {
             for (const channel of channelsOf.get(String(variant.id)) ?? []) {
-                const currencyCodes = this.options.indexCurrencyCode
-                    ? unique(channel.availableCurrencyCodes)
-                    : [channel.defaultCurrencyCode];
-                for (const currencyCode of currencyCodes) {
-                    const key = `${String(channel.id)}:${currencyCode}`;
-                    const group = groups.get(key) ?? {
-                        channel: new Channel({ ...channel, defaultCurrencyCode: currencyCode }),
-                        variants: [],
-                    };
+                for (const market of await this.marketsToIndex(ctx, channel, channelScopes)) {
+                    const key = `${String(channel.id)}:${String(market.id)}`;
+                    const group = groups.get(key) ?? { channel, market, variants: [] };
                     group.variants.push(variant);
                     groups.set(key, group);
                 }
             }
         }
         for (const group of groups.values()) {
-            await this.setChannel(ctx, group.channel, channelScopes);
+            await this.setChannel(ctx, group.channel, channelScopes, group.market);
             await this.productPriceApplicator.preloadChannelPrices(ctx, group.variants);
         }
     }
 
     /**
-     * Switches the context to the Channel and to its Store, Market and SalesChannel. The mirror
-     * lookup is cached per process, so this does not query the database per call. A loop over
-     * many rows passes `scopes`, so that each Channel's scope is looked up once.
+     * The Markets of the Channel's Store which get index rows. With the `indexCurrencyCode` option
+     * that is one per currency: the default Market for its currency, and the first Market (by id)
+     * of each other currency. Otherwise only the default Market.
+     */
+    private async marketsToIndex(
+        ctx: MutableRequestContext,
+        channel: Channel,
+        scopes: Map<string, RequestContextScope>,
+    ): Promise<Market[]> {
+        const { store, market } = await this.scopeOfChannel(ctx, channel, scopes);
+        if (!market || !store || !this.options.indexCurrencyCode) {
+            return market ? [market] : [];
+        }
+        const markets = [market];
+        for (const other of await this.channelService.getStoreMarkets(ctx, store.id)) {
+            if (!markets.some(m => m.currencyCode === other.currencyCode)) {
+                markets.push(other);
+            }
+        }
+        return markets;
+    }
+
+    /**
+     * Switches the context to the Channel and to its Store, SalesChannel and its default Market,
+     * or the given Market of its Store. The mirror lookup is cached per process, so this does not
+     * query the database per call. A loop over many rows passes `scopes`, so that each Channel's
+     * scope is looked up once.
      */
     private async setChannel(
         ctx: MutableRequestContext,
         channel: Channel,
         scopes?: Map<string, RequestContextScope>,
+        market?: Market,
     ) {
+        const scope = await this.scopeOfChannel(ctx, channel, scopes);
+        ctx.setChannel(channel, { ...scope, market: market ?? scope.market });
+    }
+
+    private async scopeOfChannel(
+        ctx: MutableRequestContext,
+        channel: Channel,
+        scopes?: Map<string, RequestContextScope>,
+    ): Promise<RequestContextScope> {
         const key = String(channel.id);
         let scope = scopes?.get(key);
         if (!scope) {
@@ -332,15 +362,7 @@ export class IndexerController {
             };
             scopes?.set(key, scope);
         }
-        const { store, market, salesChannel } = scope;
-        // The index has a row per currency, and the loop over them sets the Channel's default
-        // currency to the one of the row. The Market follows, so that `ctx.market.currencyCode`
-        // agrees with `ctx.currencyCode`. The cached Market itself is not changed.
-        const rowMarket =
-            market && channel.defaultCurrencyCode && market.currencyCode !== channel.defaultCurrencyCode
-                ? new Market({ ...market, currencyCode: channel.defaultCurrencyCode })
-                : market;
-        ctx.setChannel(channel, { store, market: rowMarket, salesChannel });
+        return scope;
     }
 
     /**
@@ -635,13 +657,9 @@ export class IndexerController {
                 for (const languageCode of unique(channel.availableLanguageCodes)) {
                     const productTranslation = this.getTranslation(product, languageCode);
                     const variantTranslation = this.getTranslation(variant, languageCode);
-                    const availableCurrencyCodes = this.options.indexCurrencyCode
-                        ? unique(channel.availableCurrencyCodes)
-                        : [channel.defaultCurrencyCode];
-
-                    for (const currencyCode of availableCurrencyCodes) {
-                        const ch = new Channel({ ...channel, defaultCurrencyCode: currencyCode });
-                        await this.setChannel(ctx, ch, channelScopes);
+                    for (const market of await this.marketsToIndex(ctx, channel, channelScopes)) {
+                        const currencyCode = market.currencyCode;
+                        await this.setChannel(ctx, channel, channelScopes, market);
                         // Collection slugs are unique per channel, so only record the
                         // collections that belong to the channel of this index row.
                         const channelCollections = variant.collections.filter(c =>
