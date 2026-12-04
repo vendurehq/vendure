@@ -73,6 +73,7 @@ async function calculate(
     };
     const buyerIdentityService = {
         forCustomer: (ctx: RequestContext, customerId: unknown) => ({
+            getCompany: () => Promise.resolve(undefined),
             getCustomerId: () => Promise.resolve(customerId),
         }),
     };

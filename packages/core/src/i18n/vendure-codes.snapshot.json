@@ -37,6 +37,7 @@
         "core.conditions-required-for-action",
         "core.config.duplicate-refund-destination-code",
         "core.config.incompatible-plugin",
+        "core.config.invalid-buyer-target-type",
         "core.config.invalid-custom-fields",
         "core.config.invalid-secret-config-arg",
         "core.config.missing-encryption-strategy",

@@ -5565,14 +5565,15 @@ export type PriceListSortParameter = {
 };
 
 /**
- * Who a PriceList is for. `type` is `public`, `customerGroup`, `customer` or `salesChannel`, and
- * `targetId` is the id of the targeted entity, or null for `public`.
+ * Who a PriceList is for. `type` is `public`, `customerGroup`, `customer`, `salesChannel` or a type
+ * which a plugin registers. `targetId` is the id of the targeted entity, a plugin type's own value, or
+ * null for `public`.
  *
  * @since 4.0.0
  */
 export type PriceListTarget = {
   __typename?: 'PriceListTarget';
-  targetId?: Maybe<Scalars['ID']['output']>;
+  targetId?: Maybe<Scalars['String']['output']>;
   type: Scalars['String']['output'];
 };
 
@@ -5582,7 +5583,7 @@ export type PriceListTarget = {
  * @since 4.0.0
  */
 export type PriceListTargetInput = {
-  targetId?: InputMaybe<Scalars['ID']['input']>;
+  targetId?: InputMaybe<Scalars['String']['input']>;
   type: Scalars['String']['input'];
 };
 

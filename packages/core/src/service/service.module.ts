@@ -32,8 +32,8 @@ import { OrderStateMachine } from './helpers/order-state-machine/order-state-mac
 import { OwnerAccessChecker } from './helpers/owner-access-checker/owner-access-checker';
 import { PasswordCipher } from './helpers/password-cipher/password-cipher';
 import { PaymentStateMachine } from './helpers/payment-state-machine/payment-state-machine';
-import { PriceListValidityService } from './helpers/price-list/price-list-validity.service';
 import { PriceListResolver } from './helpers/price-list-resolver/price-list-resolver';
+import { PriceListValidityService } from './helpers/price-list/price-list-validity.service';
 import { ProductPriceApplicator } from './helpers/product-price-applicator/product-price-applicator';
 import { RefundStateMachine } from './helpers/refund-state-machine/refund-state-machine';
 import { RequestContextService } from './helpers/request-context/request-context.service';
@@ -54,6 +54,7 @@ import { ApiKeyService } from './services/api-key.service';
 import { AssetService } from './services/asset.service';
 import { AuthService } from './services/auth.service';
 import { BuyerIdentityService } from './services/buyer-identity.service';
+import { BuyerTargetService } from './services/buyer-target.service';
 import { ChannelService } from './services/channel.service';
 import { CollectionService } from './services/collection.service';
 import { CountryService } from './services/country.service';
@@ -125,6 +126,7 @@ const services = [
     SessionService,
     ShippingMethodService,
     BuyerIdentityService,
+    BuyerTargetService,
     SlugService,
     StockLevelService,
     StockLocationService,

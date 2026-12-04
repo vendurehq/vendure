@@ -186,4 +186,22 @@ export interface Buyer {
      * Returns the Customer, or `undefined` for a buyer without a Customer.
      */
     getCustomer(): Promise<Customer | undefined>;
+    /**
+     * @description
+     * Returns the Company that the buyer buys for, or `undefined`. Core has no Company yet, so the
+     * Buyers of the {@link BuyerIdentityService} always give `undefined`.
+     */
+    getCompany(): Promise<BuyerCompany | undefined>;
+}
+
+/**
+ * @description
+ * The Company of a {@link Buyer}.
+ *
+ * @docsCategory products & stock
+ * @docsPage ProductVariantBuyerPriceStrategy
+ * @since 4.0.0
+ */
+export interface BuyerCompany {
+    id: ID;
 }

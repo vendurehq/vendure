@@ -8,6 +8,7 @@ import {
     MutationUpdatePriceListArgs,
     MutationUpsertPriceListEntriesArgs,
     Permission,
+    PriceListTargetInput,
     QueryPriceListArgs,
     QueryPriceListEntriesArgs,
     QueryPriceListsArgs,
@@ -17,7 +18,9 @@ import { PaginatedList } from '@vendure/common/lib/shared-types';
 import { ListQueryOptions } from '../../../common/types/common-types';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
 import { PriceList } from '../../../entity/price-list/price-list.entity';
+import { BuyerTargetService } from '../../../service/services/buyer-target.service';
 import { PriceListService } from '../../../service/services/price-list.service';
+import { IdCodecService } from '../../common/id-codec.service';
 import { RequestContext } from '../../common/request-context';
 import { Allow } from '../../decorators/allow.decorator';
 import { RelationPaths, Relations } from '../../decorators/relations.decorator';
@@ -26,7 +29,11 @@ import { Transaction } from '../../decorators/transaction.decorator';
 
 @Resolver('PriceList')
 export class PriceListResolver {
-    constructor(private priceListService: PriceListService) {}
+    constructor(
+        private priceListService: PriceListService,
+        private buyerTargetService: BuyerTargetService,
+        private idCodecService: IdCodecService,
+    ) {}
 
     @Query()
     @Allow(Permission.ReadCatalog, Permission.ReadPriceList)
@@ -37,7 +44,7 @@ export class PriceListResolver {
     ): Promise<PaginatedList<PriceList>> {
         return this.priceListService.findAll(
             ctx,
-            (args.options as ListQueryOptions<PriceList>) || undefined,
+            (args.options) || undefined,
             relations,
         );
     }
@@ -59,7 +66,7 @@ export class PriceListResolver {
         return this.priceListService.findEntries(
             ctx,
             args.priceListId,
-            (args.options as ListQueryOptions<PriceListEntry>) || undefined,
+            (args.options) || undefined,
             relations,
         );
     }
@@ -71,7 +78,7 @@ export class PriceListResolver {
         @Ctx() ctx: RequestContext,
         @Args() args: MutationCreatePriceListArgs,
     ): Promise<PriceList> {
-        return this.priceListService.create(ctx, args.input);
+        return this.priceListService.create(ctx, this.decodeTargetIds(args.input));
     }
 
     @Transaction()
@@ -81,7 +88,7 @@ export class PriceListResolver {
         @Ctx() ctx: RequestContext,
         @Args() args: MutationUpdatePriceListArgs,
     ): Promise<PriceList> {
-        return this.priceListService.update(ctx, args.input);
+        return this.priceListService.update(ctx, this.decodeTargetIds(args.input));
     }
 
     @Transaction()
@@ -122,5 +129,20 @@ export class PriceListResolver {
         @Args() args: MutationDeletePriceListEntriesArgs,
     ): Promise<DeletionResponse> {
         return this.priceListService.deleteEntries(ctx, args.priceListId, args.ids);
+    }
+
+    /**
+     * `targetId` is a String in the schema, because plugin types need not hold IDs. The ones which
+     * are entity IDs are decoded here.
+     */
+    private decodeTargetIds<T extends { targets?: PriceListTargetInput[] | null }>(input: T): T {
+        return {
+            ...input,
+            targets: input.targets?.map(target =>
+                target.targetId && this.buyerTargetService.hasEntityIds(target.type)
+                    ? { ...target, targetId: String(this.idCodecService.decode(target.targetId)) }
+                    : target,
+            ),
+        };
     }
 }

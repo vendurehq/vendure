@@ -1,23 +1,31 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { CurrencyCode, DeletionResult, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import {
-    DefaultSchedulerPlugin,
+    BuyerIdentityService,
+    BuyerTargetService,
+    BuyerTargetStrategy,
+    ChannelService,
+    defaultBuyerTargetStrategies,
     EventBus,
+    ID,
     mergeConfig,
     PriceList,
     PriceListValidityEvent,
-    priceListValidityTask,
+    RequestContextService,
+    SettingsStoreEntry,
     TransactionalConnection,
 } from '@vendure/core';
 import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createRequire } from 'module';
 import path from 'path';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { graphql } from './graphql/graphql-admin';
 import {
+    addCustomersToGroupDocument,
     createAdministratorDocument,
     createChannelDocument,
     createCustomerDocument,
@@ -26,7 +34,6 @@ import {
     createProductVariantsDocument,
     createRoleDocument,
     deleteChannelDocument,
-    runTaskDocument,
     updateChannelDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
@@ -36,6 +43,12 @@ import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
  * per currency, which Vendure creates with the Store. Lists are owned globally or by a Store, and
  * only the owner, or a global admin, may edit one.
  */
+
+// Internal, so not in the public exports. Required by Node, as @vendure/core is, so that it is the
+// same class which the server registered.
+const { PriceListValidityService } = createRequire(import.meta.url)(
+    '@vendure/core/dist/service/helpers/price-list/price-list-validity.service',
+);
 
 const STORE_A_TOKEN = 'price-list-store-a';
 const STORE_B_TOKEN = 'price-list-store-b';
@@ -166,8 +179,12 @@ const deletePriceListEntriesDocument = graphql(`
 describe('PriceList', () => {
     const { server, adminClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
-            schedulerOptions: { tasks: [priceListValidityTask], runTasksInWorkerOnly: false },
-            plugins: [DefaultSchedulerPlugin.init({ manualTriggerCheckInterval: 50 })],
+            catalogOptions: {
+                buyerTargetStrategies: [
+                    ...defaultBuyerTargetStrategies,
+                    new LoyaltyTierBuyerTargetStrategy(),
+                ],
+            },
         }),
     );
     let storeAId: string;
@@ -890,8 +907,9 @@ describe('PriceList', () => {
                 .get(EventBus)
                 .ofType(PriceListValidityEvent)
                 .subscribe(event => events.push(event));
-            const validFrom = new Date(Date.now() + 1500);
-            const validUntil = new Date(validFrom.getTime() + 1500);
+            // Far in the future, and the runs below are given their time, so no real clock matters
+            const validFrom = new Date('2100-01-01T00:00:00Z');
+            const validUntil = new Date('2100-02-01T00:00:00Z');
 
             async function createTimedList(code: string, enabled: boolean) {
                 const { createPriceList } = await adminClient.query(createPriceListDocument, {
@@ -910,19 +928,21 @@ describe('PriceList', () => {
 
             const listId = await createTimedList('timed', true);
             const disabledId = await createTimedList('timed-disabled', false);
+            const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+            const validityService = server.app.get(PriceListValidityService);
             const reported = (change: 'started' | 'ended') =>
                 events.flatMap(event => event[change]).filter(l => [listId, disabledId].includes(`${l.id}`));
 
-            async function runTaskAfter(time: Date, change: 'started' | 'ended') {
-                await new Promise(resolve => setTimeout(resolve, time.getTime() - Date.now() + 100));
-                await adminClient.query(runTaskDocument, { id: 'price-list-validity' });
-                await vi.waitFor(() => expect(reported(change)).not.toEqual([]), { timeout: 5000 });
-            }
-
-            await runTaskAfter(validFrom, 'started');
+            await validityService.publishChanges(ctx, new Date('2100-01-02T00:00:00Z'));
+            expect(reported('started').map(l => `${l.id}`)).toEqual([listId]);
             expect(reported('ended')).toEqual([]);
-            await runTaskAfter(validUntil, 'ended');
+            await validityService.publishChanges(ctx, new Date('2100-02-02T00:00:00Z'));
             subscription.unsubscribe();
+            // Forget the run in 2100, or no later run would report anything
+            await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(SettingsStoreEntry)
+                .delete({ key: 'vendure.price-list.validityProcessedAt' });
 
             // Each boundary once, and nothing for the disabled list
             expect(reported('started').map(l => `${l.id}`)).toEqual([listId]);
@@ -935,4 +955,62 @@ describe('PriceList', () => {
             });
         });
     });
+
+    describe('buyer targets', () => {
+        it('accepts a target of a plugin type which exists, and no other', async () => {
+            await asSuperAdminIn(STORE_A_TOKEN);
+            const create = (code: string, targetId: string) =>
+                adminClient.query(createPriceListDocument, {
+                    input: {
+                        name: code,
+                        code,
+                        currencyCode: CurrencyCode.USD,
+                        targets: [{ type: 'loyaltyTier', targetId }],
+                    },
+                });
+            const { createPriceList } = await create('gold-tier', 'gold');
+            expect(createPriceList.targets).toEqual([{ type: 'loyaltyTier', targetId: 'gold' }]);
+            await assertThrowsWithMessage(
+                () => create('no-tier', 'silver'),
+                'The "loyaltyTier" target silver does not exist',
+            )();
+        });
+
+        it('gives the keys which a buyer matches', async () => {
+            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            const customerId = storeACustomerId.replace('T_', '');
+            await adminClient.query(addCustomersToGroupDocument, {
+                groupId: customerGroupId,
+                customerIds: [storeACustomerId],
+            });
+            const channel = await server.app.get(ChannelService).getChannelFromToken(STORE_A_TOKEN);
+            const ctx = await server.app
+                .get(RequestContextService)
+                .create({ apiType: 'shop', channelOrToken: channel });
+            const buyer = server.app.get(BuyerIdentityService).forCustomer(ctx, Number(customerId));
+
+            const keys = await server.app.get(BuyerTargetService).getTargetKeys(ctx, buyer);
+
+            expect(keys.map(k => `${k.type}:${k.targetId}`)).toEqual([
+                'public:',
+                `customerGroup:${customerGroupId.replace('T_', '')}`,
+                `customer:${customerId}`,
+                `salesChannel:${String(ctx.salesChannelId)}`,
+                'loyaltyTier:gold',
+            ]);
+        });
+    });
 });
+
+/** A plugin's target type, with a single tier which every buyer is in. */
+class LoyaltyTierBuyerTargetStrategy implements BuyerTargetStrategy {
+    readonly type = 'loyaltyTier';
+
+    getTargetIds() {
+        return ['gold'];
+    }
+
+    hasTarget(_ctx: unknown, targetId: ID) {
+        return targetId === 'gold';
+    }
+}

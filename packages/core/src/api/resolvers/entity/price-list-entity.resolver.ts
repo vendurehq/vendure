@@ -4,13 +4,19 @@ import { PriceListEntry } from '../../../entity/price-list/price-list-entry.enti
 import { PriceList } from '../../../entity/price-list/price-list.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { toOwnerResult } from '../../../service/helpers/utils/owner-scope';
+import { BuyerTargetService } from '../../../service/services/buyer-target.service';
 import { PriceListService } from '../../../service/services/price-list.service';
+import { IdCodecService } from '../../common/id-codec.service';
 import { RequestContext } from '../../common/request-context';
 import { Ctx } from '../../decorators/request-context.decorator';
 
 @Resolver('PriceList')
 export class PriceListAdminEntityResolver {
-    constructor(private priceListService: PriceListService) {}
+    constructor(
+        private priceListService: PriceListService,
+        private buyerTargetService: BuyerTargetService,
+        private idCodecService: IdCodecService,
+    ) {}
 
     @ResolveField()
     owner(@Parent() priceList: PriceList) {
@@ -25,7 +31,13 @@ export class PriceListAdminEntityResolver {
     @ResolveField()
     async targets(@Ctx() ctx: RequestContext, @Parent() priceList: PriceList) {
         const targets = await this.priceListService.getTargets(ctx, priceList);
-        return targets.map(target => ({ type: target.type, targetId: target.targetId || null }));
+        return targets.map(({ type, targetId }) => ({
+            type,
+            targetId:
+                targetId && this.buyerTargetService.hasEntityIds(type)
+                    ? this.idCodecService.encode(targetId)
+                    : targetId || null,
+        }));
     }
 }
 

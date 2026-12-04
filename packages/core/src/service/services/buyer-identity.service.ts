@@ -46,6 +46,7 @@ export class BuyerIdentityService {
         return {
             getCustomerId: async () => (await this.getCustomer(ctx, id))?.id,
             getCustomer: () => this.getCustomer(ctx, id),
+            getCompany: () => Promise.resolve(undefined),
         };
     }
 
@@ -58,6 +59,7 @@ export class BuyerIdentityService {
         return {
             getCustomerId: () => this.getActiveCustomerId(ctx),
             getCustomer: async () => this.getCustomer(ctx, await this.getActiveCustomerId(ctx)),
+            getCompany: () => Promise.resolve(undefined),
         };
     }
 

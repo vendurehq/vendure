@@ -8,15 +8,6 @@ import { PriceList } from './price-list.entity';
 
 /**
  * @description
- * The target type of a {@link PriceList} for the public: every buyer, and the catalog prices.
- *
- * @docsCategory entities
- * @since 4.0.0
- */
-export const PUBLIC_PRICE_LIST_TARGET = 'public';
-
-/**
- * @description
  * One target of a {@link PriceList}: who the list is for. A target has a type, such as `public`,
  * `customerGroup` or `customer`, and the id of the targeted entity, or an empty string for a type
  * which targets no entity, such as `public`.
