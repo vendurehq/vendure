@@ -113,7 +113,7 @@ export function CustomerAddressCard({
                 </div>
                 <div>{address.postalCode}</div>
                 <div>{address.country.name}</div>
-                {address.phoneNumber && <div>{address.phoneNumber}</div>}
+                {address.phoneNumber && <div><bdi dir="ltr">{address.phoneNumber}</bdi></div>}
             </div>
 
             {(editable || deletable) && (

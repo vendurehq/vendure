@@ -202,7 +202,7 @@ export function TestAddressForm({ onAddressChange }: Readonly<TestAddressFormPro
                                 name="phoneNumber"
                                 label={<Trans>Phone Number</Trans>}
                                 render={({ field }) => (
-                                    <Input
+                                    <Input type="tel" dir="ltr" className="text-left rtl:text-right"
                                         {...field}
                                         value={field.value || ''}
                                         placeholder="+1 (555) 123-4567"
