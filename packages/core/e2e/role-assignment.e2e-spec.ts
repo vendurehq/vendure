@@ -52,6 +52,24 @@ import { globalScope, sellerScope, storeScope } from './utils/role-scope';
  * assignments and the SuperAdmin row, and the event contract. The Store of a Channel has the
  * Channel's id.
  */
+const meScopesDocument = graphql(`
+    query RoleAssignmentMeScopes {
+        me {
+            scopes {
+                global
+                stores {
+                    storeId
+                    permissions
+                }
+                sellers {
+                    sellerId
+                    permissions
+                }
+            }
+        }
+    }
+`);
+
 describe('RoleAssignment', () => {
     const { server, adminClient } = createTestEnvironment(testConfig());
 
@@ -167,6 +185,15 @@ describe('RoleAssignment', () => {
         });
 
         expect(createRole.code).toBe('created-on-second-channel');
+    });
+
+    it('me.scopes of a Store admin lists their Store only', async () => {
+        await asChannelAdminOnSecondChannel();
+        const { me } = await adminClient.query(meScopesDocument);
+        expect(me?.scopes.global).toEqual([]);
+        expect(me?.scopes.sellers).toEqual([]);
+        expect(me?.scopes.stores.map(entry => entry.storeId)).toEqual([secondChannel.id]);
+        expect(me?.scopes.stores[0].permissions).toEqual(expect.arrayContaining([Permission.CreateRole]));
     });
 
     // User.roles is derived from the assignment rows: each Role once, however many scopes it
@@ -494,6 +521,17 @@ describe('RoleAssignment', () => {
             );
             expect(secondChannelPermissions).toContain(Permission.SuperAdmin);
             expect(secondChannelPermissions).toContain(Permission.DeleteChannel);
+        });
+
+        // CurrentUser.scopes lists the assignments' permissions per scope, without expanding a
+        // global assignment over the Stores.
+        it('me.scopes of the new SuperAdmin is one global entry and no Store entries', async () => {
+            const { me } = await adminClient.query(meScopesDocument);
+            expect(me?.scopes.global).toEqual(
+                expect.arrayContaining([Permission.SuperAdmin, Permission.DeleteChannel]),
+            );
+            expect(me?.scopes.stores).toEqual([]);
+            expect(me?.scopes.sellers).toEqual([]);
         });
 
         // The global row stands for Stores created after the grant too: no row is added, and
@@ -921,9 +959,8 @@ describe('RoleAssignment', () => {
         });
     });
 
-    // Seller-scope assignments are stored and listed, but grant nothing in any Store until
-    // permissions are resolved per Seller. Deleting a Seller removes its assignments and the
-    // Roles it owns.
+    // Seller-scope assignments grant their permissions for the Seller only, never in a Store.
+    // Deleting a Seller removes its assignments and the Roles it owns.
     describe('seller assignments', () => {
         let sellerId: string;
         let sellerSubject: FragmentOf<typeof administratorFragment>;
@@ -960,11 +997,17 @@ describe('RoleAssignment', () => {
             ]);
         });
 
-        it('a Seller assignment grants nothing in any Store', async () => {
+        it('a Seller assignment grants its permissions for the Seller, and nothing in any Store', async () => {
             const resolver = server.app.get(RolePermissionResolver);
             const resolved = await resolver.resolvePermissions(sellerSubject.user.id.replace('T_', ''));
             expect(resolved.globalPermissions).toEqual([]);
-            expect(resolved.channels).toEqual([]);
+            expect(resolved.storePermissions).toEqual([]);
+            expect(resolved.sellerPermissions.map(entry => String(entry.sellerId))).toEqual([
+                sellerId.replace('T_', ''),
+            ]);
+            expect(resolved.sellerPermissions[0].permissions).toEqual(
+                expect.arrayContaining([Permission.CreateRole, Permission.ReadRole]),
+            );
 
             adminClient.setChannelToken(secondChannel.token);
             await adminClient.asUserWithCredentials(sellerSubject.emailAddress, 'test');

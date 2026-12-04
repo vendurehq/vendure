@@ -2,7 +2,7 @@
 title: "RequestContextService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/helpers/request-context/request-context.service.ts" sourceLine="37" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/request-context/request-context.service.ts" sourceLine="40" packageName="@vendure/core" />
 
 Creates new [RequestContext](/reference/typescript-api/request/request-context#requestcontext) instances.
 
@@ -51,15 +51,13 @@ worker jobs.
 
 Without a `user`, the resulting context is anonymous and carries no permissions, which
 services that perform permission checks will reject. Pass the `User` the context should act
-as — commonly the superadmin for administrative scripts:
+as — commonly the superadmin for administrative scripts. Its permissions are resolved from
+its role assignments:
 
 ```ts
 const { superadminCredentials } = this.configService.authOptions;
 const superAdminUser = await this.connection.rawConnection.getRepository(User).findOneOrFail({
     where: { identifier: superadminCredentials.identifier },
-    // The roles (and their channels) must be loaded, or the resulting context
-    // has the user's id but no permissions.
-    relations: { roles: { channels: true } },
 });
 
 const ctx = await this.requestContextService.create({

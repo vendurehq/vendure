@@ -25,8 +25,29 @@ export function getPermissionScopes(
     permission: Permission | string,
     customPermissions: PermissionDefinition[],
 ): readonly PermissionScope[] {
-    const metadata = getAllPermissionsMetadata(customPermissions).find(m => m.name === permission);
-    return metadata?.scopes ?? ALL_PERMISSION_SCOPES;
+    return getScopesByName(customPermissions).get(permission) ?? ALL_PERMISSION_SCOPES;
+}
+
+/**
+ * The scopes of every permission by name, cached per `customPermissions` array: the permission
+ * checks of every request read them. The array's length is part of the key, because plugins add
+ * their permissions to it while the config is being built.
+ */
+const scopesByNameCache = new WeakMap<
+    PermissionDefinition[],
+    { length: number; scopes: Map<string, readonly PermissionScope[]> }
+>();
+
+function getScopesByName(customPermissions: PermissionDefinition[]): Map<string, readonly PermissionScope[]> {
+    const cached = scopesByNameCache.get(customPermissions);
+    if (cached && cached.length === customPermissions.length) {
+        return cached.scopes;
+    }
+    const scopes = new Map(
+        getAllPermissionsMetadata(customPermissions).map(m => [m.name, m.scopes] as const),
+    );
+    scopesByNameCache.set(customPermissions, { length: customPermissions.length, scopes });
+    return scopes;
 }
 
 /**

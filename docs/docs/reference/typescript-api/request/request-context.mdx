@@ -2,7 +2,7 @@
 title: "RequestContext"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/api/common/request-context.ts" sourceLine="312" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/api/common/request-context.ts" sourceLine="327" packageName="@vendure/core" />
 
 The RequestContext holds information relevant to the current request, which may be
 required at various points of the stack.
@@ -44,8 +44,9 @@ class RequestContext {
     isDefaultChannel(channel: Channel | undefined) => boolean;
     empty() => RequestContext;
     deserialize(ctxObject: SerializedRequestContext) => RequestContext;
-    userHasPermissions(permissions: Permission[], channelId: ID = this.channelId) => boolean;
-    userHasAllPermissions(permissions: Permission[], channelId: ID = this.channelId) => boolean;
+    userHasPermissions(permissions: Permission[], target?: PermissionTarget | ID) => boolean;
+    userHasAllPermissions(permissions: Permission[], target?: PermissionTarget | ID) => boolean;
+    permissionTarget: PermissionTarget
     serialize() => SerializedRequestContext;
     toJSON() => SerializedRequestContext;
     copy(channel?: Channel, scope?: RequestContextScope, options?: {
@@ -120,11 +121,25 @@ only, without custom fields, relations or the SalesChannel token, and the pool h
 id. Use `RequestContextService.deserialize()` to get the full rows.
 ### userHasPermissions
 
-<MemberInfo kind="method" type={`(permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[], channelId: <a href='/reference/typescript-api/common/id#id'>ID</a> = this.channelId) => boolean`}   />
+<MemberInfo kind="method" type={`(permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[], target?: <a href='/reference/typescript-api/auth/permission-target#permissiontarget'>PermissionTarget</a> | <a href='/reference/typescript-api/common/id#id'>ID</a>) => boolean`}   />
 
 Returns `true` if there is an active Session & User associated with this request,
-and that User has **at least one** of the specified permissions on the given Channel.
-The Channel defaults to the active Channel of this request.
+and that User has **at least one** of the specified permissions for the given target.
+
+The target defaults to the scope of this context: its Store, or the global scope for a
+global context without a Store. A global context in an installation with a single Store has
+that Store, and a global role assignment covers it, as it covers every Store. See
+[PermissionTarget](/reference/typescript-api/auth/permission-target#permissiontarget) for the targets and which role assignments cover them:
+
+- `'global'`: only the User's global role assignments count. Use it for operations on
+  global data.
+- `{ storeId }`: the User's global assignments and those in that Store.
+- `{ sellerId }`: the User's global assignments and those for that Seller.
+
+A Store or Seller assignment only counts with the permissions which apply at its scope (see
+the `scopes` of a `PermissionDefinition`). An aggregate permission such as `UpdateSettings`,
+listed together with specific permissions, counts there only if all of those apply: so
+`[UpdateSettings, UpdateGlobalSettings]` is never satisfied by a Store assignment.
 
 This method uses OR logic - it checks if the user has ANY of the given permissions,
 not ALL of them. For AND logic, use `userHasAllPermissions`.
@@ -132,19 +147,23 @@ not ALL of them. For AND logic, use `userHasAllPermissions`.
 *Example*
 
 ```ts
-// Returns true if user has ReadProduct OR ReadCatalog on the active Channel
+// Returns true if user has ReadProduct OR ReadCatalog in the Store of this context
 ctx.userHasPermissions([Permission.ReadProduct, Permission.ReadCatalog]);
 
-// Returns true if user has UpdateChannel on the Channel with the given id
-ctx.userHasPermissions([Permission.UpdateChannel], channelId);
+// Returns true if user has UpdateStore in the Store with the given id
+ctx.userHasPermissions([Permission.UpdateStore], { storeId });
+
+// Returns true only if a global role assignment grants UpdateGlobalSettings
+ctx.userHasPermissions([Permission.UpdateGlobalSettings], 'global');
 ```
 ### userHasAllPermissions
 
-<MemberInfo kind="method" type={`(permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[], channelId: <a href='/reference/typescript-api/common/id#id'>ID</a> = this.channelId) => boolean`}  since="3.6.0"  />
+<MemberInfo kind="method" type={`(permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[], target?: <a href='/reference/typescript-api/auth/permission-target#permissiontarget'>PermissionTarget</a> | <a href='/reference/typescript-api/common/id#id'>ID</a>) => boolean`}  since="3.6.0"  />
 
 Returns `true` if there is an active Session & User associated with this request,
-and that User has **all** of the specified permissions on the given Channel.
-The Channel defaults to the active Channel of this request.
+and that User has **all** of the specified permissions for the given target. The target and
+the rules are those of `userHasPermissions`. Each permission may be held through a
+different role assignment which covers the target.
 
 This method uses AND logic - it checks if the user has EVERY one of the given permissions.
 For OR logic (any permission), use `userHasPermissions`.
@@ -152,12 +171,18 @@ For OR logic (any permission), use `userHasPermissions`.
 *Example*
 
 ```ts
-// Returns true only if user has BOTH ReadProduct AND UpdateProduct on the active Channel
+// Returns true only if user has BOTH ReadProduct AND UpdateProduct in the Store of this context
 ctx.userHasAllPermissions([Permission.ReadProduct, Permission.UpdateProduct]);
 
-// Returns true only if user has BOTH permissions on the Channel with the given id
-ctx.userHasAllPermissions([Permission.ReadProduct, Permission.UpdateProduct], channelId);
+// Returns true only if user has BOTH permissions in the Store with the given id
+ctx.userHasAllPermissions([Permission.ReadProduct, Permission.UpdateProduct], { storeId });
 ```
+### permissionTarget
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/auth/permission-target#permissiontarget'>PermissionTarget</a>`}  since="4.0.0"  />
+
+The target a permission check of this context is about when it names none: the context's
+Store, or the global scope for a context without one.
 ### serialize
 
 <MemberInfo kind="method" type={`() => SerializedRequestContext`}   />

@@ -1,0 +1,37 @@
+---
+title: "ScopedPermissions"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/common/permission-coverage.ts" sourceLine="33" packageName="@vendure/core" since="4.0.0" />
+
+The permissions of a user, grouped by the scope of the role assignments which grant them, as
+the session cache stores them and the `RolePermissionResolver` resolves them.
+
+```ts title="Signature"
+interface ScopedPermissions {
+    globalPermissions: Permission[];
+    storePermissions: UserStorePermissions[];
+    sellerPermissions: UserSellerPermissions[];
+}
+```
+
+<div className="members-wrapper">
+
+### globalPermissions
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]`}   />
+
+
+### storePermissions
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/auth/session-cache-strategy#userstorepermissions'>UserStorePermissions</a>[]`}   />
+
+
+### sellerPermissions
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/auth/session-cache-strategy#usersellerpermissions'>UserSellerPermissions</a>[]`}   />
+
+
+
+
+</div>

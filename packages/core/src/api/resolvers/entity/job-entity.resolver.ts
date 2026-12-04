@@ -44,9 +44,7 @@ export class JobEntityResolver {
                 _session: session
                     ? {
                           ...omit(session, ['token']),
-                          user: session.user
-                              ? omit(session.user, ['channelPermissions', 'globalPermissions'])
-                              : {},
+                          user: session.user ? pick(session.user, ['id', 'identifier', 'verified']) : {},
                       }
                     : {},
             };
