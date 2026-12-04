@@ -23,6 +23,7 @@ vi.mock('@/vdb/hooks/use-channel.js', () => ({
 const { toastError } = vi.hoisted(() => ({ toastError: vi.fn() }));
 vi.mock('@/vdb/components/ui/sonner.js', () => ({ toast: { error: toastError } }));
 
+const onOpenChange = vi.fn();
 const mutationFn = vi.fn(() => Promise.resolve({}));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -35,6 +36,7 @@ let container: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
+    onOpenChange.mockClear();
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
@@ -44,7 +46,7 @@ beforeEach(() => {
                 <QueryClientProvider client={new QueryClient()}>
                     <AssignToChannelDialog
                         open
-                        onOpenChange={() => undefined}
+                        onOpenChange={onOpenChange}
                         entityIds={['1']}
                         entityType="products"
                         mutationFn={mutationFn}
@@ -78,6 +80,24 @@ async function search(text: string) {
 
 // OSS-1793 — the search and the chip's remove button must use the name the option shows.
 describe('AssignToChannelDialog', () => {
+    // OSS-1731
+    it('dismisses the channel list before the dialog when Escape is pressed in the field', async () => {
+        await search('uk');
+        const input = document.querySelector<HTMLInputElement>('input[role="combobox"]')!;
+        const escape = () =>
+            act(async () => {
+                input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            });
+
+        expect(input.getAttribute('aria-expanded')).toBe('true');
+        await escape();
+        expect(input.getAttribute('aria-expanded')).toBe('false');
+        expect(onOpenChange).not.toHaveBeenCalled();
+
+        await escape();
+        expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything());
+    });
+
     it.each([
         { text: 'default chan', found: ['Default channel'] },
         { text: 'uk-st', found: ['uk-store'] },
