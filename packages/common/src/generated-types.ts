@@ -1953,6 +1953,7 @@ export enum ErrorCode {
   ORDER_LIMIT_ERROR = 'ORDER_LIMIT_ERROR',
   ORDER_MODIFICATION_ERROR = 'ORDER_MODIFICATION_ERROR',
   ORDER_MODIFICATION_STATE_ERROR = 'ORDER_MODIFICATION_STATE_ERROR',
+  ORDER_PRICING_ESTIMATE_ERROR = 'ORDER_PRICING_ESTIMATE_ERROR',
   ORDER_STATE_TRANSITION_ERROR = 'ORDER_STATE_TRANSITION_ERROR',
   ORDER_TOTAL_WOULD_BE_NEGATIVE_ERROR = 'ORDER_TOTAL_WOULD_BE_NEGATIVE_ERROR',
   PASSWORD_ALREADY_SET_ERROR = 'PASSWORD_ALREADY_SET_ERROR',
@@ -2991,7 +2992,7 @@ export type ModifyOrderOptions = {
   recalculateTax?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
-export type ModifyOrderResult = CouponCodeExpiredError | CouponCodeInvalidError | CouponCodeLimitError | IneligibleShippingMethodError | InsufficientStockError | NegativeQuantityError | NoChangesSpecifiedError | Order | OrderLimitError | OrderModificationStateError | OrderTotalWouldBeNegativeError | PaymentMethodMissingError | RefundPaymentIdMissingError;
+export type ModifyOrderResult = CouponCodeExpiredError | CouponCodeInvalidError | CouponCodeLimitError | IneligibleShippingMethodError | InsufficientStockError | NegativeQuantityError | NoChangesSpecifiedError | Order | OrderLimitError | OrderModificationStateError | OrderPricingEstimateError | OrderTotalWouldBeNegativeError | PaymentMethodMissingError | RefundPaymentIdMissingError;
 
 export type MoveCollectionInput = {
   collectionId: Scalars['ID']['input'];
@@ -4478,6 +4479,11 @@ export type Order = Node & {
   orderPlacedAt?: Maybe<Scalars['DateTime']['output']>;
   payments?: Maybe<Array<Payment>>;
   /**
+   * What the last pricing run couldn't price, such as an item an external price service rejected,
+   * or a rounding part over the limit. Empty when there were none.
+   */
+  pricingProblems: Array<OrderPricingProblem>;
+  /**
    * `ESTIMATE` while the prices may still change, for example while an external price service is
    * unavailable, and `FINAL` once they are settled.
    */
@@ -4733,6 +4739,31 @@ export type OrderModificationStateError = ErrorResult & {
   __typename?: 'OrderModificationStateError';
   errorCode: ErrorCode;
   message: Scalars['String']['output'];
+};
+
+/**
+ * Returned when a modification of a placed Order could only be priced as an estimate, for example
+ * because an external price service rejected an item. Nothing is changed.
+ */
+export type OrderPricingEstimateError = ErrorResult & {
+  __typename?: 'OrderPricingEstimateError';
+  errorCode: ErrorCode;
+  message: Scalars['String']['output'];
+  /** The pricing problems of the modified Order. */
+  problems: Array<OrderPricingProblem>;
+};
+
+/** A part of the Order that the last pricing run couldn't price, or a check of its result that failed. */
+export type OrderPricingProblem = {
+  __typename?: 'OrderPricingProblem';
+  /** A machine-readable reason, such as `PRICING_UNAVAILABLE` or `ROUNDING_LIMIT_EXCEEDED` */
+  code: Scalars['String']['output'];
+  /** A description of the problem, which may be shown to the customer */
+  message: Scalars['String']['output'];
+  /** Set when the problem is with one OrderLine */
+  orderLineId?: Maybe<Scalars['ID']['output']>;
+  /** Set when a chosen shipping option could not be priced */
+  shippingLineId?: Maybe<Scalars['ID']['output']>;
 };
 
 export enum OrderPricingStatus {

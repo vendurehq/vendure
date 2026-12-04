@@ -584,6 +584,47 @@ export function orderPricingBackfillTests(config: Required<VendureConfig>, ids: 
             ]);
         });
 
+        // a backfilled rounding part isn't the strategy's, so it doesn't count
+        // against orderOptions.roundingPartLimit, and a cancellation doesn't change that
+        it('modifies a migrated order with a rounding surcharge after one of its lines is cancelled', async () => {
+            await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
+            const other = await repo(ProductVariant).findOneOrFail({ where: { sku: Not('L2201308') } });
+            await shopClient.query(addItemToOrderDocument, { productVariantId: variantId, quantity: 1 });
+            await shopClient.query(addItemToOrderDocument, {
+                productVariantId: gqlId(other.id),
+                quantity: 1,
+            });
+            await proceedToArrangingPayment(shopClient);
+            const paid: any = await addPaymentToOrder(shopClient, testSuccessfulPaymentMethod);
+            expect(paid.state).toBe('PaymentSettled');
+            const placed = await loadOrder(ids.uuids ? paid.id : paid.id.replace('T_', ''));
+            expect(placed.lines.length).toBe(2);
+            // v3 rounded 3 cents differently from the parts: one per tax line of the two lines
+            // and the shipping, so the backfill keeps it as a rounding surcharge
+            await clearSnapshot(placed.id, { subTotalWithTax: placed.subTotalWithTax + 3 });
+            const result = await backfill();
+            expect(result.differenceSurcharges).toEqual({ rounding: 1, difference: 0, imported: 0 });
+
+            const orderId = gqlId(placed.id);
+            const [kept, cancelled] = placed.lines;
+            await adminClient.query(cancelOrderDocument, {
+                input: { orderId, lines: [{ orderLineId: gqlId(cancelled.id), quantity: 1 }] },
+            });
+            const modifying = await adminClient.query(adminTransitionToStateDocument, {
+                id: orderId,
+                state: 'Modifying',
+            });
+            expect((modifying.transitionOrderToState as any).state).toBe('Modifying');
+            const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                input: {
+                    dryRun: true,
+                    orderId,
+                    adjustOrderLines: [{ orderLineId: gqlId(kept.id), quantity: 2 }],
+                },
+            });
+            expect((modifyOrder as any).errorCode).toBeUndefined();
+        });
+
         it('marks an order imported through the option, and keeps its difference in a surcharge', async () => {
             const placed = await placeOrder();
             // The old platform's totals included something the lines don't show.

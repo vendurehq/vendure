@@ -107,6 +107,17 @@ export interface DefaultOrderProcessOptions {
     arrangingPaymentRequiresStock?: boolean;
     /**
      * @description
+     * Prevents transition to the `ArrangingPayment` state while the Order's `pricingStatus` is
+     * `estimate`, for example while an external price service is unavailable, or while the Order
+     * has a pricing problem that makes its prices an estimate. The prices are checked after the
+     * Order is priced for payment.
+     *
+     * @default true
+     * @since 4.0.0
+     */
+    arrangingPaymentRequiresFinalPrices?: boolean;
+    /**
+     * @description
      * Prevents transition to the `PaymentAuthorized` or `PaymentSettled` states if the order
      * `totalWithTax` amount is not covered by Payment(s) in the corresponding states.
      *
@@ -419,6 +430,12 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                 // above, so applyShipping refreshes its rate without swapping the method.
                 if (options.arrangingPaymentRequiresShipping !== false && order.shippingLines?.length) {
                     await orderService.applyPriceAdjustments(ctx, order, order.lines);
+                }
+                if (
+                    options.arrangingPaymentRequiresFinalPrices !== false &&
+                    order.pricingStatus === 'estimate'
+                ) {
+                    return 'message.cannot-transition-to-payment-with-estimated-prices';
                 }
             }
             if (options.checkPaymentsCoverTotal !== false) {

@@ -166,7 +166,18 @@ export class SapTaxLineStrategy implements TaxLineCalculationStrategy {
             lines: order.lines.flatMap(line => {
                 const item = result.items.find(i => i.itemId === itemId(line));
                 if (!item || item.rejected) {
-                    return [];
+                    // SAP has no tax for an item it rejects: the line keeps Vendure's price, taxed
+                    // at its rate (SAP-8).
+                    return [
+                        {
+                            orderLineId: line.id,
+                            taxLines: (line.taxLines ?? []).map(t => ({
+                                description: t.description,
+                                taxRate: t.taxRate,
+                                amount: Math.round((line.proratedLinePrice * t.taxRate) / 100),
+                            })),
+                        },
+                    ];
                 }
                 const mwst = item.conditions.find(c => c.type === 'MWST');
                 const mwdp = item.conditions.find(c => c.type === 'MWDP');
@@ -298,8 +309,22 @@ export class SapDocumentLayer extends StrategyLayer.passThrough<OrderPricingStra
             return result;
         }
         const { header, items } = answer;
+        // An item SAP rejects is a pricing problem; the line keeps Vendure's price (SAP-8)
+        const rejected = input.order.lines.filter(line =>
+            items.some(item => item.itemId === itemId(line) && item.rejected),
+        );
+        const problems = [
+            ...(result.problems ?? []),
+            ...rejected.map(line => ({
+                orderLineId: line.id,
+                code: 'ERP_ITEM_REJECTED',
+                message: `SAP rejected material ${line.productVariant.sku}`,
+            })),
+        ];
         return {
             ...result,
+            ...(rejected.length ? { status: 'estimate' as const } : {}),
+            ...(problems.length ? { problems } : {}),
             surcharges: [
                 ...result.surcharges,
                 ...(header.diff

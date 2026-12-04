@@ -1,4 +1,9 @@
-import { AdjustmentType, LanguageCode, SurchargeSource } from '@vendure/common/lib/generated-types';
+import {
+    AdjustmentType,
+    CurrencyCode,
+    LanguageCode,
+    SurchargeSource,
+} from '@vendure/common/lib/generated-types';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { RequestContext } from '../../../api/common/request-context';
@@ -35,7 +40,11 @@ describe('OrderPricingRunner', () => {
         },
     };
     const runner = new OrderPricingRunner({
-        orderOptions: { orderPricingStrategy: strategy },
+        orderOptions: {
+            orderPricingStrategy: strategy,
+            roundingPartLimit: (ctx: RequestContext, order: Order, defaultLimit: number) => defaultLimit,
+        },
+        entityOptions: { moneyStrategy: {} },
     } as unknown as ConfigService);
     const run = {
         changedLineIds: [],
@@ -67,6 +76,118 @@ describe('OrderPricingRunner', () => {
 
     beforeAll(async () => {
         await ensureConfigLoaded();
+    });
+
+    describe('the rounding part limit', () => {
+        const rounding = (priceWithTax: number) => ({
+            type: 'rounding',
+            description: 'rounding',
+            sku: 'DIFF',
+            price: priceWithTax,
+            priceWithTax,
+            taxLines: [],
+        });
+
+        it('stores a run whose rounding parts are within the limit as final', async () => {
+            reset();
+            const order = createOrder();
+            nextResult = { surcharges: [rounding(1)] };
+            await runner.priceAndStore(createContext(), order, run);
+            expect(order.pricingStatus).toBe('final');
+            expect(order.pricingProblems).toBeNull();
+        });
+
+        // a backfilled or added rounding surcharge isn't the strategy's
+        it("doesn't count a rounding surcharge that the strategy doesn't own", async () => {
+            reset();
+            const order = createOrder();
+            order.surcharges = [
+                new Surcharge({
+                    id: 5,
+                    type: 'rounding',
+                    sku: 'V3_MIGRATION_ROUNDING',
+                    description: 'v3 migration rounding',
+                    listPrice: 343,
+                    listPriceIncludesTax: true,
+                    taxLines: [],
+                }),
+            ];
+            nextResult = { surcharges: [{ ...rounding(343), surchargeId: 5 }] };
+            await runner.priceAndStore(createContext(), order, run);
+            expect(order.pricingStatus).toBe('final');
+            expect(order.pricingProblems).toBeNull();
+        });
+
+        // The default limit is one smallest unit of the currency the Order is priced in, not of
+        // the request's currency: 100 stored units for JPY at money precision 2, 1 for EUR.
+        it("takes the default limit from the priced Order's currency, not the request's", async () => {
+            const eurContext = () =>
+                new RequestContext({
+                    apiType: 'admin',
+                    channel: new Channel({ id: 1, pricesIncludeTax: false }),
+                    currencyCode: CurrencyCode.EUR,
+                    authorizedAsOwnerOnly: false,
+                    languageCode: LanguageCode.en,
+                    isAuthorized: true,
+                });
+            const jpyOrder = () => {
+                const order = createOrder();
+                order.currencyCode = CurrencyCode.JPY;
+                return order;
+            };
+            reset();
+            const withinLimit = jpyOrder();
+            nextResult = { surcharges: [rounding(100)] };
+            await runner.priceAndStore(eurContext(), withinLimit, run);
+            expect(withinLimit.pricingStatus).toBe('final');
+
+            reset();
+            const overLimit = jpyOrder();
+            nextResult = { surcharges: [rounding(101)] };
+            await runner.priceAndStore(eurContext(), overLimit, run);
+            expect(overLimit.pricingStatus).toBe('estimate');
+            expect(overLimit.pricingProblems).toEqual([
+                {
+                    code: 'ROUNDING_LIMIT_EXCEEDED',
+                    message: 'The rounding parts total 101, over the limit of 100',
+                },
+            ]);
+        });
+
+        it('takes the currency from the working copy, including a change made in the run', async () => {
+            reset();
+            const switchesToJpy: OrderPricingStrategy = {
+                priceOrder: (ctx, input) => {
+                    input.order.currencyCode = CurrencyCode.JPY;
+                    return strategy.priceOrder(ctx, input);
+                },
+            };
+            const order = createOrder();
+            order.currencyCode = CurrencyCode.EUR;
+            nextResult = { surcharges: [rounding(100)] };
+            const { snapshot } = await runner.priceOrder(createContext(), order, run, switchesToJpy);
+            expect(snapshot.status).toBe('final');
+        });
+
+        it('stores a run over the limit as an estimate with a problem, and caches it so', async () => {
+            reset();
+            const ctx = createContext({});
+            const order = createOrder();
+            nextResult = { surcharges: [rounding(343)] };
+            const first = await runner.priceOrder(ctx, order, run);
+            const cached = await runner.priceOrder(ctx, order, run);
+            expect(calls).toBe(1);
+            expect(cached.snapshot.status).toBe('estimate');
+            expect(cached.snapshot.problems).toEqual(first.snapshot.problems);
+            await runner.priceAndStore(createContext(), order, run);
+            expect(order.pricingStatus).toBe('estimate');
+            expect(order.pricingProblems).toEqual([
+                {
+                    code: 'ROUNDING_LIMIT_EXCEEDED',
+                    message: 'The rounding parts total 343, over the limit of 1',
+                },
+            ]);
+        });
     });
 
     // OSS-1821

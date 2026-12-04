@@ -5,6 +5,7 @@ import type { OrderCalculator } from '../../service/helpers/order-calculator/ord
 import type { OrderPricingStepDeps } from '../../service/helpers/order-pricing/order-pricing-steps';
 import type { ProductVariantService } from '../../service/services/product-variant.service';
 import type { ConfigService } from '../config.service';
+import type { TaxLineCalculationStrategy } from '../tax/tax-line-calculation-strategy';
 
 import { RequestContext } from '../../api/common/request-context';
 import { InternalServerError } from '../../common/error/errors';
@@ -48,12 +49,14 @@ import { Surcharge } from '../../entity/surcharge/surcharge.entity';
 import { Logger } from '../logger/vendure-logger';
 import { OrderTaxLinesResult } from '../tax/tax-line-calculation-strategy';
 
+import type { OrderItemPriceCalculationStrategy } from './order-item-price-calculation-strategy';
 import {
     OrderLevelDiscount,
     OrderLinePriceResult,
     OrderPriceResult,
     OrderPricingInput,
     OrderPricingProblem,
+    OrderPricingProblemCode,
     OrderPricingStrategy,
     ShippingLinePriceResult,
     SurchargePriceResult,
@@ -62,6 +65,28 @@ import {
 export { largestRemainder, splitTax };
 
 type StepsModule = typeof import('../../service/helpers/order-pricing/order-pricing-steps');
+
+/**
+ * @description
+ * Options of {@link DefaultOrderPricingStrategy}.
+ *
+ * @since 4.0.0
+ * @docsCategory orders
+ */
+export interface DefaultOrderPricingStrategyOptions {
+    /**
+     * @description
+     * Strategies that this instance uses instead of the configured ones, for example the built-in
+     * ones to price an estimate while an external price service is down. The instance calls their
+     * `init()` and `destroy()`.
+     */
+    stepStrategies?: {
+        /** Replaces `orderOptions.orderItemPriceCalculationStrategy` in step 1. */
+        orderItemPriceCalculationStrategy?: OrderItemPriceCalculationStrategy;
+        /** Replaces `taxOptions.taxLineCalculationStrategy` in steps 2 and 5. */
+        taxLineCalculationStrategy?: TaxLineCalculationStrategy;
+    };
+}
 
 /**
  * @description
@@ -75,7 +100,8 @@ type StepsModule = typeof import('../../service/helpers/order-pricing/order-pric
  * 5. Final tax: `taxLineCalculationStrategy.calculateOrderTaxLines()`, or the amounts from the rates.
  * 6. Tax summary: Vendure groups the tax lines.
  *
- * Vendure recomputes the totals on the working copy after each step.
+ * Vendure recomputes the totals on the working copy after each step. The `stepStrategies` option
+ * replaces the strategies of steps 1, 2 and 5 for this instance.
  *
  * @docsCategory orders
  * @since 4.0.0
@@ -87,7 +113,13 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
     private stepDeps: OrderPricingStepDeps;
     private steps: StepsModule;
 
+    constructor(private readonly options: DefaultOrderPricingStrategyOptions = {}) {}
+
     async init(injector: Injector) {
+        const { orderItemPriceCalculationStrategy, taxLineCalculationStrategy } =
+            this.options.stepStrategies ?? {};
+        await orderItemPriceCalculationStrategy?.init?.(injector);
+        await taxLineCalculationStrategy?.init?.(injector);
         const { ConfigService: ConfigServiceType } = await import('../config.service.js');
         const { OrderCalculator: OrderCalculatorType } =
             await import('../../service/helpers/order-calculator/order-calculator.js');
@@ -107,6 +139,20 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
             recalculateTotals: order => this.recalculateTotals(order),
             convertEveryPromotionAmount: true,
         };
+    }
+
+    async destroy() {
+        const { orderItemPriceCalculationStrategy, taxLineCalculationStrategy } =
+            this.options.stepStrategies ?? {};
+        await orderItemPriceCalculationStrategy?.destroy?.();
+        await taxLineCalculationStrategy?.destroy?.();
+    }
+
+    private taxLineCalculationStrategy(): TaxLineCalculationStrategy {
+        return (
+            this.options.stepStrategies?.taxLineCalculationStrategy ??
+            this.configService.taxOptions.taxLineCalculationStrategy
+        );
     }
 
     async priceOrder(ctx: RequestContext, input: OrderPricingInput): Promise<OrderPriceResult> {
@@ -204,7 +250,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
             taxTarget.zone,
             taxTarget.countryCode,
         );
-        const { taxLineCalculationStrategy } = this.configService.taxOptions;
+        const taxLineCalculationStrategy = this.taxLineCalculationStrategy();
         // A placed order keeps the rates it was paid with: only the lines that changed, and lines
         // without a rate, are rated again, unless `recalculateTax` is set or the tax target
         // changed. A cart takes the current rates on every line.
@@ -303,7 +349,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         order: Order,
         paidTaxLines: Map<OrderLine, PaidTax>,
     ): Promise<Pick<OrderPriceResult, 'lines' | 'shippingLines' | 'surcharges'>> {
-        const { taxLineCalculationStrategy } = this.configService.taxOptions;
+        const taxLineCalculationStrategy = this.taxLineCalculationStrategy();
         const provided = taxLineCalculationStrategy.calculateOrderTaxLines
             ? matchOrderTaxLines(order, await taxLineCalculationStrategy.calculateOrderTaxLines(ctx, order))
             : undefined;
@@ -345,8 +391,10 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
      */
     private async priceLines(ctx: RequestContext, order: Order, changedLineIds: ID[]) {
         const { setOrderLinePrices } = await import('../../service/helpers/utils/set-order-line-price.js');
-        const { orderItemPriceCalculationStrategy, changedPriceHandlingStrategy } =
-            this.configService.orderOptions;
+        const { changedPriceHandlingStrategy } = this.configService.orderOptions;
+        const orderItemPriceCalculationStrategy =
+            this.options.stepStrategies?.orderItemPriceCalculationStrategy ??
+            this.configService.orderOptions.orderItemPriceCalculationStrategy;
         const currencyChanged = ctx.currencyCode !== order.currencyCode;
         if (currencyChanged) {
             order.currencyCode = ctx.currencyCode;
@@ -413,6 +461,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
             if (!(await shippingMethod.test(ctx, order))) {
                 problems.push({
                     shippingLineId: shippingLine.id,
+                    code: OrderPricingProblemCode.SHIPPING_METHOD_INELIGIBLE,
                     message: 'The chosen ShippingMethod is not eligible for the Order',
                 });
                 continue;
@@ -424,6 +473,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
             } else {
                 problems.push({
                     shippingLineId: shippingLine.id,
+                    code: OrderPricingProblemCode.SHIPPING_OPTION_UNAVAILABLE,
                     message: 'The chosen shipping option is not offered for the Order',
                 });
             }

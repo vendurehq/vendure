@@ -2,6 +2,7 @@ import { Adjustment, AdjustmentType } from '@vendure/common/lib/generated-types'
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { PricedAdjustment, SnapshotTaxLine } from '../common/order-pricing/order-price-snapshot-types';
+import { countTaxLines } from '../common/order-pricing/rounding-part-limit';
 import { roundMoney } from '../common/round-money';
 import { hasTaxAmounts, StoredTaxLine, sumTaxAmounts, withoutTaxAmounts } from '../common/tax-utils';
 import { splitTax } from '../config/order/default-order-pricing-strategy';
@@ -827,14 +828,6 @@ function importedShippingLine(order: V3OrderRow): ShippingLinePriceResult {
                   ]
                 : [],
     };
-}
-
-function countTaxLines(snapshot: OrderPriceSnapshot): number {
-    return (
-        snapshot.lines.reduce((t, l) => t + l.taxLines.length, 0) +
-        snapshot.shippingLines.reduce((t, sl) => t + sl.taxLines.length, 0) +
-        snapshot.surcharges.reduce((t, sc) => t + sc.taxLines.length, 0)
-    );
 }
 
 /** The difference between the parts and v3's stored totals, if there is one. */

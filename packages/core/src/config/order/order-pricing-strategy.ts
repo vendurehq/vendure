@@ -215,12 +215,51 @@ export interface OrderLevelDiscount {
     amount: number;
 }
 
+/**
+ * @description
+ * The codes of the pricing problems that Vendure reports itself. A strategy may use its own codes
+ * too, such as `ERP_ITEM_REJECTED`.
+ *
+ * @since 4.0.0
+ * @docsCategory orders
+ */
+export const OrderPricingProblemCode = {
+    /** The strategy failed, and the prices are an estimate. See {@link EstimateOnErrorLayer}. */
+    PRICING_UNAVAILABLE: 'PRICING_UNAVAILABLE',
+    /** The `rounding` surcharges add up to more than `orderOptions.roundingPartLimit`. */
+    ROUNDING_LIMIT_EXCEEDED: 'ROUNDING_LIMIT_EXCEEDED',
+    /** The chosen ShippingMethod of a shipping line is not eligible for the Order. */
+    SHIPPING_METHOD_INELIGIBLE: 'SHIPPING_METHOD_INELIGIBLE',
+    /** The chosen shipping option of a shipping line is no longer offered. */
+    SHIPPING_OPTION_UNAVAILABLE: 'SHIPPING_OPTION_UNAVAILABLE',
+} as const;
+
+/**
+ * @description
+ * A part of the Order that a pricing run couldn't price, or a check of its result that failed.
+ * The problems of the last run are stored on `Order.pricingProblems`.
+ *
+ * @since 4.0.0
+ * @docsCategory orders
+ */
 export interface OrderPricingProblem {
+    /**
+     * Set when the problem is with one OrderLine.
+     */
     orderLineId?: ID;
     /**
      * Set when a chosen shipping option could not be priced.
      */
     shippingLineId?: ID;
+    /**
+     * A machine-readable reason, such as one of {@link OrderPricingProblemCode}.
+     */
+    code: string;
+    /**
+     * A description of the problem for people. It is returned by the Shop API as well as the Admin
+     * API, so it is shown to the customer: don't include internal details, such as an external
+     * system's error text.
+     */
     message: string;
 }
 

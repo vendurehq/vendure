@@ -47,13 +47,15 @@ import { OrderTaxCalculationStrategy } from '../tax/order-tax-calculation-strate
 import { OrderTaxLinesResult } from '../tax/tax-line-calculation-strategy';
 
 import { DefaultOrderPricingStrategy } from './default-order-pricing-strategy';
+import { EstimateOnErrorLayer } from './estimate-on-error-layer';
 import { LinePriceCharge } from './order-item-price-calculation-strategy';
-import { OrderPricingOptions } from './order-pricing-strategy';
+import { OrderPricingInput, OrderPricingOptions, OrderPricingStrategy } from './order-pricing-strategy';
 
 describe('DefaultOrderPricingStrategy', () => {
     let orderCalculator: OrderCalculator;
     let runner: OrderPricingRunner;
     let config: MockConfigService;
+    let injector: Injector;
 
     beforeAll(async () => {
         await ensureConfigLoaded();
@@ -86,8 +88,9 @@ describe('DefaultOrderPricingStrategy', () => {
         orderCalculator = module.get(OrderCalculator);
         runner = module.get(OrderPricingRunner);
         config = module.get<ConfigService, MockConfigService>(ConfigService);
+        injector = new Injector(module);
         const strategy = new DefaultOrderPricingStrategy();
-        await strategy.init(new Injector(module));
+        await strategy.init(injector);
         (config.orderOptions as any).orderPricingStrategy = strategy;
     });
 
@@ -219,6 +222,145 @@ describe('DefaultOrderPricingStrategy', () => {
             expect(snapshot.shippingWithTax).toBe(legacy.shippingWithTax);
             expect(snapshot.totalWithTax).toBe(legacy.totalWithTax);
         }
+    });
+
+    it('uses its stepStrategies instead of the configured ones, and initializes them', async () => {
+        const ctx = createRequestContext({ pricesIncludeTax: false });
+        const configured = new DefaultTaxLineCalculationStrategy();
+        const configuredCalculate = vi.spyOn(configured, 'calculate');
+        setTax(new DefaultOrderTaxCalculationStrategy(), configured);
+        const replacement = new DefaultTaxLineCalculationStrategy();
+        const replacementCalculate = vi.spyOn(replacement, 'calculate');
+        const init = vi.fn();
+        (replacement as any).init = init;
+        const strategy = new DefaultOrderPricingStrategy({
+            stepStrategies: { taxLineCalculationStrategy: replacement },
+        });
+        await strategy.init(injector);
+        expect(init).toHaveBeenCalledTimes(1);
+
+        const { snapshot } = await runner.priceOrder(
+            ctx,
+            testOrder(ctx, [{ listPrice: 1000 }]),
+            run([]),
+            strategy,
+        );
+        expect(replacementCalculate).toHaveBeenCalled();
+        expect(configuredCalculate).not.toHaveBeenCalled();
+        expect(snapshot.lines[0].taxLines[0].amount).toBe(200);
+    });
+
+    describe('EstimateOnErrorLayer', () => {
+        class ErpLayer extends StrategyLayer.passThrough<OrderPricingStrategy>() {
+            static priority = 500;
+            static down = false;
+            async priceOrder(ctx: RequestContext, input: OrderPricingInput) {
+                if (ErpLayer.down) {
+                    // A half-written answer, as a strategy that fails part of the way might leave it
+                    input.order.lines[0].charges = [
+                        {
+                            adjustmentSource: 'ERP:DEPOSIT',
+                            description: 'Deposit',
+                            amount: 50,
+                            amountWithTax: 50,
+                        },
+                    ];
+                    input.order.lines[0].adjustments = [
+                        {
+                            adjustmentSource: 'ERP:DISCOUNT',
+                            type: AdjustmentType.OTHER,
+                            description: 'ERP discount',
+                            amount: -100,
+                            data: {},
+                        },
+                    ];
+                    throw new Error('The ERP is not available');
+                }
+                const result = await this.inner.priceOrder(ctx, input);
+                return { ...result, meta: { erp: 'document 1' } };
+            }
+        }
+
+        let variants: any;
+        beforeEach(() => {
+            ErpLayer.down = true;
+            variants = injector.get(ProductVariantService);
+            variants.applyChannelPriceAndTax = (v: any) => v;
+            variants.calculateBuyerPriceForOrder = () => ({ price: 1240, priceIncludesTax: false });
+        });
+        afterEach(() => {
+            delete variants.applyChannelPriceAndTax;
+            delete variants.calculateBuyerPriceForOrder;
+        });
+
+        async function layered(shouldEstimate: (error: unknown) => boolean = () => true) {
+            const strategy = composeStrategy(
+                EstimateOnErrorLayer.with({ shouldEstimate }),
+                ErpLayer,
+                new DefaultOrderPricingStrategy(),
+            );
+            await strategy.init?.(injector);
+            return strategy;
+        }
+
+        function cart(ctx: RequestContext) {
+            const order = testOrder(ctx, [{ listPrice: 999, quantity: 2 }]);
+            order.code = 'ABC';
+            order.pricingMeta = { erp: 'document 0', customer: 'K1' };
+            return order;
+        }
+
+        it("prices a cart with Vendure's own steps as an estimate when the strategy inside fails", async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
+            const { result, snapshot } = await runner.priceOrder(ctx, cart(ctx), run([]), await layered());
+            expect(snapshot.status).toBe('estimate');
+            // The error can name internal systems, so it goes to the log only
+            expect(snapshot.problems).toEqual([
+                {
+                    code: 'PRICING_UNAVAILABLE',
+                    message: 'The prices are an estimate, because the price service is unavailable',
+                },
+            ]);
+            expect(snapshot.lines[0].linePrice).toBe(2480);
+            expect(snapshot.lines[0].adjustments).toEqual([]);
+            expect(snapshot.lines[0].charges).toEqual([]);
+            expect(result.meta).toEqual({ erp: 'document 0', customer: 'K1' });
+            expect(warn).toHaveBeenCalledWith(
+                'Order ABC is priced as an estimate: The ERP is not available',
+                'EstimateOnErrorLayer',
+            );
+            warn.mockRestore();
+        });
+
+        it('returns the answer of the strategy inside when it succeeds', async () => {
+            ErpLayer.down = false;
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            const { result, snapshot } = await runner.priceOrder(ctx, cart(ctx), run([]), await layered());
+            expect(snapshot.status).toBe('final');
+            expect(snapshot.problems).toBeUndefined();
+            expect(result.meta).toEqual({ erp: 'document 1' });
+        });
+
+        it('throws the error for a placed Order, so its paid prices stay', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            const order = cart(ctx);
+            order.orderPlacedAt = new Date();
+            await expect(runner.priceOrder(ctx, order, run([]), await layered())).rejects.toThrow(
+                'The ERP is not available',
+            );
+        });
+
+        it('throws the error when shouldEstimate returns false', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            const strategy = await layered(error => !(error instanceof Error));
+            await expect(runner.priceOrder(ctx, cart(ctx), run([]), strategy)).rejects.toThrow(
+                'The ERP is not available',
+            );
+        });
+
+        // TODO(OSS-1831): an owned line (pricingKey) keeps its stored unit price in the estimate
+        it.todo('keeps the stored price of a line the strategy owns, so a free gift stays free');
     });
 
     // Review of #6139, finding 1
