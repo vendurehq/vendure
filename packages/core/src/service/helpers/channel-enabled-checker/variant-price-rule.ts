@@ -1,50 +1,62 @@
 import { ID } from '@vendure/common/lib/shared-types';
-import { In, SelectQueryBuilder } from 'typeorm';
+import { SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { ProductVariantPrice } from '../../../entity/product-variant/product-variant-price.entity';
+import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
+import { PriceList } from '../../../entity/price-list/price-list.entity';
+import { storePriceListCondition } from '../price-list/store-price-lists';
 
-// A ProductVariant is on sale in a Channel only with a ProductVariantPrice row there: an ALL Store
-// lists a global variant without a Listing, also before it has priced it. The Shop API checks and the
-// order item checks apply this rule through these functions. The search index is stricter: it
-// disables a row which has no price in its currency.
-// TODO(v4-channels P2-4): the price row of the Channel; the variant needs a price-list entry for its Market instead.
+// A ProductVariant is on sale in a Store only with an entry in a PriceList that can price it there:
+// an enabled list of the Store, or a global list (which prices only global variants), in any
+// currency. So an ALL Store sells a global variant without a Listing, at its global price. The
+// Shop API checks and the order item checks apply this rule through these functions. A variant
+// with a price only in another currency is listed, and its reason is PRICE_MISSING. The search
+// index is stricter: it disables a row which has no price in its currency.
 
 /**
  * Adds the parameters of an SQL condition to the query, and returns the condition: that the
- * variant at `alias` has a price in the Channel.
+ * variant at `alias` has a price in the Store.
  *
  * @internal
  */
-export function pricedInChannelCondition(qb: SelectQueryBuilder<any>, alias: string, channelId: ID): string {
-    const priceAlias = `${alias}__price`;
-    const channelParam = `${priceAlias}ChannelId`;
+export function pricedInStoreCondition(qb: SelectQueryBuilder<any>, alias: string, storeId: ID): string {
+    const entryAlias = `${alias}__price`;
+    const listAlias = `${alias}__priceList`;
     const priced = qb
         .subQuery()
         .select('1')
-        .from(ProductVariantPrice, priceAlias)
-        .where(`${priceAlias}.variantId = ${alias}.id`)
-        .andWhere(`${priceAlias}.channelId = :${channelParam}`)
+        .from(PriceListEntry, entryAlias)
+        .innerJoin(PriceList, listAlias, `${listAlias}.id = ${entryAlias}.priceListId`)
+        .where(`${entryAlias}.productVariantId = ${alias}.id`)
+        .andWhere(storePriceListCondition(qb, listAlias, storeId))
         .getQuery();
-    qb.setParameter(channelParam, channelId);
     return `EXISTS ${priced}`;
 }
 
 /**
- * Returns the ids of the given variants which have a price in the Channel.
+ * Returns the ids of the given variants which have a price in the Store.
  *
  * @internal
  */
-export async function getIdsPricedInChannel(
+export async function getIdsPricedInStore(
     connection: TransactionalConnection,
     ctx: RequestContext,
     variantIds: readonly ID[],
-    channelId: ID,
+    storeId: ID,
 ): Promise<Set<string>> {
-    const prices = await connection.getRepository(ctx, ProductVariantPrice).find({
-        select: { variantId: true },
-        where: { variantId: In([...variantIds]), channelId },
-    });
-    return new Set(prices.map(price => String(price.variantId)));
+    if (!variantIds.length) {
+        return new Set();
+    }
+    const qb = connection
+        .getRepository(ctx, PriceListEntry)
+        .createQueryBuilder('entry')
+        .innerJoin(PriceList, 'list', 'list.id = entry.priceListId')
+        .select('entry.productVariantId', 'variantId')
+        .distinct(true)
+        .where('entry.productVariantId IN (:...variantIds)', { variantIds: [...variantIds] });
+    const rows = await qb
+        .andWhere(storePriceListCondition(qb, 'list', storeId))
+        .getRawMany<{ variantId: ID }>();
+    return new Set(rows.map(row => String(row.variantId)));
 }

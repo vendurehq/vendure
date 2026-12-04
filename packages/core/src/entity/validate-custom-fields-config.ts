@@ -290,6 +290,14 @@ function getAllColumnNames(entity: Type<any>): string[] {
 }
 
 /**
+ * Custom field keys of entities which v4.0 replaced, and the key that replaces each. A base price
+ * is a PriceListEntry, and the Admin API's ProductVariantPrice type shows its custom fields.
+ */
+const MOVED_CUSTOM_FIELD_KEYS: Record<string, string> = {
+    ProductVariantPrice: 'PriceListEntry',
+};
+
+/**
  * Validates the custom fields config, e.g. by ensuring that there are no naming conflicts with the built-in fields
  * of each entity.
  */
@@ -300,6 +308,14 @@ export function validateCustomFieldsConfig(
 ): { valid: boolean; errors: string[] } {
     let errors: string[] = [];
     getMetadataArgsStorage();
+    for (const [oldKey, newKey] of Object.entries(MOVED_CUSTOM_FIELD_KEYS)) {
+        if ((customFieldConfig as Record<string, unknown[] | undefined>)[oldKey]?.length) {
+            errors.push(
+                `The custom fields of ${oldKey} have moved to ${newKey}: rename the key "${oldKey}" ` +
+                    `to "${newKey}" in the customFields config`,
+            );
+        }
+    }
     for (const key of Object.keys(customFieldConfig)) {
         const entityName = key as keyof CustomFields;
         const customEntityFields = customFieldConfig[entityName] || [];

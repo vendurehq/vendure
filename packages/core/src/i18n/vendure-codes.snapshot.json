@@ -160,6 +160,7 @@
         "core.price-list-base-must-be-public",
         "core.price-list-base-prices-include-tax",
         "core.price-list-base-priority",
+        "core.price-list-code-reserved",
         "core.price-list-code-taken",
         "core.price-list-duplicate-target",
         "core.price-list-entries-not-found",

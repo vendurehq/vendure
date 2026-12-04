@@ -13,7 +13,7 @@ import { ProductVariant } from '../../../entity/product-variant/product-variant.
 import { Product } from '../../../entity/product/product.entity';
 import { ChannelAssignmentService } from '../channel-assignment/channel-assignment.service';
 
-import { getIdsPricedInChannel, pricedInChannelCondition } from './variant-price-rule';
+import { getIdsPricedInStore, pricedInStoreCondition } from './variant-price-rule';
 
 /**
  * @description
@@ -123,9 +123,11 @@ export class ChannelEnabledChecker {
      * in the Store of the Channel, with or without a row there (see
      * `ChannelAssignmentService.storeCatalogCondition()`). A ProductVariant's row is its
      * {@link Listing}, which lists it when it is `APPROVED`. A ProductVariant must also have a price
-     * in the Channel: an `ALL` Store lists a global variant without a Listing, also before it has
-     * priced it. The row lookups of calls made in the same tick are batched into one query per
-     * entity type, and so are the price lookups and the lookups of the entities without a row.
+     * in the Store, in any currency: an entry in an enabled {@link PriceList} of the Store or in a
+     * global list. So an `ALL` Store sells a global variant without a Listing, at its global price
+     * until the Store sets its own. The row lookups of calls made in the same tick are batched into
+     * one query per entity type, and so are the price lookups and the lookups of the entities
+     * without a row.
      */
     async isEnabled(
         ctx: RequestContext,
@@ -135,7 +137,7 @@ export class ChannelEnabledChecker {
         if (!entity.enabled) {
             return false;
         }
-        if (entityType === ProductVariant && !(await this.hasPriceInChannel(ctx, entity.id))) {
+        if (entityType === ProductVariant && !(await this.hasPriceInStore(ctx, entity.id))) {
             return false;
         }
         const assignment = await this.channelAssignmentService.getAssignment<ProductStore | Listing>(
@@ -155,7 +157,7 @@ export class ChannelEnabledChecker {
         return entity.enabled && (await this.isListedWithoutRow(ctx, entityType, entity.id));
     }
 
-    // Batched as hasPriceInChannel() is: a global catalog in an ALL Store has no rows, so this is
+    // Batched as hasPriceInStore() is: a global catalog in an ALL Store has no rows, so this is
     // the usual path for a list of entities.
     private isListedWithoutRow(
         ctx: RequestContext,
@@ -208,26 +210,21 @@ export class ChannelEnabledChecker {
         const param = `${alias}__enabledInStore`;
         qb.andWhere(`(${alias}.enabled = :${param} AND ${listedInStore})`, { [param]: true });
         if (entityType === ProductVariant) {
-            qb.andWhere(pricedInChannelCondition(qb, alias, ctx.channelId));
+            qb.andWhere(pricedInStoreCondition(qb, alias, ctx.storeId));
         }
     }
 
     // The checks of one tick are batched into one query. Nothing is cached, so a price added later
     // in the request is seen.
-    private hasPriceInChannel(ctx: RequestContext, variantId: ID): Promise<boolean> {
+    private hasPriceInStore(ctx: RequestContext, variantId: ID): Promise<boolean> {
         return this.requestContextCache
             .get(
                 ctx,
-                CacheKey.VariantPricedInChannelLoader(ctx.channelId),
+                CacheKey.VariantPricedInStoreLoader(ctx.storeId),
                 () =>
                     new DataLoader<ID, boolean, string>(
                         async ids => {
-                            const priced = await getIdsPricedInChannel(
-                                this.connection,
-                                ctx,
-                                ids,
-                                ctx.channelId,
-                            );
+                            const priced = await getIdsPricedInStore(this.connection, ctx, ids, ctx.storeId);
                             return ids.map(id => priced.has(String(id)));
                         },
                         { cache: false },

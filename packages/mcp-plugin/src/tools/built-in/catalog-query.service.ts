@@ -45,7 +45,6 @@ export class McpCatalogQueryService {
             .getRepository(ctx, ProductVariant)
             .createQueryBuilder('variant')
             .innerJoin('variant.product', 'product')
-            .leftJoinAndSelect('variant.productVariantPrices', 'price')
             .leftJoinAndSelect('variant.taxCategory', 'taxCategory')
             .where('variant.deletedAt IS NULL')
             .andWhere('product.deletedAt IS NULL')
@@ -134,19 +133,14 @@ export class McpCatalogQueryService {
         return Raw(alias => `${alias} IN (${subQuery.getQuery()})`, subQuery.getParameters());
     }
 
+    /** The variants with a catalog price in the currency of the context, with it applied */
     private async withChannelPrice(
         ctx: RequestContext,
         variants: ProductVariant[],
     ): Promise<ProductVariant[]> {
-        const { productVariantPriceSelectionStrategy } = this.configService.catalogOptions;
-        const priced: ProductVariant[] = [];
-        for (const variant of variants) {
-            if (await productVariantPriceSelectionStrategy.selectPrice(ctx, variant.productVariantPrices)) {
-                priced.push(variant);
-            }
-        }
-        return Promise.all(
-            priced.map(variant => this.productVariantService.applyChannelPriceAndTax(variant, ctx)),
+        const priced = await Promise.all(
+            variants.map(variant => this.productVariantService.applyChannelPriceAndTax(variant, ctx)),
         );
+        return priced.filter(variant => variant.listPrice != null);
     }
 }

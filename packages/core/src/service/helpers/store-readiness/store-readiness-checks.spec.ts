@@ -88,6 +88,7 @@ function queryBuilder(results: { getOne?: unknown; getCount?: number; getRawMany
                 if (prop === 'getOne') return () => Promise.resolve(results.getOne);
                 if (prop === 'getCount') return () => Promise.resolve(results.getCount ?? 0);
                 if (prop === 'getRawMany') return () => Promise.resolve(results.getRawMany ?? []);
+                if (prop === 'getQuery') return () => '(subquery)';
                 return () => builder;
             },
         },
@@ -691,11 +692,17 @@ describe('checkPrices', () => {
                     if (prop === 'getCount') return () => Promise.resolve(3);
                     if (prop === 'getRawOne')
                         return () => Promise.resolve({ count: String(counts[currency]) });
-                    if (prop === 'andWhere')
-                        return (_sql: string, params?: { currencyCode?: string }) => {
-                            currency = params?.currencyCode ?? currency;
+                    if (prop === 'innerJoin')
+                        return (
+                            _e: unknown,
+                            _a: string,
+                            _sql: string,
+                            params?: { priceCurrencyCode?: string },
+                        ) => {
+                            currency = params?.priceCurrencyCode ?? currency;
                             return builder;
                         };
+                    if (prop === 'getQuery') return () => '(subquery)';
                     return () => builder;
                 },
             },

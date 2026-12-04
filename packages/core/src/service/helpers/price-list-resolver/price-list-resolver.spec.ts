@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
+import {
+    chunkPairs,
+    PRICE_LIST_RESOLUTION_CHUNK,
+    PRICE_LIST_RESOLUTION_QUANTITIES,
+} from './price-list-resolver';
 import { buildPriceListResolutionSql, PriceListResolverDialect } from './price-list-resolver-sql';
 import {
     RESOLUTION_CASES,
@@ -90,5 +95,33 @@ describe('buildPriceListResolutionSql()', () => {
     it('needs a quantity and a target key', () => {
         expect(() => build('sqlite', [])).toThrow();
         expect(() => build('sqlite', [1], 0)).toThrow();
+    });
+});
+
+describe('chunkPairs()', () => {
+    const pairs = (quantities: number[], perQuantity = 1) =>
+        quantities.flatMap(quantity =>
+            Array.from({ length: perQuantity }, (_, i) => ({ productVariantId: i + 1, quantity })),
+        );
+    const distinctQuantities = (chunk: Array<{ quantity: number }>) =>
+        new Set(chunk.map(p => p.quantity)).size;
+
+    it(`splits at ${PRICE_LIST_RESOLUTION_QUANTITIES} distinct quantities, keeping a quantity together`, () => {
+        const quantities = Array.from({ length: 45 }, (_, i) => i + 1);
+        const chunks = chunkPairs(pairs(quantities, 3));
+
+        expect(chunks.map(distinctQuantities)).toEqual([20, 20, 5]);
+        expect(chunks.map(c => c.length)).toEqual([60, 60, 15]);
+        expect(chunks.flat()).toHaveLength(135);
+        for (const quantity of quantities) {
+            expect(chunks.filter(c => c.some(p => p.quantity === quantity))).toHaveLength(1);
+        }
+    });
+
+    it(`splits at ${PRICE_LIST_RESOLUTION_CHUNK} pairs`, () => {
+        const chunks = chunkPairs(pairs([1, 2], PRICE_LIST_RESOLUTION_CHUNK));
+
+        expect(chunks.map(c => c.length)).toEqual([PRICE_LIST_RESOLUTION_CHUNK, PRICE_LIST_RESOLUTION_CHUNK]);
+        expect(chunks.map(distinctQuantities)).toEqual([1, 1]);
     });
 });
