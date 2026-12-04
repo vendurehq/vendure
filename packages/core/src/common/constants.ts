@@ -32,8 +32,12 @@ export const TRANSACTION_ISOLATION_LEVEL_KEY = 'vendureTransactionIsolationLevel
 export const CONFIGURABLE_OPERATION_TRANSLATOR = Symbol('CONFIGURABLE_OPERATION_TRANSLATOR');
 export const REQUEST_CONTEXT_KEY = 'vendureRequestContext';
 export const REQUEST_CONTEXT_MAP_KEY = 'vendureRequestContextMap';
+// The scopes of the default permissions. A tag limits only Store and Seller role assignments.
+// Data which every Store shares, and the lifecycle of Stores, Sellers and Channels
 const GLOBAL_ONLY: PermissionScope[] = ['global'];
+// What a Store team manages, but which a Seller does not own
 const GLOBAL_STORE: PermissionScope[] = ['global', 'store'];
+// What a Seller can also own or work on: its products, orders, fulfilment setup and team
 const GLOBAL_STORE_SELLER: PermissionScope[] = ['global', 'store', 'seller'];
 export const DEFAULT_PERMISSIONS: PermissionDefinition[] = [
     new PermissionDefinition({
@@ -47,6 +51,7 @@ export const DEFAULT_PERMISSIONS: PermissionDefinition[] = [
         description: 'SuperAdmin has unrestricted access to all operations',
         assignable: true,
         internal: true,
+        scopes: GLOBAL_ONLY,
     }),
     new PermissionDefinition({
         name: 'Owner',
@@ -75,70 +80,105 @@ export const DEFAULT_PERMISSIONS: PermissionDefinition[] = [
         internal: false,
         scopes: GLOBAL_STORE_SELLER,
     }),
-    new CrudPermissionDefinition(
-        'Catalog',
-        operation => `Grants permission to ${operation} Products, Facets, Assets, Collections`,
-        GLOBAL_STORE_SELLER,
-    ),
-    new CrudPermissionDefinition(
-        'Settings',
-        operation =>
+    new CrudPermissionDefinition('Catalog', {
+        description: operation => `Grants permission to ${operation} Products, Facets, Assets, Collections`,
+        scopes: GLOBAL_STORE_SELLER,
+    }),
+    new CrudPermissionDefinition('Settings', {
+        description: operation =>
             `Grants permission to ${operation} PaymentMethods, ShippingMethods, TaxCategories, TaxRates, Zones, Countries, System & GlobalSettings`,
-        GLOBAL_STORE,
-    ),
-    new CrudPermissionDefinition('Administrator', undefined, GLOBAL_STORE_SELLER),
-    new CrudPermissionDefinition('ApiKey', undefined, GLOBAL_STORE_SELLER),
-    new CrudPermissionDefinition('Asset', undefined, GLOBAL_STORE_SELLER),
-    new CrudPermissionDefinition('Channel', undefined, {
-        create: GLOBAL_ONLY,
-        read: GLOBAL_STORE,
-        update: GLOBAL_STORE,
-        delete: GLOBAL_ONLY,
+        scopes: GLOBAL_STORE,
     }),
-    new CrudPermissionDefinition('Collection', undefined, GLOBAL_STORE),
-    new CrudPermissionDefinition('Country', undefined, GLOBAL_ONLY),
-    new CrudPermissionDefinition('Customer', undefined, GLOBAL_STORE),
-    new CrudPermissionDefinition('CustomerGroup', undefined, GLOBAL_STORE),
-    new CrudPermissionDefinition('Facet', undefined, GLOBAL_STORE),
-    new CrudPermissionDefinition('Order', undefined, GLOBAL_STORE_SELLER),
-    new CrudPermissionDefinition('PaymentMethod', undefined, GLOBAL_STORE),
-    new CrudPermissionDefinition('Product', undefined, GLOBAL_STORE_SELLER),
-    new CrudPermissionDefinition('Promotion', undefined, GLOBAL_STORE_SELLER),
-    new CrudPermissionDefinition('Role', undefined, GLOBAL_STORE_SELLER),
-    new CrudPermissionDefinition('ShippingMethod', undefined, GLOBAL_STORE_SELLER),
-    new CrudPermissionDefinition('Store', undefined, {
-        create: GLOBAL_ONLY,
-        read: GLOBAL_STORE,
-        update: GLOBAL_STORE,
-        delete: GLOBAL_ONLY,
+    new CrudPermissionDefinition('Administrator', { scopes: GLOBAL_STORE_SELLER }),
+    new CrudPermissionDefinition('ApiKey', { scopes: GLOBAL_STORE_SELLER }),
+    new CrudPermissionDefinition('Asset', { scopes: GLOBAL_STORE_SELLER }),
+    new CrudPermissionDefinition('Channel', {
+        scopes: {
+            create: GLOBAL_ONLY,
+            read: GLOBAL_STORE,
+            update: GLOBAL_STORE,
+            delete: GLOBAL_ONLY,
+        },
     }),
-    new CrudPermissionDefinition('Tag', undefined, GLOBAL_STORE),
-    new CrudPermissionDefinition('TaxCategory', undefined, GLOBAL_ONLY),
-    new CrudPermissionDefinition('TaxRate', undefined, GLOBAL_STORE),
-    new CrudPermissionDefinition('Seller', undefined, {
-        create: GLOBAL_ONLY,
-        read: GLOBAL_STORE_SELLER,
-        update: GLOBAL_STORE_SELLER,
-        delete: GLOBAL_ONLY,
+    new CrudPermissionDefinition('Collection', { scopes: GLOBAL_STORE }),
+    new CrudPermissionDefinition('Country', { scopes: GLOBAL_ONLY }),
+    new CrudPermissionDefinition('Customer', { scopes: GLOBAL_STORE }),
+    new CrudPermissionDefinition('CustomerGroup', { scopes: GLOBAL_STORE }),
+    new CrudPermissionDefinition('Facet', { scopes: GLOBAL_STORE }),
+    new CrudPermissionDefinition('Order', { scopes: GLOBAL_STORE_SELLER }),
+    new CrudPermissionDefinition('PaymentMethod', { scopes: GLOBAL_STORE }),
+    new CrudPermissionDefinition('Product', { scopes: GLOBAL_STORE_SELLER }),
+    new CrudPermissionDefinition('Promotion', { scopes: GLOBAL_STORE_SELLER }),
+    new CrudPermissionDefinition('Role', { scopes: GLOBAL_STORE_SELLER }),
+    new CrudPermissionDefinition('ShippingMethod', { scopes: GLOBAL_STORE_SELLER }),
+    new CrudPermissionDefinition('Store', {
+        scopes: {
+            create: GLOBAL_ONLY,
+            read: GLOBAL_STORE,
+            update: GLOBAL_STORE,
+            delete: GLOBAL_ONLY,
+        },
     }),
-    new CrudPermissionDefinition('StockLocation', undefined, GLOBAL_STORE_SELLER),
-    new CrudPermissionDefinition('System', undefined, GLOBAL_ONLY),
-    new CrudPermissionDefinition('Zone', undefined, GLOBAL_STORE),
+    new CrudPermissionDefinition('Tag', { scopes: GLOBAL_STORE }),
+    new CrudPermissionDefinition('TaxCategory', { scopes: GLOBAL_ONLY }),
+    new CrudPermissionDefinition('TaxRate', { scopes: GLOBAL_STORE }),
+    new CrudPermissionDefinition('Seller', {
+        scopes: {
+            create: GLOBAL_ONLY,
+            read: GLOBAL_STORE_SELLER,
+            update: GLOBAL_STORE_SELLER,
+            delete: GLOBAL_ONLY,
+        },
+    }),
+    new CrudPermissionDefinition('StockLocation', { scopes: GLOBAL_STORE_SELLER }),
+    new CrudPermissionDefinition('System', { scopes: GLOBAL_ONLY }),
+    new CrudPermissionDefinition('Zone', { scopes: GLOBAL_STORE }),
     new PermissionDefinition({
         name: 'ApproveListing',
         description: 'Grants permission to approve the Listings of Sellers in a Store',
+        assignable: true,
+        internal: false,
         scopes: GLOBAL_STORE,
     }),
     new PermissionDefinition({
         name: 'UpdateListing',
         description: 'Grants permission to update Listings',
+        assignable: true,
+        internal: false,
         scopes: GLOBAL_STORE_SELLER,
     }),
 ];
 
+/**
+ * The metadata of the default and custom permissions. Where a name is used more than once, the
+ * first definition wins, so a custom definition cannot change a default permission.
+ */
 export function getAllPermissionsMetadata(customPermissions: PermissionDefinition[]): PermissionMetadata[] {
-    const allPermissions = [...DEFAULT_PERMISSIONS, ...customPermissions];
-    return allPermissions.reduce((all, def) => [...all, ...def.getMetadata()], [] as PermissionMetadata[]);
+    const byName = new Map<string, PermissionMetadata>();
+    for (const metadata of [...DEFAULT_PERMISSIONS, ...customPermissions].flatMap(d => d.getMetadata())) {
+        if (!byName.has(metadata.name)) {
+            byName.set(metadata.name, metadata);
+        }
+    }
+    return [...byName.values()];
+}
+
+/**
+ * The permission names which a custom definition reuses from a default or another custom
+ * definition. Registering the same definition object twice does not count.
+ */
+export function getReusedPermissionNames(customPermissions: PermissionDefinition[]): string[] {
+    const seen = new Set<string>();
+    const reused = new Set<string>();
+    for (const definition of new Set([...DEFAULT_PERMISSIONS, ...customPermissions])) {
+        for (const { name } of definition.getMetadata()) {
+            if (seen.has(name)) {
+                reused.add(name);
+            }
+            seen.add(name);
+        }
+    }
+    return [...reused];
 }
 
 export const CacheKey = {
