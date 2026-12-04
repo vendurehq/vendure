@@ -1,10 +1,12 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import {
     backfillOrderPricingSnapshot,
+    findTimestampColumnsToMigrate,
     finishOrderPricingSnapshotColumns,
     mergeConfig,
     Order,
     revertOrderPricingSnapshotColumns,
+    revertTimestamptzMigration,
     TransactionalConnection,
     V4_ORDER_PRICING_SNAPSHOT_COLUMNS,
 } from '@vendure/core';
@@ -26,6 +28,7 @@ import { addItemToOrderDocument } from './graphql/shop-definitions';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
 
 const isSqlite = !process.env.DB || ['sqljs', 'sqlite'].includes(process.env.DB);
+const isPostgres = process.env.DB === 'postgres';
 
 /** The columns that v3.9 added, which a 3.8 database doesn't have. */
 const V39_COLUMNS = [
@@ -135,8 +138,18 @@ describe('Order pricing upgrade from v3', () => {
         return [plain, cancelled];
     }
 
-    /** Makes the database look like v3.8, or with `v39` like v3.9 (with the 3.9 columns, empty). */
-    async function toV3Shape({ v39 = false } = {}) {
+    /**
+     * Makes the database look like v3.8, or with `v39` like v3.9 (with the 3.9 columns, empty).
+     * With `timestamp` (Postgres only), its date columns are `timestamp` again, as before v4.
+     */
+    async function toV3Shape({ v39 = false, timestamp = false } = {}) {
+        if (timestamp) {
+            await withQueryRunner(async qr => {
+                await qr.startTransaction();
+                await revertTimestamptzMigration(qr, { log: false });
+                await qr.commitTransaction();
+            });
+        }
         await withQueryRunner(async qr => {
             // As before v3.9: no CancellationLine rows. On 3.9 their prices would be null.
             await qr.query(
@@ -256,6 +269,8 @@ describe('Order pricing upgrade from v3', () => {
 
         const files = await generate('v4-upgrade-38');
 
+        // The date columns of this database are already timestamptz on Postgres, and other
+        // databases have none to convert.
         expect(files.map(f => path.basename(f).replace(/^\d+-/, ''))).toEqual([
             'v4-upgrade-38.ts',
             'v4-upgrade-38-order-pricing-backfill.ts',
@@ -308,6 +323,95 @@ describe('Order pricing upgrade from v3', () => {
         expect(ran.length).toBe(3);
         expect(await pricesOf(orderIds)).toEqual(direct);
     });
+
+    /** The dates of the orders and their payments, which the upgrade must not change. */
+    async function datesOf(orderIds: string[]) {
+        const orders = await ds.getRepository(Order).find({
+            where: orderIds.map(id => ({ id })),
+            relations: { payments: true },
+            order: { id: 'ASC' },
+        });
+        return orders.map(o => [
+            o.orderPlacedAt?.toISOString(),
+            o.createdAt.toISOString(),
+            ...o.payments.map(p => p.createdAt.toISOString()),
+        ]);
+    }
+
+    /** The `timestamptz` columns of the entity tables, as `table.column`. */
+    async function timestamptzColumns(): Promise<string[]> {
+        const tables = new Set(ds.entityMetadatas.map(m => m.tableName));
+        const rows: Array<{ table_name: string; column_name: string }> = await ds.query(
+            `SELECT table_name, column_name FROM information_schema.columns
+             WHERE table_schema = current_schema() AND data_type = 'timestamp with time zone'`,
+        );
+        return rows
+            .filter(r => tables.has(r.table_name))
+            .map(r => `${r.table_name}.${r.column_name}`)
+            .sort();
+    }
+
+    // OSS-1293: on Postgres, the date columns of a 3.8 database are still `timestamp`. The
+    // generated migrations convert them with the timestamptz helper before the schema migration,
+    // instead of dropping and re-adding them.
+    it.runIf(isPostgres)(
+        'converts the timestamp columns of a 3.8 database first, keeping their dates',
+        async () => {
+            const orderIds = await placeOrders();
+            const dates = await datesOf(orderIds);
+            const converted = await timestamptzColumns();
+            await toV3Shape({ timestamp: true });
+            const unconverted = await withQueryRunner(qr => findTimestampColumnsToMigrate(qr));
+            expect(unconverted.map(c => `${c.table}.${c.column}`).sort()).toEqual(converted);
+
+            const files = await generate('v4-upgrade-tz');
+
+            expect(files.map(f => path.basename(f).replace(/^\d+-/, ''))).toEqual([
+                'v4-upgrade-tz-timestamptz.ts',
+                'v4-upgrade-tz.ts',
+                'v4-upgrade-tz-order-pricing-backfill.ts',
+                'v4-upgrade-tz-order-pricing-constraints.ts',
+            ]);
+            const conversion = await fs.readFile(files[0], 'utf-8');
+            expect(conversion).toContain(`// Converts the ${converted.length} date columns`);
+            expect(conversion).toContain('await migrateTimestampColumnsToTimestamptz(queryRunner);');
+            expect(conversion).toContain('await revertTimestamptzMigration(queryRunner);');
+            // Neither up() nor down() of the schema migration changes a date column.
+            const schema = await fs.readFile(files[1], 'utf-8');
+            for (const { table, column } of unconverted) {
+                expect(schema).not.toContain(`ALTER TABLE "${table}" DROP COLUMN "${column}"`);
+                expect(schema).not.toContain(`ALTER TABLE "${table}" ADD "${column}"`);
+            }
+            const ran = await runMigrations(files);
+
+            expect(ran.length).toBe(4);
+            expect(await timestamptzColumns()).toEqual(converted);
+            expect(await datesOf(orderIds)).toEqual(dates);
+            expect(await pricesOf(orderIds)).toEqual(direct);
+        },
+    );
+
+    // OSS-1293: the generator can't write the reverse of the conversion, so it refuses rather
+    // than drop and re-add the date columns.
+    it.runIf(isPostgres)(
+        'refuses to generate when timestamptz columns are declared as timestamp',
+        async () => {
+            const column = metadataOf('Order').findColumnWithPropertyName('orderPlacedAt')!;
+            const type = column.type;
+            column.type = 'timestamp';
+            const dir = path.join(migrationsDir, 'v4-upgrade-declared-timestamp');
+            try {
+                await expect(
+                    writeMigrationFiles(ds, { name: 'v4-upgrade-declared-timestamp', outputDir: dir }),
+                ).rejects.toThrow(
+                    /date columns \(e\.g\. "order"\."orderPlacedAt"\) are timestamptz in the database[\s\S]*revertTimestamptzMigration\(\)/,
+                );
+            } finally {
+                column.type = type;
+            }
+            expect(await fs.pathExists(dir)).toBe(false);
+        },
+    );
 
     // OSS-1835: with synchronize, a database with v3 orders is refused before anything changes.
     it('refuses to synchronize a database with v3 orders', async () => {
