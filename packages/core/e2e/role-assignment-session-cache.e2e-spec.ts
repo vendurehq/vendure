@@ -297,7 +297,9 @@ describe('Role assignment changes reach live sessions with each session cache', 
 
                 await grant(victim.userId, adminReaderRoleId);
                 const { administrators } = await victimClient.query(getAdministratorsDocument, {});
-                expect(administrators.totalItems).toBeGreaterThan(0);
+                // Only the victim: the SuperAdmin's assignment is not one the victim could grant
+                expect(administrators.totalItems).toBe(1);
+                expect(administrators.items.map(item => item.emailAddress)).toEqual([victim.email]);
 
                 await revoke(victim.userId, adminReaderRoleId);
             });
@@ -361,7 +363,9 @@ describe('Role assignment changes reach live sessions with each session cache', 
 
                 victimClient.setChannelToken(createChannel.token);
                 const { administrators } = await victimClient.query(getAdministratorsDocument, {});
-                expect(administrators.totalItems).toBeGreaterThan(0);
+                // Only the victim: the SuperAdmin's assignment is not one the victim could grant
+                expect(administrators.totalItems).toBe(1);
+                expect(administrators.items.map(item => item.emailAddress)).toEqual([victim.email]);
                 const after = (await cache.get(token)) as CachedSession;
                 expect(after.user).toEqual(cachedBefore.user);
                 expect(after.cacheExpiry).toBe(cachedBefore.cacheExpiry);

@@ -325,7 +325,8 @@ describe('Serialized RequestContext in job data', () => {
     });
 
     // A job queued before v4.0 holds the user's permissions per Channel. The worker runs it with
-    // them: each Channel's entry is the entry of the Store which mirrors the Channel.
+    // them: the default Channel saw everything, so its entry grants global permissions, and each
+    // other Channel's entry is the entry of the Store which mirrors the Channel.
     it('runs a job whose context was serialized in the pre-v4.0 session shape', async () => {
         const connection = server.app.get(TransactionalConnection);
         await connection.rawConnection.getRepository('JobRecord').save({
@@ -366,7 +367,7 @@ describe('Serialized RequestContext in job data', () => {
         await pollUntil(() => ContextPermissionsQueuePlugin.results.length > 0, { timeout: 10_000 });
 
         expect(ContextPermissionsQueuePlugin.results).toEqual([
-            { inStore: true, globally: false, globalOnly: true },
+            { inStore: true, globally: true, globalOnly: true },
         ]);
     });
 

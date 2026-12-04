@@ -354,6 +354,13 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
         await adminClient.asUserWithCredentials('store-a-admin@test.com', 'test');
     }
 
+    // Holds the catalog role in the default Channel's Store only. A request to the default
+    // Channel checks its permissions in that Store.
+    async function asDefaultStoreAdmin() {
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        await adminClient.asUserWithCredentials('default-store-admin@test.com', 'test');
+    }
+
     beforeAll(async () => {
         await server.init({
             initialData,
@@ -408,6 +415,27 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
             },
         });
         adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        const { createRole: globalRole } = await adminClient.query(createRoleDocument, {
+            input: {
+                code: 'default-store-catalog',
+                description: "Catalog admin of the default Channel's Store",
+                permissions: [
+                    Permission.CreateCatalog,
+                    Permission.ReadCatalog,
+                    Permission.UpdateCatalog,
+                    Permission.DeleteCatalog,
+                ],
+            },
+        });
+        await adminClient.query(createAdministratorDocument, {
+            input: {
+                firstName: 'Default',
+                lastName: 'Store',
+                emailAddress: 'default-store-admin@test.com',
+                password: 'test',
+                roleAssignments: [{ roleId: globalRole.id, scope: storeScope('T_1') }],
+            },
+        });
         await adminClient.query(assignProductToChannelDocument, {
             input: { productIds: ['T_1'], channelId: storeAId },
         });
@@ -530,6 +558,22 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
             assertThrowsWithMessage(async () => {
                 await asStoreAAdmin();
                 await adminClient.query(updateFacetDocument, { input: { id: globalFacetId, code: 'x' } });
+            }, 'You are not currently authorized to perform this action'),
+        );
+
+        it(
+            "does not let an admin of the default Channel's Store edit a global Facet in the default Channel",
+            assertThrowsWithMessage(async () => {
+                await asDefaultStoreAdmin();
+                await adminClient.query(updateFacetDocument, { input: { id: globalFacetId, code: 'x' } });
+            }, 'You are not currently authorized to perform this action'),
+        );
+
+        it(
+            "does not let an admin of the default Channel's Store create a Facet, which is global in the default Channel",
+            assertThrowsWithMessage(async () => {
+                await asDefaultStoreAdmin();
+                await adminClient.query(createFacetDocument, { input: facetInput('sneaky') });
             }, 'You are not currently authorized to perform this action'),
         );
 
