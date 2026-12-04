@@ -166,6 +166,8 @@ describe('preBackfillOrderPricingSnapshot()', () => {
         await server.destroy();
     });
 
+    const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
     async function rawOrderUpdate(id: string, set: Record<string, () => string>) {
         await dataSource
             .createQueryBuilder()
@@ -304,15 +306,37 @@ describe('preBackfillOrderPricingSnapshot()', () => {
         expect(mark.getTime()).toBeLessThan(Date.now() - 9 * 60 * 1000);
     });
 
-    it('fills the orders changed since the last run again, as one run would', async () => {
-        // Changes on 3.x after the first run: a modification, a cancellation, and the stored totals
+    it('fills exactly the orders changed since the last run again, as one run would', async () => {
+        // A run whose mark lies after every write so far: a second later, with no margin.
+        await sleep(1100);
+        await preBackfill({ highWaterMarkMarginMs: 0 });
+        // An unchanged order gets a marker in a staging column, without moving updatedAt, so a
+        // second fill of it would show.
+        const orders = dataSource.getRepository('Order');
+        const plain = (await orders.findOneByOrFail({ id: db(ids.plain) })) as Record<string, any>;
+        const setPricingMeta = (value: unknown) =>
+            dataSource
+                .createQueryBuilder()
+                .update('Order')
+                .set({ v4PricingMeta: value, updatedAt: plain.updatedAt })
+                .where('id = :id', { id: db(ids.plain) })
+                .execute();
+        await setPricingMeta({ marker: true });
+        await sleep(1100);
+
+        // Changes on 3.x after that run: a modification, a cancellation, and the stored totals
         // moving again.
         await addSurcharge(ids.modified, -50);
         await cancelOne(ids.coupon);
         await rawOrderUpdate(ids.difference, { subTotal: () => 'subTotal + 1' });
 
         const second = await preBackfill({ highWaterMarkMarginMs: 0 });
-        expect(second.ordersChangedSinceMark).toBeGreaterThanOrEqual(3);
+        expect(second.ordersChangedSinceMark).toBe(3);
+        expect(second.orders).toBe(3);
+        expect(((await orders.findOneByOrFail({ id: db(ids.plain) })) as any).v4PricingMeta).toEqual({
+            marker: true,
+        });
+        await setPricingMeta(plain.v4PricingMeta);
         const rerun = await dump();
         // The difference order is filled again: one staged surcharge, not two.
         expect(rerun.staging.V4StagedSurcharge.length).toBe(1);
@@ -350,9 +374,9 @@ describe('preBackfillOrderPricingSnapshot()', () => {
             const file = process.env.V4_PRE_BACKFILL_FIXTURE!;
             // reset() writes updatedAt; a second later, only the changes below are after the mark.
             await reset();
-            await new Promise(resolve => setTimeout(resolve, 1100));
+            await sleep(1100);
             const run = await preBackfill({ highWaterMarkMarginMs: 0 });
-            await new Promise(resolve => setTimeout(resolve, 1100));
+            await sleep(1100);
             await addSurcharge(ids.modified, -25);
             await rawOrderUpdate(ids.difference, { subTotal: () => 'subTotal + 1' });
 
