@@ -9,7 +9,6 @@ import {
 } from '@vendure/common/lib/generated-types';
 import {
     CUSTOMER_ROLE_CODE,
-    DEFAULT_CHANNEL_CODE,
     ROLE_EDITOR_ROLE_CODE,
     ROLE_EDITOR_ROLE_DESCRIPTION,
     SUPER_ADMIN_ROLE_CODE,
@@ -26,12 +25,19 @@ import { RequestContextCacheService } from '../../cache/request-context-cache.se
 import { getAllPermissionsMetadata } from '../../common/constants';
 import { EntityNotFoundError, InternalServerError, UserInputError } from '../../common/error/errors';
 import { Instrument } from '../../common/instrument-decorator';
+import {
+    holdsAllPermissions,
+    holdsAnyPermission,
+    PermissionTarget,
+    scopeAsTarget,
+} from '../../common/permission-coverage';
+import { PermissionScope } from '../../common/permission-definition';
+import { permissionAppliesAt } from '../../common/permission-scopes';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { Channel } from '../../entity/channel/channel.entity';
 import { RoleAssignment } from '../../entity/role-assignment/role-assignment.entity';
 import { Role } from '../../entity/role/role.entity';
 import { Seller } from '../../entity/seller/seller.entity';
@@ -223,50 +229,109 @@ export class RoleService {
 
     /**
      * @description
-     * Returns true if the User has the specified permission on that Channel
+     * Returns true if the active user holds the permission for the target. See
+     * {@link RoleService.userHasAnyPermissionsOn}.
+     *
+     * @since 4.0.0
+     */
+    async userHasPermissionOn(
+        ctx: RequestContext,
+        target: PermissionTarget,
+        permission: Permission,
+    ): Promise<boolean> {
+        return this.userHasAnyPermissionsOn(ctx, target, [permission]);
+    }
+
+    /**
+     * @description
+     * Returns true if the active user holds any of the permissions for the target, by the same rules
+     * as `RequestContext.userHasPermissions()`: `'global'` is covered by global role assignments
+     * only, a Store or Seller by global assignments and by those at that scope.
+     *
+     * Unlike the context's check, this resolves the active user's permissions from their role
+     * assignments once per request, rather than reading the cached session. So an assignment
+     * changed earlier in the same request already counts.
+     *
+     * @since 4.0.0
+     */
+    async userHasAnyPermissionsOn(
+        ctx: RequestContext,
+        target: PermissionTarget,
+        permissions: Permission[],
+    ): Promise<boolean> {
+        const resolved = await this.getActiveUserResolvedPermissions(ctx);
+        return holdsAnyPermission(
+            resolved,
+            permissions,
+            target,
+            this.configService.authOptions.customPermissions,
+        );
+    }
+
+    /**
+     * @description
+     * Returns true if the active user holds all of the permissions for the target, see
+     * {@link RoleService.userHasAnyPermissionsOn}.
+     *
+     * @since 4.0.0
+     */
+    async userHasAllPermissionsOn(
+        ctx: RequestContext,
+        target: PermissionTarget,
+        permissions: Permission[],
+    ): Promise<boolean> {
+        const resolved = await this.getActiveUserResolvedPermissions(ctx);
+        return holdsAllPermissions(
+            resolved,
+            permissions,
+            target,
+            this.configService.authOptions.customPermissions,
+        );
+    }
+
+    /**
+     * @description
+     * Returns true if the User has the specified permission on that Channel, that is, in the
+     * Store which mirrors it.
+     *
+     * @deprecated Use {@link RoleService.userHasPermissionOn} with `{ storeId }`.
      */
     async userHasPermissionOnChannel(
         ctx: RequestContext,
         channelId: ID,
         permission: Permission,
     ): Promise<boolean> {
-        return this.userHasAnyPermissionsOnChannel(ctx, channelId, [permission]);
+        return this.userHasPermissionOn(ctx, { storeId: channelId }, permission);
     }
 
     /**
      * @description
-     * Returns true if the User has any of the specified permissions on that Channel
+     * Returns true if the User has any of the specified permissions on that Channel, that is, in
+     * the Store which mirrors it.
+     *
+     * @deprecated Use {@link RoleService.userHasAnyPermissionsOn} with `{ storeId }`.
      */
     async userHasAnyPermissionsOnChannel(
         ctx: RequestContext,
         channelId: ID,
         permissions: Permission[],
     ): Promise<boolean> {
-        const permissionsOnChannel = await this.getActiveUserPermissionsOnChannel(ctx, channelId);
-        for (const permission of permissions) {
-            if (permissionsOnChannel.includes(permission)) {
-                return true;
-            }
-        }
-        return false;
+        return this.userHasAnyPermissionsOn(ctx, { storeId: channelId }, permissions);
     }
 
     /**
      * @description
-     * Returns true if the User has all the specified permissions on that Channel
+     * Returns true if the User has all the specified permissions on that Channel, that is, in the
+     * Store which mirrors it.
+     *
+     * @deprecated Use {@link RoleService.userHasAllPermissionsOn} with `{ storeId }`.
      */
     async userHasAllPermissionsOnChannel(
         ctx: RequestContext,
         channelId: ID,
         permissions: Permission[],
     ): Promise<boolean> {
-        const permissionsOnChannel = await this.getActiveUserPermissionsOnChannel(ctx, channelId);
-        for (const permission of permissions) {
-            if (!permissionsOnChannel.includes(permission)) {
-                return false;
-            }
-        }
-        return true;
+        return this.userHasAllPermissionsOn(ctx, { storeId: channelId }, permissions);
     }
 
     /**
@@ -299,27 +364,9 @@ export class RoleService {
             return true;
         }
         if (isGlobalScope(ownerScope)) {
-            return this.activeUserHoldsPermissionsOnAnyChannel(ctx, role.permissions);
+            return this.activeUserHoldsPermissionsAtAnyScope(ctx, role.permissions);
         }
         return this.roleIsGrantableAt(ctx, role, ownerScope);
-    }
-
-    /**
-     * @description
-     * The id of the default Channel. Cached for the request.
-     *
-     * @internal
-     */
-    getDefaultChannelId(ctx: RequestContext): Promise<ID> {
-        return this.requestContextCache.get(ctx, 'RoleService.getDefaultChannelId', async () => {
-            const channel = await this.connection
-                .getRepository(ctx, Channel)
-                .findOne({ where: { code: DEFAULT_CHANNEL_CODE } });
-            if (!channel) {
-                throw new InternalServerError('error.default-channel-not-found');
-            }
-            return channel.id;
-        });
     }
 
     private async getAllRoles(ctx: RequestContext): Promise<Role[]> {
@@ -331,39 +378,22 @@ export class RoleService {
         return JSON.parse(allRolesJson);
     }
 
-    private async getActiveUserPermissionsOnChannel(
-        ctx: RequestContext,
-        channelId: ID,
-    ): Promise<Permission[]> {
-        const { channels, globalPermissions } = await this.getActiveUserResolvedPermissions(ctx);
-        const channel = channels.find(c => idsAreEqual(c.id, channelId));
-        return unique([...globalPermissions, ...(channel?.permissions ?? [])]);
-    }
-
     /**
-     * The permissions the active user holds at the scope: their global permissions, and at a
-     * Store scope also those of their assignments in that Store.
+     * Whether the active user holds every one of the permissions at the scope which apply there.
+     * A permission which does not apply at the scope (see the `scopes` of a
+     * `PermissionDefinition`) grants nothing there, so it is not required: a Role holding
+     * `UpdateGlobalSettings` grants a Store nothing more than the same Role without it.
      */
-    private async getActiveUserPermissionsAt(
-        ctx: RequestContext,
-        scope: RoleAssignmentScope,
-    ): Promise<Permission[]> {
-        if (scope.storeId != null) {
-            // TODO(v4-channels P4-2): the per-Store entries are keyed by the Channel id, which the Store shares while Channel exists.
-            return this.getActiveUserPermissionsOnChannel(ctx, scope.storeId);
-        }
-        // TODO(v4-channels P4-2): a Seller scope is covered by global assignments only until permissions are resolved per Seller.
-        const { globalPermissions } = await this.getActiveUserResolvedPermissions(ctx);
-        return globalPermissions;
-    }
-
     private async activeUserHasAllPermissionsAt(
         ctx: RequestContext,
         scope: RoleAssignmentScope,
         permissions: Permission[],
     ): Promise<boolean> {
-        const held = await this.getActiveUserPermissionsAt(ctx, scope);
-        return permissions.every(permission => held.includes(permission));
+        const { customPermissions } = this.configService.authOptions;
+        const kind: PermissionScope =
+            scope.storeId != null ? 'store' : scope.sellerId != null ? 'seller' : 'global';
+        const applying = permissions.filter(p => permissionAppliesAt(p, kind, customPermissions));
+        return this.userHasAllPermissionsOn(ctx, scopeAsTarget(scope), applying);
     }
 
     /**
@@ -375,7 +405,7 @@ export class RoleService {
     private async getActiveUserResolvedPermissions(ctx: RequestContext): Promise<ResolvedUserPermissions> {
         const { activeUserId } = ctx;
         if (activeUserId == null) {
-            return { channels: [], globalPermissions: [] };
+            return { globalPermissions: [], storePermissions: [], sellerPermissions: [] };
         }
         return this.requestContextCache.get(
             ctx,
@@ -386,26 +416,23 @@ export class RoleService {
 
     /**
      * @description
-     * Returns true if the active user holds all of the specified permissions on at least one
-     * Channel.
+     * Returns true if the active user holds all of the specified permissions at some scope: globally,
+     * in some Store, or for some Seller. Global permissions count at every scope.
      *
      * @since 4.0.0
      */
-    async activeUserHoldsPermissionsOnAnyChannel(
+    async activeUserHoldsPermissionsAtAnyScope(
         ctx: RequestContext,
         permissions: Permission[],
     ): Promise<boolean> {
-        const { channels, globalPermissions } = await this.getActiveUserResolvedPermissions(ctx);
-        if (permissions.every(permission => globalPermissions.includes(permission))) {
-            return true;
-        }
-        return channels.some(channelPermissions =>
-            permissions.every(
-                permission =>
-                    channelPermissions.permissions.includes(permission) ||
-                    globalPermissions.includes(permission),
-            ),
-        );
+        const resolved = await this.getActiveUserResolvedPermissions(ctx);
+        const targets: PermissionTarget[] = [
+            'global',
+            ...resolved.storePermissions.map(({ storeId }) => ({ storeId })),
+            ...resolved.sellerPermissions.map(({ sellerId }) => ({ sellerId })),
+        ];
+        const { customPermissions } = this.configService.authOptions;
+        return targets.some(target => holdsAllPermissions(resolved, permissions, target, customPermissions));
     }
 
     /**

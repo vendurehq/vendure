@@ -2,7 +2,7 @@
 title: "RoleService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/role.service.ts" sourceLine="85" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/role.service.ts" sourceLine="91" packageName="@vendure/core" />
 
 Contains methods relating to [Role](/reference/typescript-api/entities/role#role) entities.
 
@@ -16,11 +16,14 @@ class RoleService {
     getSuperAdminRole(ctx?: RequestContext) => Promise<Role>;
     getRoleEditorRole(ctx?: RequestContext) => Promise<Role>;
     getAllPermissions() => string[];
+    userHasPermissionOn(ctx: RequestContext, target: PermissionTarget, permission: Permission) => Promise<boolean>;
+    userHasAnyPermissionsOn(ctx: RequestContext, target: PermissionTarget, permissions: Permission[]) => Promise<boolean>;
+    userHasAllPermissionsOn(ctx: RequestContext, target: PermissionTarget, permissions: Permission[]) => Promise<boolean>;
     userHasPermissionOnChannel(ctx: RequestContext, channelId: ID, permission: Permission) => Promise<boolean>;
     userHasAnyPermissionsOnChannel(ctx: RequestContext, channelId: ID, permissions: Permission[]) => Promise<boolean>;
     userHasAllPermissionsOnChannel(ctx: RequestContext, channelId: ID, permissions: Permission[]) => Promise<boolean>;
     isGlobalRole(role: Role) => boolean;
-    activeUserHoldsPermissionsOnAnyChannel(ctx: RequestContext, permissions: Permission[]) => Promise<boolean>;
+    activeUserHoldsPermissionsAtAnyScope(ctx: RequestContext, permissions: Permission[]) => Promise<boolean>;
     canGrant(ctx: RequestContext, roleId: ID, scope: RoleAssignmentScope) => Promise<boolean>;
     assertActiveUserCanGrantRoles(ctx: RequestContext, pairs: RoleAssignmentPair[]) => Promise<void>;
     getGrantableScopesByRole(ctx: RequestContext) => Promise<GrantableRoleScopes[]>;
@@ -76,33 +79,59 @@ on the target Channel; no Administrator receives it automatically.
 <MemberInfo kind="method" type={`() => string[]`}   />
 
 Returns all the valid Permission values
+### userHasPermissionOn
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, target: <a href='/reference/typescript-api/auth/permission-target#permissiontarget'>PermissionTarget</a>, permission: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>) => Promise<boolean>`}  since="4.0.0"  />
+
+Returns true if the active user holds the permission for the target. See
+`RoleService.userHasAnyPermissionsOn`.
+### userHasAnyPermissionsOn
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, target: <a href='/reference/typescript-api/auth/permission-target#permissiontarget'>PermissionTarget</a>, permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]) => Promise<boolean>`}  since="4.0.0"  />
+
+Returns true if the active user holds any of the permissions for the target, by the same rules
+as `RequestContext.userHasPermissions()`: `'global'` is covered by global role assignments
+only, a Store or Seller by global assignments and by those at that scope.
+
+Unlike the context's check, this resolves the active user's permissions from their role
+assignments once per request, rather than reading the cached session. So an assignment
+changed earlier in the same request already counts.
+### userHasAllPermissionsOn
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, target: <a href='/reference/typescript-api/auth/permission-target#permissiontarget'>PermissionTarget</a>, permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]) => Promise<boolean>`}  since="4.0.0"  />
+
+Returns true if the active user holds all of the permissions for the target, see
+`RoleService.userHasAnyPermissionsOn`.
 ### userHasPermissionOnChannel
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, channelId: <a href='/reference/typescript-api/common/id#id'>ID</a>, permission: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>) => Promise<boolean>`}   />
 
-Returns true if the User has the specified permission on that Channel
+Returns true if the User has the specified permission on that Channel, that is, in the
+Store which mirrors it.
 ### userHasAnyPermissionsOnChannel
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, channelId: <a href='/reference/typescript-api/common/id#id'>ID</a>, permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]) => Promise<boolean>`}   />
 
-Returns true if the User has any of the specified permissions on that Channel
+Returns true if the User has any of the specified permissions on that Channel, that is, in
+the Store which mirrors it.
 ### userHasAllPermissionsOnChannel
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, channelId: <a href='/reference/typescript-api/common/id#id'>ID</a>, permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]) => Promise<boolean>`}   />
 
-Returns true if the User has all the specified permissions on that Channel
+Returns true if the User has all the specified permissions on that Channel, that is, in the
+Store which mirrors it.
 ### isGlobalRole
 
 <MemberInfo kind="method" type={`(role: <a href='/reference/typescript-api/entities/role#role'>Role</a>) => boolean`}  since="4.0.0"  />
 
 Whether the Role is a global Role, owned neither by a Store nor by a Seller, and so
 assignable at every scope. See [Role](/reference/typescript-api/entities/role#role).
-### activeUserHoldsPermissionsOnAnyChannel
+### activeUserHoldsPermissionsAtAnyScope
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]) => Promise<boolean>`}  since="4.0.0"  />
 
-Returns true if the active user holds all of the specified permissions on at least one
-Channel.
+Returns true if the active user holds all of the specified permissions at some scope: globally,
+in some Store, or for some Seller. Global permissions count at every scope.
 ### canGrant
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, roleId: <a href='/reference/typescript-api/common/id#id'>ID</a>, scope: <a href='/reference/typescript-api/auth/role-assignment-scope#roleassignmentscope'>RoleAssignmentScope</a>) => Promise<boolean>`}  since="4.0.0"  />

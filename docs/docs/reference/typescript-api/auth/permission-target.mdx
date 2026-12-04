@@ -1,0 +1,18 @@
+---
+title: "PermissionTarget"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/common/permission-coverage.ts" sourceLine="23" packageName="@vendure/core" since="4.0.0" />
+
+What a permission check is about: the global scope, or a Store, a Seller, or a Seller's work in
+a Store.
+
+- `'global'` is covered only by global role assignments. Use it for operations on global data,
+  such as the global settings.
+- `{ storeId }` is covered by global assignments and by assignments in that Store.
+- `{ sellerId }` is covered by global assignments and by assignments for that Seller.
+- `{ storeId, sellerId }` is covered by any of the three.
+
+```ts title="Signature"
+type PermissionTarget = 'global' | { storeId?: ID | null; sellerId?: ID | null }
+```

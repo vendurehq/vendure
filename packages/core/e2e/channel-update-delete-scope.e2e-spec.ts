@@ -26,7 +26,7 @@ import {
     updateChannelDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
-import { storeScope } from './utils/role-scope';
+import { globalScope, storeScope } from './utils/role-scope';
 
 /**
  * An Administrator whose RoleAssignments are on one Channel must not be able to update or delete
@@ -48,6 +48,8 @@ describe('Channel update and delete permissions are scoped to the target Channel
     // Holds the channel-manager Role (ReadChannel, UpdateChannel, DeleteChannel) on Channels A, C
     // and D, and no assignment at all on Channel B.
     const channelAAdmin = { emailAddress: 'channel-a-admin@test.com', password: 'test-password' };
+    // Holds the channel-manager Role globally.
+    const globalChannelAdmin = { emailAddress: 'global-channel-admin@test.com', password: 'test-password' };
     // Holds the channel-updater Role (ReadChannel, UpdateChannel) on both Channel A and Channel B.
     const multiChannelAdmin = { emailAddress: 'multi-channel-admin@test.com', password: 'test-password' };
     // Holds the channel-updater Role on Channel A, and only the channel-reader Role on Channel B.
@@ -83,7 +85,7 @@ describe('Channel update and delete permissions are scoped to the target Channel
 
     async function createTestAdministrator(
         credentials: { emailAddress: string; password: string },
-        roleAssignments: Array<{ roleId: string; scope: ReturnType<typeof storeScope> }>,
+        roleAssignments: Array<{ roleId: string; scope: typeof globalScope | ReturnType<typeof storeScope> }>,
     ) {
         const { createAdministrator } = await adminClient.query(createAdministratorDocument, {
             input: {
@@ -141,6 +143,9 @@ describe('Channel update and delete permissions are scoped to the target Channel
                 scope: storeScope(channelId),
             })),
         );
+        await createTestAdministrator(globalChannelAdmin, [
+            { roleId: channelManagerRole.id, scope: globalScope },
+        ]);
         const multiChannel = await createTestAdministrator(multiChannelAdmin, [
             { roleId: channelUpdaterRole.id, scope: storeScope(channelAId) },
             { roleId: channelUpdaterRole.id, scope: storeScope(channelBId) },
@@ -224,9 +229,20 @@ describe('Channel update and delete permissions are scoped to the target Channel
         expect(updateChannel.code).toBe('channel-a-renamed');
     });
 
-    it('allows deleting a Channel the actor holds DeleteChannel on', async () => {
+    // DeleteChannel applies at the global scope only, so an assignment in the Channel's Store grants
+    // nothing with it.
+    it(
+        'blocks deleting a Channel the actor holds DeleteChannel on in its Store only',
+        assertThrowsWithMessage(async () => {
+            adminClient.setChannelToken(CHANNEL_D_TOKEN);
+            await adminClient.asUserWithCredentials(channelAAdmin.emailAddress, channelAAdmin.password);
+            await adminClient.query(deleteChannelDocument, { id: channelDId });
+        }, 'You are not currently authorized to perform this action'),
+    );
+
+    it('allows deleting a Channel with DeleteChannel held globally', async () => {
         adminClient.setChannelToken(CHANNEL_A_TOKEN);
-        await adminClient.asUserWithCredentials(channelAAdmin.emailAddress, channelAAdmin.password);
+        await adminClient.asUserWithCredentials(globalChannelAdmin.emailAddress, globalChannelAdmin.password);
 
         const { deleteChannel } = await adminClient.query(deleteChannelDocument, { id: channelDId });
 

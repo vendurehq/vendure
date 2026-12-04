@@ -13,9 +13,15 @@ import {
     TRANSACTION_MANAGER_KEY,
 } from '../../common/constants';
 import { InternalServerError } from '../../common/error/errors';
+import { holdsAllPermissions, holdsAnyPermission, PermissionTarget } from '../../common/permission-coverage';
+import { PermissionDefinition } from '../../common/permission-definition';
 import { idsAreEqual } from '../../common/utils';
 import { getConfig } from '../../config/config-helpers';
-import { CachedSession } from '../../config/session-cache/session-cache-strategy';
+import {
+    CACHED_SESSION_USER_SHAPE_VERSION,
+    CachedSession,
+    CachedSessionUser,
+} from '../../config/session-cache/session-cache-strategy';
 import { Channel } from '../../entity/channel/channel.entity';
 import { CustomerPool } from '../../entity/customer-pool/customer-pool.entity';
 import { Market } from '../../entity/market/market.entity';
@@ -159,6 +165,15 @@ export interface RequestContextScope {
  * @since 3.8.0
  */
 export type DeserializedCachedSession = Omit<CachedSession, 'token'> & { token?: undefined };
+
+const NO_CUSTOM_PERMISSIONS: PermissionDefinition[] = [];
+
+/**
+ * The custom permissions of the config, whose scope tags the permission checks read.
+ */
+function getCustomPermissions(): PermissionDefinition[] {
+    return getConfig()?.authOptions?.customPermissions ?? NO_CUSTOM_PERMISSIONS;
+}
 
 /**
  * This object is used to store the RequestContext on the Express Request object.
@@ -518,6 +533,7 @@ export class RequestContext {
             session: {
                 ...omit(session, ['token']),
                 expires: session.expires && new Date(session.expires),
+                user: session.user && RequestContext.deserializedSessionUser(session.user),
             } as DeserializedCachedSession,
             languageCode: ctxObject._languageCode,
             // A context serialized without a currency, before v4.0, was in its Channel's default
@@ -527,6 +543,36 @@ export class RequestContext {
             isAuthorized: ctxObject._isAuthorized,
             authorizedAsOwnerOnly: ctxObject._authorizedAsOwnerOnly,
             requestId: ctxObject._requestId,
+        };
+    }
+
+    /**
+     * The session user of a serialized context. A context serialized before v4.0, for example in a
+     * job which was queued before the upgrade, keeps the user's permissions per Channel in
+     * `channelPermissions`. Each Channel entry becomes the entry of the Store which mirrors that
+     * Channel, with the Channel's id, so that such a job runs with the permissions it was queued
+     * with.
+     */
+    private static deserializedSessionUser(user: CachedSessionUser): CachedSessionUser {
+        if (user.shapeVersion === CACHED_SESSION_USER_SHAPE_VERSION) {
+            return user;
+        }
+        const legacy = user as Partial<CachedSessionUser> & {
+            channelPermissions?: Array<{ id: ID; permissions: Permission[] }>;
+        };
+        return {
+            id: user.id,
+            identifier: user.identifier,
+            verified: user.verified,
+            shapeVersion: CACHED_SESSION_USER_SHAPE_VERSION,
+            globalPermissions: legacy.globalPermissions ?? [],
+            storePermissions:
+                legacy.storePermissions ??
+                (legacy.channelPermissions ?? []).map(entry => ({
+                    storeId: entry.id,
+                    permissions: entry.permissions,
+                })),
+            sellerPermissions: legacy.sellerPermissions ?? [],
         };
     }
 
@@ -564,89 +610,110 @@ export class RequestContext {
     /**
      * @description
      * Returns `true` if there is an active Session & User associated with this request,
-     * and that User has **at least one** of the specified permissions on the given Channel.
-     * The Channel defaults to the active Channel of this request.
+     * and that User has **at least one** of the specified permissions for the given target.
+     *
+     * The target defaults to the scope of this context: its Store, or the global scope for a
+     * global context without a Store. A global context in an installation with a single Store has
+     * that Store, and a global role assignment covers it, as it covers every Store. See
+     * {@link PermissionTarget} for the targets and which role assignments cover them:
+     *
+     * - `'global'`: only the User's global role assignments count. Use it for operations on
+     *   global data.
+     * - `{ storeId }`: the User's global assignments and those in that Store.
+     * - `{ sellerId }`: the User's global assignments and those for that Seller.
+     *
+     * A Store or Seller assignment only counts with the permissions which apply at its scope (see
+     * the `scopes` of a `PermissionDefinition`). An aggregate permission such as `UpdateSettings`,
+     * listed together with specific permissions, counts there only if all of those apply: so
+     * `[UpdateSettings, UpdateGlobalSettings]` is never satisfied by a Store assignment.
      *
      * This method uses OR logic - it checks if the user has ANY of the given permissions,
      * not ALL of them. For AND logic, use {@link userHasAllPermissions}.
      *
      * @example
      * ```ts
-     * // Returns true if user has ReadProduct OR ReadCatalog on the active Channel
+     * // Returns true if user has ReadProduct OR ReadCatalog in the Store of this context
      * ctx.userHasPermissions([Permission.ReadProduct, Permission.ReadCatalog]);
      *
-     * // Returns true if user has UpdateChannel on the Channel with the given id
-     * ctx.userHasPermissions([Permission.UpdateChannel], channelId);
+     * // Returns true if user has UpdateStore in the Store with the given id
+     * ctx.userHasPermissions([Permission.UpdateStore], { storeId });
+     *
+     * // Returns true only if a global role assignment grants UpdateGlobalSettings
+     * ctx.userHasPermissions([Permission.UpdateGlobalSettings], 'global');
      * ```
      *
      * @param permissions The permissions to check for.
-     * @param channelId The id of the Channel to check the permissions on. Defaults to the
-     * active Channel of this request. Since 3.7.3.
+     * @param target What to check the permissions for. Defaults to the scope of this context.
+     * Since 4.0.0. A plain id is deprecated: it is taken as the id of a Store, which under the
+     * Channel mirror is the id of the Channel it mirrors, as the Channel id it was before 4.0.0.
      */
-    userHasPermissions(permissions: Permission[], channelId: ID = this.channelId): boolean {
+    userHasPermissions(permissions: Permission[], target?: PermissionTarget | ID): boolean {
         const user = this.session?.user;
-        if (!user || !channelId) {
+        if (!user) {
             return false;
         }
-        if (user.globalPermissions && this.arraysIntersect(user.globalPermissions, permissions)) {
-            return true;
-        }
-        const permissionsOnChannel = this.getUserPermissionsOnChannel(channelId);
-        if (permissionsOnChannel) {
-            return this.arraysIntersect(permissionsOnChannel, permissions);
-        }
-        return false;
+        return holdsAnyPermission(user, permissions, this.toPermissionTarget(target), getCustomPermissions());
     }
 
     /**
      * @description
      * Returns `true` if there is an active Session & User associated with this request,
-     * and that User has **all** of the specified permissions on the given Channel.
-     * The Channel defaults to the active Channel of this request.
+     * and that User has **all** of the specified permissions for the given target. The target and
+     * the rules are those of {@link userHasPermissions}. Each permission may be held through a
+     * different role assignment which covers the target.
      *
      * This method uses AND logic - it checks if the user has EVERY one of the given permissions.
      * For OR logic (any permission), use {@link userHasPermissions}.
      *
      * @example
      * ```ts
-     * // Returns true only if user has BOTH ReadProduct AND UpdateProduct on the active Channel
+     * // Returns true only if user has BOTH ReadProduct AND UpdateProduct in the Store of this context
      * ctx.userHasAllPermissions([Permission.ReadProduct, Permission.UpdateProduct]);
      *
-     * // Returns true only if user has BOTH permissions on the Channel with the given id
-     * ctx.userHasAllPermissions([Permission.ReadProduct, Permission.UpdateProduct], channelId);
+     * // Returns true only if user has BOTH permissions in the Store with the given id
+     * ctx.userHasAllPermissions([Permission.ReadProduct, Permission.UpdateProduct], { storeId });
      * ```
      *
      * @param permissions The permissions to check for.
-     * @param channelId The id of the Channel to check the permissions on. Defaults to the
-     * active Channel of this request. Since 3.7.3.
+     * @param target What to check the permissions for. Defaults to the scope of this context.
+     * Since 4.0.0. A plain id is deprecated, as in {@link userHasPermissions}.
      *
      * @since 3.6.0
      */
-    userHasAllPermissions(permissions: Permission[], channelId: ID = this.channelId): boolean {
+    userHasAllPermissions(permissions: Permission[], target?: PermissionTarget | ID): boolean {
         const user = this.session?.user;
-        if (!user || !channelId) {
+        if (!user) {
             return false;
         }
-        const globalPermissions = user.globalPermissions ?? [];
-        const channelPermissions = this.getUserPermissionsOnChannel(channelId) ?? [];
-        if (globalPermissions.length === 0 && channelPermissions.length === 0) {
-            return false;
-        }
-        return permissions.every(
-            permission => globalPermissions.includes(permission) || channelPermissions.includes(permission),
+        return holdsAllPermissions(
+            user,
+            permissions,
+            this.toPermissionTarget(target),
+            getCustomPermissions(),
         );
     }
 
     /**
-     * Returns the permissions the session User holds on the given Channel, or `undefined` if there
-     * is no session User, no Channel id, or the User holds no Role on that Channel.
+     * @description
+     * The target a permission check of this context is about when it names none: the context's
+     * Store, or the global scope for a context without one.
+     *
+     * @since 4.0.0
      */
-    private getUserPermissionsOnChannel(channelId: ID): Permission[] | undefined {
-        const user = this.session?.user;
-        if (!user || !channelId) {
-            return undefined;
+    get permissionTarget(): PermissionTarget {
+        const storeId = this._store?.id;
+        return storeId != null ? { storeId } : 'global';
+    }
+
+    private toPermissionTarget(target: PermissionTarget | ID | undefined): PermissionTarget {
+        if (target == null) {
+            return this.permissionTarget;
         }
-        return user.channelPermissions.find(c => idsAreEqual(c.id, channelId))?.permissions;
+        if (target === 'global' || typeof target === 'object') {
+            return target;
+        }
+        // A plain id is a Store id, which the Store shares with the Channel it mirrors
+        return { storeId: target };
     }
 
     /**
@@ -703,9 +770,10 @@ export class RequestContext {
                 id: user.id,
                 identifier: user.identifier,
                 verified: user.verified,
-                channelPermissions: user.channelPermissions,
-                // SuperAdmin access is held here rather than per Channel, so a worker needs it too
+                shapeVersion: user.shapeVersion,
                 globalPermissions: user.globalPermissions,
+                storePermissions: user.storePermissions,
+                sellerPermissions: user.sellerPermissions,
             },
         };
     }
@@ -1100,15 +1168,6 @@ export class RequestContext {
         } catch (e: any) {
             return `Translation format error: ${JSON.stringify(e.message)}). Original key: ${key}`;
         }
-    }
-
-    /**
-     * Returns true if any element of arr1 appears in arr2.
-     */
-    private arraysIntersect<T>(arr1: T[], arr2: T[]): boolean {
-        return arr1.reduce((intersects, role) => {
-            return intersects || arr2.includes(role);
-        }, false as boolean);
     }
 
     /**

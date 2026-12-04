@@ -19,7 +19,7 @@ import {
     duplicateEntityDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
-import { storeScope } from './utils/role-scope';
+import { globalScope, storeScope } from './utils/role-scope';
 
 const ownedProductFragment = graphql(`
     fragment OwnedProduct on Product {
@@ -444,7 +444,6 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
     const THIRD_CHANNEL_TOKEN = 'ownership_third_channel';
     const SECOND_STORE_ID = 'T_2';
     const THIRD_STORE_ID = 'T_3';
-    const DEFAULT_STORE_ID = 'T_1';
     const FORBIDDEN = 'You are not currently authorized to perform this action';
 
     const translations = (name: string) => [
@@ -535,16 +534,16 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                 roleAssignments: [{ roleId: createRole.id, scope: storeScope(THIRD_STORE_ID) }],
             },
         });
-        // Global admins which are not SuperAdmins: the role is in the default Channel, which is the
-        // global scope while Channel exists. The second one also has the role in the third Store,
-        // so that it can work in that Store's context.
+        // Global admins which are not SuperAdmins: the role is assigned globally. A role in the
+        // default Channel's Store does not make an administrator global. The second one also has
+        // the role in the third Store.
         await adminClient.query(createAdministratorDocument, {
             input: {
                 firstName: 'Global',
                 lastName: 'Catalog',
                 emailAddress: 'global-catalog@test.com',
                 password: 'test',
-                roleAssignments: [{ roleId: createRole.id, scope: storeScope(DEFAULT_STORE_ID) }],
+                roleAssignments: [{ roleId: createRole.id, scope: globalScope }],
             },
         });
         await adminClient.query(createAdministratorDocument, {
@@ -554,7 +553,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                 emailAddress: 'global-third@test.com',
                 password: 'test',
                 roleAssignments: [
-                    { roleId: createRole.id, scope: storeScope(DEFAULT_STORE_ID) },
+                    { roleId: createRole.id, scope: globalScope },
                     { roleId: createRole.id, scope: storeScope(THIRD_STORE_ID) },
                 ],
             },
