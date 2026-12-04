@@ -11,7 +11,7 @@ import { InternalServerError } from '../../../common/error/errors';
 import { ConfigService } from '../../../config/config.service';
 import {
     CustomFieldConfig,
-    getChannelScopedCustomFields,
+    getStoreScopedCustomFields,
 } from '../../../config/custom-field/custom-field-types';
 import { getMoneyPrecision } from '../../../config/entity/money-strategy';
 import { Logger } from '../../../config/index';
@@ -61,7 +61,7 @@ type SharedOptionGroupMap = Map<string, { groupId: ID; optionIds: Map<string, ID
  * Other rows create new Products and ProductVariants. Rows without a SKU always create new ones.
  *
  * An import in a global context, which is the default, is a shared import: it writes only global
- * data, and never a Store's rows, so a Store's pauses and channel-scoped custom field values
+ * data, and never a Store's rows, so a Store's pauses and Store-scoped custom field values
  * survive it. See {@link FastImporterService}.
  *
  * @docsCategory import-export
@@ -790,7 +790,7 @@ export class Importer {
     }
 
     /**
-     * A shared import does not write the values of channel-scoped custom fields, which belong to a
+     * A shared import does not write the values of Store-scoped custom fields, which belong to a
      * Store. One error for each such field which has a value in the rows.
      */
     private getSkippedStoreValueErrors(ctx: RequestContext, rows: ParsedProductWithVariants[]): string[] {
@@ -799,10 +799,10 @@ export class Importer {
         }
         const errors: string[] = [];
         const check = (entityName: 'Product' | 'ProductVariant', values: Array<Record<string, string>>) => {
-            for (const field of getChannelScopedCustomFields(this.configService.customFields, entityName)) {
+            for (const field of getStoreScopedCustomFields(this.configService.customFields, entityName)) {
                 if (values.some(v => v[field.name] != null && v[field.name] !== '')) {
                     errors.push(
-                        `The channel-scoped custom field "${entityName}.${field.name}" is not imported in a global ` +
+                        `The Store-scoped custom field "${entityName}.${field.name}" is not imported in a global ` +
                             'context. Import it in the context of the Store it is for.',
                     );
                 }

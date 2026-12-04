@@ -74,7 +74,7 @@ describe('Import resolver', () => {
             ProductVariant: [
                 { type: 'boolean', name: 'valid' },
                 { type: 'int', name: 'weight' },
-                { type: 'string', name: 'storeNote', scope: 'channel', nullable: true },
+                { type: 'string', name: 'storeNote', scope: 'store', nullable: true },
             ],
         },
     });
@@ -619,7 +619,7 @@ describe('Import resolver', () => {
             expect((await adminVariant(black.id, STORE_A_TOKEN))?.enabledInChannel).toBe(true);
         });
 
-        it("a Store's pause, price and channel-scoped value survive a reimport", async () => {
+        it("a Store's pause, price and Store-scoped value survive a reimport", async () => {
             const [black] = await variantsBySku('KETTLE-B');
             adminClient.setChannelToken(STORE_A_TOKEN);
             try {
@@ -663,7 +663,7 @@ describe('Import resolver', () => {
             ]);
             expect((await adminVariant(black.id, E2E_DEFAULT_CHANNEL_TOKEN))?.stockOnHand).toBe(5);
 
-            // Store A's pause, its own price and its channel-scoped value are unchanged
+            // Store A's pause, its own price and its Store-scoped value are unchanged
             expect((await listing(black.id, storeAId))?.status).toBe(ListingStatus.PAUSED);
             const inStoreA = await adminVariant(black.id, STORE_A_TOKEN, storeVariantWithPriceDocument);
             expect(inStoreA).toMatchObject({
@@ -791,10 +791,10 @@ describe('Import resolver', () => {
             expect(await assetNames()).toEqual(['pps2.jpg']);
         });
 
-        it('a shared import does not write channel-scoped values', async () => {
+        it('a shared import does not write Store-scoped values', async () => {
             const result = await importCsv('product-import-store-values.csv');
             expect(result.errors).toEqual([
-                'The channel-scoped custom field "ProductVariant.storeNote" is not imported in a global ' +
+                'The Store-scoped custom field "ProductVariant.storeNote" is not imported in a global ' +
                     'context. Import it in the context of the Store it is for.',
             ]);
             expect(result.imported).toBe(1);
@@ -806,7 +806,7 @@ describe('Import resolver', () => {
             ).toBeNull();
         });
 
-        it('a Store import writes Store-owned rows and its channel-scoped values', async () => {
+        it('a Store import writes Store-owned rows and its Store-scoped values', async () => {
             const result = await importCsv('product-import-store-values.csv', STORE_A_TOKEN);
             expect(result.errors).toEqual([]);
 
