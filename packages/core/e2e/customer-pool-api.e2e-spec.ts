@@ -1,0 +1,342 @@
+import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
+import { Customer, CustomerPoolEvent, EventBus, Store, TransactionalConnection } from '@vendure/core';
+import { writeStoreMirror } from '@vendure/core/dist/service/helpers/store-mirror/store-mirror';
+import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import path from 'path';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import { initialData } from '../../../e2e-common/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
+
+import { graphql } from './graphql/graphql-admin';
+import {
+    createChannelDocument,
+    createCustomerDocument,
+    updateChannelDocument,
+} from './graphql/shared-definitions';
+
+const getPoolsDocument = graphql(`
+    query GetCustomerPools($options: CustomerPoolListOptions) {
+        customerPools(options: $options) {
+            items {
+                id
+                code
+            }
+            totalItems
+        }
+    }
+`);
+
+const getPoolDocument = graphql(`
+    query GetCustomerPool($id: ID!) {
+        customerPool(id: $id) {
+            id
+            code
+        }
+    }
+`);
+
+const createPoolDocument = graphql(`
+    mutation CreateCustomerPool($input: CreateCustomerPoolInput!) {
+        createCustomerPool(input: $input) {
+            id
+            code
+        }
+    }
+`);
+
+const updatePoolDocument = graphql(`
+    mutation UpdateCustomerPool($input: UpdateCustomerPoolInput!) {
+        updateCustomerPool(input: $input) {
+            id
+            code
+        }
+    }
+`);
+
+const deletePoolDocument = graphql(`
+    mutation DeleteCustomerPool($id: ID!) {
+        deleteCustomerPool(id: $id) {
+            result
+            message
+        }
+    }
+`);
+
+const createDraftOrderDocument = graphql(`
+    mutation CustomerPoolDraftOrder {
+        createDraftOrder {
+            id
+        }
+    }
+`);
+
+const forbidden = 'You are not currently authorized to perform this action';
+
+function decodeId(id: string): number {
+    return Number(id.replace('T_', ''));
+}
+
+describe('CustomerPool Admin API', () => {
+    const { server, adminClient } = createTestEnvironment(testConfig());
+    const events: CustomerPoolEvent[] = [];
+    let defaultPoolId: string;
+    let poolId: string;
+    let pooledChannelId: string;
+    let customerChannelId: string;
+    let orderChannelId: string;
+
+    beforeAll(async () => {
+        await server.init({
+            initialData,
+            productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-minimal.csv'),
+            customerCount: 1,
+        });
+        await adminClient.asSuperAdmin();
+        server.app
+            .get(EventBus)
+            .ofType(CustomerPoolEvent)
+            .subscribe(event => events.push(event));
+    }, TEST_SETUP_TIMEOUT_MS);
+
+    afterAll(async () => {
+        await server.destroy();
+    });
+
+    function channelInput(code: string, customerPoolId?: string) {
+        return {
+            code,
+            token: code,
+            defaultLanguageCode: LanguageCode.en,
+            defaultCurrencyCode: CurrencyCode.USD,
+            pricesIncludeTax: true,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
+            customerPoolId,
+        };
+    }
+
+    async function createChannel(code: string, customerPoolId?: string): Promise<string> {
+        const { createChannel: channel } = await adminClient.query(createChannelDocument, {
+            input: channelInput(code, customerPoolId),
+        });
+        return (channel as { id: string }).id;
+    }
+
+    /** The code of the pool of the Store which mirrors the Channel. */
+    async function storePoolCode(channelId: string): Promise<string> {
+        const store = await server.app
+            .get(TransactionalConnection)
+            .rawConnection.getRepository(Store)
+            .findOneOrFail({ where: { id: decodeId(channelId) }, relations: { pool: true } });
+        return store.pool.code;
+    }
+
+    async function inChannel<T>(token: string, work: () => Promise<T>): Promise<T> {
+        adminClient.setChannelToken(token);
+        try {
+            return await work();
+        } finally {
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        }
+    }
+
+    it('lists the default pool', async () => {
+        const { customerPools } = await adminClient.query(getPoolsDocument);
+        expect(customerPools.items.map(p => p.code)).toEqual(['default']);
+        defaultPoolId = customerPools.items[0].id;
+    });
+
+    it('creates, reads and updates a pool, publishing events', async () => {
+        const { createCustomerPool } = await adminClient.query(createPoolDocument, {
+            input: { code: 'retail' },
+        });
+        poolId = createCustomerPool.id;
+        const { updateCustomerPool } = await adminClient.query(updatePoolDocument, {
+            input: { id: poolId, code: 'wholesale' },
+        });
+        expect(updateCustomerPool.code).toBe('wholesale');
+        const { customerPool } = await adminClient.query(getPoolDocument, { id: poolId });
+        expect(customerPool?.code).toBe('wholesale');
+        const { customerPools } = await adminClient.query(getPoolsDocument, {
+            options: { filter: { code: { eq: 'wholesale' } } },
+        });
+        expect(customerPools.totalItems).toBe(1);
+        await vi.waitFor(() => expect(events.map(e => e.type)).toEqual(['created', 'updated']));
+    });
+
+    it('refuses a duplicate or blank code', async () => {
+        await expect(adminClient.query(createPoolDocument, { input: { code: 'wholesale' } })).rejects.toThrow(
+            'A CustomerPool with the code "wholesale" already exists',
+        );
+        await expect(
+            adminClient.query(updatePoolDocument, { input: { id: poolId, code: 'default' } }),
+        ).rejects.toThrow('A CustomerPool with the code "default" already exists');
+        await expect(adminClient.query(createPoolDocument, { input: { code: '  ' } })).rejects.toThrow(
+            'The code of a CustomerPool cannot be blank',
+        );
+    });
+
+    it('trims codes, and compares them regardless of case', async () => {
+        await expect(
+            adminClient.query(createPoolDocument, { input: { code: ' Wholesale ' } }),
+        ).rejects.toThrow('A CustomerPool with the code "Wholesale" already exists');
+        const { updateCustomerPool } = await adminClient.query(updatePoolDocument, {
+            input: { id: poolId, code: ' Wholesale ' },
+        });
+        expect(updateCustomerPool.code).toBe('Wholesale');
+        await adminClient.query(updatePoolDocument, { input: { id: poolId, code: 'wholesale' } });
+    });
+
+    it('does not rename or delete the default pool', async () => {
+        await expect(
+            adminClient.query(updatePoolDocument, { input: { id: defaultPoolId, code: 'other' } }),
+        ).rejects.toThrow('The code of the default CustomerPool cannot be changed');
+        const { deleteCustomerPool } = await adminClient.query(deletePoolDocument, { id: defaultPoolId });
+        expect(deleteCustomerPool).toEqual({
+            result: 'NOT_DELETED',
+            message: 'The default CustomerPool cannot be deleted',
+        });
+    });
+
+    it('puts the Store of a new Channel on the given pool, and keeps it there', async () => {
+        pooledChannelId = await createChannel('pooled', poolId);
+        expect(await storePoolCode(pooledChannelId)).toBe('wholesale');
+        const unpooledChannelId = await createChannel('unpooled');
+        expect(await storePoolCode(unpooledChannelId)).toBe('default');
+
+        // Neither an update of mirrored fields nor a later mirror pass moves the Store
+        await adminClient.query(updateChannelDocument, {
+            input: { id: pooledChannelId, pricesIncludeTax: false },
+        });
+        await writeStoreMirror(server.app.get(TransactionalConnection).rawConnection.manager);
+        expect(await storePoolCode(pooledChannelId)).toBe('wholesale');
+    });
+
+    it('refuses an unknown pool without writing a Store', async () => {
+        const stores = server.app.get(TransactionalConnection).rawConnection.getRepository(Store);
+        const storeCount = await stores.count();
+        const notFound = 'No CustomerPool with the id "999" could be found';
+        await expect(
+            adminClient.query(createChannelDocument, { input: channelInput('unknown-pool', 'T_999') }),
+        ).rejects.toThrow(notFound);
+        await expect(
+            adminClient.query(updateChannelDocument, {
+                input: { id: pooledChannelId, customerPoolId: 'T_999' },
+            }),
+        ).rejects.toThrow(notFound);
+        expect(await stores.count()).toBe(storeCount);
+        expect(await storePoolCode(pooledChannelId)).toBe('wholesale');
+    });
+
+    it('does not delete a pool which a Store uses', async () => {
+        const { deleteCustomerPool } = await adminClient.query(deletePoolDocument, { id: poolId });
+        expect(deleteCustomerPool).toEqual({
+            result: 'NOT_DELETED',
+            message: 'The CustomerPool cannot be deleted because it is used by the Stores: pooled',
+        });
+    });
+
+    it('is only available in a global context', async () => {
+        await inChannel('pooled', async () => {
+            await expect(adminClient.query(getPoolsDocument)).rejects.toThrow(forbidden);
+            await expect(adminClient.query(getPoolDocument, { id: poolId })).rejects.toThrow(forbidden);
+            await expect(adminClient.query(createPoolDocument, { input: { code: 'x' } })).rejects.toThrow(
+                forbidden,
+            );
+            await expect(
+                adminClient.query(updatePoolDocument, { input: { id: poolId, code: 'x' } }),
+            ).rejects.toThrow(forbidden);
+            await expect(adminClient.query(deletePoolDocument, { id: poolId })).rejects.toThrow(forbidden);
+            await expect(
+                adminClient.query(createChannelDocument, { input: channelInput('refused', poolId) }),
+            ).rejects.toThrow(forbidden);
+            await expect(
+                adminClient.query(updateChannelDocument, {
+                    input: { id: pooledChannelId, customerPoolId: defaultPoolId },
+                }),
+            ).rejects.toThrow(forbidden);
+        });
+        expect(await storePoolCode(pooledChannelId)).toBe('wholesale');
+    });
+
+    it('moves the Store of a Channel without Customers or Orders to another pool', async () => {
+        await adminClient.query(updateChannelDocument, {
+            input: { id: pooledChannelId, customerPoolId: defaultPoolId },
+        });
+        expect(await storePoolCode(pooledChannelId)).toBe('default');
+        await adminClient.query(updateChannelDocument, {
+            input: { id: pooledChannelId, customerPoolId: poolId },
+        });
+        expect(await storePoolCode(pooledChannelId)).toBe('wholesale');
+    });
+
+    it('refuses a pool change once the Store has a Customer', async () => {
+        customerChannelId = await createChannel('with-customer');
+        await inChannel('with-customer', () =>
+            adminClient.query(createCustomerDocument, {
+                input: { firstName: 'Pat', lastName: 'Pool', emailAddress: 'pat@example.com' },
+            }),
+        );
+        await expect(
+            adminClient.query(updateChannelDocument, {
+                input: { id: customerChannelId, customerPoolId: poolId },
+            }),
+        ).rejects.toThrow('the Store has 1 Customer and 0 Orders');
+        // Naming the pool the Store is already on is not a change
+        await adminClient.query(updateChannelDocument, {
+            input: { id: customerChannelId, customerPoolId: defaultPoolId },
+        });
+        expect(await storePoolCode(customerChannelId)).toBe('default');
+    });
+
+    it('refuses a pool change once the Store has an Order', async () => {
+        orderChannelId = await createChannel('with-order');
+        await inChannel('with-order', () => adminClient.query(createDraftOrderDocument));
+        await expect(
+            adminClient.query(updateChannelDocument, {
+                input: { id: orderChannelId, customerPoolId: poolId },
+            }),
+        ).rejects.toThrow('the Store has 0 Customers and 1 Order');
+    });
+
+    it('counts a soft-deleted Customer for a pool change', async () => {
+        const { createCustomer } = await inChannel('with-customer', () =>
+            adminClient.query(createCustomerDocument, {
+                input: { firstName: 'Sam', lastName: 'Soft', emailAddress: 'sam@example.com' },
+            }),
+        );
+        const customers = server.app.get(TransactionalConnection).rawConnection.getRepository(Customer);
+        const inStore = await customers.find({
+            where: { channels: { id: decodeId(customerChannelId) } },
+        });
+        expect(inStore.map(c => c.id)).toContain(decodeId((createCustomer as { id: string }).id));
+        await customers.update(
+            inStore.map(c => c.id),
+            { deletedAt: new Date() },
+        );
+        await expect(
+            adminClient.query(updateChannelDocument, {
+                input: { id: customerChannelId, customerPoolId: poolId },
+            }),
+        ).rejects.toThrow('the Store has 2 Customers and 0 Orders');
+    });
+
+    it('deletes a pool which no Store uses', async () => {
+        const { createCustomerPool } = await adminClient.query(createPoolDocument, {
+            input: { code: 'unused' },
+        });
+        const { deleteCustomerPool } = await adminClient.query(deletePoolDocument, {
+            id: createCustomerPool.id,
+        });
+        expect(deleteCustomerPool.result).toBe('DELETED');
+        await vi.waitFor(() =>
+            expect(events.filter(e => e.entity.code === 'unused').map(e => e.type)).toEqual([
+                'created',
+                'deleted',
+            ]),
+        );
+        const { customerPool } = await adminClient.query(getPoolDocument, { id: createCustomerPool.id });
+        expect(customerPool).toBeNull();
+    });
+});
