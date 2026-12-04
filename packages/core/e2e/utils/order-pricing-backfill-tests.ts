@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+import { ID } from '@vendure/common/lib/shared-types';
 import {
     backfillOrderPricingSnapshot,
     EntityMetadataModifier,
@@ -49,6 +50,7 @@ const nullableOrderTotals: EntityMetadataModifier = metadata => {
 
 /** The backfill uses 1 worker on SQLite, so the tests of parallel workers skip it. */
 const isSqlite = !process.env.DB || ['sqljs', 'sqlite'].includes(process.env.DB);
+const isMysqlFamily = ['mysql', 'mariadb'].includes(process.env.DB ?? '');
 
 // OSS-1833: the database side of the v4 order pricing backfill. The per-order arithmetic is
 // covered by v4_0_order_pricing_backfill_order.spec.ts.
@@ -713,6 +715,54 @@ export function orderPricingBackfillTests(config: Required<VendureConfig>, ids: 
                 await repo(Order).update(o.id, { total: o.total, taxSummary: o.taxSummary });
             }
         });
+
+        // The batch UPDATE must read and lock only the rows it is given (see
+        // BackfillTables.updateQuery()), so it doesn't wait for another transaction's lock on a row of
+        // another order. The batch is every other line in the table, and with integer IDs the locked
+        // line is the last one: a scan of the table, or a range read past the batch, reaches it.
+        it.runIf(isMysqlFamily)(
+            'updates only the rows it is given, without locking those of other orders',
+            async () => {
+                await placeOrder();
+                const other = await placeOrder();
+                const blocked = other.lines[0];
+                const lines: Array<{ id: ID; quantity: number }> = (
+                    await connection.rawConnection.getRepository(OrderLine).find({ order: { id: 'ASC' } })
+                ).filter(l => String(l.id) !== String(blocked.id));
+                const blocker = connection.rawConnection.createQueryRunner();
+                await blocker.startTransaction();
+                try {
+                    // Another worker's open transaction, which has changed a line of its own order.
+                    await blocker.manager.update(OrderLine, blocked.id, { quantity: blocked.quantity });
+                    await withQueryRunner(async qr => {
+                        await qr.query('SET SESSION innodb_lock_wait_timeout = 2');
+                        await qr.startTransaction();
+                        try {
+                            await new BackfillTables(qr).update(
+                                connection.rawConnection.getMetadata(OrderLine),
+                                ['quantity'],
+                                lines.map(l => ({ id: l.id, values: { quantity: l.quantity + 1 } })),
+                            );
+                            const updated: Array<{ id: ID; quantity: number }> = await qr.manager.findBy(
+                                OrderLine,
+                                { id: In(lines.map(l => l.id)) },
+                            );
+                            const quantities = (rows: Array<{ id: ID; quantity: number }>) =>
+                                Object.fromEntries(rows.map(l => [String(l.id), l.quantity]));
+                            expect(quantities(updated)).toEqual(
+                                quantities(lines.map(l => ({ id: l.id, quantity: l.quantity + 1 }))),
+                            );
+                        } finally {
+                            await qr.rollbackTransaction();
+                            await qr.query('SET SESSION innodb_lock_wait_timeout = DEFAULT');
+                        }
+                    });
+                } finally {
+                    await blocker.rollbackTransaction();
+                    await blocker.release();
+                }
+            },
+        );
 
         it('continues with the orders that are left after an interrupted run', async () => {
             const a = await placeOrder();
