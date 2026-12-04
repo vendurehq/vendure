@@ -1130,6 +1130,14 @@ enum Permission {
   UpdateShippingMethod
   """Grants permission to delete ShippingMethod"""
   DeleteShippingMethod
+  """Grants permission to create Store"""
+  CreateStore
+  """Grants permission to read Store"""
+  ReadStore
+  """Grants permission to update Store"""
+  UpdateStore
+  """Grants permission to delete Store"""
+  DeleteStore
   """Grants permission to create Tag"""
   CreateTag
   """Grants permission to read Tag"""
@@ -1186,6 +1194,31 @@ enum Permission {
   UpdateZone
   """Grants permission to delete Zone"""
   DeleteZone
+  """Grants permission to approve the Listings of Sellers in a Store"""
+  ApproveListing
+  """Grants permission to update Listings"""
+  UpdateListing
+}`}
+</GraphQLDoc>
+
+<a name="permissionscope"></a>
+
+## PermissionScope
+
+<GraphQLDoc
+  type="enum"
+  typeName="PermissionScope"
+  typeLinks={{}}
+>
+{`"""
+The kind of scope at which a role can be assigned.
+
+Since 4.0.0
+"""
+enum PermissionScope {
+  GLOBAL
+  STORE
+  SELLER
 }`}
 </GraphQLDoc>
 

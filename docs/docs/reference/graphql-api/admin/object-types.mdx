@@ -3652,12 +3652,20 @@ type PaymentStateTransitionError {
   typeLinks={{
     String: '/reference/graphql-api/admin/object-types#string',
     Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    PermissionScope: '/reference/graphql-api/admin/enums#permissionscope',
   }}
 >
 {`type PermissionDefinition {
   name: String!
   description: String!
   assignable: Boolean!
+  """
+  The scopes at which the permission applies. A Store or Seller assignment grants it only
+  if its scope is listed. A global assignment always grants it.
+  
+  Since 4.0.0
+  """
+  scopes: [PermissionScope!]!
 }`}
 </GraphQLDoc>
 

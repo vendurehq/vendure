@@ -34,6 +34,7 @@ of the resource has access. If not, then it is the equivalent of using `Permissi
 
 ```ts title="Signature"
 enum Permission {
+    ApproveListing = 'ApproveListing'
     Authenticated = 'Authenticated'
     CreateAdministrator = 'CreateAdministrator'
     CreateApiKey = 'CreateApiKey'
@@ -54,6 +55,7 @@ enum Permission {
     CreateSettings = 'CreateSettings'
     CreateShippingMethod = 'CreateShippingMethod'
     CreateStockLocation = 'CreateStockLocation'
+    CreateStore = 'CreateStore'
     CreateSystem = 'CreateSystem'
     CreateTag = 'CreateTag'
     CreateTaxCategory = 'CreateTaxCategory'
@@ -78,6 +80,7 @@ enum Permission {
     DeleteSettings = 'DeleteSettings'
     DeleteShippingMethod = 'DeleteShippingMethod'
     DeleteStockLocation = 'DeleteStockLocation'
+    DeleteStore = 'DeleteStore'
     DeleteSystem = 'DeleteSystem'
     DeleteTag = 'DeleteTag'
     DeleteTaxCategory = 'DeleteTaxCategory'
@@ -105,6 +108,7 @@ enum Permission {
     ReadSettings = 'ReadSettings'
     ReadShippingMethod = 'ReadShippingMethod'
     ReadStockLocation = 'ReadStockLocation'
+    ReadStore = 'ReadStore'
     ReadSystem = 'ReadSystem'
     ReadTag = 'ReadTag'
     ReadTaxCategory = 'ReadTaxCategory'
@@ -122,6 +126,7 @@ enum Permission {
     UpdateCustomerGroup = 'UpdateCustomerGroup'
     UpdateFacet = 'UpdateFacet'
     UpdateGlobalSettings = 'UpdateGlobalSettings'
+    UpdateListing = 'UpdateListing'
     UpdateOrder = 'UpdateOrder'
     UpdatePaymentMethod = 'UpdatePaymentMethod'
     UpdateProduct = 'UpdateProduct'
@@ -131,6 +136,7 @@ enum Permission {
     UpdateSettings = 'UpdateSettings'
     UpdateShippingMethod = 'UpdateShippingMethod'
     UpdateStockLocation = 'UpdateStockLocation'
+    UpdateStore = 'UpdateStore'
     UpdateSystem = 'UpdateSystem'
     UpdateTag = 'UpdateTag'
     UpdateTaxCategory = 'UpdateTaxCategory'
