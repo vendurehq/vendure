@@ -1,6 +1,7 @@
-// Ported from @vendure/core 4.0 at 97512857e: packages/core/src/migration-utils/v4_0_order_pricing_backfill_order.ts.
-// Only the imports changed. Keep it in step with the v4 file, so the pre-backfill writes the
-// values the v4 migration would (Linear OSS-1836).
+// Ported from @vendure/core 4.0 at 97512857e: packages/core/src/migration-
+// utils/v4_0_order_pricing_backfill_order.ts. Only the imports changed, and the docs tags are
+// removed. Keep it in step with the v4 file, so the pre-backfill writes the values the v4 migration
+// would (Linear OSS-1836).
 import { Adjustment, AdjustmentType } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
@@ -159,7 +160,6 @@ export interface V3OrderRows {
  * - `difference`: "v3 migration difference", a larger difference on an Order that wasn't imported
  * - `imported`: "Imported order difference", any difference on an imported Order
  *
- * @docsCategory migration
  * @since 4.0.0
  */
 export type V3BackfillDifferenceKind = 'rounding' | 'difference' | 'imported';
@@ -169,7 +169,6 @@ export type V3BackfillDifferenceKind = 'rounding' | 'difference' | 'imported';
  * A difference between the parts of a v3 Order and its stored totals. The backfill adds it to
  * the Order as a surcharge, so the totals stay as they were paid.
  *
- * @docsCategory migration
  * @since 4.0.0
  */
 export interface V3BackfillDifference {

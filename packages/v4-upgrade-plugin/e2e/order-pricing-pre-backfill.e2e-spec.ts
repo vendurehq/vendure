@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+import { LanguageCode } from '@vendure/common/lib/generated-types';
 import { mergeConfig, TransactionalConnection } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import path from 'node:path';
@@ -11,10 +12,15 @@ import { testSuccessfulPaymentMethod } from '../../core/e2e/fixtures/test-paymen
 import {
     adminTransitionToStateDocument,
     cancelOrderDocument,
+    createPromotionDocument,
     getOrderDocument,
     modifyOrderDocument,
 } from '../../core/e2e/graphql/shared-definitions';
-import { addItemToOrderDocument, setCustomerDocument } from '../../core/e2e/graphql/shop-definitions';
+import {
+    addItemToOrderDocument,
+    applyCouponCodeDocument,
+    setCustomerDocument,
+} from '../../core/e2e/graphql/shop-definitions';
 import { addPaymentToOrder, proceedToArrangingPayment } from '../../core/e2e/utils/test-order-utils';
 import {
     OrderPricingPreBackfillOptions,
@@ -40,6 +46,7 @@ describe('preBackfillOrderPricingSnapshot()', () => {
     let dataSource: DataSource;
     const ids = {
         plain: '',
+        coupon: '',
         cancelled: '',
         modified: '',
         difference: '',
@@ -48,10 +55,17 @@ describe('preBackfillOrderPricingSnapshot()', () => {
         imported: '',
     };
 
-    async function placeOrder(email: string, items: Array<[string, number]>, pay = true) {
+    async function placeOrder(
+        email: string,
+        items: Array<[string, number]>,
+        { pay = true, couponCode }: { pay?: boolean; couponCode?: string } = {},
+    ) {
         await shopClient.asAnonymousUser();
         for (const [productVariantId, quantity] of items) {
             await shopClient.query(addItemToOrderDocument, { productVariantId, quantity });
+        }
+        if (couponCode) {
+            await shopClient.query(applyCouponCodeDocument, { couponCode });
         }
         await shopClient.query(setCustomerDocument, {
             input: { emailAddress: email, firstName: 'Pre', lastName: 'Backfill' },
@@ -102,6 +116,25 @@ describe('preBackfillOrderPricingSnapshot()', () => {
         await adminClient.asSuperAdmin();
         dataSource = server.app.get(TransactionalConnection).rawConnection;
 
+        await adminClient.query(createPromotionDocument, {
+            input: {
+                enabled: true,
+                couponCode: 'PRE_BACKFILL',
+                conditions: [],
+                actions: [
+                    { code: 'order_percentage_discount', arguments: [{ name: 'discount', value: '10' }] },
+                ],
+                translations: [{ languageCode: LanguageCode.en, name: '10% off' }],
+            },
+        });
+        ids.coupon = await placeOrder(
+            'coupon@test.com',
+            [
+                ['T_9', 2],
+                ['T_10', 1],
+            ],
+            { couponCode: 'PRE_BACKFILL' },
+        );
         ids.plain = await placeOrder('plain@test.com', [
             ['T_1', 1],
             ['T_3', 2],
@@ -114,7 +147,7 @@ describe('preBackfillOrderPricingSnapshot()', () => {
         // "v3 migration rounding" surcharge, which the pre-backfill stages.
         ids.difference = await placeOrder('difference@test.com', [['T_5', 1]]);
         await rawOrderUpdate(ids.difference, { subTotal: () => 'subTotal + 1' });
-        ids.cart = await placeOrder('cart@test.com', [['T_6', 1]], false);
+        ids.cart = await placeOrder('cart@test.com', [['T_6', 1]], { pay: false });
         // Units cancelled before v3.9 have no CancellationLine row; the v4 migration creates it.
         ids.preV39Cancellation = await placeOrder('pre-v39@test.com', [['T_7', 2]]);
         await cancelOne(ids.preV39Cancellation);
@@ -132,7 +165,12 @@ describe('preBackfillOrderPricingSnapshot()', () => {
     });
 
     async function rawOrderUpdate(id: string, set: Record<string, () => string>) {
-        await dataSource.createQueryBuilder().update('Order').set(set).where('id = :id', { id: db(id) }).execute();
+        await dataSource
+            .createQueryBuilder()
+            .update('Order')
+            .set(set)
+            .where('id = :id', { id: db(id) })
+            .execute();
     }
 
     async function deleteCancellationRows(orderId: string) {
@@ -235,10 +273,10 @@ describe('preBackfillOrderPricingSnapshot()', () => {
     });
 
     it('fills the staging columns of every order it can', async () => {
-        for (const key of ['plain', 'cancelled', 'modified', 'difference', 'cart'] as const) {
+        for (const key of ['coupon', 'plain', 'cancelled', 'modified', 'difference', 'cart'] as const) {
             expect(await v4Total(ids[key])).not.toBeNull();
         }
-        expect(first.orders).toBe(5);
+        expect(first.orders).toBe(6);
         expect(first.cancellationLinesConverted).toBe(1);
     });
 
@@ -265,12 +303,14 @@ describe('preBackfillOrderPricingSnapshot()', () => {
     });
 
     it('fills the orders changed since the last run again, as one run would', async () => {
-        // Changes on 3.x after the first run: a modification, and the stored totals moving again.
+        // Changes on 3.x after the first run: a modification, a cancellation, and the stored totals
+        // moving again.
         await addSurcharge(ids.modified, -50);
+        await cancelOne(ids.coupon);
         await rawOrderUpdate(ids.difference, { subTotal: () => 'subTotal + 1' });
 
         const second = await preBackfill({ highWaterMarkMarginMs: 0 });
-        expect(second.ordersChangedSinceMark).toBeGreaterThanOrEqual(2);
+        expect(second.ordersChangedSinceMark).toBeGreaterThanOrEqual(3);
         const rerun = await dump();
         // The difference order is filled again: one staged surcharge, not two.
         expect(rerun.staging.V4StagedSurcharge.length).toBe(1);

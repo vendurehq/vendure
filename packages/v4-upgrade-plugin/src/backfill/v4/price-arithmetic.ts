@@ -1,6 +1,6 @@
-// Ported from @vendure/core 4.0 at 97512857e: packages/core/src/common/order-pricing/price-arithmetic.ts.
-// Only the imports changed. Keep it in step with the v4 file, so the pre-backfill writes the
-// values the v4 migration would (Linear OSS-1836).
+// Ported from @vendure/core 4.0 at 97512857e: packages/core/src/common/order-pricing/price-
+// arithmetic.ts. Only the imports changed, and the docs tags are removed. Keep it in step with the
+// v4 file, so the pre-backfill writes the values the v4 migration would (Linear OSS-1836).
 import { Adjustment, AdjustmentType, Discount } from '@vendure/common/lib/generated-types';
 import { summate } from '@vendure/common/lib/shared-utils';
 
@@ -440,7 +440,6 @@ export function rateBasedOrderTotals(order: OrderTotalsInput): RateBasedOrderTot
  * const order = applyRateBasedPrices(new Order({ lines: [...], shippingLines: [...] }));
  * ```
  *
- * @docsCategory orders
  * @since 4.0.0
  */
 export function applyRateBasedPrices<

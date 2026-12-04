@@ -1,6 +1,7 @@
-// Ported from @vendure/core 4.0 at 97512857e: packages/core/src/common/order-pricing/group-rounded-tax.ts (splitTax and largestRemainder only).
-// Only the imports changed. Keep it in step with the v4 file, so the pre-backfill writes the
-// values the v4 migration would (Linear OSS-1836).
+// Ported from @vendure/core 4.0 at 97512857e: packages/core/src/common/order-pricing/group-rounded-
+// tax.ts (splitTax and largestRemainder only). Only the imports changed, and the docs tags are
+// removed. Keep it in step with the v4 file, so the pre-backfill writes the values the v4 migration
+// would (Linear OSS-1836).
 import { SnapshotTaxLine, TaxRateLine } from './order-price-snapshot-types';
 
 /**

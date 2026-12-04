@@ -1,6 +1,6 @@
-// Ported from @vendure/core 4.0 at 97512857e: packages/core/src/common/order-pricing/order-price-snapshot-types.ts.
-// Only the imports changed. Keep it in step with the v4 file, so the pre-backfill writes the
-// values the v4 migration would (Linear OSS-1836).
+// Ported from @vendure/core 4.0 at 97512857e: packages/core/src/common/order-pricing/order-price-
+// snapshot-types.ts. Only the imports changed, and the docs tags are removed. Keep it in step with
+// the v4 file, so the pre-backfill writes the values the v4 migration would (Linear OSS-1836).
 import { AdjustmentType } from '@vendure/common/lib/generated-types';
 
 /**
@@ -9,7 +9,6 @@ import { AdjustmentType } from '@vendure/common/lib/generated-types';
  * {@link TaxLineCalculationStrategy} returns these from `calculate()`, and
  * {@link TaxRate}`.apply()` returns one. The tax amounts are set when the Order is priced.
  *
- * @docsCategory tax
  * @since 4.0.0
  */
 export interface TaxRateLine {
@@ -62,8 +61,6 @@ export interface PricedCharge {
  * The tax lines of a charge that is taxed on its own rather than like its line, matched to the
  * charge by `adjustmentSource`.
  *
- * @docsCategory tax
- * @docsPage TaxLineCalculationStrategy
  * @since 4.0.0
  */
 export interface ChargeTaxLines {

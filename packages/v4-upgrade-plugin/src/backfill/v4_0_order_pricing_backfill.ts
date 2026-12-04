@@ -39,10 +39,11 @@ const DEFAULT_HIGH_WATER_MARK_MARGIN_MS = 10 * 60 * 1000;
 
 /**
  * @description
- * The options of {@link backfillOrderPricingSnapshot} and {@link previewOrderPricingBackfill}.
+ * The options of {@link preBackfillOrderPricingSnapshot}.
  *
- * @docsCategory migration
- * @since 4.0.0
+ * @docsCategory core plugins/V4-UpgradePlugin
+ * @docsPage preBackfillOrderPricingSnapshot
+ * @since 3.9.0
  */
 export interface OrderPricingPreBackfillOptions {
     /**
@@ -69,8 +70,7 @@ export interface OrderPricingPreBackfillOptions {
      * or `false`. On a shop that never ran 3.8, pass `false`.
      *
      * The backfill takes it as `false` without asking only when the database has no
-     * `pricingUpdatedAt` column, which v3.8 added. The v4 schema migration adds that column too,
-     * so this holds only when the backfill runs before it.
+     * `pricingUpdatedAt` column, which v3.8 added.
      */
     v38RescaleRan?: boolean;
     /**
@@ -92,8 +92,8 @@ export interface OrderPricingPreBackfillOptions {
      * @description
      * Whether an order was imported from another platform, for example
      * `order => order.customFields.isLegacyOrder`. The custom fields are as TypeORM reads them,
-     * except that a boolean is a boolean on every database. An imported order without a shipping line gets
-     * one with no ShippingMethod, from its stored `shipping` and `shippingWithTax`. Any difference
+     * except that a boolean is a boolean on every database. An imported order without a shipping line is left
+     * for the v4 migration, which gives it one with no ShippingMethod. Any difference
      * from its stored totals goes into an "Imported order difference" surcharge, and its
      * `pricingMeta` is `{ source: 'v3-import' }`.
      *
@@ -118,10 +118,11 @@ export interface OrderPricingPreBackfillOptions {
 
 /**
  * @description
- * What {@link backfillOrderPricingSnapshot} did, or, in a preview, would do.
+ * What {@link preBackfillOrderPricingSnapshot} did.
  *
- * @docsCategory migration
- * @since 4.0.0
+ * @docsCategory core plugins/V4-UpgradePlugin
+ * @docsPage preBackfillOrderPricingSnapshot
+ * @since 3.9.0
  */
 export interface OrderPricingBackfillResult {
     orders: number;
@@ -1145,7 +1146,9 @@ async function startRun(
             );
         }
         const value = JSON.stringify({ highWaterMark: mark.toISOString() });
-        const stateColumn = qr.connection.getMetadata('V4UpgradeState').findColumnWithPropertyName('updatedAt');
+        const stateColumn = qr.connection
+            .getMetadata('V4UpgradeState')
+            .findColumnWithPropertyName('updatedAt');
         const updatedAt = stateColumn
             ? qr.connection.driver.preparePersistentValue(new Date(), stateColumn)
             : new Date();
@@ -1527,7 +1530,9 @@ function mergeResults(results: OrderPricingBackfillResult[]): OrderPricingBackfi
  * }
  * ```
  *
- * @docsCategory core plugins/V4UpgradePlugin
+ * @docsCategory core plugins/V4-UpgradePlugin
+ * @docsPage preBackfillOrderPricingSnapshot
+ * @docsWeight 0
  * @since 3.9.0
  */
 export async function preBackfillOrderPricingSnapshot(

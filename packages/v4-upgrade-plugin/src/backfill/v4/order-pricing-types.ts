@@ -101,7 +101,6 @@ export interface OrderLevelDiscount {
  * too, such as `ERP_ITEM_REJECTED`.
  *
  * @since 4.0.0
- * @docsCategory orders
  */
 export const OrderPricingProblemCode = {
     /** The strategy failed, and the prices are an estimate. See {@link EstimateOnErrorLayer}. */
@@ -126,7 +125,6 @@ export const OrderPricingProblemCode = {
  * The problems of the last run are stored on `Order.pricingProblems`.
  *
  * @since 4.0.0
- * @docsCategory orders
  */
 export interface OrderPricingProblem {
     /**
@@ -178,7 +176,6 @@ export interface OrderPriceResult {
  * line: its `pricingKey` is unique within the order, and the strategy gives the line its price
  * on each run, for example 0 for a free gift.
  *
- * @docsCategory orders
  * @since 4.0.0
  */
 

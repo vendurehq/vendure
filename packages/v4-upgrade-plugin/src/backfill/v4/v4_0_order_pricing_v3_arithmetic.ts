@@ -1,10 +1,11 @@
-// Ported from @vendure/core 4.0 at 97512857e: packages/core/src/migration-utils/v4_0_order_pricing_v3_arithmetic.ts.
-// Only the imports changed. Keep it in step with the v4 file, so the pre-backfill writes the
-// values the v4 migration would (Linear OSS-1836).
-// The v3 price arithmetic: a verbatim copy of the 3.9 price getters of OrderLine, ShippingLine and
-// Surcharge (origin/major before OSS-1816), without the entity decorators. The v4 order pricing
-// backfill (OSS-1833) reads v3 orders with it, so it must not change: a stored v3 order is worth
-// what these getters said. `price-arithmetic.spec.ts` also checks the v4 functions against it.
+// Ported from @vendure/core 4.0 at 97512857e: packages/core/src/migration-
+// utils/v4_0_order_pricing_v3_arithmetic.ts. Only the imports changed, and the docs tags are
+// removed. Keep it in step with the v4 file, so the pre-backfill writes the values the v4 migration
+// would (Linear OSS-1836). The v3 price arithmetic: a verbatim copy of the 3.9 price getters of
+// OrderLine, ShippingLine and Surcharge (origin/major before OSS-1816), without the entity
+// decorators. The v4 order pricing backfill (OSS-1833) reads v3 orders with it, so it must not
+// change: a stored v3 order is worth what these getters said. `price-arithmetic.spec.ts` also
+// checks the v4 functions against it.
 import { Adjustment, AdjustmentType, Discount, TaxLine } from '@vendure/common/lib/generated-types';
 import { summate } from '@vendure/common/lib/shared-utils';
 

@@ -1,0 +1,356 @@
+---
+title: "PreBackfillOrderPricingSnapshot"
+generated: true
+---
+## preBackfillOrderPricingSnapshot
+
+<GenerationInfo sourceFile="packages/v4-upgrade-plugin/src/backfill/v4_0_order_pricing_backfill.ts" sourceLine="1538" packageName="@vendure/v4-upgrade-plugin" since="3.9.0" />
+
+Fills the v4 order pricing snapshot on a running Vendure 3.9 database, so that the v4 migration
+only has to fill the orders that changed since. It writes the staging columns and the
+`v4_staged_surcharge` table that [V4UpgradePlugin](/reference/core-plugins/v4-upgrade-plugin/#v4upgradeplugin) adds, and no value that Vendure 3.x
+reads, so the shop keeps running while it works. The values are the ones the v4 migration's
+`backfillOrderPricingSnapshot()` would write: v3's arithmetic on the stored values, with no
+`OrderPricingStrategy`.
+
+The v4 migration renames the staging columns into place, copies the staged surcharges, and
+fills the orders that this function didn't:
+
+- the orders that changed at or after the high-water mark of the last run;
+- the orders that need a row that 3.x would read: an imported order (see `isImportedOrder`)
+  without a shipping line, units cancelled before v3.9, which need a new `CancellationLine`
+  row, or a `CancellationLine` without a price. They are counted in `ordersLeftForV4`.
+
+Each run first fills again the orders that changed since the previous run, then the orders not
+filled yet, and records a new high-water mark in `v4_upgrade_state`. The mark is the time the run
+started, rounded down to the second, minus `highWaterMarkMarginMs` (10 minutes by default). Make
+the margin longer than the longest transaction that writes an order. Run it as often as you
+like; the last run before the upgrade leaves the least work for the v4 migration.
+
+It runs in chunks of `chunkSize` orders, one transaction each, on `workers` parallel
+connections, and can be stopped and run again. It needs Vendure 3.9 and the migration that adds
+the plugin's columns and tables.
+
+*Example*
+
+```ts
+import { bootstrapWorker, TransactionalConnection } from '@vendure/core';
+import { preBackfillOrderPricingSnapshot } from '@vendure/v4-upgrade-plugin';
+
+import { config } from './vendure-config';
+
+const { app } = await bootstrapWorker(config);
+const queryRunner = app.get(TransactionalConnection).rawConnection.createQueryRunner();
+try {
+    const result = await preBackfillOrderPricingSnapshot(queryRunner, { workers: 4, log: console.log });
+    console.log(`${result.orders} orders filled, ${result.ordersLeftForV4} left for the v4 migration`);
+} finally {
+    await queryRunner.release();
+    await app.close();
+}
+```
+
+```ts title="Signature"
+function preBackfillOrderPricingSnapshot(queryRunner: QueryRunner, options: OrderPricingPreBackfillOptions = {}): Promise<OrderPricingBackfillResult>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`<a href='/reference/core-plugins/v4-upgrade-plugin/pre-backfill-order-pricing-snapshot#orderpricingprebackfilloptions'>OrderPricingPreBackfillOptions</a>`} />
+
+## OrderPricingPreBackfillOptions
+
+<GenerationInfo sourceFile="packages/v4-upgrade-plugin/src/backfill/v4_0_order_pricing_backfill.ts" sourceLine="48" packageName="@vendure/v4-upgrade-plugin" since="3.9.0" />
+
+The options of [preBackfillOrderPricingSnapshot](/reference/core-plugins/v4-upgrade-plugin/pre-backfill-order-pricing-snapshot#prebackfillorderpricingsnapshot).
+
+```ts title="Signature"
+interface OrderPricingPreBackfillOptions {
+    workers?: number;
+    chunkSize?: number;
+    v38RescaleRan?: boolean;
+    v38AmbiguousOrderLineQuantityBases?: Readonly<Record<string, number>>;
+    v38UpgradedAt?: Date;
+    isImportedOrder?: (order: { id: ID; customFields: Record<string, unknown> }) => boolean;
+    highWaterMarkMarginMs?: number;
+    log?: (message: string) => void;
+}
+```
+
+<div className="members-wrapper">
+
+### workers
+
+<MemberInfo kind="property" type={`number`} default={`4`}   />
+
+Parallel workers, each with its own connection and its own range of order IDs. SQLite
+always uses 1. More than 1 needs window functions (`NTILE`): MySQL 8, MariaDB 10.2 or later.
+### chunkSize
+
+<MemberInfo kind="property" type={`number`} default={`500`}   />
+
+Orders per chunk. Each chunk is one transaction.
+### v38RescaleRan
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+Whether the Vendure 3.8 migration `rescaleOrderLinePromotionAdjustments()` ran on this
+database. It rescaled the item promotions of lines that were partly cancelled before 3.8;
+when it didn't run, the backfill rescales them as it would have. Such a line looks the same
+either way, so when the database has one, the backfill stops unless this is set, to `true`
+or `false`. On a shop that never ran 3.8, pass `false`.
+
+The backfill takes it as `false` without asking only when the database has no
+`pricingUpdatedAt` column, which v3.8 added.
+### v38AmbiguousOrderLineQuantityBases
+
+<MemberInfo kind="property" type={`Readonly<Record<string, number>>`}   />
+
+The `ambiguousOrderLineQuantityBases` that were given to
+`rescaleOrderLinePromotionAdjustments()`, by OrderLine ID, if any.
+### v38UpgradedAt
+
+<MemberInfo kind="property" type={`Date`}   />
+
+When the shop moved to Vendure 3.8. From then on, a cancellation rescaled the item
+promotions of its line. Without it, the backfill takes the earliest `pricingUpdatedAt`,
+which v3.8 added and sets on each pricing run. That can be later than the upgrade, because a
+repricing overwrites it and deleted orders take theirs with them, so pass this when the
+date is known. The result reports the time used.
+### isImportedOrder
+
+<MemberInfo kind="property" type={`(order: { id: <a href='/reference/typescript-api/common/id#id'>ID</a>; customFields: Record<string, unknown> }) => boolean`}   />
+
+Whether an order was imported from another platform, for example
+`order => order.customFields.isLegacyOrder`. The custom fields are as TypeORM reads them,
+except that a boolean is a boolean on every database. An imported order without a shipping line is left
+for the v4 migration, which gives it one with no ShippingMethod. Any difference
+from its stored totals goes into an "Imported order difference" surcharge, and its
+`pricingMeta` is `{ source: 'v3-import' }`.
+
+Without this option, an order with a stored `shipping` and no shipping line counts as
+imported.
+### highWaterMarkMarginMs
+
+<MemberInfo kind="property" type={`number`} default={`600000 (10 minutes)`}   />
+
+
+### log
+
+<MemberInfo kind="property" type={`(message: string) => void`}   />
+
+Called with a progress message after each chunk.
+
+
+</div>
+## OrderPricingBackfillResult
+
+<GenerationInfo sourceFile="packages/v4-upgrade-plugin/src/backfill/v4_0_order_pricing_backfill.ts" sourceLine="127" packageName="@vendure/v4-upgrade-plugin" since="3.9.0" />
+
+What [preBackfillOrderPricingSnapshot](/reference/core-plugins/v4-upgrade-plugin/pre-backfill-order-pricing-snapshot#prebackfillorderpricingsnapshot) did.
+
+```ts title="Signature"
+interface OrderPricingBackfillResult {
+    orders: number;
+    lines: number;
+    shippingLines: number;
+    surcharges: number;
+    ordersChangedSinceMark: number;
+    cancellationLinesConverted: number;
+    cancellationLinesCreated: number;
+    cancellationMismatches: number;
+    clampedCancellations: number;
+    unvaluedCancellations: number;
+    estimatedCancellations: number;
+    estimatedMigrationLines: number;
+    cancellationsWithoutHistory: number;
+    ambiguousCancellationTimes: number;
+    v38UpgradedAt: Date | null;
+    ordersLeftForV4: number;
+    ordersLeftForV4ByReason: Record<string, number>;
+    importedOrders: number;
+    importedShippingLines: number;
+    differenceSurcharges: Record<V3BackfillDifferenceKind, number>;
+    repricedCarts: number;
+    differenceBySize: Record<string, number>;
+    differenceByCause: Record<string, number>;
+    differenceOrders: Array<{ orderId: ID } & V3BackfillDifference>;
+    violationOrders: Array<{ orderId: ID; violations: string[] }>;
+    violations: Record<string, number>;
+    seconds: number;
+    msBreakdown: { setup: number; select: number; read: number; compute: number; write: number };
+}
+```
+
+<div className="members-wrapper">
+
+### orders
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### lines
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### shippingLines
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### surcharges
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### ordersChangedSinceMark
+
+<MemberInfo kind="property" type={`number`}   />
+
+The orders that had been backfilled by `@vendure/v4-upgrade-plugin` and changed after its
+high-water mark, so they were backfilled again.
+### cancellationLinesConverted
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### cancellationLinesCreated
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### cancellationMismatches
+
+<MemberInfo kind="property" type={`number`}   />
+
+The v3.9 `CancellationLine` rows whose stored net or gross differed from the value of the
+cancelled units. They get the value of the units.
+### clampedCancellations
+
+<MemberInfo kind="property" type={`number`}   />
+
+The new `CancellationLine` rows that would have been worth less than 0, because the line's
+v3.9 rows hold more than its cancellations took off it. They are worth 0.
+### unvaluedCancellations
+
+<MemberInfo kind="property" type={`number`}   />
+
+The `CancellationLine` rows of units cancelled before a modification, with no stored value.
+They are worth 0, so a refund of those units needs its amount set by hand.
+### estimatedCancellations
+
+<MemberInfo kind="property" type={`number`}   />
+
+The `CancellationLine` rows whose value is the lowest the stored rows allow, because a v3.8
+cancellation rounded the promotions it rescaled. The value is never more than was paid.
+### estimatedMigrationLines
+
+<MemberInfo kind="property" type={`number`}   />
+
+The lines whose item promotions were rescaled as the v3.8 migration would have, from an
+amount that more than one amount fits, with `v38RescaleRan: false`.
+### cancellationsWithoutHistory
+
+<MemberInfo kind="property" type={`number`}   />
+
+The lines with fewer units than were placed, more than their cancellations explain, on an
+Order that was never modified. The units are taken as cancelled before v3.8.
+### ambiguousCancellationTimes
+
+<MemberInfo kind="property" type={`number`}   />
+
+The cancellations stored with the same time as the Order's last modification, where only
+their times could tell which came first: its ORDER_MODIFIED history entry is missing (for
+the history entries), or it has no OrderModificationLines, as when it changed only the
+shipping or a surcharge (for the v3.9 rows). They are taken as made after it, with the value
+of their units. Each cancellation counts once.
+
+With UUID entity IDs, the backfill can order these records only by their times, for every
+Order. SQLite stores times to the second, so there a cancellation in the same second as the
+modification counts here too. When the last two modifications of an Order have the same
+time, which of them is the last is a guess, so each of the Order's cancellations counts.
+### v38UpgradedAt
+
+<MemberInfo kind="property" type={`Date | null`}   />
+
+The time taken as the move to v3.8 (see `v38UpgradedAt`), or `null` when there is none: the
+shop never ran 3.8, or no order was priced on it.
+### ordersLeftForV4
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### ordersLeftForV4ByReason
+
+<MemberInfo kind="property" type={`Record<string, number>`}   />
+
+
+### importedOrders
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### importedShippingLines
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### differenceSurcharges
+
+<MemberInfo kind="property" type={`Record<V3BackfillDifferenceKind, number>`}   />
+
+
+### repricedCarts
+
+<MemberInfo kind="property" type={`number`}   />
+
+The orders that weren't placed, such as open carts, whose stored totals weren't the sum of
+their parts. They get no difference surcharge: their totals become the sum of the parts, as
+v3 would have recalculated them on the cart's next change.
+### differenceBySize
+
+<MemberInfo kind="property" type={`Record<string, number>`}   />
+
+The same orders by kind and size in minor units, for example `rounding 1` or
+`difference >100`.
+### differenceByCause
+
+<MemberInfo kind="property" type={`Record<string, number>`}   />
+
+
+### differenceOrders
+
+<MemberInfo kind="property" type={`Array<{ orderId: <a href='/reference/typescript-api/common/id#id'>ID</a> } &#38; V3BackfillDifference>`}   />
+
+
+### violationOrders
+
+<MemberInfo kind="property" type={`Array<{ orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>; violations: string[] }>`}   />
+
+The orders whose stored values break an invariant of the price snapshot. They are written
+as v3 stored them.
+### violations
+
+<MemberInfo kind="property" type={`Record<string, number>`}   />
+
+
+### seconds
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### msBreakdown
+
+<MemberInfo kind="property" type={`{ setup: number; select: number; read: number; compute: number; write: number }`}   />
+
+The time spent per phase, in milliseconds. `setup` splits the orders over the workers; the
+others are summed over the workers.
+
+
+</div>

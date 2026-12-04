@@ -30,8 +30,8 @@ class V4StagedSurcharge extends VendureEntity {
     taxLines: TaxLine[];
     @Column('varchar')
     type: string;
-    @Column('varchar')
-    source: string;
+    @Column('varchar', { nullable: true })
+    source: string | null;
     @Money()
     price: number;
     @Money()
@@ -81,7 +81,7 @@ class V4StagedSurcharge extends VendureEntity {
 
 ### source
 
-<MemberInfo kind="property" type={`string`}   />
+<MemberInfo kind="property" type={`string | null`}   />
 
 
 ### price
