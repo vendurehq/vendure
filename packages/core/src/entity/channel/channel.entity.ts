@@ -63,10 +63,22 @@ export class Channel extends VendureEntity {
     @Column({ default: '', nullable: true })
     description: string;
 
+    /**
+     * @description
+     * The Seller of a v3 multivendor Channel.
+     *
+     * @deprecated A {@link Seller} sells in a {@link Store} through its {@link Listing}s, not through
+     * a Channel of its own. Core no longer reads it for selling. It stays while seller orders and
+     * seller admins still use a Seller's Channel.
+     */
+    // TODO(v4-channels P6-1): provisional (Q3), deprecated now and removed with the Seller context work, not now.
     @Index()
     @ManyToOne(type => Seller, seller => seller.channels)
     seller?: Seller;
 
+    /**
+     * @deprecated See `seller`.
+     */
     @EntityId({ nullable: true })
     sellerId?: ID;
 

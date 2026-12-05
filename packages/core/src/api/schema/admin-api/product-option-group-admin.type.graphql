@@ -1,8 +1,7 @@
 type ProductOptionGroup implements Node {
     channels: [Channel!]!
     """
-    The owner of the ProductOptionGroup, who may edit it and its options. It is null for a group
-    owned by a Seller, which this version of the Admin API cannot describe yet. Since 4.0.0
+    The owner of the ProductOptionGroup, who may edit it and its options. Since 4.0.0
     """
     owner: Owner
 }

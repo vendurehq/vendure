@@ -103,6 +103,18 @@ export const DEFAULT_PERMISSIONS: PermissionDefinition[] = [
     new CrudPermissionDefinition('StockLocation'),
     new CrudPermissionDefinition('System'),
     new CrudPermissionDefinition('Zone'),
+    new PermissionDefinition({
+        name: 'ApproveListing',
+        description: 'Grants permission to approve the Listings of Sellers in a Store',
+        assignable: true,
+        internal: false,
+    }),
+    new PermissionDefinition({
+        name: 'UpdateListing',
+        description: 'Grants permission to update Listings',
+        assignable: true,
+        internal: false,
+    }),
 ];
 
 export function getAllPermissionsMetadata(customPermissions: PermissionDefinition[]): PermissionMetadata[] {
