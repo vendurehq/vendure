@@ -5,6 +5,7 @@ import {
     Channel,
     Collection,
     CollectionStore,
+    ID,
     Listing,
     mergeConfig,
     PaymentMethod,
@@ -471,7 +472,7 @@ async function buildFixture(
             const key = `${order.channel}:${sellerCode}:${slug}`;
             if (sellerCode && !sellerIds.has(key)) {
                 const sellerId = await listSellerOffers(server, adminClient, {
-                    sellerChannelId: channel(sellerCode).id,
+                    seller: { sellerChannelId: channel(sellerCode).id },
                     variantIds: [product(slug as ProductSlug).variants[0].id],
                     storeId: channel(order.channel).id,
                 });
@@ -536,8 +537,8 @@ async function buildFixture(
 
 /**
  * Gives the data of the Sellers its v3 shape, once the orders are placed: v3 had no Listings or
- * price lists of Sellers, and the multivendor plugin created a Seller's warehouse in the default
- * Channel's Store and assigned it to the Seller's Channel and the default Channel.
+ * price lists of Sellers, and the multivendor plugin created a Seller's warehouse and shipping
+ * method in the default Channel and assigned them to the Seller's Channel as well.
  */
 async function rewindSellersToV3(connection: TransactionalConnection) {
     const manager = connection.rawConnection.manager;
@@ -548,12 +549,14 @@ async function rewindSellersToV3(connection: TransactionalConnection) {
         await manager.delete(PriceListEntry, { priceListId: In(listIds) });
         await manager.delete(PriceList, { id: In(listIds) });
     }
+    // v3 assigned them to the default Channel as well
+    const channelsOfSeller = (sellerId: ID | null) =>
+        manager.find(Channel, {
+            where: [{ sellerId: sellerId ?? undefined }, { code: DEFAULT_CHANNEL_CODE }],
+        });
     const sellerLocations = await manager.find(StockLocation, { where: { ownerSellerId: Not(IsNull()) } });
     for (const location of sellerLocations) {
-        // v3 assigned it to the default Channel as well
-        const sellerChannels = await manager.find(Channel, {
-            where: [{ sellerId: location.ownerSellerId ?? undefined }, { code: DEFAULT_CHANNEL_CODE }],
-        });
+        const sellerChannels = await channelsOfSeller(location.ownerSellerId);
         await manager
             .createQueryBuilder()
             .update(StockLocation)
@@ -564,6 +567,22 @@ async function rewindSellersToV3(connection: TransactionalConnection) {
             .createQueryBuilder()
             .relation(StockLocation, 'channels')
             .of(location.id)
+            .add(sellerChannels.map(c => c.id));
+    }
+    // v3 had no owners of shipping methods (see above), and no availableToSellers
+    const sellerMethods = await manager.find(ShippingMethod, { where: { ownerSellerId: Not(IsNull()) } });
+    for (const method of sellerMethods) {
+        const sellerChannels = await channelsOfSeller(method.ownerSellerId);
+        await manager
+            .createQueryBuilder()
+            .update(ShippingMethod)
+            .set({ ownerSellerId: null, ownerStoreId: null, availableToSellers: false })
+            .where({ id: method.id })
+            .execute();
+        await manager
+            .createQueryBuilder()
+            .relation(ShippingMethod, 'channels')
+            .of(method.id)
             .add(sellerChannels.map(c => c.id));
     }
 }
